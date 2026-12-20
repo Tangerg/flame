@@ -2,8 +2,10 @@ package keylock
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/Tangerg/frame/sdk/go"
 )
@@ -15,7 +17,20 @@ type Set struct {
 
 func NewSet() *Set { return &Set{held: make(map[string]chan struct{})} }
 
+var ErrBusy = errors.New("key is in use")
+
 func (s *Set) Acquire(ctx context.Context, key string) (func(), error) {
+	return s.acquire(ctx, key, nil)
+}
+
+// The budget only covers contention. Zero still permits the first holder.
+func (s *Set) AcquireFor(ctx context.Context, key string, wait time.Duration) (func(), error) {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	return s.acquire(ctx, key, timer.C)
+}
+
+func (s *Set) acquire(ctx context.Context, key string, deadline <-chan time.Time) (func(), error) {
 	for {
 		s.mu.Lock()
 		if err := frame.ContextError(ctx); err != nil {
@@ -41,6 +56,8 @@ func (s *Set) Acquire(ctx context.Context, key string) (func(), error) {
 		select {
 		case <-ctx.Done():
 			return nil, frame.ContextError(ctx)
+		case <-deadline:
+			return nil, ErrBusy
 		case <-held:
 		}
 	}

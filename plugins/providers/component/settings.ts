@@ -6,26 +6,22 @@ import {
 } from "@flame/component-sdk";
 import {
   readConfiguredModelCatalog,
-  type FlameClient,
+  type ComponentRuntime,
   type ModelCatalog,
   type MutationPromise,
 } from "@flame/runtime-client";
-import type {
-  Provider,
-  ProviderTestResult,
-  RoleModel,
-} from "@flame/runtime-client/wire";
+import type { Provider, Probe, RoleModel } from "@flame/runtime-client/wire";
 import { ProviderCredentialsDraft } from "./draft";
 
 type SettingsContext = Pick<
   ComponentContext,
-  "component" | "runtime" | "signal" | "track"
+  "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
 export type Feedback =
   | { kind: "saved" }
   | { kind: "connectionRemoved" }
-  | { kind: "tested"; outcome: ProviderTestResult["outcome"] }
+  | { kind: "tested"; outcome: Probe["state"] }
   | { kind: "error"; error: unknown };
 export type ConnectionRemoval = "key" | "connection";
 export type Command =
@@ -60,7 +56,7 @@ interface Snapshot {
   readonly probing: ReadonlySet<string>;
 }
 interface CommandObservation {
-  readonly original: MutationPromise<unknown>;
+  read(recover: boolean, context: SettingsContext): Promise<() => void>;
   readonly submission?: CredentialSubmission;
 }
 
@@ -135,7 +131,7 @@ export class ProviderSettings {
         signal: AbortSignal.any([context.signal, this.#signal]),
         track: context.track,
       },
-      { topics: ["models.changed", "plugins.changed"] },
+      { topics: [{ name: "models" }, { name: "plugins" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
@@ -225,6 +221,7 @@ export class ProviderSettings {
     context: SettingsContext,
     provider: Provider,
     submitted: ProviderCredentialsDraft,
+    applied?: (value: Provider) => void,
   ) {
     return this.#command(
       context,
@@ -240,28 +237,30 @@ export class ProviderSettings {
             this.#feedback(providerResource(provider.id), { kind: "saved" });
         },
       },
+      applied,
     );
   }
 
   removeSaved(
     context: SettingsContext,
-    provider: string,
+    selection: Provider,
     removal: ConnectionRemoval,
   ) {
+    const provider = selection.id;
     this.#assert(context);
     if (this.#snapshot.probing.has(provider)) return Promise.resolve(false);
     const resource = providerResource(provider);
     const revision = this.#snapshot.drafts.get(provider)?.revision;
     const connection = removal === "connection";
-    const clear = { type: "clear" } as const;
     return this.#command(
       context,
       resource,
       () =>
         context.runtime.providers.update({
           provider,
-          apiKey: clear,
-          ...(connection ? { baseUrl: clear } : {}),
+          version: selection.version,
+          credential: { op: "clear" },
+          ...(connection ? { baseUrl: null } : {}),
         }),
       connection
         ? {
@@ -299,24 +298,29 @@ export class ProviderSettings {
     this.#feedback(resource);
     this.#publish();
     const revision = this.#snapshot.drafts.get(provider.id)?.revision;
+    let version = provider.version;
     try {
       if (
         draft.dirty(provider) &&
-        !(await this.#save(context, provider, draft))
+        !(await this.#save(context, provider, draft, (saved) => {
+          version = saved.version;
+        }))
       )
         return;
       context.signal.throwIfAborted();
       this.#feedback(resource);
       this.#publish();
-      const signal = AbortSignal.any([this.#signal, context.signal]);
-      const result = await context.track(() =>
-        context.runtime.providers.test(provider.id, signal),
+      await this.#command(
+        context,
+        resource,
+        () =>
+          context.runtime.providers.test({ provider: provider.id, version }),
+        undefined,
+        (result) => {
+          if (this.#snapshot.drafts.get(provider.id)?.revision === revision)
+            this.#feedback(resource, { kind: "tested", outcome: result.state });
+        },
       );
-      if (
-        !signal.aborted &&
-        this.#snapshot.drafts.get(provider.id)?.revision === revision
-      )
-        this.#feedback(resource, { kind: "tested", outcome: result.outcome });
     } catch (error) {
       if (
         !this.#signal.aborted &&
@@ -341,18 +345,27 @@ export class ProviderSettings {
     return this.#observe(context, resource, command.observation, true);
   }
 
-  #command(
+  #command<T>(
     context: SettingsContext,
     resource: string,
-    execute: () => MutationPromise<unknown>,
+    execute: () => MutationPromise<T>,
     submission?: CredentialSubmission,
+    applied?: (result: T) => void,
   ) {
     this.#assert(context);
     if (this.#snapshot.commands.has(resource)) return Promise.resolve(false);
     this.#feedback(resource);
     try {
       const original = context.track(execute);
-      const observation: CommandObservation = { original, submission };
+      const observation: CommandObservation = {
+        submission,
+        async read(recover, observer) {
+          const result = await (recover
+            ? observer.track(() => original.retry({ signal: observer.signal }))
+            : original);
+          return () => applied?.(result);
+        },
+      };
       return this.#observe(context, resource, observation, false);
     } catch (error) {
       this.#feedback(resource, { kind: "error", error });
@@ -370,12 +383,9 @@ export class ProviderSettings {
     const running: TrackedCommand = { phase: "running", observation };
     this.#setCommand(resource, running);
     this.#publish();
+    let apply: () => void;
     try {
-      await (recover
-        ? context.track(() =>
-            observation.original.retry({ signal: context.signal }),
-          )
-        : observation.original);
+      apply = await observation.read(recover, context);
     } catch (error) {
       if (this.#snapshot.commands.get(resource) !== running) return false;
       if (
@@ -399,6 +409,7 @@ export class ProviderSettings {
     if (this.#snapshot.commands.get(resource) !== running) return false;
     this.#setCommand(resource);
     observation.submission?.settle();
+    apply();
     this.#publish();
     if (isRoleKind(resource)) this.refreshRead(context, resource);
     else {
@@ -412,9 +423,9 @@ export class ProviderSettings {
     this.#signal.throwIfAborted();
     context.signal.throwIfAborted();
     if (
-      context.runtime !== this.#runtimeIdentity ||
+      context.runtimeIdentity !== this.#runtimeIdentity ||
       context.component.installationId !== this.#component.installationId ||
-      context.component.digest !== this.#component.digest ||
+      context.component.release !== this.#component.release ||
       context.component.componentId !== this.#component.componentId
     )
       throw new Error("provider settings belong to another installed source");
@@ -451,12 +462,12 @@ export class ProviderSettings {
 
 const readers: {
   [K in ReadKey]: (
-    client: FlameClient,
+    client: ComponentRuntime,
     signal: AbortSignal,
   ) => Promise<Results[K]>;
 } = {
   providers: async (client, signal) =>
-    (await client.providers.list(signal)).items,
+    client.providers.list({}, signal).autoPagingToArray(),
   models: readConfiguredModelCatalog,
   utility: (client, signal) => client.models.role({ role: "utility" }, signal),
   embedding: (client, signal) =>

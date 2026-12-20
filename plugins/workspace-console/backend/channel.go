@@ -1,42 +1,155 @@
 package main
 
+import (
+	"context"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"errors"
+
+	"github.com/coder/websocket"
+)
+
+type channelCode string
+
+const (
+	invalidPacket      channelCode = "invalid_packet"
+	surfaceUnavailable channelCode = "surface_unavailable"
+	staleDocument      channelCode = "stale_document"
+	resumeDenied       channelCode = "resume_denied"
+	inputDenied        channelCode = "input_denied"
+	surfaceFailed      channelCode = "surface_failed"
+)
+
+type channelError struct {
+	code    channelCode
+	message string
+}
+
+func (e *channelError) Error() string { return e.message }
+
+func reject(code channelCode, message string) error { return &channelError{code, message} }
+
 type packet struct {
-	Button    int     `json:"button"`
-	Document  uint64  `json:"document"`
-	Buttons   int     `json:"buttons"`
-	Count     int     `json:"count"`
-	Scale     float64 `json:"scale"`
-	Resume    string  `json:"resume"`
-	Seq       uint64  `json:"seq"`
-	Type      string  `json:"type"`
-	Data      string  `json:"data"`
-	Key       string  `json:"key"`
-	URL       string  `json:"url"`
-	Width     int     `json:"width"`
-	Height    int     `json:"height"`
-	X         float64 `json:"x"`
-	Y         float64 `json:"y"`
-	DX        float64 `json:"dx"`
-	DY        float64 `json:"dy"`
-	Modifiers int     `json:"modifiers"`
-	Enabled   bool    `json:"enabled"`
+	Button    int
+	Document  uint64
+	Buttons   int
+	Count     int
+	Resume    string
+	Seq       uint64
+	Type      string
+	Data      string
+	Key       string
+	URL       string
+	Width     int
+	Height    int
+	X         float64
+	Y         float64
+	DX        float64
+	DY        float64
+	Modifiers int
+	Enabled   bool
 }
 
 type event struct {
-	Document  uint64 `json:"document,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	Resume    string `json:"resume,omitempty"`
-	Seq       uint64 `json:"seq,omitempty"`
-	Type      string `json:"type"`
-	Data      string `json:"data,omitempty"`
-	Message   string `json:"message,omitempty"`
-	Reference string `json:"reference,omitempty"`
-	URL       string `json:"url,omitempty"`
-	Title     string `json:"title,omitempty"`
-	Width     int    `json:"width,omitempty"`
-	Height    int    `json:"height,omitempty"`
-	Back      bool   `json:"back,omitempty"`
-	Forward   bool   `json:"forward,omitempty"`
+	Code      channelCode `json:"code,omitempty"`
+	Document  uint64      `json:"document,omitempty"`
+	Scope     string      `json:"scope,omitempty"`
+	Resume    string      `json:"resume,omitempty"`
+	Seq       uint64      `json:"seq,omitempty"`
+	Type      string      `json:"type"`
+	Data      string      `json:"data,omitempty"`
+	Message   string      `json:"message,omitempty"`
+	Reference string      `json:"reference,omitempty"`
+	URL       string      `json:"url,omitempty"`
+	Title     string      `json:"title,omitempty"`
+	Width     int         `json:"width,omitempty"`
+	Height    int         `json:"height,omitempty"`
+	Back      bool        `json:"back,omitempty"`
+	Forward   bool        `json:"forward,omitempty"`
 }
 
-func problem(err error) event { return event{Type: "error", Message: err.Error()} }
+func problem(err error) event {
+	code := surfaceFailed
+	if problem, ok := errors.AsType[*channelError](err); ok {
+		code = problem.code
+	}
+	return event{Type: "error", Code: code, Message: err.Error()}
+}
+
+var errInvalidPacket = reject(invalidPacket, "invalid workspace channel packet")
+
+// Missing values must not turn into real clicks, key modifiers, or revocations.
+func readPacket(ctx context.Context, conn *websocket.Conn) (packet, error) {
+	kind, data, err := conn.Read(ctx)
+	if err != nil {
+		return packet{}, err
+	}
+	var fields map[string]jsontext.Value
+	if kind != websocket.MessageText || json.Unmarshal(data, &fields) != nil {
+		return packet{}, errInvalidPacket
+	}
+	read := func(name string, dest any) {
+		raw := fields[name]
+		if raw.Kind() == 'n' || json.Unmarshal(raw, dest) != nil {
+			err = errInvalidPacket
+		}
+		delete(fields, name)
+	}
+	optional := func(name string, dest any) {
+		if _, ok := fields[name]; ok {
+			read(name, dest)
+		}
+	}
+	var p packet
+	read("type", &p.Type)
+	size := func() { read("width", &p.Width); read("height", &p.Height) }
+	position := func() { size(); read("x", &p.X); read("y", &p.Y); read("document", &p.Document) }
+	switch p.Type {
+	case "open", "resize":
+		size()
+		if p.Type == "open" {
+			optional("resume", &p.Resume)
+		}
+	case "input":
+		read("data", &p.Data)
+	case "ack":
+		read("seq", &p.Seq)
+		if p.Seq == 0 {
+			err = errInvalidPacket
+		}
+	case "detach", "stop", "reload", "back", "forward":
+	case "navigate":
+		read("url", &p.URL)
+	case "text", "key":
+		read("data", &p.Data)
+		read("document", &p.Document)
+		if p.Type == "key" {
+			read("key", &p.Key)
+			read("modifiers", &p.Modifiers)
+		}
+	case "move", "down", "up":
+		position()
+		optional("button", &p.Button)
+		read("buttons", &p.Buttons)
+		read("count", &p.Count)
+		read("modifiers", &p.Modifiers)
+	case "inspect":
+		position()
+	case "scroll":
+		position()
+		read("dx", &p.DX)
+		read("dy", &p.DY)
+		read("modifiers", &p.Modifiers)
+	case "selection", "diagnostics":
+		read("document", &p.Document)
+	case "share", "watch":
+		read("enabled", &p.Enabled)
+		optional("document", &p.Document)
+	default:
+		return packet{}, errInvalidPacket
+	}
+	if err != nil || len(fields) != 0 || p.Width < 0 || p.Height < 0 || p.Modifiers < 0 || p.Buttons < 0 || p.Count < 0 {
+		return packet{}, errInvalidPacket
+	}
+	return p, nil
+}

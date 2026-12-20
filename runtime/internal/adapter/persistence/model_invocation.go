@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
@@ -85,11 +86,15 @@ func (m *ModelInvocationStore) start(ctx context.Context, sessionID identity.Ses
 		if err := instant.Validate(invocation.StartedAt); err != nil {
 			return fmt.Errorf("sqlite: model invocation start time: %w", err)
 		}
+		requested, err := encodeStoredJSON(invocation.Requested)
+		if err != nil {
+			return err
+		}
 		result, err := m.db.connection(ctx).ExecContext(ctx, `INSERT INTO model_invocations(
-		   call_id, session_id, run_id, segment_id, state, started_at, finished_at, logical_purpose)
-		 SELECT ?, session_id, run_id, ?, ?, ?, NULL, ?
+		   call_id, session_id, run_id, segment_id, state, started_at, finished_at, logical_purpose,logical_request)
+		 SELECT ?, session_id, run_id, ?, ?, ?, NULL, ?,?
 		   FROM runs
-		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SegmentID, string(modelref.InvocationStarted), invocation.StartedAt.UTC().UnixNano(), invocation.Purpose.String(), runID, sessionID, string(rundomain.Running), invocation.SegmentID)
+		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SegmentID, string(modelref.InvocationStarted), invocation.StartedAt.UTC().UnixNano(), invocation.Purpose.String(), string(requested), runID, sessionID, string(rundomain.Running), invocation.SegmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: start model invocation %q: %w", invocation.CallID, err)
 		}
@@ -99,6 +104,27 @@ func (m *ModelInvocationStore) start(ctx context.Context, sessionID identity.Ses
 		}
 		if changed != 1 {
 			return fmt.Errorf("sqlite: model invocation %q has no owning active Run", invocation.CallID)
+		}
+		if invocation.Inputs.Opening {
+			// Automatic Goal rounds have no opening user item.
+			if _, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE session_inputs SET applied_call_id=?
+                WHERE run_id=? AND origin=? AND applied_call_id IS NULL`, invocation.CallID, runID, transcript.UserInputOpening); err != nil {
+				return err
+			}
+		}
+		for _, item := range invocation.Inputs.Items {
+			result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE session_inputs SET applied_call_id=?
+              WHERE run_id=? AND item_id=? AND applied_call_id IS NULL`, invocation.CallID, runID, item)
+			if err != nil {
+				return err
+			}
+			count, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if count != 1 {
+				return errors.New("sqlite: input dispatch does not match an unapplied input")
+			}
 		}
 		return nil
 	})
@@ -148,17 +174,27 @@ func encodeLogicalModelEvidence(invocation runs.ModelInvocationCommit) (*string,
 	return new(string(data)), nil
 }
 
-const modelInvocationColumns = `run_id, call_id, segment_id, logical_purpose, state, started_at, finished_at, first_output_latency_millis, outcome_evidence`
+const modelInvocationColumns = `run_id, call_id, segment_id, logical_purpose, logical_request,state, started_at, finished_at, first_output_latency_millis, outcome_evidence`
 
-func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID identity.RunID, beforeStartedAt int64, beforeCallID string, limit int) ([]runs.ModelInvocationCommit, error) {
+func (m *ModelInvocationStore) LastInvocation(ctx context.Context, id identity.RunID) (sessions.InvocationPosition, error) {
+	var pos sessions.InvocationPosition
+	err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT started_at,call_id FROM model_invocations WHERE run_id=? AND endpoint_json IS NULL ORDER BY started_at DESC,call_id DESC LIMIT 1`, id).Scan(&pos.StartedAt, &pos.CallID)
+	return pos, err
+}
+
+func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID identity.RunID, after, through sessions.InvocationPosition, limit int) ([]runs.ModelInvocationCommit, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]runs.ModelInvocationCommit, error) {
 		query := `SELECT ` + modelInvocationColumns + ` FROM model_invocations WHERE run_id = ? AND endpoint_json IS NULL`
 		args := []any{runID}
-		if beforeCallID != "" {
-			query += ` AND (started_at, call_id) < (?, ?)`
-			args = append(args, beforeStartedAt, beforeCallID)
+		if after.CallID != "" {
+			query += ` AND (started_at, call_id) > (?, ?)`
+			args = append(args, after.StartedAt, after.CallID)
 		}
-		query += ` ORDER BY started_at DESC, call_id DESC LIMIT ?`
+		if through.CallID != "" {
+			query += ` AND (started_at, call_id)<=(?,?)`
+			args = append(args, through.StartedAt, through.CallID)
+		}
+		query += ` ORDER BY started_at ASC, call_id ASC LIMIT ?`
 		args = append(args, limit)
 		rows, err := m.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
@@ -180,36 +216,15 @@ func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID i
 	})
 }
 
-func (m *ModelInvocationStore) ListSessionInvocations(ctx context.Context, sessionID identity.SessionID) ([]sessions.TrajectoryModel, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]sessions.TrajectoryModel, error) {
-		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT `+modelInvocationColumns+`
-			FROM model_invocations WHERE session_id = ? AND endpoint_json IS NULL
-			ORDER BY started_at, call_id`, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list Session model invocations: %w", err)
-		}
-		defer rows.Close()
-		var records []sessions.TrajectoryModel
-		for rows.Next() {
-			record, err := scanModelInvocation(rows)
-			if err != nil {
-				return nil, err
-			}
-			records = append(records, record)
-		}
-		return records, rows.Err()
-	})
-}
-
 func scanModelInvocation(row scanRow) (sessions.TrajectoryModel, error) {
 	var value sessions.TrajectoryModel
 	record := &value.Invocation
-	var purpose, state string
+	var purpose, requested, state string
 	var startedAt int64
 	var finishedAt sql.NullInt64
 	var evidence sql.NullString
 	var latency sql.NullInt64
-	if err := row.Scan(&value.RunID, &record.CallID, &record.SegmentID, &purpose, &state, &startedAt, &finishedAt, &latency, &evidence); err != nil {
+	if err := row.Scan(&value.RunID, &record.CallID, &record.SegmentID, &purpose, &requested, &state, &startedAt, &finishedAt, &latency, &evidence); err != nil {
 		return sessions.TrajectoryModel{}, fmt.Errorf("sqlite: scan model invocation: %w", err)
 	}
 	if err := value.RunID.Validate(); err != nil {
@@ -217,6 +232,12 @@ func scanModelInvocation(row scanRow) (sessions.TrajectoryModel, error) {
 	}
 	var err error
 	if record.Purpose, err = rundomain.ParseModelCallPurpose(purpose); err != nil {
+		return sessions.TrajectoryModel{}, err
+	}
+	if err := decodeStoredJSON([]byte(requested), &record.Requested); err != nil {
+		return sessions.TrajectoryModel{}, err
+	}
+	if err := record.Requested.ValidateExact(); err != nil {
 		return sessions.TrajectoryModel{}, err
 	}
 	record.State = modelref.InvocationState(state)

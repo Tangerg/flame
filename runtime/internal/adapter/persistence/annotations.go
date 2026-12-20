@@ -18,11 +18,16 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 			return err
 		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_annotations
-		(command_id,installation,release,contribution,contract,session_id,run_id,item_id,content,created_at_ns)
-		VALUES (?,?,?,?,?,?,?,?,?,?)
-		ON CONFLICT(command_id) DO UPDATE SET command_id=excluded.command_id
-		WHERE (installation,release,contribution,contract,session_id,run_id,item_id,content)=
-		      (excluded.installation,excluded.release,excluded.contribution,excluded.contract,excluded.session_id,excluded.run_id,excluded.item_id,excluded.content)`, e.CommandID, e.Source.InstallationID, e.Source.Release, e.Source.Contribution, e.Source.ContractReference, e.Subject.SessionID, e.Subject.RunID, e.Subject.ItemID, e.Content.String(), e.CreatedAt.UnixNano())
+        (command_id,installation,release,contribution,contract,session_id,run_id,item_id,content,created_at_ns,
+        history_id,digest,contract_digest,author,position,supersedes_id)
+        SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,nullif(?16,'')
+        WHERE ?16='' OR EXISTS (
+        SELECT 1 FROM session_annotations
+        WHERE command_id=?16 AND installation=?2 AND release=?3 AND contribution=?4 AND contract=?5
+        AND session_id=?6 AND run_id=?7 AND item_id=?8 AND history_id=?11 AND digest=?12 AND contract_digest=?13 AND author=?14)
+        ON CONFLICT DO NOTHING`, e.CommandID, e.Source.InstallationID, e.Source.Release, e.Source.Contribution, e.Source.ContractReference,
+			e.Subject.SessionID, e.Subject.RunID, e.Subject.ItemID, e.Content.String(), e.CreatedAt.UnixNano(), e.Subject.HistoryID,
+			e.Subject.Digest, e.Source.ContractDigest, e.Author, e.Position.String(), e.SupersedesID)
 		if err != nil {
 			return err
 		}
@@ -34,14 +39,12 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 	})
 }
 
-const sessionAnnotationPredicate = `session_id = ?1
-	OR run_id IN (SELECT run_id FROM runs WHERE session_id = ?1)
-	OR item_id IN (SELECT item_id FROM history_items WHERE session_id = ?1)`
+const sessionAnnotationPredicate = `session_id = ?1`
 
 func (s *annotationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]annotation.Entry, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]annotation.Entry, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT command_id,installation,release,contribution,contract,
-	session_id,run_id,item_id,content,created_at_ns FROM session_annotations WHERE `+sessionAnnotationPredicate+` ORDER BY created_at_ns,command_id`, sessionID)
+	session_id,run_id,item_id,content,created_at_ns,history_id,digest,contract_digest,author,position,coalesce(supersedes_id,'') FROM session_annotations WHERE `+sessionAnnotationPredicate+` ORDER BY created_at_ns,command_id`, sessionID)
 		if err != nil {
 			return nil, err
 		}
@@ -49,12 +52,16 @@ func (s *annotationStore) ListSession(ctx context.Context, sessionID identity.Se
 		entries := make([]annotation.Entry, 0)
 		for rows.Next() {
 			var e annotation.Entry
-			var content []byte
+			var content, position []byte
 			var ns int64
-			if err := rows.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &content, &ns); err != nil {
+			if err := rows.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &content, &ns, &e.Subject.HistoryID, &e.Subject.Digest, &e.Source.ContractDigest, &e.Author, &position, &e.SupersedesID); err != nil {
 				return nil, err
 			}
 			e.CreatedAt = time.Unix(0, ns).UTC()
+			e.Position, err = framevalue.ParseJSON(position)
+			if err != nil {
+				return nil, err
+			}
 			e.Content, err = framevalue.ParseJSON(content)
 			if err != nil {
 				return nil, err

@@ -2,7 +2,7 @@ package terminal
 
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -60,7 +60,7 @@ func (a *app) buildScreens(cfg appConfig) {
 	a.screens.usage = &usageScreens{screenHost: host, service: a.runtime}
 	a.screens.mcp = &mcpScreens{
 		screenHost: host, service: a.runtime, setApprovalRule: a.screens.approvals.setApprovalRule,
-		pendingAuthorizationStarts: make(map[protocol.MCPServerID]mcpAuthorizationStart),
+		pendingAuthorizationStarts: make(map[string]mcpAuthorizationStart),
 	}
 	a.screens.skills = &skillScreens{screenHost: host, service: a.runtime}
 	a.screens.hooks = &hookScreens{screenHost: host, service: a.runtime}

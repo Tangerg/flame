@@ -13,7 +13,8 @@ import (
 )
 
 type forkRuntime interface {
-	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
+	PreviewFork(context.Context, conversation.ForkSession) (protocol.Preview, error)
+	ForkSession(context.Context, protocol.Preview, authoring.CommandID, mutation.Delivery) (conversation.Session, error)
 }
 
 type ForkResult struct {
@@ -25,25 +26,41 @@ func Fork(ctx context.Context, runtime forkRuntime, store *workbench.Store, requ
 	if store == nil {
 		return ForkResult{}, workbench.ErrUnavailable
 	}
-	guard, err := policy.NewGuard()
+	if err := request.Validate(); err != nil {
+		return ForkResult{}, err
+	}
+	pending, found, err := store.PendingSessionFork(request)
 	if err != nil {
 		return ForkResult{}, err
 	}
-	pending, err := store.ReserveSessionFork(workbench.PendingSessionFork{
-		Request: request, CommandID: mutation.NewCommandID(), Replay: guard,
-	})
-	if err != nil {
-		return ForkResult{}, fmt.Errorf("reserve session fork: %w", err)
-	}
-	child, err := mutation.Submit(ctx, policy, pending.Replay,
-		func(ctx context.Context) (conversation.Session, error) {
-			if err := store.DispatchReady(); err != nil {
-				return conversation.Session{}, err
-			}
-			return runtime.ForkSession(ctx, pending.Request, pending.CommandID)
+	if !found {
+		approval, err := runtime.PreviewFork(ctx, request)
+		if err != nil {
+			return ForkResult{}, err
+		}
+		guard, err := policy.NewGuard()
+		if err != nil {
+			return ForkResult{}, err
+		}
+		proposed := mutation.NewCommandID()
+		pending, err = store.ReserveSessionFork(workbench.PendingSessionFork{
+			Request: request, Preview: approval, CommandID: proposed, Replay: guard,
 		})
+		if err != nil {
+			return ForkResult{}, fmt.Errorf("reserve session fork: %w", err)
+		}
+		found = pending.CommandID != proposed
+	}
+	mode, err := policy.Delivery(pending.Replay, found)
 	if err != nil {
-		if failure, ok := errors.AsType[protocol.Failure](err); !ok || !failure.RPCData().RecordedOutcome {
+		return ForkResult{}, err
+	}
+	if err := store.DispatchReady(); err != nil {
+		return ForkResult{}, err
+	}
+	child, err := runtime.ForkSession(ctx, pending.Preview, pending.CommandID, mode)
+	if err != nil {
+		if !mutation.DefinitelyRejected(err) {
 			return ForkResult{}, fmt.Errorf("session fork outcome is unknown (repeat the original request to recover): %w", err)
 		}
 		return ForkResult{}, errors.Join(err, store.SettleSessionFork(pending))

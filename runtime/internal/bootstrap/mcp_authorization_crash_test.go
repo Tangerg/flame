@@ -27,19 +27,19 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	cfg := testRuntimeConfigAt(t, data, os.Getenv(externalAuthorizationCrashRunner))
 	r := poMCPOpen(t, cfg)
 	installExternalConnector(r)
-	serverID := r.createUserServer(protocol.MCPServerCandidate{
-		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint) + "/mcp"},
-		HandshakeSeconds: 0,
-	}, "create-server")
-	r.waitServerState(t.Context(), serverID.Origin, serverID.Name, protocol.MCPServerNeedsAuth)
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: serverID},
-		"authorize-before-crash").(*protocol.MCPAuthorizationAttemptRef)
-	attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), ref.AttemptID)
+	serverID := r.createUserServer(protocol.MCPServerDraft{
+		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint) + "/mcp"},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-server"))
+	r.waitServerState(t.Context(), serverID, protocol.MCPServerAuthorizationRequired)
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverID),
+		"authorize-before-crash").(*protocol.MCPAuthorization)
+	attempt, err := r.authorization(t.Context(), ref.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
-		t.Fatalf("unexpected starting state: %s", attempt.Status.Type)
+	if attempt.State != protocol.MCPAuthorizationPending {
+		t.Fatalf("unexpected starting state: %s", attempt.State)
 	}
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, os.Getenv(externalAuthorizationCrashEndpoint)+"/observed", nil)
 	if err != nil {
@@ -95,7 +95,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 	cfg := testRuntimeConfigAt(t, data, runnerDir)
 	restored := poMCPOpen(t, cfg)
 	attempt := awaitMCPAuthorization(t, restored, string(id))
-	if attempt.Status.Type != protocol.MCPAuthorizationAttemptUnconfirmed || attempt.FinishedAt == nil {
+	if attempt.State != protocol.MCPAuthorizationFailed || attempt.Problem == nil || attempt.Problem.Code != "effect_unresolved" || attempt.FinishedAt == nil {
 		t.Fatalf("restored authorization = %+v", attempt)
 	}
 }

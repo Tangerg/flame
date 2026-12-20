@@ -10,11 +10,12 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -54,12 +55,15 @@ func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel
 	return modeladapter.NewResolvedEmbedding(&providerEmbedding{use: use}, opened.Space, modeladapter.Pricing(profile.ID, profile.Models), use.Close)
 }
 
-func (p *ModelProviders) RemoteModels(ctx context.Context, connection modelprovider.Connection) (_ []string, returned error) {
+func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.ContributionSource, connection modelprovider.Connection) (_ []string, returned error) {
 	use, profile, err := p.openUse(ctx, connection)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
+	if use.binding.ContributionSource() != source {
+		return nil, modelapp.ErrProviderChanged
+	}
 	if profile.ModelSource != modelprovider.EndpointModels {
 		return nil, errors.New("model providers: provider uses its published model catalog")
 	}
@@ -70,12 +74,15 @@ func (p *ModelProviders) RemoteModels(ctx context.Context, connection modelprovi
 	return providerMethod(ctx, use, method, "", connection)
 }
 
-func (p *ModelProviders) Verify(ctx context.Context, connection modelprovider.Connection) (returned error) {
+func (p *ModelProviders) Verify(ctx context.Context, source extension.ContributionSource, connection modelprovider.Connection) (returned error) {
 	use, _, err := p.openUse(ctx, connection)
 	if err != nil {
 		return err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
+	if use.binding.ContributionSource() != source {
+		return modelapp.ErrProviderChanged
+	}
 	method, err := modelprovider.VerifyMethod()
 	if err != nil {
 		return err

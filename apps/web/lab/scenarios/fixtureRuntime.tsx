@@ -184,11 +184,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     function extendRecordedSource(snapshot: RuntimeAgentSessionSnapshot) {
       if (!query.has("long-result")) return;
       const read = snapshot.items.find(
-        (item) => item.type === "toolCall" && item.tool.name === "read",
+        (item) => item.body.type === "tool" && item.body.tool.name === "read",
       );
-      if (!read || read.type !== "toolCall")
+      if (!read || read.body.type !== "tool")
         throw new Error("The fixture needs a read call to show a long result");
-      read.tool.result = {
+      read.body.structured = {
         content: Array.from(
           { length: 82 },
           (_, index) =>
@@ -258,25 +258,42 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         mcpServers: query.has("mcp-transport")
           ? [
               {
-                id: {
-                  origin: { type: "user" },
-                  name: query.has("long-mcp")
-                    ? "workspace-permissions-toolserver"
-                    : "workspace-tools",
-                },
-                revision: "visual-mcp-revision",
+                id: "visual-mcp",
+                origin: "user",
+                editable: true,
+                enabled: true,
+                description: "",
+                name: query.has("long-mcp")
+                  ? "workspace-permissions-toolserver"
+                  : "workspace-tools",
+                version: "visual-mcp-revision",
                 connection:
-                  query.get("mcp-transport") === "streamableHttp"
+                  query.get("mcp-transport") === "http"
                     ? {
-                        type: "streamableHttp",
+                        transport: "http",
                         url: "https://example.invalid/mcp",
-                        authorizationMasked: "synthetic-mask",
+                        authorization: { configured: true },
                       }
-                    : { type: "stdio", command: "npx", args: [] },
-                handshakeSeconds: 30,
-                status: query.has("long-mcp")
-                  ? { type: "failed", error: { type: "mcp_configuration_failed" } }
-                  : { type: "connected", toolCount: 1 },
+                    : {
+                        transport: "stdio",
+                        executable: {
+                          id: "visual-program",
+                          version: "v1",
+                          enabled: true,
+                          label: "npx",
+                        },
+                      },
+                handshakeMs: 30000,
+                ...(query.has("long-mcp")
+                  ? {
+                      state: "failed" as const,
+                      problem: {
+                        code: "mcp_configuration_failed",
+                        message: "Configuration failed",
+                        recovery: "review" as const,
+                      },
+                    }
+                  : { state: "ready" as const, toolCount: 1 }),
               },
             ]
           : undefined,

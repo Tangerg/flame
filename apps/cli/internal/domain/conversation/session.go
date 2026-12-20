@@ -17,6 +17,7 @@ import (
 )
 
 type Session struct {
+	Start                protocol.Action
 	HistoryID            string
 	LastRootID           string
 	ID                   string
@@ -41,7 +42,7 @@ func (s Session) Key() protocol.SessionKey {
 }
 
 func (s Session) Equal(other Session) bool {
-	return s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
+	return equalAction(s.Start, other.Start) && s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
 		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
 		s.Workspace == other.Workspace &&
@@ -113,6 +114,7 @@ type SessionPage struct {
 }
 
 type SessionSnapshot struct {
+	Deliveries  []protocol.Delivery
 	Session     Session
 	Transcript  []Block
 	BeforeItems string
@@ -188,7 +190,7 @@ type snapshotTranscript struct {
 func (s SessionSnapshot) validateTranscript() (snapshotTranscript, error) {
 	indexed := snapshotTranscript{byIdentity: make(map[string]Block, len(s.Transcript))}
 	for i, block := range s.Transcript {
-		if err := block.validateLifecycle(block.Status != BlockStatusRunning); err != nil {
+		if err := block.Validate(); err != nil {
 			return snapshotTranscript{}, fmt.Errorf("session snapshot: transcript block %d: %w", i+1, err)
 		}
 		identity := BlockKey(block.RunID, block.ID)
@@ -366,8 +368,8 @@ func (s SessionSnapshot) validateWaitingLifecycle(active Run, transcript snapsho
 		return fmt.Errorf("session snapshot: waiting run: %w", err)
 	}
 	for _, interrupt := range s.Interrupts {
-		itemID := InterruptItemID(interrupt)
-		runID := InterruptRunID(interrupt)
+		itemID := interrupt.Target().ItemID
+		runID := interrupt.Target().RunID
 		run, runExists := runs.byID[runID]
 		block, exists := transcript.byIdentity[BlockKey(runID, itemID)]
 		rootID := run.Lineage.RootRunID()
@@ -392,49 +394,20 @@ func (c *Conversation) RestoreSnapshot(snapshot SessionSnapshot) error {
 		return err
 	}
 	next := New()
-	next.blocks = make([]transcriptBlock, 0, len(snapshot.Transcript))
-	for _, block := range snapshot.Transcript {
-		next.appendBlock(BlockKey(block.RunID, block.ID), block)
+	next.blocks = make([]Block, len(snapshot.Transcript))
+	for i, block := range snapshot.Transcript {
+		next.blocks[i] = block.Clone()
 	}
 	next.plan = ClonePlan(snapshot.Plan)
-	next.snapshotSegmentsByRun = make(map[string]string)
 	for _, run := range snapshot.Runs {
-		next.rememberRun(run)
-		if run.Status == protocol.RunStatusRunning {
-			next.snapshotSegmentsByRun[run.ID] = run.ActiveSegmentID
-		}
+		next.runs[run.ID] = run.Clone()
+		next.runOrder = append(next.runOrder, run.ID)
 	}
-	if active, ok := snapshot.ActiveRun(); ok {
-		next.runID = active.ID
-		next.segmentID = active.ActiveSegmentID
-		if active.Status == protocol.RunStatusWaiting {
-			next.interrupts = CloneInterrupts(snapshot.Interrupts)
-		}
-	} else if latest, ok := snapshot.LatestRun(); ok {
+	if latest, ok := snapshot.LatestRun(); ok {
 		next.runID = latest.ID
 	}
+	next.interrupts = CloneInterrupts(snapshot.Interrupts)
 	*c = *next
-	return nil
-}
-
-func (c *Conversation) RestoreAttachedSnapshot(snapshot SessionSnapshot, stream SegmentStream) error {
-	if err := stream.ValidateSubscription(); err != nil {
-		return fmt.Errorf("restore attached snapshot: %w", err)
-	}
-	active, ok := snapshot.ActiveRun()
-	if !ok || active.Status != protocol.RunStatusRunning {
-		return errors.New("restore attached snapshot: snapshot has no running run")
-	}
-	if active.ID != stream.RunID || active.ActiveSegmentID != stream.SegmentID {
-		return fmt.Errorf(
-			"restore attached snapshot: stream %s/%s does not match run %s/%s",
-			stream.RunID, stream.SegmentID, active.ID, active.ActiveSegmentID,
-		)
-	}
-	if err := c.RestoreSnapshot(snapshot); err != nil {
-		return err
-	}
-	c.checkpoint = stream.HeadEventID
 	return nil
 }
 

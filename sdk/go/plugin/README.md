@@ -169,7 +169,8 @@ A model Tool and a matching Frame command can share the handler. A Tool with a
 narrower public input maps that input to its business request at the boundary.
 An owner-specific reply decoder can check the retained result before replay.
 
-`ToolContextFromContext` returns the Run's execution directory in `CWD`, including
+`ToolContextFromContext` returns the captured `SessionID` and the Run's
+execution directory in `CWD`, including
 an isolated worktree. Use the captured `Project` identity for project data.
 A backend granted the original workspace also receives `WorkspaceCWD`. Its
 absence leaves that directory undisclosed.

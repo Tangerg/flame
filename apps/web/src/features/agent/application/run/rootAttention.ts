@@ -8,7 +8,6 @@ import {
 import type { RootRunSettlement as ComponentRootRunSettlement } from "@flame/component-sdk";
 export interface RootRunSettlement extends ComponentRootRunSettlement {
   runId: string;
-  segmentId: string | null;
   lossReason?: LossReason;
 }
 
@@ -16,17 +15,16 @@ export function projectRootRunSettlement(
   previous: AgentSessionView,
   next: AgentSessionView,
   runId: string,
-  segmentId: string | null,
 ): RootRunSettlement | null {
   if (previous === next) return null;
   const before = previous.runsById.get(runId);
   const run = next.runsById.get(runId);
   if (
-    !before ||
+    (before === undefined && previous.historyId !== next.historyId) ||
     !run ||
     run.parentRunId !== null ||
-    before.status === run.status ||
-    before.status === "finished" ||
+    before?.status === run.status ||
+    before?.status === "finished" ||
     run.status === "running"
   )
     return null;
@@ -36,7 +34,6 @@ export function projectRootRunSettlement(
   return {
     sessionId: run.sessionId,
     runId,
-    segmentId,
     status: run.status === "waiting" ? "needsInput" : state === "unconfirmed" ? "error" : state,
     errorMessage: problem?.message ?? null,
     ...(problem?.lossReason ? { lossReason: problem.lossReason } : {}),

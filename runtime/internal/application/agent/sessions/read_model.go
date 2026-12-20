@@ -2,14 +2,13 @@ package sessions
 
 import (
 	"context"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"strconv"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
@@ -49,11 +48,11 @@ func (e CatalogEntry) Version() string {
 
 const viewPageNamespace = "sessions"
 
-const catalogAnchorFields = 3
+const catalogAnchorFields = 4
 
-func catalogAnchorKey(entry CatalogEntry) []string {
+func catalogAnchorKey(entry CatalogEntry, through int64) []string {
 	value := entry.Session
-	key := [catalogAnchorFields]string{strconv.FormatBool(entry.Preferences.Favorite), strconv.FormatInt(entry.LastActivityAt.UnixNano(), 10), value.ID().String()}
+	key := [catalogAnchorFields]string{strconv.FormatBool(entry.Preferences.Favorite), strconv.FormatInt(entry.LastActivityAt.UnixNano(), 10), value.ID().String(), strconv.FormatInt(through, 10)}
 	return key[:]
 }
 
@@ -102,6 +101,18 @@ func (c *Coordinator) ListPage(
 	if err != nil {
 		return pagination.Page[CatalogEntry]{}, err
 	}
+	var through int64
+	if after == nil {
+		through, err = c.sessions.CatalogVersion(ctx)
+		if err != nil {
+			return pagination.Page[CatalogEntry]{}, err
+		}
+	} else {
+		through, err = strconv.ParseInt(encodedAnchor[3], 10, 64)
+		if err != nil || through <= 0 {
+			return pagination.Page[CatalogEntry]{}, pagination.ErrInvalidCursor
+		}
+	}
 	// A running tree can have an in-process stop or recovery barrier. Filter
 	// those candidates before taking the page, even if they occupy a full read.
 	values := make([]CatalogEntry, 0, size+1)
@@ -110,7 +121,7 @@ func (c *Coordinator) ListPage(
 		if err != nil {
 			return pagination.Page[CatalogEntry]{}, err
 		}
-		rows, err := c.sessions.ListPage(ctx, read)
+		rows, err := c.sessions.ListPage(ctx, read, through)
 		if err != nil {
 			return pagination.Page[CatalogEntry]{}, err
 		}
@@ -132,7 +143,7 @@ func (c *Coordinator) ListPage(
 		}
 		after = &anchor
 	}
-	return pagination.PageOf(values, size, viewPageNamespace, filterIdentity, catalogAnchorKey)
+	return pagination.PageOf(values, size, viewPageNamespace, filterIdentity, func(e CatalogEntry) []string { return catalogAnchorKey(e, through) })
 }
 
 func (c *Coordinator) Info(ctx context.Context, id identity.SessionID) (Info, error) {

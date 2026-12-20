@@ -21,7 +21,11 @@ func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
 	if err := os.Symlink(filepath.Join("nested", "inside.txt"), filepath.Join(root, "inside-link")); err != nil {
 		t.Fatal(err)
 	}
-	read, err := (FileBrowser{}).Read(t.Context(), root, workspaceapp.FileReadPlan{Path: "inside-link", MaxBytes: workspaceapp.DefaultFileReadBytes})
+	bound, err := (Resolver{}).Bind(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := (FileBrowser{}).Read(t.Context(), bound, workspaceapp.FileReadPlan{Path: "inside-link", MaxBytes: workspaceapp.DefaultFileReadBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,8 +41,33 @@ func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := (FileBrowser{}).Read(
-		t.Context(), root, workspaceapp.FileReadPlan{Path: "outside-link", MaxBytes: workspaceapp.DefaultFileReadBytes},
+		t.Context(), bound, workspaceapp.FileReadPlan{Path: "outside-link", MaxBytes: workspaceapp.DefaultFileReadBytes},
 	); !errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
 		t.Fatalf("escaping symlink error = %v, want ErrPathOutsideRoot", err)
+	}
+}
+
+func TestFileBrowserRejectsReplacedRootHandle(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "workspace")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := (Resolver{}).Bind(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(root, filepath.Join(parent, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "notes"), []byte("replacement"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = (FileBrowser{}).Read(t.Context(), bound, workspaceapp.FileReadPlan{Path: "notes", MaxBytes: workspaceapp.DefaultFileReadBytes})
+	if !errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
+		t.Fatalf("stale directory read = %v", err)
 	}
 }

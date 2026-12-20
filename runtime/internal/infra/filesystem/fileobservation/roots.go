@@ -13,6 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
+var ErrBoundaryReplaced = errors.New("observation boundary was replaced")
+
 type observationRoots struct {
 	byBoundary map[string]*os.Root
 	closeOnce  sync.Once
@@ -186,7 +188,7 @@ func (r *observationRoots) access(boundary, physical string) (observedName, bool
 			return observedName{}, false, fmt.Errorf("inspect pinned observation boundary %q: %w", boundary, err)
 		}
 		if !os.SameFile(named, pinned) {
-			return observedName{}, false, fmt.Errorf("observation boundary %q was replaced", boundary)
+			return observedName{}, false, fmt.Errorf("%w: %q", ErrBoundaryReplaced, boundary)
 		}
 	}
 	inside, err := filesystem.ContainsPath(boundary, physical)

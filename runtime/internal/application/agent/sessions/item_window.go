@@ -20,11 +20,11 @@ var ErrItemNotCommitted = errors.New("sessions: input has not committed a transc
 var ErrItemExceedsWindow = errors.New("sessions: the first item cannot fit in this window")
 
 type ItemFilter struct {
+	Through         int64
 	SessionID       identity.SessionID
 	HistoryID       string
 	RunID           identity.RunID
 	IncludeChildren bool
-	AllowChildRun   bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
 	ResultSource    tool.Ref
@@ -52,7 +52,7 @@ type ItemRecord struct {
 
 type ItemConsumer func(ItemRecord) (bool, error)
 
-func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID, allowChild bool) (ItemRecord, bool, error) {
+func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID) (ItemRecord, bool, error) {
 	var item ItemRecord
 	var found bool
 	err := c.readSnapshot(ctx, func(tx context.Context) error {
@@ -62,7 +62,7 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err := c.checkHistory(tx, id, history); err != nil {
 			return err
 		}
-		filter := ItemFilter{SessionID: id, HistoryID: history, ItemID: itemID, IncludeChildren: allowChild, Order: transcript.NewestFirst}
+		filter := ItemFilter{SessionID: id, HistoryID: history, ItemID: itemID, IncludeChildren: true, Order: transcript.NewestFirst}
 		err := c.transcript.WalkItems(tx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
 			item, found = row, true
 			return false, nil
@@ -107,7 +107,7 @@ func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor 
 			filter.HistoryID = current
 		}
 		if !filter.RunID.IsZero() {
-			value, err := c.Run(tx, RunQuery{ID: filter.RunID, AllowChildRun: filter.AllowChildRun})
+			value, err := c.Run(tx, filter.RunID)
 			if err != nil {
 				return err
 			}
@@ -136,7 +136,16 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	if err != nil {
 		return "", err
 	}
+	// Descending ordinal reads are already bounded by the previous page.
+	bounded := results || f.Order == transcript.OldestFirst
 	var after ItemPosition
+	if bounded && len(key) > 0 {
+		f.Through, err = strconv.ParseInt(key[len(key)-1], 10, 64)
+		if err != nil || f.Through <= 0 {
+			return "", pagination.ErrInvalidCursor
+		}
+		key = key[:len(key)-1]
+	}
 	if key != nil {
 		switch {
 		case results && len(key) == 2:
@@ -186,6 +195,15 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	key = []string{strconv.FormatInt(last.Ordinal, 10)}
 	if results {
 		key = []string{strconv.FormatInt(last.SettledAt, 10), last.ItemID.String()}
+	}
+	if bounded {
+		if f.Through == 0 {
+			f.Through, err = c.transcript.LastOrdinal(ctx, f.SessionID)
+			if err != nil {
+				return "", err
+			}
+		}
+		key = append(key, strconv.FormatInt(f.Through, 10))
 	}
 	return pagination.Encode(namespace, scope, key)
 }

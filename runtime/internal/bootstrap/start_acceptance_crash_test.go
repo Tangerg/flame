@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-const startCrashKey = "start-opening-crash"
+const startCrashKey = "test-command-start-opening-crash"
 
 func TestStartAcceptanceCrashHelper(t *testing.T) {
 	phase := os.Getenv("FLAME_TEST_START_CRASH")
@@ -53,18 +53,18 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
 	if phase == "commit" {
-		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		options := runCommandOptions(endpoint, startCrashKey, protocol.InterruptApproval)
+		options := runCommandOptions(endpoint, startCrashKey)
 		result := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "retain the original opening"}},
 		}, options)
 		t.Fatalf("start commit crash was not reached: %v", result.Failure)
 	}
 	ack := recordedCommand[protocol.Started](t, t.Context(), endpoint, delivery.RunsStart, startCrashKey)
-	page, err := api.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: ack.SessionID})
+	page, err := api.query[*protocol.Page[protocol.Run]](t.Context(), "runs.list", protocol.ListRunsRequest{SessionID: ack.SessionID})
 	if err != nil || len(page.Data) != 1 || page.Data[0].ID != ack.RunID {
 		t.Fatalf("lookup changed original Run history: %+v,%v", page, err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -14,55 +15,65 @@ import (
 )
 
 type preparer interface {
-	PrepareFeedback(context.Context, extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error)
+	FeedbackSource(context.Context) (extension.AnnotationSource, bool, error)
+	PrepareFeedback(context.Context, extension.AnnotationSource, extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error)
 }
 type ledger interface {
 	Append(context.Context, annotation.Entry) error
 }
 
 type Command struct {
-	Subject annotation.Subject
-	Source  *extension.ContributionSource
-	Payload framevalue.JSON
+	Subject      annotation.Subject
+	Source       extension.AnnotationSource
+	Author       string
+	Position     framevalue.JSON
+	SupersedesID string
+	Payload      framevalue.JSON
 }
 
 func (c Command) draft() extension.FeedbackDraft {
 	return extension.FeedbackDraft{
-		Source:    c.Source,
+		Source:    &c.Source.ContributionSource,
 		SessionID: c.Subject.SessionID.String(), RunID: c.Subject.RunID.String(), ItemID: c.Subject.ItemID.String(),
 		Payload: c.Payload,
 	}
 }
 
 type Recorder struct {
-	source preparer
-	ledger ledger
-	now    func() time.Time
+	publish invalidation.Publish
+	source  preparer
+	ledger  ledger
+	now     func() time.Time
 }
 
-func NewRecorder(source preparer, annotations ledger, now func() time.Time) (*Recorder, error) {
-	if lo.IsNil(source) || lo.IsNil(annotations) || now == nil {
-		return nil, errors.New("feedback: provider, annotation ledger and clock are required")
+func NewRecorder(source preparer, annotations ledger, now func() time.Time, publish invalidation.Publish) (*Recorder, error) {
+	if lo.IsNil(source) || lo.IsNil(annotations) || now == nil || publish == nil {
+		return nil, errors.New("feedback: provider, annotation ledger, clock and invalidations are required")
 	}
-	return &Recorder{source: source, ledger: annotations, now: now}, nil
+	return &Recorder{publish: publish, source: source, ledger: annotations, now: now}, nil
 }
 
-func (r *Recorder) Record(ctx context.Context, in Command) error {
-	write, err := r.Prepare(ctx, in)
-	if err != nil {
-		return err
-	}
-	return write(ctx)
+func (r *Recorder) Source(ctx context.Context) (extension.AnnotationSource, bool, error) {
+	return r.source.FeedbackSource(ctx)
 }
 
-func (r *Recorder) Prepare(ctx context.Context, in Command) (func(context.Context) error, error) {
+func (r *Recorder) Record(ctx context.Context, in Command, complete operation.Reply[annotation.Entry]) error {
 	if operation.Identity(ctx) == "" {
 		ctx = operation.Bind(ctx, "feedback.record", "")
 	}
-	source, content, err := r.source.PrepareFeedback(ctx, in.draft())
+	source, content, err := r.source.PrepareFeedback(ctx, in.Source, in.draft())
 	if err != nil {
-		return nil, err
+		return err
 	}
-	note := annotation.Entry{CommandID: operation.Identity(ctx), Source: source, Subject: in.Subject, Content: content, CreatedAt: r.now().UTC()}
-	return func(tx context.Context) error { return r.ledger.Append(tx, note) }, nil
+	if source != in.Source {
+		return annotation.ErrConflict
+	}
+	note := annotation.Entry{CommandID: operation.Identity(ctx), Source: source, Subject: in.Subject, Content: content, CreatedAt: r.now().UTC(), Author: in.Author, Position: in.Position, SupersedesID: in.SupersedesID}
+	if err := complete(ctx, func(tx context.Context) (annotation.Entry, error) {
+		return note, r.ledger.Append(tx, note)
+	}); err != nil {
+		return err
+	}
+	r.publish.Notify(invalidation.InSession(invalidation.Feedback, in.Subject.SessionID))
+	return nil
 }

@@ -17,14 +17,14 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := r.createUserServer(protocol.MCPServerCandidate{
+	server := r.createUserServer(protocol.MCPServerDraft{
 		Name: "authorization-finish", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeSeconds: 0,
-	}, "create-finish-server")
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-finish-server"))
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
-	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-finish-without-observer").(*protocol.MCPAuthorizationAttemptRef)
+	request := r.serverTarget(server)
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-finish-without-observer").(*protocol.MCPAuthorization)
 
 	path := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "external-servers.db")
 	db, err := persistencefixture.OpenExistingSQL(path)
@@ -32,7 +32,7 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	awaitPrivateAuthorizationSuccess(t, db, "SELECT status FROM attempts WHERE id=?", ref.AttemptID)
+	awaitPrivateAuthorizationSuccess(t, db, "SELECT status FROM attempts WHERE id=?", ref.ID)
 	if _, err := os.Stat(withheld); err != nil {
 		t.Fatalf("the original finish request was not withheld: %v", err)
 	}

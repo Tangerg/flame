@@ -3,20 +3,19 @@ package delivery
 import (
 	"context"
 	"errors"
+	"strconv"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func wireProjectErr(err error) error {
 	switch {
 	case errors.Is(err, project.ErrNotFound):
-		return protocol.ErrProjectNotFound
+		return protocol.ErrNotFound
 	case errors.Is(err, project.ErrRevisionConflict):
-		return protocol.NewFailure(protocol.ErrRevisionConflict, "the project changed after it was read", err)
+		return protocol.NewFailure(protocol.ErrVersionConflict, "the project changed after it was read", err)
 	case errors.Is(err, project.ErrNameRequired), errors.Is(err, project.ErrInstructionsTooLarge), errors.Is(err, project.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
@@ -25,11 +24,11 @@ func wireProjectErr(err error) error {
 }
 
 func (s *Handler) ListProjects(ctx context.Context, in protocol.ListProjectsRequest) (*protocol.Page[protocol.Project], error) {
-	limit, err := pagination.ParseLimit(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	page, err := s.projects.ListPage(ctx, in.Archived, in.Cursor, limit)
+	page, err := s.projects.ListPage(ctx, in.Archived, in.Search, position, limit)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
@@ -37,7 +36,7 @@ func (s *Handler) ListProjects(ctx context.Context, in protocol.ListProjectsRequ
 	for _, value := range page.Rows {
 		data = append(data, *presentProject(value))
 	}
-	return protocol.NewPageWithCursor(data, page.NextCursor), nil
+	return protocol.NewPageWithCursor(data, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
 func (s *Handler) GetProject(ctx context.Context, in protocol.GetProjectRequest) (*protocol.Project, error) {
@@ -52,42 +51,22 @@ func (s *Handler) GetProject(ctx context.Context, in protocol.GetProjectRequest)
 	return presentProject(value), nil
 }
 
-func (s *Handler) CreateProject(ctx context.Context, in protocol.CreateProjectRequest) (*protocol.Project, error) {
-	var created project.Project
-	if err := s.createProject(ctx, in, operation.DirectReply(&created)); err != nil {
-		return nil, err
-	}
-	return presentProject(created), nil
-}
-
 func (s *Handler) commitCreateProject(ctx context.Context, in protocol.CreateProjectRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.createProject(ctx, in, outcome.project()))
-}
-
-func (s *Handler) createProject(ctx context.Context, in protocol.CreateProjectRequest, complete operation.Reply[project.Project]) error {
-	return wireProjectErr(s.projects.Create(ctx, in.Name, in.Instructions, complete))
-}
-
-func (s *Handler) UpdateProject(ctx context.Context, in protocol.UpdateProjectRequest) (*protocol.Project, error) {
-	var updated project.Project
-	if err := s.updateProject(ctx, in, operation.DirectReply(&updated)); err != nil {
-		return nil, err
-	}
-	return presentProject(updated), nil
+	return wireProjectErr(s.projects.Create(ctx, in.Name, in.Instructions, outcome.project()))
 }
 
 func (s *Handler) commitUpdateProject(ctx context.Context, in protocol.UpdateProjectRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.updateProject(ctx, in, outcome.project()))
-}
-
-func (s *Handler) updateProject(ctx context.Context, in protocol.UpdateProjectRequest, complete operation.Reply[project.Project]) error {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return err
 	}
-	return wireProjectErr(s.projects.Update(ctx, id, in.ExpectedRevision, project.Patch{
+	revision, err := strconv.ParseUint(in.Version, 10, 64)
+	if err != nil || strconv.FormatUint(revision, 10) != in.Version {
+		return protocol.ErrVersionConflict
+	}
+	return wireProjectErr(s.projects.Update(ctx, id, revision, project.Patch{
 		Name: in.Name, Instructions: in.Instructions, Archived: in.Archived,
-	}, complete))
+	}, outcome.project()))
 }
 
 func presentProject(value project.Project) *protocol.Project {
@@ -95,6 +74,6 @@ func presentProject(value project.Project) *protocol.Project {
 	return &protocol.Project{
 		ID: snapshot.ID.String(), Name: snapshot.Name, Instructions: snapshot.Instructions,
 		Archived: snapshot.Archived, CreatedAt: snapshot.CreatedAt, UpdatedAt: snapshot.UpdatedAt,
-		Revision: snapshot.Revision,
+		Version: strconv.FormatUint(snapshot.Revision, 10),
 	}
 }

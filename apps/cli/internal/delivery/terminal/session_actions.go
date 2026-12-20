@@ -20,7 +20,7 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 			return errors.New("no unconfirmed rollback for this session")
 		}
 		l.runSessionChange("retrying the original rollback", editSession, func(ctx context.Context) (rollbackSettlement, error) {
-			result, err := session.SubmitRollback(ctx, l.runtime, l.workbench, pending, l.replayPolicy)
+			result, err := session.RecoverRollback(ctx, l.runtime, l.workbench, pending, l.replayPolicy)
 			return rollbackSettlement{result: result, err: err}, nil
 		}, l.applyRollbackSettlement)
 		return nil
@@ -146,8 +146,8 @@ func describeRollbackDraft(action string, recovery workbench.SessionRollbackReco
 	if recovery.Merged {
 		label += " · restored opening text before the newer draft"
 	}
-	if recovery.OpeningImages > 0 {
-		label += fmt.Sprintf(" · reattach %d inline images", recovery.OpeningImages)
+	if recovery.Attachments > 0 {
+		label += fmt.Sprintf(" · %d attachments restored", recovery.Attachments)
 	}
 	return label
 }
@@ -161,9 +161,17 @@ func parseRollbackArgument(sessionID, argument string) (conversation.RollbackTar
 	if isAllArgument(boundary) {
 		boundary = ""
 	}
-	scope := protocol.RestoreHistory
+	scope := protocol.RollbackHistory
 	if len(fields) == 2 {
-		scope = protocol.RestoreType(strings.ToLower(fields[1]))
+		switch strings.ToLower(fields[1]) {
+		case "history":
+		case "files":
+			scope = protocol.RollbackFiles
+		case "both":
+			scope = protocol.RollbackHistoryAndFiles
+		default:
+			return conversation.RollbackTarget{}, errors.New("rollback scope must be history, files or both")
+		}
 	}
 	return conversation.RollbackTarget{SessionID: sessionID, ToRunID: boundary, Scope: scope}, nil
 }

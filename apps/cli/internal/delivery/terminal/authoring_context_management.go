@@ -13,17 +13,17 @@ type agentDocumentScreens struct {
 }
 
 func (c *agentDocumentScreens) ShowAgentDocuments() {
-	workspace := c.session.current.Workspace.Path
+	workspace := c.session.current.Workspace
 	c.reader.show(&readerQuery{status: "loading agent documents", read: func(ctx context.Context) (readerDocument, error) {
-		documents, err := c.service.ListAgentDocuments(ctx, workspace)
+		documents, err := c.service.ListAgentDocuments(ctx, workspace.ID)
 		if err != nil {
 			return readerDocument{}, err
 		}
-		return agentDocumentsDocument(workspace, documents), nil
+		return agentDocumentsDocument(workspace.Path, documents), nil
 	}})
 }
 
-func agentDocumentsDocument(workspacePath string, documents []protocol.AgentDoc) readerDocument {
+func agentDocumentsDocument(workspacePath string, documents []protocol.Guidance) readerDocument {
 	if len(documents) == 0 {
 		return paragraphDocument("Agent documents", workspacePath, []string{"No AGENTS.md documents apply to this workspace."})
 	}

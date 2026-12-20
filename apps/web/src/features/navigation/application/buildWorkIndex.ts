@@ -62,6 +62,7 @@ function toWorkSession(
     ...(pendingReviews && { pendingReviews }),
     favorite: session.favorite,
     ...(session.projectId ? { projectId: session.projectId } : {}),
+    workspaceId: session.workspace.id,
     workspacePath: session.workspace.path,
     time: session.time,
   };
@@ -70,6 +71,7 @@ function toWorkSession(
 function toWorkFolder(folder: WorkspaceFolderSummary): WorkFolder {
   return {
     id: folder.id,
+    path: folder.path,
     name: folder.name,
     cwdMissing: folder.cwdMissing,
   };
@@ -97,7 +99,7 @@ export function buildWorkIndex({
   const hidden: WorkSession[] = [];
   const indexedDirectories = new Set<string>();
   for (const session of catalog) {
-    if (!session.projectId) indexedDirectories.add(session.workspacePath);
+    if (!session.projectId && session.workspaceId) indexedDirectories.add(session.workspaceId);
     if (isSessionHidden(session, hiddenSessions)) {
       hidden.push(session);
       continue;
@@ -109,7 +111,8 @@ export function buildWorkIndex({
       else byProject.set(session.projectId, [session]);
       continue;
     }
-    const key = session.workspacePath;
+    const key = session.workspaceId;
+    if (!key) continue;
     const directory = byDirectory.get(key);
     if (directory) directory.push(session);
     else byDirectory.set(key, [session]);

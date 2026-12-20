@@ -154,17 +154,19 @@ func (s *sessionHeader) drawGoal(view grid.View) {
 
 func goalUsageLabel(used protocol.GoalUsage) string {
 	var parts []string
-	if used.Runs > 0 {
-		parts = append(parts, countedNoun(used.Runs, "run"))
-	}
-	if used.Steps > 0 {
-		parts = append(parts, countedNoun(used.Steps, "step"))
-	}
-	if used.CostUSD != nil {
-		if *used.CostUSD > 0 {
-			parts = append(parts, format.USD(*used.CostUSD))
+	for _, metric := range []struct{ count, name string }{{used.Runs, "run"}, {used.Calls, "call"}} {
+		if metric.count == "0" {
+			continue
 		}
-	} else if used.Runs > 0 {
+		name := metric.name
+		if metric.count != "1" {
+			name += "s"
+		}
+		parts = append(parts, metric.count+" "+name)
+	}
+	if cost := used.Usage.Cost; cost != nil {
+		parts = append(parts, cost.Currency+" "+cost.Amount)
+	} else if used.Runs != "0" {
 		parts = append(parts, costUnavailable)
 	}
 	return strings.Join(parts, "  ")
@@ -373,7 +375,7 @@ func (s *statusView) Reset() {
 func (a *app) statusPanel() scene.Element {
 	type statusFrame struct {
 		session           *sessionContextLease
-		run, segment      string
+		run, condition    string
 		entry             *transcriptEntry
 		stop, live, usage image.Rectangle
 		shells            image.Rectangle
@@ -390,7 +392,7 @@ func (a *app) statusPanel() scene.Element {
 			panel := statusFrame{session: a.lifecycle.state.context}
 			if a.settings.UI.Mouse && w >= 24 && canStop() {
 				const label = "[stop]"
-				panel.run, panel.segment = a.runs.conversation().RunID(), a.runs.conversation().SegmentID()
+				panel.run, panel.condition = a.runs.conversation().RunID(), a.runs.conversation().CancelCondition()
 				panel.stop = grid.Area(w-len(label), 0, len(label), 1)
 				frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
 				w = panel.stop.Min.X - 2
@@ -431,7 +433,7 @@ func (a *app) statusPanel() scene.Element {
 			}
 			// A queued turn may have started since these buttons were drawn.
 			current := a.runs.conversation()
-			if canStop() && panel.run == current.RunID() && panel.segment == current.SegmentID() {
+			if canStop() && panel.run == current.RunID() && panel.condition == current.CancelCondition() {
 				switch {
 				case mouse.Pos.In(panel.stop):
 					a.runs.cancel()
@@ -599,7 +601,7 @@ func (s *statusView) settled(run conversation.Run) {
 	case runoutcome.TimedOut:
 		s.doing = "timed out"
 	case runoutcome.Failed:
-		if problem := run.Outcome.Problem; problem != nil && problem.Type == protocol.ProblemProviderRejected {
+		if problem := run.Outcome.Problem; problem != nil && problem.Code == protocol.ProblemProviderRejected {
 			s.doing = "model call failed · see /status"
 		} else {
 			s.doing = "failed: " + run.Outcome.Explanation()
@@ -627,32 +629,6 @@ func (s *statusView) active(label string) {
 	s.doing = label
 	s.outcome = conversation.Outcome{}
 	s.phase = statusActive
-}
-
-func (s *statusView) progress(progress conversation.RunProgress) {
-	parts := []string{activityLabel(progress.Activity)}
-	if progress.Step != nil {
-		parts = append(parts, "step "+strconv.Itoa(*progress.Step))
-	}
-	s.active(strings.Join(parts, format.Separator))
-}
-
-func activityLabel(activity *protocol.Activity) string {
-	if activity == nil {
-		return statusWorking
-	}
-	switch activity.Type {
-	case protocol.ActivityCallingModel:
-		return "calling model"
-	case protocol.ActivityModelCallFailed:
-		return "model call failed"
-	case protocol.ActivityApplyingUserInput:
-		return "applying your input"
-	case protocol.ActivityToolCall:
-		return activity.Tool
-	default:
-		return statusWorking
-	}
 }
 
 func (s *statusView) note(label string) {

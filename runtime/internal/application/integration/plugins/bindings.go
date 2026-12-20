@@ -76,10 +76,10 @@ func SelectedContributionForRole(ctx context.Context, host framehost.Host, store
 		return ContributionBinding{}, SelectionAbsent, plugin.ErrInvalid
 	}
 	choice, found, err := selections.Get(ctx, role)
-	if err != nil || !found {
+	if err != nil || !found || !choice.Snapshot().Selected() {
 		return ContributionBinding{}, SelectionAbsent, err
 	}
-	binding, available, err := resolveContribution(ctx, host, store, required, choice.Snapshot(), framevalue.Digest{})
+	binding, available, err := resolveContribution(ctx, host, store, required, choice.Snapshot())
 	if !available {
 		return binding, SelectionInactive, err
 	}
@@ -98,20 +98,20 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
-	record := plugin.SelectionRecord{Role: required.Config().Reference, Installation: installation, Contribution: plugin.ContributionID(source.Contribution)}
-	return resolveContribution(ctx, host, store, required, record, release)
+	record := plugin.SelectionRecord{Role: required.Config().Reference, ContributionSource: plugin.ContributionSource{Installation: installation, Release: release, Contribution: plugin.ContributionID(source.Contribution), Contract: required.Config().Reference, ContractDigest: required.Identity().Digest()}}
+	return resolveContribution(ctx, host, store, required, record)
 }
 
 func (b ContributionBinding) ContributionSource() extension.ContributionSource {
 	return extension.ContributionSource{InstallationID: b.InstallationID().String(), Release: b.Digest.String(), Contribution: b.ContributionID.String()}
 }
 
-func resolveContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, record plugin.SelectionRecord, release framevalue.Digest) (ContributionBinding, bool, error) {
+func resolveContribution(ctx context.Context, host framehost.Host, store Store, required *plugincontract.Capability, record plugin.SelectionRecord) (ContributionBinding, bool, error) {
 	snapshot, found, err := store.Get(ctx, record.Installation)
 	if err != nil || !found {
 		return ContributionBinding{}, false, err
 	}
-	if !release.IsZero() && release != snapshot.Selected.Digest() {
+	if record.Release != snapshot.Selected.Digest() || record.Contract != required.Config().Reference || record.ContractDigest != required.Identity().Digest() {
 		return ContributionBinding{}, false, plugin.ErrUnavailable
 	}
 	contribution, declared := snapshot.Selected.Contribution(record.Contribution)

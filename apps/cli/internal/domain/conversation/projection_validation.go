@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r Run) Validate() error {
@@ -44,56 +43,8 @@ func (r RunLineage) validate(runID string) error {
 	}
 }
 
-func ValidateEvent(event Event) error {
-	switch item := event.(type) {
-	case SegmentStarted:
-		if err := item.Run.Validate(); err != nil {
-			return fmt.Errorf("segment started: %w", err)
-		}
-		if item.Run.Status != protocol.RunStatusRunning {
-			return errors.New("segment started with a non-running run")
-		}
-		return nil
-	case BlockStarted:
-		return item.Block.validateLifecycle(false)
-	case BlockDelta:
-		if item.Text == "" {
-			return errors.New("block delta without text")
-		}
-		return nil
-	case ToolArgumentsDelta, RunProgress:
-		return nil
-	case BlockCompleted:
-		return item.Block.validateLifecycle(true)
-	case PlanChanged:
-		return validatePlan(item.Plan)
-	case SegmentFinished:
-		return item.validate()
-	case nil:
-		return errors.New("event is nil")
-	default:
-		return fmt.Errorf("event %T is unsupported", event)
-	}
-}
-
-func (e SegmentFinished) validate() error {
-	if err := e.Run.Validate(); err != nil {
-		return fmt.Errorf("segment finished: %w", err)
-	}
-	switch e.Run.Status {
-	case protocol.RunStatusWaiting:
-		return nil
-	case protocol.RunStatusFinished:
-		if len(e.Interrupts) != 0 {
-			return errors.New("segment finished a finished run with interrupts")
-		}
-		return nil
-	default:
-		return fmt.Errorf("segment finished with a %s run", e.Run.Status)
-	}
-}
-
-func (b Block) validateLifecycle(completed bool) error {
+func (b Block) Validate() error {
+	completed := b.Status != BlockStatusRunning
 	if err := b.validateEnvelope(completed); err != nil {
 		return err
 	}
@@ -236,61 +187,12 @@ func (t ToolStatus) blockStatus() BlockStatus {
 	}
 }
 
-func validateUsageProgress(previous, next Usage) error {
-	if err := validateModelUsageProgress("total", protocol.ModelUsage{
-		InputTokens: previous.InputTokens, OutputTokens: previous.OutputTokens,
-		CacheReadTokens: previous.CacheReadTokens, CacheWriteTokens: previous.CacheWriteTokens,
-		ReasoningTokens: previous.ReasoningTokens, CostUSD: previous.CostUSD,
-	}, protocol.ModelUsage{
-		InputTokens: next.InputTokens, OutputTokens: next.OutputTokens,
-		CacheReadTokens: next.CacheReadTokens, CacheWriteTokens: next.CacheWriteTokens,
-		ReasoningTokens: next.ReasoningTokens, CostUSD: next.CostUSD,
-	}); err != nil {
-		return err
-	}
-	switch {
-	case next.Steps < previous.Steps:
-		return errors.New("step usage regressed")
-	case next.Duration < previous.Duration:
-		return errors.New("active duration regressed")
-	}
-	for model, previousUsage := range previous.ByModel {
-		nextUsage, exists := next.ByModel[model]
-		if !exists {
-			return fmt.Errorf("model usage %q disappeared", model)
-		}
-		if err := validateModelUsageProgress("model "+model, previousUsage, nextUsage); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func validateModelUsageProgress(label string, previous, next protocol.ModelUsage) error {
-	switch {
-	case next.InputTokens < previous.InputTokens:
-		return fmt.Errorf("%s input-token usage regressed", label)
-	case next.OutputTokens < previous.OutputTokens:
-		return fmt.Errorf("%s output-token usage regressed", label)
-	case next.CacheReadTokens < previous.CacheReadTokens:
-		return fmt.Errorf("%s cache-read usage regressed", label)
-	case next.CacheWriteTokens < previous.CacheWriteTokens:
-		return fmt.Errorf("%s cache-write usage regressed", label)
-	case next.ReasoningTokens < previous.ReasoningTokens:
-		return fmt.Errorf("%s reasoning-token usage regressed", label)
-	case previous.CostUSD != nil && next.CostUSD != nil && *next.CostUSD < *previous.CostUSD:
-		return fmt.Errorf("%s cost usage regressed", label)
-	default:
-		return nil
-	}
-}
-
 func validateInterruptItem(interrupt Interrupt, block Block) error {
-	itemID := InterruptItemID(interrupt)
+	itemID := interrupt.Target().ItemID
 	if block.ID != itemID {
 		return fmt.Errorf("interrupt item %s resolved to block %s", itemID, block.ID)
 	}
-	if runID := InterruptRunID(interrupt); block.RunID != runID {
+	if runID := interrupt.Target().RunID; block.RunID != runID {
 		return fmt.Errorf("interrupt item %s belongs to run %s, not %s", itemID, runID, block.RunID)
 	}
 	switch item := interrupt.(type) {

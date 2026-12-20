@@ -32,6 +32,21 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	change := func(expect string, replacement *wire.Settings, want wire.Decision) {
 		t.Helper()
 		result, err := invokeCatalogCommand(t, c, c.prepareChange, wire.Change{Name: name, Expected: expect, Replacement: replacement})
+		if want == wire.Applied {
+			if replacement == nil {
+				want = wire.Removed(now)
+			} else {
+				rev := result.Revision()
+				if rev == "" || rev == expect {
+					t.Fatal("no new revision", result)
+				}
+				values, readErr := c.list(t.Context(), wire.Selector{Name: name})
+				if readErr != nil || len(values.Entries) != 1 || values.Entries[0].Revision != rev {
+					t.Fatal("revision differs from receipt", values, readErr)
+				}
+				want = wire.Saved(rev)
+			}
+		}
 		if err != nil || result != want {
 			t.Fatalf("change = %s, %v", result, err)
 		}
@@ -66,11 +81,16 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	change("", &entry, wire.Applied)
 	change("", &entry, wire.Conflict)
 	initial := current()
-	begin("first", "host-A")
-	begin("second", "host-A")
-	if a := read("first", "host-A"); a == nil || a.Status != wire.Canceled {
-		t.Fatal("superseded authorization remained live", a)
+	if a := begin("first", "host-A"); a != wire.Started(now) {
+		t.Fatal("first authorization", a)
 	}
+	if a := begin("second", "host-A"); a != wire.InProgress("first") {
+		t.Fatal("concurrent authorization", a)
+	}
+	if a := read("first", "host-A"); a == nil || a.Status != wire.Pending {
+		t.Fatal("concurrent command superseded original authorization", a)
+	}
+	change(initial.Revision, nil, wire.Busy)
 	if err := c.db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -82,13 +102,13 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 	if result, err := invokeCatalogCommand(t, c, c.prepareRecovery, wire.Recovery{Epoch: "host-B"}); err != nil || result != wire.Applied {
 		t.Fatal(result, err)
 	}
-	if a := read("second", "host-B"); a == nil || a.Status != wire.Unconfirmed {
+	if a := read("first", "host-B"); a == nil || a.Status != wire.Unconfirmed {
 		t.Fatal("lost authorization appeared active", a)
 	}
-	if result, err := invokeCatalogCommand(t, c, c.prepareFinish, wire.Completion{ID: "second", Epoch: "host-A", Status: wire.Succeeded}); err != nil || result != wire.Conflict {
+	if result, err := invokeCatalogCommand(t, c, c.prepareFinish, wire.Completion{ID: "first", Epoch: "host-A", Status: wire.Succeeded}); err != nil || result != wire.Conflict {
 		t.Fatal("late completion replaced cancellation", result, err)
 	}
-	if a := begin("third", "host-B"); a != wire.StartAccepted {
+	if a := begin("third", "host-B"); a != wire.Started(now) {
 		t.Fatal("valid authorization unavailable")
 	}
 	entry.Enabled = false

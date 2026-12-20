@@ -28,7 +28,7 @@ const (
 
 // Values may contain credentials and must not be forwarded to a browser realm.
 type FrameworkConfiguration struct {
-	Source          string                 `json:"source"`
+	Source          plugin.PackageSource   `json:"source"`
 	Values          map[string]string      `json:"values"`
 	DisabledServers []mcpserver.ServerName `json:"disabledServers"`
 	DisabledSkills  []string               `json:"disabledSkills"`
@@ -321,7 +321,7 @@ func (p frameworkProjection) pointValuesUnit(contributions []plugin.PointValue) 
 			return framehost.Unit{}, err
 		}
 		offer := framehost.Offer(contribution.ID.String(), point)
-		unit.Exports = append(unit.Exports, framehost.Exports(offer)...)
+		unit.Exports = append(unit.Exports, offer.Declaration())
 		values = append(values, offer.Value(contribution.Value, contribution.Value))
 	}
 	return framehost.Unit{Declaration: unit, Setup: func(context.Context, framehost.Setup) ([]framehost.ExportValue, error) {

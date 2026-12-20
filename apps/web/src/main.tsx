@@ -1,4 +1,4 @@
-import { createImageExport } from "@/platform/imageExport";
+import { createMessageSave } from "@/app/messageSave";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
@@ -9,7 +9,7 @@ import { createNotifications } from "@/features/notifications/adapters/notificat
 import { NotificationProvider } from "@/features/notifications/public/notifier";
 import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
 import { InstalledPluginsProvider } from "@/features/plugins/context";
-import { IMAGE_FILENAME_STEM, PRODUCT_NAME } from "@/app/product";
+import { PRODUCT_NAME } from "@/app/product";
 import { createAgent } from "@/features/agent/adapters/agent";
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { ComposerProvider } from "@/features/composer/public/composer";
@@ -19,11 +19,10 @@ import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/wor
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
 import { createProjects } from "@/features/projects/index";
 import { ProjectsProvider } from "@/features/projects/public/projects";
-import { ImageSaveProvider } from "@/features/chat/public/imageSave";
+import { MessageSaveContext } from "@/features/chat/public/messageSave";
 import { createAppNavigation } from "@/router";
 import { createRuntimeMutationJournalStorage } from "@/features/connection/adapters/runtimeMutationJournalStorage";
 import { RuntimeProvider } from "@/features/connection/public/runtime";
-import { runtimeRequestMeta } from "@/app/runtimeProtocol";
 import "@flame/ui/styles.css";
 import { createRoot } from "react-dom/client";
 import { type ReactNode } from "react";
@@ -66,11 +65,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   const disposeMarkdownCopy = installMarkdownCopy(document);
   const theme = createTheme(document, window);
 
-  const connection = createRuntimeConnection(
-    host,
-    runtimeRequestMeta,
-    createRuntimeMutationJournalStorage(),
-  );
+  const connection = createRuntimeConnection(host, createRuntimeMutationJournalStorage());
 
   const navigation = createAppNavigation();
 
@@ -100,6 +95,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     () => host.chooseWorkingDirectory(),
     connection.access.localWorkspaceAvailable,
     connection.access.endpoint.currentRuntimeEndpoint,
+    connection.client,
   );
   const notifications = createNotifications(
     host,
@@ -145,6 +141,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     host,
   );
 
+  const messageSave = createMessageSave(connection.client, connection.scope, host.saveFile);
   function ApplicationContext({ children }: { children: ReactNode }) {
     return (
       <GoalProvider value={goals.access}>
@@ -156,17 +153,13 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
                   <WorkspaceProvider value={workspace.access}>
                     <WorkingDirectoryProvider value={directory.access}>
                       <ProjectsProvider value={projects.access}>
-                        <ImageSaveProvider
-                          saveImage={(source) =>
-                            createImageExport(IMAGE_FILENAME_STEM, host.saveFile)(source)
-                          }
-                        >
+                        <MessageSaveContext value={messageSave}>
                           <NotificationProvider value={notifications.access}>
                             <InstalledPluginsProvider value={installedPlugins.access}>
                               {children}
                             </InstalledPluginsProvider>
                           </NotificationProvider>
-                        </ImageSaveProvider>
+                        </MessageSaveContext>
                       </ProjectsProvider>
                     </WorkingDirectoryProvider>
                   </WorkspaceProvider>

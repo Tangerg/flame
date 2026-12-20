@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"slices"
@@ -21,7 +22,7 @@ type followedReview struct {
 	scope string
 }
 
-func (c *connector) startReviewFollow(setup backend.Setup) error {
+func (c *connector) startReviewFollow(setup backend.Setup, source protocol.Source) error {
 	if setup.Runtime == nil {
 		return nil
 	}
@@ -35,7 +36,7 @@ func (c *connector) startReviewFollow(setup backend.Setup) error {
 		if err != nil {
 			return err
 		}
-		return setup.Runtime.NotifyPluginChange(call, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
+		return setup.Runtime.InvalidateContribution(call, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	}
 	err = setup.Lifetime.Go(lifetime, func(ctx context.Context) {
 		c.followReviews(ctx, reviewPollInterval, notify)

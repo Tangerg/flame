@@ -33,7 +33,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			authorPluginPackage(t, source)
 			first := poMCPOpen(t, cfg)
 			installed := poMCPActivate(first, source)
-			if len(installed.Selected.Servers) != 2 {
+			if len(installed.Details.Servers) != 2 {
 				t.Fatalf("fixture backend was not admitted: %+v", installed.Selected)
 			}
 			waitStartupSignal(t, entered, "initial blocked connection")
@@ -56,20 +56,20 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+			if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 				t.Fatal(err)
 			}
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 			waitStartupSignal(t, entered, "restarted blocked connection")
-			page := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
+			page := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
 			if len(page.Data) != 1 || page.Data[0].ID != installed.ID {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
-			restarted.poMCPTools(&protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "healthy"}, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+			restarted.poMCPTools(new(installedServerKey(installed.ID, "healthy")), func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 			cancel()
-			restarted.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
+			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
 			waitStartupSignal(t, settled, "disabled connection retirement")
-			remaining := restarted.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{}, "").(*protocol.List[protocol.MCPTool])
+			remaining := restarted.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{}, "").(*protocol.Page[protocol.MCPTool])
 			if len(remaining.Data) != 0 {
 				t.Fatal("blocked source published executable tools")
 			}

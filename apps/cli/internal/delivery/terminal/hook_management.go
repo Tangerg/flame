@@ -13,11 +13,11 @@ type hookScreens struct {
 }
 
 func (h *hookScreens) PrepareHookTrust(trusted bool) error {
-	workspacePath := h.session.current.Workspace.Path
+	workspaceID := h.session.current.Workspace.ID
 	h.status.note("loading repository hook trust")
 	if !h.tasks.session(hookOperation,
 		func(ctx context.Context) (workspace.RepositoryHookTrust, error) {
-			return h.service.RepositoryTrust(ctx, workspacePath)
+			return h.service.RepositoryTrust(ctx, workspaceID)
 		},
 		func(current workspace.RepositoryHookTrust, err error) {
 			if err != nil {
@@ -40,7 +40,7 @@ func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 			if trusted {
 				title, question, action = "Trust repository hooks", "Allow reviewed repository hooks from "+current.RepositoryRoot+" to execute?", "Trust hooks"
 			}
-			h.confirm(title, question, action, "", func() { h.setHookTrust(current.RepositoryRoot, trusted) })
+			h.confirm(title, question, action, "", func() { h.setHookTrust(current, trusted) })
 		},
 	) {
 		return hookOperation.busy()
@@ -48,11 +48,11 @@ func (h *hookScreens) PrepareHookTrust(trusted bool) error {
 	return nil
 }
 
-func (h *hookScreens) setHookTrust(repositoryRoot string, trusted bool) {
+func (h *hookScreens) setHookTrust(current workspace.RepositoryHookTrust, trusted bool) {
 	h.status.note("updating repository hook trust")
 	if !h.tasks.admissionMutation(hookOperation,
 		func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, h.service.SetRepositoryTrust(ctx, repositoryRoot, trusted)
+			return struct{}{}, h.service.SetRepositoryTrust(ctx, current, trusted)
 		},
 		func(_ struct{}, err error) {
 			if err != nil {

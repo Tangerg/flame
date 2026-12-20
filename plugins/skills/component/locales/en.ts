@@ -12,9 +12,11 @@ export const en: Record<string, string> = {
   "read.error.review": "Couldn’t load Skill proposals.",
   "read.error.library": "Couldn’t load the personal Skill library.",
   "read.retained": "Showing the last loaded results.",
-  "observation.error": "Live updates are unavailable. Use Refresh to check again.",
+  "observation.error":
+    "Live updates are unavailable. Use Refresh to check again.",
   "read.unavailable": "This Runtime does not offer Skills.",
-  "read.connection": "Open Settings → Connection to use a Runtime that supports Skills.",
+  "read.connection":
+    "Open Settings → Connection to use a Runtime that supports Skills.",
   "read.retry": "Use Refresh to try again.",
   "diagnostic.details": "Technical details",
   "diagnostic.copy": "Copy details",
@@ -66,6 +68,7 @@ export const en: Record<string, string> = {
   "command.reject": "Reject {{name}}",
   "command.restore": "Restore {{name}}",
   "command.archive": "Archive {{name}}",
+  "notice.unpublished": "Approved. Publication is incomplete. {{detail}}",
   "notice.completed": "{{label}} completed.",
   "notice.revisionConflict":
     "The proposal changed. Read the latest revision before deciding again.",

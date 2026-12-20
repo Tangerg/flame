@@ -3,11 +3,11 @@ package delivery
 import (
 	"context"
 	"errors"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"strconv"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -20,20 +20,12 @@ const (
 )
 
 func registerInputs(registry *Registry) {
-	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []string{
-		protocol.ErrSessionNotFound.Error(), protocol.ErrHistoryChanged.Error(), protocol.ErrInputUnavailable.Error(),
-	}}, func(service interface {
-		GetInput(context.Context, protocol.GetInputRequest) (*protocol.InputRecord, error)
-	}, ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
-		return service.GetInput(ctx, in)
-	})
-	registry.query(MethodMeta{Name: InputsList, GoName: "ListInputs", Errors: []string{
-		protocol.ErrSessionNotFound.Error(), protocol.ErrHistoryChanged.Error(),
-	}}, func(service interface {
-		ListInputs(context.Context, protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error)
-	}, ctx context.Context, in protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error) {
-		return service.ListInputs(ctx, in)
-	})
+	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []error{
+		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrInputUnavailable,
+	}}, (*Handler).GetInput)
+	registry.query(MethodMeta{Name: InputsList, GoName: "ListInputs", Errors: []error{
+		protocol.ErrNotFound, protocol.ErrHistoryChanged,
+	}}, (*Handler).ListInputs)
 }
 
 func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
@@ -49,7 +41,7 @@ func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 	if err != nil {
 		return nil, wireHistoryError(err)
 	}
-	blocks, err := s.blocks(ctx, in.SessionKey, in.UserItemID, input.Blocks)
+	blocks, err := s.items().blocks(ctx, in.SessionKey, in.UserItemID, input.Blocks)
 	if err != nil {
 		return nil, err
 	}
@@ -65,23 +57,23 @@ func (s *Handler) ListInputs(ctx context.Context, in protocol.ListInputsRequest)
 	if err != nil {
 		return nil, err
 	}
-	limit, err := pagination.PageSize(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	page, err := s.queries.Inputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: rootID, Disposition: sessions.InputDisposition(in.Disposition)}, limit, in.Cursor)
+	page, err := s.queries.Inputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: rootID, Disposition: sessions.InputDisposition(in.Disposition)}, limit, position)
 	if err != nil {
 		return nil, wireHistoryError(wirePageError(err))
 	}
-	return presentInputPage(page), nil
+	return s.presentInputPage(ctx, page), nil
 }
 
-func presentInputPage(page pagination.Page[sessions.InputRecord]) *protocol.Page[protocol.Delivery] {
+func (s *Handler) presentInputPage(ctx context.Context, page pagination.Page[sessions.InputRecord]) *protocol.Page[protocol.Delivery] {
 	result := make([]protocol.Delivery, len(page.Rows))
 	for i, record := range page.Rows {
 		result[i] = presentDelivery(record)
 	}
-	return protocol.NewPageWithCursor(result, page.NextCursor)
+	return protocol.NewPageWithCursor(result, s.pageCursor(ctx, page.NextCursor))
 }
 
 func wireHistoryError(err error) error {
@@ -131,9 +123,6 @@ func presentDelivery(input sessions.InputRecord) protocol.Delivery {
 // Admission is immutable. A later inputs.get may already report application,
 // but that must not change what the original command acknowledged.
 func inputAdmission(record operation.CommandEvidence) (protocol.Delivery, error) {
-	if record.Removed {
-		return protocol.Delivery{}, protocol.ErrInputUnavailable
-	}
 	if record.UserItemID == "" || record.InputSequence < 1 || record.InputAcceptedAt.IsZero() {
 		return protocol.Delivery{}, operation.ErrOutcomeConflict
 	}

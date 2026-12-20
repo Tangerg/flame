@@ -6,12 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
-	"github.com/Tangerg/acp"
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	"github.com/Tangerg/acp"
 )
 
 const (
@@ -24,20 +25,20 @@ var (
 	errPermissionCancelled   = errors.New("the ACP client cancelled the turn during permission review")
 )
 
-func (p *projection) answerInterrupts(ctx context.Context, interrupts []conversation.Interrupt) ([]conversation.InterruptAnswer, error) {
+func (p *projection) answerInterrupts(ctx context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
 	for _, interrupt := range interrupts {
 		if _, approval := interrupt.(conversation.Approval); !approval {
 			return nil, errQuestionRequiresFlame
 		}
 	}
-	answers := make([]conversation.InterruptAnswer, 0, len(interrupts))
+	answers := make(conversation.InterruptDecisions, 0, len(interrupts))
 	for _, interrupt := range interrupts {
 		approval := interrupt.(conversation.Approval)
 		answer, err := p.requestPermission(ctx, approval)
 		if err != nil {
 			return nil, err
 		}
-		answers = append(answers, conversation.InterruptAnswer{ItemID: approval.ItemID, Answer: answer})
+		answers = append(answers, conversation.InterruptDecision{Interrupt: approval, Answer: answer})
 	}
 	return answers, nil
 }
@@ -48,7 +49,7 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 		return conversation.ApprovalAnswer{}, err
 	}
 	call := projectTool(id, approval.Tool, acp.ToolCallStatusPending)
-	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: format.ApprovalCause(approval.Cause)}})
+	call.Content = append(call.Content, &acp.Content{Content: &acp.TextContent{Text: strings.Join(approval.Reasons, ", ")}})
 	response, err := p.session.RequestPermission(ctx, &acp.RequestPermissionParams{
 		ToolCall: toolUpdate(call),
 		Options: []acp.PermissionOption{
@@ -65,9 +66,9 @@ func (p *projection) requestPermission(ctx context.Context, approval conversatio
 	switch outcome := response.Outcome.(type) {
 	case *acp.SelectedPermissionOutcome:
 		if outcome.OptionID == allowOnce {
-			return conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove}, nil
+			return conversation.ApprovalAnswer{Decision: protocol.DecisionAllow}, nil
 		}
-		return conversation.ApprovalAnswer{Decision: protocol.ApprovalDeny, Reason: "denied by the ACP client"}, nil
+		return conversation.ApprovalAnswer{Decision: protocol.DecisionDeny, Reason: "denied by the ACP client"}, nil
 	case *acp.RequestPermissionOutcomeCancelled:
 		return conversation.ApprovalAnswer{}, errPermissionCancelled
 	default:
@@ -90,17 +91,6 @@ func (p *projection) publishTool(id acp.ToolCallID, tool *conversation.ToolCall,
 		return err
 	}
 	p.tools[id] = status
-	return nil
-}
-
-func (p *projection) toolOutputStarted(id acp.ToolCallID) error {
-	if p.tools[id] != acp.ToolCallStatusPending {
-		return nil
-	}
-	if err := p.update(&acp.ToolCallUpdate{ToolCallID: id, Status: acp.OptValue(acp.ToolCallStatusInProgress)}); err != nil {
-		return err
-	}
-	p.tools[id] = acp.ToolCallStatusInProgress
 	return nil
 }
 

@@ -44,8 +44,8 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 		releaseModel()
 	}()
 	gate.install(t, home)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live root after delayed control acknowledgement",
 	})
 	if err != nil {
@@ -59,7 +59,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	waitForSignal(t, modelStarted, "the original model invocation")
 
 	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
-	originalKey := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	originalKey := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	original := make(chan protocol.OperationResult, 1)
 	go func() {
 		original <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, originalKey)
@@ -67,7 +67,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	waitForSignal(t, gate.writing, "the original Scope control in its SQLite transaction")
 	select {
 	case reply := <-original:
-		if !errors.Is(reply.Failure, protocol.ErrInternalError) {
+		if reply.Receipt != nil || reply.Value != nil || !errors.Is(reply.Failure, protocol.ErrCommandProcessing) {
 			t.Fatalf("the first request acknowledged the uncommitted Scope control: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -78,7 +78,7 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	waitForSignal(t, modelCanceled, "the original committed control reaching the model")
 	competing := make(chan protocol.OperationResult, 1)
 	go func() {
-		key := protocol.CallMetadata{IdempotencyKey: "another-active-root-cancellation"}
+		key := protocol.CommandOptions{IdempotencyKey: "another-active-root-cancellation"}
 		competing <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key)
 	}()
 	select {
@@ -131,11 +131,11 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 		releaseCompeting()
 		releasePark()
 	}()
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	installParkCommitGate(t, home)
 	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
-	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{competing, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -143,7 +143,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	key := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	competitor := reserveCompetingCancellation(t, ctx, endpoint, request, key, competingReserved)
 	result := make(chan protocol.OperationResult, 1)
 	go func() {
@@ -155,7 +155,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	releaseCancellation()
 	select {
 	case reply := <-result:
-		if !errors.Is(reply.Failure, protocol.ErrInternalError) {
+		if reply.Receipt != nil || reply.Value != nil || !errors.Is(reply.Failure, protocol.ErrCommandProcessing) {
 			t.Fatalf("the request did not reach its wait deadline while the interrupt was writing: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -192,8 +192,8 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 		releaseCancellation()
 		releaseModel()
 	})
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel after the Run parks",
 	})
 	if err != nil {
@@ -206,7 +206,7 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	parked := events
 	waitForSignal(t, model.firstCallStarted, "the first model call")
 
-	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{stores.Idempotency, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -215,19 +215,19 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := cancelRequest(t, api, started.RunID, activeRootCancelReason)
-	originalKey := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	originalKey := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	firstReply := make(chan protocol.OperationResult, 1)
 	go func() { firstReply <- endpoint.Invoke(ctx, delivery.RunsCancel, original, originalKey) }()
 	waitForSignal(t, reserved, "the committed live cancellation reservation")
 	releaseModel()
 	awaitBoundary(t, parked, "the Run's parked Segment")
-	waiting, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	waiting, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("expected the original Run to park: %+v, %v", waiting, err)
 	}
 
 	winner := cancelRequest(t, api, started.RunID, "Cancel while waiting for an answer")
-	winnerKey := protocol.CallMetadata{IdempotencyKey: competingCancelKey}
+	winnerKey := protocol.CommandOptions{IdempotencyKey: competingCancelKey}
 	canceled, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, winner, winnerKey)
 	if err != nil {
 		t.Fatalf("the parked cancellation could not settle: %v", err)
@@ -239,13 +239,13 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	releaseCancellation()
 	select {
 	case reply := <-firstReply:
-		if !errors.Is(reply.Failure, protocol.ErrRunFinished) {
+		if !errors.Is(reply.Failure, protocol.ErrRunNotCancellable) {
 			t.Errorf("the first live reply did not report the committed refusal: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("the original cancellation did not return")
 	}
-	if replay := endpoint.Invoke(ctx, delivery.RunsCancel, original, originalKey); !errors.Is(replay.Failure, protocol.ErrRunFinished) {
+	if replay := endpoint.Invoke(ctx, delivery.RunsCancel, original, originalKey); !errors.Is(replay.Failure, protocol.ErrRunNotCancellable) {
 		t.Fatalf("the original refusal did not replay: %+v", replay)
 	}
 }
@@ -310,8 +310,7 @@ func registerCancelControlGate(t *testing.T, root bool) cancelControlGate {
 				return nil, err
 			}
 			control, ok := history.Entries[len(history.Entries)-1].Record.(scoperun.ControlRequested)
-			if !ok || (control.Process == history.Root) != root || control.Kind != scoperun.ControlCancel ||
-				control.Origin != scoperun.ControlOriginHost {
+			if !ok || (control.Process == history.Root) != root || control.Kind != scoperun.ControlCancel {
 				return nil, nil
 			}
 			switch waitingChildHostControls(history, control.Process.String()) {

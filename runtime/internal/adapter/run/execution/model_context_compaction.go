@@ -5,15 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
-	"strings"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
@@ -87,13 +85,10 @@ type modelContextInputTokenCounter interface {
 type ModelContextCompaction struct {
 	persistence   modelContextPersistence
 	sessionID     identity.SessionID
-	selection     flamemodel.Selection
 	limits        modelref.TokenLimits
-	instructions  []corechat.Message
+	prefix        *corechat.Request
 	candidate     []corechat.Message
 	trailer       []corechat.Message
-	tools         []toolcontract.Definition
-	options       corechat.Options
 	calibration   ModelContextTokenCalibration
 	counter       modelContextInputTokenCounter
 	protectedTail int
@@ -103,16 +98,13 @@ type ModelContextCompaction struct {
 // A value rather than parameters because two members are message slices that must
 // not be transposable.
 type ModelContextCompactionInput struct {
-	SessionID    identity.SessionID
-	Selection    flamemodel.Selection
-	Limits       modelref.TokenLimits
-	Instructions []corechat.Message
-	Candidate    []corechat.Message
-	Trailer      []corechat.Message
-	Tools        []toolcontract.Definition
-	Options      corechat.Options
-	Calibration  ModelContextTokenCalibration
-	Counter      modelContextInputTokenCounter
+	SessionID   identity.SessionID
+	Limits      modelref.TokenLimits
+	Prefix      *corechat.Request
+	Candidate   []corechat.Message
+	Trailer     []corechat.Message
+	Calibration ModelContextTokenCalibration
+	Counter     modelContextInputTokenCounter
 	// Counted against Candidate, not against what the compactor folds: a durable
 	// compaction reattaches the rest of Candidate afterwards.
 	ProtectedTail int
@@ -128,15 +120,15 @@ func newTransientModelContextCompaction(input ModelContextCompactionInput) (Mode
 }
 
 func (input ModelContextCompactionInput) validateMessages() error {
-	for index := range input.Instructions {
-		if input.Instructions[index].Role != corechat.RoleSystem {
+	for index := range input.Prefix.Messages {
+		if input.Prefix.Messages[index].Role != corechat.RoleSystem {
 			return fmt.Errorf("instruction %d is not a System message", index)
 		}
 	}
 	for _, group := range []struct {
 		label    string
 		messages []corechat.Message
-	}{{"instruction", input.Instructions}, {"candidate message", input.Candidate}, {"trailer message", input.Trailer}} {
+	}{{"instruction", input.Prefix.Messages}, {"candidate message", input.Candidate}, {"trailer message", input.Trailer}} {
 		for index := range group.messages {
 			if err := group.messages[index].Validate(); err != nil {
 				return fmt.Errorf("%s %d: %w", group.label, index, err)
@@ -150,8 +142,8 @@ func (input ModelContextCompactionInput) validate() error {
 	if err := input.SessionID.Validate(); err != nil {
 		return fmt.Errorf("owning %w", err)
 	}
-	if err := input.Selection.ValidateExact(); err != nil {
-		return err
+	if input.Prefix == nil {
+		return errors.New("model request prefix is required")
 	}
 	if len(input.Candidate) == 0 {
 		return errors.New("candidate conversation is empty")
@@ -162,15 +154,7 @@ func (input ModelContextCompactionInput) validate() error {
 	if err := input.validateMessages(); err != nil {
 		return err
 	}
-	for index := range input.Tools {
-		if err := input.Tools[index].Validate(); err != nil {
-			return fmt.Errorf("tool definition %d: %w", index, err)
-		}
-	}
-	if err := input.Options.Validate(); err != nil {
-		return fmt.Errorf("model options: %w", err)
-	}
-	if err := validateModelOutputReservation(input.Limits, &input.Options); err != nil {
+	if err := validateModelOutputReservation(input.Limits, &input.Prefix.Options); err != nil {
 		return fmt.Errorf("model output reservation: %w", err)
 	}
 	if input.Counter != nil && lo.IsNil(input.Counter) {
@@ -192,16 +176,13 @@ func newModelContextCompaction(
 	if err := input.Calibration.Validate(); err != nil {
 		return ModelContextCompaction{}, err
 	}
-	frozenTools := slices.Clone(input.Tools)
 	return ModelContextCompaction{
-		persistence: persistence,
-		sessionID:   input.SessionID,
-		limits:      input.Limits, selection: input.Selection,
-		instructions:  cloneChatMessages(input.Instructions),
+		persistence:   persistence,
+		sessionID:     input.SessionID,
+		limits:        input.Limits,
+		prefix:        input.Prefix.Clone(),
 		candidate:     cloneChatMessages(input.Candidate),
 		trailer:       cloneChatMessages(input.Trailer),
-		tools:         frozenTools,
-		options:       input.Options.Clone(),
 		calibration:   input.Calibration,
 		counter:       input.Counter,
 		protectedTail: input.ProtectedTail,
@@ -215,12 +196,9 @@ func (m ModelContextCompaction) Durable() bool {
 
 func (m ModelContextCompaction) SessionID() identity.SessionID { return m.sessionID }
 
-func (m ModelContextCompaction) ModelSelection() flamemodel.Selection { return m.selection }
-func (m ModelContextCompaction) TokenLimits() modelref.TokenLimits    { return m.limits }
+func (m ModelContextCompaction) TokenLimits() modelref.TokenLimits { return m.limits }
 
-func (m ModelContextCompaction) Instructions() []corechat.Message {
-	return cloneChatMessages(m.instructions)
-}
+func (m ModelContextCompaction) Prefix() *corechat.Request { return m.prefix.Clone() }
 
 func (m ModelContextCompaction) Candidate() []corechat.Message {
 	return cloneChatMessages(m.candidate)
@@ -275,9 +253,9 @@ func normalizedModelContextMessages(messages []corechat.Message, owner string) (
 		if err := message.Validate(); err != nil {
 			return nil, fmt.Errorf("execution: %s message %d: %w", owner, index, err)
 		}
-		if message.Role == corechat.RoleTool && len(message.Metadata) == 0 && len(normalized) > 0 &&
+		if message.Role == corechat.RoleTool && message.Metadata.Len() == 0 && len(normalized) > 0 &&
 			normalized[len(normalized)-1].message.Role == corechat.RoleTool &&
-			len(normalized[len(normalized)-1].message.Metadata) == 0 {
+			normalized[len(normalized)-1].message.Metadata.Len() == 0 {
 			last := &normalized[len(normalized)-1]
 			last.message.Parts = append(last.message.Parts, message.Parts...)
 			last.sourceEnd = index + 1
@@ -292,32 +270,15 @@ func (m ModelContextCompaction) Trailer() []corechat.Message {
 	return cloneChatMessages(m.trailer)
 }
 
-func (m ModelContextCompaction) Tools() []toolcontract.Definition {
-	return slices.Clone(m.tools)
-}
-
-func (m ModelContextCompaction) Options() corechat.Options { return m.options.Clone() }
-
 func (m ModelContextCompaction) TokenEstimateAdjustment() int {
 	return m.calibration.Adjustment()
 }
 
 func (m ModelContextCompaction) HasInputTokenCounter() bool { return m.counter != nil }
 
-func (m ModelContextCompaction) CountInputTokens(
-	ctx context.Context,
-	candidate []corechat.Message,
-) (int64, error) {
+func (m ModelContextCompaction) CountInputTokens(ctx context.Context, request *corechat.Request) (int64, error) {
 	if m.counter == nil {
 		return 0, errors.New("execution: model-context input token counter is unavailable")
-	}
-	messages := make([]corechat.Message, 0, len(m.instructions)+len(candidate))
-	messages = append(messages, cloneChatMessages(m.instructions)...)
-	messages = append(messages, cloneChatMessages(candidate)...)
-	request := &corechat.Request{
-		Messages: messages,
-		Tools:    m.Tools(),
-		Options:  m.options.Clone(),
 	}
 	count, err := m.counter.CountInputTokens(ctx, request)
 	if err != nil {

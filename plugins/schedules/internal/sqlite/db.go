@@ -67,6 +67,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			fired_at    INTEGER NOT NULL,
 			session_id  TEXT    UNIQUE,
 			run_id      TEXT    UNIQUE,
+			command_scope TEXT NOT NULL CHECK(command_scope <> ''),
 			invocation_json TEXT NOT NULL CHECK(json_valid(invocation_json)),
 			state       TEXT    NOT NULL CHECK(state IN ('%s', '%s', '%s')),
 			refusal     TEXT,
@@ -74,7 +75,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
             CHECK ((state = '%s') = (session_id IS NOT NULL) AND (session_id IS NULL)=(run_id IS NULL)),
 			PRIMARY KEY(schedule_id, due_at)
 		)`, firingPending, firingAccepted, firingRefused, firingRefused, firingAccepted),
-		`CREATE TRIGGER IF NOT EXISTS immutable_schedule_invocation BEFORE UPDATE OF invocation_json ON schedule_firings
+		`CREATE TRIGGER IF NOT EXISTS immutable_schedule_invocation BEFORE UPDATE OF command_scope,invocation_json ON schedule_firings
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF captured_request_json ON manual_firings
 		 BEGIN SELECT RAISE(ABORT,'captured request is immutable'); END`,

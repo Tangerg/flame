@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/go-chi/chi/v5"
 )
 
@@ -20,9 +22,10 @@ const serverReadHeaderTimeout = 10 * time.Second
 type Server struct {
 	info protocol.RuntimeInfo
 
-	authentication Authentication
-	corsOrigins    []string
-	healthProbes   []*healthProbeRunner
+	localToken   string
+	grant        *operation.ReadGrant
+	corsOrigins  []string
+	healthProbes []*healthProbeRunner
 
 	endpoint      *delivery.Endpoint
 	rpc           http.Handler
@@ -44,9 +47,10 @@ type Config struct {
 
 	ServerInfo protocol.ServerInfo
 
-	Authentication Authentication
+	LocalToken string
 
-	CORSOrigins []string
+	CORSOrigins    []string
+	WorkspaceRoots []string
 
 	WebApplication http.Handler
 
@@ -60,8 +64,16 @@ func NewServer(cfg Config) (*Server, error) {
 	if cfg.Addr == "" {
 		return nil, errors.New("http: Addr is required")
 	}
-	if err := cfg.Authentication.validateListener(cfg.Addr); err != nil {
-		return nil, err
+	if cfg.LocalToken == "" {
+		return nil, errors.New("http: local token is required")
+	}
+	if !loopbackListener(cfg.Addr) && len(cfg.WorkspaceRoots) == 0 {
+		return nil, errors.New("http: host owner access requires a loopback IP listener")
+	}
+	for _, origin := range cfg.CORSOrigins {
+		if _, ok := bareOriginURL(origin); !ok || strings.Contains(origin, "*") {
+			return nil, errors.New("http: an exact browser origin is required")
+		}
 	}
 	if err := delivery.ValidateInstanceID(cfg.ServerInfo.InstanceID); err != nil {
 		return nil, fmt.Errorf("http: ServerInfo.InstanceID: %w", err)
@@ -83,19 +95,30 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	var grant *operation.ReadGrant
+	if cfg.WorkspaceRoots != nil {
+		if cfg.WebApplication != nil {
+			return nil, errors.New("http: workspace reader cannot serve the host application")
+		}
+		grant, err = cfg.Endpoint.CaptureRoots(cfg.WorkspaceRoots)
+		if err != nil {
+			return nil, fmt.Errorf("http: capture authorized workspace roots: %w", err)
+		}
+	}
 	handlerCtx, stopHandlers := context.WithCancel(context.Background())
 	s := &Server{
-		authentication: cfg.Authentication,
-		corsOrigins:    slices.Clone(cfg.CORSOrigins),
-		healthProbes:   newHealthProbeRunners(cfg.HealthProbes),
-		endpoint:       cfg.Endpoint,
-		rpc:            rpc,
-		pluginControl:  cfg.PluginControl,
-		web:            cfg.WebApplication,
-		handlerCtx:     handlerCtx,
-		stopHandlers:   stopHandlers,
-		unstarted:      unstartedConnections{waiting: make(map[net.Conn]struct{})},
-		info:           protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Version},
+		localToken:    cfg.LocalToken,
+		grant:         grant,
+		corsOrigins:   slices.Clone(cfg.CORSOrigins),
+		healthProbes:  newHealthProbeRunners(cfg.HealthProbes),
+		endpoint:      cfg.Endpoint,
+		rpc:           rpc,
+		pluginControl: cfg.PluginControl,
+		web:           cfg.WebApplication,
+		handlerCtx:    handlerCtx,
+		stopHandlers:  stopHandlers,
+		unstarted:     unstartedConnections{waiting: make(map[net.Conn]struct{})},
+		info:          protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Build},
 	}
 	s.httpServer = &http.Server{
 		Addr:              cfg.Addr,
@@ -111,7 +134,9 @@ func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(s.instrumentRequests, corsMiddleware(s.corsOrigins))
 
-	r.NotFound(s.protectRuntime(http.NotFoundHandler()).ServeHTTP)
+	r.NotFound(s.protectRuntime(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, protocol.ErrNotFound, "unknown endpoint")
+	})).ServeHTTP)
 	r.MethodNotAllowed(s.protectRuntime(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		methods := make(map[string]bool)
 		for _, route := range endpointRegistry.Endpoints {
@@ -120,7 +145,7 @@ func (s *Server) Handler() http.Handler {
 				w.Header().Add("Allow", route.Method)
 			}
 		}
-		w.WriteHeader(http.StatusMethodNotAllowed)
+		writeProblem(w, protocol.ErrMethodNotAllowed, "unsupported HTTP method")
 	})).ServeHTTP)
 	registerEndpoints(r, s)
 

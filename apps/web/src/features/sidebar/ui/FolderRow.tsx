@@ -40,7 +40,7 @@ export function FolderRow({
 }) {
   const t = useT();
   const pathId = useId();
-  const showPath = folder.name !== folder.id;
+  const showPath = !!folder.path && folder.name !== folder.path;
   return (
     <AgentRow
       icon={open ? "folder-open" : "folder"}
@@ -51,7 +51,7 @@ export function FolderRow({
           <button {...buttonProps} />
           <Tooltip.Content placement="right">
             <span dir="ltr" {...stylex.props(pr.path)}>
-              {folder.id}
+              {folder.path}
             </span>
           </Tooltip.Content>
         </Tooltip>
@@ -99,7 +99,7 @@ export function FolderRow({
         <PathLabel suffix={folder.name} />
         {showPath && (
           <span id={pathId} dir="ltr" hidden>
-            {folder.id}
+            {folder.path}
           </span>
         )}
         {folder.cwdMissing && (

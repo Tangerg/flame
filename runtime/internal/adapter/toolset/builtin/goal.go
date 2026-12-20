@@ -53,6 +53,7 @@ type GoalOutcomeReporter interface {
 }
 
 type goalStarter interface {
+	Slot(context.Context, identity.SessionID) (goal.Slot, error)
 	Start(context.Context, goals.StartCommand, operation.Reply[goal.Goal]) error
 }
 
@@ -129,18 +130,22 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	// Nobody chose a model for this Goal, so its Runs follow the Session's
 	// selection rather than a copy of the model this Run happens to use.
 	var g goal.Goal
-	err := c.goals.Start(ctx, goals.StartCommand{
+	slot, err := c.goals.Slot(ctx, sessionID)
+	if err != nil {
+		return goalResult{}, err
+	}
+	err = c.goals.Start(ctx, goals.StartCommand{HistoryID: slot.HistoryID, SlotVersion: slot.Tag(),
 		SessionID: sessionID, Objective: args.Objective, Capabilities: capabilities,
 	}, operation.DirectReply(&g))
 	if err != nil {
 		switch {
-		case errors.Is(err, goals.ErrGoalActive):
-			return goalResult{Message: "This session already has an active goal. Check it with get_goal."}, nil
+		case errors.Is(err, goals.ErrGoalExists):
+			return goalResult{Message: "This session already has a goal. Check it with get_goal."}, nil
 		case errors.Is(err, goals.ErrNoSession):
 			return goalResult{Message: "The session no longer exists, so no goal was created."}, nil
 		case errors.Is(err, goals.ErrClosed):
 			return goalResult{Message: "Flame is shutting down, so no goal was created."}, nil
-		case errors.Is(err, goals.ErrGoalConflict):
+		case errors.Is(err, goal.ErrStale):
 			return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
 		default:
 			return goalResult{}, err

@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -23,8 +24,8 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	t.Setenv("FLAME_HOME", t.TempDir())
 	host, api, stores := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := host.Endpoint()
-	options := protocol.CallMetadata{}
-	created := endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{}, protocol.CallMetadata{IdempotencyKey: "usage-test-create-session"})
+	options := protocol.CommandOptions{}
+	created := endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{}, protocol.CommandOptions{IdempotencyKey: "usage-test-create-session"})
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}
@@ -52,7 +53,7 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		}
 		request.Options.Model = "reused after dispatch"
 		message := chat.NewAssistantMessage(chat.NewTextPart("known"))
-		response := &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}}
+		response := &chat.Response{Message: &message, FinishReason: chat.FinishReasonStop, Metadata: &chat.ResponseMetadata{Model: model, Usage: &chat.Usage{InputTokens: 10}}}
 		outcome := modelref.EndpointOutcome{Response: modelref.ChatEndpointResponse{Chat: response}, FinishedAt: now}
 		if index == 0 {
 			outcome.Cost, err = accounting.NewCost(0)
@@ -63,9 +64,14 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 		if err := stores.ModelInvocations.SettleEndpointInvocation(t.Context(), invocation, outcome); err != nil {
 			t.Fatal(err)
 		}
-		physical, err := api.ListModelEndpoints(t.Context(), protocol.ListModelEndpointsRequest{ParentCallID: id})
-		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request != captured.JSON().String() {
+		physical, err := api.query[*protocol.Page[protocol.Attempt]](t.Context(), "invocations.attempts", protocol.ListAttemptsRequest{CallID: id})
+		if err != nil || len(physical.Data) != 1 || physical.Data[0].Request == nil || physical.Data[0].Index != 1 || physical.Data[0].Actual.Model != model || physical.Data[0].CallID != id {
 			t.Fatalf("physical request after caller reuse = %+v, %v", physical, err)
+		}
+		original, err := endpoint.ReadContent(t.Context(), physical.Data[0].Request.Ref)
+		doc, parseErr := framevalue.ParseJSON(original.Data)
+		if err != nil || parseErr != nil || doc != captured.JSON() || protocol.ContentDigest(original.Data) != physical.Data[0].Request.SHA256 {
+			t.Fatalf("physical request was not fixed at admission: %s, %v", original.Data, err)
 		}
 	}
 	report := func(request protocol.UsageReportRequest) *protocol.UsageReport {

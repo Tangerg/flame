@@ -114,6 +114,7 @@ export interface ToolContext {
   cwd: string;
   embeddingSpace?: string;
   project?: string;
+  sessionId: string;
   workspaceCwd?: string;
 }
 

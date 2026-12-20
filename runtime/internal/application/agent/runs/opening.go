@@ -184,11 +184,7 @@ func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, er
 func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result StartResult, err error) {
 	segmentID := c.segments.newSegmentID()
 	modelOnlyInput := !cmd.GoalIncarnationID.IsZero()
-	var userItemID identity.ItemID
-	if !modelOnlyInput {
-		userItemID = userMessageItemID(segmentID)
-	}
-	runAdmission, preparation, err := c.admitRootStart(ctx, cmd, userItemID)
+	runAdmission, preparation, err := c.admitRootStart(ctx, cmd)
 	if err != nil {
 		return StartResult{}, err
 	}
@@ -262,7 +258,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if cmd.NewSession != nil {
 		initial = &preparation.session
 	}
-	events, err := c.segments.openSegment(ctx, segmentSpec{
+	owner, err := c.segments.openSegment(ctx, segmentSpec{
 		RunID:        runID,
 		SegmentID:    segmentID,
 		SessionID:    preparation.session.ID(),
@@ -271,7 +267,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		ExecutorID:   ref.ExecutorID,
 		Opening: rootOpening{
 			ModelSelection:    draft.ModelSelection,
-			GoalIncarnationID: cmd.GoalIncarnationID,
+			GoalIncarnationID: cmd.GoalIncarnationID, GoalRevision: cmd.GoalRevision,
 			InitialSession:    initial,
 			Basis:             cmd.Basis,
 			Actor:             cmd.Actor,
@@ -296,7 +292,10 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	}
 	c.segments.publications.publishRunMoved(preparation.session.ID(), runID)
 	return StartResult{
-		RunID: runID, SegmentID: segmentID, UserItemID: userItemID, Events: events,
+		RunID: runID,
+		Wait: func(ctx context.Context) (*run.Run, error) {
+			return owner.waitRoot(ctx, runID)
+		},
 	}, nil
 }
 
@@ -306,10 +305,9 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 func (c *Openings) admitRootStart(
 	ctx context.Context,
 	cmd StartCommand,
-	itemID identity.ItemID,
 ) (ownership.RunAdmission, rootStartPreparation, error) {
 	for {
-		preparation, err := c.prepareRootStart(ctx, cmd, itemID)
+		preparation, err := c.prepareRootStart(ctx, cmd)
 		if err != nil {
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
@@ -335,9 +333,8 @@ func (c *Openings) admitRootStart(
 func (c *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
-	itemID identity.ItemID,
 ) (rootStartPreparation, error) {
-	currentMessage, err := MaterializeUserMessage(itemID, cmd.Input)
+	currentMessage, err := MaterializeUserMessage(cmd.Input)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}

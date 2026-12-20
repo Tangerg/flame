@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -39,7 +38,7 @@ func (s configShape) configureModels(settings *Settings) error {
 		settings.ProviderSeeds = append(settings.ProviderSeeds, entry)
 	}
 	if s.UtilityModel != "" && s.UtilityModel != s.Model {
-		role, err := modelref.NewRole(s.Provider, s.UtilityModel)
+		role, err := flamemodel.New(s.Provider, s.UtilityModel)
 		if err != nil {
 			return fmt.Errorf("config: utility model: %w", err)
 		}

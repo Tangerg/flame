@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"database/sql/driver"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sync"
 	"testing"
@@ -26,24 +28,33 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	remote := poMCPRemote(t, "record")
+	detached := make(chan struct{})
+	noteDetach := sync.OnceFunc(func() { close(detached) })
+	handler := poMCPRemoteHandler(t, "record")
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodDelete {
+			noteDetach()
+		}
+		handler.ServeHTTP(w, req)
+	}))
+	t.Cleanup(remote.Close)
 	cfg := testRuntimeConfig(t)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	serverID := runtime.createUserServer(protocol.MCPServerCandidate{
+	serverID := runtime.createUserServer(protocol.MCPServerDraft{
 		Name: "disable-after-commit", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeSeconds: 0,
-	}, "create-before-disable")
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-before-disable"))
 	runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
-		WHEN OLD.key = 'disable-once'
+		WHEN OLD.key = '`+fixtureCommandKey("disable-once")+`'
 		BEGIN SELECT test_mcp_directory_acknowledgement(); END`)
 
-	request := protocol.UpdateMCPServerRequest{MCPDirectoryTarget: runtime.userServerTarget(serverID), Enabled: new(false)}
-	options := protocol.CallMetadata{
-		IdempotencyKey: "disable-once"}
+	request := protocol.UpdateMCPServerRequest{MCPServerTarget: runtime.serverTarget(serverID), Enabled: new(false)}
+	options := protocol.CommandOptions{
+		IdempotencyKey: fixtureCommandKey("disable-once")}
 	callCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan protocol.OperationResult, 1)
@@ -59,17 +70,23 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		t.Helper()
 		ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 		defer stop()
-		listed := runtime.Endpoint().Invoke(ctx, delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID},
-			protocol.CallMetadata{RequestMeta: options.RequestMeta})
+		listed := runtime.Endpoint().Invoke(ctx, delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID},
+			protocol.CommandOptions{})
 		if listed.Failure != nil {
 			t.Fatalf("list withdrawn MCP tools: %v", listed.Failure)
 		}
-		tools := listed.Value.(*protocol.List[protocol.MCPTool])
+		tools := listed.Value.(*protocol.Page[protocol.MCPTool])
 		if len(tools.Data) != 0 {
 			t.Errorf("disabled server still advertises tools: %+v", tools.Data)
 		}
 	}
-	assertWithdrawn()
+	// The paused receipt transaction holds the SQLite connection needed by
+	// mcp.tools. Observe the live session at its peer during that interval.
+	select {
+	case <-detached:
+	case <-time.After(lifecycleWaitBudget(t)):
+		t.Fatal("accepted disable did not detach the server before acknowledgement")
+	}
 	cancel()
 	release()
 	select {
@@ -79,15 +96,16 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 	}
 
 	recorded := runtime.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, request, options)
-	if recorded.Failure != nil || recorded.Value != (struct{}{}) {
+	saved, ok := recorded.Value.(*protocol.MCPServer)
+	if recorded.Failure != nil || !ok || saved.ID != serverID || saved.Enabled || saved.Version == request.Version || saved.State != protocol.MCPServerDisabled {
 		t.Fatalf("replayed disable = %+v, %v", recorded.Value, recorded.Failure)
 	}
-	servers, err := runtime.api.ListMCPServers(t.Context())
+	servers, err := runtime.api.query[*protocol.Page[protocol.MCPServer]](t.Context(), "mcp.servers", protocol.ListMCPServersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(servers.Data, func(server protocol.MCPServer) bool {
-		return server.ID == serverID && server.Status.Type == protocol.MCPServerDisabled
+		return server.ID == serverID && server.State == protocol.MCPServerDisabled
 	}) {
 		t.Fatalf("disabled server missing from current directory: %+v", servers.Data)
 	}

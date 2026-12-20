@@ -2,25 +2,22 @@ package protocol
 
 import (
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/extension"
 )
 
 type Project struct {
 	ID           string    `json:"id"`
+	Version      string    `json:"version"`
 	Name         string    `json:"name"`
-	Instructions string    `json:"instructions,omitempty"`
-	Archived     bool      `json:"archived,omitzero"`
+	Instructions string    `json:"instructions"`
+	Archived     bool      `json:"archived"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
-	Revision     uint64    `json:"revision"`
 }
-
 type ListProjectsRequest struct {
 	PageQuery
-	Archived *bool `json:"archived,omitzero"`
+	Archived *bool  `json:"archived,omitzero"`
+	Search   string `json:"search,omitempty"`
 }
-
 type GetProjectRequest struct {
 	ProjectID string `json:"projectId"`
 }
@@ -31,23 +28,12 @@ type CreateProjectRequest struct {
 }
 
 type UpdateProjectRequest struct {
-	ProjectID        string  `json:"projectId"`
-	ExpectedRevision uint64  `json:"expectedRevision"`
-	Name             *string `json:"name,omitzero"`
-	Instructions     *string `json:"instructions,omitzero"`
-	Archived         *bool   `json:"archived,omitzero"`
+	ProjectID    string  `json:"projectId"`
+	Version      string  `json:"version"`
+	Name         *string `json:"name,omitzero"`
+	Instructions *string `json:"instructions,omitzero"`
+	Archived     *bool   `json:"archived,omitzero"`
 }
-
-// BackgroundEvent identifies a version of an event within an installation.
-// Name is assigned by that installation and remains stable across releases.
-type BackgroundEvent struct {
-	ProjectID string `json:"projectId"`
-	Name      string `json:"name"`
-	ID        string `json:"id"`
-	Version   string `json:"version"`
-	Title     string `json:"title"`
-}
-
 type Trigger struct {
 	TriggerRef
 	Title        string        `json:"title"`
@@ -60,36 +46,32 @@ type Restrictions struct {
 	MaxModelCalls *int64    `json:"maxModelCalls,omitzero"`
 }
 
-type BackgroundSource struct {
-	BackgroundEvent
-	extension.ContributionSource
+type BackgroundPolicy struct {
+	Version      string `json:"version"`
+	Paused       bool   `json:"paused"`
+	MaxActive    int    `json:"maxActive"`
+	MaxDailyRuns int    `json:"maxDailyRuns"`
 }
-
-type ProjectBackgroundPolicy struct {
-	Revision     int64 `json:"revision"`
-	Paused       bool  `json:"paused"`
-	MaxActive    int   `json:"maxActive"`
-	MaxDailyRuns int   `json:"maxDailyRuns"`
+type SetBackgroundPolicyRequest struct {
+	ProjectID string           `json:"projectId"`
+	Policy    BackgroundPolicy `json:"policy"`
 }
-
-type SetProjectBackgroundPolicyRequest struct {
-	ProjectID string                  `json:"projectId"`
-	Policy    ProjectBackgroundPolicy `json:"policy"`
+type GetBackgroundRequest struct {
+	PageQuery
+	ProjectID string `json:"projectId"`
 }
-
-type ProjectBackgroundRun struct {
-	Source     BackgroundSource `json:"source"`
-	SessionID  string           `json:"sessionId"`
-	RunID      string           `json:"runId"`
-	Status     string           `json:"status"`
-	Outcome    string           `json:"outcome,omitempty"`
-	AdmittedAt time.Time        `json:"admittedAt"`
+type BackgroundRun struct {
+	Trigger    TriggerRef `json:"trigger"`
+	SessionID  string     `json:"sessionId"`
+	RunID      string     `json:"runId"`
+	Status     RunStatus  `json:"status"`
+	Outcome    *Outcome   `json:"outcome,omitzero"`
+	AdmittedAt time.Time  `json:"admittedAt"`
 }
-
-type ProjectBackgroundActivity struct {
-	Policy       ProjectBackgroundPolicy `json:"policy"`
-	Active       int                     `json:"active"`
-	Admitted     int                     `json:"admitted"`
-	DailyResetAt time.Time               `json:"dailyResetAt"`
-	Recent       []ProjectBackgroundRun  `json:"recent"`
+type Background struct {
+	Policy        BackgroundPolicy    `json:"policy"`
+	Active        int                 `json:"active"`
+	AdmittedToday int                 `json:"admittedToday"`
+	DailyResetAt  time.Time           `json:"dailyResetAt"`
+	Recent        Page[BackgroundRun] `json:"recent"`
 }

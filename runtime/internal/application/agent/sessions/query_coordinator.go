@@ -2,22 +2,21 @@ package sessions
 
 import (
 	"context"
-
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
+
 	"github.com/samber/lo"
 )
 
@@ -26,12 +25,8 @@ const (
 	requestPageNamespace = "requests"
 )
 
-const (
-	modelInvocationPageLimit = 100
-	trajectoryPageLimit      = 100
-)
-
 type queryTranscriptReader interface {
+	LastOrdinal(context.Context, identity.SessionID) (int64, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 	WalkItems(context.Context, ItemFilter, ItemPosition, int, func(ItemRecord) (bool, error)) error
 }
@@ -43,7 +38,8 @@ type queryPlanReader interface {
 type querySessionReader interface {
 	Get(context.Context, identity.SessionID) (session.Session, error)
 	HistoryID(context.Context, identity.SessionID) (string, error)
-	PageTrajectory(context.Context, identity.SessionID, bool, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
+	TrajectoryExportSize(context.Context, identity.SessionID) (int64, int64, error)
+	PageTrajectory(context.Context, TrajectoryFilter, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 
@@ -59,25 +55,31 @@ type queryRunReader interface {
 }
 
 type QueryCoordinator struct {
-	material         MaterialReader
-	readSnapshot     func(context.Context, func(context.Context) error) error
-	modelInvocations queryModelInvocationReader
-	transcript       queryTranscriptReader
-	interrupts       QueryInterruptReader
-	runs             queryRunReader
-	sessions         querySessionReader
-	plan             queryPlanReader
+	waitForSettlement func(context.Context, identity.SessionID) error
+	annotations       trajectoryAnnotations
+	toolAttempts      trajectoryTools
+	material          MaterialReader
+	readSnapshot      func(context.Context, func(context.Context) error) error
+	modelInvocations  queryModelInvocationReader
+	transcript        queryTranscriptReader
+	interrupts        QueryInterruptReader
+	runs              queryRunReader
+	sessions          querySessionReader
+	plan              queryPlanReader
 }
 
 type QueryDependencies struct {
-	Material         MaterialReader
-	ReadSnapshot     func(context.Context, func(context.Context) error) error
-	ModelInvocations queryModelInvocationReader
-	Transcript       queryTranscriptReader
-	Interrupts       QueryInterruptReader
-	Runs             queryRunReader
-	Sessions         querySessionReader
-	Plan             queryPlanReader
+	WaitForSettlement func(context.Context, identity.SessionID) error
+	Annotations       trajectoryAnnotations
+	ToolAttempts      trajectoryTools
+	Material          MaterialReader
+	ReadSnapshot      func(context.Context, func(context.Context) error) error
+	ModelInvocations  queryModelInvocationReader
+	Transcript        queryTranscriptReader
+	Interrupts        QueryInterruptReader
+	Runs              queryRunReader
+	Sessions          querySessionReader
+	Plan              queryPlanReader
 }
 
 func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
@@ -92,7 +94,8 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		{"Plan reader", deps.Plan},
 		{"model invocation reader", deps.ModelInvocations},
 		{"snapshot read", deps.ReadSnapshot},
-		{"session views", deps.Material},
+		{"session settlement", deps.WaitForSettlement},
+		{"session views", deps.Material}, {"annotations", deps.Annotations}, {"tool attempts", deps.ToolAttempts},
 	}
 	for _, required := range required {
 		if lo.IsNil(required.value) {
@@ -100,8 +103,9 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		}
 	}
 	return &QueryCoordinator{
-		readSnapshot:     deps.ReadSnapshot,
-		material:         deps.Material,
+		readSnapshot:      deps.ReadSnapshot,
+		waitForSettlement: deps.WaitForSettlement,
+		annotations:       deps.Annotations, toolAttempts: deps.ToolAttempts, material: deps.Material,
 		transcript:       deps.Transcript,
 		modelInvocations: deps.ModelInvocations,
 		interrupts:       deps.Interrupts,
@@ -109,11 +113,6 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 		sessions:         deps.Sessions,
 		plan:             deps.Plan,
 	}, nil
-}
-
-type RunQuery struct {
-	ID            identity.RunID
-	AllowChildRun bool
 }
 
 func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.SessionID, historyID string, revision uint64) (plan.Current, error) {
@@ -132,15 +131,13 @@ func (c *QueryCoordinator) PlanState(ctx context.Context, sessionID identity.Ses
 	return state, err
 }
 
-func (c *QueryCoordinator) Run(ctx context.Context, query RunQuery) (run.Run, error) {
-	value, found, err := c.runs.Run(ctx, query.ID)
+func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID) (run.Run, error) {
+	value, found, err := c.runs.Run(ctx, runID)
 	switch {
 	case err != nil:
 		return run.Run{}, err
 	case !found:
 		return run.Run{}, runs.ErrRunNotFound
-	case value.Lineage().IsChild() && !query.AllowChildRun:
-		return run.Run{}, runs.ErrChildRunNotAllowed
 	}
 	return value, nil
 }
@@ -170,8 +167,8 @@ type RunDetail struct {
 	CallLimit int64
 }
 
-func (c *QueryCoordinator) RunDetail(ctx context.Context, query RunQuery, sessionID identity.SessionID, historyID string) (RunDetail, error) {
-	value, err := c.runs.RunDetail(ctx, query.ID)
+func (c *QueryCoordinator) RunDetail(ctx context.Context, runID identity.RunID, sessionID identity.SessionID, historyID string) (RunDetail, error) {
+	value, err := c.runs.RunDetail(ctx, runID)
 	switch {
 	case err != nil:
 		return RunDetail{}, err
@@ -179,8 +176,6 @@ func (c *QueryCoordinator) RunDetail(ctx context.Context, query RunQuery, sessio
 		return RunDetail{}, runs.ErrRunNotFound
 	case value.HistoryID != historyID:
 		return RunDetail{}, ErrHistoryChanged
-	case value.Lineage().IsChild() && !query.AllowChildRun:
-		return RunDetail{}, runs.ErrChildRunNotAllowed
 	}
 	return value, nil
 }

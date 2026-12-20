@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -30,11 +29,11 @@ func (m *modelConfigScreens) TestConfiguredProvider(providerID string) error {
 		return fmt.Errorf("provider test: %w", err)
 	}
 	m.status.note("testing provider " + providerID)
-	started := m.tasks.application(modelConfigOperation,
-		func(ctx context.Context) (protocol.ProviderTestOutcome, error) {
+	started := m.tasks.admissionMutation(modelConfigOperation,
+		func(ctx context.Context) (protocol.ProbeState, error) {
 			return m.service.TestProvider(ctx, providerID)
 		},
-		func(outcome protocol.ProviderTestOutcome, err error) {
+		func(outcome protocol.ProbeState, err error) {
 			if err == nil {
 				var message string
 				message, err = providerProbeMessage(providerID, outcome)
@@ -59,19 +58,10 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 	presentation := m.session.context
 	m.status.note("loading provider " + providerID)
 	started := m.tasks.application(modelConfigOperation,
-		func(ctx context.Context) (models.Provider, error) {
-			providers, err := m.service.Providers(ctx)
-			if err != nil {
-				return models.Provider{}, err
-			}
-			for _, provider := range providers {
-				if provider.ID() == providerID {
-					return provider, nil
-				}
-			}
-			return models.Provider{}, errors.New("provider not found: " + providerID)
+		func(ctx context.Context) (protocol.Provider, error) {
+			return m.service.Provider(ctx, providerID)
 		},
-		func(provider models.Provider, err error) {
+		func(provider protocol.Provider, err error) {
 			if err != nil {
 				m.message("configure provider failed: " + err.Error())
 				return
@@ -89,7 +79,7 @@ func (m *modelConfigScreens) ConfigureProvider(providerID string) error {
 	return nil
 }
 
-func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
+func (m *modelConfigScreens) openProviderConfig(provider protocol.Provider) {
 	baseChoice, baseField := providerEndpointFields(provider)
 	keyChoice, keyField := providerKeyFields(provider)
 	baseField.SetClipboard(m.clipboard)
@@ -122,12 +112,12 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 		if !baseOK || !keyOK {
 			return scene.Unchanged, errors.New("provider configuration choice is required")
 		}
-		update, err := providerUpdate(provider.ID(), baseOption.Value, baseField.Text(), keyOption.Value, keyField.Text())
+		update, err := providerUpdate(provider, baseOption.Value, baseField.Text(), keyOption.Value, keyField.Text())
 		if err != nil {
 			return scene.Unchanged, fmt.Errorf("provider form: %w", err)
 		}
 		dismiss()
-		if update.BaseURL == nil && update.APIKey == nil {
+		if update.BaseURL.IsZero() && update.Credential == nil && update.Enabled == nil {
 			m.message("provider configuration unchanged")
 			return scene.Unchanged, nil
 		}
@@ -138,7 +128,7 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 	dressed := kit.NewForm(form)
 	dialog = m.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
-			Title:   "Configure provider · " + provider.ID(),
+			Title:   "Configure provider · " + provider.ID,
 			Content: dressed.Element(), CloseRequest: dismiss,
 		},
 		Scope:  m.theme.Scope(),
@@ -150,10 +140,13 @@ func (m *modelConfigScreens) openProviderConfig(provider models.Provider) {
 	dialog.Show()
 }
 
-func providerEndpointFields(provider models.Provider) (*base.Select[formChange], *base.Text) {
-	baseURL, endpointConfigured := provider.BaseURL()
+func providerEndpointFields(provider protocol.Provider) (*base.Select[formChange], *base.Text) {
+	baseURL := ""
+	if provider.BaseURL != nil {
+		baseURL = *provider.BaseURL
+	}
 	baseMode := formChangeKeep
-	if provider.RequiresBaseURL() && !endpointConfigured {
+	if provider.Endpoint == protocol.EndpointRequired && provider.BaseURL == nil {
 		baseMode = formChangeSet
 	}
 	baseChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "Endpoint change", Initial: baseMode, Rows: providerChangeRows, Options: []base.Option[formChange]{
@@ -161,7 +154,10 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 		{Label: "Set endpoint", Value: formChangeSet},
 		{Label: "Clear endpoint", Value: formChangeClear},
 	}})
-	policy := provider.Endpoint()
+	var policy flamemodel.EndpointPolicy
+	if provider.EndpointPolicy != nil {
+		policy = *provider.EndpointPolicy
+	}
 	baseField := base.NewText(base.TextConfig{
 		Label: providerEndpointLabel(policy, baseURL), Placeholder: policy.Example, Initial: baseURL,
 		Check: func(value string) error {
@@ -177,19 +173,18 @@ func providerEndpointFields(provider models.Provider) (*base.Select[formChange],
 	return baseChoice, baseField
 }
 
-func providerKeyFields(provider models.Provider) (*base.Select[formChange], *base.Text) {
+func providerKeyFields(provider protocol.Provider) (*base.Select[formChange], *base.Text) {
 	keyOptions := []base.Option[formChange]{
 		{Label: "Keep current key", Value: formChangeKeep},
 		{Label: "Set a stored key", Value: formChangeSet},
 	}
-	credential, hasCredential := provider.Credential()
-	if hasCredential && credential.Stored() {
+	if provider.CredentialSource == protocol.ProviderKeySourceStored {
 		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Clear stored key", Value: formChangeClear})
 	}
 	keyChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "API key change", Initial: formChangeKeep, Rows: providerChangeRows, Options: keyOptions})
 	keyPlaceholder := ""
-	if hasCredential {
-		keyPlaceholder = credential.Masked()
+	if provider.Credential.Configured {
+		keyPlaceholder = "configured · " + string(provider.CredentialSource)
 	}
 	keyField := base.NewText(base.TextConfig{
 		Label: "New API key", Placeholder: keyPlaceholder,
@@ -220,49 +215,43 @@ func providerEndpointLabel(policy flamemodel.EndpointPolicy, value string) strin
 	return label
 }
 
-func providerUpdate(providerID string, baseMode formChange, baseURL string, keyMode formChange, apiKey string) (models.UpdateProvider, error) {
-	update := models.UpdateProvider{Provider: providerID}
-	baseChange, err := valueChange(baseMode, strings.TrimSpace(baseURL))
-	if err != nil {
-		return models.UpdateProvider{}, err
+func providerUpdate(provider protocol.Provider, baseMode formChange, baseURL string, keyMode formChange, apiKey string) (protocol.UpdateProviderRequest, error) {
+	update := protocol.UpdateProviderRequest{Provider: provider.ID, Version: provider.Version}
+	if err := baseMode.Validate(); err != nil {
+		return update, err
 	}
-	keyChange, err := valueChange(keyMode, apiKey)
-	if err != nil {
-		return models.UpdateProvider{}, err
+	if err := keyMode.Validate(); err != nil {
+		return update, err
 	}
-	update.BaseURL, update.APIKey = baseChange, keyChange
+	switch baseMode {
+	case formChangeSet:
+		update.BaseURL = protocol.Set(strings.TrimSpace(baseURL))
+	case formChangeClear:
+		update.BaseURL = protocol.Clear[string]()
+	case formChangeKeep:
+	}
+	switch keyMode {
+	case formChangeSet:
+		update.Credential = &protocol.SecretEdit{Op: protocol.SecretSet, Value: &apiKey}
+	case formChangeClear:
+		update.Credential = &protocol.SecretEdit{Op: protocol.SecretClear}
+	case formChangeKeep:
+	}
 	return update, nil
 }
 
-func valueChange(mode formChange, value string) (*models.ValueChange, error) {
-	if err := mode.Validate(); err != nil {
-		return nil, err
-	}
-	switch mode {
-	case formChangeSet:
-		change := &models.ValueChange{Kind: protocol.ProviderConfigSet, Value: value}
-		return change, change.Validate()
-	case formChangeClear:
-		change := &models.ValueChange{Kind: protocol.ProviderConfigClear}
-		return change, change.Validate()
-	case formChangeKeep:
-		return nil, nil
-	}
-	panic("validated form change became unreachable")
-}
-
-func (m *modelConfigScreens) updateProvider(update models.UpdateProvider) {
+func (m *modelConfigScreens) updateProvider(update protocol.UpdateProviderRequest) {
 	m.status.note("updating provider " + update.Provider)
 	started := m.tasks.admissionMutation(modelConfigOperation,
-		func(ctx context.Context) (models.Provider, error) {
+		func(ctx context.Context) (protocol.Provider, error) {
 			return m.service.UpdateProvider(ctx, update)
 		},
-		func(provider models.Provider, err error) {
+		func(provider protocol.Provider, err error) {
 			if err != nil {
 				m.message("update provider failed: " + err.Error())
 				return
 			}
-			m.message("provider updated · " + provider.ID())
+			m.message("provider updated · " + provider.ID)
 		},
 	)
 	if !started {

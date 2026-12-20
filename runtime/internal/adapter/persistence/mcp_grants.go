@@ -12,8 +12,9 @@ import (
 )
 
 type launchMaterial struct {
-	HTTP    *httpGrant  `json:"http,omitzero"`
-	Process *stdioGrant `json:"process,omitzero"`
+	RemainderMS int64       `json:"remainderMs"`
+	HTTP        *httpGrant  `json:"http,omitzero"`
+	Process     *stdioGrant `json:"process,omitzero"`
 }
 
 // HTTP field values are octets. JSON strings cannot preserve every admitted credential.
@@ -26,6 +27,8 @@ type httpGrant struct {
 // A nil Env inherits the parent environment and an empty one supplies none, so the
 // encoding keeps null distinct from {}.
 type stdioGrant struct {
+	Program              mcpserver.Program `json:"program"`
+	WorkspaceID          string            `json:"workspaceId"`
 	Command              string            `json:"command"`
 	ExecutionEnvironment string            `json:"executionEnvironment"`
 	Args                 []string          `json:"args"`
@@ -34,11 +37,11 @@ type stdioGrant struct {
 }
 
 func encodeStdioGrant(connection mcpserver.StdioConnection) *stdioGrant {
-	return &stdioGrant{Command: connection.Command, ExecutionEnvironment: connection.ExecutionEnvironment, Args: connection.Args, Env: connection.Env, Dir: connection.Dir}
+	return &stdioGrant{Program: connection.Program, WorkspaceID: connection.WorkspaceID, Command: connection.Command, ExecutionEnvironment: connection.ExecutionEnvironment, Args: connection.Args, Env: connection.Env, Dir: connection.Dir}
 }
 
 func (g stdioGrant) connection() mcpserver.StdioConnection {
-	return mcpserver.StdioConnection{Command: g.Command, ExecutionEnvironment: g.ExecutionEnvironment, Args: g.Args, Env: g.Env, Dir: g.Dir}
+	return mcpserver.StdioConnection{Program: g.Program, WorkspaceID: g.WorkspaceID, Command: g.Command, ExecutionEnvironment: g.ExecutionEnvironment, Args: g.Args, Env: g.Env, Dir: g.Dir}
 }
 
 func encodeHTTPGrant(connection mcpserver.HTTPConnection) *httpGrant {
@@ -70,7 +73,7 @@ func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
 	if server.Source.Origin().Kind() != mcpserver.OriginUser {
 		return nil, errors.New("mcp: launch grant requires a user source")
 	}
-	var material launchMaterial
+	material := launchMaterial{RemainderMS: int64(server.HandshakeMS) % 1000}
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
 		material.HTTP = encodeHTTPGrant(connection)
@@ -105,18 +108,19 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 			}
 			proposal = &value
 		}
-		connection, err := decodeLaunchMaterial(body, name)
+		grant, err := decodeLaunchMaterial(body, name)
 		if err != nil {
 			return mcpapp.LaunchGrant{}, false, err
 		}
-		return mcpapp.LaunchGrant{Connection: connection, Proposal: proposal}, true, nil
+		grant.Proposal = proposal
+		return grant, true, nil
 	})
 }
 
-func decodeLaunchMaterial(body []byte, name mcpserver.ServerName) (mcpserver.Connection, error) {
+func decodeLaunchMaterial(body []byte, name mcpserver.ServerName) (mcpapp.LaunchGrant, error) {
 	var material launchMaterial
 	if err := json.Unmarshal(body, &material, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
+		return mcpapp.LaunchGrant{}, err
 	}
 	var connection mcpserver.Connection
 	switch {
@@ -125,12 +129,12 @@ func decodeLaunchMaterial(body []byte, name mcpserver.ServerName) (mcpserver.Con
 	case material.Process != nil && material.HTTP == nil:
 		connection = material.Process.connection()
 	default:
-		return nil, errors.New("mcp: invalid stored launch grant")
+		return mcpapp.LaunchGrant{}, errors.New("mcp: invalid stored launch grant")
 	}
 	if err := (mcpserver.Server{Source: mcpserver.UserSource(), Name: name, Connection: connection}).Validate(); err != nil {
-		return nil, err
+		return mcpapp.LaunchGrant{}, err
 	}
-	return connection, nil
+	return mcpapp.LaunchGrant{Connection: connection, RemainderMS: material.RemainderMS}, nil
 }
 
 func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.DirectoryIntent, accepted bool) error {

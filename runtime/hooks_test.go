@@ -22,39 +22,47 @@ func TestRuntimeHookTrustAndRevocationSurviveRestart(t *testing.T) {
 		}
 	}
 	current := openTestRuntime(t, config)
+	workspace, err := current.ResolveWorkspace(t.Context(), protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	inspect := func(trusted bool) string {
 		t.Helper()
-		result, err := current.ListHooks(t.Context(), protocol.ListHooksRequest{
-			Workspace: protocol.WorkspaceRef{Path: config.DefaultWorkspacePath},
-		}, protocol.CallOptions{})
+		result, err := current.ListHooks(t.Context(), protocol.WorkspaceRequest{WorkspaceID: workspace.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if result.RepositoryRoot == "" || result.RepositoryTrusted != trusted || len(result.Hooks) != 2 {
+		if result.Root == nil || result.Root.ID != workspace.ID || result.Trusted != trusted || len(result.Items) != 2 {
 			t.Fatalf("ListHooks = %+v, want global and project hooks with trust %v", result, trusted)
 		}
-		for _, hook := range result.Hooks {
+		for _, hook := range result.Items {
 			if want := hook.Scope == protocol.HookScopeGlobal || trusted; hook.Active != want {
 				t.Fatalf("hook = %+v, want active %v", hook, want)
 			}
 		}
-		return result.RepositoryRoot
+		return result.Version
 	}
-	root := inspect(false)
+	version := inspect(false)
 	for _, change := range []struct {
 		trusted bool
 		key     string
 	}{
-		{trusted: true, key: "trust-project-hooks"},
-		{trusted: false, key: "revoke-project-hooks"},
+		{trusted: true, key: "runtime-trust-project-hooks"},
+		{trusted: false, key: "runtime-revoke-project-hooks"},
 	} {
-		if err := current.SetHookTrust(t.Context(), protocol.SetHookTrustRequest{
-			RepositoryRoot: root, Trusted: change.trusted,
-		}, protocol.CommandOptions{IdempotencyKey: change.key}); err != nil {
+		changed, err := current.SetHookTrust(t.Context(), protocol.SetHookTrustRequest{
+			WorkspaceID: workspace.ID, Version: version, Trusted: change.trusted,
+		}, protocol.CommandOptions{IdempotencyKey: change.key})
+		if err != nil {
 			t.Fatal(err)
 		}
-		inspect(change.trusted)
+		if changed.Trusted != change.trusted || changed.Version == version || inspect(change.trusted) != changed.Version {
+			t.Fatalf("trust reply not committed: %+v", changed)
+		}
+		version = changed.Version
 		current = restartRuntime(t, current, config)
-		inspect(change.trusted)
+		if inspect(change.trusted) != version {
+			t.Fatal("trust revision changed on restart")
+		}
 	}
 }

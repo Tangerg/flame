@@ -1,10 +1,7 @@
 import { mutationSettlementIsUnknown, type MutationPromise } from "@flame/runtime-client";
-import type {
-  PluginProviderSelection,
-  SelectPluginProviderRequest,
-} from "@flame/runtime-client/wire";
+import type { Role, ChooseRoleRequest } from "@flame/runtime-client/wire";
 
-type SelectionMutation = MutationPromise<PluginProviderSelection>;
+type SelectionMutation = MutationPromise<Role>;
 type UnconfirmedSelection = Readonly<{
   kind: "unconfirmed";
   idempotencyKey: string;
@@ -17,7 +14,7 @@ type SelectionObservation =
 
 interface ProviderSelectionOperations {
   readonly signal: AbortSignal;
-  select(request: SelectPluginProviderRequest): SelectionMutation;
+  select(request: ChooseRoleRequest): SelectionMutation;
   retry(original: SelectionMutation): SelectionMutation;
   refreshCatalog(): void;
 }
@@ -37,7 +34,7 @@ export class ProviderSelectionCommands {
     return () => this.#listeners.delete(listener);
   };
 
-  select(request: SelectPluginProviderRequest): Promise<boolean> {
+  select(request: ChooseRoleRequest): Promise<boolean> {
     const current = this.#roles.get(request.role);
     if (current && current.view.kind !== "failed") return Promise.resolve(false);
     return this.#observe(request.role, () => this.operations.select(request));

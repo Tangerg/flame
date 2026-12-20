@@ -13,16 +13,19 @@ import (
 )
 
 type Usage struct {
-	Runs  int
-	Cost  accounting.Cost
-	Steps int
+	Runs int
+	accounting.Totals
+	Calls    int64
+	Reported bool
+	Partial  bool
+	Steps    int
 }
 
 func (u Usage) validate() error {
-	if u.Runs < 0 || u.Steps < 0 {
+	if u.Runs < 0 || u.Steps < 0 || u.Calls < 0 {
 		return errors.New("goal: usage counts must be non-negative")
 	}
-	if u.Runs == 0 && (u.Steps != 0 || u.Cost != (accounting.Cost{})) {
+	if u.Runs == 0 && (u.Steps != 0 || u.Totals != (accounting.Totals{}) || u.Calls != 0) {
 		return errors.New("goal: empty usage carries spending")
 	}
 	return nil
@@ -51,6 +54,16 @@ func UsageOf(sessionID identity.SessionID, incarnationID goalref.IncarnationID, 
 		cost, err := value.Metrics().Cost()
 		if err != nil {
 			return Usage{}, fmt.Errorf("goal: Run %q cost: %w", value.ID(), err)
+		}
+		if usage, ok := value.Metrics().Usage(); ok {
+			used.Tokens, err = used.Tokens.Add(usage.Total().Tokens)
+			if err != nil {
+				return Usage{}, err
+			}
+			used.Reported = true
+			used.Partial = used.Partial || value.Metrics().Partial()
+		} else if value.Metrics().Steps() > 0 {
+			used.Partial = true
 		}
 		steps := value.Metrics().Steps()
 		if steps > math.MaxInt-used.Steps {

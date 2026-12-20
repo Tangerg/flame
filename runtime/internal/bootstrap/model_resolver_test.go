@@ -10,10 +10,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/models/catalog"
@@ -44,11 +46,11 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = resolver
 	runtime := poMCPOpen(t, cfg)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, fixtureCommandKey("lease-session")).(*protocol.SessionInfo)
 	events := observeBefore(t, t.Context(), runtime.api, session.ID)
 	result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the work."}},
-	}, protocol.CallMetadata{IdempotencyKey: "lease-run"})
+	}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("lease-run")})
 	started, err := result.Response[*protocol.Started](delivery.RunsStart.String())
 	if err == nil {
 		events.rootID = started.RunID
@@ -113,23 +115,23 @@ func (r staticTestChatResolver) RestoreChat(ctx context.Context, selection flame
 	return r.OpenChat(ctx, selection, modelprovider.Connection{})
 }
 
-func (r staticTestChatResolver) Profiles(context.Context) ([]modelprovider.Profile, error) {
-	var result []modelprovider.Profile
+func (r staticTestChatResolver) Profiles(context.Context) ([]modeladapter.BoundProfile, error) {
+	var result []modeladapter.BoundProfile
 	for _, id := range []string{"anthropic", "openai", "deepseek", "alibaba"} {
 		entries := catalog.Models(id)
 		if len(entries) == 0 {
 			continue
 		}
-		result = append(result, modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries})
+		result = append(result, modeladapter.BoundProfile{Source: extension.ContributionSource{InstallationID: "offline", Release: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Contribution: "providers"}, Profile: modelprovider.Profile{ID: id, Authentication: modelprovider.KeyOptional, ModelSource: modelprovider.BundledModels, DefaultModel: entries[0].ID, Models: entries}})
 	}
 	return result, nil
 }
 
-func (staticTestChatResolver) RemoteModels(context.Context, modelprovider.Connection) ([]string, error) {
+func (staticTestChatResolver) RemoteModels(context.Context, extension.ContributionSource, modelprovider.Connection) ([]string, error) {
 	return nil, errors.New("unexpected model discovery")
 }
 
-func (staticTestChatResolver) Verify(context.Context, modelprovider.Connection) error {
+func (staticTestChatResolver) Verify(context.Context, extension.ContributionSource, modelprovider.Connection) error {
 	return errors.New("unexpected connection verification")
 }
 
@@ -137,15 +139,15 @@ func (staticTestChatResolver) OpenEmbedding(context.Context, flamemodel.Selectio
 	return modeladapter.ResolvedEmbedding{}, errors.New("unexpected embedding")
 }
 
-func (r staticTestChatResolver) Profile(ctx context.Context, id string) (modelprovider.Profile, error) {
+func (r staticTestChatResolver) Profile(ctx context.Context, id string) (modeladapter.BoundProfile, error) {
 	profiles, err := r.Profiles(ctx)
 	if err != nil {
-		return modelprovider.Profile{}, err
+		return modeladapter.BoundProfile{}, err
 	}
 	for _, profile := range profiles {
 		if profile.ID == id {
 			return profile, nil
 		}
 	}
-	return modelprovider.Profile{}, errors.New("unsupported test provider")
+	return modeladapter.BoundProfile{}, errors.New("unsupported test provider")
 }

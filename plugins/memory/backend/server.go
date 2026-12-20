@@ -102,7 +102,7 @@ func (s toolSearch) Search(ctx context.Context, query string, topK int) ([]agent
 	var embed func(context.Context) (coordination.Embedder, error)
 	if space != "" {
 		embed = func(context.Context) (coordination.Embedder, error) {
-			if s.host == nil {
+			if !s.host.Valid() {
 				return nil, errors.New("memory: the Runtime host is required")
 			}
 			return remoteModels{host: s.host, space: space}, nil

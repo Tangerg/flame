@@ -5,14 +5,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -83,17 +84,17 @@ func (s commandCrashStore) Complete(ctx context.Context, record operation.Replay
 const embeddingRoleCrashVariable = "FLAME_TEST_EMBEDDING_ROLE_CRASH"
 const clearEmbeddingRoleKey = "clear-original-embedding-role"
 
-var originalEmbeddingRole = protocol.ModelChoice{Provider: "openai-compatible", Model: "original-embedding"}
+var originalEmbeddingRole = protocol.SessionModel{Provider: "openai-compatible", Model: "original-embedding"}
 
 func readModelRole(ctx context.Context, endpoint *delivery.Endpoint, kind protocol.ModelRole) (*protocol.RoleModel, error) {
-	return endpoint.Call[protocol.GetModelRoleRequest, *protocol.RoleModel](ctx, delivery.ModelsRole, protocol.GetModelRoleRequest{Role: kind}, protocol.CallMetadata{})
+	return endpoint.Call[protocol.GetModelRoleRequest, *protocol.RoleModel](ctx, delivery.ModelsRole, protocol.GetModelRoleRequest{Role: kind}, protocol.CommandOptions{})
 }
 
 func writeModelRole(ctx context.Context, endpoint *delivery.Endpoint, next protocol.RoleModel, key string) (*protocol.RoleModel, error) {
-	return endpoint.Call[protocol.RoleModel, *protocol.RoleModel](ctx, delivery.ModelsSetRole, next, protocol.CallMetadata{IdempotencyKey: key})
+	return endpoint.Call[protocol.RoleModel, *protocol.RoleModel](ctx, delivery.ModelsSetRole, next, protocol.CommandOptions{IdempotencyKey: key})
 }
 
-func selectModelRole(ctx context.Context, endpoint *delivery.Endpoint, kind protocol.ModelRole, model protocol.ModelChoice, key string) (*protocol.RoleModel, error) {
+func selectModelRole(ctx context.Context, endpoint *delivery.Endpoint, kind protocol.ModelRole, model protocol.SessionModel, key string) (*protocol.RoleModel, error) {
 	role, err := readModelRole(ctx, endpoint, kind)
 	if err != nil {
 		return nil, err
@@ -115,7 +116,7 @@ func TestEmbeddingRoleCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	role, err := modelref.NewRole(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
+	role, err := flamemodel.New(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 				if current.Model != nil || current.Version == string(version) {
 					t.Fatalf("committed clear was lost: %+v", current)
 				}
-			} else if current.Model == nil || *current.Model != originalEmbeddingRole || current.Version != string(version) {
+			} else if !reflect.DeepEqual(current.Model, &originalEmbeddingRole) || current.Version != string(version) {
 				t.Fatalf("uncommitted clear was visible: %+v", current)
 			}
 			if phase == crashAfterCommit {
@@ -193,7 +194,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	ctx := t.Context()
 	endpoint := host.Endpoint()
-	original := protocol.ModelChoice{Provider: "anthropic", Model: "claude-opus-5"}
+	original := protocol.SessionModel{Provider: "anthropic", Model: "claude-opus-5", Options: []byte(`{}`)}
 	first, err := selectModelRole(ctx, endpoint, protocol.RoleUtility, original, "utility-initial-selection")
 	if err != nil {
 		t.Fatal(err)
@@ -204,10 +205,16 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 		t.Helper()
 		current, err := readModelRole(ctx, endpoint, protocol.RoleUtility)
 		if err != nil || current == nil || current.Version != want.Version ||
-			(current.Model == nil) != (want.Model == nil) || (current.Model != nil && *current.Model != *want.Model) {
+			!reflect.DeepEqual(current.Model, want.Model) {
 			t.Fatalf("live utility role = %+v, %v, want %+v", current, err, want)
 		}
 	}
+	unsupported := original
+	unsupported.Options = []byte(`{"baseUrl":"https://untrusted.invalid"}`)
+	if _, err := writeModelRole(ctx, endpoint, protocol.RoleModel{Role: protocol.RoleUtility, Version: first.Version, Model: &unsupported}, "reject-unknown-options"); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("unexpected model options changed the utility role: %v", err)
+	}
+	expectRole(first)
 	allowReceipt := refuseCommandReceipt(t, home)
 	result, err := writeModelRole(ctx, endpoint, clear, key)
 	allowReceipt()
@@ -224,7 +231,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeModelRole(ctx, endpoint, clear, "stale-clear-utility-role"); !errors.Is(err, protocol.ErrRevisionConflict) {
+	if _, err := writeModelRole(ctx, endpoint, clear, "stale-clear-utility-role"); !errors.Is(err, protocol.ErrVersionConflict) {
 		t.Fatalf("old version cleared a reselected model: %v", err)
 	}
 	if result, err := writeModelRole(ctx, endpoint, clear, key); err != nil || result == nil || *result != *cleared {
@@ -240,7 +247,7 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = stores.Close() })
-	original, err := modelref.NewRole(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
+	original, err := flamemodel.New(originalEmbeddingRole.Provider, originalEmbeddingRole.Model)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +265,7 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	committed, release := make(chan struct{}), make(chan struct{})
-	commandID := operation.Identity(operation.Bind(t.Context(), stores.Idempotency.Namespace().String(), clearEmbeddingRoleKey))
+	commandID := operation.Identity(operation.Bind(t.Context(), stores.Idempotency.StoreIdentity().Scope(t.Context()), clearEmbeddingRoleKey))
 	if err := startTestRuntimeWithReplayStore(t, host, api, stores, pausedReceiptCommit{stores.Idempotency, commandID, committed, release}); err != nil {
 		t.Fatal(err)
 	}

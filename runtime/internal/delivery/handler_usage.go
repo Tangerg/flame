@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -51,11 +50,11 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 		}
 		filter.GroupBy = append(filter.GroupBy, string(group))
 	}
-	limit, err := pagination.PageSize(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	report, err := s.usage.Report(ctx, filter, limit, in.Cursor)
+	report, err := s.usage.Report(ctx, filter, limit, position)
 	if errors.Is(err, sessions.ErrUsageRange) {
 		return nil, protocol.ErrRangeInvalid
 	}
@@ -64,7 +63,7 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	}
 	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: report.Zone,
 		Totals: presentUsageBucket(report.Totals), Sessions: report.Sessions, Runs: report.Runs,
-		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), report.Page.NextCursor)}
+		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), s.pageCursor(ctx, report.Page.NextCursor))}
 	if in.From != nil {
 		out.From = &filter.From
 	}

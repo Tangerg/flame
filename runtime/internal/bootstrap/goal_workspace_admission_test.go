@@ -33,9 +33,9 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
-	ctx, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Move a waiting Goal"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Move a waiting Goal"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +44,8 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 		t.Fatalf("hold the original working tree: acquired=%t, %v", acquired, err)
 	}
 	defer release()
-	started, err := runtime.api.StartGoal(ctx, protocol.StartGoalRequest{
-		SessionID: session.ID, Objective: "Run in the Session's current workspace.",
+	started, err := runtime.api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
+		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, runtime.api, session.Key()).Version, Objective: "Run in the Session's current workspace.",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,14 +57,14 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	}
 
 	workspace := t.TempDir()
-	updated, err := runtime.api.UpdateSession(ctx, protocol.UpdateSessionRequest{
+	updated, err := runtime.api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 		SessionID: session.ID, Version: session.Version,
 		WorkspaceID: protocol.Set(testWorkspaceID(t, runtime.api, workspace)),
 	})
 	if !errors.Is(err, protocol.ErrBindingLocked) || updated != nil {
 		t.Fatalf("rebound a Session that owns a waiting Goal: %+v, %v", updated, err)
 	}
-	persisted, err := runtime.api.GetSession(ctx, session.ID)
+	persisted, err := runtime.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
 	if err != nil || persisted.WorkspaceID != session.WorkspaceID || persisted.Version != session.Version {
 		t.Fatalf("refused rebinding changed the goal scope: %+v, %v", persisted, err)
 	}
@@ -74,7 +74,7 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatalf("Goal stayed blocked after releasing the original workspace: %v", ctx.Err())
 	}
-	if err := runtime.api.StopGoal(ctx, started.GoalTarget); err != nil {
+	if _, err := runtime.api.command[*protocol.Goal](ctx, "goals.stop", started.GoalTarget); err != nil {
 		t.Fatal(err)
 	}
 }

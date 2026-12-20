@@ -6,11 +6,15 @@ import (
 	"fmt"
 	"io"
 	"math"
+	pathpkg "path"
 	"path/filepath"
 	"slices"
+	"unicode/utf8"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+
 	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/tools/textread"
 )
@@ -22,7 +26,7 @@ func (g *workspaceGrep) wantsMore() bool {
 	return g.plan.ScanAll || g.collectMatches && len(g.result.Matches) < g.plan.Limit
 }
 
-func (b FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.GrepPlan) (_ workspaceapp.GrepResult, err error) {
+func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input workspaceapp.GrepPlan) (_ workspaceapp.GrepResult, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.GrepResult{}, cause
 	}
@@ -33,7 +37,7 @@ func (b FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.G
 	if err != nil {
 		return workspaceapp.GrepResult{}, err
 	}
-	catalog, err := scope.openCatalog(ctx, b.Git, "", false)
+	catalog, err := scope.openCatalog(ctx, b.repository(ctx), "", input.IncludeIgnored)
 	if err != nil {
 		if errors.Is(err, workspaceapp.ErrFileListTooLarge) {
 			return workspaceapp.GrepResult{}, errors.Join(workspaceapp.ErrGrepResultTooLarge, err)
@@ -41,20 +45,42 @@ func (b FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.G
 		return workspaceapp.GrepResult{}, err
 	}
 	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
-	slices.Sort(catalog.paths)
+	var entries map[string]workspaceapp.FileEntry
+	var revision string
+	index := 0
+	if position := input.Position; position != nil {
+		if !scope.directory {
+			return workspaceapp.GrepResult{}, workspaceapp.ErrInvalidFileListPath
+		}
+		entries, revision, err = catalog.snapshot(ctx)
+		if err != nil {
+			return workspaceapp.GrepResult{}, err
+		}
+		if position.Revision != "" && position.Revision != revision {
+			return workspaceapp.GrepResult{}, workspaceapp.ErrWorkspaceChanged
+		}
+		index = position.Index
+		if index > 0 && index >= len(catalog.paths) {
+			return workspaceapp.GrepResult{}, workspaceapp.ErrPageCursor
+		}
+	} else {
+		slices.Sort(catalog.paths)
+	}
 	search := workspaceGrep{
+		entries:         entries,
 		ctx:             ctx,
 		scope:           catalog.scope,
 		plan:            input,
-		result:          workspaceapp.GrepResult{Matches: []workspaceapp.GrepMatch{}, Coverage: workspaceapp.GrepCoverage{RemainingPaths: len(catalog.paths)}},
+		result:          workspaceapp.GrepResult{Revision: revision, Matches: []workspaceapp.GrepMatch{}, Coverage: workspaceapp.GrepCoverage{RemainingPaths: len(catalog.paths) - index}},
 		remainingSource: int64(workspaceapp.MaxGrepSourceBytes),
 		collectMatches:  true,
 	}
-	for _, path := range catalog.paths {
+	for ; index < len(catalog.paths); index++ {
 		if !search.wantsMore() {
 			break
 		}
-		consumed, err := search.scanPath(path)
+		search.index = index
+		consumed, err := search.scanPath(catalog.paths[index])
 		if err != nil {
 			return workspaceapp.GrepResult{}, err
 		}
@@ -66,10 +92,15 @@ func (b FileBrowser) Grep(ctx context.Context, root string, input workspaceapp.G
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.GrepResult{}, cause
 	}
+	if input.Position != nil && index < len(catalog.paths) && search.result.Next == nil {
+		search.result.Next = &workspaceapp.SearchPosition{Index: index}
+	}
 	return search.result, nil
 }
 
 type workspaceGrep struct {
+	entries         map[string]workspaceapp.FileEntry
+	index           int
 	ctx             context.Context
 	scope           fileSelection
 	plan            workspaceapp.GrepPlan
@@ -87,7 +118,22 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	entry, exists := search.entries[logical]
+	if search.plan.Position != nil && (exists != (info != nil) || exists && entry.Version != fileVersion(logical, info)) {
+		return false, workspaceapp.ErrWorkspaceChanged
+	}
 	if info == nil {
+		return true, nil
+	}
+	if search.plan.Names {
+		search.result.Coverage.ScannedFiles++
+		if search.plan.Pattern.MatchString(pathpkg.Base(logical)) {
+			if len(search.result.Matches) < search.plan.Limit {
+				search.result.Matches = append(search.result.Matches, workspaceapp.GrepMatch{Path: logical, Text: pathpkg.Base(logical), Version: entry.Version})
+			} else if search.result.Next == nil {
+				search.result.Next = &workspaceapp.SearchPosition{Index: search.index}
+			}
+		}
 		return true, nil
 	}
 	if !info.Mode().IsRegular() || info.Size() > workspaceapp.MaxGrepFileBytes {
@@ -103,11 +149,15 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 		return false, fmt.Errorf("workspace: open search file %q: %w", path, err)
 	}
 	matchLimit, resultBytes := search.retentionBudget()
+	after := 0
+	if position := search.plan.Position; position != nil && search.index == position.Index {
+		after = position.Line
+	}
 	fileResult, scanErr := grepFile(
 		search.ctx,
 		file,
 		path,
-		search.plan,
+		search.plan, after,
 		min(workspaceapp.MaxGrepFileBytes, search.remainingSource),
 		matchLimit,
 		resultBytes,
@@ -128,6 +178,9 @@ func (search *workspaceGrep) scanPath(logical string) (bool, error) {
 	}
 	if err := errors.Join(scanErr, capacityErr, verifyErr, closeErr, frame.ContextError(search.ctx)); err != nil {
 		return false, err
+	}
+	for i := range fileResult.matches {
+		fileResult.matches[i].Version = entry.Version
 	}
 	return true, search.merge(fileResult)
 }
@@ -153,12 +206,16 @@ func (search *workspaceGrep) merge(fileResult grepFileResult) error {
 	search.result.Matches = append(search.result.Matches, fileResult.matches...)
 	search.retainedBytes += fileResult.materialBytes
 	if fileResult.exhausted {
+		if search.plan.Position != nil && search.result.Next == nil {
+			search.result.Next = &workspaceapp.SearchPosition{Index: search.index, Line: fileResult.nextLine - 1}
+		}
 		search.collectMatches = false
 	}
 	return nil
 }
 
 type grepFileResult struct {
+	nextLine      int
 	matches       []workspaceapp.GrepMatch
 	total         int
 	materialBytes int
@@ -172,6 +229,7 @@ func grepFile(
 	reader io.Reader,
 	path string,
 	input workspaceapp.GrepPlan,
+	after int,
 	inputBytes int64,
 	matchLimit int,
 	resultBytes int,
@@ -182,7 +240,11 @@ func grepFile(
 		InputBytes: inputBytes,
 		LineBytes:  workspaceapp.MaxGrepLineBytes,
 	}, func(number int, line []byte) error {
-		if !input.Pattern.Match(line) {
+		if number <= after {
+			return nil
+		}
+		hit := input.Pattern.FindIndex(line)
+		if hit == nil {
 			return nil
 		}
 		result.total++
@@ -191,10 +253,13 @@ func grepFile(
 		}
 		rowBytes := len(path) + len(line)
 		if len(result.matches) >= matchLimit || rowBytes > resultBytes-result.materialBytes {
+			result.nextLine = number
 			result.exhausted = true
 			return nil
 		}
+		column := utf8.RuneCount(line[:hit[0]]) + 1
 		result.matches = append(result.matches, workspaceapp.GrepMatch{
+			StartColumn: column, EndColumn: column + utf8.RuneCount(line[hit[0]:hit[1]]),
 			Path: path, LineNumber: number, Text: string(line),
 		})
 		result.materialBytes += rowBytes

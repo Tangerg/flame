@@ -1,7 +1,7 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
-import type { MCPServerID, ToolRef } from "@flame/runtime-client/wire";
+import type { ToolID } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
   EmptyState,
@@ -11,7 +11,7 @@ import {
   RecordHeading,
   Switch,
 } from "@flame/ui";
-import { serverKey } from "./model";
+
 import type { MCPSettings } from "./settings";
 import { ReadStatus } from "./feedback";
 const column = {
@@ -34,10 +34,15 @@ const choice = {
   minWidth: 0,
   maxWidth: "100%",
 } as const;
-function toolSource(ref: ToolRef) {
-  return ref.type === "builtIn"
-    ? `builtIn/${ref.name}`
-    : `mcp/${ref.server.origin.type === "installation" ? `${ref.server.origin.installationId}/` : ""}${ref.server.name}/${ref.name}`;
+function toolSource(ref: ToolID) {
+  switch (ref.origin) {
+    case "builtin":
+      return `builtin/${ref.name}`;
+    case "plugin":
+      return `${ref.source.installationId}/${ref.source.contributionId}/${ref.name}`;
+    case "mcp":
+      return `${ref.serverId}/${ref.name}`;
+  }
 }
 export function ToolControls({
   context,
@@ -47,25 +52,25 @@ export function ToolControls({
 }: {
   context: ComponentContext;
   settings: MCPSettings;
-  server: MCPServerID;
+  server: string;
   t: Translate;
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const key = serverKey(server);
+  const key = server;
   const load = useEffectEvent(() => settings.readTools(context, server));
   useEffect(() => load(), [settings, context.signal, key]);
   const tools = state.tools.get(key);
-  const exposure = state.exposure.get(key);
+
   const rules = state.rules;
-  const disabled = new Set(exposure?.data);
+
   const busy = settings.busy(key) || state.probing.has(key);
   return (
     <div style={column}>
       <ReadStatus
-        read={exposure}
-        title={t("mcp.error.loadToolVisibility")}
+        read={state.identities}
+        title={t("mcp.error.loadAutoApproveRules")}
         t={t}
-        retry={() => settings.readTools(context, server)}
+        retry={() => settings.readRules(context)}
       />
       <ReadStatus
         read={rules}
@@ -83,21 +88,26 @@ export function ToolControls({
         (tools.data.length ? (
           <RecordGroup variant="list">
             {tools.data.map((tool) => (
-              <ListRow key={tool.name} data-focus-unit="">
+              <ListRow key={tool.id} data-focus-unit="">
                 <RecordHeading
-                  title={tool.title ? `${tool.title} · ${tool.name}` : tool.name}
+                  title={
+                    tool.title ? `${tool.title} · ${tool.name}` : tool.name
+                  }
                   description={
                     <>
+                      {!tool.available && (
+                        <RecordExcerpt>
+                          {t("mcp.tools.unavailable")}
+                        </RecordExcerpt>
+                      )}
                       {tool.description && (
                         <RecordExcerpt>{tool.description}</RecordExcerpt>
                       )}
-                      {tool.nameConflicts.length > 0 && (
+                      {tool.conflicts.length > 0 && (
                         <span style={{ display: "block" }}>
                           {t("mcp.tools.nameConflict", {
                             name: tool.modelName,
-                            sources: tool.nameConflicts
-                              .map(toolSource)
-                              .join(", "),
+                            sources: tool.conflicts.map(toolSource).join(", "),
                           })}
                         </span>
                       )}
@@ -108,15 +118,10 @@ export function ToolControls({
                       <div style={choice}>
                         <span>{t("mcp.tools.enabled")}</span>
                         <Switch
-                          checked={!disabled.has(tool.name)}
-                          disabled={busy || exposure?.phase !== "ready"}
+                          checked={tool.exposure.enabled}
+                          disabled={busy || tools.phase !== "ready"}
                           onCheckedChange={(on) =>
-                            void settings.setExposure(
-                              context,
-                              server,
-                              tool.name,
-                              !on,
-                            )
+                            void settings.setExposure(context, tool, on)
                           }
                         >
                           <Switch.Content
@@ -137,7 +142,12 @@ export function ToolControls({
                             settings.autoApproveRule(server, tool.name)
                               ?.stale === false
                           }
-                          disabled={busy || rules.phase !== "ready"}
+                          disabled={
+                            busy ||
+                            rules.phase !== "ready" ||
+                            state.identities.phase !== "ready" ||
+                            !settings.identity(server, tool.name)
+                          }
                           onCheckedChange={(on) =>
                             void settings.setAutoApprove(
                               context,

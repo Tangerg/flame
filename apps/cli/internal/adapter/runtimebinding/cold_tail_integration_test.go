@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -13,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -56,59 +56,101 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(fixtureCtx, 45*time.Second)
 	defer cancel()
-	opened, err := connection.StartRun(ctx, authoring.StartRun{
-		RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: coldTailModel}},
-		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: coldTailRootInput}},
-	})
+	initial, err := connection.ObserveSession(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := testStartRequest(t, connection, session.ID, coldTailRootInput)
+	command.Options = authoring.RunOptions{Provider: "deepseek", Model: coldTailModel}
+	opened, err := connection.StartRun(ctx, command)
 	if err != nil {
 		t.Fatalf("open root run: %v (context cause: %v)", err, context.Cause(ctx))
 	}
-	var previewRun, previewBlock string
-	for event, err := range opened.Events {
+	next, stop := iter.Pull2(initial.Updates)
+	defer stop()
+	var previewRun, previewBlock, previewID string
+	for {
+		event, err, ok := next()
+		if !ok {
+			t.Fatal("session ended before the first preview")
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
-		if delta, ok := event.Event.(conversation.BlockDelta); ok && delta.Text == coldTailFirstText {
-			previewRun, previewBlock = event.RunID, delta.BlockID
+		if delta := event.Preview; delta != nil && delta.Text == coldTailFirstText {
+			previewRun, previewBlock, previewID = delta.RunID, delta.ItemID, delta.PreviewID
 			break
 		}
 	}
 	if previewRun == "" || previewRun == opened.RunID {
 		t.Fatalf("fixture did not open a transient child preview: %q / %q", previewRun, previewBlock)
 	}
-	recovered, err := runworkflow.RecoverSegment(ctx, connection, session.ID, opened.RunID)
+	recovered, err := connection.ObserveSession(ctx, session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if recovered.Run.Status != protocol.RunStatusRunning || slices.ContainsFunc(recovered.Snapshot.Transcript, func(block conversation.Block) bool {
+	if root, ok := recovered.Snapshot.ActiveRun(); !ok || root.Status != protocol.RunStatusRunning || slices.ContainsFunc(recovered.Snapshot.Transcript, func(block conversation.Block) bool {
 		return block.ID == previewBlock
 	}) {
 		t.Fatalf("the snapshot did not cut through the transient preview: %+v", recovered.Snapshot)
 	}
 	projection := conversation.New()
-	if err := projection.RestoreAttachedSnapshot(recovered.Snapshot, recovered.Stream); err != nil {
+	if err := projection.RestoreSnapshot(recovered.Snapshot); err != nil {
 		t.Fatal(err)
 	}
 	close(allowNested)
-	nestedStarted, previewContinued := false, false
-	for event, err := range recovered.Stream.Events {
+	var observedPrefix string
+	nestedStarted := false
+	for event, err := range recovered.Updates {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := projection.ApplyRunEvent(event); err != nil {
-			t.Fatalf("nestedStarted=%t, apply observed %T from %s/%s: %v", nestedStarted, event.Event, event.RunID, event.SegmentID, err)
+		if delta := event.Preview; delta != nil && delta.RunID == previewRun && delta.ItemID == previewBlock {
+			if delta.PreviewID != previewID || delta.Offset != fmt.Sprint(len(observedPrefix)) {
+				t.Fatalf("late subscriber received a preview suffix without its prefix: %+v", delta)
+			}
+			observedPrefix += delta.Text
+			if !strings.HasPrefix(coldTailFirstText+coldTailSecondText, observedPrefix) {
+				t.Fatalf("late preview = %q", observedPrefix)
+			}
 		}
-		if started, ok := event.Event.(conversation.SegmentStarted); ok &&
-			!started.Run.Lineage.IsRoot() && started.Run.Lineage.ParentRunID() != opened.RunID && !nestedStarted {
-			nestedStarted = true
-			close(allowPreviewTail)
+		if event.Snapshot == nil {
+			continue
 		}
-		if delta, ok := event.Event.(conversation.BlockDelta); ok && event.RunID == previewRun && delta.BlockID == previewBlock && delta.Text == coldTailSecondText {
-			previewContinued = true
+		if err := projection.RestoreSnapshot(*event.Snapshot); err != nil {
+			t.Fatal(err)
 		}
+		for _, run := range event.Snapshot.Runs {
+			if !run.Lineage.IsRoot() && run.Lineage.ParentRunID() != opened.RunID && !nestedStarted {
+				nestedStarted = true
+				close(allowPreviewTail)
+			}
+		}
+		if projection.Phase() == conversation.Idle {
+			break
+		}
+
 	}
-	if !nestedStarted || !previewContinued || projection.Outcome().Status != runoutcome.Completed {
-		t.Fatalf("nestedStarted=%t, previewContinued=%t, root=%+v", nestedStarted, previewContinued, projection.Outcome())
+	if observedPrefix != coldTailFirstText+coldTailSecondText {
+		t.Fatalf("recovered preview lost its prefix or continuation: %q", observedPrefix)
+	}
+	if !nestedStarted || projection.Outcome().Status != runoutcome.Completed {
+		t.Fatalf("nestedStarted=%t, root=%+v", nestedStarted, projection.Outcome())
+	}
+	for {
+		event, err, ok := next()
+		if err != nil || !ok {
+			t.Fatalf("lost active preview: %v", err)
+		}
+		if end := event.PreviewEnd; end != nil && end.PreviewID == previewID {
+			t.Fatal("preview ended before its tail")
+		}
+		if part := event.Preview; part != nil && part.PreviewID == previewID {
+			if part.RunID != previewRun || part.ItemID != previewBlock || part.Text != coldTailSecondText || part.Offset != fmt.Sprint(len(coldTailFirstText)) {
+				t.Fatalf("unexpected continuation: %+v", part)
+			}
+			break
+		}
 	}
 	if !slices.ContainsFunc(projection.Blocks(), func(block conversation.Block) bool {
 		return block.RunID == previewRun && block.ID == previewBlock && block.Text == coldTailFirstText+coldTailSecondText

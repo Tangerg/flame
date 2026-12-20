@@ -11,7 +11,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
@@ -19,8 +21,8 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := &usageOnlyProviderModel{}
 	_, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "usage without content",
 	})
 	if err != nil {
@@ -31,7 +33,7 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "usage-only response")
-	ended, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	ended, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,16 +46,16 @@ func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
 		ended.Usage.Input != "7" || ended.Usage.Output != "2" {
 		t.Fatalf("Run lost completed model accounting: %+v", ended)
 	}
-	calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
+	calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 {
 		t.Fatalf("model calls = %+v, %v", calls, err)
 	}
 	call := calls.Data[0]
 	if call.State != protocol.ModelInvocationCompleted || call.Usage == nil ||
-		call.Usage.InputTokens != 7 || call.Usage.OutputTokens != 2 || call.FirstOutputLatencyMillis != nil {
+		call.Usage.Input != "7" || call.Usage.Output != "2" || call.FirstOutputMS != nil {
 		t.Fatalf("completed model call = %+v", call)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +73,7 @@ type usageOnlyProviderModel struct{ calls atomic.Int32 }
 
 func (m *usageOnlyProviderModel) Call(context.Context, *chat.Request) (*chat.Response, error) {
 	m.calls.Add(1)
-	return chat.NewResponse(&chat.Output{FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{
+	return chat.NewResponse(nil, chat.FinishReasonStop, &chat.ResponseMetadata{
 		Model: "test-model", Usage: &chat.Usage{InputTokens: 7, OutputTokens: 2},
 	})
 }
@@ -83,10 +85,10 @@ func (m *usageOnlyProviderModel) Stream(ctx context.Context, request *chat.Reque
 func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	model := &providerFailureThenReplyModel{}
+	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureFailed}
 	_, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "provider failure recovery",
 	})
 	if err != nil {
@@ -98,14 +100,14 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, failedEvents, "provider-failed Run")
-	failedRun, err := api.GetRun(ctx, getRunRequest(t, api, failed.RunID))
+	failedRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, failed.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if failedRun.Run.Status != protocol.RunStatusFinished || failedRun.Run.Outcome == nil ||
 		failedRun.Run.Outcome.Kind != runoutcome.Failed || failedRun.Run.Outcome.Problem == nil ||
 		failedRun.Run.Outcome.Problem.Code != protocol.ProblemRateLimited ||
-		failedRun.Run.Outcome.Problem.RetryAfterMS != 1000 {
+		len(failedRun.Effects) != 0 || failedRun.Run.Outcome.Problem.RetryAfterMS != 1000 {
 		t.Fatalf("provider-failed Run = %+v, want rate_limited with 1s minimum retry", failedRun)
 	}
 
@@ -114,7 +116,7 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, followUpEvents, "post-failure Run")
-	completed, err := api.GetRun(ctx, getRunRequest(t, api, followUp.RunID))
+	completed, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, followUp.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,19 +125,39 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 		t.Fatalf("post-failure Run = %+v, want completed", completed)
 	}
 	for runID, state := range map[string]protocol.ModelInvocationState{failed.RunID: protocol.ModelInvocationFailed, followUp.RunID: protocol.ModelInvocationCompleted} {
-		calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: runID})
+		calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: failed.SessionKey, RunID: runID})
 		if err != nil || len(calls.Data) != 1 {
 			t.Fatalf("model calls for %s = %+v, %v", runID, calls, err)
 		}
 		call := calls.Data[0]
-		if call.State != state || call.RunID != runID || call.CallID == "" || call.SegmentID == "" || call.StartedAt.IsZero() || call.SettledAt.Before(call.StartedAt) {
+		if call.State != state || call.RunID != runID || call.ID == "" || call.SessionKey != failed.SessionKey || call.Requested.Model == "" || call.StartedAt.IsZero() || call.EndedAt.Before(call.StartedAt) {
 			t.Fatalf("model call = %+v, want %s", call, state)
 		}
 	}
 }
 
+func TestUnconfirmedModelFailureFencesTheNextOpening(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureUnknown}
+	_, api, _ := openProtocolRuntime(t, model)
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "unconfirmed model exchange"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, changes, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "dispatch once"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := awaitBoundary(t, changes, "unconfirmed exchange").Info.Current
+	if current.Start.Allowed || current.Start.Reason != protocol.ErrSessionBusy.Error() || current.Latest.Outcome == nil || len(current.Latest.Outcome.Unresolved) == 0 || model.calls.Load() != 1 {
+		t.Fatalf("unconfirmed exchange was not fenced: %+v", current)
+	}
+}
+
 type providerFailureThenReplyModel struct {
-	calls atomic.Int32
+	execution coreinvocation.FailureKind
+	calls     atomic.Int32
 }
 
 func (p *providerFailureThenReplyModel) Call(
@@ -143,15 +165,13 @@ func (p *providerFailureThenReplyModel) Call(
 	*chat.Request,
 ) (*chat.Response, error) {
 	if p.calls.Add(1) == 1 {
-		return nil, &run.FailureError{
+		return nil, &coreinvocation.Failure{Kind: p.execution, Cause: &run.FailureError{
 			Kind:       run.FailureRateLimited,
 			RetryAfter: 250 * time.Millisecond,
-		}
+		}}
 	}
 	message := chat.NewAssistantMessage(chat.NewTextPart("recovered"))
-	return chat.NewResponse(&chat.Output{
-		Message: &message, FinishReason: chat.FinishReasonStop,
-	}, nil)
+	return chat.NewResponse(&message, chat.FinishReasonStop, nil)
 }
 
 func (p *providerFailureThenReplyModel) Stream(

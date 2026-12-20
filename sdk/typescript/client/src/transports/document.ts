@@ -1,6 +1,11 @@
 import { bodyCancellation, isPrimaryFailure, retainCleanupFailure } from "./body";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
-import { HTTP_HEADERS, RPC_HTTP, type HTTPProblem } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  HTTP_FAILURES,
+  RPC_HTTP,
+  type HTTPProblem,
+} from "@flame/runtime-client/wire";
 import { parseJSON } from "@frame/sdk/json";
 import { projectWire, validateWire } from "../generated/wire.validate.generated";
 
@@ -11,16 +16,44 @@ export function responseMediaType(response: Response): string | undefined {
   return response.headers.get(HTTP_HEADERS.contentType)?.split(";", 1)[0]?.trim().toLowerCase();
 }
 
-export function readProblemDetail(text: string, response: Response): string | undefined {
+function readProblem(text: string, response: Response): HTTPProblem | undefined {
   if (responseMediaType(response) !== RPC_HTTP.problemMediaType) return undefined;
+  let document: unknown;
   try {
-    const document = parseJSON(text);
-    if (validateWire(httpProblemShape, document).length > 0) return undefined;
-    const problem = projectWire(httpProblemShape, document) as HTTPProblem;
-    return problem.status === response.status ? problem.detail : undefined;
+    document = parseJSON(text);
   } catch {
     return undefined;
   }
+  if (validateWire(httpProblemShape, document).length > 0) return undefined;
+  const problem = projectWire(httpProblemShape, document) as HTTPProblem;
+  const { failure, requestId, supportedRevision } = problem;
+  if (
+    !requestId ||
+    response.headers.get(HTTP_HEADERS.requestId) !== requestId ||
+    (failure.requestId !== undefined && failure.requestId !== requestId) ||
+    failure.plugin !== undefined ||
+    !Object.hasOwn(HTTP_FAILURES, failure.code) ||
+    (failure.code === "revision_mismatch") !== (supportedRevision !== undefined) ||
+    (supportedRevision !== undefined &&
+      response.headers.get(HTTP_HEADERS.revision) !== supportedRevision)
+  )
+    return undefined;
+  const spec = HTTP_FAILURES[failure.code as keyof typeof HTTP_FAILURES];
+  return spec.status === response.status && spec.recovery === failure.recovery
+    ? problem
+    : undefined;
+}
+
+export function httpFailure(text: string, response: Response): RpcTransportError {
+  const problem = readProblem(text, response);
+  const requestId = response.headers.get(HTTP_HEADERS.requestId) ?? undefined;
+  const detail = problem?.failure.message ?? "transport request failed";
+  return new RpcTransportError(
+    `http ${response.status}: ${detail}${requestId ? ` (request ${requestId})` : ""}`,
+    response.status,
+    requestId,
+    { problem },
+  );
 }
 
 export function responseDocumentLimit(configured = DEFAULT_DOCUMENT_BYTES): number {

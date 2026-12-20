@@ -5,9 +5,9 @@ package invalidation
 import (
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type Resource string
@@ -29,13 +29,18 @@ const (
 	Approvals     Resource = "approvals"
 	Projects      Resource = "projects"
 	TaskWorktrees Resource = "taskWorktrees"
+	Settings      Resource = "settings"
+	Usage         Resource = "usage"
+	Feedback      Resource = "feedback"
+	Background    Resource = "background"
+	Components    Resource = "components"
 )
 
 func (r Resource) Valid() bool {
 	return r == Plugins || r == Resync || r == Sessions || r == View || r == Runs || r == Interrupts ||
 		r == Goals || r == Plan || r == PluginData ||
 		r == Hooks || r == Skills || r == MCP || r == Models ||
-		r == Approvals || r == Projects || r == TaskWorktrees
+		r == Approvals || r == Projects || r == TaskWorktrees || r == Settings || r == Usage || r == Feedback || r == Background || r == Components
 }
 
 func (r Resource) String() string {
@@ -46,10 +51,12 @@ func (r Resource) String() string {
 }
 
 type Notice struct {
+	ProjectID  identity.ProjectID
 	Resource   Resource
 	SessionIDs []identity.SessionID
 	RunIDs     []identity.RunID
 	Servers    []mcpserver.ID
+	Source     extension.ContributionSource
 }
 
 func (n Notice) Clone() Notice {

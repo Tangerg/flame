@@ -20,7 +20,7 @@ type exportAttempt struct {
 	file *exportFile
 }
 
-var errUnownedExport = errors.New("export does not belong to this transfer")
+var errUnownedExport = bridge.Reject(bridge.SaveMissing, errors.New("export does not belong to this transfer"))
 
 func (s *exportTransfer) abort() error {
 	s.mu.Lock()
@@ -42,15 +42,15 @@ func (s *exportTransfer) discard() error {
 
 func (s *exportTransfer) begin(name string, size int, picker exportDestinationPicker) (string, error) {
 	if err := bridge.ValidateFileName(name); err != nil {
-		return "", err
+		return "", bridge.Reject(bridge.InvalidArgs, err)
 	}
 	if size < 0 {
-		return "", errors.New("export size cannot be negative")
+		return "", bridge.Reject(bridge.InvalidArgs, errors.New("export size cannot be negative"))
 	}
 	s.mu.Lock()
 	if s.current != nil {
 		s.mu.Unlock()
-		return "", errors.New("another file export is in progress")
+		return "", bridge.Reject(bridge.SaveBusy, errors.New("another file export is in progress"))
 	}
 	attempt := &exportAttempt{id: rand.Text()}
 	s.current = attempt
@@ -112,8 +112,8 @@ func (s *exportTransfer) finish(id string) error {
 func (s *exportTransfer) cancel(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stagedFile(id) != nil {
-		return s.discard()
+	if s.stagedFile(id) == nil {
+		return errUnownedExport
 	}
-	return nil
+	return s.discard()
 }

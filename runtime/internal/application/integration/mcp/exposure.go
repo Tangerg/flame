@@ -1,55 +1,136 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
-	"fmt"
+	"crypto/rand"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func (c *Coordinator) ToolExposure(ctx context.Context, server mcpserver.ID) ([]tool.Ref, error) {
-	if _, found, err := c.registry.Definition(ctx, server); err != nil {
-		return nil, err
-	} else if !found {
-		return nil, ErrUnknownServer
-	}
-	refs, err := c.exposureStore.ListExposure(ctx)
+type Exposure struct {
+	Reference     tool.Ref
+	Choice        tool.ExposureChoice
+	ServerVersion string
+	Available     bool
+}
+
+func (e Exposure) Version() string { return e.Choice.Version(e.ServerVersion, e.Reference) }
+
+func (e Exposure) Effective() bool { return e.Available && e.Choice.Enabled }
+
+type Conflict struct {
+	Reference tool.Ref
+	Authority framevalue.Digest
+}
+
+type ToolView struct {
+	Reference  tool.Ref
+	Authority  framevalue.Digest
+	Source     mcpserver.Source
+	Definition toolcontract.Definition
+	Exposure   Exposure
+	Conflicts  []Conflict
+	ModelName  string
+}
+
+func (c *Coordinator) Tools(ctx context.Context, filter *mcpserver.ID) ([]ToolView, error) {
+	servers, err := c.registry.Definitions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var selected []tool.Ref
-	for _, ref := range refs {
-		if source, _, _ := ref.MCP(); source == server {
-			selected = append(selected, ref)
+	byID := make(map[mcpserver.ID]mcpserver.Server, len(servers))
+	for _, server := range servers {
+		byID[server.ID()] = server
+	}
+	policy, err := c.exposureStore.ListExposure(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Resolve collisions before filtering by server. The same reserved
+	// names and qualified aliases apply to the Run's tool manifest.
+	catalog := make(map[tool.Ref]ToolView)
+	var published []tool.Ref
+	for _, view := range c.toolCatalog.MCPTools() {
+		ref := view.Reference
+		id, _, _ := ref.MCP()
+		server, ok := byID[id]
+		if !ok || server.Source != view.Source {
+			continue
+		}
+		available := server.Enabled
+		if id.Origin().Kind() == mcpserver.OriginUser && server.AuthorityFingerprint() != view.Authority {
+			continue
+		}
+		view.Exposure = Exposure{Reference: ref, Choice: policy.Choice(ref), ServerVersion: server.Version(), Available: available}
+		if view.Exposure.Effective() {
+			published = append(published, ref)
+		}
+		catalog[ref] = view
+	}
+	for ref, choice := range policy {
+		if _, ok := catalog[ref]; ok {
+			continue
+		}
+		id, _, _ := ref.MCP()
+		if server, ok := byID[id]; ok {
+			catalog[ref] = ToolView{Reference: ref, Exposure: Exposure{Reference: ref, Choice: choice, ServerVersion: server.Version()}}
 		}
 	}
-	return selected, nil
+	conflicts := tool.NameConflicts(published)
+	views := make([]ToolView, 0, len(catalog))
+	for ref, view := range catalog {
+		id, _, _ := ref.MCP()
+		if filter != nil && id != *filter {
+			continue
+		}
+		view.ModelName = ref.NameForCatalog(conflicts[ref])
+		for _, other := range conflicts[ref] {
+			view.Conflicts = append(view.Conflicts, Conflict{Reference: other, Authority: catalog[other].Authority})
+		}
+		views = append(views, view)
+	}
+	slices.SortFunc(views, func(a, b ToolView) int {
+		first, name, _ := a.Reference.MCP()
+		second, other, _ := b.Reference.MCP()
+		return cmp.Or(first.Compare(second), cmp.Compare(name.String(), other.String()))
+	})
+	return views, nil
 }
 
-func (c *Coordinator) SetToolExposure(ctx context.Context, ref tool.Ref, disabled bool, complete operation.Reply[struct{}]) error {
+func (c *Coordinator) SetToolExposure(ctx context.Context, ref tool.Ref, version string, enabled bool, complete operation.Reply[Exposure]) error {
 	server, _, ok := ref.MCP()
 	if !ok {
-		return fmt.Errorf("%w: exposure requires an MCP reference", ErrInvalidServerConfiguration)
+		return ErrInvalidServerConfiguration
 	}
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
 	}
 	defer write.close()
-	if _, found, err := c.registry.Definition(write.requestCtx, server); err != nil {
+	views, err := c.Tools(write.requestCtx, &server)
+	if err != nil {
 		return err
-	} else if !found {
-		return ErrUnknownServer
 	}
-	if err := complete(write.requestCtx, func(tx context.Context) (struct{}, error) {
-		return struct{}{}, c.exposureStore.SetToolExposure(tx, ref, disabled)
+	index := slices.IndexFunc(views, func(v ToolView) bool { return v.Reference == ref })
+	if index < 0 || version != views[index].Exposure.Version() {
+		return ErrDirectoryRevisionConflict
+	}
+	exposure := views[index].Exposure
+	if err := complete(write.requestCtx, func(tx context.Context) (Exposure, error) {
+		previous := exposure.Choice.Revision
+		exposure.Choice = tool.ExposureChoice{Enabled: enabled, Revision: rand.Text()}
+		return exposure, c.exposureStore.SetToolExposure(tx, ref, previous, exposure.Choice)
 	}); err != nil {
 		return err
 	}
 	write.unlock()
-	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.MCP})
+	c.invalidations.Notify(invalidation.ForMCP(server))
 	return nil
 }

@@ -2,34 +2,22 @@ package dispatch
 
 import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 
-const notificationNamespace = "notifications."
-
 const (
+	NotificationStreamError       = "stream.error"
 	NotificationSessionPreview    = "session.preview"
 	NotificationSessionPreviewEnd = "session.previewEnd"
 	NotificationSessionChange     = "session.change"
 	NotificationSessionReset      = "session.reset"
-	NotificationRuntimeEvent      = notificationNamespace + "runtime.event"
-	NotificationShellOutput       = notificationNamespace + "shell.output"
-	NotificationPluginStream      = notificationNamespace + "plugin.stream"
+	NotificationCatalogInvalidate = "catalog.invalidate"
+	NotificationCatalogResync     = "catalog.resync"
+	NotificationShellData         = "shell.data"
+	NotificationShellExit         = "shell.exit"
+	NotificationShellGap          = "shell.gap"
+	NotificationPluginChunk       = "plugin.chunk"
+	NotificationPluginResult      = "plugin.result"
 )
-
-func encodeRuntimeEvent(event protocol.RuntimeEvent) (jsonrpc.Message, error) {
-	return protocol.NewRPCNotification(NotificationRuntimeEvent, protocol.RuntimeEventNotification{
-		Event: event,
-	})
-}
-
-func runtimeEventToFrame(event protocol.RuntimeEvent) (StreamFrame, bool) {
-	notification, err := encodeRuntimeEvent(event)
-	if err != nil {
-		return StreamFrame{}, false
-	}
-	return StreamFrame{Notification: notification}, true
-}
 
 func frameOperationEvent(event any) (StreamFrame, bool) {
 	switch typed := event.(type) {
@@ -51,14 +39,40 @@ func frameOperationEvent(event any) (StreamFrame, bool) {
 			return StreamFrame{Notification: notification}, err == nil
 		}
 		return StreamFrame{}, false
-	case protocol.RuntimeEvent:
-		return runtimeEventToFrame(typed)
-	case protocol.SessionShellOutput:
-		notification, err := protocol.NewRPCNotification(NotificationShellOutput, typed)
-		return StreamFrame{Notification: notification}, err == nil
+	case protocol.CatalogEvent:
+		if typed.Invalidate != nil && typed.Resync == nil {
+			notification, err := protocol.NewRPCNotification(NotificationCatalogInvalidate, typed.Invalidate)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		if typed.Resync != nil && typed.Invalidate == nil {
+			notification, err := protocol.NewRPCNotification(NotificationCatalogResync, typed.Resync)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		return StreamFrame{}, false
+	case protocol.ShellEvent:
+		switch {
+		case typed.Data != nil && typed.Exit == nil && typed.Gap == nil:
+			notification, err := protocol.NewRPCNotification(NotificationShellData, typed.Data)
+			return StreamFrame{Notification: notification}, err == nil
+		case typed.Exit != nil && typed.Data == nil && typed.Gap == nil:
+			notification, err := protocol.NewRPCNotification(NotificationShellExit, typed.Exit)
+			return StreamFrame{Notification: notification}, err == nil
+		case typed.Gap != nil && typed.Exit == nil && typed.Data == nil:
+			notification, err := protocol.NewRPCNotification(NotificationShellGap, typed.Gap)
+			return StreamFrame{Notification: notification}, err == nil
+		default:
+			return StreamFrame{}, false
+		}
 	case protocol.PluginStreamEvent:
-		notification, err := protocol.NewRPCNotification(NotificationPluginStream, typed)
-		return StreamFrame{Notification: notification}, err == nil
+		if typed.Chunk != nil && typed.Result == nil {
+			notification, err := protocol.NewRPCNotification(NotificationPluginChunk, typed.Chunk)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		if typed.Result != nil && typed.Chunk == nil {
+			notification, err := protocol.NewRPCNotification(NotificationPluginResult, typed.Result)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		return StreamFrame{}, false
 	default:
 		return StreamFrame{}, false
 	}

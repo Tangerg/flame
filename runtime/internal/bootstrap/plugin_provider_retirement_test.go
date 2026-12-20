@@ -41,21 +41,17 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	cfg.maintenance = noMaintenance{}
 	runtime := poMCPOpen(t, cfg)
 	installed := runtime.installAndInspect(source, "install-retirement-provider")
-	runtime.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-retirement-provider")
-	runtime.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{
-		Role: extension.ModelProviderRole(providerID), InstallationID: installed.ID, Contribution: "model-provider",
-	}, "select-retirement-provider")
-	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-		Provider: providerID,
-		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
-		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
+	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(installed.ID, true), "enable-retirement-provider")
+	runtime.must(delivery.BindingsChoose, runtime.choose(extension.ModelProviderRole(providerID), installed.ID, "model-provider"), "select-retirement-provider")
+	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, providerID).Version,
+		Provider:   providerID,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
+		BaseURL:    protocol.Set(upstream.URL),
 	}, "configure-retirement-provider")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Cancel a parked provider Run"}, "retirement-session").(*protocol.SessionInfo)
-	options := protocol.CallMetadata{IdempotencyKey: "start-retirement", RequestMeta: protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}},
-	}}
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Cancel a parked provider Run"}, fixtureCommandKey("retirement-session")).(*protocol.SessionInfo)
+	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("start-retirement")}
 	ctx := t.Context()
-	events := observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), runtime.api, session.ID)
+	events := observeBefore(t, ctx, runtime.api, session.ID)
 	opening := runtime.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask before continuing."}},
 	}, options)
@@ -72,9 +68,9 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		t.Fatalf("Run did not park: %+v", waiting)
 	}
 	request := cancelRequest(t, runtime.api, started.RunID, "Stop the parked Run.")
-	options.IdempotencyKey = "cancel-retirement"
+	options.IdempotencyKey = fixtureCommandKey("cancel-retirement")
 	first := runtime.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
-	if !errors.Is(first.Failure, protocol.ErrInternalError) {
+	if !errors.Is(first.Failure, protocol.ErrInternal) {
 		t.Fatalf("lost provider release acknowledgement = %v, want unconfirmed cancellation", first.Failure)
 	}
 	committed := runtime.must(delivery.RunsGet, get, "").(*protocol.RunDetail).Run

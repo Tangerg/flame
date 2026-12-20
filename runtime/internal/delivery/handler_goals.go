@@ -4,135 +4,104 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/extension"
-
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	goalcontract "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) UpdateGoal(ctx context.Context, in protocol.UpdateGoalRequest) (*protocol.Goal, error) {
-	return applyGoalCommand(func(complete operation.Reply[goal.Goal]) error { return s.updateGoal(ctx, in, complete) })
-}
-
-func (s *Handler) commitUpdateGoal(ctx context.Context, in protocol.UpdateGoalRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.updateGoal(ctx, in, outcome.goal()))
-}
-
-func (s *Handler) updateGoal(ctx context.Context, in protocol.UpdateGoalRequest, complete operation.Reply[goal.Goal]) error {
+func (s *Handler) commitReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest, outcome atomicOutcome) error {
 	target, parseErr := goalTargetParameter(in.GoalTarget)
 	if parseErr != nil {
 		return parseErr
 	}
-	caller, err := s.negotiateCapabilities(ctx)
-	if err != nil {
-		return err
-	}
-	return mapGoalErr(s.goals.UpdateObjective(ctx, target, in.Objective, caller, complete))
-}
-
-func (s *Handler) ClearGoal(ctx context.Context, in protocol.GoalTarget) error {
-	return s.clearGoal(ctx, in, operation.DirectReply(new(struct{})))
+	caller := s.runCapabilities()
+	return mapGoalErr(s.goals.UpdateObjective(ctx, target, in.Objective, caller, outcome.goal(in.HistoryID)))
 }
 
 func (s *Handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.clearGoal(ctx, in, outcome.acknowledgement()))
-}
-
-func (s *Handler) clearGoal(ctx context.Context, in protocol.GoalTarget, complete operation.Reply[struct{}]) error {
-	target, parseErr := goalTargetParameter(in)
-	if parseErr != nil {
-		return parseErr
+	reply := atomicReply(outcome.complete, func(result goal.Slot) ([]byte, error) {
+		view, err := presentGoalSlot(result)
+		if err != nil {
+			return nil, err
+		}
+		return encodeAtomicResult(outcome.method, view)
+	})
+	target, err := goalTargetParameter(in)
+	if err != nil {
+		return err
 	}
-	return mapGoalErr(s.goals.Clear(ctx, target, complete))
-}
-
-func (s *Handler) StartGoal(ctx context.Context, in protocol.StartGoalRequest) (*protocol.Goal, error) {
-	return applyGoalCommand(func(complete operation.Reply[goal.Goal]) error { return s.startGoal(ctx, in, complete) })
+	return mapGoalErr(s.goals.Clear(ctx, target, reply))
 }
 
 func (s *Handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.startGoal(ctx, in, outcome.goal()))
-}
-
-func (s *Handler) startGoal(ctx context.Context, in protocol.StartGoalRequest, complete operation.Reply[goal.Goal]) error {
 	sessionID, parseErr := sessionParameter(in.SessionID)
 	if parseErr != nil {
 		return parseErr
 	}
-	replaces, _, err := goalref.ParseOptionalIncarnation(in.ReplaceIncarnationID)
-	if err != nil {
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+	command := goals.StartCommand{
+		SessionID: sessionID, HistoryID: in.HistoryID, SlotVersion: in.SlotVersion,
+		Objective: in.Objective, Capabilities: s.runCapabilities(),
 	}
-	selection, err := flamemodel.NewWithReasoningEffort(in.Provider, in.Model, in.ReasoningEffort)
-	if err != nil {
-		return mapGoalErr(err)
+	if in.MaxModelCalls != nil {
+		command.MaxModelCalls = *in.MaxModelCalls
 	}
-	capabilities, err := s.negotiateCapabilities(ctx)
-	if err != nil {
-		return err
+	if in.Replace != nil {
+		target, err := goalTargetParameter(*in.Replace)
+		if err != nil {
+			return err
+		}
+		command.Replace = &target
 	}
-	return mapGoalErr(s.goals.Start(ctx, goals.StartCommand{
-		SessionID: sessionID, Replaces: replaces, Objective: in.Objective,
-		Selection: selection, Capabilities: capabilities,
-	}, complete))
+	if choice := in.Model; choice != nil {
+		selection, err := selectionFromWire(*choice)
+		if err != nil {
+			return err
+		}
+		command.Selection = selection
+	}
+	return mapGoalErr(s.goals.Start(ctx, command, outcome.goal(in.HistoryID)))
 }
 
-func (s *Handler) GetGoal(ctx context.Context, in protocol.GetGoalRequest) (*protocol.Goal, error) {
-	sessionID, parseErr := sessionParameter(in.SessionID)
-	if parseErr != nil {
-		return nil, parseErr
+func (s *Handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protocol.GoalSlot, error) {
+	id, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return nil, err
 	}
-	g, ok, err := s.goals.Current(ctx, sessionID)
+	slot, err := s.goals.Slot(ctx, id)
 	if err != nil {
 		return nil, mapGoalErr(err)
 	}
-	if !ok {
-		return nil, nil
+	if slot.HistoryID != in.HistoryID {
+		return nil, protocol.ErrHistoryChanged
 	}
-	return presentGoal(g)
-}
-
-func (s *Handler) StopGoal(ctx context.Context, in protocol.GoalTarget) error {
-	return s.stopGoal(ctx, in, operation.DirectReply(new(struct{})))
+	return presentGoalSlot(slot)
 }
 
 func (s *Handler) commitStopGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.stopGoal(ctx, in, outcome.acknowledgement()))
-}
-
-func (s *Handler) stopGoal(ctx context.Context, in protocol.GoalTarget, complete operation.Reply[struct{}]) error {
-	target, parseErr := goalTargetParameter(in)
-	if parseErr != nil {
-		return parseErr
-	}
-	return mapGoalErr(s.goals.Stop(ctx, target, complete))
-}
-
-func (s *Handler) ResumeGoal(ctx context.Context, in protocol.GoalTarget) (*protocol.Goal, error) {
-	return applyGoalCommand(func(complete operation.Reply[goal.Goal]) error { return s.resumeGoal(ctx, in, complete) })
-}
-
-func (s *Handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.resumeGoal(ctx, in, outcome.goal()))
-}
-
-func (s *Handler) resumeGoal(ctx context.Context, in protocol.GoalTarget, complete operation.Reply[goal.Goal]) error {
-	target, parseErr := goalTargetParameter(in)
-	if parseErr != nil {
-		return parseErr
-	}
-	caller, err := s.negotiateCapabilities(ctx)
+	target, err := goalTargetParameter(in)
 	if err != nil {
 		return err
 	}
-	return mapGoalErr(s.goals.Resume(ctx, target, caller, complete))
+	return mapGoalErr(s.goals.Stop(ctx, target, outcome.goal(in.HistoryID)))
+}
+
+func (s *Handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
+	target, parseErr := goalTargetParameter(in)
+	if parseErr != nil {
+		return parseErr
+	}
+	caller := s.runCapabilities()
+	return mapGoalErr(s.goals.Resume(ctx, target, caller, outcome.goal(in.HistoryID)))
 }
 
 func goalTargetParameter(in protocol.GoalTarget) (goalref.Target, error) {
@@ -140,24 +109,16 @@ func goalTargetParameter(in protocol.GoalTarget) (goalref.Target, error) {
 	if err != nil {
 		return goalref.Target{}, err
 	}
-	incarnation, err := goalref.ParseIncarnation(in.IncarnationID)
+	incarnation, err := goalref.ParseIncarnation(in.GoalID)
 	if err != nil {
 		return goalref.Target{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}
-	return goalref.Target{SessionID: sessionID, IncarnationID: incarnation}, nil
+	return goalref.Target{SessionID: sessionID, HistoryID: in.HistoryID, IncarnationID: incarnation, Version: in.Version}, nil
 }
 
-func applyGoalCommand(command func(operation.Reply[goal.Goal]) error) (*protocol.Goal, error) {
-	var result goal.Goal
-	if err := command(operation.DirectReply(&result)); err != nil {
-		return nil, err
-	}
-	return presentGoal(result)
-}
-
-func (o atomicOutcome) goal() operation.Reply[goal.Goal] {
+func (o atomicOutcome) goal(historyID string) operation.Reply[goal.Goal] {
 	return atomicReply(o.complete, func(result goal.Goal) ([]byte, error) {
-		view, err := presentGoal(result)
+		view, err := presentGoal(result, historyID)
 		if err != nil {
 			return nil, err
 		}
@@ -173,45 +134,92 @@ func mapGoalErr(err error) error {
 		return capabilityGap(uncovered.Missing)
 	}
 	switch {
+	case errors.Is(err, goals.ErrNoSession):
+		return protocol.ErrNotFound
+	case errors.Is(err, sessions.ErrHistoryChanged):
+		return protocol.ErrHistoryChanged
 	case errors.Is(err, plugin.ErrUnavailable):
-		return wirePluginError(err)
-	case errors.Is(err, goals.ErrGoalActive):
-		return protocol.NewFailure(protocol.ErrSessionBusy, err.Error(), err)
-	case errors.Is(err, goals.ErrGoalConflict):
-		return protocol.NewFailure(protocol.ErrRevisionConflict, "the goal changed before the command could be applied", err)
-	case errors.Is(err, goal.ErrNotResumable),
-		errors.Is(err, goal.ErrNotEditable),
-		flamemodel.IsInvalid(err),
-		errors.Is(err, goal.ErrInvalid),
-		errors.Is(err, flamemodel.ErrUnsupported):
+		return protocol.NewFailure(protocol.ErrWorkflowUnavailable, "the original goal workflow is unavailable", err)
+	case errors.Is(err, goals.ErrGoalExists):
+		return protocol.ErrGoalExists
+	case errors.Is(err, goal.ErrStale):
+		return protocol.ErrGoalStale
+	case errors.Is(err, goals.ErrGoalLocked), errors.Is(err, goal.ErrNotEditable):
+		return protocol.ErrGoalLocked
+	case errors.Is(err, goal.ErrNotResumable):
+		return protocol.ErrNotResumable
+	case errors.Is(err, goals.ErrBudgetExceeded):
+		return protocol.ErrBudgetExceeded
+	case errors.Is(err, goals.ErrWorkflowRefused), errors.Is(err, goal.ErrInvalid):
+		return protocol.ErrWorkflowRefused
+	case errors.Is(err, goal.ErrObjectiveRequired), flamemodel.IsInvalid(err), errors.Is(err, flamemodel.ErrUnsupported):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
 		return mapModelError(err)
 	}
 }
 
-func presentGoal(g goal.Goal) (*protocol.Goal, error) {
+func presentGoalAuthor(source extension.ContributionSource) (protocol.Source, error) {
+	contract, err := goalcontract.Contract()
+	if err != nil {
+		return protocol.Source{}, err
+	}
+	return protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}, nil
+}
+
+func presentGoalUsage(used goal.Usage) protocol.GoalUsage {
+	usage := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
+	if used.Reported {
+		completeness := protocol.UsageComplete
+		if used.Partial {
+			completeness = protocol.UsagePartial
+		}
+		usage = presentTokenUsage(used.Tokens, completeness)
+		if nano, ok := used.Cost.NanoUSD(); ok {
+			usage.Cost = new(presentUSD(nano))
+		}
+	}
+	return protocol.GoalUsage{Runs: strconv.Itoa(used.Runs), Calls: strconv.FormatInt(used.Calls, 10), Usage: usage}
+}
+
+func presentGoalSlot(slot goal.Slot) (*protocol.GoalSlot, error) {
+	view := &protocol.GoalSlot{Version: slot.Tag()}
+	if g, ok := slot.Current.Goal(); ok {
+		current, err := presentGoal(g, slot.HistoryID)
+		if err != nil {
+			return nil, err
+		}
+		view.Current = current
+	}
+	if last := slot.Last; last != nil {
+		source, err := presentGoalAuthor(last.Author)
+		if err != nil {
+			return nil, err
+		}
+		view.Last = &protocol.GoalEnd{GoalID: last.IncarnationID.String(), Author: source, EndedAt: last.EndedAt, Cause: protocol.GoalEndCause(last.Cause), Used: presentGoalUsage(last.Used)}
+	}
+	return view, nil
+}
+
+func presentGoal(g goal.Goal, historyID string) (*protocol.Goal, error) {
 	status, ok := presentGoalStatus(g.Status())
 	if !ok {
 		return nil, fmt.Errorf("goals: unsupported status %q", g.Status())
 	}
-	selection, used := g.ModelSelection(), g.Used()
-	w := protocol.Goal{
-		GoalTarget:      protocol.GoalTarget{SessionID: g.SessionID().String(), IncarnationID: g.IncarnationID().String()},
-		Objective:       g.Objective(),
-		Status:          status,
-		Reason:          presentGoalReason(g.Reason()),
-		Provider:        selection.Provider(),
-		Model:           selection.Model(),
-		ReasoningEffort: selection.ReasoningEffort(),
-		Used:            protocol.GoalUsage{Runs: used.Runs, CostUSD: used.Cost.OptionalUSD(), Steps: used.Steps},
-		CreatedAt:       g.CreatedAt(),
-		UpdatedAt:       g.UpdatedAt(),
+	snapshot := g.Snapshot()
+	author, err := presentGoalAuthor(snapshot.Author)
+	if err != nil {
+		return nil, err
 	}
-	if original := g.Snapshot().Author; original != (extension.ContributionSource{}) {
-		w.Author = new(original)
+	result := &protocol.Goal{
+		GoalTarget: protocol.GoalTarget{SessionKey: protocol.SessionKey{SessionID: g.SessionID().String(), HistoryID: historyID}, GoalID: g.IncarnationID().String(), Version: g.DecisionTag()},
+		Author:     author, Objective: g.Objective(), Status: status, Reason: presentGoalReason(g.Reason()), Used: presentGoalUsage(g.Used()),
+		MaxModelCalls: snapshot.MaxModelCalls, CurrentRunID: snapshot.CurrentRunID.String(), CreatedAt: g.CreatedAt(), UpdatedAt: g.UpdatedAt(),
 	}
-	return &w, nil
+	if snapshot.ModelSelection.Configured() {
+		result.Model = new(presentSessionModel(snapshot.ModelSelection))
+	}
+	return result, nil
 }
 
 func presentGoalStatus(status goal.Status) (protocol.GoalStatus, bool) {

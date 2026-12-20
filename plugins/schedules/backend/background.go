@@ -55,7 +55,7 @@ func (b *scheduleScanner) scan(lifetime context.Context, now time.Time) {
 		report(lifetime, "caller admission", err)
 		return
 	}
-	requests, err := b.server.scanner.Scan(ctx, now, invocation)
+	requests, err := b.server.scanner.Scan(ctx, now, invocation, b.host.scope)
 	if err != nil {
 		report(lifetime, "private scan", err)
 		return
@@ -110,7 +110,7 @@ func (b *scheduleScanner) resumeCaptured(ctx context.Context, request schedule.R
 	case schedule.Occurrence:
 		ref, err := b.host.admit(ctx, run)
 		if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
-			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, err.Error()))
+			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, protocol.ErrWorkspaceUnavailable.Error()))
 		}
 		if err != nil {
 			return err

@@ -6,7 +6,14 @@ import {
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
-import type { Activity, Effect, Interrupt, UserInputOrigin } from "@flame/runtime-client/wire";
+import type {
+  Action,
+  Item,
+  AnswerSet,
+  Effect,
+  RunActions,
+  DeliveryOrigin,
+} from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
@@ -23,8 +30,6 @@ export interface AgentPlan {
 
 export type ToolCallStatus = CapturedToolResult["status"];
 
-export type AgentSafetyClass = NonNullable<CapturedToolResult["safetyClass"]>;
-
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & {
@@ -36,17 +41,19 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
 };
 
 export interface Message {
+  evidence?: Pick<Item, "id" | "historyId" | "feedback">;
   id: string;
   role: MessageRole;
   phase?: AgentMessagePhase;
   createdAt?: string;
   runId: string | null;
-  inputOrigin?: UserInputOrigin;
+  inputOrigin?: DeliveryOrigin;
+  previewItemId?: string;
   blocks: ContentBlock[];
   steer?: {
     runId: string;
     receipt?: "accepted" | "retired";
-    application?: "notApplied";
+    application?: "notApplied" | "applied";
     delivery?: "pending" | "unknown";
   };
 }
@@ -58,18 +65,10 @@ export function selectOpeningUserMessage(
   return messages.find((message) => message.runId === runId && message.inputOrigin === "opening");
 }
 
-export interface RunUsage {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  costUsd?: number;
-}
-
 export interface AgentProblem {
   message?: string;
   code?: string;
   lossReason?: LossReason;
-  activeRun?: { runId: string; status: string };
 }
 
 export type AgentRunFailureOutcome =
@@ -91,20 +90,6 @@ export type AgentRunOutcome =
   | AgentRunFailureOutcome
   | { type: "canceled"; detail?: string; unresolvedEffects?: Effect[] };
 
-export interface AgentRunMetrics {
-  steps: number;
-  activeDurationMillis: number;
-  /** Absent when the Run reported no model usage; never a zero stand-in. */
-  usage?: RunUsage;
-}
-
-export interface AgentRunProgress {
-  step?: number;
-  activity?: Activity;
-  usage?: RunUsage;
-  contextTokens?: number;
-}
-
 export interface AgentModelSelection {
   provider: string;
   model: string;
@@ -118,20 +103,15 @@ export interface AgentRunView {
   rootRunId: string;
   spawnedByItemId: string | null;
   status: AgentRunStatus;
-  activeSegmentId: string | null;
+  actions: RunActions;
+  stopping: boolean;
+  recovering: boolean;
   outcome: AgentRunOutcome | null;
   modelSelection?: AgentModelSelection | null;
-  metrics: AgentRunMetrics;
   maxModelCalls?: number;
-  progress: Omit<AgentRunProgress, "contextTokens"> | null;
   contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
-}
-
-export interface AwaitingInterrupt {
-  rootRunId: string;
-  interrupt: Interrupt;
 }
 
 export interface AgentSessionView {
@@ -142,7 +122,8 @@ export interface AgentSessionView {
   /** Iteration preserves Runtime snapshot and subsequent Run admission order. */
   runsById: ReadonlyMap<string, AgentRunView>;
   assistantTurnByRunId: Record<string, string>;
-  pendingInterrupts: readonly Interrupt[];
+  openSet: AnswerSet | null;
+  start: Action | null;
   plan: AgentPlan | null;
   shared: Record<string, unknown>;
 }
@@ -154,7 +135,8 @@ export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   toolCalls: {},
   runsById: new Map(),
   assistantTurnByRunId: {},
-  pendingInterrupts: [],
+  openSet: null,
+  start: null,
   plan: null,
   shared: {},
 };

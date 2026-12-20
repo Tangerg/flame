@@ -6,10 +6,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	sqlite3 "modernc.org/sqlite"
 	sqlite3lib "modernc.org/sqlite/lib"
 )
@@ -48,6 +49,18 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 	}
 	now := admitted.CreatedAt().UnixNano()
 	return r.db.write(ctx, func(ctx context.Context) error {
+		// Admission shares the write transaction with the ownership check. An
+		// author decision or handoff may have committed while the drive prepared.
+		if !draft.GoalIncarnationID.IsZero() {
+			var owned bool
+			if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM goals WHERE session_id=? AND incarnation_id=? AND revision=? AND status=?)`,
+				draft.SessionID, draft.GoalIncarnationID.String(), draft.GoalRevision, goal.StatusActive).Scan(&owned); err != nil {
+				return err
+			}
+			if !owned {
+				return goal.ErrStale
+			}
+		}
 		if err := r.requireWorkspaceAdmission(ctx, draft.SessionID); err != nil {
 			return err
 		}

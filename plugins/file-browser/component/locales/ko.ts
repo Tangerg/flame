@@ -6,6 +6,7 @@ export const ko = {
   copy: "경로 복사",
   reveal: "Finder에서 보기",
   added: "추가됨",
+  conflict: "충돌",
   untracked: "추적되지 않음",
   modified: "수정됨",
   deleted: "삭제됨",

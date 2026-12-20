@@ -62,7 +62,9 @@ function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["us
             </ContextMenu.Item>
           )}
           {options.restoreBoth && (
-            <ContextMenu.Item onClick={() => restoreCheckpoint(messages, agentAccess, msg, "both")}>
+            <ContextMenu.Item
+              onClick={() => restoreCheckpoint(messages, agentAccess, msg, "historyAndFiles")}
+            >
               <Icon name="history" />
               <Label>{t("msgActions.restoreBoth")}</Label>
             </ContextMenu.Item>
@@ -206,7 +208,7 @@ export function MessageContextMenu({ msg, label, children }: Props) {
                           agentAccess,
                           composerAccess,
                           msg,
-                          "both",
+                          "historyAndFiles",
                           confirmHistoryEdit,
                         ),
                     };

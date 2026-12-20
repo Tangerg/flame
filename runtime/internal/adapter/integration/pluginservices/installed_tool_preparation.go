@@ -20,7 +20,7 @@ func InstalledToolPreparation(memory *Memory) backend.ToolPreparation {
 		if !attached {
 			return pluginsdk.ToolContext{}, nil, nil, errors.New("plugin tools: Run working directory is required")
 		}
-		captured := pluginsdk.ToolContext{CWD: cwd, Project: executionctx.Project(ctx).String()}
+		captured := pluginsdk.ToolContext{SessionID: executionctx.SessionID(ctx).String(), CWD: cwd, Project: executionctx.Project(ctx).String()}
 		if !selected.HasImplementation(server, memory.contract) {
 			return captured, nil, nil, nil
 		}

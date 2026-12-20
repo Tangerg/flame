@@ -38,26 +38,26 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 }
 
 func committedModelResponse(history scoperun.Log, process scoperun.ProcessID, sequence uint64) (*chat.Response, error) {
-	settlements := make(map[scoperun.EffectID]scoperun.EffectSettled)
+	settlements := make(map[scoperun.EffectID]scoperun.Settlement)
 	for _, entry := range slices.Backward(history.Entries) {
 		switch record := entry.Record.(type) {
 		case scoperun.EffectSettled:
 			if record.ID.Process == process {
-				settlements[record.ID] = record
+				settlements[record.ID] = record.Outcome
 			}
 		case scoperun.Stepped:
 			if record.Process != process {
 				continue
 			}
-			for _, declared := range slices.Backward(record.Intents()) {
-				intent, found, err := interaction.ModelCallFromEffect(declared.Effect)
+			for declared := range record.Intents() {
+				dispatch, err := interaction.DecodeDispatchIntent(declared.Effect)
 				if err != nil {
 					return nil, err
 				}
-				if !found || intent.Sequence != sequence {
+				if intent, found := dispatch.(interaction.ModelCallIntent); !found || intent.Sequence != sequence {
 					continue
 				}
-				settlement, err := interaction.ModelSettlementFromRecord(settlements[declared.ID])
+				settlement, err := interaction.DecodeModelSettlement(settlements[declared.ID])
 				return settlement.Response, err
 			}
 		}
@@ -104,15 +104,15 @@ func (i *interactionSession) unexecutedProposals(history scoperun.Log, process s
 	if err != nil {
 		return nil, nil, err
 	}
-	if response == nil || response.Output == nil || response.Output.Message == nil {
+	if response == nil || response.Message == nil {
 		return nil, nil, errors.New("execution: context preparation lost its preceding model response")
 	}
-	calls := response.Output.Message.ToolCalls()
+	calls := response.Message.ToolCalls()
 	if len(calls) == 0 {
 		return nil, nil, nil
 	}
-	reference, found := capturedProgram(history, process)
-	program, owned := i.state.deployments.interactions[reference]
+	start, found := capturedStart(history, process)
+	program, owned := i.state.deployments.interactions[start.Program]
 	if !found || !owned {
 		return nil, nil, errors.New("execution: proposed Tools have no committed Interaction program")
 	}

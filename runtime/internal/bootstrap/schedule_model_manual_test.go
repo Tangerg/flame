@@ -52,7 +52,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	}
 	activateSessionTitles(r)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	tools := r.poMCPTools(server, scheduleToolsReady)
 	for _, tool := range tools {
 		if tool.Name == "run" {
@@ -62,10 +62,10 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	if script.modelName == "" {
 		t.Fatal("manual schedule tool was not published")
 	}
-	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), "manual-definition")
+	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), fixtureCommandKey("manual-definition"))
 	script.scheduleID = definition.Id
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, "manual-session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Run this schedule once now.", "manual-from-model")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, fixtureCommandKey("manual-session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Run this schedule once now.", fixtureCommandKey("manual-from-model"))
 	var accepted testsupport.SchedulesRunNowV2Output
 	if lost {
 		select {
@@ -79,14 +79,14 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		if original.Outcome == nil || len(original.Outcome.Unresolved) == 0 {
 			t.Fatalf("lost schedule opening has no unresolved execution evidence: %+v", original)
 		}
-		if _, err := r.api.DeleteSession(t.Context(), deletionRequest(t, r.api, session.ID)); !errors.Is(err, protocol.ErrSessionBusy) {
+		if _, err := r.api.command[*protocol.Removed](t.Context(), "sessions.delete", deletionRequest(t, r.api, session.ID)); !errors.Is(err, protocol.ErrSessionBusy) {
 			t.Fatalf("deleting evidence for an unresolved tool call: %v", err)
 		}
 		r = reopenPluginRuntime(t, r, &cfg)
 		r.poMCPTools(server, scheduleToolsReady)
 		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
 		defer stop()
-		awaitRuntimeState(t, ctx, r.api, protocol.TopicPluginDataChanged, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
+		awaitRuntimeState(t, ctx, r.api, protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("schedules-provider"))}, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
 			return readSchedulePage(r), nil
 		}, func(page *testsupport.SchedulesListV2Output) bool {
 			return len(page.Rows) == 1 && page.Rows[0].LatestRun != nil
@@ -124,8 +124,8 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 func verifyScheduledRunTitle(r *poMCPRuntime, scheduledID, initiatingSessionID string) {
 	t := r.t
 	t.Helper()
-	scheduled := awaitRuntimeState(t, t.Context(), r.api, protocol.TopicSessionsChanged, "title for "+scheduledID, func(ctx context.Context) (*protocol.SessionInfo, error) {
-		return r.api.GetSession(ctx, scheduledID)
+	scheduled := awaitRuntimeState(t, t.Context(), r.api, protocol.Topic{Name: protocol.TopicSessions}, "title for "+scheduledID, func(ctx context.Context) (*protocol.SessionInfo, error) {
+		return r.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: scheduledID})
 	}, func(session *protocol.SessionInfo) bool { return session.Title != "" })
 	if scheduled.Title != scheduledRunTitle {
 		t.Fatalf("scheduled Session title = %q, want generated title %q", scheduled.Title, scheduledRunTitle)
@@ -180,5 +180,5 @@ func (s *manualRunScript) Call(_ context.Context, request *chat.Request) (*chat.
 		s.issued.Store(true)
 	}
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+	return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 }

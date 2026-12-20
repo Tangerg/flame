@@ -1,3 +1,4 @@
+import type { Request } from "@flame/runtime-client/wire";
 import * as stylex from "@stylexjs/stylex";
 import { type BlockStatus, type QuestionItem } from "@/features/agent/public/contentBlock";
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type Ref } from "react";
@@ -208,10 +209,8 @@ const qc = stylex.create({
 });
 
 interface Props {
-  sessionId: string;
+  request?: Request;
   status: BlockStatus;
-  resumeRunId?: string;
-  itemId?: string;
   questions: QuestionItem[];
   answered?: boolean;
   answers?: string[][];
@@ -268,16 +267,7 @@ function SettledQuestions({
   );
 }
 
-export function QuestionCard({
-  sessionId,
-  status,
-  resumeRunId,
-  itemId,
-  questions,
-  answered,
-  answers,
-  disclosure,
-}: Props) {
+export function QuestionCard({ request, status, questions, answered, answers, disclosure }: Props) {
   const opening = disclosure?.opening;
   const expanded = !disclosure || opening !== null;
   const t = useT();
@@ -291,7 +281,7 @@ export function QuestionCard({
   const questionFocusIntent = useRef<{ origin: Element | null } | null>(null);
   const previousOpening = useRef<typeof opening>(null);
   const activeQuestionRef = useRef<HTMLDivElement>(null);
-  const actions = useQuestionCardActions({ sessionId, resumeRunId, itemId, questions, draft });
+  const actions = useQuestionCardActions({ request, questions, draft });
   const activeIndex = Math.min(questionIndex, Math.max(questions.length - 1, 0));
   const activeQuestion = questions[activeIndex];
   const activeDraft = draft[activeIndex] ?? { selected: [], text: "" };
@@ -351,7 +341,7 @@ export function QuestionCard({
 
   const settled = questionCardSettledView({
     status,
-    resumeRunId,
+    resumeRunId: request?.rootRunId,
     answered,
     pending: actions.pending,
     answers,
@@ -455,7 +445,7 @@ export function QuestionCard({
                 <ChoiceList
                   multiple={activeQuestion.multiple}
                   value={activeDraft.selected}
-                  values={activeQuestion.options.map((option) => option.label)}
+                  values={activeQuestion.options.map((option) => option.id)}
                   labelledBy={promptId}
                   disabled={!runtimeAvailable}
                   numbered
@@ -463,19 +453,33 @@ export function QuestionCard({
                   onValueChange={(selected) => selectOptions(activeQuestion, selected)}
                 >
                   {activeQuestion.options.map((option, optionIndex) => {
-                    const selected = activeDraft.selected.includes(option.label);
+                    const selected = activeDraft.selected.includes(option.id);
                     const recommended = option.label.endsWith(RECOMMENDED_SUFFIX);
-                    const label = recommended
-                      ? option.label.slice(0, -RECOMMENDED_SUFFIX.length)
-                      : option.label;
+                    const label = activeQuestion.planReview
+                      ? t(
+                          option.id === "approvePlan"
+                            ? "plan.review.approve"
+                            : option.id === "requestChanges"
+                              ? "plan.review.revise"
+                              : "plan.review.reject",
+                        )
+                      : activeQuestion.field?.kind === "boolean"
+                        ? t(
+                            option.id === "true"
+                              ? "question.boolean.true"
+                              : "question.boolean.false",
+                          )
+                        : recommended
+                          ? option.label.slice(0, -RECOMMENDED_SUFFIX.length)
+                          : option.label;
                     return (
                       <ChoiceOption
-                        key={option.label}
+                        key={option.id}
                         multiple={activeQuestion.multiple}
-                        value={option.label}
+                        value={option.id}
                         selected={selected}
                         ordinal={optionIndex + 1}
-                        label={option.label}
+                        label={label}
                         description={option.description}
                         disabled={!runtimeAvailable}
                         pending={actions.disabled}
@@ -504,7 +508,7 @@ export function QuestionCard({
                 </ChoiceList>
               )}
 
-              {activeQuestion.type === "text" && (
+              {activeQuestion.type === "text" && !activeQuestion.field?.sensitive && (
                 <div {...stylex.props(qc.field)}>
                   <TextArea
                     fullWidth
@@ -521,6 +525,28 @@ export function QuestionCard({
                 </div>
               )}
 
+              {activeQuestion.type === "text" && activeQuestion.field?.sensitive && (
+                <Input
+                  type="password"
+                  autoComplete="off"
+                  aria-label={activeQuestion.prompt}
+                  value={activeDraft.text}
+                  disabled={actionsBlocked}
+                  onChange={handleAnswerChange}
+                />
+              )}
+              {activeQuestion.type === "choice" &&
+                activeQuestion.planReview &&
+                activeDraft.selected[0] === "requestChanges" && (
+                  <TextArea
+                    rows={3}
+                    value={activeDraft.text}
+                    aria-label={t("plan.review.changes")}
+                    placeholder={t("plan.review.changes")}
+                    onChange={handleAnswerChange}
+                    disabled={actionsBlocked}
+                  />
+                )}
               {activeQuestion.type === "choice" && activeQuestion.allowCustom && (
                 <div {...stylex.props(qc.freeRow)}>
                   <span
@@ -534,6 +560,8 @@ export function QuestionCard({
                     <Icon name="edit" size="xs" />
                   </span>
                   <Input
+                    type={activeQuestion.field?.sensitive ? "password" : "text"}
+                    autoComplete="off"
                     value={activeDraft.text}
                     aria-label={activeQuestion.prompt}
                     placeholder={t("question.freetext.placeholder")}
@@ -590,18 +618,32 @@ export function QuestionCard({
             )}
             <div {...stylex.props(qc.actions)}>
               {actions.pending && <Spinner size="sm" aria-label={t("common.loading")} />}
+              {actions.canDecline && (
+                <Button
+                  disabled={actionsBlocked}
+                  onClick={actions.decline}
+                  variant="ghost"
+                  size="sm"
+                  {...stylex.props(qc.action)}
+                >
+                  {t("question.action.decline")}
+                </Button>
+              )}
+              {activeQuestion.field?.required === false && (
+                <Button
+                  disabled={actionsBlocked || (isLastQuestion && unansweredElsewhere > 0)}
+                  onClick={skipCurrent}
+                  variant="ghost"
+                  size="sm"
+                  {...stylex.props(qc.action)}
+                >
+                  {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
+                </Button>
+              )}
               <Button
-                disabled={actionsBlocked}
-                aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
-                onClick={skipCurrent}
-                variant="ghost"
-                size="sm"
-                {...stylex.props(qc.action)}
-              >
-                {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
-              </Button>
-              <Button
-                disabled={actionsBlocked || !activeQuestionComplete}
+                disabled={
+                  actionsBlocked || !activeQuestionComplete || (isLastQuestion && !actions.complete)
+                }
                 aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
                 onClick={confirmCurrent}
                 variant="primary"

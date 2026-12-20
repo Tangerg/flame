@@ -1,5 +1,7 @@
+import { absoluteWorkspacePath, basename, workspaceFilePath } from "@/lib/path";
+
 import { type Contributor } from "@/extensions/definePlugin";
-import { DATA_PROVIDER, requiredParams, pageData } from "@/extensions/dataProvider";
+import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { type FlameClient } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { type RuntimeStream } from "@/features/connection/public/services";
@@ -20,8 +22,6 @@ export function registerWorkspaceDataProviders(
   runtimeClient: () => FlameClient,
   connectionGeneration: RuntimeStream["connectionGeneration"],
 ): void {
-  const workspace = (cwd: string | undefined, signal: AbortSignal | undefined) =>
-    runtimeClient().workspaces.open(cwd ? { path: cwd } : undefined, signal);
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FOLDERS_KEY,
     fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
@@ -30,7 +30,8 @@ export function registerWorkspaceDataProviders(
         folders.flatMap(({ root }) => (root.hostPath ? [root.hostPath] : [])),
       );
       return folders.map(({ id, root, state, name, sessionCount }) => ({
-        id: root.hostPath ?? id,
+        id,
+        path: root.hostPath,
         name: labels.get(root.hostPath ?? id) ?? name,
         sessionCount,
         ...(state !== "ready" ? { cwdMissing: true } : {}),
@@ -40,60 +41,84 @@ export function registerWorkspaceDataProviders(
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_CHECKOUT_KEY,
     fetcher: async (params, signal) => {
-      const { path } = requiredParams<WorkspaceCheckoutQuery>(WORKSPACE_CHECKOUT_KEY, params);
-      const result = await runtimeClient().workspace({ path }).checkout.get(signal);
-      return result.checkout ?? null;
+      const { workspaceId } = requiredParams<WorkspaceCheckoutQuery>(
+        WORKSPACE_CHECKOUT_KEY,
+        params,
+      );
+      const runtime = runtimeClient();
+      return runtime.workspaces.checkout({ workspaceId }, signal);
     },
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FILES_CHANGED_KEY,
     fetcher: async (params, signal) => {
-      const { cwd } = requiredParams<WorkspaceFileChangesQuery>(
+      const { workspaceId } = requiredParams<WorkspaceFileChangesQuery>(
         WORKSPACE_FILES_CHANGED_KEY,
         params,
       );
-      const resources = await workspace(cwd, signal);
-      return pageData(resources.changes.list(signal));
+      const runtime = runtimeClient();
+      return runtime.changes.list({ workspaceId, mode: "all" }, signal).autoPagingToArray();
     },
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_LIST_FILES_KEY,
     fetcher: async (params, signal) => {
-      const { cwd, ...query } = requiredParams<WorkspaceListFilesQuery>(
+      const { workspaceId, cwd, ...query } = requiredParams<WorkspaceListFilesQuery>(
         WORKSPACE_LIST_FILES_KEY,
         params,
       );
-      const resources = await workspace(cwd, signal);
-      const page = await resources.files.list(query, signal);
+      const client = runtimeClient();
+      const { path, ...filters } = query;
+      const { items, next, budgetExhausted } = await client.files.list(
+        { workspaceId, directory: workspaceFilePath(cwd, path ?? ""), ...filters },
+        signal,
+      );
       return {
-        ...page,
-        data: page.items.map((entry) => ({
-          path: entry.path,
-          name: entry.name,
-          type: entry.type,
-          sizeBytes: entry.sizeBytes,
-        })),
+        items: items.map(({ kind, path }) => ({ kind, path, name: basename(path) })),
+        next,
+        budgetExhausted,
       };
     },
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_READ_FILE_KEY,
     fetcher: async (params, signal) => {
-      const { cwd, ...query } = requiredParams<WorkspaceReadFileQuery>(
+      const { workspaceId, cwd, ...query } = requiredParams<WorkspaceReadFileQuery>(
         WORKSPACE_READ_FILE_KEY,
         params,
       );
       const connection = connectionGeneration();
-      const resources = await workspace(cwd, signal);
-      // Runtime clamps this request to its own maximum, which admits a complete legal line.
-      const { startLine, endLine, ...file } = await resources.files.read(
-        { ...query, maxBytes: Number.MAX_SAFE_INTEGER },
+      const client = runtimeClient();
+      const { startLine: firstLine, endLine } = query;
+      const lineCount = endLine === undefined ? undefined : endLine - (firstLine ?? 1) + 1;
+      const read = await client.files.read(
+        {
+          workspaceId,
+          path: workspaceFilePath(cwd, query.path),
+          mode: "text",
+          firstLine,
+          lineCount,
+          // Ask for the advertised maximum so a single legal line fits.
+          byteLimit: Number.MAX_SAFE_INTEGER,
+        },
         signal,
       );
-      if (startLine === undefined || endLine === undefined) {
+      if (read.text === undefined || read.firstLine === undefined || read.lastLine === undefined) {
         throw new Error("workspace file read omitted its served line window");
       }
-      return { file: { ...file, startLine, endLine }, connection };
+      const path = cwd ? absoluteWorkspacePath(cwd, read.path) : read.path;
+      return {
+        file: {
+          source: { workspaceId, path: read.path, version: read.version },
+          version: { path, sha256: read.sha256 },
+          content: read.text,
+          startLine: read.firstLine,
+          endLine: read.lastLine,
+          truncated: read.truncated,
+          moreAfter: BigInt(read.range.end) < BigInt(read.bytes),
+        },
+        connection,
+      };
     },
   });
 }

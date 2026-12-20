@@ -6,6 +6,7 @@ export const ja = {
   copy: "パスをコピー",
   reveal: "Finder で表示",
   added: "追加",
+  conflict: "競合",
   untracked: "未追跡",
   modified: "変更済み",
   deleted: "削除",

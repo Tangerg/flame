@@ -1,8 +1,11 @@
+import { measureSessionProjection } from "@/lib/metrics";
+
+import type { SessionView } from "@flame/runtime-client/wire";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import { ASYNC_OWNERSHIP_RETIRED as ABORTED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import {
-  type QueuedRunEvents,
+  type HistoryRefresh,
   type SessionProjectionSynchronizationOwnership,
 } from "@/features/agent/application/session/sessionAccess";
 import { type AgentSessionMaterialRead } from "@/features/agent/application/runtimeGateway";
@@ -11,7 +14,8 @@ import { projectAgentSessionSnapshot } from "@/features/agent/application/sessio
 import { reconcileSteerMessages } from "@/features/agent/application/view/viewMutations";
 import { restoreUnresolvedSteers } from "@/features/agent/application/input/steering";
 interface RefreshSessionProjectionOptions {
-  queued?: QueuedRunEvents;
+  baseline?: SessionView;
+  history?: HistoryRefresh;
   canCommit?: () => boolean;
   signal?: AbortSignal;
 }
@@ -38,7 +42,7 @@ export async function revalidateAgentSessionProjection(
   return revalidateAgentSessionMaterial(
     agentAccess,
     sessionId,
-    () => agentAccess.runtime.loadSessionSnapshot(sessionId, options.signal),
+    () => agentAccess.runtime.loadSessionSnapshot(sessionId, options.signal, options.baseline),
     options,
   );
 }
@@ -50,14 +54,14 @@ export async function revalidateAgentSessionMaterial(
   options: RefreshSessionProjectionOptions = {},
 ): Promise<AgentSessionProjectionRevalidation | null> {
   const viewPort = agentAccess.view;
-  const token = viewPort.beginViewRefresh(sessionId, options.queued ?? "retain");
+  const token = viewPort.beginViewRefresh(sessionId, options.history ?? "retain");
   if (!token) return null;
 
   const read = readMaterial();
   const material = options.signal ? await settleBeforeAbort(read, options.signal) : await read;
   if (material === ABORTED) return null;
   if (!material || (options.canCommit && !options.canCommit())) return null;
-  const projected = projectAgentSessionSnapshot(material.snapshot);
+  const projected = measureSessionProjection(() => projectAgentSessionSnapshot(material.snapshot));
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
   const previous = viewPort.getSession(sessionId)?.view;

@@ -17,7 +17,7 @@ func TestOperationFailurePreservesGoErrorSemantics(t *testing.T) {
 	refused := protocol.NewFailure(protocol.ErrInvalidParams, "invalid request", cause)
 	wrapper := errors.New("caller context")
 	projected := protocol.ProjectError(errors.Join(wrapper, refused))
-	if !errors.Is(projected, cause) || !errors.Is(projected, wrapper) || !errors.Is(projected, protocol.ErrInvalidParams) || projected.Problem().Detail != "invalid request" {
+	if !errors.Is(projected, cause) || !errors.Is(projected, wrapper) || !errors.Is(projected, protocol.ErrInvalidParams) || projected.Problem().Message != "invalid request" {
 		t.Fatalf("wrapped operation lost its cause or public problem: %v", projected)
 	}
 }

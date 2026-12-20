@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -69,10 +68,9 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-				ClientCapabilities: &protocol.ClientCapabilities{Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}},
-			})
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "direct completion", WorkspaceID: testWorkspaceID(t, api, home)})
+			startTestRuntime(t, host, api, stores)
+			ctx := t.Context()
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "direct completion", WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,7 +79,7 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 				t.Fatal(err)
 			}
 			awaitBoundary(t, events, "direct completion")
-			finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 				if err != nil {
 					t.Fatal(err)
@@ -159,7 +157,7 @@ func (s *directAnswerScript) Call(_ context.Context, request *chat.Request) (*ch
 		call = chat.ToolCall{ID: "delegate_once", Name: "delegate_task", Arguments: `{"summary":"answer","instructions":"return the direct answer"}`}
 	}
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}}, nil
+	return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
 }
 
 func (s *directAnswerScript) checkDelegatedResults(request *chat.Request) (*chat.Response, error) {

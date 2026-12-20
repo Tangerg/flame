@@ -156,7 +156,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "copy-last", Title: "copy the selected agent's last response"}, func(session conversation.Session, _ string) error {
-			return a.copyLastAssistant(session.ID, d.notice)
+			return a.copyLastAssistant(session.Key(), d.notice)
 		}},
 		{extensions.CommandDescriptor{Name: "queue", Title: "inspect the selected agent's waiting replies"}, func(session conversation.Session, _ string) error {
 			var rows []string

@@ -104,7 +104,7 @@ func ServeIsolation(ctx context.Context) error {
 		Name:          "inspect",
 		Contributions: map[string]*plugincontract.Capability{IsolationExport: contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			hosted := setup.Runtime != nil || setup.Host != nil
+			hosted := setup.Runtime != nil || setup.Host.Valid()
 			inspect, err := methods.Inspect.ImplementQuery(func(ctx context.Context, probe IsolationProbe) (IsolationResult, error) {
 				result := inspectIsolation(ctx, probe)
 				result.NoHostCallback = !hosted

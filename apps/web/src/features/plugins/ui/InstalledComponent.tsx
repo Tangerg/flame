@@ -1,3 +1,5 @@
+import type { Source } from "@flame/runtime-client/wire";
+
 import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
 import { reportPluginError } from "@/extensions/errors";
 import {
@@ -43,12 +45,14 @@ import { packageId, packageScopedId } from "@/features/plugins/adapters/packages
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
+  resolvedWorkspaceId,
   useActiveSessionId,
+  useActiveSession,
   useActiveSessionWorkspace,
 } from "@/features/agent/public/session";
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
-import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
+import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
 import { registerSessionReviews } from "@/features/navigation/public/sessionReviews";
 import { readingColumn } from "@/features/chat/public/message/rendering";
@@ -57,7 +61,7 @@ import {
   useNotifications,
   type NotificationAccess,
 } from "@/features/notifications/public/notifier";
-import { type FlameClient, pluginSource, type PluginOperationBinding } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import { type ComponentScope, type PluginClientComponent } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
@@ -88,7 +92,7 @@ export function componentFailureScope(
   component: ComponentReference,
   generation: RuntimeConnectionGeneration,
 ): string {
-  return `installed component\ninstallation: ${component.installationId}\nrelease: ${component.digest}\ncomponent: ${component.componentId}\nruntime generation: ${generation.processGeneration}`;
+  return `installed component\ninstallation: ${component.installationId}\nrelease: ${component.release}\ncomponent: ${component.componentId}\nruntime generation: ${generation.processGeneration}`;
 }
 
 type ComponentFailure = { kind: "render"; diagnostics?: string } | { kind: "reload_required" };
@@ -256,13 +260,13 @@ function captureComposer(composer: ComposerAccess, signal: AbortSignal): Capture
 function capturedFile(file: CapturedFile): CapturedFile {
   return Object.freeze({
     ...file,
-    workspace: file.workspace ? Object.freeze({ ...file.workspace }) : undefined,
+    source: Object.freeze({ ...file.source }),
   });
 }
 
 function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
   return Object.freeze({
-    ref: Object.freeze({ ...workspace.ref }),
+    ...workspace,
     focus: workspace.focus ? Object.freeze({ ...workspace.focus }) : undefined,
   });
 }
@@ -282,7 +286,7 @@ function captureViews(
   navigation: ViewNavigation,
   component: ComponentReference,
   signal: AbortSignal,
-  owner?: { runtime: FlameClient; binding: PluginOperationBinding },
+  owner?: { runtime: FlameClient; binding: Source },
 ): ComponentViews {
   const view = (componentId: string) => packageScopedId(component.installationId, componentId);
   return Object.freeze({
@@ -312,8 +316,8 @@ function captureViews(
       ) => {
         signal.throwIfAborted();
         if (!material) throw new Error("A related view requires a workspace material.");
-        const requirements = await owner.runtime.plugins.resolve(
-          { kind: "requirements", owner: await pluginSource(owner.binding) },
+        const requirements = await owner.runtime.bindings.resolve(
+          { kind: "requirements", owner: owner.binding },
           signal,
         );
         signal.throwIfAborted();
@@ -326,7 +330,7 @@ function captureViews(
           (entry) =>
             entry.material === material &&
             entry.release?.installationId === installationId &&
-            entry.release.digest === provider.release,
+            entry.release.release === provider.release,
         );
         if (matches.length !== 1)
           throw new Error("The selected provider must offer exactly one matching workspace view.");
@@ -361,12 +365,15 @@ class ComponentInstance {
     ]);
     const track: ComponentContext["track"] = (operation) =>
       this.sources.lifetime.lifetime.track(() => operation(signal));
-    const { captureFocusReturn, captureSessionId, openSession, openInterrupt } = this.sources;
+    const { captureFocusReturn, captureSessionId, openSession, openRequest } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
     const context: ComponentContext = Object.freeze({
       runtime,
+      runtimeIdentity: this.sources.generation,
+      historyId: this.sources.historyId,
+
       component,
       sessionId: this.sources.sessionTarget?.id ?? this.sources.sessionId,
       sessionTarget: this.sources.sessionTarget
@@ -396,7 +403,8 @@ class ComponentInstance {
           ? captureWorkspaceFiles(
               this.sources.workspaceAccess,
               this.sources.notificationAccess.messages,
-              workspace.ref.path,
+              workspace.hostPath,
+              workspace.workspaceId,
               signal,
               track,
               this.sources.folderVisitId,
@@ -417,13 +425,13 @@ class ComponentInstance {
         }),
       openSession: (sessionId, options) => {
         signal.throwIfAborted();
-        const interrupt = options?.interrupt && { ...options.interrupt, sessionId };
-        if (interrupt && !openInterrupt) return Promise.resolve("superseded");
+        const request = options?.request && { ...options.request, sessionId };
+        if (request && !openRequest) return Promise.resolve("superseded");
         return track(async (reading) => {
           const outcome = await openSession(sessionId, reading, options);
-          if (outcome !== "opened" || !interrupt) return outcome;
+          if (outcome !== "opened" || !request) return outcome;
           if (captureSessionId() !== sessionId) return "superseded";
-          openInterrupt?.(interrupt);
+          openRequest?.(request);
           return outcome;
         });
       },
@@ -599,7 +607,7 @@ export function RenderingComponent(
     Omit<
       ComponentSources,
       | "openSession"
-      | "openInterrupt"
+      | "openRequest"
       | "views"
       | "workspaceAccess"
       | "captureSessionId"
@@ -617,7 +625,7 @@ export function RenderingComponent(
     getActiveSessionId: captureSessionId,
     subscribeRootRunSettlements,
   } = useAgent();
-  const openInterrupt = useOpenInterrupt();
+  const openRequest = useOpenRequest();
   const notificationAccess = useNotifications();
   const workspaceAccess = useOptionalWorkspace();
   const views = workspaceAccess?.navigation;
@@ -633,6 +641,8 @@ export function RenderingComponent(
     folderVisitId,
     project,
     sessionId,
+    historyId,
+    generation,
     file,
     message,
     toolResult,
@@ -659,6 +669,8 @@ export function RenderingComponent(
         folderVisitId,
         project,
         sessionId,
+        historyId,
+        generation,
         file,
         message,
         toolResult,
@@ -669,7 +681,7 @@ export function RenderingComponent(
         compose,
         saveFile,
         openSession,
-        openInterrupt,
+        openRequest,
         views,
         workspaceAccess,
         captureSessionId,
@@ -690,6 +702,8 @@ export function RenderingComponent(
       folderVisitId,
       project,
       sessionId,
+      historyId,
+      generation,
       file,
       message,
       toolResult,
@@ -700,7 +714,7 @@ export function RenderingComponent(
       compose,
       saveFile,
       openSession,
-      openInterrupt,
+      openRequest,
       captureSessionId,
       captureAddReference,
       captureFocusReturn,
@@ -742,7 +756,7 @@ export type InstalledComponentProps = {
   contribution?: unknown;
   children?: ReactNode;
   runtime: FlameClient;
-  binding: PluginOperationBinding | undefined;
+  binding: Source | undefined;
   lifetime: ContributionScope;
   resources: AbortSignal;
 };
@@ -750,6 +764,7 @@ export type InstalledComponentProps = {
 type ComponentSources = Pick<
   InstalledComponentProps,
   | "runtime"
+  | "generation"
   | "binding"
   | "lifetime"
   | "resources"
@@ -763,6 +778,7 @@ type ComponentSources = Pick<
   workspaceAccess: WorkspaceAccess | null;
   project?: CapturedProject;
   sessionId?: string;
+  historyId?: string;
   message?: CapturedMessage;
   file?: CapturedFile;
   toolResult?: CapturedToolResult;
@@ -770,7 +786,7 @@ type ComponentSources = Pick<
   composer?: ComposerAccess;
   sessionTarget?: CapturedSession;
   openSession: AgentAccess["openExistingAgentSession"];
-  openInterrupt: ReturnType<typeof useOpenInterrupt>;
+  openRequest: ReturnType<typeof useOpenRequest>;
   views?: ViewNavigation;
   captureSessionId: () => string | undefined;
   captureAddReference?: ComposerAccess["captureAddReference"];
@@ -788,21 +804,23 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const active = useActiveSessionProject();
   const folder = use(WorkspaceFolderContext);
   const folderVisitId = folder?.id;
+  const workspaceId = folder?.workspaceId ?? resolvedWorkspaceId(selection);
   const cwd = folder?.cwd ?? resolvedWorkspaceCwd(selection);
   const focusPath = folder ? "" : focus.path;
   const focusRevision = folder ? 0n : focus.revision;
   const workspace = useMemo(
     () =>
-      cwd
+      cwd && workspaceId
         ? {
-            ref: { path: cwd },
+            workspaceId,
+            hostPath: cwd,
             focus:
               folderVisitId === undefined
                 ? { path: focusPath, revision: focusRevision }
                 : undefined,
           }
         : undefined,
-    [cwd, focusPath, focusRevision, folderVisitId],
+    [workspaceId, cwd, focusPath, focusRevision, folderVisitId],
   );
   if (!workspace || (!folder && active.pending))
     return (
@@ -817,8 +835,8 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const key =
     folderVisitId ??
     (changesAction
-      ? tupleKey(workspace.ref.path, sessionId ?? "")
-      : tupleKey(workspace.ref.path, focus.revision.toString(), focus.path));
+      ? tupleKey(workspace.workspaceId, sessionId ?? "")
+      : tupleKey(workspace.workspaceId, focus.revision.toString(), focus.path));
   const project = folder ? undefined : active.project;
   return (
     <RenderingComponent
@@ -842,15 +860,16 @@ function ClientComponent(props: InstalledComponentProps) {
   const selection = useActiveSessionWorkspace();
   const sessionId = useActiveSessionId();
   const active = useActiveSessionProject();
+  const workspaceId = resolvedWorkspaceId(selection);
   const cwd = resolvedWorkspaceCwd(selection);
   const workspace = useMemo<WorkspaceContext | undefined>(
-    () => (cwd ? { ref: { path: cwd } } : undefined),
-    [cwd],
+    () => (cwd && workspaceId ? { workspaceId, hostPath: cwd } : undefined),
+    [workspaceId, cwd],
   );
   if (active.pending) return props.fallback ?? <ComponentLoading />;
   return (
     <RenderingComponent
-      key={JSON.stringify([sessionId, cwd, active.project?.id ?? null])}
+      key={JSON.stringify([sessionId, workspaceId, active.project?.id ?? null])}
       {...props}
       workspace={workspace}
       project={active.project}
@@ -864,12 +883,20 @@ function SessionComponent(props: InstalledComponentProps) {
   const t = useT();
   const composer = useComposer();
   const sessionId = useActiveSessionId();
+  const session = useActiveSession();
   if (!sessionId)
     return props.placement === "composerStatus" ? null : (
       <p role="status">{t("packages.module.selectSession")}</p>
     );
+  if (!session) return <ComponentLoading />;
   return (
-    <RenderingComponent key={sessionId} {...props} sessionId={sessionId} composer={composer} />
+    <RenderingComponent
+      key={tupleKey(sessionId, session.historyId)}
+      {...props}
+      sessionId={sessionId}
+      historyId={session.historyId}
+      composer={composer}
+    />
   );
 }
 
@@ -907,11 +934,12 @@ export function InstalledToolResultComponent({
   ...props
 }: InstalledComponentProps & { toolResult: CapturedToolResult }) {
   const submitInput = useSubmitCapturedAgentInput();
-  const sessionId = useActiveSessionId();
+
   return (
     <RenderingComponent
       {...props}
-      sessionId={sessionId ?? undefined}
+      sessionId={toolResult.sessionId}
+      historyId={toolResult.historyId}
       toolResult={toolResult}
       submitInput={submitInput}
     />
@@ -922,5 +950,5 @@ export function InstalledSessionActionComponent({
   session,
   ...props
 }: InstalledComponentProps & { session: CapturedSession }) {
-  return <RenderingComponent {...props} sessionTarget={session} />;
+  return <RenderingComponent {...props} sessionTarget={session} historyId={session.historyId} />;
 }

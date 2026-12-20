@@ -1,60 +1,73 @@
-import { callPluginCommand, pluginCommandRecovery, type PluginCommand } from "./pluginCommand";
+import { pluginError } from "./pluginResult";
+import {
+  invokePluginCommand,
+  type InvokePluginOptions,
+  callPluginCommand,
+  pluginCommandRecovery,
+  type PluginCommand,
+} from "./pluginCommand";
 import { callPluginStream, queryPluginStream } from "./pluginStream";
 import type {
-  OpenPluginBrowserRealmRequest,
-  PluginBrowserRetention,
-  PluginBrowserSession,
-  AcquirePluginComponentRequest,
-  ClosePluginBrowserRealmRequest,
-  PluginBrowserUseGrant,
-  ReadPluginResourceRequest,
+  OpenRealmRequest,
+  RealmOpened,
+  AcquireComponentRequest,
+  Use,
+  SealRealmRequest,
+  RealmClosure,
+  ListRetentionRequest,
+  Retention,
+  PluginAssetRequest,
+  Content,
   ReadPluginLocaleRequest,
   PluginLocaleCatalog,
-  PluginResource,
   CallPluginRequest,
-  PluginCommandRequest,
+  PluginOutput,
+  ListPluginsRequest,
+  ListPluginCatalogRequest,
+  CatalogEntry,
+  SelectPluginRequest,
+  UninstallPluginRequest,
+  PointResult,
+  ListRolesRequest,
+  Role,
+  ChooseRoleRequest,
+  ListCompositionsRequest,
+  Composition,
+  ComposeRequest,
   GetCommandRequest,
   CommandLookup,
   RetireCommandRequest,
   Retirement,
-  CallPluginResponse,
   ResolvePluginPointRequest,
-  PluginPointBinding,
   ResolveBindingsRequest,
   ReleaseID,
   GetPluginContractRequest,
   ContractDoc,
   Release,
   Resolved,
-  PluginProviderSelection,
-  SelectPluginProviderRequest,
-  PluginComposition,
-  SetPluginCompositionRequest,
   PluginInstallation,
-  PluginEnablement,
   InstallPluginRequest,
   StagePluginRequest,
-  PluginReleaseRef,
-  PluginReleaseTracking,
   SetPluginReleaseTrackingRequest,
   ConfigurePluginRequest,
   SetPluginEnablementRequest,
-  MCPDirectoryTarget,
-  MCPServerID,
-  MCPToolExposure,
   SetMCPToolExposureRequest,
   PutRuleRequest,
   RemoveRuleRequest,
 } from "./generated/wire.generated";
-import type { RpcCallOptions } from "./client";
 import { type MutationPromise } from "./mutation";
-import type { WireCall, WireCallPath, WireCallPathOptions } from "./wireCallPath";
+import type { WireCallPath, WireCallPathOptions } from "./wireCallPath";
 import type { SessionId } from "./ids";
 import type {
-  ModelInvocation,
-  ListModelInvocationsRequest,
-  ListModelEndpointsRequest,
-  ModelEndpointInvocation,
+  Invocation,
+  Attempt,
+  Annotation,
+  Changes,
+  ListChangesRequest,
+  WorkspaceRequest,
+  Checkout,
+  ListInvocationsRequest,
+  ListAttemptsRequest,
   SetApprovalModeRequest,
   SetPlanModeRequest,
   Policy,
@@ -62,35 +75,54 @@ import type {
   Cancellation,
   CancelRunRequest,
   SteerRunRequest,
-  MCPServerCandidate,
   UpdateProviderRequest,
-  UpdateGoalRequest,
+  ReviseGoalRequest,
+  GoalSlot,
   CreateSessionRequest,
   DeleteSessionRequest,
   Removed,
   CreateProjectRequest,
   Diff,
-  ExportFormat,
-  ExportSessionResponse,
-  ExportTrajectoryRequest,
-  ExportTrajectoryResponse,
+  ExportHistoryRequest,
+  Exported,
+  PreviewRestoreRequest,
+  RestorePreview,
+  Restored,
   FeedbackRequest,
-  FileContent,
-  FileListPage,
-  ForkSessionRequest,
-  PreviewSessionForkRequest,
-  SessionForkPreview,
+  FileRead,
+  Files,
+  SearchFilesRequest,
+  Search,
+  HistoryOperationRequest,
+  HistoryPreview,
+  HistoryProposal,
+  Forked,
+  RollbackResult,
+  Maintenance,
   GetDiffRequest,
-  HooksListResult,
-  ImportSessionResponse,
+  Hooks,
+  SetHookTrustRequest,
+  ListGuidanceRequest,
+  Guidance,
   DiscoverResponse,
   GetModelRoleRequest,
   Rule,
   RuleSet,
   ListRulesRequest,
   ListFilesRequest,
-  ListItemsRequest, ListResultsRequest,ResultRecord,
-  ListRequestsRequest,GetRequestRequest,OpenSetRequest,PreviewRequest,AnswerSet,ApprovalPreview,Request,Started,Responded,RespondRunRequest,
+  ListItemsRequest,
+  ListResultsRequest,
+  ResultRecord,
+  ListRequestsRequest,
+  GetRequestRequest,
+  OpenSetRequest,
+  PreviewRequest,
+  AnswerSet,
+  ApprovalPreview,
+  Request,
+  Started,
+  Responded,
+  RespondRunRequest,
   InputRecord,
   GetInputRequest,
   Tool,
@@ -107,21 +139,33 @@ import type {
   ListRunsRequest,
   ListSessionsRequest,
   ListProjectsRequest,
-  ListSessionTrajectoryRequest,
-  MCPAuthorizationAttempt,
-  MCPAuthorizationAttemptRef,
+  ListTrajectoryRequest,
   MCPServer,
-  MCPTestResult,
+  PageQuery,
+  Executable,
+  ListMCPServersRequest,
+  ListMCPToolsRequest,
+  MCPExposure,
+  ListMCPExposureRequest,
+  MCPServerTarget,
+  MCPAuthDetail,
+  MCPAuthorization,
+  MCPAuthorizationRequest,
+  MCPServerDraft,
+  TestMCPServerRequest,
   MCPTool,
-  Model,
-  List,
+  ModelInfo,
+  ListModelsRequest,
+  ListProvidersRequest,
+  TestProviderRequest,
   Page,
   Provider,
-  ProviderTestResult,
-  RollbackSessionRequest,
-  RollbackSessionResponse,
+  Probe,
   ReadFileRequest,
-  ReadSessionShellRequest,
+  WatchShellRequest,
+  StopShellRequest,
+  ReleaseShellRequest,
+  ListShellsRequest,
   Run,
   RunDetail,
   GetRunRequest,
@@ -131,52 +175,62 @@ import type {
   Session,
   SessionCard,
   SessionInfo,
-  SessionArtifact,
-  SessionShell,
-  SessionShellOutput,
-  SessionShellRequest,
+  Shell,
+  ShellStart,
   SessionView,
-  TrajectoryEntry,
-  SkillDiscovery,
+  Trace,
+  Discovered,
+  DiscoverSkillsRequest,
+  SkillDetailRequest,
+  ListSkillProposalsRequest,
+  ListManagedSkillsRequest,
+  SetSkillStateRequest,
+  Publication,
   SkillDetail,
   ManagedSkill,
   SkillProposal,
-  SkillProposalRef,
+  ReviewSkillRequest,
   Goal,
   GoalTarget,
+  SessionKey,
   StartGoalRequest,
   StartRunRequest,
-  RuntimeSubscribeRequest,
-  RuntimeSubscribeResponse,
+  WatchRuntimeRequest,
+  CatalogStart,
   UpdateSessionRequest,
   SetFavoriteRequest,
   SetSessionDefaultsRequest,
   SessionDefaults,
   Preferences,
   UpdateProjectRequest,
-  ProjectBackgroundActivity,
-  ProjectBackgroundPolicy,
-  SetProjectBackgroundPolicyRequest,
+  Background,
+  GetBackgroundRequest,
+  BackgroundPolicy,
+  SetBackgroundPolicyRequest,
   UpdateMCPServerRequest,
   UsageReport,
   UsageReportRequest,
   RoleModel,
-  RuntimeEvent,
-  WorkspaceCheckoutResult,
-  WorkspaceFileChange,
   Workspace,
   Locator,
-  ApplyWorktreeHandoffRequest,
-  CreateTaskWorktreeRequest,
-  TaskWorktree,
-  TaskWorktreeCatalog,
-  TaskWorktreeCatalogRequest,
-  WorktreeHandoff,
-  WorkspaceRef,
+  HandoffRequest,
+  CreateTaskRequest,
+  TaskTree,
+  TreeCatalog,
+  TaskKey,
+  ListTasksRequest,
+  Handoff,
   ListWorkspacesRequest,
 } from "@flame/runtime-client/wire";
-import { streamRuntimeEvents, streamShellOutput, streamSession, type SessionEvent } from "./stream";
-import { createRuntimeEventFeed } from "./runtimeEventFeed";
+import {
+  streamCatalog,
+  streamShellOutput,
+  streamSession,
+  type ShellEvent,
+  type SessionEvent,
+  type CatalogEvent,
+} from "./stream";
+import { createCatalogFeed } from "./catalogFeed";
 import type { AutoPagingPromise } from "./pagination";
 import { RUNTIME_WATCH_METHOD } from "./transport";
 import type {
@@ -193,48 +247,30 @@ import {
 } from "./mutationJournalEntry";
 
 import { callOrDispose, type StreamingResult } from "./stream";
-import {
-  createRunCommands,
-  type RunCommandRecovery,
-} from "./runCommands";
+import { createRunCommands, type RunCommandRecovery } from "./runCommands";
 
-interface WorkspaceMethods {
-  readonly ref: Readonly<WorkspaceRef>;
-  checkout: {
-    get: (signal?: AbortSignal) => Promise<WorkspaceCheckoutResult>;
-  };
-  changes: {
-    list: (signal?: AbortSignal) => Promise<List<WorkspaceFileChange>>;
-  };
-  diff: {
-    get: (params?: Omit<GetDiffRequest, "workspace">, signal?: AbortSignal) => Promise<Diff>;
-  };
-  files: {
-    list: (
-      params?: Omit<ListFilesRequest, "workspace">,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<FileListPage>;
-    read: (
-      params: Omit<ReadFileRequest, "workspace">,
-      signal?: AbortSignal,
-    ) => Promise<FileContent>;
-  };
-  hooks: {
-    list: (signal?: AbortSignal) => Promise<HooksListResult>;
-  };
-  skills: {
-    listDiscovered: (signal?: AbortSignal) => Promise<SkillDiscovery>;
-    getDiscovered: (name: string, signal?: AbortSignal) => Promise<SkillDetail>;
-    listProposals: (signal?: AbortSignal) => Promise<List<SkillProposal>>;
-    approveProposal: (ref: Omit<SkillProposalRef, "workspace">) => MutationPromise<void>;
-    rejectProposal: (ref: Omit<SkillProposalRef, "workspace">) => MutationPromise<void>;
-  };
+type WorktreeCommandRecovery = {
+  readonly operation: "create" | "apply" | "release";
+  retry(signal?: AbortSignal): MutationPromise<TaskTree>;
+};
+
+type HistorySource = Pick<HistoryProposal, "sessionId" | "boundary" | "scope" | "newTask">;
+function historyIdentity({ sessionId, boundary, scope, newTask }: HistorySource) {
+  return JSON.stringify([sessionId, boundary.position, boundary.runId, scope, newTask === true]);
 }
 
-type WorktreeCommandRecovery =
-  | { readonly operation: "create"; retry(signal?: AbortSignal): MutationPromise<TaskWorktree> }
-  | { readonly operation: "apply"; retry(signal?: AbortSignal): MutationPromise<WorktreeHandoff> }
-  | { readonly operation: "release"; retry(signal?: AbortSignal): MutationPromise<void> };
+type RestoreSource = Pick<RestorePreview, "sha256" | "workspaceId">;
+// A fresh upload and review issue new references. Recovery must reuse the
+// original confirmation, including the version it allowed replacing.
+function restoreIdentity({ sha256, workspaceId }: RestoreSource): string {
+  return JSON.stringify([workspaceId, sha256]);
+}
+
+interface ControlCommand {
+  idempotencyKey: string;
+  credential: string;
+  signal?: AbortSignal;
+}
 
 export interface Methods {
   commands: {
@@ -243,19 +279,23 @@ export interface Methods {
   };
   runtime: {
     describe: (signal?: AbortSignal) => Promise<DiscoverResponse>;
+    watch: (
+      request: WatchRuntimeRequest,
+      signal?: AbortSignal,
+    ) => Promise<StreamingResult<CatalogStart, CatalogEvent>>;
     pendingCommands: () => readonly PendingRuntimeCommand[];
     retryCommand: WireCallPath["retryCommand"];
   };
+  shells: {
+    list: (request: ListShellsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Shell>>;
+    watch: (
+      request: WatchShellRequest,
+      signal?: AbortSignal,
+    ) => Promise<StreamingResult<ShellStart, ShellEvent>>;
+    stop: (request: StopShellRequest, signal?: AbortSignal) => MutationPromise<Shell>;
+    release: (request: ReleaseShellRequest, signal?: AbortSignal) => MutationPromise<Removed>;
+  };
   sessions: {
-    shells: {
-      list: (sessionId: SessionId, signal?: AbortSignal) => Promise<List<SessionShell>>;
-      subscribe: (
-        params: ReadSessionShellRequest,
-        signal?: AbortSignal,
-      ) => Promise<StreamingResult<SessionShellRequest, SessionShellOutput>>;
-      stop: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
-      release: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
-    };
     list: (
       query?: ListSessionsRequest,
       signal?: AbortSignal,
@@ -266,78 +306,75 @@ export interface Methods {
       signal?: AbortSignal,
     ) => Promise<StreamingResult<WatchStart, SessionEvent>>;
     snapshot: (params: GetSessionSnapshotRequest, signal?: AbortSignal) => Promise<SessionView>;
-    trajectory: (
-      query: ListSessionTrajectoryRequest,
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<TrajectoryEntry>>;
     create: (params?: CreateSessionRequest, signal?: AbortSignal) => MutationPromise<SessionInfo>;
     setDefaults: (params: SetSessionDefaultsRequest) => MutationPromise<SessionDefaults>;
     setFavorite: (params: SetFavoriteRequest) => MutationPromise<Preferences>;
     update: (params: UpdateSessionRequest) => MutationPromise<Session>;
     delete: (target: DeleteSessionRequest) => MutationPromise<Removed>;
-    previewFork: (
-      params: PreviewSessionForkRequest,
-      signal?: AbortSignal,
-    ) => Promise<SessionForkPreview>;
-    fork: (params: ForkSessionRequest) => MutationPromise<Session>;
-    rollback: (params: RollbackSessionRequest) => MutationPromise<RollbackSessionResponse>;
-    export: (
-      sessionId: SessionId,
-      format?: ExportFormat,
-      signal?: AbortSignal,
-    ) => Promise<ExportSessionResponse>;
-    exportTrajectory: (
-      params: ExportTrajectoryRequest,
-      signal?: AbortSignal,
-    ) => Promise<ExportTrajectoryResponse>;
-    import: (
-      artifact: SessionArtifact,
-      signal?: AbortSignal,
-    ) => MutationPromise<ImportSessionResponse>;
+  };
+  history: {
+    preview: (proposal: HistoryProposal, signal?: AbortSignal) => Promise<HistoryPreview>;
+    operation: (input: HistoryOperationRequest, signal?: AbortSignal) => Promise<Maintenance>;
+    fork: (review: HistoryPreview, signal?: AbortSignal) => MutationPromise<Forked>;
+    pendingFork: (
+      source: HistorySource,
+    ) => ((signal?: AbortSignal) => MutationPromise<Forked>) | undefined;
+    rollback: (review: HistoryPreview, signal?: AbortSignal) => MutationPromise<RollbackResult>;
+    pendingRollback: (
+      source: HistorySource,
+    ) => ((signal?: AbortSignal) => MutationPromise<RollbackResult>) | undefined;
+    export: (input: ExportHistoryRequest, signal?: AbortSignal) => MutationPromise<Exported>;
+    previewRestore: (input: PreviewRestoreRequest, signal?: AbortSignal) => Promise<RestorePreview>;
+    pendingRestore: (
+      source: RestoreSource,
+    ) => ((signal?: AbortSignal) => MutationPromise<Restored>) | undefined;
+    restore: (review: RestorePreview, signal?: AbortSignal) => MutationPromise<Restored>;
   };
   projects: {
-    background: {
-      get: (projectId: string, signal?: AbortSignal) => Promise<ProjectBackgroundActivity>;
-      setPolicy: (
-        params: SetProjectBackgroundPolicyRequest,
-        signal?: AbortSignal,
-      ) => MutationPromise<ProjectBackgroundPolicy>;
-    };
+    background: (params: GetBackgroundRequest, signal?: AbortSignal) => Promise<Background>;
+    setBackground: (
+      params: SetBackgroundPolicyRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<BackgroundPolicy>;
     list: (query?: ListProjectsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Project>>;
     get: (projectId: string, signal?: AbortSignal) => Promise<Project>;
     create: (params: CreateProjectRequest) => MutationPromise<Project>;
     update: (params: UpdateProjectRequest) => MutationPromise<Project>;
   };
-  modelInvocations: {
-    endpoints: (
-      query: ListModelEndpointsRequest,
+  trajectory: {
+    list: (query: ListTrajectoryRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Trace>>;
+  };
+  changes: {
+    list: (query: ListChangesRequest, signal?: AbortSignal) => AutoPagingPromise<Changes>;
+    diff: (query: GetDiffRequest, signal?: AbortSignal) => Promise<Diff>;
+  };
+  invocations: {
+    attempts: (
+      query: ListAttemptsRequest,
       signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<ModelEndpointInvocation>>;
+    ) => AutoPagingPromise<Page<Attempt>>;
     list: (
-      query: ListModelInvocationsRequest,
+      query: ListInvocationsRequest,
       signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<ModelInvocation>>;
+    ) => AutoPagingPromise<Page<Invocation>>;
   };
   runs: {
     recoverCommands: (signal?: AbortSignal) => Promise<RunCommandRecovery[]>;
-    start:(params:StartRunRequest,signal?:AbortSignal)=>MutationPromise<Started>;
-    respond:(params:RespondRunRequest,signal?:AbortSignal)=>MutationPromise<Responded>;
+    start: (params: StartRunRequest, signal?: AbortSignal) => MutationPromise<Started>;
+    respond: (params: RespondRunRequest, signal?: AbortSignal) => MutationPromise<Responded>;
     cancel: (request: CancelRunRequest) => MutationPromise<Cancellation>;
     steer: (params: SteerRunRequest, signal?: AbortSignal) => MutationPromise<Delivery>;
     get: (request: GetRunRequest, signal?: AbortSignal) => Promise<RunDetail>;
-    list: (
-      query?: Omit<ListRunsRequest, "sessionId"> & { sessionId?: SessionId },
-      signal?: AbortSignal,
-    ) => AutoPagingPromise<Page<Run>>;
+    list: (query?: ListRunsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Run>>;
   };
   plans: {
-    get: (request:GetPlanRequest, signal?: AbortSignal) => Promise<Plan|null>;
+    get: (request: GetPlanRequest, signal?: AbortSignal) => Promise<Plan | null>;
   };
   requests: {
-    list:(params?:ListRequestsRequest,signal?:AbortSignal)=>AutoPagingPromise<Page<Request>>;
-    get:(params:GetRequestRequest,signal?:AbortSignal)=>Promise<Request>;
-    openSet:(params:OpenSetRequest,signal?:AbortSignal)=>Promise<AnswerSet>;
-    preview:(params:PreviewRequest,signal?:AbortSignal)=>Promise<ApprovalPreview>;
+    list: (params?: ListRequestsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Request>>;
+    get: (params: GetRequestRequest, signal?: AbortSignal) => Promise<Request>;
+    openSet: (params: OpenSetRequest, signal?: AbortSignal) => Promise<AnswerSet>;
+    preview: (params: PreviewRequest, signal?: AbortSignal) => Promise<ApprovalPreview>;
   };
   tools: {
     list: (params?: ListToolsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Tool>>;
@@ -350,82 +387,110 @@ export interface Methods {
   items: {
     get: (params: GetItemRequest, signal?: AbortSignal) => Promise<Item>;
     list: (params: ListItemsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Item>>;
-    result:(params:GetItemRequest,signal?:AbortSignal)=>Promise<ResultRecord>;
-    results:(params:ListResultsRequest,signal?:AbortSignal)=>AutoPagingPromise<Page<ResultRecord>>;
+    result: (params: GetItemRequest, signal?: AbortSignal) => Promise<ResultRecord>;
+    results: (
+      params: ListResultsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<ResultRecord>>;
   };
   workspaces: {
+    checkout: (query: WorkspaceRequest, signal?: AbortSignal) => Promise<Checkout | null>;
     resolve: (locator: Locator, signal?: AbortSignal) => Promise<Workspace>;
     list: (
       query?: ListWorkspacesRequest,
       signal?: AbortSignal,
     ) => AutoPagingPromise<Page<Workspace>>;
-    open: (ref?: WorkspaceRef, signal?: AbortSignal) => Promise<WorkspaceMethods>;
-    tasks: {
-      list: (
-        request: TaskWorktreeCatalogRequest,
-        signal?: AbortSignal,
-      ) => Promise<TaskWorktreeCatalog>;
-      create: (
-        request: CreateTaskWorktreeRequest,
-        signal?: AbortSignal,
-      ) => MutationPromise<TaskWorktree>;
-      preview: (id: string, signal?: AbortSignal) => Promise<WorktreeHandoff>;
-      apply: (
-        request: ApplyWorktreeHandoffRequest,
-        signal?: AbortSignal,
-      ) => MutationPromise<WorktreeHandoff>;
-      release: (id: string, signal?: AbortSignal) => MutationPromise<void>;
-      pendingCommands: () => readonly WorktreeCommandRecovery[];
-    };
   };
-  workspace: (ref: WorkspaceRef) => WorkspaceMethods;
-  runtimeEvents: {
-    subscribe: (
-      params: RuntimeSubscribeRequest,
-      signal?: AbortSignal,
-    ) => Promise<StreamingResult<RuntimeSubscribeResponse, RuntimeEvent>>;
+  files: {
+    list: (request: ListFilesRequest, signal?: AbortSignal) => AutoPagingPromise<Files>;
+    search: (request: SearchFilesRequest, signal?: AbortSignal) => AutoPagingPromise<Search>;
+    read: (request: ReadFileRequest, signal?: AbortSignal) => Promise<FileRead>;
+  };
+  tasks: {
+    list: (request: ListTasksRequest, signal?: AbortSignal) => AutoPagingPromise<TreeCatalog>;
+    create: (request: CreateTaskRequest, signal?: AbortSignal) => MutationPromise<TaskTree>;
+    previewHandoff: (request: TaskKey, signal?: AbortSignal) => Promise<Handoff>;
+    handoff: (request: HandoffRequest, signal?: AbortSignal) => MutationPromise<TaskTree>;
+    release: (request: TaskKey, signal?: AbortSignal) => MutationPromise<TaskTree>;
+    pendingCommands: () => readonly WorktreeCommandRecovery[];
   };
   hooks: {
-    setTrust: (repositoryRoot: string, trusted: boolean) => MutationPromise<void>;
+    list: (request: WorkspaceRequest, signal?: AbortSignal) => Promise<Hooks>;
+    setTrust: (request: SetHookTrustRequest) => MutationPromise<Hooks>;
+  };
+  guidance: {
+    list: (request: ListGuidanceRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Guidance>>;
   };
   skills: {
-    listLibrary: (signal?: AbortSignal) => Promise<List<ManagedSkill>>;
-    archive: (name: string) => MutationPromise<void>;
-    restore: (name: string) => MutationPromise<void>;
+    discover: (query: DiscoverSkillsRequest, signal?: AbortSignal) => AutoPagingPromise<Discovered>;
+    get: (query: SkillDetailRequest, signal?: AbortSignal) => Promise<SkillDetail>;
+    library: (
+      query?: ListManagedSkillsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<ManagedSkill>>;
+    proposals: (
+      query: ListSkillProposalsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<SkillProposal>>;
+    review: (request: ReviewSkillRequest) => MutationPromise<Publication>;
+    setState: (request: SetSkillStateRequest) => MutationPromise<ManagedSkill>;
+  };
+  host: {
+    openRealm: (
+      request: OpenRealmRequest,
+      options: { idempotencyKey: string; signal?: AbortSignal },
+    ) => Promise<RealmOpened>;
+    acquire: (request: AcquireComponentRequest, options: ControlCommand) => Promise<Use>;
+    seal: (request: SealRealmRequest, options: ControlCommand) => Promise<RealmClosure>;
+    executables: (query?: PageQuery, signal?: AbortSignal) => AutoPagingPromise<Page<Executable>>;
   };
   mcp: {
-    list: (signal?: AbortSignal) => Promise<List<MCPServer>>;
-    create: (params: MCPServerCandidate) => MutationPromise<void>;
-    update: (params: UpdateMCPServerRequest) => MutationPromise<void>;
-    delete: (target: MCPDirectoryTarget) => MutationPromise<void>;
-    test: (params: MCPServerCandidate, signal?: AbortSignal) => Promise<MCPTestResult>;
-    listTools: (server?: MCPServerID, signal?: AbortSignal) => Promise<List<MCPTool>>;
-    toolExposure: (server: MCPServerID, signal?: AbortSignal) => Promise<MCPToolExposure>;
-    setToolExposure: (params: SetMCPToolExposureRequest) => MutationPromise<void>;
-    reconnect: (server: MCPServerID) => MutationPromise<void>;
-    authorizationAttempts: {
-      create: (
-        server: MCPServerID,
-        signal?: AbortSignal,
-      ) => MutationPromise<MCPAuthorizationAttemptRef>;
-      get: (attemptId: string, signal?: AbortSignal) => Promise<MCPAuthorizationAttempt>;
-    };
+    servers: (
+      request?: ListMCPServersRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<MCPServer>>;
+    create: (request: MCPServerDraft, signal?: AbortSignal) => MutationPromise<MCPServer>;
+    update: (request: UpdateMCPServerRequest, signal?: AbortSignal) => MutationPromise<MCPServer>;
+    delete: (request: MCPServerTarget, signal?: AbortSignal) => MutationPromise<Removed>;
+    test: (request: TestMCPServerRequest, signal?: AbortSignal) => MutationPromise<Probe>;
+    tools: (
+      request?: ListMCPToolsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<MCPTool>>;
+    exposure: (
+      request: ListMCPExposureRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<MCPExposure>>;
+    setExposure: (
+      request: SetMCPToolExposureRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<MCPExposure>;
+    reconnect: (request: MCPServerTarget, signal?: AbortSignal) => MutationPromise<MCPServer>;
+    authorize: (
+      request: MCPServerTarget,
+      signal?: AbortSignal,
+    ) => MutationPromise<MCPAuthorization>;
+    authorization: (
+      request: MCPAuthorizationRequest,
+      signal?: AbortSignal,
+    ) => Promise<MCPAuthDetail>;
+  };
+  bindings: {
+    roles: (request?: ListRolesRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Role>>;
+    choose: (request: ChooseRoleRequest, signal?: AbortSignal) => MutationPromise<Role>;
+    compositions: (
+      request?: ListCompositionsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<Composition>>;
+    compose: (request: ComposeRequest, signal?: AbortSignal) => MutationPromise<Composition>;
+    resolve: (request: ResolveBindingsRequest, signal?: AbortSignal) => Promise<Resolved>;
+    point: (request: ResolvePluginPointRequest, signal?: AbortSignal) => Promise<PointResult>;
   };
   plugins: {
-    listBrowserRetention: (signal?: AbortSignal) => Promise<List<PluginBrowserRetention>>;
-    openBrowserRealm: (
-      request: OpenPluginBrowserRealmRequest,
+    retention: (
+      request?: ListRetentionRequest,
       signal?: AbortSignal,
-    ) => Promise<PluginBrowserSession>;
-    acquireComponent: (
-      request: AcquirePluginComponentRequest,
-      signal?: AbortSignal,
-    ) => Promise<PluginBrowserUseGrant>;
-    closeBrowserRealm: (
-      request: ClosePluginBrowserRealmRequest,
-      signal?: AbortSignal,
-    ) => Promise<void>;
-    getCommand: (request: PluginCommandRequest, signal?: AbortSignal) => Promise<CallPluginRequest>;
+    ) => AutoPagingPromise<Page<Retention>>;
     commands: () => PluginCommand[];
     commandsVersion: () => number;
     subscribeCommands: (listener: (change: PluginCommandChange) => void) => () => void;
@@ -451,53 +516,41 @@ export interface Methods {
       decode: (output: unknown) => T,
       signal?: AbortSignal,
     ) => Promise<T>;
-    listProviders: (signal?: AbortSignal) => Promise<List<PluginProviderSelection>>;
-    listCompositions: (signal?: AbortSignal) => Promise<List<PluginComposition>>;
-    setComposition: (
-      request: SetPluginCompositionRequest,
-      signal?: AbortSignal,
-    ) => MutationPromise<PluginComposition>;
     contract: (request: GetPluginContractRequest, signal?: AbortSignal) => Promise<ContractDoc>;
     release: (request: ReleaseID, signal?: AbortSignal) => Promise<Release>;
-    resolve: (request: ResolveBindingsRequest, signal?: AbortSignal) => Promise<Resolved>;
-    selectProvider: (
-      request: SelectPluginProviderRequest,
-      signal?: AbortSignal,
-    ) => MutationPromise<PluginProviderSelection>;
-    readResource: (
-      request: ReadPluginResourceRequest,
-      signal?: AbortSignal,
-    ) => Promise<PluginResource>;
+    asset: (request: PluginAssetRequest, signal?: AbortSignal) => Promise<Content>;
     readLocale: (
       request: ReadPluginLocaleRequest,
       signal?: AbortSignal,
     ) => Promise<PluginLocaleCatalog>;
-    resolvePoint: (
-      request: ResolvePluginPointRequest,
-      signal?: AbortSignal,
-    ) => Promise<List<PluginPointBinding>>;
-    call: (
+    call: (request: CallPluginRequest, options?: { signal?: AbortSignal }) => Promise<PluginOutput>;
+    invoke: (
       request: CallPluginRequest,
-      options?: RpcCallOptions,
-    ) => Promise<CallPluginResponse> | MutationPromise<CallPluginResponse>;
-    list: (signal?: AbortSignal) => Promise<List<PluginInstallation>>;
-    install: (params: InstallPluginRequest) => MutationPromise<PluginReleaseRef>;
-    stage: (params: StagePluginRequest) => MutationPromise<PluginReleaseRef>;
-    select: (params: PluginReleaseRef) => MutationPromise<PluginReleaseRef>;
-    setReleaseTracking: (
-      params: SetPluginReleaseTrackingRequest,
-    ) => MutationPromise<PluginReleaseTracking>;
-    configure: (params: ConfigurePluginRequest) => MutationPromise<PluginReleaseRef>;
-    setEnablement: (params: SetPluginEnablementRequest) => MutationPromise<PluginEnablement>;
-    uninstall: (installationId: string) => MutationPromise<void>;
+      options?: InvokePluginOptions,
+    ) => MutationPromise<PluginOutput>;
+    catalog: (
+      request?: ListPluginCatalogRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<CatalogEntry>>;
+    list: (
+      request?: ListPluginsRequest,
+      signal?: AbortSignal,
+    ) => AutoPagingPromise<Page<PluginInstallation>>;
+    install: (params: InstallPluginRequest) => MutationPromise<PluginInstallation>;
+    stage: (params: StagePluginRequest) => MutationPromise<PluginInstallation>;
+    select: (params: SelectPluginRequest) => MutationPromise<PluginInstallation>;
+    track: (params: SetPluginReleaseTrackingRequest) => MutationPromise<PluginInstallation>;
+    configure: (params: ConfigurePluginRequest) => MutationPromise<PluginInstallation>;
+    setEnabled: (params: SetPluginEnablementRequest) => MutationPromise<PluginInstallation>;
+    uninstall: (params: UninstallPluginRequest) => MutationPromise<Removed>;
   };
   providers: {
-    list: (signal?: AbortSignal) => Promise<List<Provider>>;
+    list: (query?: ListProvidersRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Provider>>;
     update: (params: UpdateProviderRequest) => MutationPromise<Provider>;
-    test: (provider: string, signal?: AbortSignal) => Promise<ProviderTestResult>;
+    test: (query: TestProviderRequest, signal?: AbortSignal) => MutationPromise<Probe>;
   };
   models: {
-    list: (provider: string, signal?: AbortSignal) => Promise<List<Model>>;
+    list: (query: ListModelsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<ModelInfo>>;
     role: (params: GetModelRoleRequest, signal?: AbortSignal) => Promise<RoleModel>;
     setRole: (params: RoleModel) => MutationPromise<RoleModel>;
   };
@@ -505,18 +558,15 @@ export interface Methods {
     report: (params?: UsageReportRequest, signal?: AbortSignal) => AutoPagingPromise<UsageReport>;
   };
   goals: {
-    get: (sessionId: SessionId, signal?: AbortSignal) => Promise<Goal | null>;
-    start: (
-      params: Omit<StartGoalRequest, "sessionId"> & { sessionId: SessionId },
-      signal?: AbortSignal,
-    ) => MutationPromise<Goal>;
-    update: (params: UpdateGoalRequest, signal?: AbortSignal) => MutationPromise<Goal>;
-    clear: (target: GoalTarget, signal?: AbortSignal) => MutationPromise<void>;
-    stop: (target: GoalTarget, signal?: AbortSignal) => MutationPromise<void>;
-    resume: (target: GoalTarget, signal?: AbortSignal) => MutationPromise<Goal>;
+    get: (key: SessionKey, signal?: AbortSignal) => Promise<GoalSlot>;
+    start: (params: StartGoalRequest, signal?: AbortSignal) => MutationPromise<Goal>;
+    revise: (params: ReviseGoalRequest, signal?: AbortSignal) => MutationPromise<Goal>;
+    clear: (params: GoalTarget, signal?: AbortSignal) => MutationPromise<GoalSlot>;
+    stop: (params: GoalTarget, signal?: AbortSignal) => MutationPromise<Goal>;
+    resume: (params: GoalTarget, signal?: AbortSignal) => MutationPromise<Goal>;
   };
   feedback: {
-    create: (params: FeedbackRequest) => MutationPromise<void>;
+    record: (params: FeedbackRequest) => MutationPromise<Annotation>;
   };
   approval: {
     getMode: (signal?: AbortSignal) => Promise<Policy>;
@@ -531,61 +581,16 @@ export interface Methods {
   };
 }
 
-function bindWorkspace(call: WireCall, ref: WorkspaceRef): WorkspaceMethods {
-  const workspace = Object.freeze({ path: ref.path });
-
-  return {
-    ref: workspace,
-    checkout: {
-      get: (signal) => call("workspaces.checkout", { workspace }, { signal }),
-    },
-    changes: {
-      list: (signal) => call("changes.list", { workspace }, signal ? { signal } : undefined),
-    },
-    diff: {
-      get: (params, signal) => call("changes.diff", { ...params, workspace }, { signal }),
-    },
-    files: {
-      list: (params, signal) =>
-        call("files.list", { ...params, workspace }, signal ? { signal } : undefined),
-      read: (params, signal) => call("files.read", { ...params, workspace }, { signal }),
-    },
-    hooks: {
-      list: (signal) => call("hooks.list", { workspace }, { signal }),
-    },
-    skills: {
-      listDiscovered: (signal) => call("skills.discover", { workspace }, { signal }),
-      getDiscovered: (name, signal) => call("skills.get", { workspace, name }, { signal }),
-      listProposals: (signal) => call("skills.proposals", { workspace }, { signal }),
-      approveProposal: (ref) => call("skills.proposals.approve", { ...ref, workspace }),
-      rejectProposal: (ref) => call("skills.proposals.reject", { ...ref, workspace }),
-    },
-  };
+function goalTarget({ sessionId, historyId, goalId, version }: GoalTarget): GoalTarget {
+  return { sessionId, historyId, goalId, version };
 }
-
 export function createMethods(
   wire: WireCallPath,
-  { capabilities, mutationJournal }: Pick<WireCallPathOptions, "capabilities" | "mutationJournal">,
+  mutationJournal: WireCallPathOptions["mutationJournal"],
 ): Methods {
   const { call } = wire;
 
   const runCommands = createRunCommands(wire, mutationJournal);
-
-  const openWorkspace = async (
-    ref?: WorkspaceRef,
-    signal?: AbortSignal,
-  ): Promise<WorkspaceMethods> => {
-    signal?.throwIfAborted();
-    const resolved = await call(
-      "workspaces.resolve",
-      { locator: ref ? { kind: "hostPath", path: ref.path } : { kind: "default" } },
-      { signal },
-    );
-    signal?.throwIfAborted();
-    if (!resolved.root.hostPath || resolved.state !== "ready")
-      throw new Error("Workspace is unavailable");
-    return bindWorkspace(call, { path: resolved.root.hostPath });
-  };
 
   return {
     commands: {
@@ -594,25 +599,32 @@ export function createMethods(
     },
     runtime: {
       describe: (signal) => call("runtime.describe", {}, { signal }),
+      watch: createCatalogFeed(async (params, signal) => {
+        const stream = streamCatalog(params, signal);
+        const result = await callOrDispose(stream, () =>
+          call(RUNTIME_WATCH_METHOD, params, { signal: stream.signal, observe: stream.observe }),
+        );
+        return { result, events: stream.events };
+      }),
       pendingCommands: () => mutationJournal.pendingRuntimeCommands(),
       retryCommand: wire.retryCommand,
     },
-    sessions: {
-      shells: {
-        list: (sessionId, signal) => call("shells.list", { sessionId }, { signal }),
-        subscribe: async (params, signal) => {
-          const stream = streamShellOutput(params, signal);
-          const result = await callOrDispose(stream, () =>
-            call("shells.watch", params, {
-              signal: stream.signal,
-              observe: stream.observe,
-            }),
-          );
-          return { result, events: stream.events };
-        },
-        stop: (params, signal) => call("shells.stop", params, { signal }),
-        release: (params, signal) => call("shells.release", params, { signal }),
+    shells: {
+      list: (request, signal) => call("shells.list", request, { signal }),
+      watch: async (params, signal) => {
+        const stream = streamShellOutput(params, signal);
+        const result = await callOrDispose(stream, () =>
+          call("shells.watch", params, {
+            signal: stream.signal,
+            observe: stream.observe,
+          }),
+        );
+        return { result, events: stream.events };
       },
+      stop: (params, signal) => call("shells.stop", params, { signal }),
+      release: (params, signal) => call("shells.release", params, { signal }),
+    },
+    sessions: {
       list: (query, signal) => call("sessions.list", query ?? {}, { signal }),
       get: (sessionId, signal) => call("sessions.get", { sessionId }, { signal }),
       snapshot: (params, signal) => call("sessions.snapshot", params, { signal }),
@@ -623,63 +635,93 @@ export function createMethods(
         );
         return { result, events: stream.events };
       },
-      trajectory: (query, signal) => call("trajectory.list", query, { signal }),
       create: (params, signal) => call("sessions.create", params ?? {}, { signal }),
       update: (params) => call("sessions.update", params),
       setDefaults: (params) => call("sessions.setDefaults", params),
       setFavorite: (params) => call("sessions.setFavorite", params),
       delete: (target) => call("sessions.delete", target),
-      previewFork: (params, signal) => call("history.preview", params, { signal }),
-      fork: (params) => call("history.fork", params),
-      rollback: (params) => call("history.rollback", params),
-      export: (sessionId, format, signal) =>
-        call("history.export", { sessionId, format }, { signal }),
-      exportTrajectory: (params, signal) => call("sessions.exportTrajectory", params, { signal }),
-      import: (artifact, signal) => call("history.restore", { artifact }, { signal }),
+    },
+    history: {
+      preview: (input, signal) => call("history.preview", input, { signal }),
+      operation: (input, signal) => call("history.operation", input, { signal }),
+      fork: (review, signal) =>
+        wire.openMutation(
+          "history.fork",
+          { preview: review.preview },
+          (params, reservation, attempt) =>
+            wire.dispatchCommand("history.fork", params, reservation, { signal: attempt }),
+          { signal, reviewIntent: historyIdentity(review.proposal) },
+        ),
+      pendingFork(source) {
+        const pending = mutationJournal.pendingReview("history.fork", historyIdentity(source));
+        if (pending)
+          return (signal) =>
+            wire.retryCommand("history.fork", pending, pending.request.params, signal);
+      },
+      rollback: (review, signal) =>
+        wire.openMutation(
+          "history.rollback",
+          { preview: review.preview },
+          (params, reservation, attempt) =>
+            wire.dispatchCommand("history.rollback", params, reservation, { signal: attempt }),
+          { signal, reviewIntent: historyIdentity(review.proposal) },
+        ),
+      pendingRollback(source) {
+        const pending = mutationJournal.pendingReview("history.rollback", historyIdentity(source));
+        if (pending)
+          return (signal) =>
+            wire.retryCommand("history.rollback", pending, pending.request.params, signal);
+      },
+      export: (input, signal) => call("history.export", input, { signal }),
+      previewRestore: (input, signal) => call("history.previewRestore", input, { signal }),
+      pendingRestore(source) {
+        const pending = mutationJournal.pendingReview("history.restore", restoreIdentity(source));
+        if (!pending) return;
+        return (signal) =>
+          wire.retryCommand("history.restore", pending, pending.request.params, signal);
+      },
+      restore: (review, signal) =>
+        wire.openMutation(
+          "history.restore",
+          { preview: review.preview },
+          (params, reservation, attempt) =>
+            wire.dispatchCommand("history.restore", params, reservation, { signal: attempt }),
+          { signal, reviewIntent: restoreIdentity(review) },
+        ),
     },
     projects: {
-      background: {
-        get: (projectId, signal) => call("projects.background", { projectId }, { signal }),
-        setPolicy: (params, signal) => call("projects.setBackground", params, { signal }),
-      },
+      background: (params, signal) => call("projects.background", params, { signal }),
+      setBackground: (params, signal) => call("projects.setBackground", params, { signal }),
       list: (query, signal) => call("projects.list", query ?? {}, { signal }),
       get: (projectId, signal) => call("projects.get", { projectId }, { signal }),
       create: (params) => call("projects.create", params),
       update: (params) => call("projects.update", params),
     },
-    modelInvocations: {
-      endpoints: (query, signal) => call("invocations.attempts", query, { signal }),
+    trajectory: { list: (query, signal) => call("trajectory.list", query, { signal }) },
+    changes: {
+      list: (query, signal) => call("changes.list", query, { signal }),
+      diff: (query, signal) => call("changes.diff", query, { signal }),
+    },
+    invocations: {
+      attempts: (query, signal) => call("invocations.attempts", query, { signal }),
       list: (query, signal) => call("invocations.list", query, { signal }),
     },
     runs: {
       recoverCommands: (signal) => runCommands.recover(signal),
-      start:(params,signal)=>runCommands.execute("runs.start",params,signal),
-      respond:(params,signal)=>runCommands.execute("runs.respond",params,signal),
+      start: (params, signal) => runCommands.execute("runs.start", params, signal),
+      respond: (params, signal) => runCommands.execute("runs.respond", params, signal),
       cancel: (request) => call("runs.cancel", request),
-      steer: (params, signal) => runCommands.execute("runs.steer",params,signal),
+      steer: (params, signal) => runCommands.execute("runs.steer", params, signal),
       get: (request, signal) => call("runs.get", request, { signal }),
       list: (query, signal) => call("runs.list", query ?? {}, signal ? { signal } : undefined),
     },
     plans: {
-      get: (request, signal) => call("plans.get", request, {signal}),
+      get: (request, signal) => call("plans.get", request, { signal }),
     },
-    runtimeEvents: createRuntimeEventFeed(
-      async (params, signal) => {
-        const stream = streamRuntimeEvents(signal);
-        const result = await callOrDispose(stream, () =>
-          call(RUNTIME_WATCH_METHOD, params, {
-            signal: stream.signal,
-            observe: stream.observe,
-          }),
-        );
-        return { result, events: stream.events };
-      },
-      () => capabilities?.()?.runtimeTopics,
-    ),
     requests: {
-     get:(params,signal)=>call("requests.get",params,{signal}),
-     openSet:(params,signal)=>call("requests.openSet",params,{signal}),
-     preview:(params,signal)=>call("requests.preview",params,{signal}),
+      get: (params, signal) => call("requests.get", params, { signal }),
+      openSet: (params, signal) => call("requests.openSet", params, { signal }),
+      preview: (params, signal) => call("requests.preview", params, { signal }),
       list: (query, signal) => call("requests.list", query ?? {}, signal ? { signal } : undefined),
     },
     tools: {
@@ -690,81 +732,108 @@ export function createMethods(
       get: (params, signal) => call("inputs.get", params, { signal }),
       list: (params, signal) => call("inputs.list", params, { signal }),
     },
-    items:{
-     result:(params,signal)=>call("items.result",params,{signal}),
-     results:(params,signal)=>call("items.results",params,{signal}),
-     get: (params, signal) => call("items.get", params, { signal }),
+    items: {
+      result: (params, signal) => call("items.result", params, { signal }),
+      results: (params, signal) => call("items.results", params, { signal }),
+      get: (params, signal) => call("items.get", params, { signal }),
       list: (params, signal) => call("items.list", params, signal ? { signal } : undefined),
     },
     workspaces: {
+      checkout: (query, signal) => call("workspaces.checkout", query, { signal }),
       resolve: (locator, signal) => call("workspaces.resolve", { locator }, { signal }),
       list: (query, signal) => call("workspaces.list", query ?? {}, { signal }),
-      open: openWorkspace,
-      tasks: {
-        list: (request, signal) => call("tasks.list", request, { signal }),
-        create: (request, signal) => call(CREATE_TASK_WORKTREE, request, { signal }),
-        preview: (id, signal) => call("tasks.previewHandoff", { id }, { signal }),
-        apply: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, { signal }),
-        release: (id, signal) => call(RELEASE_TASK_WORKTREE, { id }, { signal }),
-        pendingCommands: () =>
-          mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => {
-            switch (request.method) {
-              case CREATE_TASK_WORKTREE:
-                return {
-                  operation: "create",
-                  retry: (signal) =>
-                    wire.retryCommand(request.method, identity, request.params, signal),
-                };
-              case APPLY_WORKTREE_HANDOFF:
-                return {
-                  operation: "apply",
-                  retry: (signal) =>
-                    wire.retryCommand(request.method, identity, request.params, signal),
-                };
-              case RELEASE_TASK_WORKTREE:
-                return {
-                  operation: "release",
-                  retry: (signal) =>
-                    wire.retryCommand(request.method, identity, request.params, signal),
-                };
-            }
-          }),
-      },
     },
-    workspace: (ref) => bindWorkspace(call, ref),
-    hooks: {
-      setTrust: (repositoryRoot, trusted) =>
-        call("hooks.setTrust", {
-          repositoryRoot,
-          trusted,
+    files: {
+      list: (request, signal) => call("files.list", request, { signal }),
+      search: (request, signal) => call("files.search", request, { signal }),
+      read: (request, signal) => call("files.read", request, { signal }),
+    },
+    tasks: {
+      list: (request, signal) => call("tasks.list", request, { signal }),
+      create: (request, signal) => call(CREATE_TASK_WORKTREE, request, { signal }),
+      previewHandoff: (request, signal) => call("tasks.previewHandoff", request, { signal }),
+      handoff: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, { signal }),
+      release: (request, signal) => call(RELEASE_TASK_WORKTREE, request, { signal }),
+      pendingCommands: () =>
+        mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => {
+          switch (request.method) {
+            case CREATE_TASK_WORKTREE:
+              return {
+                operation: "create",
+                retry: (signal) =>
+                  wire.retryCommand(request.method, identity, request.params, signal),
+              };
+            case APPLY_WORKTREE_HANDOFF:
+              return {
+                operation: "apply",
+                retry: (signal) =>
+                  wire.retryCommand(request.method, identity, request.params, signal),
+              };
+            case RELEASE_TASK_WORKTREE:
+              return {
+                operation: "release",
+                retry: (signal) =>
+                  wire.retryCommand(request.method, identity, request.params, signal),
+              };
+          }
         }),
     },
+
+    hooks: {
+      list: (request, signal) => call("hooks.list", request, { signal }),
+      setTrust: (request) => call("hooks.setTrust", request),
+    },
+    guidance: {
+      list: (request, signal) => call("guidance.list", request, { signal }),
+    },
     skills: {
-      listLibrary: (signal) => call("skills.library", {}, { signal }),
-      archive: (name) => call("skills.library.archive", { name }),
-      restore: (name) => call("skills.library.restore", { name }),
+      discover: (q, signal) => call("skills.discover", q, { signal }),
+      get: (q, signal) => call("skills.get", q, { signal }),
+      library: (q, signal) => call("skills.library", q ?? {}, { signal }),
+      proposals: (q, signal) => call("skills.proposals", q, { signal }),
+      review: (request) => call("skills.review", request),
+      setState: (request) => call("skills.setState", request),
+    },
+    host: {
+      openRealm: (request, { idempotencyKey, signal }) =>
+        wire.callDirect("host.openRealm", request, { idempotencyKey, signal }),
+      acquire: (request, { idempotencyKey, credential, signal }) =>
+        wire.callDirect("host.acquire", request, {
+          idempotencyKey,
+          realmCredential: credential,
+          signal,
+        }),
+      seal: (request, { idempotencyKey, credential, signal }) =>
+        wire.callDirect("host.seal", request, {
+          idempotencyKey,
+          realmCredential: credential,
+          signal,
+        }),
+      executables: (query, signal) => call("host.executables", query ?? {}, { signal }),
     },
     mcp: {
-      list: (signal) => call("mcp.servers", {}, { signal }),
-      create: (params) => call("mcp.create", params),
-      update: (params) => call("mcp.update", params),
-      delete: (target) => call("mcp.delete", target),
-      test: (params, signal) => call("mcp.test", params, { signal }),
-      listTools: (server, signal) => call("mcp.tools", server ? { server } : {}, { signal }),
-      toolExposure: (server, signal) => call("mcp.exposure", { server }, { signal }),
-      setToolExposure: (params) => call("mcp.setExposure", params),
-      reconnect: (server) => call("mcp.reconnect", { server }),
-      authorizationAttempts: {
-        create: (server, signal) => call("mcp.authorize", { server }, { signal }),
-        get: (attemptId, signal) => call("mcp.authorization", { attemptId }, { signal }),
-      },
+      servers: (request, signal) => call("mcp.servers", request ?? {}, { signal }),
+      create: (request, signal) => call("mcp.create", request, { signal }),
+      update: (request, signal) => call("mcp.update", request, { signal }),
+      delete: (request, signal) => call("mcp.delete", request, { signal }),
+      test: (request, signal) => call("mcp.test", request, { signal }),
+      tools: (request, signal) => call("mcp.tools", request ?? {}, { signal }),
+      exposure: (request, signal) => call("mcp.exposure", request, { signal }),
+      setExposure: (request, signal) => call("mcp.setExposure", request, { signal }),
+      reconnect: (request, signal) => call("mcp.reconnect", request, { signal }),
+      authorize: (request, signal) => call("mcp.authorize", request, { signal }),
+      authorization: (request, signal) => call("mcp.authorization", request, { signal }),
+    },
+    bindings: {
+      roles: (request, signal) => call("bindings.roles", request ?? {}, { signal }),
+      choose: (request, signal) => call("bindings.choose", request, { signal }),
+      compositions: (request, signal) => call("bindings.compositions", request ?? {}, { signal }),
+      compose: (request, signal) => call("bindings.compose", request, { signal }),
+      resolve: (request, signal) => call("bindings.resolve", request, { signal }),
+      point: (request, signal) => call("bindings.point", request, { signal }),
     },
     plugins: {
-      listBrowserRetention: (signal) => call("plugins.retention", {}, { signal }),
-      openBrowserRealm: (request, signal) => call("host.openRealm", request, { signal }),
-      acquireComponent: (request, signal) => call("host.acquire", request, { signal }),
-      closeBrowserRealm: (request, signal) => call("host.seal", request, { signal }),
-      getCommand: (request, signal) => call("plugins.getCommand", request, { signal }),
+      retention: (request, signal) => call("plugins.retention", request ?? {}, { signal }),
       commands: () =>
         mutationJournal
           .pluginCommands()
@@ -780,33 +849,34 @@ export function createMethods(
         callPluginStream(wire, intent, input, prepare, consume, decode, signal),
       command: (intent, input, prepare, decode, signal) =>
         callPluginCommand(wire, intent, input, prepare, decode, signal),
-      listProviders: (signal) => call("bindings.roles", {}, { signal }),
-      listCompositions: (signal) => call("bindings.compositions", {}, { signal }),
-      setComposition: (request, signal) => call("bindings.compose", request, { signal }),
       contract: (request, signal) => call("plugins.contract", request, { signal }),
       release: (request, signal) => call("plugins.release", request, { signal }),
-      resolve: (request, signal) => call("bindings.resolve", request, { signal }),
-      selectProvider: (request, signal) => call("bindings.choose", request, { signal }),
-      readResource: (request, signal) => call("plugins.asset", request, { signal }),
+      asset: (request, signal) => call("plugins.asset", request, { signal }),
       readLocale: (request, signal) => call("plugins.locale", request, { signal }),
-      resolvePoint: (request, signal) => call("bindings.point", request, { signal }),
-      call: (request, options) => call("plugins.call", request, options),
-      list: (signal) => call("plugins.list", {}, { signal }),
+      call: (request, options) =>
+        wire
+          .callDirect("plugins.call", request, { signal: options?.signal })
+          .catch((error: unknown) => {
+            throw pluginError(error, request);
+          }),
+      invoke: (request, options) => invokePluginCommand(wire, request, options),
+      catalog: (request, signal) => call("plugins.catalog", request ?? {}, { signal }),
+      list: (request, signal) => call("plugins.list", request ?? {}, { signal }),
       install: (params) => call("plugins.install", params),
       stage: (params) => call("plugins.stage", params),
       select: (params) => call("plugins.select", params),
-      setReleaseTracking: (params) => call("plugins.track", params),
+      track: (params) => call("plugins.track", params),
       configure: (params) => call("plugins.configure", params),
-      setEnablement: (params) => call("plugins.setEnabled", params),
-      uninstall: (installationId) => call("plugins.uninstall", { installationId }),
+      setEnabled: (params) => call("plugins.setEnabled", params),
+      uninstall: (params) => call("plugins.uninstall", params),
     },
     providers: {
-      list: (signal) => call("providers.list", {}, { signal }),
+      list: (query, signal) => call("providers.list", query ?? {}, { signal }),
       update: (params) => call("providers.update", params),
-      test: (provider, signal) => call("providers.test", { provider }, { signal }),
+      test: (query, signal) => call("providers.test", query, { signal }),
     },
     models: {
-      list: (provider, signal) => call("models.list", { provider }, { signal }),
+      list: (query, signal) => call("models.list", query, { signal }),
       role: (params, signal) => call("models.role", params, { signal }),
       setRole: (params) => call("models.setRole", params),
     },
@@ -814,19 +884,21 @@ export function createMethods(
       report: (params, signal) => call("usage.report", params ?? {}, { signal }),
     },
     goals: {
-      get: (sessionId, signal) => call("goals.get", { sessionId }, { signal }),
-      start: (params, signal) => call("goals.start", params, { signal }),
-      update: ({ sessionId, incarnationId, objective }, signal) =>
-        call("goals.revise", { sessionId, incarnationId, objective }, { signal }),
-      clear: ({ sessionId, incarnationId }, signal) =>
-        call("goals.clear", { sessionId, incarnationId }, { signal }),
-      stop: ({ sessionId, incarnationId }, signal) =>
-        call("goals.stop", { sessionId, incarnationId }, { signal }),
-      resume: ({ sessionId, incarnationId }, signal) =>
-        call("goals.resume", { sessionId, incarnationId }, { signal }),
+      get: (params, signal) => call("goals.get", params, { signal }),
+      start: (params, signal) =>
+        call(
+          "goals.start",
+          params.replace ? { ...params, replace: goalTarget(params.replace) } : params,
+          { signal },
+        ),
+      revise: (params, signal) =>
+        call("goals.revise", { ...goalTarget(params), objective: params.objective }, { signal }),
+      clear: (params, signal) => call("goals.clear", goalTarget(params), { signal }),
+      stop: (params, signal) => call("goals.stop", goalTarget(params), { signal }),
+      resume: (params, signal) => call("goals.resume", goalTarget(params), { signal }),
     },
     feedback: {
-      create: (params) => call("feedback.record", params),
+      record: (params) => call("feedback.record", params),
     },
     approval: {
       getMode: (signal) => call("policy.get", {}, { signal }),

@@ -21,9 +21,9 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 	cfg.modelProviders = testChatResolver(model)
 	r := poMCPOpen(t, cfg)
 	server := r.registerContinuationMCP(upstream.url)
-	meta := waitingChildCancellationMeta()
-	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Cancel a waiting child"})
+
+	ctx := t.Context()
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Cancel a waiting child"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "the child to park")
-	pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opening.RunID})
+	pending, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: opening.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("there is no original waiting child: %+v, %v", pending, err)
 	}
@@ -41,7 +41,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 		t.Fatal("the root Run asked the child's question")
 	}
 	request := cancelRequest(t, r.api, interruption.RunID, waitingChildRecoveryReason)
-	options := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: waitingChildRecoveryKey}
+	options := protocol.CommandOptions{IdempotencyKey: waitingChildRecoveryKey}
 
 	r.close()
 	upstream.cold.Store(true)
@@ -52,7 +52,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 		t.Fatalf("cancellation was admitted while the original source was still connecting: %+v", result.Value)
 	}
 	firstFailure := result.Failure
-	stillOpen, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opening.RunID})
+	stillOpen, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: opening.RunID})
 	if err != nil || len(stillOpen.Data) != 1 || stillOpen.Data[0].ItemID != interruption.ItemID {
 		t.Fatalf("a pre-admission refusal changed the waiting tree: %+v, %v", stillOpen, err)
 	}
@@ -63,15 +63,16 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 	if result.Failure != nil {
 		t.Fatalf("original key replayed the transient failure after the source connected: before=%v, after=%v", firstFailure, result.Failure)
 	}
-	if !errors.Is(firstFailure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("the pre-admission failure category was %v, want plugin unavailable", firstFailure)
+	problem := firstFailure.Problem()
+	if !errors.Is(firstFailure, protocol.ErrUnavailable) || problem.Recovery != protocol.RecoverWait || problem.Recorded == nil || *problem.Recorded {
+		t.Fatalf("waiting for the original tool must leave cancellation unregistered and retryable: %+v", problem)
 	}
 	canceled := result.Value.(*protocol.Cancellation)
 	if canceled.State != protocol.CancellationAlreadyEnded || canceled.RunID != interruption.RunID || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("retry did not cancel the original child: %+v", canceled)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, opening.RunID)
-	parent, err := r.api.GetRun(ctx, getRunRequest(t, r.api, opening.RunID))
+	parent, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, opening.RunID))
 	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("parent did not continue after its child's cancellation: %+v, %v", parent, err)
 	}

@@ -54,11 +54,11 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	activateContinuityCompaction(t, runtime.Instance)
 	memory := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "memory"), "restart-memory", "memory", "memory-provider")
 	skills := poMCPActivate(runtime, filepath.Join(firstPartyPackages, "skills"))
-	memorySource := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: memory.ID}, Name: "memory"}
+	memorySource := installedServerKey(memory.ID, "memory")
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
-	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerConnected)
-	ctx := protocolLifecycleContext(t.Context())
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, "maintenance-session").(*protocol.SessionInfo)
+	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
+	ctx := t.Context()
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
 	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: openingInput}}, &protocol.RunOptions{Model: &protocol.SessionModel{Provider: cfg.defaultSelection.Provider(), Model: limitedModelID}})
 	if err != nil {
 		t.Fatal(err)
@@ -68,14 +68,14 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		run := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
 		t.Fatalf("compaction summary = %q, found=%t, Run = %s", summary, found, generatedJSON(t, run))
 	}
-	pending, err := runtime.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := runtime.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("original Question = %+v, error = %v", pending, err)
 	}
 	question := pending.Data[0]
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
-	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
 	resumed, events, err := runtime.api.respondObserved(ctx, replyTo(question, "Yes"))
 	if err != nil || resumed.RootRunID != started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID {
 		t.Fatalf("resumed = %+v, error = %v", resumed, err)
@@ -107,9 +107,9 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 			t.Fatalf("Skills mined before the third qualifying Run: %d model requests", script.miningCalls.Load())
 		}
 	}
-	target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
-	proposals := runtime.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
-	if len(proposals) != 1 || proposals[0].Name != skillName || proposals[0].SourceSession != session.ID ||
+	target := testWorkspaceID(t, runtime.api, cfg.defaultWorkspacePath)
+	proposals := runtime.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
+	if len(proposals) != 1 || proposals[0].Name != skillName || proposals[0].SourceSessionID != session.ID ||
 		proposals[0].Origin != protocol.SkillProposalOriginMined || script.miningCalls.Load() != 1 {
 		t.Errorf("skill from three complex Runs = %+v, model requests = %d", proposals, script.miningCalls.Load())
 	}
@@ -130,7 +130,7 @@ func maintenanceReadBatch(text string) *chat.Response {
 		}))
 	}
 	message := chat.NewAssistantMessage(parts...)
-	return &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}}
+	return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}
 }
 
 // maintenanceScript answers the run maintenance scenario: auxiliary prompts get

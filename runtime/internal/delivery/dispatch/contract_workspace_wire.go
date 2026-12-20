@@ -1,37 +1,18 @@
 package dispatch
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func registerDiffUnions(s *Shapes) {
-	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.Diff](), Variants: []VariantSpec{
-		{Tag: string(protocol.DiffFormatRows), Required: []string{"baseline", "rows"}},
-		{Tag: string(protocol.DiffFormatRaw), Required: []string{"baseline", "patch"}},
-		{Tag: string(protocol.DiffFormatVisual), Required: []string{"baseline", "visual"}},
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.DiffRow](), Variants: []VariantSpec{
+		{Tag: string(protocol.DiffRowHunk), Required: []string{"text", "noNewline"}},
+		{Tag: string(protocol.DiffRowContext), Required: []string{"text", "noNewline", "leftLine", "rightLine"}},
+		{Tag: string(protocol.DiffRowAdded), Required: []string{"text", "noNewline", "rightLine"}},
+		{Tag: string(protocol.DiffRowDeleted), Required: []string{"text", "noNewline", "leftLine"}},
 	}})
-	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.DiffBaseline](), Variants: []VariantSpec{
-		{Tag: "head", Required: []string{"commit"}},
-		{Tag: "mergeBase", Required: []string{"commit"}},
-		{Tag: "emptyTree"},
-	}})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.DiffRow](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.DiffRowHunk), Required: []string{"text"}},
-			// The line numbers are `omitempty` because one flat struct serves four
-			// tags, so an added row must be able to drop leftLine. They are REQUIRED
-			// here anyway: a context row carries both, and a unified diff numbers
-			// lines from 1, so the zero omitempty drops never occurs.
-			{Tag: string(protocol.DiffRowContext), Required: []string{"code", "leftLine", "rightLine"}, Optional: []string{"noNewline"}},
-			{Tag: string(protocol.DiffRowAdded), Required: []string{"code", "rightLine"}, Optional: []string{"noNewline"}},
-			{Tag: string(protocol.DiffRowDeleted), Required: []string{"code", "leftLine"}, Optional: []string{"noNewline"}},
-		},
-	})
 }
 
 func registerWorkspaceConditions(s *Shapes) {
@@ -41,164 +22,62 @@ func registerWorkspaceConditions(s *Shapes) {
 		{Tag: string(protocol.LocatorRoot), Required: []string{"rootId"}, Optional: []string{"path"}},
 	}})
 
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.ReadFileRequest](),
-		Rules: []ConditionalRule{{
-			When:     whenPresent("endLine"),
-			Required: []string{"startLine"},
-		}},
-	})
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.FileContent](),
-		Rules: []ConditionalRule{{
-			When:     whenPresent("startLine"),
-			Required: []string{"endLine"},
-		}, {
-			When:     whenPresent("endLine"),
-			Required: []string{"startLine"},
-		}},
-	})
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.GetDiffRequest](),
-		Rules: []ConditionalRule{{
-			When:      whenEquals("format", string(protocol.DiffFormatRaw)),
-			Forbidden: []string{"limit"},
-		}},
-	})
-	workspaceChangeRules := []ConditionalRule{{
-		When:     whenEquals("status", string(protocol.FileStatusRenamed)),
-		Required: []string{"previousPath"},
-	}, {
-		When:      whenEquals("status", string(protocol.FileStatusAdded)),
-		Forbidden: []string{"previousPath"},
-	}, {
-		When:      whenEquals("status", string(protocol.FileStatusModified)),
-		Forbidden: []string{"previousPath"},
-	}, {
-		When:      whenEquals("status", string(protocol.FileStatusDeleted)),
-		Forbidden: []string{"previousPath"},
-	}, {
-		When:      whenEquals("status", string(protocol.FileStatusUntracked)),
-		Forbidden: []string{"previousPath"},
-	}, {
-		When:      []delivery.FieldCondition{{Field: "binary", Operator: delivery.OperatorTrue}},
-		Forbidden: []string{"added", "removed"},
-	}}
-	for _, shape := range []reflect.Type{
-		typeOf[protocol.WorkspaceFileChange](),
-		typeOf[protocol.FileDiff](),
-	} {
-		s.constraint(ObjectConstraintSpec{GoType: shape, Rules: workspaceChangeRules})
-	}
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ReadFileRequest](), Rules: []ConditionalRule{
+		{When: whenEquals("mode", string(protocol.ReadRaw)), Forbidden: []string{"firstLine", "lineCount", "byteLimit", "fromEnd"}},
+		{When: []delivery.FieldCondition{{Field: "fromEnd", Operator: delivery.OperatorTrue}}, Forbidden: []string{"firstLine"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.FileRead](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"text", "file"}},
+		{When: whenPresent("text"), Forbidden: []string{"file"}},
+		{When: whenPresent("file"), Forbidden: []string{"text", "firstLine", "lastLine"}},
+		{When: whenPresent("firstLine"), Required: []string{"lastLine", "text"}},
+		{When: whenPresent("lastLine"), Required: []string{"firstLine", "text"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.FileChange](), Rules: []ConditionalRule{
+		{When: whenEquals("kind", string(protocol.ChangeRenamed)), Required: []string{"oldPath"}},
+		{When: []delivery.FieldCondition{{Field: "binary", Operator: delivery.OperatorTrue}}, Forbidden: []string{"addedLines", "deletedLines"}},
+	}})
+}
+
+func wideField(name string) FieldConstraint {
+	return FieldConstraint{Field: name, Kind: ConstraintPattern, Value: `^(0|[1-9][0-9]*)$`}
 }
 
 func registerWorkspaceValues(s *Shapes) {
-	nonEmpty[protocol.WorkspaceRef](s, "path")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.FileVersion](),
-		Constraints: []FieldConstraint{
-			{Field: "path", Kind: ConstraintPattern, Value: `^(/|[A-Za-z]:[/\\]|\\\\)[^\x00]*$`},
-			{Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.WorkspaceCheckout](),
-		Constraints: []FieldConstraint{
-			{Field: "root", Kind: ConstraintNonEmpty},
-			{Field: "branch", Kind: ConstraintNonEmpty},
-			{Field: "head", Kind: ConstraintPattern, Value: `^([0-9a-f]{40}|[0-9a-f]{64})$`},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.Workspace](),
-		Constraints: []FieldConstraint{
-			{Field: "name", Kind: ConstraintNonEmpty},
-			{Field: "sessionCount", Kind: ConstraintNonNegative},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.FileContent](),
-		Constraints: []FieldConstraint{
-			{Field: "totalLines", Kind: ConstraintPositive},
-			{Field: "startLine", Kind: ConstraintPositive},
-			{Field: "endLine", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.FileEntry](),
-		Constraints: []FieldConstraint{
-			{Field: "path", Kind: ConstraintNonEmpty},
-			{Field: "name", Kind: ConstraintNonEmpty},
-			{Field: "sizeBytes", Kind: ConstraintNonNegative},
-		},
-	})
-	nonNegative[protocol.GrepResult](s, "total")
-	nonNegative[protocol.GrepCoverage](s, "scannedFiles", "skippedFiles", "remainingPaths", "sourceBytes")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.GrepMatch](),
-		Constraints: []FieldConstraint{
-			{Field: "path", Kind: ConstraintNonEmpty},
-			{Field: "lineNumber", Kind: ConstraintPositive},
-		},
-	})
-	workspaceChangeConstraints := []FieldConstraint{
-		{Field: "path", Kind: ConstraintNonEmpty},
-		{Field: "added", Kind: ConstraintNonNegative},
-		{Field: "removed", Kind: ConstraintNonNegative},
-	}
-	for _, shape := range []reflect.Type{
-		typeOf[protocol.FileDiff](),
-		typeOf[protocol.WorkspaceFileChange](),
-	} {
-		s.valueConstraint(FieldConstraintSpec{GoType: shape, Constraints: workspaceChangeConstraints})
-	}
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.DiffBaseline](),
-		Constraints: []FieldConstraint{{Field: "commit", Kind: ConstraintPattern, Value: `^([0-9a-f]{40}|[0-9a-f]{64})$`}},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.DiffRow](),
-		Constraints: []FieldConstraint{
-			{Field: "leftLine", Kind: ConstraintPositive},
-			{Field: "rightLine", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.GetDiffRequest](),
-		Constraints: []FieldConstraint{
-			{Field: "limit", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.DiffBudget](),
-		Constraints: []FieldConstraint{
-			{Field: "files", Kind: ConstraintPositive},
-			{Field: "rows", Kind: ConstraintPositive},
-			{Field: "bytes", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ReadFileRequest](),
-		Constraints: []FieldConstraint{
-			{Field: "path", Kind: ConstraintNonEmpty},
-			{Field: "startLine", Kind: ConstraintPositive},
-			{Field: "endLine", Kind: ConstraintPositive},
-			{Field: "maxBytes", Kind: ConstraintPositive},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.GrepRequest](),
-		Constraints: []FieldConstraint{
-			{Field: "query", Kind: ConstraintNonEmpty},
-			{Field: "limit", Kind: ConstraintPositive},
-		},
-	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Range](), Constraints: []FieldConstraint{wideField("start"), wideField("end")}})
+
+	nonEmpty[protocol.ListFilesRequest](s, "workspaceId")
+	nonEmpty[protocol.Files](s, "revision")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.FileEntry](), Constraints: []FieldConstraint{{Field: "path", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, wideField("bytes")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Search](), Constraints: []FieldConstraint{{Field: "revision", Kind: ConstraintNonEmpty}, wideField("sourceBytes")}})
+	nonEmpty[protocol.Match](s, "path", "version")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.FileRead](), Constraints: []FieldConstraint{
+		{Field: "path", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "mediaType", Kind: ConstraintNonEmpty},
+		wideField("bytes"), {Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+		{Field: "firstLine", Kind: ConstraintPositive}, {Field: "lastLine", Kind: ConstraintPositive},
+	}})
+	nonEmpty[protocol.TaskTree](s, "id", "sourceId", "version", "baseCommit")
+	nonEmpty[protocol.TaskKey](s, "taskId", "version")
+	nonEmpty[protocol.CreateTaskRequest](s, "sourceId", "revision", "base")
+	nonEmpty[protocol.HandoffRequest](s, "digest")
+	nonEmpty[protocol.WorkspaceRequest](s, "workspaceId")
+	nonEmpty[protocol.ListChangesRequest](s, "workspaceId")
+	nonEmpty[protocol.Comparison](s, "workspaceId", "repositoryId", "revision", "indexDigest")
+	nonEmpty[protocol.FileChange](s, "id", "path")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DiffRow](), Constraints: []FieldConstraint{
+		{Field: "leftLine", Kind: ConstraintPositive}, {Field: "rightLine", Kind: ConstraintPositive},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ReadFileRequest](), Constraints: []FieldConstraint{
+		{Field: "workspaceId", Kind: ConstraintNonEmpty}, {Field: "path", Kind: ConstraintNonEmpty}, {Field: "firstLine", Kind: ConstraintPositive}, {Field: "lineCount", Kind: ConstraintPositive}, {Field: "byteLimit", Kind: ConstraintPositive},
+	}})
+	nonEmpty[protocol.SearchFilesRequest](s, "workspaceId", "query")
 }
 
 func registerAuthoringContextValues(s *Shapes) {
+	nonEmpty[protocol.ListGuidanceRequest](s, "workspaceId")
 	const nonBlankText = `\S`
 	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.AgentDoc](),
-		Constraints: []FieldConstraint{{Field: "path", Kind: ConstraintPattern, Value: nonBlankText}},
+		GoType:      typeOf[protocol.Guidance](),
+		Constraints: []FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "rootId", Kind: ConstraintNonEmpty}, {Field: "path", Kind: ConstraintPattern, Value: nonBlankText}},
 	})
 }

@@ -12,8 +12,6 @@ import (
 	scopefs "github.com/Tangerg/scope/tools/fs"
 )
 
-type Presenter struct{}
-
 type PresentationContract struct {
 	ToolName   string
 	ResultType reflect.Type
@@ -36,14 +34,14 @@ func PresentationContracts() []PresentationContract {
 	return contracts
 }
 
-func (Presenter) Present(ref tool.Ref, result tool.Result) (tool.Result, string) {
+func Present(ref tool.Ref, result tool.Result) tool.Result {
 	name, ok := ref.BuiltIn()
 	if !ok {
-		return result, ""
+		return result
 	}
 	contract, ok := resultContractFor(name)
 	if !ok {
-		return result, ""
+		return result
 	}
 	return contract.project(result)
 }
@@ -63,19 +61,19 @@ type commandExecutionResult struct {
 	Dropped    bool            `json:"output_dropped"`
 }
 
-func presentCommandResult(result tool.Result) (tool.Result, string) {
-	if existing, ok := decodeResult[builtincontract.CommandResult](result, "output"); ok {
-		return result, existing.Output
+func presentCommandResult(result tool.Result) tool.Result {
+	if _, ok := decodeResult[builtincontract.CommandResult](result, "output"); ok {
+		return result
 	}
 	raw, ok := decodeResult[commandExecutionResult](result, "stdout", "exit_code")
 	if !ok {
-		return result, ""
+		return result
 	}
 	output, text := raw.Stdout.Text()
 	if !text {
 		encoded, err := json.Marshal(raw.Stdout)
 		if err != nil {
-			return result, ""
+			return result
 		}
 		output = string(encoded)
 	}
@@ -83,7 +81,7 @@ func presentCommandResult(result tool.Result) (tool.Result, string) {
 	if raw.Offset != nil {
 		presentation.Page = &builtincontract.CommandOutputPage{ShellID: raw.ShellID, Status: raw.Status, Offset: *raw.Offset, NextOffset: raw.NextOffset, HasMore: raw.HasMore, Dropped: raw.Dropped}
 	}
-	return projectResult(result, presentation), output
+	return projectResult(result, presentation)
 }
 
 func searchResultContract() resultProjectionContract {
@@ -112,13 +110,13 @@ type localSearchCount struct {
 	Count int    `json:"count"`
 }
 
-func presentSearchResult(result tool.Result) (tool.Result, string) {
+func presentSearchResult(result tool.Result) tool.Result {
 	if _, ok := decodeResult[builtincontract.SearchResult](result, "hits"); ok {
-		return result, ""
+		return result
 	}
 	raw, ok := decodeResult[localSearchExecutionResult](result, "matches", "files", "paths", "counts")
 	if !ok {
-		return result, ""
+		return result
 	}
 	hits := make([]builtincontract.SearchHit, 0, len(raw.Matches)+len(raw.Files)+len(raw.Paths)+len(raw.Counts))
 	for _, match := range raw.Matches {
@@ -140,7 +138,7 @@ func presentSearchResult(result tool.Result) (tool.Result, string) {
 			RemainingPaths: raw.Coverage.RemainingPaths, SourceBytes: raw.Coverage.SourceBytes,
 		}
 	}
-	return projectResult(result, presentation), ""
+	return projectResult(result, presentation)
 }
 
 func patchResultContract() resultProjectionContract {
@@ -157,7 +155,7 @@ func patchResultEnums() map[reflect.Type][]string {
 
 func scriptResultContract() resultProjectionContract {
 	return resultProjectionContract{
-		project:    func(result tool.Result) (tool.Result, string) { return result, "" },
+		project:    func(result tool.Result) tool.Result { return result },
 		resultType: reflect.TypeFor[builtincontract.ScriptResult](),
 		enums: func() map[reflect.Type][]string {
 			return map[reflect.Type][]string{
@@ -168,10 +166,10 @@ func scriptResultContract() resultProjectionContract {
 	}
 }
 
-func presentApplyPatchResult(result tool.Result) (tool.Result, string) {
+func presentApplyPatchResult(result tool.Result) tool.Result {
 	decoded, ok := decodeResult[scopefs.ApplyPatchResponse](result, "files")
 	if !ok || len(decoded.Files) == 0 {
-		return result, ""
+		return result
 	}
 	changes := make([]builtincontract.AppliedChange, 0, len(decoded.Files))
 	for _, file := range decoded.Files {
@@ -188,7 +186,7 @@ func presentApplyPatchResult(result tool.Result) (tool.Result, string) {
 			Path: file.Path, Status: status, From: file.MovedFrom, Hunks: file.Hunks,
 		})
 	}
-	return projectResult(result, builtincontract.PatchResult{Changes: changes}), ""
+	return projectResult(result, builtincontract.PatchResult{Changes: changes})
 }
 
 func decodeResult[T any](result tool.Result, knownFields ...string) (T, bool) {

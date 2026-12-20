@@ -82,7 +82,7 @@ type Maintenance struct {
 	HistoryID      string           `json:"historyId,omitempty"`
 	State          MaintenanceState `json:"state"`
 	Effects        []Effect         `json:"effects"`
-	Problem        *ProblemData     `json:"problem,omitzero"`
+	Problem        *FailureData     `json:"problem,omitzero"`
 }
 
 //flame:enum

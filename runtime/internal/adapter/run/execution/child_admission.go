@@ -86,7 +86,10 @@ func (i *interactionSession) reserveChildRun(ctx context.Context, managed *manag
 		SpawnCallID: managed.call.ID,
 	}
 	request, receipt := runs.NewChildRunReservationRequest()
-	if err := i.sendExecutorRequest(ctx, runs.ExecutorEvent{Member: member, Payload: request}); err != nil {
+	bound, cancel := i.lifetime.bind(ctx)
+	err := i.lifetime.sendAuthoritative(bound, runs.ExecutorEvent{Member: member, Payload: request})
+	cancel()
+	if err != nil {
 		return runs.ChildRunBinding{}, err
 	}
 	binding, err := receipt.Await(ctx)

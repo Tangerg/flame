@@ -9,14 +9,6 @@ type PageQuery struct {
 	Cursor string `json:"cursor,omitempty"`
 }
 
-type List[T any] struct {
-	Data []T `json:"items"`
-}
-
-func NewList[T any](data []T) *List[T] {
-	return &List[T]{Data: listRows(data)}
-}
-
 // Go reflection cannot name an uninstantiated generic type, so the continuation
 // constraint lives on this embedded type rather than on each Page instantiation.
 type PageContinuation struct {

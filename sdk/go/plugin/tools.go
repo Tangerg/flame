@@ -76,23 +76,23 @@ type servedTool struct {
 func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Service, error) {
 	methods, err := NewToolMethods()
 	if err != nil {
-		return nil, err
+		return frame.Service{}, err
 	}
 	bindings := make(map[string]servedTool, len(tools))
 	definitions := make([]tool.Definition, 0, len(tools))
 	for _, executable := range tools {
 		binding, err := tool.Bind(executable)
 		if err != nil {
-			return nil, err
+			return frame.Service{}, err
 		}
 		name := binding.Contract().Name()
 		if _, exists := bindings[name]; exists {
-			return nil, fmt.Errorf("plugin: duplicate Tool %q", name)
+			return frame.Service{}, fmt.Errorf("plugin: duplicate Tool %q", name)
 		}
 		entry := servedTool{binding: binding}
 		if command, ok := executable.(interface{ receipt() commandReceipt }); ok {
 			if read == nil {
-				return nil, fmt.Errorf("plugin: command Tool %q requires a receipt reader", name)
+				return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt reader", name)
 			}
 			entry.receipt = command.receipt()
 		}
@@ -131,7 +131,7 @@ func ServeTools(summary string, tools []tool.Tool, read ReceiptReader) (frame.Se
 		return ToolReceipt{Result: &outcome}, nil
 	})
 	if err := errors.Join(listErr, callErr, receiptErr); err != nil {
-		return nil, err
+		return frame.Service{}, err
 	}
 	return frame.Implement(methods.capability, list, call, receipt)
 }

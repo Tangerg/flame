@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -144,11 +145,14 @@ type Source struct {
 
 func UserSource() Source { return Source{origin: UserOrigin()} }
 
-func ConnectorSource(id identity.InstallationID) (Source, error) {
+func ConnectorSource(id identity.InstallationID, release framevalue.Digest) (Source, error) {
 	if err := id.Validate(); err != nil {
 		return Source{}, err
 	}
-	return Source{origin: UserOrigin(), connector: id}, nil
+	if err := release.Validate(); err != nil {
+		return Source{}, err
+	}
+	return Source{origin: UserOrigin(), connector: id, release: release}, nil
 }
 
 func InstallationSource(installation identity.InstallationID, release, authority framevalue.Digest) (Source, error) {
@@ -174,3 +178,48 @@ func (s Source) Release() (release, authority framevalue.Digest, found bool) {
 }
 
 func (s Source) Validate() error { return s.origin.Validate() }
+
+func (i ID) Key() string {
+	fields := []string{string(i.origin.kind)}
+	if installation, ok := i.origin.Installation(); ok {
+		fields = append(fields, installation.String())
+	}
+	return strings.Join(append(fields, i.name.String()), ":")
+}
+
+func ParseKey(text string) (ID, error) {
+	kind, value, ok := strings.Cut(text, ":")
+	if !ok {
+		return ID{}, errInvalidOrigin
+	}
+	var origin Origin
+	switch OriginKind(kind) {
+	case OriginUser:
+		origin = UserOrigin()
+	case OriginInstallation:
+		installation, name, ok := strings.Cut(value, ":")
+		if !ok {
+			return ID{}, errInvalidOrigin
+		}
+		id, err := identity.ParseInstallation(installation)
+		if err != nil {
+			return ID{}, err
+		}
+		origin, err = InstallationOrigin(id)
+		if err != nil {
+			return ID{}, err
+		}
+		value = name
+	default:
+		return ID{}, errInvalidOrigin
+	}
+	name, err := ParseServerName(value)
+	if err != nil {
+		return ID{}, err
+	}
+	id, err := NewID(origin, name)
+	if err != nil || id.Key() != text {
+		return ID{}, errInvalidOrigin
+	}
+	return id, nil
+}

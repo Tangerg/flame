@@ -19,7 +19,9 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/fuzzy"
 )
 
@@ -160,12 +162,12 @@ func (i attachmentIdentity) digest() [sha256.Size]byte {
 	return value
 }
 
-func attachmentKind(mimeType string) (protocol.ContentBlockType, bool) {
+func attachmentKind(mimeType string) (protocol.InputKind, bool) {
 	switch {
 	case authoring.IsImageMediaType(mimeType):
-		return protocol.ContentBlockImage, true
-	case isTextMIME(mimeType):
-		return protocol.ContentBlockText, true
+		return protocol.InputImage, true
+	case flamemodel.IsTextAttachment(mimeType):
+		return protocol.InputAttachment, true
 	default:
 		return "", false
 	}
@@ -328,32 +330,32 @@ func (r *Resolver) relative(path string) (string, bool) {
 
 type attachmentFormat struct {
 	mime string
-	kind protocol.ContentBlockType
+	kind protocol.InputKind
 }
 
 var namedFormats = map[string]attachmentFormat{
-	".go":   {"text/x-go", protocol.ContentBlockText},
-	".md":   {"text/markdown", protocol.ContentBlockText},
-	".txt":  {"text/plain", protocol.ContentBlockText},
-	".json": {"application/json", protocol.ContentBlockText},
-	".yaml": {"application/yaml", protocol.ContentBlockText},
-	".yml":  {"application/yaml", protocol.ContentBlockText},
-	".toml": {"application/toml", protocol.ContentBlockText},
-	".xml":  {"application/xml", protocol.ContentBlockText},
-	".csv":  {"text/csv", protocol.ContentBlockText},
-	".js":   {"text/javascript", protocol.ContentBlockText},
-	".jsx":  {"text/jsx", protocol.ContentBlockText},
-	".ts":   {"text/typescript", protocol.ContentBlockText},
-	".tsx":  {"text/tsx", protocol.ContentBlockText},
-	".py":   {"text/x-python", protocol.ContentBlockText},
-	".rs":   {"text/x-rust", protocol.ContentBlockText},
-	".sh":   {"text/x-shellscript", protocol.ContentBlockText},
-	".png":  {"image/png", protocol.ContentBlockImage},
-	".jpg":  {"image/jpeg", protocol.ContentBlockImage},
-	".jpeg": {"image/jpeg", protocol.ContentBlockImage},
-	".gif":  {"image/gif", protocol.ContentBlockImage},
-	".webp": {"image/webp", protocol.ContentBlockImage},
-	".svg":  {"image/svg+xml", protocol.ContentBlockImage},
+	".go":   {"text/x-go", protocol.InputAttachment},
+	".md":   {"text/markdown", protocol.InputAttachment},
+	".txt":  {"text/plain", protocol.InputAttachment},
+	".json": {"application/json", protocol.InputAttachment},
+	".yaml": {"application/yaml", protocol.InputAttachment},
+	".yml":  {"application/yaml", protocol.InputAttachment},
+	".toml": {"application/toml", protocol.InputAttachment},
+	".xml":  {"application/xml", protocol.InputAttachment},
+	".csv":  {"text/csv", protocol.InputAttachment},
+	".js":   {"text/javascript", protocol.InputAttachment},
+	".jsx":  {"text/jsx", protocol.InputAttachment},
+	".ts":   {"text/typescript", protocol.InputAttachment},
+	".tsx":  {"text/tsx", protocol.InputAttachment},
+	".py":   {"text/x-python", protocol.InputAttachment},
+	".rs":   {"text/x-rust", protocol.InputAttachment},
+	".sh":   {"text/x-shellscript", protocol.InputAttachment},
+	".png":  {"image/png", protocol.InputImage},
+	".jpg":  {"image/jpeg", protocol.InputImage},
+	".jpeg": {"image/jpeg", protocol.InputImage},
+	".gif":  {"image/gif", protocol.InputImage},
+	".webp": {"image/webp", protocol.InputImage},
+	".svg":  {"image/svg+xml", protocol.InputImage},
 }
 
 func attachmentFormatFor(path string, header []byte) attachmentFormat {
@@ -375,11 +377,6 @@ func attachmentFormatFor(path string, header []byte) attachmentFormat {
 	}
 	kind, _ := attachmentKind(media)
 	return attachmentFormat{mime: media, kind: kind}
-}
-
-func isTextMIME(value string) bool {
-	return strings.HasPrefix(value, "text/") || strings.Contains(value, "json") ||
-		strings.Contains(value, "xml") || strings.Contains(value, "yaml") || strings.Contains(value, "javascript")
 }
 
 func ignoredDirectory(name string) bool {

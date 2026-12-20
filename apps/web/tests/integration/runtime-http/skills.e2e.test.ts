@@ -3,54 +3,70 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId } from "@flame/runtime-client";
 import {
-  collectRunEvents,
-  nextRuntimeEvent,
-  originalOpeningEvents,
-  watchRuntimeEvents,
+  awaitRun,
+  managedSkillTarget,
+  nextInvalidation,
+  watchCatalog,
+  runKey,
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
   const fixture = useRuntimeFixture("skills", { packages: ["filewatch", "providers", "skills"] });
 
-  it("reconciles skill archive and restore through skills.changed", async () => {
-    const workspace = fixture.client.workspace({ path: fixture.root });
-    await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
-      items: [expect.objectContaining({ name: managedSkillName, lifecycle: "active" })],
+  it("reconciles skill archive and restore through the skills topic", async () => {
+    const workspaceId = await fixture.resolveWorkspaceId(fixture.root);
+    await expect(fixture.client.skills.library()).resolves.toMatchObject({
+      items: [expect.objectContaining({ name: managedSkillName, state: "active" })],
     });
-    const discoveredSkills = (await workspace.skills.listDiscovered()).skills;
+    const discoveredSkills = (await fixture.client.skills.discover({ workspaceId })).items;
     expect(discoveredSkills).toContainEqual(
       expect.objectContaining({ name: managedSkillName, scope: "user" }),
     );
+    const chosen = discoveredSkills.find((skill) => skill.name === managedSkillName)!;
+    const captured = { workspaceId, skillId: chosen.id, version: chosen.version };
+    await expect(fixture.client.skills.get(captured)).resolves.toMatchObject({
+      id: chosen.id,
+      version: chosen.version,
+      digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
     const retainedSkills = discoveredSkills.filter(
       (skill) => !(skill.scope === "user" && skill.name === managedSkillName),
     );
 
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["skills.changed", "files.changed"],
-      watches: [{ watchId: "skills-authored", workspace: { path: fixture.root } }],
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "skills", workspaceId }],
     });
 
-    await fixture.client.skills.archive(managedSkillName);
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await fixture.client.skills.setState({
+      ...(await managedSkillTarget(fixture.client, managedSkillName)),
+      state: "archived",
     });
-    await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
-      items: [expect.objectContaining({ name: managedSkillName, lifecycle: "archived" })],
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    await expect(workspace.skills.listDiscovered()).resolves.toMatchObject({
-      skills: retainedSkills,
+    await expect(fixture.client.skills.library()).resolves.toMatchObject({
+      items: [expect.objectContaining({ name: managedSkillName, state: "archived" })],
+    });
+    await expect(fixture.client.skills.discover({ workspaceId })).resolves.toMatchObject({
+      items: retainedSkills,
+    });
+    await expect(fixture.client.skills.get(captured)).rejects.toMatchObject({
+      data: { code: "source_changed" },
     });
 
-    await fixture.client.skills.restore(managedSkillName);
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await fixture.client.skills.setState({
+      ...(await managedSkillTarget(fixture.client, managedSkillName)),
+      state: "active",
     });
-    await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
-      items: [expect.objectContaining({ name: managedSkillName, lifecycle: "active" })],
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    await expect(workspace.skills.listDiscovered()).resolves.toMatchObject({
-      skills: discoveredSkills,
+    await expect(fixture.client.skills.library()).resolves.toMatchObject({
+      items: [expect.objectContaining({ name: managedSkillName, state: "active" })],
+    });
+    await expect(fixture.client.skills.discover({ workspaceId })).resolves.toMatchObject({
+      items: discoveredSkills,
     });
 
     const projectSkillName = "external-project-skill";
@@ -60,11 +76,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       join(projectSkillDirectory, "SKILL.md"),
       `---\nname: ${projectSkillName}\ndescription: Observe an externally authored project Skill.\n---\n\nUse the project workflow.\n`,
     );
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    await expect(workspace.skills.listDiscovered()).resolves.toMatchObject({
-      skills: expect.arrayContaining([
+    await expect(fixture.client.skills.discover({ workspaceId })).resolves.toMatchObject({
+      items: expect.arrayContaining([
         expect.objectContaining({ name: projectSkillName, scope: "repository" }),
       ]),
     });
@@ -76,35 +92,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       join(userSkillDirectory, "SKILL.md"),
       `---\nname: ${userSkillName}\ndescription: Observe an externally authored user Skill.\n---\n\nUse the user workflow.\n`,
     );
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
+    await expect(fixture.client.skills.library()).resolves.toMatchObject({
       items: expect.arrayContaining([
-        expect.objectContaining({ name: userSkillName, lifecycle: "active" }),
+        expect.objectContaining({ name: userSkillName, state: "active" }),
       ]),
     });
   }, 30_000);
 
   it("refreshes the personal library when an editor changes an archived skill", async () => {
-    await fixture.client.skills.archive(managedSkillName);
+    await fixture.client.skills.setState({
+      ...(await managedSkillTarget(fixture.client, managedSkillName)),
+      state: "archived",
+    });
     const path = join(fixture.runtimeStore, "skills", "_archive", managedSkillName, "SKILL.md");
     const original = await readFile(path, "utf8");
     try {
-      const { events } = await watchRuntimeEvents(fixture.client, { topics: ["skills.changed"] });
+      const { events } = await watchCatalog(fixture.client, { topics: [{ name: "skills" }] });
       const description = "Update the archived workflow from an external editor.";
       await writeFile(
         path,
         `---\nname: ${managedSkillName}\ndescription: ${description}\n---\n\nUse the revised workflow.\n`,
       );
-      const { items } = await fixture.client.skills.listLibrary();
+      const { items } = await fixture.client.skills.library();
       expect(items).toContainEqual(
-        expect.objectContaining({ name: managedSkillName, description, lifecycle: "archived" }),
+        expect.objectContaining({ name: managedSkillName, description, state: "archived" }),
       );
-      await nextRuntimeEvent(events, "skills.changed");
+      await nextInvalidation(events, "skills");
     } finally {
       await writeFile(path, original);
-      await fixture.client.skills.restore(managedSkillName);
+      await fixture.client.skills.setState({
+        ...(await managedSkillTarget(fixture.client, managedSkillName)),
+        state: "active",
+      });
     }
   }, 30_000);
 
@@ -126,18 +148,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
     await symlink("../before", join(selectors, "current"), "dir");
     await symlink("../after", join(selectors, "next"), "dir");
 
-    const { events } = await watchRuntimeEvents(fixture.client, {
-      topics: ["files.changed", "skills.changed"],
-      watches: [{ watchId: "linked-skills", workspace: { path: root } }],
+    const { events } = await watchCatalog(fixture.client, {
+      topics: [{ name: "skills", workspaceId: await fixture.resolveWorkspaceId(root) }],
     });
-    const workspace = fixture.client.workspace({ path: root });
+    const workspaceId = await fixture.resolveWorkspaceId(root);
     const projectNames = async () =>
-      (await workspace.skills.listDiscovered()).skills
+      (await fixture.client.skills.discover({ workspaceId })).items
         .filter(({ scope }) => scope === "repository")
         .map(({ name }) => name);
     await expect(projectNames()).resolves.toEqual(["before-skill"]);
 
-    const changed = nextRuntimeEvent(events, "skills.changed");
+    const changed = nextInvalidation(events, "skills");
     await rename(join(selectors, "next"), join(selectors, "current"));
     await changed;
     await expect(projectNames()).resolves.toEqual(["after-skill"]);
@@ -151,23 +172,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       join(skillDirectory, "SKILL.md"),
       `---\nname: ${managedSkillName}\ndescription: Project-owned review.\n---\n\nFollow the project review process.\n`,
     );
-    const workspace = fixture.client.workspace({ path: workspaceRoot });
+    const workspaceId = await fixture.resolveWorkspaceId(workspaceRoot);
     const projectSkill = {
       name: managedSkillName,
       description: "Project-owned review.",
       scope: "repository",
     };
     try {
-      await fixture.client.skills.archive(managedSkillName);
-      expect((await workspace.skills.listDiscovered()).skills).toContainEqual(projectSkill);
-      await fixture.client.skills.restore(managedSkillName);
-      expect((await workspace.skills.listDiscovered()).skills).toContainEqual(projectSkill);
+      await fixture.client.skills.setState({
+        ...(await managedSkillTarget(fixture.client, managedSkillName)),
+        state: "archived",
+      });
+      expect((await fixture.client.skills.discover({ workspaceId })).items).toContainEqual(
+        expect.objectContaining(projectSkill),
+      );
+      await fixture.client.skills.setState({
+        ...(await managedSkillTarget(fixture.client, managedSkillName)),
+        state: "active",
+      });
+      expect((await fixture.client.skills.discover({ workspaceId })).items).toContainEqual(
+        expect.objectContaining(projectSkill),
+      );
     } finally {
-      const managed = (await fixture.client.skills.listLibrary()).items.find(
+      const managed = (await fixture.client.skills.library()).items.find(
         (skill) => skill.name === managedSkillName,
       );
-      if (managed?.lifecycle === "archived") {
-        await fixture.client.skills.restore(managedSkillName);
+      if (managed?.state === "archived") {
+        await fixture.client.skills.setState({
+          ...(await managedSkillTarget(fixture.client, managedSkillName)),
+          state: "active",
+        });
       }
     }
   }, 30_000);
@@ -175,105 +209,134 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
   it("reviews project and user skill proposals produced by a real run tool", async () => {
     const workspaceRoot = join(fixture.root, "workspace-skill-proposals");
     await mkdir(workspaceRoot);
-    const workspace = fixture.client.workspace({ path: workspaceRoot });
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["skills.changed"],
+    const workspaceId = await fixture.resolveWorkspaceId(workspaceRoot);
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "skills" }],
     });
 
     const projectSession = await fixture.client.sessions.create({
-      workspaceId: await fixture.resolveWorkspaceId(workspaceRoot),
+      workspaceId,
       title: "HTTP project Skill proposal",
     });
     const projectRun = await fixture.client.runs.start({
-      sessionId: asSessionId(projectSession.card.session.id),
-      input: [{ type: "text", text: "E2E_SKILL_PROPOSAL_PROJECT save this workflow." }],
+      target: await fixture.startTarget(asSessionId(projectSession.card.session.id)),
+      input: [{ kind: "text", text: "E2E_SKILL_PROPOSAL_PROJECT save this workflow." }],
     });
-    const projectEvents = await collectRunEvents(originalOpeningEvents(projectRun));
-    expect(projectEvents).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          event: expect.objectContaining({
-            type: "item.completed",
-            item: expect.objectContaining({
-              type: "toolCall",
-              tool: expect.objectContaining({ name: "propose_skill" }),
-            }),
-          }),
+    await awaitRun(fixture.client, projectRun);
+    const { items: committed } = await fixture.client.items.list(runKey(projectRun));
+    expect(committed).toContainEqual(
+      expect.objectContaining({
+        kind: "tool",
+        state: "settled",
+        body: expect.objectContaining({
+          type: "tool",
+          tool: expect.objectContaining({ name: "propose_skill" }),
         }),
-      ]),
+      }),
     );
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
 
-    const projectProposals = await workspace.skills.listProposals();
+    const projectProposals = await fixture.client.skills.proposals({ workspaceId, status: "open" });
     expect(projectProposals.items).toEqual([
       expect.objectContaining({
         name: "e2e-project-proposal",
         scope: "repository",
         origin: "requested",
-        sourceSession: projectSession.card.session.id,
+        sourceSessionId: projectSession.card.session.id,
         description: "Preserve the project-side HTTP E2E workflow.",
         instructions: "Run the project-side HTTP E2E workflow and report its result.",
-        revision: expect.stringMatching(/^[a-f0-9]+$/),
+        version: expect.stringMatching(/^[a-f0-9]+$/),
       }),
     ]);
     const projectProposal = projectProposals.items[0];
     if (!projectProposal) throw new Error("project proposal disappeared before review");
+
     const projectRef = {
-      name: projectProposal.name,
-      revision: projectProposal.revision,
-      scope: projectProposal.scope,
+      workspaceId,
+      proposalId: projectProposal.id,
+      author: projectProposal.author,
+      version: projectProposal.version,
+      digest: projectProposal.digest,
+      decision: "approve" as const,
     };
-    await workspace.skills.approveProposal(projectRef);
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await expect(
+      fixture.client.skills.review({ ...projectRef, digest: "0".repeat(64) }),
+    ).rejects.toMatchObject({ data: { code: "proposal_changed" } });
+    const publication = await fixture.client.skills.review(projectRef);
+    expect(publication).toMatchObject({
+      proposalId: projectProposal.id,
+      state: "published",
+      decision: "approved",
+      effects: [{ state: "confirmed", source: projectProposal.author }],
     });
-    await expect(workspace.skills.listProposals()).resolves.toMatchObject({ items: [] });
-    await expect(workspace.skills.listDiscovered()).resolves.toMatchObject({
-      skills: expect.arrayContaining([
+    await expect(
+      fixture.client.skills.proposals({ workspaceId, status: "approved" }),
+    ).resolves.toMatchObject({
+      items: [{ id: projectProposal.id, version: publication.version, status: "approved" }],
+    });
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
+    });
+    await expect(
+      fixture.client.skills.proposals({ workspaceId, status: "open" }),
+    ).resolves.toMatchObject({ items: [] });
+    await expect(fixture.client.skills.discover({ workspaceId })).resolves.toMatchObject({
+      items: expect.arrayContaining([
         expect.objectContaining({ name: projectProposal.name, scope: "repository" }),
       ]),
     });
     await expect(
       readFile(join(workspaceRoot, ".flame", "skills", projectProposal.name, "SKILL.md"), "utf8"),
     ).resolves.toContain(projectProposal.instructions);
-    await expect(workspace.skills.approveProposal(projectRef)).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "version_conflict",
+    await expect(fixture.client.skills.review(projectRef)).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.code === "proposal_changed",
     );
 
     const userSession = await fixture.client.sessions.create({
-      workspaceId: await fixture.resolveWorkspaceId(workspaceRoot),
+      workspaceId,
       title: "HTTP user Skill proposal",
     });
     const userRun = await fixture.client.runs.start({
-      sessionId: asSessionId(userSession.card.session.id),
-      input: [{ type: "text", text: "E2E_SKILL_PROPOSAL_USER save this workflow." }],
+      target: await fixture.startTarget(asSessionId(userSession.card.session.id)),
+      input: [{ kind: "text", text: "E2E_SKILL_PROPOSAL_USER save this workflow." }],
     });
-    await collectRunEvents(originalOpeningEvents(userRun));
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
+    await awaitRun(fixture.client, userRun);
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    const userProposal = (await workspace.skills.listProposals()).items.find(
-      (proposal) => proposal.name === "e2e-user-proposal",
-    );
+    const userProposal = (
+      await fixture.client.skills.proposals({ workspaceId, status: "open" })
+    ).items.find((proposal) => proposal.name === "e2e-user-proposal");
     if (!userProposal) throw new Error("user proposal disappeared before review");
     expect(userProposal).toMatchObject({
       scope: "user",
       origin: "requested",
-      sourceSession: userSession.card.session.id,
+      sourceSessionId: userSession.card.session.id,
     });
-    await workspace.skills.rejectProposal({
-      name: userProposal.name,
-      revision: userProposal.revision,
-      scope: userProposal.scope,
+
+    await expect(
+      fixture.client.skills.review({
+        workspaceId,
+        proposalId: userProposal.id,
+        version: userProposal.version,
+        digest: userProposal.digest,
+        author: userProposal.author,
+        decision: "reject",
+      }),
+    ).resolves.toMatchObject({ decision: "rejected", state: "notRequired", effects: [] });
+    await expect(
+      fixture.client.skills.proposals({ workspaceId, status: "rejected" }),
+    ).resolves.toMatchObject({ items: [{ id: userProposal.id, status: "rejected" }] });
+    await expect(nextInvalidation(runtimeEvents, "skills")).resolves.toMatchObject({
+      topic: { name: "skills" },
     });
-    await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
-      type: "skills.changed",
-    });
-    await expect(workspace.skills.listProposals()).resolves.toMatchObject({ items: [] });
+    await expect(
+      fixture.client.skills.proposals({ workspaceId, status: "open" }),
+    ).resolves.toMatchObject({ items: [] });
     expect(
-      (await fixture.client.skills.listLibrary()).items.some(
+      (await fixture.client.skills.library()).items.some(
         (skill) => skill.name === userProposal.name,
       ),
     ).toBe(false);

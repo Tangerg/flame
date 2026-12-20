@@ -12,7 +12,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
@@ -22,13 +24,31 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	binding := openTestRuntime(t, cfg)
 	content := filepath.Join(cfg.DataDirectory, "plugins", "frame")
 	options := func() protocol.CommandOptions { return protocol.CommandOptions{IdempotencyKey: rand.Text()} }
+
+	upload := func(data []byte) protocol.PackageSource {
+		t.Helper()
+		result, err := binding.StageContent(ctx, protocol.Upload{Scope: binding.instance.Endpoint().Scope(ctx), Key: rand.Text(), Purpose: "package", Data: data, MediaType: "application/zip"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: result.Value.Ref, SHA256: result.Value.SHA256}
+	}
+	source := func(dir string) protocol.PackageSource {
+		t.Helper()
+		data, err := packagefile.Archive(ctx, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return upload(data)
+	}
 	const packageName = "test.release-ownership"
 	initialSource, _ := buildContentRelease(t, packageName, "selected")
-	first, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options())
+	first, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: source(initialSource)}, options())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: first.InstallationID, Enabled: true}, options()); err != nil {
+	first, err = binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{ReleaseID: protocol.ReleaseID{InstallationID: first.ID, Release: first.Selected.Digest}, Version: first.Version, Enabled: true}, options())
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -41,11 +61,7 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		source := filepath.Join(t.TempDir(), "neutral.zip")
-		if err := os.WriteFile(source, archive.Bytes(), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options()); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: upload(archive.Bytes())}, options()); !errors.Is(err, protocol.ErrPackageInvalid) {
 			t.Fatalf("install neutral-only archive = %v", err)
 		}
 		requireReleaseContent(t, content, release.Digest.String(), false)
@@ -53,60 +69,67 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	t.Run("refused stage", func(t *testing.T) {
 		ctx := t.Context()
 		refused, digest := buildContentRelease(t, "test.other-package", "refused")
-		stage := protocol.StagePluginRequest{InstallationID: first.InstallationID, Source: refused}
-		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrInvalidParams) {
+		stage := protocol.StagePluginRequest{InstallationID: first.ID, Version: first.Version, Source: source(refused)}
+		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrPackageInvalid) {
 			t.Fatalf("stage an unrelated package = %v", err)
 		}
 		requireReleaseContent(t, content, digest, false)
 
-		sibling, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options())
+		sibling, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: source(refused)}, options())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrPackageInvalid) {
 			t.Fatalf("stage an installed sibling package = %v", err)
 		}
 		requireReleaseContent(t, content, digest, true)
-		if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: sibling.InstallationID}, options()); err != nil {
+		if _, err := binding.UninstallPlugin(ctx, protocol.UninstallPluginRequest{InstallationID: sibling.ID, Version: sibling.Version}, options()); err != nil {
 			t.Fatal(err)
 		}
 		requireReleaseContent(t, content, digest, false)
 	})
 
-	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options())
+	initialDigest := first.Selected.Digest
+	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: source(initialSource)}, options())
 	if err != nil {
 		t.Fatal(err)
 	}
-	stage := func(installation, contents string) *protocol.PluginReleaseRef {
+	stage := func(installation *protocol.PluginInstallation, contents string) *protocol.PluginInstallation {
 		t.Helper()
-		source, _ := buildContentRelease(t, packageName, contents)
-		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: installation, Source: source}, options())
+		path, _ := buildContentRelease(t, packageName, contents)
+		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: installation.ID, Version: installation.Version, Source: source(path)}, options())
 		if err != nil {
 			t.Fatal(err)
 		}
+		*installation = *result
 		return result
 	}
-	previous := stage(first.InstallationID, "shared stage")
-	stage(second.InstallationID, "shared stage")
-	replacement := stage(first.InstallationID, "replacement stage")
-	requireReleaseContent(t, content, previous.Digest, true)
-	siblingStage := stage(second.InstallationID, "sibling stage")
-	requireReleaseContent(t, content, previous.Digest, false)
-	if _, err := binding.SelectPlugin(ctx, *replacement, options()); err != nil {
+	previous := stage(first, "shared stage")
+	stage(second, "shared stage")
+	replacement := stage(first, "replacement stage")
+	requireReleaseContent(t, content, previous.Staged.Digest, true)
+	siblingStage := stage(second, "sibling stage")
+	requireReleaseContent(t, content, previous.Staged.Digest, false)
+	first, err = binding.SelectPlugin(ctx, protocol.SelectPluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: first.ID, Release: replacement.Staged.Digest}, Version: replacement.Version}, options())
+	if err != nil {
 		t.Fatal(err)
 	}
-	requireReleaseContent(t, content, first.Digest, true)
-	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: second.InstallationID}, options()); err != nil {
+	requireReleaseContent(t, content, initialDigest, true)
+	if _, err := binding.UninstallPlugin(ctx, protocol.UninstallPluginRequest{InstallationID: second.ID, Version: second.Version}, options()); err != nil {
 		t.Fatal(err)
 	}
-	requireReleaseContent(t, content, first.Digest, false)
-	requireReleaseContent(t, content, siblingStage.Digest, false)
-	staged := stage(first.InstallationID, "removed stage")
-	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: first.InstallationID}, options()); err != nil {
+	requireReleaseContent(t, content, initialDigest, false)
+	requireReleaseContent(t, content, siblingStage.Staged.Digest, false)
+	staged := stage(first, "removed stage")
+	first, err = binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{ReleaseID: protocol.ReleaseID{InstallationID: first.ID, Release: first.Selected.Digest}, Version: first.Version, Enabled: false}, options())
+	if err != nil {
 		t.Fatal(err)
 	}
-	requireReleaseContent(t, content, replacement.Digest, false)
-	requireReleaseContent(t, content, staged.Digest, false)
+	if _, err := binding.UninstallPlugin(ctx, protocol.UninstallPluginRequest{InstallationID: first.ID, Version: first.Version}, options()); err != nil {
+		t.Fatal(err)
+	}
+	requireReleaseContent(t, content, replacement.Staged.Digest, false)
+	requireReleaseContent(t, content, staged.Staged.Digest, false)
 }
 
 func requireReleaseContent(t *testing.T, directory, digest string, present bool) {

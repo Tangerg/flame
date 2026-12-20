@@ -16,10 +16,8 @@ import { type SkillRecord } from "./types";
 // The tab already names proposals and available Skills, and Active is the resting
 // lifecycle; only an archived Skill or a Skill's scope adds information.
 function skillStatus(item: SkillRecord, t: Translate): ReactNode {
-  if ("lifecycle" in item)
-    return (
-      item.lifecycle === "archived" && <Chip>{t("lifecycle.archived")}</Chip>
-    );
+  if ("state" in item)
+    return item.state === "archived" && <Chip>{t("lifecycle.archived")}</Chip>;
   if ("scope" in item) return <Chip>{t(`scope.${item.scope}`)}</Chip>;
   return undefined;
 }
@@ -30,16 +28,21 @@ function skillFacts(
   review: boolean,
   t: Translate,
 ): Array<[string, string | undefined]> {
-  const installation = "installation" in item ? item.installation : undefined;
+  const installation =
+    "author" in item
+      ? item.author
+      : "provider" in item
+        ? item.provider
+        : item.release;
   return [
     [t("fact.scope"), "scope" in item ? t(`scope.${item.scope}`) : undefined],
-    [t("fact.revision"), "revision" in item ? item.revision : undefined],
+    [t("fact.revision"), item.version],
     [t("fact.installation"), installation?.installationId],
-    [t("fact.release"), installation?.digest],
+    [t("fact.release"), installation?.release],
     [t("fact.origin"), "origin" in item ? item.origin : undefined],
     [
       t("fact.sourceSession"),
-      "sourceSession" in item ? item.sourceSession : undefined,
+      "sourceSessionId" in item ? item.sourceSessionId : undefined,
     ],
     [
       t("fact.revises"),
@@ -84,7 +87,7 @@ export function SkillRow({
         {summary}
       </RecordButton>
     );
-  if ("lifecycle" in item)
+  if ("state" in item)
     return (
       <ListRow ref={element} data-focus-unit="">
         <RecordHeading

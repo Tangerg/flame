@@ -63,9 +63,9 @@ func (a AuthoredWatcher) Watch(
 	if err != nil {
 		return nil, err
 	}
-	skills, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspaceapp.AuthoredSkills) }, fail)
+	skills, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspaceapp.AuthoredSkills) }, func(err error) { fail(observationError(err)) })
 	if err != nil {
-		return nil, errors.Join(err, hooks.Close())
+		return nil, errors.Join(observationError(err), hooks.Close())
 	}
 	return authoredObservation{hooks: hooks, skills: skills}, nil
 }

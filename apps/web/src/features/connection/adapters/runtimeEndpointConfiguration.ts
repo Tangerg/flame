@@ -71,7 +71,7 @@ export function bindRuntimeEndpointConfiguration(
 
   function target(state: ConnectionPreferences): RuntimeEndpointTarget {
     if (!state.selected) return defaultTarget();
-    return { ...state.selected, expectedRuntimeStore: trustedStore(state) };
+    return { ...state.selected, expectedScope: trustedStore(state) };
   }
 
   function commit(next: ConnectionPreferences): boolean {

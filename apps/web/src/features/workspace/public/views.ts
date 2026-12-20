@@ -1,9 +1,5 @@
 import { useMemo } from "react";
-import type {
-  ComponentScope,
-  PluginClientComponent,
-  PluginReleaseRef,
-} from "@flame/runtime-client/wire";
+import type { ComponentScope, PluginClientComponent, ReleaseID } from "@flame/runtime-client/wire";
 import { useLocale, type Label, type MessageKey, labelText } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType, type ReactNode } from "react";
@@ -11,6 +7,7 @@ import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { type IconName } from "@/ui/icons/index";
 export interface WorkspaceFileRendererProps {
+  source: import("@flame/component-sdk").CapturedFile["source"];
   cwd?: string;
   path: string;
   content: string;
@@ -31,7 +28,7 @@ export interface WorkspaceFileRendererSpec {
 export type ContextDockGroupId = "outputs" | "files" | "activity" | "environment";
 
 export interface WorkspaceViewSpec {
-  release?: PluginReleaseRef;
+  release?: ReleaseID;
   material?: string;
   id: string;
   title: Label;

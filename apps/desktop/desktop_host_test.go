@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
@@ -56,9 +57,8 @@ func TestDesktopHostBootstrapObservesCredentialsCreatedAfterStartup(t *testing.T
 	if err := os.WriteFile(directory.LocalTokenPath(), []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.Bootstrap(); err == nil {
-		t.Fatal("bootstrap accepted an invalid replacement credential")
-	}
+	_, err = host.Bootstrap()
+	requireDesktopFailure(t, err, bridge.RuntimeUnavailable)
 	replacement := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
 	if err := os.WriteFile(directory.LocalTokenPath(), []byte(replacement), 0o600); err != nil {
 		t.Fatal(err)

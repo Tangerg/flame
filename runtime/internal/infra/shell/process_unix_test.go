@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 const shellDescendantPIDEnv = "SCOPE_EXEC_DESCENDANT_PID_FILE"
@@ -22,7 +24,7 @@ func TestShellKillReclaimsDescendants(t *testing.T) {
 
 	sh, err := shells.Launch(
 		t.Context(),
-		"",
+		session.ShellOrigin{SessionID: ""},
 		"",
 		`sleep 30 &
 echo $! > "$SCOPE_EXEC_DESCENDANT_PID_FILE.tmp"
@@ -45,7 +47,7 @@ wait`,
 		}
 	})
 
-	if requested, err := shells.Stop("", output.ShellID); err != nil || !requested {
+	if _, requested, err := shells.Stop("", output.ShellID); err != nil || !requested {
 		t.Fatalf("Stop = (requested=%v, err=%v), want stopped running shell", requested, err)
 	}
 	waitDone(t, sh)

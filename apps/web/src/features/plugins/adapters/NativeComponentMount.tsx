@@ -28,6 +28,7 @@ const ComponentUse = createContext<Use | undefined>(undefined);
 
 export interface ComponentAcquisition {
   readonly use: Use;
+  readonly runtime: ComponentContext["runtime"];
   readonly reference: ObjectRef;
   readonly contract: Service<SourceComponent>;
   flush(): Promise<void>;
@@ -40,7 +41,7 @@ export type SourceComponent = ComponentType<
 >;
 
 type Props = ComponentProps<SourceComponent> & {
-  acquire(parent?: Use): Promise<ComponentAcquisition>;
+  acquire(context: ComponentContext, parent?: Use): Promise<ComponentAcquisition>;
   wrap(children: ReactNode): ReactNode;
   report(error: unknown): void;
 };
@@ -62,6 +63,7 @@ function ownedInput(
     trackComponentWork(lifetime, signal, operation);
   const context: ComponentContext = Object.freeze({
     ...input.context,
+    runtime: acquisition.runtime,
     signal,
     track,
     saveFile: (request: SaveFileRequest) => track(() => input.context.saveFile(request)),
@@ -141,7 +143,7 @@ export function NativeComponentMount({ acquire, wrap, report, ...input }: Props)
       setFailure({ error });
     };
     const setup = async () => {
-      const acquisition = await acquire(parent);
+      const acquisition = await acquire(latest.current.context, parent);
       if (retiredState.value) {
         await releaseComponent(acquisition.use, acquisition.flush);
         return;

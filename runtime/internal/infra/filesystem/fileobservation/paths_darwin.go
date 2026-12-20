@@ -71,7 +71,8 @@ func (d *pathHints) Add(path string) error {
 	if _, present := d.paths[path]; present {
 		return nil
 	}
-	fd, err := unix.Open(path, unix.O_EVTONLY|unix.O_CLOEXEC|unix.O_SYMLINK, 0)
+	// The entry may have been replaced with a FIFO since the scan.
+	fd, err := unix.Open(path, unix.O_EVTONLY|unix.O_CLOEXEC|unix.O_SYMLINK|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return &os.PathError{Op: "watch", Path: path, Err: err}
 	}

@@ -1,93 +1,95 @@
 package protocol
 
+type ListChangesRequest struct {
+	WorkspaceID string         `json:"workspaceId"`
+	Mode        ComparisonMode `json:"mode"`
+	Revision    string         `json:"revision,omitempty"`
+	PageQuery
+}
+
+type Changes struct {
+	Page[FileChange]
+	Comparison Comparison `json:"comparison"`
+}
+
 //flame:enum
-type DiffMode string
+type ChangeKind string
 
 const (
-	DiffModeWorktree DiffMode = "worktree"
-	DiffModeBase     DiffMode = "base"
+	ChangeAdded     ChangeKind = "added"
+	ChangeModified  ChangeKind = "modified"
+	ChangeDeleted   ChangeKind = "deleted"
+	ChangeRenamed   ChangeKind = "renamed"
+	ChangeUntracked ChangeKind = "untracked"
+	ChangeConflict  ChangeKind = "conflict"
 )
+
+type FileChange struct {
+	ID           string     `json:"id"`
+	Path         string     `json:"path"`
+	OldPath      string     `json:"oldPath,omitempty"`
+	Kind         ChangeKind `json:"kind"`
+	Staged       bool       `json:"staged"`
+	Unstaged     bool       `json:"unstaged"`
+	Binary       bool       `json:"binary"`
+	NonUTF8      bool       `json:"nonUtf8"`
+	BeforeDigest string     `json:"beforeDigest,omitempty"`
+	AfterDigest  string     `json:"afterDigest,omitempty"`
+	AddedLines   *int       `json:"addedLines,omitzero"`
+	DeletedLines *int       `json:"deletedLines,omitzero"`
+}
 
 //flame:enum
 type DiffFormat string
 
 const (
-	DiffFormatRows   DiffFormat = "rows"
-	DiffFormatRaw    DiffFormat = "raw"
-	DiffFormatVisual DiffFormat = "visual"
+	DiffFormatUnified DiffFormat = "unified"
+	DiffFormatRows    DiffFormat = "rows"
+	DiffFormatSummary DiffFormat = "summary"
+)
+
+//flame:enum
+type DiffReason string
+
+const (
+	DiffReasonBinary   DiffReason = "binary"
+	DiffReasonConflict DiffReason = "conflict"
+	DiffReasonEmpty    DiffReason = "empty"
+	DiffReasonSummary  DiffReason = "summary"
+	DiffReasonNonUTF8  DiffReason = "nonUtf8"
+)
+
+//flame:enum
+type DiffRowKind string
+
+const (
+	DiffRowHunk    DiffRowKind = "hunk"
+	DiffRowContext DiffRowKind = "context"
+	DiffRowAdded   DiffRowKind = "added"
+	DiffRowDeleted DiffRowKind = "deleted"
 )
 
 type GetDiffRequest struct {
-	Workspace WorkspaceRef `json:"workspace"`
-	Path      string       `json:"path,omitempty"`
-	Mode      DiffMode     `json:"mode,omitempty"`
-	Format    DiffFormat   `json:"format,omitempty"`
-	Limit     *int         `json:"limit,omitzero"`
+	Comparison Comparison `json:"comparison"`
+	ChangeIDs  []string   `json:"changeIds,omitzero"`
+	Format     DiffFormat `json:"format"`
 }
-
-//flame:enum
-type DiffBaselineType string
-
-const (
-	DiffBaselineHead      DiffBaselineType = "head"
-	DiffBaselineMergeBase DiffBaselineType = "mergeBase"
-	DiffBaselineEmptyTree DiffBaselineType = "emptyTree"
-)
-
-type DiffBaseline struct {
-	Type   DiffBaselineType `json:"type"`
-	Commit string           `json:"commit,omitempty"`
+type DiffRow struct {
+	Kind      DiffRowKind `json:"kind"`
+	LeftLine  int         `json:"leftLine,omitzero"`
+	RightLine int         `json:"rightLine,omitzero"`
+	Text      string      `json:"text"`
+	NoNewline bool        `json:"noNewline"`
 }
-
+type DiffFile struct {
+	Change FileChange `json:"change"`
+	Text   string     `json:"text,omitempty"`
+	Rows   []DiffRow  `json:"rows,omitzero"`
+	Reason DiffReason `json:"reason,omitempty"`
+}
 type Diff struct {
-	Type     DiffFormat   `json:"type"`
-	Baseline DiffBaseline `json:"baseline"`
-	Rows     *DiffRows    `json:"rows,omitzero"`
-	Patch    *string      `json:"patch,omitzero"`
-	Visual   *VisualDiff  `json:"visual,omitzero"`
-}
-
-type DiffBudget struct {
-	Files int `json:"files"`
-	Rows  int `json:"rows"`
-	Bytes int `json:"bytes"`
-}
-
-type DiffRows struct {
-	Files     []FileDiff `json:"files"`
-	Truncated bool       `json:"truncated"`
-	Budget    DiffBudget `json:"budget"`
-}
-
-type VisualDiff struct {
-	Patch     string                `json:"patch"`
-	Manifest  []WorkspaceFileChange `json:"manifest"`
-	Truncated bool                  `json:"truncated"`
-	Budget    DiffBudget            `json:"budget"`
-}
-
-//flame:enum
-type FileStatus string
-
-const (
-	FileStatusAdded     FileStatus = "added"
-	FileStatusModified  FileStatus = "modified"
-	FileStatusDeleted   FileStatus = "deleted"
-	FileStatusRenamed   FileStatus = "renamed"
-	FileStatusUntracked FileStatus = "untracked"
-)
-
-type FileDiff struct {
-	WorkspaceFileChange
-	Rows []DiffRow `json:"rows"`
-}
-
-type WorkspaceFileChange struct {
-	Path         string     `json:"path"`
-	Status       FileStatus `json:"status"`
-	PreviousPath string     `json:"previousPath,omitempty"`
-	Added        *int       `json:"added,omitzero"`
-	Removed      *int       `json:"removed,omitzero"`
-	Binary       bool       `json:"binary,omitzero"`
-	NonUTF8Patch bool       `json:"nonUtf8Patch,omitzero"`
+	Comparison Comparison `json:"comparison"`
+	Format     DiffFormat `json:"format"`
+	Files      []DiffFile `json:"files,omitzero"`
+	Manifest   *Content   `json:"manifest,omitzero"`
 }

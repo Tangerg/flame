@@ -82,8 +82,12 @@ func buildAssemblyCore(
 	}
 	retirer, admissionGate, sessionStores := sessionParts.retirer, sessionParts.admissions, sessionParts.stores
 	sessionCoordinator, goalMutations := sessionParts.coordinator, sessionParts.goalMutations
+	readServices, err := assembleReadServices(cfg, lifetime, workspaceServices, execution, sessionStores, admissionGate, policy.invalidations.publish)
+	if err != nil {
+		return nil, err
+	}
 	runUseCases, err := assembleRuns(cfg, lifetime, policy, workspaceServices, execution, runFoundation{
-		sessions: sessionCoordinator, admissions: admissionGate, fileChanges: fileChanges.publish,
+		sessions: sessionCoordinator, queries: readServices.queries, admissions: admissionGate, fileChanges: fileChanges.publish,
 	})
 	if err != nil {
 		return nil, err
@@ -129,10 +133,6 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, err
 	}
-	readServices, err := assembleReadServices(cfg, lifetime, workspaceServices, execution, sessionCoordinator, sessionStores)
-	if err != nil {
-		return nil, err
-	}
 	projectCoordinator, err := projects.New(projects.Config{
 		Store: cfg.stores.Projects, NewID: newProjectID, Now: time.Now, Invalidations: policy.invalidations.publish,
 	})
@@ -146,7 +146,7 @@ func buildAssemblyCore(
 	taskWorktrees := workspace.NewTaskWorktrees(workspaceServices.scope, taskWorktreeBackend, admissionGate,
 		cfg.stores.Sessions, sessionStores.WorktreeForkPending, policy.invalidations.publish)
 	worktreeForks := sessions.NewWorktreeForks(sessionCoordinator, taskWorktrees, sessionStores,
-		taskWorktreeBackend, delivery.EncodeWorktreeForkReceipt)
+		taskWorktreeBackend, delivery.ForkReceipt(cfg.stores.Idempotency))
 	recoverUncertain := startupRunRecovery(cfg.stores, policy.packages.Sweep, runCoordinator, recoveryPersistence, execution.executor, ownershipRecovery)
 	resumeMaintenance, err := execution.maintainers.Recovery(ctx)
 	if err != nil {
@@ -167,13 +167,11 @@ func buildAssemblyCore(
 				SessionShells:          execution.tools.tools.Shells,
 				MCP:                    mcpCoordinator,
 				Plugins:                pluginCoordinator,
-				PluginSelections:       coordinators.selections,
 				PluginBindings:         coordinators.bindings,
 				PluginCalls:            execution.tools.pluginCalls,
 				PluginBrowser:          policy.framework.browser,
 				Approvals:              policy.approvals,
 				Models:                 modelCoordinator,
-				ModelEndpoints:         readServices.modelEndpoints,
 				Tools:                  toolCoordinator,
 				Runs:                   runCoordinator,
 				RunOpenings:            runUseCases.openings,
@@ -186,7 +184,6 @@ func buildAssemblyCore(
 				Projects:               projectCoordinator,
 				Usage:                  readServices.usage,
 				Feedback:               readServices.feedback,
-				TrajectoryExports:      readServices.trajectoryExports,
 				WorkspaceFiles:         readServices.workspaceFiles,
 				WorkspaceVCS:           readServices.workspaceVCS,
 				WorkspaceDiscovery:     readServices.workspaceDiscovery,
@@ -207,7 +204,7 @@ func buildAssemblyCore(
 				recovery:          ownershipRecovery,
 				resumeMaintenance: resumeMaintenance,
 				followReleases: func(ctx context.Context) {
-					pluginCoordinator.RunReleaseTracking(ctx, policy.packages.Remote(cfg.releaseCatalog), releaseCheckEvery)
+					pluginCoordinator.RunReleaseTracking(ctx, releaseCheckEvery)
 				},
 			},
 			modelInvocations:           cfg.stores.ModelInvocations,
@@ -255,7 +252,6 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 	sessionDependencies := sessions.Dependencies{
 		Sessions:              cfg.stores.Sessions,
 		Interrupts:            cfg.stores.Interrupts,
-		Transcript:            cfg.stores.Transcript,
 		Runs:                  cfg.stores.Runs,
 		Snapshots:             sessionStores,
 		Material:              sessionStores,
@@ -269,7 +265,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 		Checkpoints:           workspaceServices.checkpoints,
 		Admissions:            admissionGate,
 		Invalidations:         policy.invalidations.publish,
-		RollbackReceipts:      delivery.EncodeWorkspaceRollbackReceipt,
+		RollbackReceipts:      delivery.RollbackReceipt(cfg.stores.Idempotency),
 		Now:                   time.Now,
 		NewID:                 newSessionID,
 		NewRunID:              newRunID,
@@ -310,10 +306,9 @@ func assembleModels(cfg assemblyConfig, policy policyComposition, execution exec
 }
 
 type integrationAssembly struct {
-	mcp        *mcpapp.Coordinator
-	plugins    *plugins.Coordinator
-	selections *plugins.Selections
-	bindings   *plugins.Bindings
+	mcp      *mcpapp.Coordinator
+	plugins  *plugins.Coordinator
+	bindings *plugins.Bindings
 }
 
 func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy policyComposition, execution executionComposition) (integrationAssembly, error) {
@@ -331,25 +326,21 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		return integrationAssembly{}, fmt.Errorf("runtime: construct MCP coordinator: %w", err)
 	}
 	lifetime.mcpCoordinator = mcpCoordinator
-	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, mcpCoordinator, cfg.stores.Transactor, policy.invalidations.publish)
-	if err != nil {
-		return integrationAssembly{}, err
-	}
-	pluginSelections, err := plugins.NewSelections(cfg.stores.ProviderSelections, cfg.stores.Installations, cfg.stores.Transactor, policy.invalidations.publish, mcpCoordinator)
-	if err != nil {
-		return integrationAssembly{}, err
-	}
-	pluginBindings, err := plugins.NewBindings(plugins.BindingsConfig{
+	pluginBindings, err := plugins.NewBindings(plugins.BindingsConfig{Connector: mcpCoordinator,
 		Host: policy.framework.host, Selections: cfg.stores.ProviderSelections,
 		Store: cfg.stores.PluginCompositions, Installations: cfg.stores.Installations,
-		ReadSnapshot: cfg.stores.ReadSnapshot, Transact: cfg.stores.Transactor,
-		Publish: policy.invalidations.publish,
+		ReadSnapshot: cfg.stores.ReadSnapshot,
+		Publish:      policy.invalidations.publish,
 	})
 	if err != nil {
 		return integrationAssembly{}, err
 	}
 
-	return integrationAssembly{mcp: mcpCoordinator, plugins: pluginCoordinator, selections: pluginSelections, bindings: pluginBindings}, nil
+	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, policy.packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, cfg.distribution.Packages), mcpCoordinator, pluginBindings, cfg.stores.Transactor, policy.invalidations.publish)
+	if err != nil {
+		return integrationAssembly{}, err
+	}
+	return integrationAssembly{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
 }
 
 func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*persistence.RecoveryStore, *ownership.RecoveryCoordinator, error) {

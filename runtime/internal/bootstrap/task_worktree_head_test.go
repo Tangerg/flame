@@ -24,14 +24,12 @@ func TestInterruptedHandoffReadDoesNotInvalidateTheWorktree(t *testing.T) {
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
-	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
-	}, "create-preview-task").(*protocol.TaskWorktree)
-	request := protocol.TaskWorktreeRequest{ID: task.ID}
-	before := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), fixtureCommandKey("create-preview-task")).(*protocol.TaskTree)
+	request := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	before := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
 
 	entered, proceed := armGit(beforeHandoffPreview)
-	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	result := make(chan protocol.OperationResult, 1)
 	var caller sync.WaitGroup
 	defer func() {
@@ -42,18 +40,18 @@ func TestInterruptedHandoffReadDoesNotInvalidateTheWorktree(t *testing.T) {
 		caller.Wait()
 	}()
 	caller.Go(func() {
-		result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesPreview, request, protocol.CallMetadata{})
+		result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesPreview, request, protocol.CommandOptions{})
 	})
 	awaitTaskGitBoundary(t, ctx, entered, result)
 	cancel()
 	failure := (<-result).Failure
-	if !errors.Is(failure, context.Canceled) || errors.Is(failure, protocol.ErrRevisionConflict) || errors.Is(failure, protocol.ErrWorkspaceUnavailable) {
+	if !errors.Is(failure, context.Canceled) || errors.Is(failure, protocol.ErrWorkspaceChanged) || errors.Is(failure, protocol.ErrWorkspaceUnavailable) {
 		t.Fatalf("interrupted read classified as %v", failure)
 	}
 	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	after := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
+	after := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
 	if after.Digest != before.Digest {
 		t.Fatalf("handoff changed from %s to %s", before.Digest, after.Digest)
 	}
@@ -81,17 +79,15 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
-	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
-	}, "create-handoff-task").(*protocol.TaskWorktree)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), fixtureCommandKey("create-handoff-task")).(*protocol.TaskTree)
 	const file, contents = "handed-off.txt", "approved staged change"
-	if err := os.WriteFile(filepath.Join(task.Workspace.Path, file), []byte(contents+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, file), []byte(contents+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}, "").(*protocol.WorktreeHandoff)
+	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
 
 	entered, proceed := armGit(boundary)
-	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	var caller sync.WaitGroup
 	defer func() {
 		cancel()
@@ -100,8 +96,8 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 		}
 		caller.Wait()
 	}()
-	request := protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: preview.Digest}
-	options := protocol.CallMetadata{IdempotencyKey: "apply-approved-handoff"}
+	request := protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest}
+	options := protocol.CommandOptions{IdempotencyKey: "apply-approved-handoff"}
 	result := make(chan protocol.OperationResult, 1)
 	caller.Go(func() { result <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesApply, request, options) })
 	awaitTaskGitBoundary(t, ctx, entered, result)
@@ -122,7 +118,7 @@ func testHandoffWhileSwitchingBranch(t *testing.T, boundary taskGitBoundary) {
 		for _, attempt := range []protocol.OperationResult{
 			applied, r.Endpoint().Invoke(ctx, delivery.TaskWorktreesApply, request, options),
 		} {
-			if !errors.Is(attempt.Failure, protocol.ErrRevisionConflict) || !attempt.Failure.RPCData().RecordedOutcome {
+			if !errors.Is(attempt.Failure, protocol.ErrWorkspaceChanged) || !attempt.Failure.Recorded() {
 				t.Errorf("handoff to a replaced branch = %+v, %v; want recorded revision conflict", attempt.Value, attempt.Failure)
 			}
 		}
@@ -148,39 +144,35 @@ func TestTaskWorktreeHandoffTargetsTheOriginalCheckoutHead(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	parent := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "target",
-	}, "detached-handoff-parent").(*protocol.TaskWorktree)
-	child := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: parent.Workspace, Base: "HEAD",
-	}, "detached-handoff-child").(*protocol.TaskWorktree)
+	parent := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", ""), "detached-handoff-parent").(*protocol.TaskTree)
+	child := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, parent.WorkspaceID, "HEAD", ""), "detached-handoff-child").(*protocol.TaskTree)
 	const file, contents = "handed-off.txt", "handed off in the selected checkout"
-	if err := os.WriteFile(filepath.Join(child.Workspace.Path, file), []byte(contents+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath, file), []byte(contents+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.TaskWorktreeRequest{ID: child.ID}
-	detached := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
-	if detached.Head != parent.Base || detached.Branch != nil || detached.Worktree.Source != parent.Workspace {
-		t.Fatalf("detached handoff targets %+v; want checkout %s at %s", detached, parent.Workspace.Path, parent.Base)
+	request := protocol.TaskKey{TaskID: child.ID, Version: child.Version}
+	detached := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
+	if detached.Target.Head != parent.BaseCommit || !detached.Target.Detached || detached.Task.SourceID != parent.WorkspaceID {
+		t.Fatalf("detached handoff targets %+v; want checkout %s at %s", detached, testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, parent.BaseCommit)
 	}
-	apply := protocol.ApplyWorktreeHandoffRequest{ID: child.ID, Digest: detached.Digest}
+	apply := protocol.HandoffRequest{Preview: detached.Preview, Digest: detached.Digest}
 	const branch = "handoff-target"
-	git("-C", parent.Workspace.Path, "switch", "--quiet", "-c", branch)
-	attached := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.WorktreeHandoff)
-	if attached.Head != detached.Head || attached.Branch == nil || *attached.Branch != branch || attached.Digest == detached.Digest {
+	git("-C", testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, "switch", "--quiet", "-c", branch)
+	attached := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
+	if attached.Target.Head != detached.Target.Head || attached.Target.Branch != branch || attached.Digest == detached.Digest {
 		t.Fatalf("branch change at the same commit did not change the handoff: %+v; old = %+v", attached, detached)
 	}
-	refused := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesApply, apply,
-		protocol.CallMetadata{IdempotencyKey: "detached-handoff-stale"})
-	if !errors.Is(refused.Failure, protocol.ErrRevisionConflict) {
+	refused := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, apply,
+		protocol.CommandOptions{IdempotencyKey: "detached-handoff-stale"})
+	if !errors.Is(refused.Failure, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("apply after switching branches = %+v, %v", refused.Value, refused.Failure)
 	}
-	if changed := git("-C", parent.Workspace.Path, "status", "--porcelain"); changed != "" {
+	if changed := git("-C", testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, "status", "--porcelain"); changed != "" {
 		t.Fatalf("refused handoff changed the original checkout: %s", changed)
 	}
-	git("-C", parent.Workspace.Path, "switch", "--quiet", "--detach")
+	git("-C", testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, "switch", "--quiet", "--detach")
 	r.must(delivery.TaskWorktreesApply, apply, "apply-detached-handoff")
-	if got := git("-C", parent.Workspace.Path, "show", ":"+file); got != contents {
+	if got := git("-C", testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath, "show", ":"+file); got != contents {
 		t.Fatalf("staged checkout contents = %q; want %q", got, contents)
 	}
 	if _, err := os.Stat(filepath.Join(source, file)); !errors.Is(err, os.ErrNotExist) {

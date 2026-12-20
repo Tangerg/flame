@@ -3,6 +3,7 @@ package runtimebinding
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -23,7 +24,7 @@ func projectWork(value protocol.Run) (conversation.Run, error) {
 	projected := conversation.Run{
 		ID: value.ID, SessionID: value.SessionID, HistoryID: value.HistoryID, Lineage: lineage,
 		Model: value.Model.Model, Provider: value.Model.Provider, ReasoningEffort: value.Model.ReasoningEffort,
-		Status: value.Status, CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
+		Actions: value.Actions, Status: value.Status, CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
 	}
 	if value.Outcome != nil {
 		projected.Outcome = projectRunOutcome(*value.Outcome)
@@ -31,119 +32,46 @@ func projectWork(value protocol.Run) (conversation.Run, error) {
 	return projected, nil
 }
 
-func projectRun(value protocol.RunRef) (conversation.Run, error) {
-	lineage, err := projectRunLineage(value)
-	if err != nil {
-		return conversation.Run{}, fmt.Errorf("run %s: %w", value.ID, err)
+func projectMetrics(run *conversation.Run, detail *protocol.RunDetail) error {
+	usage := &run.Usage
+	usage.Steps = detail.Steps
+	parse := func(s string) (int64, error) {
+		if s == "" {
+			return 0, nil
+		}
+		return strconv.ParseInt(s, 10, 64)
 	}
-	projected := conversation.Run{
-		ID: value.ID, SessionID: value.SessionID,
-		Provider: value.Provider, Model: value.Model, ReasoningEffort: value.ReasoningEffort,
-		Lineage: lineage,
-		Status:  value.Status, ActiveSegmentID: value.ActiveSegmentID,
-		CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
-		ContextTokens: value.ContextTokens,
-		Usage:         projectUsage(value.Metrics), Capabilities: value.Capabilities.Clone(),
+	var active int64
+	for _, field := range []struct {
+		value  string
+		target *int64
+	}{
+		{detail.ActiveMS, &active}, {detail.ContextTokens, &run.ContextTokens},
+		{detail.Usage.Input, &usage.InputTokens}, {detail.Usage.Output, &usage.OutputTokens},
+		{detail.Usage.CacheRead, &usage.CacheReadTokens}, {detail.Usage.CacheWrite, &usage.CacheWriteTokens},
+		{detail.Usage.Reasoning, &usage.ReasoningTokens},
+	} {
+		value, err := parse(field.value)
+		if err != nil {
+			return fmt.Errorf("run %s metrics: %w", run.ID, err)
+		}
+		*field.target = value
 	}
-	if value.Outcome != nil {
-		projected.Outcome = projectRunOutcome(*value.Outcome)
+	usage.Duration = time.Duration(active) * time.Millisecond
+	if money := detail.Usage.Cost; money != nil && money.Currency == "USD" {
+		cost, err := strconv.ParseFloat(money.Amount, 64)
+		if err != nil {
+			return fmt.Errorf("run %s cost: %w", run.ID, err)
+		}
+		usage.CostUSD = &cost
 	}
-	return projected, nil
-}
-
-func projectRunLineage(value protocol.RunRef) (conversation.RunLineage, error) {
-	if value.SpawnedByItemID == "" && value.ParentRunID == "" && value.RootRunID == "" {
-		return conversation.RootRunLineage(), nil
-	}
-	return conversation.NewChildRunLineage(value.ID, value.SpawnedByItemID, value.ParentRunID, value.RootRunID)
-}
-
-func projectUsage(metrics protocol.RunMetrics) conversation.Usage {
-	usage := conversation.Usage{
-		Steps: metrics.Steps, Duration: time.Duration(metrics.ActiveDurationMillis) * time.Millisecond,
-	}
-	if metrics.Usage == nil {
-		return usage
-	}
-	projected := projectUsageBreakdown(*metrics.Usage)
-	projected.Steps, projected.Duration = usage.Steps, usage.Duration
-	return projected
-}
-
-func projectUsageBreakdown(value protocol.Usage) conversation.Usage {
-	usage := conversation.Usage{
-		InputTokens: value.InputTokens, OutputTokens: value.OutputTokens,
-		CacheReadTokens: value.CacheReadTokens, CacheWriteTokens: value.CacheWriteTokens,
-		ReasoningTokens: value.ReasoningTokens, ByModel: cloneUsageByModel(value.ByModel),
-	}
-	if value.CostUSD != nil {
-		usage.CostUSD = new(*value.CostUSD)
-	}
-	return usage
-}
-
-func cloneUsageByModel(values map[string]protocol.ModelUsage) map[string]protocol.ModelUsage {
-	if values == nil {
-		return nil
-	}
-	projected := make(map[string]protocol.ModelUsage, len(values))
-	for model, value := range values {
-		projected[model] = cloneModelUsage(value)
-	}
-	return projected
+	return nil
 }
 
 func projectRunOutcome(value protocol.Outcome) conversation.Outcome {
-	outcome := conversation.Outcome{Status: value.Kind, Detail: value.Detail}
-	if value.Problem != nil {
-		outcome.Problem = &protocol.ProblemData{Type: value.Problem.Code, Detail: value.Problem.Message, RetryAfterSeconds: int((value.Problem.RetryAfterMS + 999) / 1000)}
-	}
+	outcome := conversation.Outcome{Status: value.Kind, Detail: value.Detail, Problem: value.Problem.Clone()}
 	if value.LossReason != "" {
-		outcome.Loss = &protocol.RunLoss{Reason: value.LossReason, Detail: value.Detail}
+		outcome.Loss = &conversation.Loss{Reason: value.LossReason, Detail: value.Detail}
 	}
 	return outcome
-}
-
-func projectInterrupt(value protocol.Interrupt) (conversation.Interrupt, error) {
-	if value.Payload == nil {
-		return nil, fmt.Errorf("interrupt %s has no payload", value.ItemID)
-	}
-	switch value.Type {
-	case protocol.InterruptApproval:
-		tool, err := projectTool(toolProjection{invocation: value.Payload.Tool, status: protocol.ItemStatusRunning})
-		if err != nil {
-			return nil, fmt.Errorf("approval %s: %w", value.ItemID, err)
-		}
-		title := "Approve " + tool.Name
-		if declared := value.Payload.Tool.Title; tool.Builtin() == "" && declared != "" && declared != tool.Name {
-			title += " · " + declared
-		}
-		return conversation.Approval{
-			RunID: value.RunID, ItemID: value.ItemID, Title: title,
-			Tool: &tool, Risk: value.Payload.Risk, Cause: value.Payload.Cause,
-		}, nil
-	case protocol.InterruptQuestion:
-		return projectQuestion(value.RunID, value.ItemID, value.Payload.Question)
-	default:
-		return nil, fmt.Errorf("%w: interrupt type %q is unsupported", conversation.ErrIncompatibleRuntime, value.Type)
-	}
-}
-
-func projectInterrupts(values []protocol.Interrupt) ([]conversation.Interrupt, error) {
-	interrupts := make([]conversation.Interrupt, 0, len(values))
-	for _, value := range values {
-		projected, err := projectInterrupt(value)
-		if err != nil {
-			return nil, err
-		}
-		interrupts = append(interrupts, projected)
-	}
-	return interrupts, nil
-}
-
-func cloneModelUsage(value protocol.ModelUsage) protocol.ModelUsage {
-	if value.CostUSD != nil {
-		value.CostUSD = new(*value.CostUSD)
-	}
-	return value
 }

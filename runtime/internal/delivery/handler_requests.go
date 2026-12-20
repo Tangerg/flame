@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -43,9 +44,9 @@ func requestError(err error) error {
 	case errors.Is(err, runs.ErrRunFinished):
 		return protocol.ErrRunFinished
 	case errors.Is(err, runs.ErrRunNotFound):
-		return protocol.ErrRunNotFound
+		return protocol.ErrNotFound
 	case errors.Is(err, transcript.ErrNotRoot):
-		return protocol.ErrRunNotRoot
+		return protocol.ErrInvalidParams
 	}
 	return wireSessionErr(wirePageError(err))
 }
@@ -62,11 +63,11 @@ func (s *Handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequ
 	if err != nil {
 		return nil, err
 	}
-	limit, err := pagination.PageSize(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	page, err := s.queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, in.Cursor, limit)
+	page, err := s.queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
 	if err != nil {
 		return nil, requestError(err)
 	}
@@ -82,13 +83,13 @@ func (s *Handler) presentRequestPage(ctx context.Context, page pagination.Page[s
 			action = s.answerAction(ctx, row.Set.Root)
 			actions[row.Set] = action
 		}
-		request, err := s.presentRequest(row, action)
+		request, err := presentRequest(s.approvals, row, action)
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, request)
 	}
-	return protocol.NewPageWithCursor(items, page.NextCursor), nil
+	return protocol.NewPageWithCursor(items, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
 func (s *Handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
@@ -119,7 +120,7 @@ func (s *Handler) GetRequest(ctx context.Context, in protocol.GetRequestRequest)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.presentRequest(row, s.answerAction(ctx, row.Set.Root))
+	out, err := presentRequest(s.approvals, row, s.answerAction(ctx, row.Set.Root))
 	if err != nil {
 		return nil, err
 	}
@@ -147,13 +148,17 @@ func (s *Handler) OpenRequestSet(ctx context.Context, in protocol.OpenSetRequest
 	if err != nil {
 		return nil, err
 	}
-	out := &protocol.AnswerSet{SessionKey: in.SessionKey, RootRunID: in.RootRunID, RequiredCount: set.Root.RequiredCount, Requests: make([]protocol.Request, 0, len(set.Requests))}
-	action := s.answerAction(ctx, set.Root)
+	return presentOpenSet(s.approvals, set, s.answerAction(ctx, set.Root))
+}
+
+func presentOpenSet(policy *approvals.RuntimePolicy, set sessions.RequestSet, action protocol.Action) (*protocol.AnswerSet, error) {
+	key := protocol.SessionKey{SessionID: set.Root.SessionID().String(), HistoryID: set.Root.HistoryID}
+	out := &protocol.AnswerSet{SessionKey: key, RootRunID: set.Root.ID().String(), RequiredCount: set.Root.RequiredCount, Requests: make([]protocol.Request, 0, len(set.Requests))}
 	if action.Allowed {
 		out.Condition = action.Condition.Token
 	}
 	for _, entry := range set.Requests {
-		request, err := s.presentRequest(sessions.RequestRow{Set: &set, Request: entry}, action)
+		request, err := presentRequest(policy, sessions.RequestRow{Set: &set, Request: entry}, action)
 		if err != nil {
 			return nil, err
 		}
@@ -162,14 +167,14 @@ func (s *Handler) OpenRequestSet(ctx context.Context, in protocol.OpenSetRequest
 	return out, nil
 }
 
-func (s *Handler) presentRequest(row sessions.RequestRow, action protocol.Action) (protocol.Request, error) {
+func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, action protocol.Action) (protocol.Request, error) {
 	root, item := row.Set.Root, row.Request.Item
 	out := protocol.Request{
 		SessionKey: protocol.SessionKey{SessionID: item.SessionID().String(), HistoryID: root.HistoryID},
 		ID:         requestID(item.ID()), RootRunID: root.ID().String(), RunID: item.RunID().String(), ItemID: item.ID().String(),
 		CreatedAt: item.OccurredAt(), RequiredCount: root.RequiredCount, Answer: action,
 	}
-	if action.Reason == protocol.ErrCapabilityNotNeg.Error() {
+	if action.Reason == protocol.ErrCapabilityUnavailable.Error() {
 		out.Kind = protocol.RequestUnavailable
 		out.Options = protocol.RequestOptions{Reason: action.Reason, CanReadDetail: new(false)}
 		return out, nil
@@ -177,7 +182,7 @@ func (s *Handler) presentRequest(row sessions.RequestRow, action protocol.Action
 	if a := row.Request.Approval; a != nil {
 		arguments := a.Arguments
 		proposed := proposal(row, arguments)
-		choices, err := s.rememberChoices(row, arguments, proposed.Digest)
+		choices, err := rememberChoices(policy, row, arguments, proposed.Digest)
 		if err != nil {
 			return protocol.Request{}, err
 		}
@@ -261,13 +266,13 @@ func proposal(row sessions.RequestRow, args tool.Arguments) protocol.Proposal {
 	return protocol.Proposal{Tool: ref, Target: target, TargetLabel: label, Arguments: jsontext.Value(args.Canonical()), Schema: jsontext.Value(a.InputSchema), Digest: digest.String(), Risk: risk, Effects: []string{string(a.Tool.SafetyClass())}}
 }
 
-func (s *Handler) rememberChoices(row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {
+func rememberChoices(policy *approvals.RuntimePolicy, row sessions.RequestRow, args tool.Arguments, digest string) ([]protocol.RememberChoice, error) {
 	a := row.Request.Approval
 	value, err := a.Tool.ApprovalSubject(args)
 	if err != nil {
 		return []protocol.RememberChoice{}, nil
 	}
-	subject := s.approvals.InvocationSubject(a.Tool, row.Set.WorkspaceID, value)
+	subject := policy.InvocationSubject(a.Tool, row.Set.WorkspaceID, value)
 	var choices []protocol.RememberChoice
 	for _, scope := range []approval.Scope{approval.ScopeSession, approval.ScopeWorkspace, approval.ScopeGlobal} {
 		if scope == approval.ScopeWorkspace && row.Set.WorkspaceID == "" {

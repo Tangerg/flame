@@ -69,11 +69,19 @@ func (t TreeBarrierCommit) Runs() []EventCommit { return cloneEventCommits(t.run
 
 func (t TreeBarrierCommit) Checkpoint() ExecutorCheckpoint { return t.checkpoint.Clone() }
 
-func (t TreeBarrierCommit) SessionID() identity.SessionID {
+func (t TreeBarrierCommit) rootRun() *run.Run {
+	rootID := t.pending.Root().RunID
 	for _, commit := range t.runs {
-		if commit.RunID == t.pending.Root().RunID && commit.Run != nil {
-			return commit.Run.SessionID()
+		if commit.RunID == rootID {
+			return commit.Run
 		}
+	}
+	return nil
+}
+
+func (t TreeBarrierCommit) SessionID() identity.SessionID {
+	if root := t.rootRun(); root != nil {
+		return root.SessionID()
 	}
 	return identity.SessionID{}
 }

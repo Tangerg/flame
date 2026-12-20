@@ -51,8 +51,12 @@
       "title": "Model providers",
       "list": {
         "method": "providers.list",
-        "refresh": "models.changed",
+        "refresh": "models",
         "rows": "items",
+        "paging": {
+          "input": "cursor",
+          "output": "next"
+        },
         "key": "id",
         "columns": [
           {
@@ -60,20 +64,20 @@
             "field": "configured"
           },
           {
-            "title": "Credential",
-            "field": "credential/masked"
+            "title": "Enabled",
+            "field": "enabled"
           },
           {
             "title": "Credential source",
-            "field": "credential/source"
+            "field": "credentialSource"
           },
           {
             "title": "Endpoint",
             "field": "baseUrl"
           },
           {
-            "title": "Endpoint required",
-            "field": "requiresBaseUrl"
+            "title": "Endpoint policy",
+            "field": "endpoint"
           },
           {
             "title": "Embeddings",

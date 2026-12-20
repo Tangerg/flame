@@ -2,7 +2,6 @@ package http
 
 import (
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/go-chi/cors"
@@ -29,10 +28,8 @@ func corsMiddleware(origins []string) func(http.Handler) http.Handler {
 		// headers would fail preflight for every method.
 		AllowedHeaders: append(requestHeaders(), "traceparent", "tracestate", "baggage"),
 		ExposedHeaders: []string{headerRequestID, headerRevision, headerMethod, headerScope, headerSHA256, "ETag", "Content-Disposition", "Content-Range", "Accept-Ranges"},
-		// An unrestricted origin policy must not authorize ambient browser credentials.
-		AllowCredentials: !slices.Contains(origins, "*"),
-		AllowedOrigins:   origins,
-		MaxAge:           int(corsPreflightCacheLifetime / time.Second),
+		AllowedOrigins: origins,
+		MaxAge:         int(corsPreflightCacheLifetime / time.Second),
 	}
 	return cors.Handler(opts)
 }

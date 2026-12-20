@@ -5,12 +5,11 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) modelRole(ctx context.Context, kind models.RoleKind) (*protocol.RoleModel, error) {
-	result, err := r.client.GetModelRole(ctx, protocol.GetModelRoleRequest{Role: protocol.ModelRole(kind)}, r.callOptions())
+	result, err := r.client.GetModelRole(ctx, protocol.GetModelRoleRequest{Role: protocol.ModelRole(kind)})
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -50,7 +49,7 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 	}
 	next := protocol.RoleModel{Role: current.Role, Version: current.Version}
 	if provider, model, configured := role.ProviderModel(); configured {
-		next.Model = &protocol.ModelChoice{Provider: provider, Model: model}
+		next.Model = &protocol.SessionModel{Provider: provider, Model: model, ReasoningEffort: role.ReasoningEffort()}
 	}
 	saved, err := r.client.SetModelRole(ctx, next, r.commandOptions())
 	if err != nil {
@@ -69,96 +68,49 @@ func projectModelRole(value *protocol.RoleModel) (models.Role, error) {
 		}
 		return models.DisabledEmbeddingRole(), nil
 	}
-	role, err := models.NewConfiguredRole(models.RoleKind(value.Role), value.Model.Provider, value.Model.Model)
+	role, err := models.NewConfiguredRole(models.RoleKind(value.Role), value.Model.Provider, value.Model.Model, value.Model.ReasoningEffort)
 	if err != nil {
 		return models.Role{}, runtimeContractViolation("invalid model role: %v", err)
 	}
 	return role, nil
 }
 
-func (r *Connection) Providers(ctx context.Context) ([]models.Provider, error) {
-	result, err := r.client.ListProviders(ctx, r.callOptions())
+func (r *Connection) Provider(ctx context.Context, id string) (protocol.Provider, error) {
+	page, err := r.client.ListProviders(ctx, protocol.ListProvidersRequest{Provider: id})
 	if err != nil {
-		return nil, classifyError(err)
+		return protocol.Provider{}, classifyError(err)
 	}
-	values := result.Data
-	providers, err := projectUniqueValuesFallible("list providers", values, projectProvider, func(provider models.Provider) string {
-		return provider.ID()
-	})
-	if err != nil {
-		return nil, err
+	if len(page.Data) == 0 {
+		return protocol.Provider{}, fmt.Errorf("provider not found: %s", id)
 	}
-	return providers, nil
+	if len(page.Data) != 1 || page.Data[0].ID != id || page.NextCursor != "" {
+		return protocol.Provider{}, runtimeContractViolation("provider lookup for %q returned a different selection", id)
+	}
+	return page.Data[0], nil
 }
 
-func (r *Connection) UpdateProvider(ctx context.Context, update models.UpdateProvider) (models.Provider, error) {
-	if err := update.Validate(); err != nil {
-		return models.Provider{}, err
-	}
-	options := r.commandOptions()
-	request := protocol.UpdateProviderRequest{Provider: update.Provider}
-	request.BaseURL = projectProviderChange(update.BaseURL)
-	request.APIKey = projectProviderChange(update.APIKey)
-	result, err := r.client.UpdateProvider(ctx, request, options)
+func (r *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
+	saved, err := r.client.UpdateProvider(ctx, request, r.commandOptions())
 	if err != nil {
-		return models.Provider{}, classifyError(err)
+		return protocol.Provider{}, classifyError(err)
 	}
-	if result == nil {
-		return models.Provider{}, runtimeContractViolation("update provider returned nil")
+	if saved == nil || saved.ID != request.Provider || saved.Version == request.Version {
+		return protocol.Provider{}, runtimeContractViolation("provider update did not acknowledge %q", request.Provider)
 	}
-	provider, err := projectProvider(*result)
-	if err != nil {
-		return models.Provider{}, runtimeContractViolation("update provider returned an invalid provider: %v", err)
-	}
-	if provider.ID() != update.Provider {
-		return models.Provider{}, runtimeContractViolation("update provider returned id %q for %q", provider.ID(), update.Provider)
-	}
-	return provider, nil
+	return *saved, nil
 }
 
-func (r *Connection) TestProvider(ctx context.Context, providerID string) (protocol.ProviderTestOutcome, error) {
-	if err := flamemodel.ValidateProviderIdentity(providerID); err != nil {
-		return "", fmt.Errorf("test provider: %w", err)
+func (r *Connection) TestProvider(ctx context.Context, id string) (protocol.ProbeState, error) {
+	provider, err := r.Provider(ctx, id)
+	if err != nil {
+		return "", err
 	}
-	result, err := r.client.TestProvider(ctx, protocol.TestProviderRequest{Provider: providerID}, r.callOptions())
+	result, err := r.client.TestProvider(ctx, protocol.TestProviderRequest{Provider: id, Version: provider.Version}, r.commandOptions())
 	if err != nil {
 		return "", classifyError(err)
 	}
-	if result == nil {
-		return "", runtimeContractViolation("test provider returned nil")
+	if result == nil || result.Target.Type != "provider" || result.Target.ID != id {
+		return "", runtimeContractViolation("probe does not identify provider %q", id)
 	}
-	if err := protocol.ValidateWireTree(*result); err != nil {
-		return "", runtimeContractViolation("test provider returned an invalid result: %v", err)
-	}
-	return result.Outcome, nil
-}
-
-func projectProvider(value protocol.Provider) (models.Provider, error) {
-	var credential *models.Credential
-	if value.Credential != nil {
-		projected, err := models.NewCredential(
-			value.Credential.Masked,
-			value.Credential.Source,
-		)
-		if err != nil {
-			return models.Provider{}, err
-		}
-		credential = &projected
-	}
-	return models.NewProvider(models.ProviderSpec{
-		ID: value.ID, BaseURL: value.BaseURL, Credential: credential, Configured: value.Configured,
-		Endpoint: value.Endpoint, RequiresBaseURL: value.RequiresBaseURL, EmbeddingCapable: value.EmbeddingCapable,
-	})
-}
-
-func projectProviderChange(change *models.ValueChange) *protocol.ProviderConfigChange {
-	if change == nil {
-		return nil
-	}
-	projected := &protocol.ProviderConfigChange{Type: change.Kind}
-	if change.Kind == protocol.ProviderConfigSet {
-		value := change.Value
-		projected.Value = &value
-	}
-	return projected
+	return result.State, nil
 }

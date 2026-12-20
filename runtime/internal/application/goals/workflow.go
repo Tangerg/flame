@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
@@ -13,11 +14,13 @@ import (
 )
 
 type Workflow interface {
-	RequireGoalAuthor(context.Context, extension.ContributionSource) error
 	DecideGoal(context.Context, extension.ContributionSource, goalworkflow.Request) (goalworkflow.AuthoredDecision, error)
 }
 
 func decideGoal(ctx context.Context, workflow Workflow, state goal.Snapshot, input goalworkflow.Request, incarnation goalref.IncarnationID, now time.Time) (goal.Goal, bool, error) {
+	if (input.Signal == goalworkflow.Start || input.Signal == goalworkflow.Revise) && strings.TrimSpace(input.Objective) == "" {
+		return goal.Goal{}, false, goal.ErrObjectiveRequired
+	}
 	if input.Signal != goalworkflow.Start {
 		current := state.WorkflowValue()
 		input.Current = &current
@@ -48,14 +51,14 @@ func decisionError(d goalworkflow.Decision) error {
 	case goalworkflow.BlockedReasonRequired:
 		return goal.ErrBlockExplanationRequired
 	default:
-		return fmt.Errorf("%w: workflow refused %q", goal.ErrInvalid, d.Refusal)
+		return fmt.Errorf("%w: %q", ErrWorkflowRefused, d.Refusal)
 	}
 }
 
 func transition(ctx context.Context, w Workflow, current goal.Goal, input goalworkflow.Request, incarnation goalref.IncarnationID, now time.Time) (goal.Goal, error) {
 	next, changed, err := decideGoal(ctx, w, current.Snapshot(), input, incarnation, now)
 	if err == nil && !changed {
-		return goal.Goal{}, errors.New("goals: workflow omitted the requested transition")
+		return goal.Goal{}, ErrWorkflowRefused
 	}
 	return next, err
 }

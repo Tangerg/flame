@@ -10,7 +10,8 @@ export const fr: Record<string, string> = {
   reading: "Lecture des Skills…",
   "read.error.available": "Impossible de charger les Skills disponibles.",
   "read.error.review": "Impossible de charger les propositions de Skills.",
-  "read.error.library": "Impossible de charger la bibliothèque de Skills personnelle.",
+  "read.error.library":
+    "Impossible de charger la bibliothèque de Skills personnelle.",
   "read.retained": "Les derniers résultats chargés restent affichés.",
   "observation.error":
     "L’actualisation automatique est indisponible. Utilisez « Actualiser » pour rechercher des changements.",
@@ -65,7 +66,8 @@ export const fr: Record<string, string> = {
   "document.reading": "Lecture de {{name}}…",
   "document.error.read": "Impossible d’ouvrir « {{name}} ».",
   "document.error.refresh": "Impossible d’actualiser « {{name}} ».",
-  "document.retained": "La dernière version chargée de « {{name}} » reste affichée.",
+  "document.retained":
+    "La dernière version chargée de « {{name}} » reste affichée.",
   "document.source": "Source et révision",
   "instructions.for": "Instructions pour {{name}}",
   "instructions.heading": "Instructions",
@@ -79,6 +81,7 @@ export const fr: Record<string, string> = {
   "command.reject": "Rejeter {{name}}",
   "command.restore": "Restaurer {{name}}",
   "command.archive": "Archiver {{name}}",
+  "notice.unpublished": "Approuvé. La publication est incomplète. {{detail}}",
   "notice.completed": "{{label}} terminé.",
   "notice.revisionConflict":
     "La proposition a changé. Lisez la dernière révision avant de décider à nouveau.",

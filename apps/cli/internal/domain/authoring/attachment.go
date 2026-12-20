@@ -16,7 +16,9 @@ type Attachment struct {
 	ID       string             `json:"id"`
 	Kind     protocol.InputKind `json:"kind"`
 	Name     string             `json:"name"`
-	Path     string             `json:"path"`
+	Path     string             `json:"path,omitempty"`
+	DraftRef string             `json:"draftRef,omitempty"`
+	Digest   string             `json:"digest,omitempty"`
 	MimeType string             `json:"mimeType"`
 	Size     int64              `json:"size"`
 }
@@ -49,4 +51,11 @@ func (a Attachment) Validate() error {
 func IsImageMediaType(value string) bool {
 	mediaType, _, err := mime.ParseMediaType(value)
 	return err == nil && strings.HasPrefix(mediaType, "image/")
+}
+
+func (a Attachment) SourceKey() string {
+	if a.DraftRef != "" {
+		return "draft:" + a.DraftRef
+	}
+	return "local:" + a.Path
 }

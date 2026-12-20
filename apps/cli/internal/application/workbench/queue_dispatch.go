@@ -6,9 +6,10 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID, replay authoring.ReplayGuard, input *PreparedAttachments) (PendingRun, error) {
+func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID, target protocol.StartTarget, replay authoring.ReplayGuard, input *PreparedAttachments) (PendingRun, error) {
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
 	current, err := q.current(sessionID, commandID)
@@ -24,7 +25,7 @@ func (q *Queue) PrepareDispatch(sessionID string, commandID authoring.CommandID,
 	if err != nil {
 		return PendingRun{}, err
 	}
-	prepared, err := current.prepare(replay, digest)
+	prepared, err := current.prepare(target, replay, digest)
 	if err != nil {
 		return PendingRun{}, err
 	}

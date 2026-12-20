@@ -65,41 +65,41 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
 	endpoint := upstream.URL + "/openai/v1"
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	configure := func(key, command string) {
-		runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-			Provider: providerID,
-			APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key},
-			BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &endpoint},
+		runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, providerID).Version,
+			Provider:   providerID,
+			Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &key},
+			BaseURL:    protocol.Set(endpoint),
 		}, command)
 	}
-	configure(validKey, "configure-valid")
-	result, err := runtime.api.TestProvider(ctx, providerID)
-	if err != nil || result.Outcome != protocol.ProviderTestReachable || modelReads.Load() != 1 || generations.Load() != 0 {
+	configure(validKey, fixtureCommandKey("configure-valid"))
+	result, err := runtime.api.command[*protocol.Probe](ctx, "providers.test", protocol.TestProviderRequest{Provider: providerID, Version: providerConfig(runtime, providerID).Version})
+	if err != nil || result.State != protocol.ProbeReachable || modelReads.Load() != 1 || generations.Load() != 0 {
 		t.Fatalf("Azure credential probe = %+v, %v, model reads = %d, generations = %d", result, err, modelReads.Load(), generations.Load())
 	}
-	catalog, err := runtime.api.ListModels(ctx, protocol.ListModelsRequest{Provider: providerID})
+	catalog, err := runtime.api.query[*protocol.Page[protocol.ModelInfo]](ctx, "models.list", protocol.ListModelsRequest{Provider: providerID})
 	if err != nil || len(catalog.Data) != 0 || modelReads.Load() != 1 {
 		t.Fatalf("resource models affected deployment discovery: %+v, %v, upstream reads = %d", catalog, err, modelReads.Load())
 	}
 
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Azure deployment"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Azure deployment"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, &protocol.RunOptions{GenerationParams: protocol.GenerationParams{MaxOutputTokens: new(maxTokens)}})
+	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{MaxOutputTokens: new(maxTokens)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "Azure deployment reply")
-	run, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed || generations.Load() != 1 {
 		t.Fatalf("Azure deployment Run = %+v, %v, generations = %d", run, err, generations.Load())
 	}
 
-	configure(rejectedKey, "configure-rejected")
-	result, err = runtime.api.TestProvider(ctx, providerID)
-	if err != nil || result.Outcome != protocol.ProviderTestInvalidCredentials || modelReads.Load() != 2 || generations.Load() != 1 {
+	configure(rejectedKey, fixtureCommandKey("configure-rejected"))
+	result, err = runtime.api.command[*protocol.Probe](ctx, "providers.test", protocol.TestProviderRequest{Provider: providerID, Version: providerConfig(runtime, providerID).Version})
+	if err != nil || result.State != protocol.ProbeInvalidCredentials || modelReads.Load() != 2 || generations.Load() != 1 {
 		t.Fatalf("Azure credential rejection = %+v, %v, model reads = %d, generations = %d", result, err, modelReads.Load(), generations.Load())
 	}
 }
@@ -118,14 +118,13 @@ func TestAzureDeploymentDirectoryMatchesCanonicalResource(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		InstallationID: installed.ID,
-		Digest:         installed.Selected.Digest,
-		ValueChanges: map[string]protocol.PluginValueChange{
-			"azure-deployments": {Type: protocol.PluginValueSet, Value: new(string(directory))},
+		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: runtime.installation(installed.ID).Version,
+		Inputs: map[string]protocol.SecretEdit{
+			"azure-deployments": {Op: protocol.SecretSet, Value: new(string(directory))},
 		},
 	}, "declare-azure-deployment")
 
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	for _, test := range []struct {
 		resource string
 		want     []string
@@ -134,18 +133,18 @@ func TestAzureDeploymentDirectoryMatchesCanonicalResource(t *testing.T) {
 		{resource: "https://model-gateway.example/other/openai/v1"},
 		{resource: "https://model-gateway.example:8443/team/openai/v1"},
 	} {
-		runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-			Provider: providerID,
-			APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("resource-test-key")},
-			BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &test.resource},
-		}, test.resource)
-		catalog, err := runtime.api.ListModels(ctx, protocol.ListModelsRequest{Provider: providerID})
+		runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, providerID).Version,
+			Provider:   providerID,
+			Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("resource-test-key")},
+			BaseURL:    protocol.Set(test.resource),
+		}, fixtureCommandKey(test.resource))
+		catalog, err := runtime.api.query[*protocol.Page[protocol.ModelInfo]](ctx, "models.list", protocol.ListModelsRequest{Provider: providerID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var discovered []string
 		for _, model := range catalog.Data {
-			discovered = append(discovered, model.ID)
+			discovered = append(discovered, model.Model)
 		}
 		if !slices.Equal(discovered, test.want) {
 			t.Fatalf("deployments for %s = %v, want %v", test.resource, discovered, test.want)

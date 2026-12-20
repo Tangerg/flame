@@ -1,19 +1,18 @@
 {
-  "id": {"origin": {"type": "user"}, "name": "filesystem"},
-  "revision": "96da71c4-3799-4d48-b1de-49b04eb10099",
+  "id": "user:filesystem",
+  "name": "filesystem",
+  "origin": "user",
+  "editable": true,
+  "enabled": true,
+  "version": "96da71c4-3799-4d48-b1de-49b04eb10099",
   "description": "Local filesystem access",
   "connection": {
-    "type": "stdio",
-    "command": "npx",
-    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/dev/project"],
-    "envMasked": {
-      "NODE_ENV": "********"
-    },
-    "dir": "/Users/dev/project"
+    "transport": "stdio",
+    "executable": {"id": "host-program", "label": "files", "version": "program-v1", "enabled": true},
+    "env": {"NODE_ENV": {"configured": true}},
+    "workspaceId":"project"
   },
-  "handshakeSeconds": 30,
-  "status": {
-    "type": "connected",
-    "toolCount": 8
-  }
+  "handshakeMs": 30000,
+  "state": "ready",
+  "toolCount": 8
 }

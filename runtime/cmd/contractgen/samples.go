@@ -8,8 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
-	"strconv"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -19,24 +19,19 @@ import (
 const protocolVersionMember = "revision"
 
 func writeSamples(source, destination string) error {
-	artifact, err := syncSampleVersion(filepath.Join(source, "session.artifact.json"), "version", jsontext.Value(strconv.Itoa(protocol.SessionArtifactVersion)))
-	if err != nil {
-		return err
-	}
-	response := struct {
-		Format   protocol.ExportFormat `json:"format"`
-		Artifact jsontext.Value        `json:"artifact"`
-	}{protocol.ExportFormatJSON, artifact}
-	if err := writeJSON(filepath.Join(source, "method.sessions.export.resp.json"), response); err != nil {
-		return err
+	revisions := map[reflect.Type]string{
+		reflect.TypeFor[protocol.DiscoverResponse](): protocol.Version,
+		reflect.TypeFor[protocol.Archive]():          protocol.ArchiveRevision,
+		reflect.TypeFor[protocol.Trajectory]():       protocol.TrajectoryRevision,
 	}
 	samples := contractSamples()
 	retained := make(map[string]bool, len(samples))
 	for _, sample := range samples {
 		path := filepath.Join(source, sample.File)
 		var encoded []byte
-		if sample.File == "method.discover.resp.json" {
-			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(protocol.Version)))
+		var err error
+		if current, ok := revisions[sample.Type]; ok {
+			encoded, err = syncSampleVersion(path, protocolVersionMember, jsontext.Value(wiregen.Literal(current)))
 		} else {
 			encoded, err = os.ReadFile(path)
 		}

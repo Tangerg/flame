@@ -3,13 +3,10 @@ package runs
 import (
 	"errors"
 	"fmt"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"iter"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
@@ -17,7 +14,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
@@ -96,7 +96,17 @@ type ToolOutputDelta struct {
 	Text   string
 }
 
+// InputDispatch binds newly applied inputs to the logical call that consumes
+// them. Provider message metadata is opaque replay state and cannot be used
+// for correlation: it would pin each user message across compaction.
+type InputDispatch struct {
+	Opening bool
+	Items   []identity.ItemID
+}
+
 type ModelCallStarted struct {
+	Requested flamemodel.Selection
+	Inputs    InputDispatch
 	executionFactBase
 	Purpose run.ModelCallPurpose
 	CallID  string
@@ -169,7 +179,6 @@ func (t ToolCallStarted) MatchesCapturedRef(ref tool.Ref) bool {
 type ToolPresentation struct {
 	Result       *tool.Result
 	Offload      *transcript.ToolResultOffload
-	OutputText   string
 	MutatedPaths []string
 	Failure      *tool.Failure
 }
@@ -283,11 +292,6 @@ func NewSegmentEnded(ending run.Ending, duration time.Duration) SegmentEnded {
 
 func NewCancellationEnded(cancellation CancellationID, duration time.Duration) SegmentEnded {
 	return SegmentEnded{Ending: run.Canceled{}, Duration: duration, cancellation: cancellation}
-}
-
-type PlanUpdated struct {
-	executionFactBase
-	State plan.State
 }
 
 // AppliedUserInput is root user input queued in the root model mailbox. The

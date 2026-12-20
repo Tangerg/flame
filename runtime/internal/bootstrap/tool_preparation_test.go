@@ -33,7 +33,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 				}
 				if phase.CompareAndSwap(0, 1) {
 					message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "author-plan", Name: tool.Name, Arguments: `{"steps":[{"description":"inspect original source","status":"in_progress"}]}`}))
-					return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+					return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 				}
 			}
 		}
@@ -46,8 +46,8 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
 	requireDisconnectedBackend(t, r, installed.ID)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,24 +58,24 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 			t.Fatal(err)
 		}
 		awaitBoundary(t, events, "plan author")
-		terminal, err := api.GetRun(ctx, getRunRequest(t, api, start.RunID))
+		terminal, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, start.RunID))
 		if err != nil || terminal.Run.Outcome == nil || terminal.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("run=%+v, %v", terminal, err)
 		}
 	}
 	run()
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	var issued string
 	read := func() {
 		t.Helper()
-		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: session.Key()})
+		current, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: session.Key()})
 		if err != nil || current == nil || current.Version == "" || (issued != "" && current.Version != issued) || current.Author.InstallationID != installed.ID || len(current.Steps) != 1 || current.Steps[0].Description != "inspect original source" {
 			t.Fatalf("current plan=%+v, %v", current, err)
 		}
 		issued = current.Version
 	}
 	read()
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "withdraw-plan")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("withdraw-plan"))
 	phase.Store(2)
 	run()
 	read()
@@ -94,9 +94,9 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	script := &preparationFailureScript{}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	host, api, _ := openProtocolRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
+	ctx := t.Context()
 	activateHookProvider(t, api)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "tool preparation failure",
 	})
 	if err != nil {
@@ -107,7 +107,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "tool preparation failures")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed || script.calls.Load() != 3 {
 		diagnostic, _ := json.Marshal(finished)
 		t.Fatalf("preparation failure stopped continuation: calls=%d, run=%s, error=%v", script.calls.Load(), diagnostic, err)
@@ -119,7 +119,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "tool-executed")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("rejected Tool executed: %v", err)
 	}
-	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func (s *preparationFailureScript) Call(_ context.Context, request *chat.Request
 		}))
 		finish = chat.FinishReasonToolCalls
 	}
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
+	return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 		Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 	})
 }

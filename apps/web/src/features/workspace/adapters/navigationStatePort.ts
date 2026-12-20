@@ -25,7 +25,11 @@ import { sameLocation, type AppLocation, type Navigator } from "@/lib/navigation
 import { type AgentSessions } from "@/features/agent/public/services";
 import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 import { refreshWorkspaceFileRead } from "@/features/workspace/application/workspaceQueries";
-import { readTranscriptSource, transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
+import {
+  readTranscriptSource,
+  transcriptSourceAt,
+  transcriptSourceHref,
+} from "@/ui/agent/transcript-source";
 import {
   type DockViewAddress,
   type WorkspaceNavigationPort,
@@ -96,7 +100,8 @@ export function createWorkspaceNavigation(
     if (state.activeSessionScopeId !== (location.session || null)) return;
     const folder = shownFolderVisit(location.view, location.target, state.folderReading?.visit);
     const closedFile = (id: string | null) =>
-      id !== null && (id === "file" || id.startsWith(FILE_READER_PREFIX)) &&
+      id !== null &&
+      (id === "file" || id.startsWith(FILE_READER_PREFIX)) &&
       !state.fileReaders.has(id);
     const closedMain = !folder && closedFile(location.view);
     const closedDock = closedFile(location.dock) ? location.dock : null;
@@ -104,7 +109,9 @@ export function createWorkspaceNavigation(
       if (closedDock !== null) state.closeDockTab(closedDock);
       const view = closedMain ? null : location.view;
       const dock = closedDock
-        ? (location.session ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG) : null)
+        ? location.session
+          ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG)
+          : null
         : location.dock;
       navigation.go({ view, dock, ...(view === null ? dockAddress(dock) : {}) }, { replace: true });
       return;
@@ -113,7 +120,10 @@ export function createWorkspaceNavigation(
     if (shown && !folder) state.rememberFileReader(shown);
     if (!location.dock || !location.session) return;
     // A full-pane view owns the URL target even when it uses the same reader.
-    state.adoptDockLocation(location.dock, location.view === null ? addressOf(location) : undefined);
+    state.adoptDockLocation(
+      location.dock,
+      location.view === null ? addressOf(location) : undefined,
+    );
   }
 
   const stopNavigation = navigation.subscribe((next, previous) => {
@@ -200,9 +210,10 @@ export function createWorkspaceNavigation(
   }
 
   function registeredView(id: string) {
-    return lookupExtensionByKey(WORKSPACE_VIEW, useContextDockStore.getState().fileReaders.has(id)
-      ? "file"
-      : id);
+    return lookupExtensionByKey(
+      WORKSPACE_VIEW,
+      useContextDockStore.getState().fileReaders.has(id) ? "file" : id,
+    );
   }
 
   function resumeChatFromMaterial(showDock: boolean): boolean {
@@ -210,8 +221,7 @@ export function createWorkspaceNavigation(
     const folder = useContextDockStore.getState().folderReading?.visit;
     if (shownFolderVisit(location.view, location.target, folder)) return false;
     const reader = location.view ?? location.dock;
-    if (!location.session || !reader || !registeredView(reader)?.dock)
-      return false;
+    if (!location.session || !reader || !registeredView(reader)?.dock) return false;
     const address = addressOf(location);
     useContextDockStore.setState({ readingDockViewId: null });
     useContextDockStore.getState().adoptDockLocation(reader, address);
@@ -286,15 +296,19 @@ export function createWorkspaceNavigation(
           : undefined,
         returnTarget: sourceViewId !== null ? location.target : null,
         returnLinkSource: sourceViewId !== null ? location.source : null,
-        taskSource: target && transcript && transcript.sessionId === location.session
-          ? { target, href: transcriptSourceHref(transcript) }
-          : undefined,
+        taskSource:
+          target && transcript && transcript.sessionId === location.session
+            ? { target, href: transcriptSourceHref(transcript) }
+            : undefined,
         returnSubagentRunId: location.subagent,
-        returnFileViewer: sourceViewId === null ? null : fileViewerAt(
-          state,
-          sourceViewId,
-          location.view === "file" ? folderVisitId(location.target) : undefined,
-        ),
+        returnFileViewer:
+          sourceViewId === null
+            ? null
+            : fileViewerAt(
+                state,
+                sourceViewId,
+                location.view === "file" ? folderVisitId(location.target) : undefined,
+              ),
         previous:
           sourceViewId !== null && state.inspection?.viewId === sourceViewId
             ? state.inspection
@@ -326,7 +340,9 @@ export function createWorkspaceNavigation(
       view: null,
       dock: id,
       ...remembered,
-      ...(target.target !== undefined && target.target !== remembered.target ? { source: null } : {}),
+      ...(target.target !== undefined && target.target !== remembered.target
+        ? { source: null }
+        : {}),
       ...target,
     });
   }
@@ -347,7 +363,11 @@ export function createWorkspaceNavigation(
 
     const dock = registeredView(id)?.dock;
     const shown =
-      location.view === id ? "main" : location.view === null && location.dock === id ? "dock" : undefined;
+      location.view === id
+        ? "main"
+        : location.view === null && location.dock === id
+          ? "dock"
+          : undefined;
     const requested = placement ?? shown ?? dock?.defaultPlacement;
     const targetPatch: ViewTarget = {
       ...(target === undefined ? {} : { target }),
@@ -405,18 +425,28 @@ export function createWorkspaceNavigation(
     returnFromInspection: (inspection) => {
       const state = useContextDockStore.getState();
       if (state.inspection !== inspection) return false;
-      const { mainViewId, dockViewId, viewId, previous, target, linkSource, subagentRunId, fileViewer } =
-        resolveInspectionReturn(inspection, state.dockTabs);
+      const {
+        mainViewId,
+        dockViewId,
+        viewId,
+        previous,
+        target,
+        linkSource,
+        subagentRunId,
+        fileViewer,
+      } = resolveInspectionReturn(inspection, state.dockTabs);
       useContextDockStore.setState({ inspection: previous, readingDockViewId: dockViewId });
       if (viewId && fileViewer) {
         const reader = state.fileReaders.get(viewId);
         const folderId = mainViewId === "file" ? folderVisitId(target) : undefined;
-        if (folderId || (reader && !reader.pinned)) state.setFileViewer(viewId, fileViewer, folderId);
+        if (folderId || (reader && !reader.pinned))
+          state.setFileViewer(viewId, fileViewer, folderId);
       }
       if (dockViewId) state.adoptDockLocation(dockViewId);
       else if (inspection.dockReturn) {
         const { hiddenTab } = inspection.dockReturn;
-        if (hiddenTab && state.dockTabs.includes(hiddenTab)) state.adoptDockLocation(hiddenTab.viewId);
+        if (hiddenTab && state.dockTabs.includes(hiddenTab))
+          state.adoptDockLocation(hiddenTab.viewId);
         else state.closeDockTab(inspection.viewId);
       }
       const replacesDock =
@@ -450,15 +480,18 @@ export function createWorkspaceNavigation(
     useFileViewer: (viewId, folderId) =>
       useContextDockStore((state) => fileViewerAt(state, viewId, folderId)),
     useViewMemory: (folderId) =>
-      useContextDockStore((state) => folderId === undefined
-        ? state.memory
-        : folderReadingScope(state, folderId)?.memory ?? EMPTY_MEMORY),
+      useContextDockStore((state) =>
+        folderId === undefined
+          ? state.memory
+          : (folderReadingScope(state, folderId)?.memory ?? EMPTY_MEMORY),
+      ),
     remember: (change, folderId) => useContextDockStore.getState().remember(change, folderId),
-    openFolder(browserId, cwd, projectId, origin) {
-      if (!isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, browserId)) || !cwd.trim()) return false;
+    openFolder(browserId, { workspaceId, cwd }, projectId, origin) {
+      if (!isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, browserId)) || !cwd.trim())
+        return false;
       const id = FOLDER_VISIT_PREFIX + crypto.randomUUID();
       // The route identifies a local visit. Only the folder picker can bind it to a directory.
-      useContextDockStore.getState().setFolderVisit({ id, browserId, cwd, projectId });
+      useContextDockStore.getState().setFolderVisit({ id, browserId, workspaceId, cwd, projectId });
       openView(browserId, { placement: "main", target: id, origin });
       return true;
     },
@@ -512,8 +545,7 @@ export function createWorkspaceNavigation(
     openView,
     replaceViewTarget: (id, target) => {
       const location = navigation.get();
-      if ((location.view ?? location.dock) === id)
-        navigation.go({ target }, { replace: true });
+      if ((location.view ?? location.dock) === id) navigation.go({ target }, { replace: true });
     },
     subscribeViewTarget: (id, listener) => {
       const current = shownTarget(id, navigation.get());
@@ -591,7 +623,8 @@ export function createWorkspaceNavigation(
       const location = navigation.get();
       navigation.go({
         settings: pane,
-        ...(location.view === WORKSPACE_SETTINGS_VIEW && pane !== location.settings && { target: null }),
+        ...(location.view === WORKSPACE_SETTINGS_VIEW &&
+          pane !== location.settings && { target: null }),
       });
     },
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
@@ -609,10 +642,12 @@ export function createWorkspaceNavigation(
       }
       const currentFolderId = location.view === "file" ? folderVisitId(location.target) : undefined;
       const files = [...state.fileReaders];
-      const viewId = folderId !== undefined
-        ? "file"
-        : (files.find(([, reader]) => reader.pinned && reader.viewer.intent.path === path) ??
-          files.find(([, reader]) => !reader.pinned))?.[0] ?? (FILE_READER_PREFIX + crypto.randomUUID());
+      const viewId =
+        folderId !== undefined
+          ? "file"
+          : ((files.find(([, reader]) => reader.pinned && reader.viewer.intent.path === path) ??
+              files.find(([, reader]) => !reader.pinned))?.[0] ??
+            FILE_READER_PREFIX + crypto.randomUUID());
       const shown = location.view ?? location.dock;
       const readingBesideTree =
         folderId === currentFolderId &&
@@ -635,7 +670,9 @@ export function createWorkspaceNavigation(
             ? { placement: "main", target: folderId }
             : readingBesideTree && location.view === shown
               ? { placement: "main" }
-              : currentFolderId !== undefined ? { target: null } : undefined,
+              : currentFolderId !== undefined
+                ? { target: null }
+                : undefined,
         );
       }
       return viewer.intent;

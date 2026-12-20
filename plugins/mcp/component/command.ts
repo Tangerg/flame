@@ -3,7 +3,7 @@ import type { MutationPromise } from "@flame/runtime-client";
 
 export type SettingsContext = Pick<
   ComponentContext,
-  "component" | "runtime" | "signal" | "track"
+  "component" | "runtime" | "runtimeIdentity" | "signal" | "track"
 >;
 
 export interface CommandStep {

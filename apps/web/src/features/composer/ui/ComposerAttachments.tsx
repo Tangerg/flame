@@ -56,7 +56,7 @@ export function draftAttachmentNames(
   const namedParts: { id: string; kind: "image" | "text"; name: string }[] = [];
   let imagePosition = 0;
   for (const part of parts) {
-    if (part.kind === "reference") continue;
+    if (part.kind === "reference" || part.kind === "attachment") continue;
     let name: string;
     if (part.kind === "image") {
       imagePosition++;
@@ -118,6 +118,18 @@ export function ComposerAttachments({
       composerInput.current?.focus();
     };
     switch (part.kind) {
+      case "attachment":
+        return (
+          <Chip
+            icon="file-text"
+            kind="attached"
+            title={part.content.mediaType}
+            onClose={remove}
+            closeLabel={t("common.remove")}
+          >
+            {part.label}
+          </Chip>
+        );
       case "reference":
         return <ReferenceChip reference={part} onRemove={remove} />;
       case "text":

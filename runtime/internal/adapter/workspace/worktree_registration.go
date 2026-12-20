@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -133,6 +134,13 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 	if err != nil {
 		return nil, err
 	}
+	id, err := repository.DirectoryID(t.path)
+	if err != nil {
+		return nil, err
+	}
+	if id != t.record.WorkspaceID {
+		return nil, nil
+	}
 	registration, err := t.record.registrationAt(gitDir)
 	if registration != nil && registration.checkout != t.path {
 		return nil, nil
@@ -140,23 +148,21 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 	return registration, err
 }
 
-func (t *taskCheckout) PrepareRelease(ctx context.Context) (operation.ExternalExecution, error) {
+func (t *taskCheckout) PrepareRelease(ctx context.Context) (work.TaskWorktree, operation.ExternalExecution, error) {
 	registration, err := t.record.registrationForRelease(ctx, t.git, t.path)
 	if err != nil {
-		return nil, err
+		return work.TaskWorktree{}, nil, err
 	}
-	write := releaseWrite{Manifest: filepath.Join(filepath.Dir(t.path), taskRecordName(t.record.ID))}
+	change, result := t.change(work.Released)
+	write := releaseWrite{Change: change}
 	if registration != nil {
 		if registration.checkout != t.path {
-			return nil, fmt.Errorf("%w: Git moved the task worktree to %q", work.ErrTaskWorktreeChanged, registration.checkout)
+			return work.TaskWorktree{}, nil, fmt.Errorf("%w: Git moved the task worktree to %q", work.ErrTaskWorktreeChanged, registration.checkout)
 		}
-		write.Removal = &checkoutRemoval{
-			GitDirectory: registration.directory,
-			Checkout:     registration.checkout,
-			ExpectedHead: t.record.Base,
-		}
+		write.Removal = &checkoutRemoval{GitDirectory: registration.directory, Checkout: registration.checkout, ExpectedHead: t.record.Base, WorkspaceID: t.record.WorkspaceID}
 	}
-	return t.writer.prepare(writeRelease, write)
+	run, err := t.writer.prepare(writeRelease, write)
+	return result, run, err
 }
 
 func (g taskGit) checkoutDirectory(ctx context.Context, checkout string) (string, error) {

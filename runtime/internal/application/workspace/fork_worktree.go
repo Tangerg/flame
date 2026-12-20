@@ -5,9 +5,9 @@ import (
 )
 
 type WorktreeFork struct {
-	ID, Source, Head, Path, Patch string
-	Repository                    string
-	Backend                       string
+	ID, SourceID, Source, Head, Path, Patch string
+	Repository                              string
+	Backend                                 string
 }
 
 type ForkWriteReceipt struct{ Refusal []byte }

@@ -35,7 +35,7 @@ func TestProtocolVersionAgreesEverywhere(t *testing.T) {
 	}
 
 	var discovery protocol.DiscoverResponse
-	if err := json.Unmarshal(readArtifact(t, contract, "samples/method.discover.resp.json"), &discovery); err != nil {
+	if err := json.Unmarshal(readArtifact(t, contract, "samples/method.runtime.describe.resp.json"), &discovery); err != nil {
 		t.Fatalf("decode discovery sample: %v", err)
 	}
 	if discovery.Revision != protocol.Version {

@@ -10,7 +10,8 @@ export const de: Record<string, string> = {
   reading: "Skills werden gelesen…",
   "read.error.available": "Verfügbare Skills konnten nicht geladen werden.",
   "read.error.review": "Skill-Vorschläge konnten nicht geladen werden.",
-  "read.error.library": "Die persönliche Skill-Bibliothek konnte nicht geladen werden.",
+  "read.error.library":
+    "Die persönliche Skill-Bibliothek konnte nicht geladen werden.",
   "read.retained": "Die zuletzt geladenen Ergebnisse werden angezeigt.",
   "observation.error":
     "Automatische Aktualisierung ist nicht verfügbar. Verwende „Aktualisieren“, um nach Änderungen zu suchen.",
@@ -56,7 +57,8 @@ export const de: Record<string, string> = {
   "document.reading": "{{name}} wird gelesen…",
   "document.error.read": "„{{name}}“ konnte nicht geöffnet werden.",
   "document.error.refresh": "„{{name}}“ konnte nicht aktualisiert werden.",
-  "document.retained": "Die zuletzt geladene Version von „{{name}}“ wird angezeigt.",
+  "document.retained":
+    "Die zuletzt geladene Version von „{{name}}“ wird angezeigt.",
   "document.source": "Quelle und Revision",
   "instructions.for": "Anweisungen für {{name}}",
   "instructions.heading": "Anweisungen",
@@ -70,6 +72,8 @@ export const de: Record<string, string> = {
   "command.reject": "{{name}} ablehnen",
   "command.restore": "{{name}} wiederherstellen",
   "command.archive": "{{name}} archivieren",
+  "notice.unpublished":
+    "Genehmigt. Die Veröffentlichung ist unvollständig. {{detail}}",
   "notice.completed": "{{label}} abgeschlossen.",
   "notice.revisionConflict":
     "Der Vorschlag hat sich geändert. Lies die neueste Revision, bevor du erneut entscheidest.",

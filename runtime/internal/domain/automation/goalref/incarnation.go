@@ -9,6 +9,8 @@ import (
 const MaximumIncarnationCharacters = 128
 
 type Target struct {
+	HistoryID     string
+	Version       string
 	SessionID     identity.SessionID
 	IncarnationID IncarnationID
 }

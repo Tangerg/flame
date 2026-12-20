@@ -42,28 +42,24 @@ func run(ctx context.Context, errw io.Writer) (err error) {
 }
 
 func configureHTTPServer(instance *bootstrap.Instance, srv config.Server, data localruntime.DataDirectory) (*runtimehttp.Server, *localruntime.Token, error) {
-	if len(srv.CORSOrigins) == 0 {
+	if len(srv.CORSOrigins) == 0 && srv.WorkspaceRoots == nil {
 		srv.CORSOrigins = runtimehttp.DefaultCORSOrigins()
 	}
 	if srv.Listen == "" {
 		return nil, nil, errors.New("server.listen is empty (set config server.listen or FLAME_SERVER_LISTEN)")
 	}
-	authentication := runtimehttp.LoopbackOnlyAuthentication()
-	var token *localruntime.Token
-	if !srv.NoLocalToken {
-		tokenPath := srv.LocalTokenPath
-		if tokenPath == "" {
-			tokenPath = data.LocalTokenPath()
+	tokenPath := srv.LocalTokenPath
+	if srv.WorkspaceRoots != nil {
+		if tokenPath != "" {
+			return nil, nil, errors.New("server.localTokenPath cannot be shared with a workspace reader")
 		}
-		var err error
-		token, err = localruntime.OpenToken(tokenPath)
-		if err != nil {
-			return nil, nil, err
-		}
-		authentication, err = runtimehttp.LocalTokenAuthentication(token.Value())
-		if err != nil {
-			return nil, nil, err
-		}
+		tokenPath = data.LocalTokenPath() + ".reader"
+	} else if tokenPath == "" {
+		tokenPath = data.LocalTokenPath()
+	}
+	token, err := localruntime.OpenToken(tokenPath)
+	if err != nil {
+		return nil, nil, err
 	}
 	var web http.Handler
 	if srv.WebDirectory != "" {
@@ -78,8 +74,9 @@ func configureHTTPServer(instance *bootstrap.Instance, srv config.Server, data l
 		PluginControl:  instance.PluginControl(),
 		Addr:           srv.Listen,
 		ServerInfo:     instance.ServerInfo(),
-		Authentication: authentication,
+		LocalToken:     token.Value(),
 		CORSOrigins:    srv.CORSOrigins,
+		WorkspaceRoots: srv.WorkspaceRoots,
 		WebApplication: web,
 		HealthProbes:   []runtimehttp.HealthProbe{storageHealthProbe(instance.CheckStorage), pluginHealthProbe(instance.CheckPlugins)},
 	})
@@ -157,18 +154,12 @@ func reportListener(w io.Writer, address net.Addr, token *localruntime.Token) {
 			gate = "no auth"
 		case endpoint.Authentication == runtimehttp.EndpointAuthenticationRealm:
 			gate = "realm-gated"
-		case token == nil:
-			gate = "UNGATED"
 		}
 		detail := ""
 		if endpoint.Kind == runtimehttp.EndpointKindRPC {
 			detail = "  (streaming methods -> text/event-stream)"
 		}
 		_, _ = fmt.Fprintf(w, "%s   %-4s %-20s %-9s %s%s\n", runtimeLogPrefix, endpoint.Method, endpoint.Path, endpoint.Name, gate, detail)
-	}
-	if token == nil {
-		_, _ = fmt.Fprintln(w, runtimeLogPrefix+" local-token gate disabled")
-		return
 	}
 	_, _ = fmt.Fprintf(w, "%s local-token gate active; token at %s\n", runtimeLogPrefix, token.Path())
 }

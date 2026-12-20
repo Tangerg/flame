@@ -34,13 +34,8 @@ type Requirements struct {
 	Slots []Collaborator
 }
 
-func (b *Bindings) ResolveRequirements(ctx context.Context, owner ContributionSource) (Requirements, error) {
-	var catalog requirementCatalog
-	err := b.readSnapshot(ctx, func(tx context.Context) error {
-		var err error
-		catalog, err = readRequirementCatalog(tx, b.installations, b.selections, b.store)
-		return err
-	})
+func (b *Bindings) ResolveRequirements(ctx context.Context, owner plugin.ContributionSource) (Requirements, error) {
+	catalog, err := b.catalog(ctx)
 	if err != nil {
 		return Requirements{}, err
 	}
@@ -48,15 +43,12 @@ func (b *Bindings) ResolveRequirements(ctx context.Context, owner ContributionSo
 	if !found {
 		return Requirements{}, plugin.ErrStale
 	}
-	declared, _, err := owner.match(root.Selected)
+	declared, err := owner.Active(root)
 	if err != nil {
 		return Requirements{}, err
 	}
-	if !root.Installation.ServerEnabled(declared.Server) {
-		return Requirements{}, plugin.ErrDisabled
-	}
 	plan, err := catalog.plan(ctx, b.host, root, declared.Server)
-	if errors.Is(err, errMissingRequirement) {
+	if errors.Is(err, ErrDependencyMissing) {
 		// An incomplete graph has no Frame capture. Report only the
 		// declared slots in this same read, without granting a binding.
 		result := Requirements{}
@@ -156,7 +148,7 @@ func (c requirementCatalog) implements(snapshot plugin.Snapshot, declaration plu
 		return true
 	}
 	choice, found := c.selections[config.Reference]
-	return found && choice.Installation == snapshot.Installation.ID() && choice.Contribution == declaration.ID
+	return found && choice.Matches(snapshot, declaration)
 }
 
 func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {
@@ -164,7 +156,7 @@ func (c requirementCatalog) decorators(required plugin.Requirement, contract *pl
 	if !found {
 		return nil, nil
 	}
-	if composition.ContractIdentity() != contract.Identity() {
+	if members := composition.Members(); len(members) != 0 && members[0].ContractDigest != contract.Identity().Digest() {
 		return nil, fmt.Errorf("%w: dependency %s composition contract differs", plugin.ErrUnavailable, required.ID)
 	}
 	return resolveCompositionMembers(composition, func(id identity.InstallationID) (plugin.Snapshot, bool, error) {
@@ -234,63 +226,10 @@ func (c requirementCatalog) capturedProvider(provider framehost.ExportRef, requi
 	return actual, nil
 }
 
-var errMissingRequirement = fmt.Errorf("%w: required dependency has no enabled implementation", plugin.ErrUnavailable)
-
 func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root plugin.Snapshot, server mcpserver.ServerName) (framehost.BindingPlan, error) {
-	unit := framehost.UnitRef{InstallationID: root.Installation.ID().Host(), Release: root.Selected.Digest(), UnitID: BackendUnit(server)}
-	type entry struct {
-		source framehost.UnitRef
-		path   string
-	}
-	pending := []entry{{source: unit}}
-	visited := map[framehost.UnitRef]bool{}
-	choices := []framehost.BindingChoice{}
-	for len(pending) > 0 {
-		next := pending[0]
-		pending = pending[1:]
-		current := next.source
-		if visited[current] {
-			continue
-		}
-		visited[current] = true
-		id, err := identity.ParseHostInstallation(current.InstallationID)
-		if err != nil {
-			return framehost.BindingPlan{}, err
-		}
-		snapshot, found := c.installations[id]
-		if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != current.Release {
-			return framehost.BindingPlan{}, fmt.Errorf("%s%s: %w", next.path, current, plugin.ErrUnavailable)
-		}
-		hosted, err := hostChoices(current, snapshot.Selected.Isolated())
-		if err != nil {
-			return framehost.BindingPlan{}, err
-		}
-		choices = append(choices, hosted...)
-		for _, contribution := range snapshot.Selected.Declaration().Contributions {
-			if BackendUnit(contribution.Server) != current.UnitID {
-				continue
-			}
-			for _, required := range contribution.Requires {
-				choice := framehost.BindingChoice{Unit: current, Slot: requirementSlot(contribution.ID, required.ID), Providers: []framehost.ExportRef{}}
-				path := next.path + current.String() + " requires " + choice.Slot
-				providers, err := c.candidates(required)
-				if err != nil {
-					return framehost.BindingPlan{}, fmt.Errorf("%s: %w", path, err)
-				}
-				if len(providers) == 0 && !required.Optional {
-					return framehost.BindingPlan{}, fmt.Errorf("%s: %w", path, errMissingRequirement)
-				}
-				for _, provider := range providers {
-					source, err := provider.exportRef()
-					if err != nil {
-						return framehost.BindingPlan{}, err
-					}
-					choice.Providers = append(choice.Providers, source)
-					pending = append(pending, entry{source: source.UnitRef, path: path + ": "})
-				}
-				choices = append(choices, choice)
-			}
-		}
+	choices, err := c.dependencies(root, server)
+	if err != nil {
+		return framehost.BindingPlan{}, err
 	}
 	roots, err := backendExports(root, server)
 	if err != nil {
@@ -300,8 +239,64 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 	return plan, FrameworkError(err)
 }
 
-// hostChoices binds a backend's host imports to its own host unit. An isolated
-// release receives no host services.
+// Resolve one graph both for admission and for Frame capture. This step
+// needs only the catalog snapshot and never re-enters Frame admission.
+func (c requirementCatalog) dependencies(root plugin.Snapshot, server mcpserver.ServerName) ([]framehost.BindingChoice, error) {
+	var choices []framehost.BindingChoice
+	visiting := map[framehost.UnitRef]bool{}
+	var visit func(plugin.Snapshot, mcpserver.ServerName) error
+	visit = func(snapshot plugin.Snapshot, name mcpserver.ServerName) error {
+		unit := framehost.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: BackendUnit(name)}
+		if active, seen := visiting[unit]; seen {
+			if active {
+				return fmt.Errorf("%w: cyclic dependency at %s", plugin.ErrInvalid, unit)
+			}
+			return nil
+		}
+		if !snapshot.Installation.ServerEnabled(name) {
+			return errors.Join(ErrDependencyMissing, plugin.ErrUnavailable)
+		}
+		visiting[unit] = true
+		hosted, err := hostChoices(unit, snapshot.Selected.Isolated())
+		if err != nil {
+			return err
+		}
+		choices = append(choices, hosted...)
+		for _, contribution := range snapshot.Selected.Declaration().Contributions {
+			if contribution.Server != name {
+				continue
+			}
+			for _, required := range contribution.Requires {
+				choice := framehost.BindingChoice{Unit: unit, Slot: requirementSlot(contribution.ID, required.ID), Providers: []framehost.ExportRef{}}
+				providers, err := c.candidates(required)
+				if err != nil {
+					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
+				}
+				if len(providers) == 0 && !required.Optional {
+					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, errors.Join(ErrDependencyMissing, plugin.ErrUnavailable))
+				}
+				for _, provider := range providers {
+					source, err := provider.exportRef()
+					if err != nil {
+						return err
+					}
+					choice.Providers = append(choice.Providers, source)
+					if err := visit(c.installations[provider.InstallationID()], provider.ServerID().Name()); err != nil {
+						return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
+					}
+				}
+				choices = append(choices, choice)
+			}
+		}
+		visiting[unit] = false
+		return nil
+	}
+	if err := visit(root, server); err != nil {
+		return nil, err
+	}
+	return choices, nil
+}
+
 func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingChoice, error) {
 	server, err := BackendServer(source.UnitID)
 	if err != nil {

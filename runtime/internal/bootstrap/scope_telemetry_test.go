@@ -49,8 +49,8 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	runtime := poMCPOpen(t, cfg)
 	t.Cleanup(resumeObserver)
 	t.Cleanup(releaseModel)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "observe durable exit"})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "observe durable exit"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	waitForSignal(t, observer.started, "the live Scope process span")
 	releaseModel()
 	awaitBoundary(t, events, "Run completion while telemetry is held")
-	completed, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	completed, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || completed.Run.Outcome == nil || completed.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the Run did not commit its completion: %+v, %v", completed, err)
 	}

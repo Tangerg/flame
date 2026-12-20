@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -14,11 +15,11 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	source, digest := releaseChoiceSource(t, "installation receipt")
-	request := protocol.InstallPluginRequest{Source: source}
+	request := protocol.InstallPluginRequest{Source: r.packageSource(source)}
 	const key = "install-original-release"
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsInstall, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsInstall, request, protocol.CommandOptions{
 		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
@@ -29,19 +30,19 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(page.Data) != 0 {
+	if page := r.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation]); len(page.Data) != 0 {
 		t.Fatalf("%d installations escaped the acknowledgement transaction", len(page.Data))
 	}
-	first := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginReleaseRef)
-	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: first.InstallationID}, "uninstall-acknowledged-installation")
+	first := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginInstallation)
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(first.ID), "uninstall-acknowledged-installation")
 	if release, err := cfg.stores.PluginReleases.Get(t.Context(), digest); err != nil || release.Digest() != digest {
 		t.Fatalf("uninstall lost the original acknowledged release %s: %v", digest, err)
 	}
-	replayed := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginReleaseRef)
-	if *replayed != *first {
+	replayed := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginInstallation)
+	if !reflect.DeepEqual(replayed, first) {
 		t.Fatal("install replay changed the original release identity")
 	}
-	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(page.Data) != 0 {
+	if page := r.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation]); len(page.Data) != 0 {
 		t.Fatal("install replay restored the removed installation")
 	}
 }
@@ -54,12 +55,12 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	r := poMCPOpen(t, cfg)
 	installed := r.installAndInspect(source, "install-for-configuration")
 	disable := protocol.ConfigurePluginRequest{
-		InstallationID: installed.ID, Digest: installed.Selected.Digest,
-		ServerChanges: map[string]protocol.PluginComponentChange{server: protocol.PluginComponentDisable},
+		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
+		Servers: map[string]bool{server: false},
 	}
 	const key = "configure-original-disable"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsConfigure, disable, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsConfigure, disable, protocol.CommandOptions{
 		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
@@ -77,15 +78,17 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	r.must(delivery.PluginsConfigure, disable, key)
 	requireDisabled(true)
 	enable := protocol.ConfigurePluginRequest{
-		InstallationID: installed.ID, Digest: installed.Selected.Digest,
-		ServerChanges: map[string]protocol.PluginComponentChange{server: protocol.PluginComponentEnable},
+		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
+		Servers: map[string]bool{server: true},
 	}
 	r.must(delivery.PluginsConfigure, enable, "configure-later-enable")
 	r.must(delivery.PluginsConfigure, disable, key)
 	requireDisabled(false)
 
 	const unchanged = "confirm-current-server-configuration"
+	enable.Version = r.installation(installed.ID).Version
 	r.must(delivery.PluginsConfigure, enable, unchanged)
+	disable.Version = r.installation(installed.ID).Version
 	r.must(delivery.PluginsConfigure, disable, "configure-later-disable")
 	r.must(delivery.PluginsConfigure, enable, unchanged)
 	requireDisabled(true)

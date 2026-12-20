@@ -15,6 +15,8 @@ const (
 	headerAuthorization  = "Authorization"
 	headerContentType    = "Content-Type"
 	headerIdempotencyKey = "Idempotency-Key"
+	headerRealm          = "Flame-Realm-Credential"
+	headerUse            = "Flame-Use"
 	headerScope          = "Flame-Scope"
 	headerRequestID      = "X-Request-Id"
 	headerMethod         = "X-Method"
@@ -40,7 +42,7 @@ func requestHeaders() []string {
 		"Accept",
 		headerContentType,
 		headerIdempotencyKey,
-		headerScope,
+		headerScope, headerRealm, headerUse,
 		headerMethod,
 		headerRevision,
 		headerFilename, headerPurpose, headerSHA256,
@@ -95,14 +97,14 @@ type EnumSpec struct {
 }
 
 type HeaderSpec struct {
-	Authorization             string
-	ContentType               string
-	IdempotencyKey            string
-	Scope                     string
-	RequestID                 string
-	Method                    string
-	Revision                  string
-	Purpose, Filename, SHA256 string
+	Authorization                                   string
+	ContentType                                     string
+	IdempotencyKey                                  string
+	Scope                                           string
+	RequestID                                       string
+	Method                                          string
+	Revision                                        string
+	Purpose, Filename, SHA256, RealmCredential, Use string
 }
 
 type ContractSpec struct {
@@ -179,7 +181,7 @@ var endpointRegistry = struct {
 		},
 	},
 	Enums: []EnumSpec{
-		{Type: reflect.TypeFor[ReadinessState](), Values: []string{string(ready), string(blocked)}},
+		{Type: reflect.TypeFor[ReadinessState](), Values: []string{string(starting), string(ready), string(draining), string(blocked)}},
 	},
 }
 
@@ -190,7 +192,7 @@ func Contract() ContractSpec {
 			IdempotencyKey: headerIdempotencyKey, Scope: headerScope,
 			RequestID: headerRequestID,
 			Method:    headerMethod, Revision: headerRevision,
-			Purpose: headerPurpose, Filename: headerFilename, SHA256: headerSHA256,
+			RealmCredential: headerRealm, Use: headerUse, Purpose: headerPurpose, Filename: headerFilename, SHA256: headerSHA256,
 		},
 		Endpoints: make([]EndpointSpec, len(endpointRegistry.Endpoints)),
 		Enums:     make([]EnumSpec, len(endpointRegistry.Enums)),
@@ -212,7 +214,7 @@ func registerEndpoints(router *chi.Mux, server *Server) {
 		handler := endpoint.handler
 		var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.RawPath != "" || (r.Method == http.MethodGet && r.ContentLength != 0) {
-				writeProblem(w, problemInvalidRequest, "unexpected query, encoded path or body")
+				writeProblem(w, protocol.ErrInvalidRequest, "unexpected query, encoded path or body")
 				return
 			}
 			handler(server, w, r)
@@ -220,7 +222,16 @@ func registerEndpoints(router *chi.Mux, server *Server) {
 		switch endpoint.Authentication {
 		case EndpointAuthenticationLocalToken:
 			routed = server.protectRuntime(routed)
-		case EndpointAuthenticationNone, EndpointAuthenticationRealm:
+		case EndpointAuthenticationRealm:
+			control := routed
+			routed = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if server.grant != nil || !server.trustedRequest(r) {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				control.ServeHTTP(w, r)
+			})
+		case EndpointAuthenticationNone:
 		default:
 			panic("http: endpoint has invalid authentication policy")
 		}

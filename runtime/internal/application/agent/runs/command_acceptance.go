@@ -83,7 +83,7 @@ func (a CommandAcceptance) Validate() error {
 		}
 	}
 	if a.Operation == CommandSteerInput {
-		_, err := MaterializeUserMessage(a.UserItemID, a.SteerInput)
+		_, err := MaterializeUserMessage(a.SteerInput)
 		return err
 	}
 	if len(a.SteerInput) != 0 {
@@ -212,7 +212,5 @@ func lookupAcceptedCommand(ctx context.Context, acceptances commandAcceptanceRea
 	if !found {
 		return StartResult{}, false, nil
 	}
-	return StartResult{
-		RunID: accepted.RunID, SegmentID: accepted.SegmentID, UserItemID: accepted.UserItemID,
-	}, true, nil
+	return StartResult{RunID: accepted.RunID}, true, nil
 }

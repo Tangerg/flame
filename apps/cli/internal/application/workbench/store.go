@@ -99,8 +99,8 @@ type Workspace struct {
 }
 
 func (w Workspace) Validate() error {
-	if err := protocol.ValidateWireTree((protocol.WorkspaceRef{Path: w.Path})); err != nil {
-		return fmt.Errorf("workspace reference: %w", err)
+	if w.Path == "" {
+		return errors.New("workspace path is empty")
 	}
 	if w.LastOpened.IsZero() {
 		return errors.New("workspace last-opened time is empty")

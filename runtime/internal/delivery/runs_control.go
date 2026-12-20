@@ -4,27 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-func (s *Handler) CancelRun(ctx context.Context, in protocol.CancelRunRequest) (*protocol.Cancellation, error) {
-	command, err := s.cancellationCommand(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	result, err := s.runCancellations.Cancel(ctx, command)
-	if err != nil {
-		return nil, wireCancellationError(err)
-	}
-	return presentCancelResult(result), nil
-}
 
 func (s *Handler) cancellationCommand(ctx context.Context, in protocol.CancelRunRequest) (runs.CancelCommand, error) {
 	id, err := runParameter(in.RunID)
@@ -42,25 +28,23 @@ func (s *Handler) cancellationCommand(ctx context.Context, in protocol.CancelRun
 	if !child && !matchesCondition(s.views.cancelAction(ctx, in.SessionKey, in.RunID, false), in.Condition) {
 		return runs.CancelCommand{}, protocol.ErrConditionStale
 	}
-	allowed := s.requestCanUseFeature(ctx, protocol.FeatureChildRuns)
-	if child && !allowed {
-		return runs.CancelCommand{}, wireRunAccessError(runs.ErrChildRunNotAllowed)
-	}
-	return runs.CancelCommand{RunID: id, Reason: in.Reason, AllowChildRun: allowed,
+	return runs.CancelCommand{RunID: id, Reason: in.Reason,
 		Address: &runs.CancellationAddress{SessionID: sessionID, HistoryID: in.HistoryID, Child: child}}, nil
 }
 
 func wireCancellationError(err error) error {
 	_, settlementFailed := errors.AsType[*runs.CancellationSettlementError](err)
 	switch {
+	case errors.Is(err, runs.ErrCancellationPending):
+		return protocol.ErrCommandProcessing
 	case settlementFailed:
-		return protocol.NewFailure(protocol.ErrInternalError, "cancellation settlement could not be confirmed", err)
+		return protocol.NewFailure(protocol.ErrInternal, "cancellation settlement could not be confirmed", err)
 	case errors.Is(err, runs.ErrCancellationTargetChanged):
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrRunFinished):
-		return protocol.ErrRunFinished
+		return protocol.ErrRunNotCancellable
 	case errors.Is(err, rundomain.ErrSessionBusy):
-		return protocol.ErrSessionBusy
+		return protocol.ErrConditionStale
 	case errors.Is(err, runs.ErrSegmentRecovering):
 		return wireLiveSegmentError(err)
 	case errors.Is(err, runs.ErrOriginalSourcePending):
@@ -73,7 +57,7 @@ func wireCancellationError(err error) error {
 }
 
 func wireOriginalSourcePending(err error) protocol.Failure {
-	return protocol.NewFailure(protocol.ErrPluginUnavailable, "the original tool source is temporarily unavailable", err)
+	return protocol.NewFailure(protocol.ErrUnavailable, "the original tool source is temporarily unavailable", err)
 }
 
 func (s *Handler) SteerRun(ctx context.Context, in protocol.SteerRunRequest) (*protocol.Delivery, error) {
@@ -102,7 +86,7 @@ func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, c
 	if err != nil {
 		return err
 	}
-	current, err := s.queries.RunDetail(ctx, s.runQuery(ctx, runID), sessionID, in.HistoryID)
+	current, err := s.queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return protocol.ErrHistoryChanged
 	}
@@ -110,7 +94,7 @@ func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, c
 		return wireRunAccessError(err)
 	}
 	if current.Lineage().IsChild() {
-		return protocol.ErrRunNotRoot
+		return protocol.ErrInvalidParams
 	}
 	segment := current.ActiveSegmentID()
 	if err := runs.RequireRunningSegment(current.Run, segment); err != nil {
@@ -121,7 +105,7 @@ func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, c
 		return protocol.ErrRunStopping
 	}
 	if control.Recovering {
-		return protocol.ErrSessionBusy
+		return protocol.ErrConditionStale
 	}
 	if !matchesCondition(s.views.steerAction(ctx, in.SessionKey, in.RootRunID, segment.String()), in.Condition) {
 		return protocol.ErrConditionStale
@@ -145,13 +129,10 @@ func wireSteerError(err error) error {
 		return protocol.ErrRunStopping
 	}
 	if errors.Is(err, runs.ErrCommandKeyConflict) {
-		return protocol.ErrIdempotencyConflict
+		return protocol.ErrKeyConflict
 	}
-	if input, ok := errors.AsType[*runs.InputBlockError](err); ok {
-		return invalidWireContentBlock(input.Index, wireContentField(input.Field), input.Detail)
-	}
-	if errors.Is(err, runs.ErrInputRequired) || errors.Is(err, runs.ErrUnsupportedMedia) {
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+	if invalid := inputError(err); invalid != nil {
+		return invalid
 	}
 	return wireLiveSegmentError(err)
 }
@@ -159,7 +140,6 @@ func wireSteerError(err error) error {
 const (
 	sessionIDField = "sessionId"
 	runIDField     = "runId"
-	segmentIDField = "segmentId"
 )
 
 func sessionParameter(text string) (identity.SessionID, error) {

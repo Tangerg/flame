@@ -21,11 +21,12 @@ import {
 import {
   bindOperations,
   useContextState,
+  contributionTopic,
   watchRuntimeTopics,
   type ComponentContext,
 } from "@flame/component-sdk";
 import {
-  ANALYZERS_JSON,
+  analyzerPoint,
   analyzeMethod,
   listMethod,
   updateMethod,
@@ -67,7 +68,7 @@ export function Board({ context }: { context: ComponentContext }) {
       throw new Error("Reviews requires its declared callable contribution");
     return { ...context, binding: context.binding };
   }, [context]);
-  const identity = `${bound.binding.installationId}/${bound.binding.digest}/${bound.binding.contribution}`;
+  const identity = `${bound.binding.installationId}/${bound.binding.release}/${bound.binding.contributionId}`;
   return <ReviewsBoard key={identity} context={bound} />;
 }
 
@@ -129,20 +130,26 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           if (review) {
             try {
               const values = await context.track(() =>
-                context.runtime.plugins.resolvePoint(
+                context.runtime.bindings.point(
                   {
-                    contract: ANALYZERS_JSON,
+                    owner: {
+                      installationId: context.binding.installationId,
+                      release: context.binding.release,
+                    },
+                    pointId: analyzerPoint,
                     target: {
                       scope: "installation",
                       reference: context.binding.installationId,
                     },
-                    attributes: JSON.stringify({ reviewStatus: review.status }),
-                    order: [],
+                    attributes: { reviewStatus: review.status },
                   },
                   signal,
                 ),
               );
-              analyzers = { type: "ready", available: values.data.length > 0 };
+              analyzers = {
+                type: "ready",
+                available: values.matches.length > 0,
+              };
             } catch (error) {
               analyzers = { type: "failed", message: failureMessage(error) };
             }
@@ -190,7 +197,7 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
       .track(() =>
         watchRuntimeTopics(
           context.runtime,
-          { topics: ["plugins.dataChanged"] },
+          { topics: [contributionTopic(context), { name: "bindings" }] },
           signal,
           () => void refresh(signal),
         ),

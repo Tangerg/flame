@@ -1,3 +1,4 @@
+import { AttachmentBlock } from "@/features/chat/message/ui/cards/index";
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { space } from "@flame/ui/tokens.stylex";
@@ -52,11 +53,6 @@ const styles = stylex.create({
   delegatedRuns: { paddingInlineStart: space.s6 },
 });
 
-// The Run an awaitable item resumes, once the Session reports it waiting.
-function resumeRun(facts: TurnFacts, itemId: string | undefined): string | undefined {
-  return itemId === undefined ? undefined : facts.awaiting.get(itemId)?.rootRunId;
-}
-
 function renderToolBlock(
   tool: ToolCall | undefined,
   facts: TurnFacts,
@@ -104,11 +100,7 @@ function renderBlock(
   switch (block.kind) {
     case "text":
       return (
-        <div
-          key={key}
-          data-slot="message-text"
-          {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}
-        >
+        <div key={key} data-slot="message-text" {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}>
           <MarkdownMessage
             text={block.text}
             streaming={block.status === "running"}
@@ -121,6 +113,10 @@ function renderBlock(
     case "image":
       return <ImageBlock key={key} mime={block.mime} data={block.data} imageNumber={imageNumber} />;
 
+    case "attachment":
+      return <AttachmentBlock key={key} file={block} />;
+    case "restricted":
+      return <ReferenceBlock key={key} label={block.reason} text="" />;
     case "reference":
       return <ReferenceBlock key={key} label={block.label} text={block.text} />;
 
@@ -140,11 +136,9 @@ function renderBlock(
     case "question":
       return (
         <QuestionCard
-          key={block.itemId ?? key}
-          sessionId={ctx.sessionId}
+          key={(block.itemId && facts.awaiting.get(block.itemId)?.id) ?? block.itemId ?? key}
+          request={block.itemId ? facts.awaiting.get(block.itemId) : undefined}
           status={block.status}
-          resumeRunId={resumeRun(facts, block.itemId)}
-          itemId={block.itemId}
           questions={block.questions}
           answered={block.answered}
           answers={block.answers}
@@ -188,9 +182,8 @@ function renderUnit(
   if (unit.approval) {
     return (
       <ApprovalCard
-        sessionId={ctx.sessionId}
-        resumeRunId={unit.approval.rootRunId}
-        request={unit.approval.request}
+        key={unit.approval.id + ":" + unit.approval.answer.condition?.token}
+        request={unit.approval}
       />
     );
   }
@@ -334,7 +327,10 @@ export function renderMessageBlocks(
     return (
       <div
         key={renderUnitKey(message.id, first)}
-        {...stylex.props(seamStep[unitSeam(previous, first) ?? "none"], images && styles.promptImages)}
+        {...stylex.props(
+          seamStep[unitSeam(previous, first) ?? "none"],
+          images && styles.promptImages,
+        )}
       >
         {images ? children : <UserMessageFold>{children}</UserMessageFold>}
       </div>

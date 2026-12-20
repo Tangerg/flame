@@ -1,7 +1,7 @@
 package delivery
 
 import (
-	"context"
+	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -9,13 +9,7 @@ import (
 const feedbackCreate Name = "feedback.record"
 
 func registerFeedback(registry *Registry) {
-	registry.commandAck(MethodMeta{
-		Name: feedbackCreate, GoName: "CreateFeedback", Errors: pluginProviderErrors(),
-	}, func(service interface {
-		CreateFeedback(context.Context, protocol.FeedbackRequest) error
-	}, ctx context.Context, request protocol.FeedbackRequest) error {
-		return service.CreateFeedback(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitFeedback(context.Context, protocol.FeedbackRequest, atomicOutcome) error
-	}).commitFeedback))
+	registry.command(MethodMeta{
+		Name: feedbackCreate, GoName: "RecordFeedback", Errors: []error{protocol.ErrSourceChanged, protocol.ErrSourceUnsettled, protocol.ErrLocationInvalid, protocol.ErrPluginRefused, protocol.ErrWorkflowUnavailable, protocol.ErrNotFound, protocol.ErrHistoryChanged}, Result: reflect.TypeFor[*protocol.Annotation](),
+	}, atomicReplay((*Handler).commitFeedback))
 }

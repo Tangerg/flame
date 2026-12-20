@@ -1,48 +1,48 @@
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type {
+  SessionView,
   SetApprovalModeRequest,
   SetPlanModeRequest,
   EffectiveMode,
   Policy,
-  ForkWorktreeConfirmation,
+  HistoryPreview,
   InputBlock,
-  PendingInterruptSet,
-  RollbackSessionResponse,
-  SessionForkPreview,
+  Action,
+  AnswerSet,
+  Answer,
+  Item,
+  Delivery,
+  PreviewRequest,
+  ApprovalPreview,
+  RunOptions,
   InputRecord,
-  TaskWorktree,
   UsageBucket,
 } from "@flame/runtime-client/wire";
-import { type RestoreType } from "@/foundation/protocolValues.generated";
-export type { RestoreType };
-import { type AgentItem, type AgentRunFact } from "@/features/agent/public/events";
-import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
+import { type RollbackScope } from "@/foundation/protocolValues.generated";
+export type { RollbackScope };
+import type { AgentRunView } from "@/features/agent/public/sessionView";
 import { type AgentPlan } from "@/features/agent/public/sessionView";
 import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
-export type AgentSteerInput = { runId: string; userItemId: string; input: InputBlock[] };
+export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
 
 export interface AgentHistoryPage {
-  items: AgentItem[];
-  runs: readonly AgentRunFact[];
+  items: Item[];
+  runs: readonly AgentRunView[];
+  media: ReadonlyMap<string, Exclude<DraftPart, { kind: "text" }>>;
   beforeItems?: string;
 }
 
 export interface AgentSessionSnapshot extends AgentHistoryPage {
   historyId: string;
-  pendingInterruptSets: PendingInterruptSet[];
+  openSet: AnswerSet | null;
+  start: Action;
   plan?: AgentPlan;
   inputs?: InputRecord[];
 }
 
-interface SessionRollbackBasis {
-  expectedLastRootRunId: string;
-  expectedWorkspaceId?: string;
-}
-
 export interface AgentSessionMaterialRead {
   snapshot: AgentSessionSnapshot;
-  rollbackBasis: SessionRollbackBasis;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   acknowledgeRecoveredCommands?: () => void;
   retiredSteers?: AgentSteerInput[];
@@ -50,30 +50,18 @@ export interface AgentSessionMaterialRead {
   unresolvedOpenings?: AgentOpeningCommand[];
 }
 
-export interface AgentOpeningRecovery extends AgentOpeningAcceptance {
-  releaseObservation?(): Promise<void>;
-}
-
 export type AgentOpeningCommand = (
-  | {
-      operation: "start";
-      input: InputBlock[];
-      options: AgentRunStartOptions;
-      generation?: Record<string, unknown>;
-    }
-  | { operation: "resume"; runId: string; input?: InputBlock[]; responses: InterruptResumeInput[] }
+  | { operation: "start"; input: InputBlock[]; options?: RunOptions }
+  | { operation: "respond"; runId: string; input?: InputBlock[]; answers: Answer[] }
 ) & {
   idempotencyKey: string;
   receipt: "notRecorded" | "unknown";
-  retry(): Promise<AgentOpeningRecovery>;
+  retry(): Promise<AgentOpeningAcceptance>;
 };
 
 export type AgentSessionUsage = UsageBucket;
 
-export interface AgentSteerSubmission extends Promise<{
-  type: "accepted" | "retired";
-  userItemId: string;
-}> {
+export interface AgentSteerSubmission extends Promise<Delivery> {
   readonly idempotencyKey: string;
   retry(): AgentSteerSubmission;
 }
@@ -81,7 +69,7 @@ export interface AgentSteerSubmission extends Promise<{
 export interface AgentUnresolvedSteer {
   idempotencyKey: string;
   runId: string;
-  input: InputBlock[];
+  input: DraftPart[];
   retry(): AgentSteerSubmission;
 }
 
@@ -89,10 +77,12 @@ export type AgentSessionCreation =
   | { type: "confirmed"; sessionId: string }
   | { type: "unconfirmed"; idempotencyKey: string; retry(): Promise<AgentSessionCreation> };
 
+export type SessionLocation =
+  { cwd: string; workspaceId?: never } | { workspaceId: string; cwd?: never };
 export interface AgentRuntimeGateway {
-  createSession(input: { cwd: string; projectId?: string }): Promise<AgentSessionCreation>;
+  createSession(input: SessionLocation & { projectId?: string }): Promise<AgentSessionCreation>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
-  loadProjectWorkspace(projectId: string): Promise<string | undefined>;
+  loadProjectWorkspaceId(projectId: string): Promise<string | undefined>;
   deleteSession(
     target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
   ): Promise<void>;
@@ -101,45 +91,51 @@ export interface AgentRuntimeGateway {
     sessionId: string;
     version: string;
     title?: string;
-    cwd?: string;
+    location?: SessionLocation;
     projectId?: string | null;
   }): Promise<AgentSessionSummary>;
-  previewSessionFork(sessionId: string, signal?: AbortSignal): Promise<SessionForkPreview>;
-  listAvailableTaskWorktrees(cwd: string, signal?: AbortSignal): Promise<TaskWorktree[]>;
+  previewSessionFork(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<{ review: HistoryPreview; destination: string; patch: string }>;
+  listAvailableTaskWorktrees(
+    workspaceId: string,
+    signal?: AbortSignal,
+  ): Promise<{ id: string; workspaceId: string; path: string }[]>;
   forkSession(input: {
     sessionId: string;
     fromRunId?: string;
-    expectedWorkspacePath?: string;
-    worktree?: ForkWorktreeConfirmation;
+    expectedWorkspaceId?: string;
+    review?: HistoryPreview;
   }): Promise<string>;
   loadSessionSnapshot(
     sessionId: string,
     signal?: AbortSignal,
+    baseline?: SessionView,
   ): Promise<AgentSessionMaterialRead | null>;
   loadSessionHistoryPage(
     sessionId: string,
+    historyId: string,
     beforeItems: string,
     signal?: AbortSignal,
   ): Promise<AgentHistoryPage>;
-  loadOpeningItemId(runId: string, signal?: AbortSignal): Promise<string | undefined>;
-  loadRollbackBoundary(sessionId: string, runId: string): Promise<{ toRunId?: string } | null>;
   loadSessionUsage(sessionId: string, signal?: AbortSignal): Promise<AgentSessionUsage>;
-  rollbackSession(
-    input: SessionRollbackBasis & {
-      sessionId: string;
-      toRunId?: string;
-      restoreType?: RestoreType;
-    },
-  ): Promise<Pick<RollbackSessionResponse, "droppedRuns">>;
+  rollbackSession(input: {
+    sessionId: string;
+    historyId?: string;
+    runId: string;
+    openingItemId?: string;
+    scope: RollbackScope;
+  }): Promise<{ draftId?: string; userInput?: DraftPart[]; recovered: boolean } | null>;
   prepareSteer(
     sessionId: string,
     historyId: string,
     rootRunId: string,
-    input: InputBlock[],
+    input: DraftPart[],
+    condition: string,
   ): Promise<() => AgentSteerSubmission>;
   isInputReceiptUnknown(error: unknown): boolean;
-  isRunGone(error: unknown): boolean;
-  isReplayLost(error: unknown): boolean;
+  previewAnswer(request: PreviewRequest, signal?: AbortSignal): Promise<ApprovalPreview>;
   setApprovalMode(request: SetApprovalModeRequest): Promise<Policy>;
   setPlanMode(request: SetPlanModeRequest): Promise<EffectiveMode>;
   forgetApprovalRule(id: string, version: string): Promise<void>;

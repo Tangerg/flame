@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/model"
@@ -67,20 +66,8 @@ func (t *tsEmitter) problemCodes() {
 	for _, name := range slices.Sorted(maps.Keys(codes)) {
 		t.line("  %s: %d,", wiregen.Literal(name), codes[name])
 	}
-	t.line("} as const satisfies Partial<Record<ProblemData['type'], number>>;")
+	t.line("} as const;")
 	t.line("")
-	actions, ok := protocol.WireEnumValues(reflect.TypeFor[protocol.RecoveryAction]())
-	if !ok {
-		panic("contractgen: RecoveryAction has no registered wire values")
-	}
-	quoted := make([]string, len(actions))
-	for index, action := range actions {
-		quoted[index] = wiregen.Literal(action)
-	}
-	t.line("// The default next move a client offers for a problem, by where it arrived.")
-	t.line("export type RecoveryAction = %s;", strings.Join(quoted, " | "))
-	t.line("")
-	t.line("// A failed request's problem.")
 	t.line("export const PROBLEM_RECOVERY = {")
 	for _, name := range slices.Sorted(maps.Keys(codes)) {
 		recovery, declared := protocol.RecoveryFor(name)
@@ -89,16 +76,7 @@ func (t *tsEmitter) problemCodes() {
 		}
 		t.line("  %s: %s,", wiregen.Literal(name), wiregen.Literal(string(recovery)))
 	}
-	t.line("} as const satisfies Partial<Record<ProblemData['type'], RecoveryAction>>;")
-	t.line("")
-	t.line("// A problem that ended a Run, tool call or Item.")
-	t.line("export const RUN_PROBLEM_RECOVERY = {")
-	for _, contract := range dispatch.ProblemContracts() {
-		if slices.Contains(contract.Channels, dispatch.ProblemChannelExecution) {
-			t.line("  %s: %s,", wiregen.Literal(contract.Type), wiregen.Literal(string(contract.ExecutionRecovery)))
-		}
-	}
-	t.line("} as const satisfies Partial<Record<ProblemData['type'], RecoveryAction>>;")
+	t.line("} as const satisfies Record<keyof typeof PROBLEM_CODES, Recovery>;")
 	t.line("")
 }
 
@@ -115,6 +93,8 @@ func (t *tsEmitter) httpHeaders() {
 	t.line("  filename: %s,", wiregen.Literal(headers.Filename))
 	t.line("  purpose: %s,", wiregen.Literal(headers.Purpose))
 	t.line("  sha256: %s,", wiregen.Literal(headers.SHA256))
+	t.line("  realmCredential: %s,", wiregen.Literal(headers.RealmCredential))
+	t.line("  use: %s,", wiregen.Literal(headers.Use))
 	t.line("} as const;")
 	t.line("")
 }
@@ -128,6 +108,14 @@ func (t *tsEmitter) httpEndpoints() {
 	t.line("} as const;")
 	t.line("")
 
+	t.line("export const HTTP_FAILURES = {")
+	failures := protocol.HTTPFailures()
+	for _, name := range slices.Sorted(maps.Keys(failures)) {
+		spec := failures[name]
+		t.line("  %s: { status: %d, recovery: %s },", wiregen.Literal(name), spec.Status, wiregen.Literal(string(spec.Recovery)))
+	}
+	t.line("} as const satisfies Record<string, { status:number; recovery: Recovery }>;")
+	t.line("")
 	t.line("// HTTP entrypoints implemented by this runtime build.")
 	t.line("export const HTTP_ENDPOINTS = {")
 	contract := runtimehttp.Contract()
@@ -221,14 +209,14 @@ func (t *tsEmitter) protocolVersion() {
 	t.line("// The wire version this runtime serves; a client states it in request metadata.")
 	t.line("export const PROTOCOL_VERSION = %s;", wiregen.Literal(protocol.Version))
 	t.line("")
-	t.line("// The only Session Artifact version this runtime imports or exports.")
-	t.line("export const SESSION_ARTIFACT_VERSION = %d;", protocol.SessionArtifactVersion)
+	t.line("export const ARCHIVE_REVISION = %s;", wiregen.Literal(protocol.ArchiveRevision))
+	t.line("export const TRAJECTORY_REVISION = %s;", wiregen.Literal(protocol.TrajectoryRevision))
 	t.line("")
 	t.line("export const GOAL_WORKFLOW = %s;", wiregen.Literal(goalworkflow.Reference))
 	t.line("// The maximum length of one opaque pagination cursor on the public wire.")
 	t.line("export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = %d;", protocol.MaximumPaginationCursorCharacters)
 	t.line("")
-	t.line("export const MAXIMUM_MCP_HANDSHAKE_SECONDS = %d;", duration.MaxSeconds)
+	t.line("export const MAXIMUM_MCP_HANDSHAKE_MS = %d;", duration.MaxMilliseconds)
 	t.line("")
 	t.line("// Public Unicode code-point ceilings for model-selection identities.")
 	t.line("export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = %d;", model.MaximumProviderIdentityCharacters)
@@ -239,9 +227,9 @@ func (t *tsEmitter) protocolVersion() {
 	t.line("// Public framing of one opaque Schedule resource identity.")
 	t.line("")
 	t.line("// Public framing and maximum length of one opaque Run event identity.")
-	t.line("export const RUN_EVENT_ID_PREFIX = %s;", wiregen.Literal(protocol.IDPrefixEvent))
 	t.line("")
 	t.line("export const IDEMPOTENCY_KEY_PATTERN = %s;", wiregen.Literal(protocol.IdempotencyKeyPattern))
+	t.line("export const MINIMUM_IDEMPOTENCY_KEY_CHARACTERS = %d;", protocol.MinimumIdempotencyKeyCharacters)
 	t.line("export const MAXIMUM_IDEMPOTENCY_KEY_CHARACTERS = %d;", protocol.MaximumIdempotencyKeyCharacters)
 	t.line("")
 	t.line("// Largest integer identity represented exactly by every supported JSON consumer.")

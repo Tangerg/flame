@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const itemKindSQL = `CASE json_extract(h.payload,'$.kind')
@@ -22,7 +23,8 @@ const itemKindSQL = `CASE json_extract(h.payload,'$.kind')
 
 const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred_at)`
 
-const itemRecordSQL = `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + visibleTranscriptColumns + `,
+func itemRecordSQL(columns string) string {
+	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.finished_at,r.outcome,` + inputEvidence + `,
     (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child WHERE child.spawned_by_item_id=h.item_id),
     CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
@@ -40,13 +42,34 @@ const itemRecordSQL = `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `
     JOIN runs r ON r.run_id=h.run_id
     LEFT JOIN session_inputs i ON i.item_id=h.item_id AND i.run_id=h.run_id
     WHERE json_extract(h.payload,'$.kind')!='reasoning'`
+}
+
+func (t *TranscriptStore) LastOrdinal(ctx context.Context, id identity.SessionID) (int64, error) {
+	query := `SELECT coalesce(max(seq),0) FROM history_items`
+	var args []any
+	if !id.IsZero() {
+		query += " WHERE session_id=?"
+		args = append(args, id)
+	}
+	var through int64
+	err := t.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(&through)
+	return through, err
+}
 
 func (t *TranscriptStore) WalkItems(ctx context.Context, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit func(sessions.ItemRecord) (bool, error)) error {
-	query := itemRecordSQL
+	return t.walkItems(ctx, visibleTranscriptColumns, f, after, limit, visit)
+}
+
+func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit func(sessions.ItemRecord) (bool, error)) error {
+	query := itemRecordSQL(columns)
 	var args []any
 	if !f.SessionID.IsZero() {
 		query += " AND h.session_id=? AND s.history_id=?"
 		args = append(args, f.SessionID, f.HistoryID)
+	}
+	if f.Through > 0 {
+		query += " AND h.seq<=?"
+		args = append(args, f.Through)
 	}
 	if !f.ItemID.IsZero() {
 		query += " AND h.item_id=?"

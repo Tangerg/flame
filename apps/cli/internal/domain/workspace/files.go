@@ -4,20 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type FileEntry struct {
-	Path       string
-	Type       protocol.FileEntryType
-	SizeBytes  *int64
-	ModifiedAt time.Time
-}
-
 type FileListing struct {
-	Entries []FileEntry
+	Entries []protocol.FileEntry
 }
 
 func (f FileListing) Validate() error {
@@ -65,23 +57,21 @@ func (r ReadRequest) Validate() error {
 }
 
 type FileContent struct {
-	Content    string
-	TotalLines int
-	Truncated  bool
-	StartLine  int
-	EndLine    int
+	Content string
+
+	Truncated bool
+	StartLine int
+	EndLine   int
 }
 
 func (f FileContent) Validate() error {
 	switch {
 	case (f.StartLine == 0) != (f.EndLine == 0):
 		return errors.New("file content window is incomplete")
-	case f.StartLine == 0 && (f.Content != "" || !f.Truncated):
+	case f.StartLine == 0 && f.Content != "":
 		return errors.New("file content omitted its served window")
 	case f.EndLine > 0 && f.EndLine < f.StartLine:
 		return errors.New("file content window is reversed")
-	case f.EndLine > f.TotalLines:
-		return errors.New("file content window exceeds the file line count")
 	default:
 		return nil
 	}
@@ -89,9 +79,9 @@ func (f FileContent) Validate() error {
 
 func (f FileContent) Window() string {
 	if f.StartLine == 0 {
-		return fmt.Sprintf("no complete lines/%d", f.TotalLines)
+		return "no complete lines"
 	}
-	return fmt.Sprintf("lines %d-%d/%d", f.StartLine, f.EndLine, f.TotalLines)
+	return fmt.Sprintf("lines %d-%d", f.StartLine, f.EndLine)
 }
 
 type SearchRequest struct {
@@ -105,20 +95,6 @@ type SearchRequest struct {
 func (s SearchRequest) Validate() error {
 	if strings.TrimSpace(s.Workspace) == "" || strings.TrimSpace(s.Query) == "" {
 		return errors.New("workspace search requires workspace and query")
-	}
-	return nil
-}
-
-type SearchResult struct {
-	Matches  []protocol.GrepMatch
-	Total    int
-	Complete bool
-	Coverage protocol.GrepCoverage
-}
-
-func (s SearchResult) Validate() error {
-	if s.Total < len(s.Matches) {
-		return errors.New("workspace search total is smaller than its matches")
 	}
 	return nil
 }

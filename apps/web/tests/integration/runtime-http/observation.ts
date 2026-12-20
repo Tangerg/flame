@@ -1,12 +1,20 @@
 import { expect, onTestFinished } from "vitest";
-import { type FlameClient, type SessionId } from "@flame/runtime-client";
+import { type CatalogEvent, type FlameClient, type SessionId } from "@flame/runtime-client";
 import {
+  type WatchStart,
+  type SessionInfo,
   type GoalStatus,
-  type MCPDirectoryTarget,
-  type MCPServerID,
-  type RunEvent,
-  type RuntimeEvent,
-  type RuntimeSubscribeRequest,
+  type MCPServerTarget,
+  type GetRunRequest,
+  type Started,
+  type Run,
+  type SessionKey,
+  type AnswerSet,
+  type RespondRunRequest,
+  type Answer,
+  type Invalidation,
+  type TopicName,
+  type WatchRuntimeRequest,
 } from "@flame/runtime-client/wire";
 
 const runtimeNotReadyStatus = 503;
@@ -74,17 +82,21 @@ export async function waitUntilReady(
   throw new Error(`runtime did not become ready: ${processError()}`);
 }
 
-export async function observeRuntimeEvent<T>(
-  iterator: AsyncIterator<RuntimeEvent>,
+export async function observeInvalidation<T>(
+  iterator: AsyncIterator<CatalogEvent>,
   detail: string,
-  observe: (event: RuntimeEvent) => T | undefined | Promise<T | undefined>,
+  observe: (event: Invalidation) => T | undefined | Promise<T | undefined>,
 ): Promise<T> {
   const deadline = testDeadline(detail);
   try {
     while (true) {
       const result = await Promise.race([iterator.next(), deadline.promise]);
       if (result.done) throw new Error(`runtime event stream ended before ${detail}`);
-      const observation = await Promise.race([observe(result.value), deadline.promise]);
+      if (!result.value.invalidate)
+        throw new Error(
+          `unexpected catalog resync before ${detail}: ${result.value.resync.reason}`,
+        );
+      const observation = await Promise.race([observe(result.value.invalidate), deadline.promise]);
       if (observation !== undefined) return observation;
     }
   } finally {
@@ -92,47 +104,49 @@ export async function observeRuntimeEvent<T>(
   }
 }
 
-export function nextRuntimeEvent(
-  iterator: AsyncIterator<RuntimeEvent>,
-  type: RuntimeEvent["type"],
-) {
-  return observeRuntimeEvent(iterator, type, (event) => (event.type === type ? event : undefined));
+export function nextInvalidation(iterator: AsyncIterator<CatalogEvent>, type: TopicName) {
+  return observeInvalidation(iterator, type, (event) =>
+    event.topic.name === type ? event : undefined,
+  );
 }
 
-function affectsSession(event: RuntimeEvent, sessionId: string) {
-  return "sessionIds" in event && event.sessionIds?.includes(sessionId);
+function affectsSession(event: Invalidation, sessionId: string) {
+  return (
+    event.topic.sessionId === sessionId ||
+    (event.ref?.type === "Session" && event.ref.id === sessionId)
+  );
 }
 
 export function nextSingleSessionChange(
-  iterator: AsyncIterator<RuntimeEvent>,
-  type: RuntimeEvent["type"],
+  iterator: AsyncIterator<CatalogEvent>,
+  type: TopicName,
   sessionId: string,
 ) {
-  return observeRuntimeEvent(iterator, `${type} for ${sessionId}`, (event) => {
-    if (event.type !== type || !affectsSession(event, sessionId)) return;
-    expect(event).toMatchObject({ sessionIds: [sessionId] });
+  return observeInvalidation(iterator, `${type} for ${sessionId}`, (event) => {
+    if (event.topic.name !== type || !affectsSession(event, sessionId)) return;
+    if (!event.topic.sessionId) expect(event.ref).toEqual({ type: "Session", id: sessionId });
     return event;
   });
 }
 
-export async function collectSessionRuntimeEvents(
-  iterator: AsyncIterator<RuntimeEvent>,
-  types: readonly RuntimeEvent["type"][],
+export async function collectSessionChanges(
+  iterator: AsyncIterator<CatalogEvent>,
+  types: readonly TopicName[],
   sessionId: string,
-): Promise<RuntimeEvent[]> {
+): Promise<Invalidation[]> {
   const pending = new Set(types);
-  const collected: RuntimeEvent[] = [];
+  const collected: Invalidation[] = [];
   if (pending.size === 0) return collected;
-  return observeRuntimeEvent(iterator, `changes for ${sessionId}: ${types.join(", ")}`, (event) => {
-    if (!affectsSession(event, sessionId) || !pending.delete(event.type)) return;
+  return observeInvalidation(iterator, `changes for ${sessionId}: ${types.join(", ")}`, (event) => {
+    if (!affectsSession(event, sessionId) || !pending.delete(event.topic.name)) return;
     collected.push(event);
     if (pending.size === 0) return collected;
   });
 }
 
-export async function watchRuntimeEvents(client: FlameClient, request: RuntimeSubscribeRequest) {
+export async function watchCatalog(client: FlameClient, request: WatchRuntimeRequest) {
   const controller = new AbortController();
-  const subscription = await client.runtimeEvents.subscribe(request, controller.signal);
+  const subscription = await client.runtime.watch(request, controller.signal);
   const events = subscription.events[Symbol.asyncIterator]();
   const close = async () => {
     controller.abort();
@@ -143,12 +157,13 @@ export async function watchRuntimeEvents(client: FlameClient, request: RuntimeSu
 }
 
 export async function watchGoal(client: FlameClient, sessionId: SessionId) {
-  const { events } = await watchRuntimeEvents(client, { topics: ["goals.changed"] });
+  const { historyId } = (await client.sessions.get(sessionId)).card.session;
+  const { events } = await watchCatalog(client, { topics: [{ name: "goals", sessionId }] });
   return (status?: GoalStatus | null) => {
     const detail = `Goal ${sessionId} change (${status === null ? "cleared" : (status ?? "any status")})`;
-    return observeRuntimeEvent(events, detail, async (event) => {
-      if (event.type !== "goals.changed" || !affectsSession(event, sessionId)) return;
-      const goal = await client.goals.get(sessionId);
+    return observeInvalidation(events, detail, async (event) => {
+      if (event.topic.name !== "goals" || !affectsSession(event, sessionId)) return;
+      const { current: goal } = await client.goals.get({ sessionId, historyId });
       if (status === undefined || (goal?.status ?? null) === status) return goal;
     });
   };
@@ -156,55 +171,143 @@ export async function watchGoal(client: FlameClient, sessionId: SessionId) {
 
 // Managed owners and other servers publish on the same topic, so a test waits
 // for the change that names its own user server.
-export function nextUserMCPChange(events: AsyncIterator<RuntimeEvent>, server: string) {
-  return observeRuntimeEvent(events, `MCP ${server} change`, (event) =>
-    event.type === "mcp.changed" &&
-    event.servers?.some((id) => id.origin.type === "user" && id.name === server)
+export function nextUserMCPChange(events: AsyncIterator<CatalogEvent>, server: string) {
+  return observeInvalidation(events, `MCP ${server} change`, (event) =>
+    event.topic.name === "mcp" && event.ref?.type === "Server" && event.ref.id === server
       ? event
       : undefined,
   );
 }
 
-export async function readMCPDirectoryTarget(
+export async function readMCPServerTarget(
   client: FlameClient,
   name: string,
-): Promise<MCPDirectoryTarget> {
-  const { items } = await client.mcp.list();
-  const server = items.find(({ id }) => id.origin.type === "user" && id.name === name);
-  if (!server?.revision) throw new Error(`No directory revision for MCP server ${name}`);
-  return { server: server.id, expectedRevision: server.revision };
+): Promise<MCPServerTarget> {
+  const items = await client.mcp.servers({ origin: "user" }).autoPagingToArray();
+  const server = items.find((entry) => entry.name === name);
+  if (!server) throw new Error(`No MCP server ${name}`);
+  return { serverId: server.id, version: server.version };
 }
 
 export async function deleteUserMCPServers(client: FlameClient, ...names: string[]) {
-  const { items } = await client.mcp.list();
-  for (const { id, revision } of items) {
-    if (id.origin.type === "user" && names.includes(id.name))
-      await client.mcp.delete({ server: id, expectedRevision: revision });
+  const servers = await client.mcp.servers({ origin: "user" }).autoPagingToArray();
+  for (const server of servers) {
+    if (names.includes(server.name))
+      await client.mcp.delete({ serverId: server.id, version: server.version });
   }
 }
 
 export function waitForUserMCPConnection(
   client: FlameClient,
-  events: AsyncIterator<RuntimeEvent>,
-  server: string,
+  events: AsyncIterator<CatalogEvent>,
+  serverId: string,
 ) {
-  const matches = (id: MCPServerID) => id.origin.type === "user" && id.name === server;
-  return observeRuntimeEvent(events, `MCP ${server} connection`, async (event) => {
-    if (event.type !== "mcp.changed" || !event.servers?.some(matches)) return;
-    const { items } = await client.mcp.list();
-    return items.find(({ id, status }) => matches(id) && status.type === "connected");
+  return observeInvalidation(events, `MCP ${serverId} connection`, async (event) => {
+    if (event.topic.name !== "mcp" || event.ref?.type !== "Server" || event.ref.id !== serverId)
+      return;
+    const { items } = await client.mcp.servers({ serverId });
+    return items.find((server) => server.id === serverId && server.state === "ready");
   });
 }
 
-export async function collectRunEvents(events: AsyncIterable<RunEvent>): Promise<RunEvent[]> {
-  const collected: RunEvent[] = [];
-  for await (const event of events) collected.push(event);
-  return collected;
+export function sessionKey({ sessionId, historyId }: SessionKey): SessionKey {
+  return { sessionId, historyId };
 }
 
-export function originalOpeningEvents<R>(
-  opening: import("@flame/runtime-client").RunOpeningResult<R>,
-): AsyncIterable<RunEvent> {
-  if (opening.observation.type !== "stream") throw new Error("expected an opening stream");
-  return opening.observation.events;
+export function runKey({ sessionId, historyId, runId }: GetRunRequest): GetRunRequest {
+  return { sessionId, historyId, runId };
+}
+
+export function initialView(start: WatchStart) {
+  if (start.kind !== "snapshot") throw new Error("missing initial session snapshot");
+  return start.view;
+}
+
+// Command acknowledgements are unary. Watch registers before its first read,
+// so a fast completion is visible even if it outraced the acknowledgement.
+export async function awaitRun(
+  client: FlameClient,
+  target: GetRunRequest,
+  status: "finished" | "waiting" = "finished",
+): Promise<Run> {
+  const signal = AbortSignal.timeout(processStartupMilliseconds);
+  const { result, events } = await client.sessions.watch(
+    { sessionId: target.sessionId, previews: false },
+    signal,
+  );
+  const iterator = events[Symbol.asyncIterator]();
+  try {
+    let info: SessionInfo | undefined = initialView(result).info;
+    for (;;) {
+      const current = info?.current;
+      const run =
+        current?.active?.id === target.runId
+          ? current.active
+          : current?.latest?.id === target.runId
+            ? current.latest
+            : (await client.runs.get(runKey(target), signal)).run;
+      if (run.historyId !== target.historyId)
+        throw new Error("run appeared in a different history");
+      if (run.status === status) return run;
+      if (run.status === "finished")
+        throw new Error(`expected ${status}, run finished with ${JSON.stringify(run.outcome)}`);
+      const next = await iterator.next();
+      if (next.done || next.value.reset)
+        throw new Error(`watch ended before ${target.runId} reached ${status}`);
+      info = next.value.change?.info;
+    }
+  } finally {
+    await iterator.return?.();
+  }
+}
+
+export async function waitingSet(client: FlameClient, started: Started) {
+  await awaitRun(client, started, "waiting");
+  const set = await client.requests.openSet({ ...sessionKey(started), rootRunId: started.runId });
+  expect(set.requiredCount).toBe(set.requests.length);
+  if (!set.condition || !set.requiredCount) throw new Error("expected an answerable request set");
+  return { ...set, condition: set.condition };
+}
+
+export function response(
+  set: AnswerSet & { condition: string },
+  ...answers: Answer[]
+): RespondRunRequest {
+  return { ...sessionKey(set), rootRunId: set.rootRunId, condition: set.condition, answers };
+}
+
+export function answerText(set: AnswerSet & { condition: string }, text: string) {
+  const [question] = set.requests;
+  if (set.requests.length !== 1 || question?.kind !== "question")
+    throw new Error("expected one question");
+  const [field] = question.options.fields;
+  if (question.options.fields.length !== 1 || field?.kind !== "text")
+    throw new Error("expected one text field");
+  return response(set, {
+    requestId: question.id,
+    decision: "answer",
+    values: [{ fieldId: field.id, text }],
+  });
+}
+
+export function onlyApproval(set: AnswerSet) {
+  const [request] = set.requests;
+  if (set.requests.length !== 1 || request?.kind !== "approval")
+    throw new Error("expected a single approval");
+  return request;
+}
+
+export async function providerTarget(client: FlameClient, provider: string) {
+  const { items, next } = await client.providers.list({ provider });
+  if (items.length !== 1 || items[0]?.id !== provider || next)
+    throw new Error("missing or ambiguous provider " + provider);
+  return { provider, version: items[0].version };
+}
+
+export async function managedSkillTarget(client: FlameClient, name: string) {
+  const found = (await client.skills.library().autoPagingToArray()).find(
+    (skill) => skill.name === name,
+  );
+  if (!found) throw new Error(`No managed Skill ${name}`);
+  return { skillId: found.id, version: found.version, provider: found.provider };
 }

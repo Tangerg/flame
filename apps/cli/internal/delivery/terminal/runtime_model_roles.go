@@ -16,7 +16,7 @@ func (m *modelConfigScreens) ShowModelRoles() {
 
 func (m *modelConfigScreens) modelRolesReaderQuery() *readerQuery {
 	return &readerQuery{
-		status: "loading model roles", follows: followsTopic(protocol.TopicModelsChanged),
+		status: "loading model roles", follows: followsTopic(protocol.TopicModels),
 		read: func(ctx context.Context) (readerDocument, error) {
 			roles, err := m.service.Roles(ctx)
 			if err != nil {
@@ -86,7 +86,7 @@ func parseModelRole(kind models.RoleKind, argument string) (models.Role, error) 
 	if !found {
 		return models.Role{}, modelRoleUsage(kind)
 	}
-	role, err := models.NewConfiguredRole(kind, provider, model)
+	role, err := models.NewConfiguredRole(kind, provider, model, "")
 	if err != nil {
 		return models.Role{}, modelRoleUsage(kind)
 	}

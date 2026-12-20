@@ -19,7 +19,7 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 		return nil, errors.New("runtime: direct content upload requires a host connection")
 	}
 	if upload.Scope == "" {
-		return nil, protocol.ErrIdempotencyStoreMismatch
+		return nil, protocol.ErrScopeMismatch
 	}
 	if err := protocol.ValidateIdempotencyKey(upload.Key); err != nil {
 		return nil, protocol.InvalidParameters(err)
@@ -46,7 +46,7 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	request.GetBody = nil
 	digest := protocol.ContentDigest(upload.Data)
 	request.Header.Set(headerSHA256, digest)
-	request.Header.Set(headerPurpose, upload.Purpose)
+	request.Header.Set(headerPurpose, string(upload.Purpose))
 	request.Header.Set(headerIdempotencyKey, upload.Key)
 	request.Header.Set(headerContentType, upload.MediaType)
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType)

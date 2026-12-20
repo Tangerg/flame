@@ -236,3 +236,5 @@ type Responded struct {
 	Delivery    *Delivery    `json:"delivery,omitzero"`
 	Next        ResponseNext `json:"next"`
 }
+
+const MaxAnswerBatch = 64

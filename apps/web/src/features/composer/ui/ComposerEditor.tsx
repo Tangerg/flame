@@ -54,7 +54,7 @@ import {
   type RangeSelection,
   type TextNode,
 } from "lexical";
-import type { FileEntryType } from "@flame/runtime-client/wire";
+import type { FileKind } from "@flame/runtime-client/wire";
 import {
   FileIcon,
   isImeKey,
@@ -66,7 +66,7 @@ import {
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
-import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
+import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import {
@@ -309,7 +309,7 @@ function MenuPlacement({
 class Candidate extends MenuOption {
   constructor(
     readonly label: string,
-    readonly source: { kind: "file"; type: FileEntryType } | { kind: "slash"; description?: Label },
+    readonly source: { kind: "file"; type: FileKind } | { kind: "slash"; description?: Label },
   ) {
     super(source.kind + ":" + label);
   }
@@ -373,10 +373,10 @@ function Suggestions() {
       replaceableString: token,
     };
   }, []);
-  const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
+  const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(
-    query !== null && kind === "file" && cwd !== undefined
-      ? { cwd, nameQuery: query, limit: 8 }
+    query !== null && kind === "file" && workspaceId !== undefined
+      ? { workspaceId, recursive: true, nameQuery: query, limit: 8 }
       : undefined,
   );
   // Prefix slash-separated paths so backslashes inside relative names stay literal.
@@ -393,7 +393,7 @@ function Suggestions() {
         ? []
         : kind === "file"
           ? (listing.data?.items ?? []).map(
-              (entry) => new Candidate(entry.path, { kind: "file", type: entry.type }),
+              (entry) => new Candidate(entry.path, { kind: "file", type: entry.kind }),
             )
           : commands
               .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
@@ -460,7 +460,7 @@ function Suggestions() {
             </div>
             {kind === "file" && items.length === 0 && (
               <div role="status" {...stylex.props(styles.feedback)}>
-                {cwd === undefined ? (
+                {workspaceId === undefined ? (
                   t("composer.mention.status.no-workspace")
                 ) : listing.isPending ? (
                   t("common.loading")
@@ -531,7 +531,7 @@ function FileOption({
   rootLabel,
 }: {
   path: string;
-  type: FileEntryType;
+  type: FileKind;
   locations: ReadonlyMap<string, string>;
   rootLabel: string;
 }) {

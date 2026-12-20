@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
@@ -101,13 +102,13 @@ func (w contributionBindingWire) binding(contract framevalue.JSON) (plugins.Cont
 
 func decodeContributionBindings(values []contributionBindingWire, contract framevalue.JSON) ([]plugins.ContributionBinding, error) {
 	bindings := make([]plugins.ContributionBinding, len(values))
-	seen := make(map[plugin.CompositionMember]bool, len(values))
+	seen := make(map[extension.ContributionSource]bool, len(values))
 	for index, value := range values {
 		binding, err := value.binding(contract)
 		if err != nil {
 			return nil, err
 		}
-		member := plugin.CompositionMember{Installation: binding.InstallationID(), Contribution: binding.ContributionID}
+		member := binding.ContributionSource()
 		if seen[member] {
 			return nil, errors.New("execution: duplicate model contribution binding")
 		}

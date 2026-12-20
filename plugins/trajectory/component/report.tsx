@@ -1,8 +1,10 @@
+import type { ObservationRow } from "./evidence";
+
 import { useEffect, useMemo, useState } from "react";
 import type { Ref } from "react";
-import type { Translate } from "@flame/component-sdk";
+import type { Translate, ComponentContext } from "@flame/component-sdk";
 import { Activity } from "@flame/icons/react";
-import type { Page, TrajectoryEntry } from "@flame/runtime-client/wire";
+import type { Page } from "@flame/runtime-client/wire";
 import {
   Button,
   Disclosure,
@@ -13,7 +15,13 @@ import {
   RecordMeta,
 } from "@flame/ui";
 import { type ExpandedRecord, Observation, title } from "./observation";
-import { matches, needsAttention, recordKey, runId } from "./recordFacts";
+import {
+  category,
+  matches,
+  needsAttention,
+  recordKey,
+  runId,
+} from "./recordFacts";
 
 // "all" lifts a filter. Kinds are trajectory categories plus the "attention"
 // and "message" groupings; runs are the run ids present on the page.
@@ -31,6 +39,7 @@ export type KindFilter = (typeof KIND_FILTERS)[number];
 
 export function TrajectoryReport({
   page,
+  context,
   pageNumber,
   kind,
   run,
@@ -41,7 +50,8 @@ export function TrajectoryReport({
   t,
   locale,
 }: {
-  page: Page<TrajectoryEntry>;
+  page: Page<ObservationRow>;
+  context: ComponentContext;
   pageNumber: number;
   kind: KindFilter;
   run: string;
@@ -92,22 +102,18 @@ export function TrajectoryReport({
 
   const query = search.toLocaleLowerCase();
   const matching = rows.filter((row) => {
-    const category = row.type === "item" ? row.item.type : row.type;
+    const group = category(row);
     const matchesKind =
       kind === UNFILTERED ||
-      kind === category ||
-      (kind === "attention" && needsAttention(row)) ||
-      (kind === "message" &&
-        ["userMessage", "agentMessage", "reasoning"].includes(category));
+      kind === group ||
+      (kind === "attention" && needsAttention(row));
     return (
       matchesKind &&
       (run === UNFILTERED || runId(row) === run) &&
       matches(row, query, t)
     );
   });
-  const toolCalls = rows.filter(
-    (row) => row.type === "item" && row.item.type === "toolCall",
-  ).length;
+  const toolCalls = rows.filter((row) => category(row) === "toolCall").length;
   const attention = rows.filter(needsAttention).length;
   const clock = useMemo(
     () =>
@@ -154,9 +160,7 @@ export function TrajectoryReport({
             <Disclosure
               key={key}
               data-trajectory-record={key}
-              data-trajectory-kind={
-                row.type === "item" ? row.item.type : row.type
-              }
+              data-trajectory-kind={category(row)}
               open={expansion !== undefined}
               onOpenChange={(open) => setRecordOpen(key, open)}
             >
@@ -169,12 +173,13 @@ export function TrajectoryReport({
               <Disclosure.Content>
                 <Disclosure.Body>
                   <Metadata>
-                    <time dateTime={row.occurredAt}>
-                      {occurred.format(new Date(row.occurredAt))}
+                    <time dateTime={row.trace.occurredAt}>
+                      {occurred.format(new Date(row.trace.occurredAt))}
                     </time>
                   </Metadata>
                   <Observation
                     row={row}
+                    context={context}
                     t={t}
                     occurred={occurred}
                     expansion={expansion}
@@ -215,11 +220,11 @@ export function TrajectoryReport({
               values={[
                 [
                   t("fact.logicalModelCalls"),
-                  rows.filter((row) => row.type === "model").length,
+                  rows.filter((row) => row.kind === "invocation").length,
                 ],
                 [
                   t("fact.modelEndpoints"),
-                  rows.filter((row) => row.type === "endpoint").length,
+                  rows.filter((row) => row.kind === "attempt").length,
                 ],
               ]}
             />

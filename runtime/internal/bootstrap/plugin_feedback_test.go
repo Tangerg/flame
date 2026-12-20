@@ -3,12 +3,13 @@ package bootstrap
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -17,49 +18,91 @@ func TestFeedbackReceiptAndOriginalAnnotationSurviveWithdrawalAndRestart(t *test
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "feedback"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "new-session").(*protocol.SessionInfo)
-	in := protocol.FeedbackRequest{SessionID: session.ID, Payload: `{"criteria":{"traceability":"met"},"text":" exact text "}`}
-	contribution := installed.Selected.Contributions[0]
-	in.Source = &extension.ContributionSource{InstallationID: installed.ID, Release: installed.Selected.Digest, Contribution: contribution.ID}
-	stale := in
-	other := *in.Source
-	other.Release = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	stale.Source = &other
-	if res := r.Endpoint().Invoke(t.Context(), "feedback.record", stale, protocol.CallMetadata{IdempotencyKey: "stale"}); res.Failure == nil {
-		t.Fatal("action silently rebound to a different release")
-	}
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
-	r.must("feedback.record", in, "vote")
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	invalid := in
-	invalid.Payload = `{"criteria":{"traceability":"unknown"}}`
-	for range 2 {
-		result := r.Endpoint().Invoke(t.Context(), "feedback.record", invalid, protocol.CallMetadata{
-			IdempotencyKey: "invalid-rubric",
-		})
-		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
-			t.Fatalf("invalid rubric result = %v", result.Failure)
-		}
-	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	r = reopenPluginRuntime(t, r, &cfg)
-	r.must("feedback.record", in, "vote")
-	if result := r.Endpoint().Invoke(t.Context(), "feedback.record", in, protocol.CallMetadata{IdempotencyKey: "second-vote"}); result.Failure == nil {
-		t.Fatal("withdrawn provider admitted a new annotation")
-	}
-	exported, err := r.api.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: session.ID})
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("new-session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Review this reply", fixtureCommandKey("feedback-run"))
+	items, err := r.api.query[*protocol.Page[protocol.Item]](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: runID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	notes := exported.Trajectory.Annotations
-	if len(notes) != 1 || notes[0].Source.InstallationID != installed.ID || notes[0].Source.Release != installed.Selected.Digest || notes[0].Source.ContractReference != pluginsdk.FeedbackReference {
+	var target *protocol.FeedbackTarget
+	for _, item := range items.Data {
+		if item.Kind == protocol.ItemAssistant {
+			target = item.Feedback
+		}
+	}
+	if target == nil || len(target.Sources) != 1 {
+		t.Fatalf("no feedback authority on the reply: %+v", items.Data)
+	}
+	in := protocol.FeedbackRequest{SessionKey: session.Key(), Observation: protocol.Observation{Target: target.Ref, Digest: target.Digest, Source: target.Sources[0], Payload: []byte(`{"criteria":{"traceability":"met"},"text":" exact text "}`)}}
+	stale := in
+	stale.Source.Release = strings.Repeat("a", 64)
+	if res := r.Endpoint().Invoke(t.Context(), "feedback.record", stale, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("stale")}); res.Failure == nil {
+		t.Fatal("action silently rebound to a different release")
+	}
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerDisconnected)
+	read := protocol.ListTrajectoryRequest{SessionKey: session.Key(), RunID: runID, PageQuery: protocol.PageQuery{Limit: new(1)}}
+	first, err := r.api.query[*protocol.Page[protocol.Trace]](t.Context(), "trajectory.list", read)
+	if err != nil || first.NextCursor == "" || first.Data[0].ItemID == target.Ref.ID {
+		t.Fatalf("first trace page: %+v, %v", first, err)
+	}
+	note := r.must("feedback.record", in, fixtureCommandKey("vote")).(*protocol.Annotation)
+	read.Cursor = first.NextCursor
+	seen := false
+	for read.Cursor != "" {
+		page, err := r.api.query[*protocol.Page[protocol.Trace]](t.Context(), "trajectory.list", read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range page.Data {
+			if entry.ItemID == target.Ref.ID {
+				seen = true
+				if len(entry.Annotations) != 0 {
+					t.Fatal("a later annotation leaked into the earlier read point")
+				}
+			}
+		}
+		read.Cursor = page.NextCursor
+	}
+	if !seen {
+		t.Fatal("target vanished while paging")
+	}
+	correction := in
+	correction.SupersedesID = note.ID
+	correction.Payload = []byte(`{"rating":"positive"}`)
+	correction.Block = new(0)
+	correction.Span = &protocol.Span{StartLine: 1, StartColumn: 1, EndLine: 1, EndColumn: 2}
+	second := r.must("feedback.record", correction, fixtureCommandKey("correct")).(*protocol.Annotation)
+	r.mustFail("feedback.record", correction, fixtureCommandKey("repeat-correction"), protocol.ErrSourceChanged)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	invalid := in
+	invalid.Payload = []byte(`{"criteria":{"traceability":"unknown"}}`)
+	for range 2 {
+		result := r.Endpoint().Invoke(t.Context(), "feedback.record", invalid, protocol.CommandOptions{
+			IdempotencyKey: fixtureCommandKey("invalid-rubric"),
+		})
+		if !errors.Is(result.Failure, protocol.ErrPluginRefused) {
+			t.Fatalf("invalid rubric result = %v", result.Failure)
+		}
+	}
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
+	r = reopenPluginRuntime(t, r, &cfg)
+	r.must("feedback.record", in, fixtureCommandKey("vote"))
+	if result := r.Endpoint().Invoke(t.Context(), "feedback.record", in, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("second-vote")}); result.Failure == nil {
+		t.Fatal("withdrawn provider admitted a new annotation")
+	}
+	page, err := r.api.query[*protocol.Page[protocol.Trace]](t.Context(), "trajectory.list", protocol.ListTrajectoryRequest{SessionKey: session.Key(), ItemID: target.Ref.ID, Kind: "item"})
+	if err != nil || len(page.Data) != 1 {
+		t.Fatalf("read annotated trace: %+v, %v", page, err)
+	}
+	notes := page.Data[0].Annotations
+	if len(notes) != 2 || notes[0].ID != note.ID || notes[1].ID != second.ID || notes[1].SupersedesID != notes[0].ID || notes[0].Source.InstallationID != installed.ID || notes[0].Source.Release != installed.Selected.Digest || notes[0].Source.Contract != pluginsdk.FeedbackReference || notes[0].Source.ContractDigest == "" || page.Data[0].Feedback != nil {
 		t.Fatalf("lost or duplicated source evidence: %+v", notes)
 	}
 	want, err := framevalue.ParseJSON([]byte(in.Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := framevalue.ParseJSON(notes[0].Content)
+	got, err := framevalue.ParseJSON(notes[0].Payload)
 	if err != nil || got != want {
 		t.Fatalf("changed observation %s, %v", got.String(), err)
 	}

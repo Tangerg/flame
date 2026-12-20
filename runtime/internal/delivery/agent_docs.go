@@ -1,20 +1,9 @@
 package delivery
 
-import (
-	"context"
+import "github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/flame/sdk/go/protocol"
-)
+const guidanceList Name = "guidance.list"
 
-const agentDocsList Name = "guidance.list"
-
-func registerAgentDocs(registry *Registry) {
-	registry.query(MethodMeta{
-		Name: agentDocsList, GoName: "ListAgentDocs",
-		Errors: []string{protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrPromptSourceTooLarge.Error()},
-	}, func(service interface {
-		ListAgentDocs(context.Context, protocol.WorkspaceQuery) (*protocol.List[protocol.AgentDoc], error)
-	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.List[protocol.AgentDoc], error) {
-		return service.ListAgentDocs(ctx, request)
-	})
+func registerGuidance(registry *Registry) {
+	registry.query(MethodMeta{Name: guidanceList, GoName: "ListGuidance", Errors: []error{protocol.ErrPathForbidden, protocol.ErrNotFound, protocol.ErrPromptSourceTooLarge}}, (*Handler).ListGuidance)
 }

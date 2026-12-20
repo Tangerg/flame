@@ -38,8 +38,17 @@ it("compiles every definition in the published bundle", () => {
 });
 
 it("allows text counts only for non-binary workspace files", () => {
-  const validate = schema("schema.json#/$defs/WorkspaceFileChange");
-  const change = { path: "tracked.txt", status: "modified", added: 1, removed: 0 };
+  const validate = schema("schema.json#/$defs/FileChange");
+  const change = {
+    id: "test",
+    path: "tracked.txt",
+    kind: "modified",
+    staged: true,
+    unstaged: false,
+    nonUtf8: false,
+    addedLines: 1,
+    deletedLines: 0,
+  };
   expect(validate({ ...change, binary: false })).toBe(true);
   expect(validate({ ...change, binary: true })).toBe(false);
 });

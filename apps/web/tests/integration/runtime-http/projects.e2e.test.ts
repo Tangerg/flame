@@ -1,3 +1,5 @@
+import { lookupKey } from "./transportFaults";
+
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -5,9 +7,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
-  CAPABILITY_JSON,
   type MethodInputs,
   type MethodOutputs,
 } from "../../../../../plugins/github/package/io.github.tangerg.flame/contracts/methods.generated";
@@ -18,12 +18,7 @@ import {
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { queryClient } from "@/lib/queryClient";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
-import {
-  nextSingleSessionChange,
-  observeRuntimeEvent,
-  watchRuntimeEvents,
-  within,
-} from "./observation";
+import { nextSingleSessionChange, observeInvalidation, watchCatalog, within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
@@ -34,6 +29,11 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const first = await fixture.client.sessions.create({
       projectId: project.id,
       workspaceId: fixture.workspaceId,
+    });
+    await fixture.client.sessions.setFavorite({
+      sessionId: first.card.session.id,
+      version: first.preferences.version,
+      favorite: true,
     });
     const laterPath = await mkdtemp(join(fixture.root, "recent-"));
     const later = await fixture.client.sessions.create({
@@ -48,11 +48,11 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       const database = new DatabaseSync(join(fixture.runtimeStore, "flame-frame.db"));
       try {
         const update = database.prepare(
-          "UPDATE sessions SET created_at = ?, updated_at = ?, favorite = ? WHERE id = ?",
+          "UPDATE sessions SET created_at = ?, updated_at = ? WHERE id = ?",
         );
         const second = BigInt(Date.parse("2026-01-02T03:04:05Z")) * 1_000_000n;
-        update.run(second + 100_000_000n, second + 100_000_000n, 1, first.card.session.id);
-        update.run(second + 100_000_001n, second + 100_000_001n, 0, later.card.session.id);
+        update.run(second + 100_000_000n, second + 100_000_000n, first.card.session.id);
+        update.run(second + 100_000_001n, second + 100_000_001n, later.card.session.id);
       } finally {
         database.close();
       }
@@ -65,13 +65,13 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       [later.card.session.id, "2026-01-02T03:04:05.100000001Z"],
     ]);
     expect(listed.items[1]?.session.title).toBe(later.card.session.title);
-    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
+    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "sessions" }] });
     const web = openWebSession(fixture.client, "");
     try {
       const created = await web.agent.access.createSession({ projectId: project.id });
       expect(created.kind).toBe("selected");
       if (created.kind === "selected") {
-        await nextSingleSessionChange(events, "sessions.changed", created.sessionId);
+        await nextSingleSessionChange(events, "sessions", created.sessionId);
         const session = await fixture.client.sessions.get(asSessionId(created.sessionId));
         expect(session.card.session.workspaceId).toBe(later.card.session.workspaceId);
       }
@@ -111,14 +111,14 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       const saved = await fixture.client.projects.get(created.id);
       const latest = await fixture.client.projects.update({
         projectId: saved.id,
-        expectedRevision: saved.revision,
+        version: saved.version,
         name: "Later Project update by another client",
       });
       await queryClient.invalidateQueries({ queryKey });
       expect((await read()).find((project) => project.id === created.id)).toMatchObject({
         id: latest.id,
         name: latest.name,
-        revision: latest.revision,
+        version: latest.version,
       });
 
       release.resolve();
@@ -128,13 +128,13 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
           expect.objectContaining({
             id: latest.id,
             name: latest.name,
-            revision: latest.revision,
+            version: latest.version,
           }),
         ]),
       );
       await expect(
-        commands.update(original, { instructions: "A draft based on the original revision" }),
-      ).rejects.toMatchObject({ data: { type: "version_conflict" } });
+        commands.update(original, { instructions: "A draft based on the original version" }),
+      ).rejects.toMatchObject({ data: { code: "version_conflict" } });
       await expect(fixture.client.projects.get(created.id)).resolves.toEqual(latest);
     } finally {
       release.resolve();
@@ -147,9 +147,12 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
   it("recovers a lost Project creation reply with the original command", async () => {
     const name = "Project with a lost creation reply";
     const keys: string[] = [];
+    const lookups: string[] = [];
     const creating = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
       const headers = new Headers(init?.headers);
+      const lookup = lookupKey(init);
+      if (lookup) lookups.push(lookup);
       if (headers.get(HTTP_HEADERS.method) !== "projects.create") return response;
       const key = rpcCommandKey(init?.body);
       if (!key) throw new Error("the Project creation omitted its key");
@@ -180,17 +183,18 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       const saved = committed[0]!;
       const { id } = saved;
       await expect(original.retry()).resolves.toEqual({ kind: "created", id });
-      expect(keys).toEqual([keys[0], keys[0]]);
+      expect(keys).toHaveLength(1);
+      expect(lookups).toEqual(keys);
       expect((await listMatching()).map((project) => project.id)).toEqual([id]);
       expect(observer.getCurrentResult().data?.find((project) => project.id === id)).toMatchObject({
         id,
         name: saved.name,
-        revision: saved.revision,
+        version: saved.version,
       });
       const independent = await commands.create(name);
       expect(independent).toMatchObject({ kind: "created" });
-      expect(keys).toHaveLength(3);
-      expect(keys[2]).not.toBe(keys[0]);
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).not.toBe(keys[0]);
       expect(await listMatching()).toHaveLength(2);
     } finally {
       unsubscribe();
@@ -203,39 +207,40 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const project = await fixture.client.projects.create({ name: "Background policy" });
     const observer = fixture.createRuntimeClient();
     onTestFinished(() => observer.close());
-    const { events } = await watchRuntimeEvents(observer, { topics: ["projects.changed"] });
-    const { policy } = await observer.projects.background.get(project.id);
-    const saved = await fixture.client.projects.background.setPolicy({
+    const { events } = await watchCatalog(observer, {
+      topics: [{ name: "background", projectId: project.id }],
+    });
+    const { policy } = await observer.projects.background({ projectId: project.id });
+    const saved = await fixture.client.projects.setBackground({
       projectId: project.id,
       policy: { ...policy, paused: true },
     });
-    await observeRuntimeEvent(events, "background policy change", (event) =>
-      event.type === "projects.changed" ? event : undefined,
+    const change = await observeInvalidation(events, "background policy change", (event) =>
+      event.topic.name === "background" ? event : undefined,
     );
-    expect((await observer.projects.background.get(project.id)).policy).toEqual(saved);
+    expect(change.ref).toEqual({ type: "Project", id: project.id });
+    expect((await observer.projects.background({ projectId: project.id })).policy).toEqual(saved);
   });
 
   it("keeps GitHub review links and their original receipt with the captured Project", async () => {
     const project = await fixture.client.projects.create({ name: "Project with saved reviews" });
     const another = await fixture.client.projects.create({ name: "Independent review project" });
-    const rows = await fixture.client.plugins.list();
-    const installation = rows.items.find((item) => item.selected.name === "flame.github");
-    if (!installation) throw new Error("the GitHub package was not installed");
-    expect(installation.selected.components).toContainEqual(
+    const installation = await fixture.packageNamed("flame.github");
+    expect(installation.release.components).toContainEqual(
       expect.objectContaining({
         id: "github-reviews",
         placement: "projectView",
       }),
     );
     await fixture.awaitMCPTools(
-      { origin: { type: "installation", installationId: installation.id }, name: "github" },
+      await fixture.installationServer(installation.id, "github"),
       (tools) => tools.some((tool) => tool.name === "get_review_work"),
     );
+    const { source } = installation.release.contributions.find(
+      (entry) => entry.id === "github-operations",
+    )!;
     const route = {
-      installationId: installation.id,
-      digest: installation.selected.digest,
-      contribution: "github-operations",
-      contract: CAPABILITY_JSON,
+      source,
       target: { scope: "installation", reference: installation.id },
     };
     const read = "flame.github/project-review-links.v1";
@@ -246,22 +251,22 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       input: MethodInputs[M],
       key?: string,
     ) => {
-      const response = await client.plugins.call(
-        { route: { ...route, method }, input: stringifyJSON(input) },
-        key === undefined ? undefined : { idempotencyKey: key },
-      );
-      if (response.failure) throw new Error(response.failure.message);
-      if (response.output === undefined) throw new Error("the GitHub operation omitted its output");
-      const output: unknown = parseJSON(response.output);
+      const request = { ...route, operation: method, input };
+      const response =
+        key === undefined
+          ? await client.plugins.call(request)
+          : await client.plugins.invoke(request, { idempotencyKey: key });
+      const output = response.output;
       return output as MethodOutputs[M];
     };
-    const policy = (await fixture.client.projects.background.get(project.id)).policy;
+    const policy = (await fixture.client.projects.background({ projectId: project.id })).policy;
     const original = {
       projectId: project.id,
       revision: 0,
       links: [{ repository: "Owner/Repo", number: 42 }],
     };
-    const saved = await call(fixture.client, write, original, "first-saved-review");
+    const originalKey = crypto.randomUUID();
+    const saved = await call(fixture.client, write, original, originalKey);
     expect(saved).toEqual({ revision: 1, links: [{ repository: "owner/repo", number: 42 }] });
     const emptied = await call(
       fixture.client,
@@ -271,20 +276,25 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
         revision: saved.revision,
         links: [],
       },
-      "remove-saved-review",
+      crypto.randomUUID(),
     );
     expect(emptied).toEqual({ revision: 2, links: [] });
     const reconnected = fixture.createRuntimeClient();
     try {
-      await expect(call(reconnected, write, original, "first-saved-review")).resolves.toEqual(
-        saved,
-      );
+      const lookup = await reconnected.commands.get({ key: originalKey });
+      expect(lookup).toMatchObject({
+        state: "accepted",
+        receipt: { source, operation: write, key: originalKey },
+        decision: { state: "done", value: { output: saved } },
+      });
       await expect(call(reconnected, read, { projectId: project.id })).resolves.toEqual(emptied);
       await expect(call(reconnected, read, { projectId: another.id })).resolves.toEqual({
         revision: 0,
         links: [],
       });
-      expect((await reconnected.projects.background.get(project.id)).policy).toEqual(policy);
+      expect((await reconnected.projects.background({ projectId: project.id })).policy).toEqual(
+        policy,
+      );
     } finally {
       await reconnected.close();
     }
@@ -305,14 +315,15 @@ describe("Go Runtime with an empty plugin distribution", () => {
     const sessionId = asSessionId(session.card.session.id);
     await expect(
       fixture.client.runs.start({
-        sessionId,
-        input: [{ type: "text", text: "Start without a provider." }],
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "Start without a provider." }],
       }),
-    ).rejects.toMatchObject({ data: { type: "model_unavailable" } });
+    ).rejects.toMatchObject({ data: { code: "model_unavailable" } });
     const snapshot = await fixture.client.sessions.snapshot({ sessionId });
     expect(snapshot.info).toEqual(session);
-    expect(snapshot.runs).toEqual([]);
-    expect(snapshot.items).toEqual([]);
+    expect(snapshot.info.current.active).toBeUndefined();
+    expect(snapshot.info.current.latest).toBeUndefined();
+    expect(snapshot.items.items).toEqual([]);
     expect((await fixture.client.sessions.list()).items).toEqual([session.card]);
   });
 
@@ -337,7 +348,7 @@ describe("Go Runtime with an empty plugin distribution", () => {
       await within(activeRead.promise, "the first valid catalog response");
       await fixture.client.projects.update({
         projectId: project.id,
-        expectedRevision: project.revision,
+        version: project.version,
         archived: true,
       });
       releaseArchived.resolve();
@@ -362,7 +373,7 @@ describe("Go Runtime with an empty plugin distribution", () => {
     });
     await fixture.client.projects.update({
       projectId: archived.id,
-      expectedRevision: archived.revision,
+      version: archived.version,
       archived: true,
     });
 
@@ -370,10 +381,10 @@ describe("Go Runtime with an empty plugin distribution", () => {
     if (!next) throw new Error("the full catalog should span two pages");
     await expect(
       fixture.client.projects.list({ limit: 1, cursor: next, archived: false }),
-    ).rejects.toMatchObject({ data: { type: "invalid_params" } });
+    ).rejects.toMatchObject({ data: { code: "cursor_invalid" } });
     await expect(
       fixture.client.projects.list({ limit: 1, cursor: next, archived: true }),
-    ).rejects.toMatchObject({ data: { type: "invalid_params" } });
+    ).rejects.toMatchObject({ data: { code: "cursor_invalid" } });
 
     const ids = async (scope?: { archived: boolean }) =>
       (await fixture.client.projects.list({ limit: 1, ...scope }).autoPagingToArray()).map(

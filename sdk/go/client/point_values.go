@@ -14,17 +14,15 @@ import (
 )
 
 type PointResolver interface {
-	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest, protocol.CallOptions) (*protocol.List[protocol.PluginPointBinding], error)
+	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.PointResult, error)
 }
 
 type PointValue[T any] struct {
-	InstallationID string
-	Digest         string
-	Contribution   string
-	Value          T
+	Source protocol.Source
+	Value  T
 }
 
-func ResolvePointValues[T any](ctx context.Context, caller PointResolver, contract *plugincontract.Point, target framecall.Target, attributes any, order []protocol.PluginPointReference, options protocol.CallOptions) ([]PointValue[T], error) {
+func ResolvePointValues[T any](ctx context.Context, caller PointResolver, owner protocol.ReleaseID, pointID string, contract *plugincontract.Point, target framecall.Target, attributes any, order []protocol.Source) ([]PointValue[T], error) {
 	if lo.IsNil(caller) || contract == nil {
 		return nil, errors.New("runtime: point resolver and admitted contract are required")
 	}
@@ -36,26 +34,26 @@ func ResolvePointValues[T any](ctx context.Context, caller PointResolver, contra
 	if err != nil {
 		return nil, err
 	}
-	if order == nil {
-		order = []protocol.PluginPointReference{}
-	}
-	bindings, err := caller.ResolvePluginPoint(ctx, protocol.ResolvePluginPointRequest{Contract: string(contract.Identity().Bytes()), Target: target, Attributes: string(contextJSON.Bytes()), Order: order}, options)
+	bindings, err := caller.ResolvePluginPoint(ctx, protocol.ResolvePluginPointRequest{Owner: owner, PointID: pointID, Target: target, Attributes: contextJSON.Bytes(), Order: order})
 	if err != nil {
 		return nil, err
 	}
-	if bindings == nil {
+	if bindings == nil || bindings.Version == "" || order != nil && len(order) != len(bindings.Matches) {
 		return nil, protocol.ErrInvalidResponse
 	}
 	if err := protocol.ValidateWireTree(*bindings); err != nil {
 		return nil, errors.Join(protocol.ErrInvalidResponse, err)
 	}
-	values := make([]PointValue[T], 0, len(bindings.Data))
-	for _, binding := range bindings.Data {
+	values := make([]PointValue[T], 0, len(bindings.Matches))
+	for index, binding := range bindings.Matches {
+		if binding.ID != binding.Source.ContributionID || binding.Contract != binding.Source.Contract || binding.Contract != contract.Definition().Reference || binding.Source.ContractDigest != contract.Identity().Digest().String() || order != nil && order[index] != binding.Source {
+			return nil, protocol.ErrInvalidResponse
+		}
 		value, err := decodePointValue[T](contract, binding.Value)
 		if err != nil {
 			return nil, errors.Join(protocol.ErrInvalidResponse, err)
 		}
-		values = append(values, PointValue[T]{InstallationID: binding.InstallationID, Digest: binding.Digest, Contribution: binding.Contribution, Value: value})
+		values = append(values, PointValue[T]{Source: binding.Source, Value: value})
 	}
 	return values, nil
 }
@@ -82,9 +80,9 @@ func requirePointValueType[T any](contract *plugincontract.Point) error {
 	return nil
 }
 
-func decodePointValue[T any](contract *plugincontract.Point, encoded string) (T, error) {
+func decodePointValue[T any](contract *plugincontract.Point, encoded []byte) (T, error) {
 	var value T
-	input, err := framevalue.ParseJSON([]byte(encoded))
+	input, err := framevalue.ParseJSON(encoded)
 	if err != nil {
 		return value, err
 	}

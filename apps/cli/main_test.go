@@ -22,6 +22,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -124,14 +125,12 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 		t.Fatalf("refused interactive command opened the Runtime database: %v", err)
 	}
 
-	var endpoint string
+	var remote runtimeclient.RemoteConfig
 	if !t.Run("connected", func(t *testing.T) {
-		endpoint = runtimefixture.StartService(t, t.TempDir(), environment)
-		environment := append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
-		profile := decodeCommandJSON[struct {
-			Discovery protocol.DiscoverResponse `json:"discovery"`
-		}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
-		if profile.Discovery.Revision == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.ServerCapabilities.RuntimeTopics) == 0 {
+		remote = runtimefixture.StartService(t, t.TempDir(), environment)
+		environment := append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
+		profile := decodeCommandJSON[protocol.DiscoverResponse](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
+		if profile.Revision == "" || profile.InstanceID == "" || len(profile.Methods) == 0 {
 			t.Fatalf("incomplete remote Runtime profile: %+v", profile)
 		}
 		if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {
@@ -156,7 +155,7 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 	}) {
 		return
 	}
-	command = exec.CommandContext(t.Context(), linked, "--runtime-url", endpoint, "sessions", "ls", "--json")
+	command = exec.CommandContext(t.Context(), linked, "--runtime-url", remote.Endpoint, "sessions", "ls", "--json")
 	command.Env = environment
 	output, err = command.Output()
 	exit, exited = errors.AsType[*exec.ExitError](err)
@@ -236,7 +235,7 @@ func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, st
 	hosted := startTestRuntime(t, provider)
 	var diagnostics bytes.Buffer
 	command := exec.CommandContext(t.Context(), binary, "--workspace", hosted.workspace, "run", "--json", "--approve-all", "wait for signal")
-	command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
+	command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
 	command.Stdout = io.Discard
 	command.Stderr = &diagnostics
 	if err := command.Start(); err != nil {
@@ -301,16 +300,16 @@ func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string
 }
 
 type hostedTestRuntime struct {
-	endpoint  string
+	remote    runtimeclient.RemoteConfig
 	workspace string
 }
 
 func startTestRuntime(t *testing.T, providerURL string) hostedTestRuntime {
 	t.Helper()
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, terminalTestEnvironment(t, map[string]string{
+	remote := runtimefixture.StartService(t, workspace, terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": providerURL,
 	}))
-	return hostedTestRuntime{endpoint: endpoint, workspace: workspace}
+	return hostedTestRuntime{remote: remote, workspace: workspace}
 }

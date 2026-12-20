@@ -19,22 +19,22 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
 	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Delayed command", Instructions: "Report the original command.", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	})
-	options := protocol.CallMetadata{IdempotencyKey: "delayed-schedule-create"}
-	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
+	options := protocol.CommandOptions{IdempotencyKey: "delayed-schedule-create"}
+	lookup := protocol.GetCommandRequest{Key: options.IdempotencyKey}
 	r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
 
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, scheduleToolsReady)
 	r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.must(delivery.CommandsGet, lookup, "").(*protocol.CommandLookup); result.State != "retired" || result.Retirement == nil {
 		t.Fatalf("unbound retirement was not retained: %+v", result)
 	}
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrCommandRetired) {
 		t.Fatalf("late command crossed its retirement: %+v", result)
 	}
 	if page := readSchedulePage(r); len(page.Rows) != 0 {
@@ -69,7 +69,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	}
 	startTestRuntime(t, host, r.api, cfg.stores)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
+	server := new(installedServerKey(installed.ID, "reviews"))
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	db, err := persistencefixture.OpenRawSQL(cfg.stores.DataDirectory)
 	if err != nil {
@@ -80,7 +80,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 		t.Fatal(err)
 	}
 	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
-	options := protocol.CallMetadata{IdempotencyKey: "prepared-review"}
+	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("prepared-review")}
 	ctx, cancel := context.WithCancel(t.Context())
 	result := r.Endpoint().Invoke(ctx, delivery.PluginsCall, request, options)
 	cancel()
@@ -90,13 +90,13 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if _, err := db.ExecContext(t.Context(), `DROP TRIGGER refuse_dispatch`); err != nil {
 		t.Fatal(err)
 	}
-	id := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.Namespace().String(), options.IdempotencyKey))
+	id := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.StoreIdentity().Scope(t.Context()), options.IdempotencyKey))
 	command, found, err := cfg.stores.PluginCommands.Get(t.Context(), id)
 	if err != nil || !found || command.Snapshot().Phase != plugin.CommandPrepared {
 		t.Fatalf("prepared route=%v, %t, %v", command, found, err)
 	}
 	installed = stageCommandReplacement(t, r, installed, source)
-	assertUnresolvedInstallationIsHeld(t, r, installed)
+	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrPluginInUse)
 	if err := closeConnections(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -106,22 +106,21 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	assertUnresolvedInstallationIsHeld(t, r, installed)
-	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
-	wrongStore := lookup
-	wrongStore.Namespace = "idp_00000000000000000000000000000000"
-	if result := r.Endpoint().Invoke(t.Context(), delivery.CommandsRetire, protocol.RetireCommandRequest{Key: wrongStore.Key}, protocol.CallMetadata{IdempotencyNamespace: wrongStore.Namespace, IdempotencyKey: "retirement-for-" + lookup.Key}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {
+	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrPluginInUse)
+	lookup := protocol.GetCommandRequest{Key: options.IdempotencyKey}
+	wrongStore := "idp_00000000000000000000000000000000"
+	if result := r.Endpoint().Invoke(t.Context(), delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, protocol.CommandOptions{IdempotencyNamespace: wrongStore, IdempotencyKey: "retirement-for-" + lookup.Key}); !errors.Is(result.Failure, protocol.ErrScopeMismatch) {
 		t.Fatalf("retirement crossed stores: %+v", result)
 	}
 	for range 2 {
 		r.must(delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, "retirement-for-"+lookup.Key)
 	}
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsGetCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.must(delivery.CommandsGet, lookup, "").(*protocol.CommandLookup); result.State != "retired" || result.Retirement == nil {
 		t.Fatalf("retirement not publicly observable: %+v", result)
 	}
-	r.must(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, "select-after-retirement")
+	r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), "select-after-retirement")
 	r = reopenPluginRuntime(t, r, &cfg)
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginCommandRetired) {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrCommandRetired) {
 		t.Fatalf("retired command was replayed: %+v", result)
 	}
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {

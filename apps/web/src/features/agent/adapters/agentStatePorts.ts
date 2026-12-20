@@ -95,10 +95,10 @@ export function createAgentState(
       const store = useAgentSessionStore.getState();
       const location = navigation.get();
       const current = location.session;
-      const openingMaterial = location.target && location.view?.startsWith(installedViewProtocol.viewPrefix);
-      const selected = previousStore === null && (current || openingMaterial)
-        ? current
-        : store.lastSessionId;
+      const openingMaterial =
+        location.target && location.view?.startsWith(installedViewProtocol.viewPrefix);
+      const selected =
+        previousStore === null && (current || openingMaterial) ? current : store.lastSessionId;
       if (selected === current) store.rememberSelection(selected);
       if (previousStore !== null || selected !== current) {
         retirePendingSessionOpen();
@@ -156,7 +156,8 @@ export function createAgentState(
     useChildFailureReads: () => useAgentSessionStore((state) => state.readChildFailures),
     useHiddenSessions: () => useAgentSessionStore((state) => state.hiddenSessions),
     getHiddenSessions: () => useAgentSessionStore.getState().hiddenSessions,
-    setSessionHidden: (session, hidden) => useAgentSessionStore.getState().setSessionHidden(session, hidden),
+    setSessionHidden: (session, hidden) =>
+      useAgentSessionStore.getState().setSessionHidden(session, hidden),
     reconcileSessionCatalog: (sessions) => {
       const store = useAgentSessionStore.getState();
       store.establishOutcomeReads(sessions);
@@ -166,7 +167,8 @@ export function createAgentState(
       if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
     },
     markChildFailureRead: (id, failure) => {
-      if (activeSessionId() === id) useAgentSessionStore.getState().markChildFailureRead(id, failure);
+      if (activeSessionId() === id)
+        useAgentSessionStore.getState().markChildFailureRead(id, failure);
     },
     getActiveSessionId: activeSessionId,
     getLifecycleSnapshot,
@@ -200,7 +202,7 @@ export function createAgentState(
     useActiveRun: (runId) => {
       const sessionId = navigation.use((location) => location.session);
       return useAgentStore((state) =>
-        runId ? state.sessions[sessionId]?.view.runsById.get(runId) ?? null : null,
+        runId ? (state.sessions[sessionId]?.view.runsById.get(runId) ?? null) : null,
       );
     },
     useRunCancellationPending: (runId) => {
@@ -246,7 +248,7 @@ export function createAgentState(
         ...localUserMessage(messageId, input),
         steer,
       }),
-    beginViewRefresh: (sessionId, queued) => refreshOwner.begin(sessionId, queued),
+    beginViewRefresh: (sessionId, history) => refreshOwner.begin(sessionId, history),
     commitViewRefresh: (sessionId, token, view, commands) =>
       refreshOwner.commit(sessionId, token, view, commands),
     retireProjectionGeneration: (sessionIds) => refreshOwner.retireProjectionGeneration(sessionIds),

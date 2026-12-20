@@ -22,15 +22,6 @@ type interactionToolResolver interface {
 	Manifest(ctx context.Context, group tool.Group, retained *toolset.Retained, restrictions *tool.Restrictions) (toolset.Manifest, error)
 }
 
-type interactionToolInterpreter interface {
-	ShellCommand(ref tool.Ref, arguments string) string
-	ProjectOutcome(ctx context.Context, sessionID identity.SessionID, ref tool.Ref, succeeded bool) (runs.ExecutionFact, error)
-}
-
-type interactionToolPresenter interface {
-	Present(ref tool.Ref, result tool.Result) (tool.Result, string)
-}
-
 type ToolAuthorizationRequest struct {
 	SessionID identity.SessionID
 	// A rule keyed by an isolated Run's scratch copy would never match the project
@@ -44,7 +35,6 @@ type ToolAuthorizationRequest struct {
 	InputSchema            string
 	Arguments              tool.Arguments
 	FileMutation           tool.FileMutationScope
-	ShellCommand           string
 	RequireApproval        bool
 	ScriptRequiresApproval bool
 }

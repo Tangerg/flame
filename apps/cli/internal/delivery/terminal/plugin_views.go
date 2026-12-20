@@ -52,7 +52,7 @@ type pluginViewCatalog struct {
 }
 
 func readPluginViewCatalog(ctx context.Context, source Plugins) (pluginViewCatalog, error) {
-	installations, err := source.ListPlugins(ctx)
+	installations, err := pluginview.Packages(ctx, source)
 	if err != nil {
 		return pluginViewCatalog{}, fmt.Errorf("plugin views: %w", err)
 	}
@@ -86,7 +86,7 @@ func (p *pluginScreens) loadPluginViews() {
 }
 
 func samePluginView(left, right pluginview.View) bool {
-	return left.InstallationID == right.InstallationID && left.ID == right.ID && left.Digest == right.Digest
+	return left.InstallationID == right.InstallationID && left.ID == right.ID && left.Release == right.Release
 }
 
 func (p *pluginScreens) viewAvailable(view pluginview.View) bool {
@@ -134,9 +134,7 @@ func (p *pluginScreens) hostAction(host *app, view pluginview.View) (func(string
 	admitted := func() bool { return p.viewAvailable(view) }
 	switch view.HostAction {
 	case extension.TerminalRecordFeedback:
-		source := extension.ContributionSource{
-			InstallationID: view.InstallationID, Release: view.Digest, Contribution: view.Contribution,
-		}
+		source := view.Contribution.Source
 		return func(argument string) error { return host.recordLatestFeedback(source, argument) }, nil
 	case extension.TerminalImportSession:
 		return func(path string) error { return host.lifecycle.prepareSessionImport(path, admitted) }, availableWithSessionTransfer
@@ -161,7 +159,7 @@ func pluginViewUsage(view pluginview.View) string {
 
 func (p *pluginScreens) pluginViewContext() pluginview.Context {
 	zone, _ := timezone.Host()
-	return pluginview.Context{Workspace: p.session.current.Workspace.Path, TimeZone: zone}
+	return pluginview.Context{Workspace: p.session.current.Workspace.Path, WorkspaceID: p.session.current.Workspace.ID, TimeZone: zone}
 }
 
 func (p *pluginScreens) runPluginView(view pluginview.View, argument string) error {
@@ -191,12 +189,22 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string) err
 }
 
 func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Context, form map[string]string) {
-	topic := view.List.Refresh
-	if topic == "" {
-		topic = protocol.TopicPluginDataChanged
+	var watch *protocol.Topic
+	name := view.List.Refresh
+	if name == "" && view.ContributionID != "" {
+		name = protocol.TopicContribution
+	}
+	if name != "" {
+		watch = &protocol.Topic{Name: name}
+		switch name {
+		case protocol.TopicContribution:
+			watch.Source = &view.Contribution.Source
+		case protocol.TopicHooks, protocol.TopicSkills, protocol.TopicWorkspace:
+			watch.WorkspaceID = here.WorkspaceID
+		}
 	}
 	query := &readerQuery{
-		status: "loading " + strings.ToLower(view.Title), follows: followsTopic(topic),
+		status: "loading " + strings.ToLower(view.Title), watch: watch,
 		available: func() bool { return p.viewAvailable(view) },
 		read: func(ctx context.Context) (readerDocument, error) {
 			page, err := p.readPluginView(ctx, view, here, form)
@@ -239,7 +247,7 @@ func (p *pluginScreens) readPluginView(ctx context.Context, view pluginview.View
 }
 
 func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.View, input jsontext.Value) (jsontext.Value, error) {
-	if view.Contribution == "" {
+	if view.ContributionID == "" {
 		return p.service.QueryJSON(ctx, view.List.Method, input)
 	}
 	request, err := view.Request(view.List.Method, input)
@@ -250,7 +258,7 @@ func (p *pluginScreens) readPluginViewPage(ctx context.Context, view pluginview.
 	if err != nil {
 		return nil, err
 	}
-	return jsontext.Value(response.Output), nil
+	return response.Output, nil
 }
 
 func pluginViewDocument(view pluginview.View, page pluginview.Page) readerDocument {
@@ -404,10 +412,7 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 			if err != nil {
 				return struct{}{}, err
 			}
-			response, err := p.service.CallPlugin(ctx, request, "")
-			if err == nil && response != nil && response.Failure != nil {
-				err = errors.New(response.Failure.Message)
-			}
+			_, err = p.service.CallPlugin(ctx, request, "")
 			return struct{}{}, err
 		},
 		func(_ struct{}, err error) {

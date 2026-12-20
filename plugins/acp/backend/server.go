@@ -70,7 +70,7 @@ func newUnit(c *connector) (backend.Unit, error) {
 						return nil
 					}
 					return setup.Lifetime.Go(setup.Lifetime.Context(), func(ctx context.Context) {
-						c.announceChanges(ctx, setup, contract.Export)
+						c.announceChanges(ctx, setup, setup.Source(contract.Export, capability))
 					})
 				},
 			}, nil

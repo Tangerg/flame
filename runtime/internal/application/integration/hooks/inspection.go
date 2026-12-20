@@ -1,11 +1,14 @@
 package hooks
 
 import (
+	"crypto/sha256"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/extension"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 )
 
@@ -25,7 +28,7 @@ func (i Inspection) ValidateFor(workspaceRoot string) error {
 		if !pathContains(i.RepositoryRoot, workspaceRoot) {
 			return fmt.Errorf("%w: repository root %q does not contain workspace %q", errInvalidInspection, i.RepositoryRoot, workspaceRoot)
 		}
-	} else if i.RepositoryTrusted {
+	} else if i.Trusted() {
 		return fmt.Errorf("%w: trusted repository has no root", errInvalidInspection)
 	}
 
@@ -62,4 +65,46 @@ func pathContains(root, candidate string) bool {
 		return false
 	}
 	return relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+type Grant struct {
+	Revision      string
+	Configuration string
+}
+
+type Inspection struct {
+	RepositoryRoot string
+	RepositoryID   string
+	WorkspaceID    string
+	Hooks          []hookdata.Hook
+	Grant          Grant
+	configuration  string
+}
+
+func (i *Inspection) Capture(source extension.ContributionSource, files []string) error {
+	var rules []hookdata.Hook
+	for _, rule := range i.Hooks {
+		if rule.Scope == hookdata.ScopeRepository {
+			rules = append(rules, rule)
+		}
+	}
+	raw, err := json.Marshal(struct {
+		WorkspaceID, RepositoryID string
+		Source                    extension.ContributionSource
+		Files                     []string
+		Rules                     []hookdata.Hook
+	}{i.WorkspaceID, i.RepositoryID, source, files, rules})
+	if err != nil {
+		return err
+	}
+	i.configuration = fmt.Sprintf("%x", sha256.Sum256(raw))
+	return nil
+}
+
+func (i Inspection) Trusted() bool {
+	return i.configuration != "" && i.Grant.Configuration == i.configuration
+}
+
+func (i Inspection) Version() string {
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%q", []string{i.WorkspaceID, i.RepositoryID, i.configuration, i.Grant.Revision})))
 }

@@ -43,7 +43,6 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import {
-  type Query,
   type Read,
   type Selection,
   diffWorkspace,
@@ -53,6 +52,7 @@ import {
   useDiffRead,
   worktreeReviewProgress,
 } from "./diffRead";
+import type { Query } from "./visualDiff";
 import { type PendingFocus, useDiffFocusRestoration } from "./diffFocus";
 import {
   DiffDetails,
@@ -114,7 +114,7 @@ export const WorkspaceDiff = defineComponent((source) => {
       () => diffWorkspace(context.workspace),
       [context.workspace],
     );
-    const scope = viewedFilesScope(context.sessionId, workspace.ref.path);
+    const scope = viewedFilesScope(context.sessionId, workspace.workspaceId);
     return (
       <DiffPane
         key={JSON.stringify([
@@ -165,7 +165,7 @@ function DiffPane({
   const [query, setQuery] = useState<Query>(
     () =>
       bookmark?.query ?? {
-        mode: "worktree",
+        mode: "all",
         ...(workspace.focusPath ? { path: workspace.focusPath } : {}),
       },
   );
@@ -237,7 +237,7 @@ function DiffPane({
   const refresh = useCallback(async () => {
     if (
       (await readDiff()) &&
-      query.mode === "worktree" &&
+      query.mode === "all" &&
       !componentSignal.aborted
     ) {
       context.workspaceFiles?.refreshChanges();
@@ -248,7 +248,6 @@ function DiffPane({
     accepted,
     files,
     hasFiles,
-    truncated,
     selected,
     file,
     readableRendering,
@@ -269,7 +268,7 @@ function DiffPane({
     accepted && !selected && selection.path
       ? {
           path: selection.path,
-          outcome: t(truncated ? "file.overBudget" : "file.unchanged"),
+          outcome: t("file.unchanged"),
         }
       : undefined;
   const overviewOutcome = hasFiles ? missingFile?.outcome : undefined;
@@ -320,7 +319,7 @@ function DiffPane({
             accepted.query.mode,
             file.path,
             checked
-              ? { baseline: accepted.diff.baseline, patch: filePatch }
+              ? { comparison: accepted.comparison, patch: filePatch }
               : undefined,
           );
         }}
@@ -342,7 +341,7 @@ function DiffPane({
         ref={reviewLine}
         context={context}
         t={t}
-        workspace={workspace.ref}
+        workspace={workspace}
         source={review}
         draft={reviewDraft}
         onDraft={(next) => {
@@ -382,9 +381,9 @@ function DiffPane({
   const positionVersion =
     accepted &&
     JSON.stringify([
-      accepted.diff.baseline,
+      accepted.comparison,
       accepted.query,
-      file ?? [filter, matching, truncated],
+      file ?? [filter, matching],
     ]);
   const positionPatch = file && accepted?.rendered.get(file.path)?.source;
   const bodyScrollKey = useMemo(
@@ -611,7 +610,6 @@ function DiffPane({
         mode={query.mode}
         loading={read.loading && !accepted}
         failure={readFailure}
-        partial={hasFiles && truncated}
       />
       {observationFailed && (
         <Metadata role="status">{t("read.manualRefresh")}</Metadata>
@@ -620,7 +618,6 @@ function DiffPane({
         <>
           <DiffManifestNotices
             t={t}
-            truncated={truncated}
             hasFiles={hasFiles}
             missingFile={missingFile}
           />
@@ -629,7 +626,7 @@ function DiffPane({
             accepted={accepted}
             acceptedStatus={file ? acceptedStatus : undefined}
             file={file}
-            root={workspace.ref.path}
+            root={workspace.hostPath}
             timeFormat={timeFormat}
             terminal={
               context.workspaceFiles?.openTerminal
@@ -649,7 +646,6 @@ function DiffPane({
                 files={files}
                 matching={matching}
                 filtered={Boolean(filter)}
-                truncated={truncated}
                 currentPath={selection.path}
                 listRef={list}
                 progress={progress}
@@ -702,7 +698,6 @@ function WorktreeChangesRow({
   const visible = useContentVisible();
   const summary = summarizeWorkingTreeChanges(input?.changes);
   if (!input || !summary) return null;
-  const path = context.workspace?.ref.path;
   const counted =
     (summary.added !== undefined && summary.added !== 0) ||
     (summary.removed !== undefined && summary.removed !== 0);
@@ -716,12 +711,12 @@ function WorktreeChangesRow({
     >
       <RecordSummary
         icon={FileDiff}
-        title={t("comparison.worktree")}
+        title={t("comparison.all")}
         description={
-          visible && path && context.sessionId ? (
+          visible && context.workspace?.workspaceId && context.sessionId ? (
             <WorktreeReviewStatus
+              workspaceId={context.workspace.workspaceId}
               context={context}
-              path={path}
               viewedFiles={viewedFiles}
               t={t}
               fileCount={summary.files}
@@ -736,23 +731,23 @@ function WorktreeChangesRow({
   );
 }
 
-const worktreeQuery: Query = { mode: "worktree" };
+const worktreeQuery: Query = { mode: "all" };
 
 function WorktreeReviewStatus({
+  workspaceId,
   context,
-  path,
   viewedFiles,
   t,
   fileCount,
 }: {
   context: PluginComponentProps["context"];
-  path: string;
+  workspaceId: string;
   viewedFiles: ViewedFileStore;
   t: ReturnType<typeof useTranslator>;
   fileCount: number;
 }) {
-  const workspace = useMemo(() => ({ ref: { path } }), [path]);
-  const scope = viewedFilesScope(context.sessionId, path);
+  const workspace = useMemo(() => ({ workspaceId }), [workspaceId]);
+  const scope = viewedFilesScope(context.sessionId, workspaceId);
   const viewed = useSyncExternalStore(viewedFiles.subscribe, () =>
     viewedFiles.read(scope),
   );
@@ -767,7 +762,7 @@ function WorktreeReviewStatus({
   });
   const progress = observationFailed
     ? undefined
-    : worktreeReviewProgress(read, viewed?.worktree);
+    : worktreeReviewProgress(read, viewed?.all);
   return (
     <span role="status">
       {progress

@@ -37,6 +37,7 @@ type connectorStore interface {
 	PendingAuthorizationStarts(context.Context) ([]mcpapp.PendingAuthorizationStart, error)
 	CompleteAuthorizationStart(context.Context, mcpapp.PendingAuthorizationStart, bool, []byte) error
 	AuthorizationRoute(context.Context, mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error)
+	LatestAuthorizations(context.Context, extension.ContributionSource, string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error)
 	AuthorizationConnectors(context.Context) ([]extension.ContributionSource, error)
 	RecordAuthorizationFinish(context.Context, mcpapp.AuthorizationFinish) error
 	PendingAuthorizationFinishes(context.Context) ([]mcpapp.PendingAuthorizationFinish, error)
@@ -45,8 +46,8 @@ type connectorStore interface {
 }
 
 type ConnectorReceipts struct {
-	Directory     func(error) ([]byte, error)
-	Authorization func(mcpapp.AuthorizationAttemptID, error) ([]byte, error)
+	Directory     func(mcpapp.DirectoryResult, error) ([]byte, error)
+	Authorization func(mcpapp.AuthorizationAttempt, error) ([]byte, error)
 }
 
 type ExternalConnector struct {
@@ -184,17 +185,21 @@ func (c *ExternalConnector) materialize(ctx context.Context, u *connectorUse, e 
 		return mcpserver.Server{}, fmt.Errorf("%w: external transport grant is unavailable", mcpapp.ErrInvalidServerConfiguration)
 	}
 	if grant.Proposal != nil {
-		if err := c.verifyGrant(ctx, u, *grant.Proposal, e.LaunchGrant); err != nil {
+		if err := c.verifyGrant(ctx, u, *grant.Proposal, e.LaunchGrant, e.Revision); err != nil {
 			return mcpserver.Server{}, err
 		}
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
+	if err != nil {
+		return mcpserver.Server{}, err
+	}
+	ms, err := grant.Handshake(e.HandshakeSeconds)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
 	s := mcpserver.Server{
 		DirectoryRevision: e.Revision, Name: name, Source: source, Connection: grant.Connection,
-		Enabled: e.Enabled, Description: e.Description, HandshakeSeconds: e.HandshakeSeconds,
+		Enabled: e.Enabled, Description: e.Description, HandshakeMS: ms,
 	}
 	if err := s.Validate(); err != nil {
 		return mcpserver.Server{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)

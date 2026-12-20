@@ -2,14 +2,12 @@ package toolset
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -44,13 +42,13 @@ func (r *Resolver) mcpSnapshot() []mcp.Tool {
 }
 
 func (r *Resolver) exposedMCPTools(ctx context.Context) ([]toolcontract.Tool, error) {
-	disabled, err := r.disabledMCPTools(ctx)
+	policy, err := r.listMCPExposure(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var selected []toolcontract.Tool
 	for _, executable := range r.mcpSnapshot() {
-		if _, hidden := disabled[executable.ToolRef()]; !hidden {
+		if policy.Choice(executable.ToolRef()).Enabled {
 			selected = append(selected, executable)
 		}
 	}
@@ -70,44 +68,10 @@ func (r *Resolver) SetBackendTools(tools []backend.Tool) {
 	r.backendTools.Store(&snapshot)
 }
 
-func (r *Resolver) disabledMCPTools(ctx context.Context) (map[domaintool.Ref]struct{}, error) {
-	refs, err := r.listMCPExposure(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("toolset: read MCP exposure: %w", err)
-	}
-	disabled := make(map[domaintool.Ref]struct{}, len(refs))
-	for _, ref := range refs {
-		disabled[ref] = struct{}{}
-	}
-	return disabled, nil
-}
-
-func (r *Resolver) MCPTools(ctx context.Context, server *mcpserver.ID) ([]mcpapp.ToolView, error) {
-	snapshot := r.mcpSnapshot()
-	refs := make([]domaintool.Ref, 0, len(snapshot))
+func (r *Resolver) MCPTools() []mcpapp.ToolView {
 	var views []mcpapp.ToolView
-	for _, executable := range snapshot {
-		ref := executable.ToolRef()
-		refs = append(refs, ref)
-		source, _, _ := ref.MCP()
-		if server == nil || source == *server {
-			views = append(views, mcpapp.ToolView{Reference: ref, Authority: executable.SourceFingerprint(), Definition: executable.Definition()})
-		}
+	for _, executable := range r.mcpSnapshot() {
+		views = append(views, mcpapp.ToolView{Reference: executable.ToolRef(), Authority: executable.SourceFingerprint(), Source: executable.MCPSource(), Definition: executable.Definition()})
 	}
-	if len(views) == 0 {
-		return nil, nil
-	}
-	disabled, err := r.disabledMCPTools(ctx)
-	if err != nil {
-		return nil, err
-	}
-	exposed := slices.DeleteFunc(refs, func(ref domaintool.Ref) bool {
-		_, hidden := disabled[ref]
-		return hidden
-	})
-	conflicts := domaintool.NameConflicts(exposed)
-	for i := range views {
-		views[i].Conflicts = conflicts[views[i].Reference]
-	}
-	return views, nil
+	return views
 }

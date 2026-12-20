@@ -23,10 +23,7 @@ import (
 )
 
 type modelProviderAdapters interface {
-	Profiles(context.Context) ([]modelprovider.Profile, error)
-	Profile(context.Context, string) (modelprovider.Profile, error)
-	RemoteModels(context.Context, modelprovider.Connection) ([]string, error)
-	Verify(context.Context, modelprovider.Connection) error
+	modeladapter.ProviderCapabilities
 	OpenChat(context.Context, flamemodel.Selection, modelprovider.Connection) (modeladapter.ResolvedChat, error)
 	RestoreChat(context.Context, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
 	OpenEmbedding(context.Context, flamemodel.Selection, modelprovider.Connection) (modeladapter.ResolvedEmbedding, error)
@@ -54,6 +51,8 @@ type assemblyConfig struct {
 
 	resources []io.Closer
 
+	mcpExecutables       []string
+	pluginCatalogs       map[string]string
 	sandboxShell         bool
 	sandboxReadOnlyPaths []string
 

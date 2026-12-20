@@ -2,40 +2,36 @@ package delivery
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"strconv"
+	"time"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListProviders(ctx context.Context) (*protocol.List[protocol.Provider], error) {
+func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRequest) (*protocol.Page[protocol.Provider], error) {
 	providers, err := s.models.ListProviders(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]protocol.Provider, 0, len(providers))
 	for _, provider := range providers {
+		if in.Provider != "" && provider.ID != in.Provider || in.Enabled != nil && *in.Enabled != provider.Enabled {
+			continue
+		}
 		wire, err := presentProvider(provider)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, wire)
 	}
-	return protocol.NewList(out), nil
-}
-
-func (s *Handler) UpdateProvider(ctx context.Context, in protocol.UpdateProviderRequest) (*protocol.Provider, error) {
-	var configured modelapp.ProviderSummary
-	if err := s.updateProvider(ctx, in, operation.DirectReply(&configured)); err != nil {
-		return nil, err
+	enabled := ""
+	if in.Enabled != nil {
+		enabled = strconv.FormatBool(*in.Enabled)
 	}
-	out, err := presentProvider(configured)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return catalogPage(ctx, s, out, providersList, in.PageQuery, []string{in.Provider, enabled}, func(p protocol.Provider) string { return p.ID })
 }
 
 func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdateProviderRequest, outcome atomicOutcome) error {
@@ -46,62 +42,67 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 		}
 		return encodeAtomicResult(outcome.method, &out)
 	})
-	return outcome.settleRefusal(ctx, s.updateProvider(ctx, in, reply))
+	patch := provider.Patch{Enabled: in.Enabled}
+	if change := in.Credential; change != nil {
+		switch change.Op {
+		case protocol.SecretSet:
+			if change.Value == nil || change.SecretID != "" {
+				return protocol.ErrSecretInvalid
+			}
+			key, err := provider.NewAPIKey(*change.Value)
+			if err != nil {
+				return protocol.ErrSecretInvalid
+			}
+			patch.APIKey = provider.Set(key)
+		case protocol.SecretClear:
+			if change.Value != nil || change.SecretID != "" {
+				return protocol.ErrSecretInvalid
+			}
+			patch.APIKey = provider.Clear[provider.APIKey]()
+		default:
+			return protocol.ErrSecretInvalid
+		}
+	}
+	if value, present := in.BaseURL.Get(); present {
+		patch.BaseURL = provider.Clear[provider.BaseURL]()
+		if value != nil {
+			endpoint, err := provider.NewBaseURL(*value)
+			if err != nil {
+				return protocol.ErrEndpointForbidden
+			}
+			patch.BaseURL = provider.Set(endpoint)
+		}
+	}
+	err := s.models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply)
+	if errors.Is(err, provider.ErrCredentialDestination) {
+		return protocol.ErrSecretInvalid
+	}
+	return mapModelError(err)
 }
 
-func (s *Handler) updateProvider(ctx context.Context, in protocol.UpdateProviderRequest, complete operation.Reply[modelapp.ProviderSummary]) error {
-	apiKey, err := providerConfigChange(in.APIKey, provider.NewAPIKey)
-	if err != nil {
-		return err
-	}
-	baseURL, err := providerConfigChange(in.BaseURL, provider.NewBaseURL)
-	if err != nil {
-		return err
-	}
-	return mapModelError(s.models.UpdateProvider(ctx, in.Provider, provider.Patch{APIKey: apiKey, BaseURL: baseURL}, complete))
+var providerStates = wireVocabulary[modelapp.ProviderTestOutcome, protocol.ProbeState]{
+	{modelapp.ProviderTestSucceeded, protocol.ProbeReachable},
+	{modelapp.ProviderTestNotConfigured, protocol.ProbeNotConfigured},
+	{modelapp.ProviderTestInvalidCredentials, protocol.ProbeInvalidCredentials},
+	{modelapp.ProviderTestTimedOut, protocol.ProbeTimedOut},
+	{modelapp.ProviderTestFailed, protocol.ProbeFailed},
 }
 
-func providerConfigChange[T any](change *protocol.ProviderConfigChange, parse func(string) (T, error)) (provider.Change[T], error) {
-	if change == nil {
-		return provider.Preserve[T](), nil
-	}
-	switch change.Type {
-	case protocol.ProviderConfigSet:
-		if change.Value == nil {
-			return provider.Change[T]{}, protocol.ErrInvalidParams
-		}
-		value, err := parse(*change.Value)
-		if err != nil {
-			return provider.Change[T]{}, protocol.InvalidParameters(err)
-		}
-		return provider.Set(value), nil
-	case protocol.ProviderConfigClear:
-		if change.Value != nil {
-			return provider.Change[T]{}, protocol.ErrInvalidParams
-		}
-		return provider.Clear[T](), nil
-	default:
-		return provider.Change[T]{}, protocol.ErrInvalidParams
-	}
-}
+func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequest) (*protocol.Probe, error) {
 
-func (s *Handler) TestProvider(ctx context.Context, providerID string) (*protocol.ProviderTestResult, error) {
-	outcome, err := s.models.TestProvider(ctx, providerID)
+	start := time.Now()
+	result, err := s.models.TestProvider(ctx, in.Provider, in.Version, in.Model)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
-	switch outcome {
-	case modelapp.ProviderTestSucceeded:
-		return &protocol.ProviderTestResult{Outcome: protocol.ProviderTestReachable}, nil
-	case modelapp.ProviderTestNotConfigured:
-		return &protocol.ProviderTestResult{Outcome: protocol.ProviderTestNotConfigured}, nil
-	case modelapp.ProviderTestInvalidCredentials:
-		return &protocol.ProviderTestResult{Outcome: protocol.ProviderTestInvalidCredentials}, nil
-	case modelapp.ProviderTestTimedOut:
-		return &protocol.ProviderTestResult{Outcome: protocol.ProviderTestTimedOut}, nil
-	case modelapp.ProviderTestFailed:
-		return &protocol.ProviderTestResult{Outcome: protocol.ProviderTestFailed}, nil
-	default:
-		return nil, fmt.Errorf("delivery: unknown provider test outcome %q", outcome)
+	state, ok := providerStates.wire(result)
+	if !ok {
+		return nil, protocol.ErrInternal
 	}
+	return newProbe(protocol.Ref{Type: "provider", ID: in.Provider}, state, start), nil
+}
+
+func newProbe(target protocol.Ref, state protocol.ProbeState, start time.Time) *protocol.Probe {
+	end := time.Now()
+	return &protocol.Probe{Target: target, State: state, CheckedAt: end.UTC(), LatencyMS: new(end.Sub(start).Milliseconds()), Capabilities: []string{}}
 }

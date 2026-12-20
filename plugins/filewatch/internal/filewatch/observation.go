@@ -3,13 +3,13 @@ package filewatch
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )
@@ -134,41 +134,6 @@ type Status struct {
 	Phase         Phase  `json:"phase"`
 	Error         string `json:"error,omitempty"`
 	DispatchError string `json:"dispatchError,omitempty"`
-}
-
-type Cursor struct {
-	generation string
-	sequence   uint64
-}
-
-func NewCursor(generation string) (Cursor, error) {
-	if _, err := uuid.Parse(generation); err != nil {
-		return Cursor{}, ErrInvalid
-	}
-	return Cursor{generation: generation}, nil
-}
-
-type Position string
-
-const (
-	AlreadyObserved Position = "alreadyObserved"
-	NextObservation Position = "next"
-	ObservationGap  Position = "gap"
-)
-
-func (c *Cursor) Advance(sequence uint64) (Position, error) {
-	if c.generation == "" || sequence == 0 || sequence > uint64(exactint.Maximum) {
-		return "", errors.New("filewatch: invalid observation sequence")
-	}
-	if sequence <= c.sequence {
-		return AlreadyObserved, nil
-	}
-	gap := sequence != c.sequence+1
-	c.sequence = sequence
-	if gap {
-		return ObservationGap, nil
-	}
-	return NextObservation, nil
 }
 
 func (Kind) JSONSchemaEnum() []string {

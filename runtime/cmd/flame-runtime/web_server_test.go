@@ -10,13 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing.T) {
@@ -79,29 +72,10 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: t.TempDir(), ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := stores.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	endpoint, err := delivery.NewEndpoint(struct{}{}, delivery.EndpointConfig{Lifetime: t.Context(), IdempotencyStore: stores.Idempotency, ValidateStorage: stores.ValidateDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint:       endpoint,
-		PluginControl:  http.NotFoundHandler(),
-		Addr:           ":0",
-		ServerInfo:     protocol.ServerInfo{Name: "flame-test", Version: "dev", InstanceID: testsupport.RuntimeInstanceID},
-		Authentication: mustLocalToken(t, "web-test-token"), WebApplication: assets,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := newRuntimeHTTPConfig(t)
+	config.WebApplication = assets
+	config.LocalToken = "web-test-token"
+	server := startHTTPServer(t, config)
 	tests := []struct {
 		method, path, accept, token string
 		status                      int
@@ -135,6 +109,7 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 	for _, test := range tests {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
+			request.Host = "127.0.0.1"
 			request.Header.Set("Accept", test.accept)
 			if test.token != "" {
 				request.Header.Set("Authorization", "Bearer "+test.token)
@@ -149,13 +124,4 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 			}
 		})
 	}
-}
-
-func mustLocalToken(t testing.TB, token string) runtimehttp.Authentication {
-	t.Helper()
-	authentication, err := runtimehttp.LocalTokenAuthentication(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return authentication
 }

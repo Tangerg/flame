@@ -8,165 +8,85 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 const (
-	fileCatalogNamespace = "workspace.file-catalog"
+	fileCatalogNamespace = "files.list.recursive"
 	maxNameQueryBytes    = 4096
 )
 
 type FileCatalogPlan struct {
 	FileCatalogSelection
-	limit   int
-	filters []string
-	search  *fileNameSearch
-	after   *fileCatalogKey
+	limit, offset       int
+	filters             []string
+	nameQuery, revision string
 }
 
-type fileNameSearch struct {
-	exact string
-	query []rune
-}
-
-type fileCatalogKey struct {
-	path   string
-	group  int
-	score  int
-	length int
-}
-
-func newFileCatalogPlan(root string, input FileListInput) (FileCatalogPlan, error) {
-	limit, err := input.Limit.Resolve(defaultFileListPageLimit)
-	if err != nil {
-		return FileCatalogPlan{}, fmt.Errorf("%w: %w", ErrPageLimit, err)
-	}
-	plan := FileCatalogPlan{
-		FileCatalogSelection: input.FileCatalogSelection,
-		limit:                limit,
-		filters:              []string{root, input.Path, input.Glob, strconv.FormatBool(input.IncludeIgnored)},
-	}
-	if input.NameQuery != nil {
-		query := *input.NameQuery
-		if len(query) > maxNameQueryBytes {
-			return FileCatalogPlan{}, ErrInvalidFileNameQuery
-		}
-		plan.search = &fileNameSearch{exact: query, query: []rune(strings.ToLower(query))}
-		plan.filters = append(plan.filters, query)
-	}
+func newFileCatalogPlan(workspaceID string, input FileListInput) (FileCatalogPlan, error) {
+	plan := FileCatalogPlan{FileCatalogSelection: input.FileCatalogSelection, limit: input.Limit, revision: input.Revision, nameQuery: input.NameQuery, filters: []string{workspaceID, input.Path, input.Glob, input.NameQuery, strconv.FormatBool(input.IncludeIgnored)}}
 	anchor, err := pagination.Decode(input.Cursor, fileCatalogNamespace, plan.filters)
 	if err != nil {
-		return FileCatalogPlan{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
+		return FileCatalogPlan{}, ErrPageCursor
 	}
-	if len(anchor) != 0 {
-		if len(anchor) != 1 || anchor[0] == "" {
+	if len(anchor) > 0 {
+		if len(anchor) != 2 || anchor[0] == "" {
 			return FileCatalogPlan{}, ErrPageCursor
 		}
-		// A deleted path still determines its order without a filesystem lookup.
-		key, matches := plan.key(anchor[0])
-		if !matches {
+		if input.Revision != "" && input.Revision != anchor[0] {
+			return FileCatalogPlan{}, ErrWorkspaceChanged
+		}
+		plan.revision = anchor[0]
+		plan.offset, err = strconv.Atoi(anchor[1])
+		if err != nil || plan.offset <= 0 {
 			return FileCatalogPlan{}, ErrPageCursor
 		}
-		plan.after = &key
 	}
 	return plan, nil
 }
 
-func (p FileCatalogPlan) ReadPage(ctx context.Context, paths []string, inspect func(string) (FileEntry, bool, error)) (FilePage, error) {
-	keys := make([]fileCatalogKey, 0, len(paths))
-	for _, candidate := range paths {
-		if err := context.Cause(ctx); err != nil {
+func MatchFileName(name, query string) bool {
+	return query == "" || strings.Contains(strings.ToLower(path.Base(name)), strings.ToLower(query))
+}
+
+func (p FileCatalogPlan) ReadPage(ctx context.Context, entries []FileEntry, revision string) (FilePage, error) {
+	if p.revision != "" && p.revision != revision {
+		return FilePage{}, ErrWorkspaceChanged
+	}
+	included := entries[:0]
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
 			return FilePage{}, err
 		}
-		key, matches := p.key(candidate)
-		if matches && (p.after == nil || compareFileCatalogKeys(key, *p.after) > 0) {
-			keys = append(keys, key)
+		if MatchFileName(entry.Path, p.nameQuery) {
+			included = append(included, entry)
 		}
 	}
-	slices.SortFunc(keys, compareFileCatalogKeys)
-	page := FilePage{Entries: make([]FileEntry, 0, min(p.limit, len(keys)))}
-	var consumed string
-	for _, key := range keys {
-		if err := context.Cause(ctx); err != nil {
-			return FilePage{}, err
-		}
-		entry, exists, err := inspect(key.path)
-		if err != nil {
-			return FilePage{}, err
-		}
-		include := exists && (p.search == nil || entry.Kind == FileEntryFile)
-		if include && len(page.Entries) == p.limit {
-			next, err := pagination.Encode(fileCatalogNamespace, p.filters, []string{consumed})
-			if err != nil {
-				return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
+	slices.SortFunc(included, func(a, b FileEntry) int {
+		if a.Kind != b.Kind {
+			if a.Kind == FileEntryDir {
+				return -1
 			}
-			page.NextCursor = next
-			break
+			if b.Kind == FileEntryDir {
+				return 1
+			}
 		}
-		consumed = key.path
-		page.ScannedEntries++
-		if include {
-			page.Entries = append(page.Entries, entry)
-		} else {
-			page.ExcludedEntries++
+		return cmp.Compare(a.Path, b.Path)
+	})
+	if p.offset > 0 && p.offset >= len(included) {
+		return FilePage{}, ErrPageCursor
+	}
+	end := min(p.offset+p.limit, len(included))
+	page := FilePage{Entries: included[p.offset:end], Revision: revision}
+	page.ScannedEntries = len(entries)
+	page.ExcludedEntries = len(entries) - len(included)
+	if end < len(included) {
+		next, err := pagination.Encode(fileCatalogNamespace, p.filters, []string{revision, strconv.Itoa(end)})
+		if err != nil {
+			return FilePage{}, fmt.Errorf("workspace: encode file page: %w", err)
 		}
+		page.NextCursor = next
 	}
 	return page, nil
-}
-
-func compareFileCatalogKeys(a, b fileCatalogKey) int {
-	return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(b.score, a.score),
-		cmp.Compare(a.length, b.length), cmp.Compare(a.path, b.path))
-}
-
-func (p FileCatalogPlan) key(candidate string) (fileCatalogKey, bool) {
-	if p.search == nil || len(p.search.query) == 0 {
-		return fileCatalogKey{path: candidate}, true
-	}
-	const (
-		exactMatch = iota
-		baseNameMatch
-		pathMatch
-	)
-	name := strings.ToLower(candidate)
-	score := subsequenceScore(p.search.query, path.Base(name))
-	group := baseNameMatch
-	if score == 0 {
-		group = pathMatch
-		score = subsequenceScore(p.search.query, name)
-	}
-	if score == 0 {
-		return fileCatalogKey{}, false
-	}
-	if candidate == p.search.exact {
-		group = exactMatch
-	}
-	return fileCatalogKey{path: candidate, group: group, score: score, length: utf8.RuneCountInString(candidate)}, true
-}
-
-func subsequenceScore(query []rune, name string) int {
-	var matched, score int
-	boundary, adjacent := true, false
-	for _, ch := range name {
-		if ch == query[matched] {
-			score++
-			if adjacent {
-				score += 3
-			}
-			if boundary {
-				score += 2
-			}
-			matched++
-			if matched == len(query) {
-				return score
-			}
-			adjacent = true
-		} else {
-			adjacent = false
-		}
-		boundary = strings.ContainsRune("/._-", ch)
-	}
-	return 0
 }

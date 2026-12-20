@@ -167,7 +167,6 @@ export interface RuntimeCapabilityPort {
   useCapability(capability: WireFeature): boolean;
   hasCapability(capability: WireFeature): boolean;
   supportsStreamingMethod(method: string): boolean;
-  supportsRuntimeTopic(topic: string): boolean;
 }
 
 export type RuntimeServicePhase =

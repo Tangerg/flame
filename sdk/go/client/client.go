@@ -8,11 +8,11 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/httpguard"
 )
-
-const defaultMaximumMessageBytes = 128 << 20
 
 var ErrClosed = errors.New("runtime client: closed")
 
@@ -80,7 +80,7 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 		return nil, errors.New("runtime: max message bytes must not be negative")
 	}
 	if cfg.MaxMessageBytes == 0 {
-		cfg.MaxMessageBytes = defaultMaximumMessageBytes
+		cfg.MaxMessageBytes = protocol.MaximumMessageBytes
 	}
 	client := &Client{
 		endpoint: endpoint.CanonicalBase(), token: cfg.Token, calls: make(map[*remoteCall]struct{}),

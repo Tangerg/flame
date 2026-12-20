@@ -1,3 +1,5 @@
+import type { FlameClient } from "@flame/runtime-client";
+
 import { create } from "zustand";
 import type {
   DirectorySelection,
@@ -8,6 +10,7 @@ export function createWorkingDirectoryPicker(
   chooseDirectory: () => Promise<string | null>,
   canBrowse: () => boolean,
   currentRuntimeEndpoint: () => string,
+  runtimeClient: () => FlameClient,
 ) {
   const useWorkingDirectorySelection = create<{ selection: DirectorySelection | null }>(() => ({
     selection: null,
@@ -34,6 +37,12 @@ export function createWorkingDirectoryPicker(
     useSelection: () => useWorkingDirectorySelection((state) => state.selection),
     selection: () => useWorkingDirectorySelection.getState().selection,
     update: updateWorkingDirectorySelection,
+    async resolve(path) {
+      const workspace = await runtimeClient().workspaces.resolve({ kind: "hostPath", path });
+      if (workspace.state !== "ready" || !workspace.root.hostPath)
+        throw new Error("Workspace is unavailable");
+      return { workspaceId: workspace.id, cwd: workspace.root.hostPath };
+    },
     async browse(expectedOwner) {
       const current = useWorkingDirectorySelection.getState().selection;
       if (

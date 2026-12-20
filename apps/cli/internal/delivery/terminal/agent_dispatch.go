@@ -8,12 +8,12 @@ import (
 	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
@@ -37,15 +37,11 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	}
 	params := authoring.RunStartParameters{SessionID: target.sessionID}
 	if target.sessionID == "" {
-		opening, err := authoring.NewSessionStart(target.workspace)
-		if err != nil {
-			return err
-		}
-		params = opening
+		params.Opening = &authoring.SessionOpening{DraftID: mutation.NewCommandID(), Workspace: target.workspace}
 	}
 	params.Options = a.options
 	params.CommandID = mutation.NewCommandID()
-	id := params.SessionID
+	id := params.QueueKey()
 	current := id == b.session.current.ID
 	if current && b.session.freshness == sessionMissing {
 		return errSessionRequiredForPrompt
@@ -81,7 +77,6 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		delivery.attach = b.pane.dashboard
 	}
 	if params.Opening != nil {
-		b.pane.dashboard.showOpening(id, message)
 		b.catalogNotice("dispatching new agent")
 		b.startAgentTurn(id)
 	} else {
@@ -91,9 +86,9 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	return nil
 }
 
-func (b *sessionBrowser) advanceAgentQueues(event changefeed.Event) {
+func (b *sessionBrowser) advanceAgentQueues(event protocol.CatalogEvent) {
 	for id := range b.deliveries {
-		if event.Type == protocol.RuntimeResync || len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, id) {
+		if mayReferToSession(event, id) {
 			b.checkAgentQueue(id)
 		}
 	}
@@ -128,8 +123,8 @@ func (b *sessionBrowser) startAgentTurn(id string) {
 		return
 	}
 	slot := b.deliveries[id].slot
-	if !b.tasks.application(slot, preparePromptInput(b.runtime, b.workbench, head.Command.Message),
-		func(prepared *workbench.PreparedAttachments, err error) {
+	if !b.tasks.application(slot, prepareStart(b.runtime, b.workbench, head.Command),
+		func(prepared preparedStart, err error) {
 			if err == nil {
 				head, err = b.stageAgentTurn(head.Command, prepared)
 			}
@@ -146,26 +141,25 @@ func (b *sessionBrowser) startAgentTurn(id string) {
 	}
 }
 
-func (b *sessionBrowser) stageAgentTurn(command authoring.RunDraft, prepared *workbench.PreparedAttachments) (workbench.PendingRun, error) {
+func (b *sessionBrowser) stageAgentTurn(command authoring.RunDraft, prepared preparedStart) (workbench.PendingRun, error) {
 	guard, err := b.replayPolicy.NewGuard()
 	if err != nil {
 		return workbench.PendingRun{}, err
 	}
-	return b.workbench.Queue().PrepareDispatch(command.SessionID, command.CommandID, guard, prepared)
+	return b.workbench.Queue().PrepareDispatch(command.QueueKey(), command.CommandID, prepared.target, guard, prepared.attachments)
 }
 
 func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 	command := pending.Command
-	id := command.SessionID
+	id := command.QueueKey()
 	delivery := b.deliveries[id]
-	// The application lease releases the opening stream at acknowledgement.
 	// Runtime owns the ongoing Run even when the dashboard has closed.
 	b.tasks.application(delivery.slot, func(ctx context.Context) (runworkflow.Opening, error) {
 		if !b.replayPolicy.Replayable(pending.Dispatch.Replay) {
 			return runworkflow.RecoverPendingStart(ctx, b.runtime, pending, b.replayPolicy)
 		}
 		return runworkflow.OpenPendingStart(ctx, b.runtime, b.workbench, pending, b.replayPolicy)
-	}, func(_ runworkflow.Opening, err error) {
+	}, func(opened runworkflow.Opening, err error) {
 		queue := b.workbench.Queue()
 		if err == nil || errors.Is(err, conversation.ErrOpeningRetired) {
 			_, settleErr := queue.SettleDispatch(id, command.CommandID)
@@ -174,7 +168,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 			requeueErr := queue.RequeueDispatch(id, command.CommandID)
 			// Another client can start a Run after the status read. Recheck
 			// once so its completion cannot fall in the observation gap.
-			if requeueErr == nil && command.Opening == nil && errors.Is(err, conversation.ErrSessionHasActiveRun) {
+			if requeueErr == nil && command.Opening == nil && (errors.Is(err, conversation.ErrSessionBusy) || errors.Is(err, protocol.ErrConditionStale)) {
 				b.checkAgentQueue(id)
 				return
 			}
@@ -187,15 +181,18 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 		label := "reply sent"
 		if command.Opening != nil {
 			label = "agent dispatched"
+			if b.dashboardOpen() {
+				b.pane.dashboard.showOpening(opened.SessionID, command.Message)
+			}
 		}
-		b.catalogNotice(label + " · " + shortIdentity(id))
+		b.catalogNotice(label + " · " + shortIdentity(opened.SessionID))
 		b.refreshOpenCatalog()
 		if _, more := queue.Head(id); more {
 			b.checkAgentQueue(id)
 		} else {
 			delete(b.deliveries, id)
 		}
-		b.attachAfterSend(id, delivery)
+		b.attachAfterSend(opened.SessionID, delivery)
 	})
 }
 
@@ -234,7 +231,7 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	}
 	request := conversation.CancelRun{SessionKey: session.Key(), CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, a.runs.submitCancellation(ctx, request, guard)
+		return struct{}{}, a.runs.submitCancellation(ctx, request, guard, false)
 	}, func(_ struct{}, err error) {
 		switch {
 		case errors.Is(err, conversation.ErrRunFinished):
@@ -252,7 +249,7 @@ func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 
 func (b *sessionBrowser) pendingOpenings() []workbench.PendingRun {
 	return slices.DeleteFunc(b.workbench.Queue().PendingOpenings(), func(head workbench.PendingRun) bool {
-		id := head.Command.SessionID
+		id := head.Command.QueueKey()
 		return id == b.session.current.ID || b.deliveries[id] != nil
 	})
 }
@@ -265,18 +262,18 @@ func (a *app) reviewAgentOpenings() {
 		return
 	}
 	slices.SortFunc(items, func(left, right workbench.PendingRun) int {
-		return strings.Compare(left.Command.SessionID, right.Command.SessionID)
+		return strings.Compare(left.Command.QueueKey(), right.Command.QueueKey())
 	})
 	b.openings = newPickerDialog(pickerDialogConfig[workbench.PendingRun]{
 		stack: b.stack, theme: b.theme, glyphs: b.glyphs, title: "Pending new agents", search: "search prompts",
 		where: layout.Placement{Width: wideDialogWidth, Height: tallDialogHeight},
 		label: func(head workbench.PendingRun) string {
-			return shortIdentity(head.Command.SessionID) + " · " + statusLineText(promptSummary(head.Command.Message))
+			return shortIdentity(head.Command.QueueKey()) + " · " + statusLineText(promptSummary(head.Command.Message))
 		},
 		detail: func(head workbench.PendingRun) string { return head.Command.Opening.Workspace },
 		choose: func(head workbench.PendingRun) {
 			command := head.Command
-			id := command.SessionID
+			id := command.QueueKey()
 			content := command.Opening.Workspace + "\n\n" + command.Message.Text
 			if len(command.Message.Attachments) != 0 {
 				content += "\n\n" + strings.Join(attachmentLines(command.Message), "\n")

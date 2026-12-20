@@ -6,7 +6,7 @@ export interface ProjectPatch {
   archived?: boolean;
 }
 
-export type ProjectCommandTarget = Pick<ProjectSummary, "id" | "revision">;
+export type ProjectCommandTarget = Pick<ProjectSummary, "id" | "version">;
 
 export type ProjectCreationResult =
   | { kind: "created"; id: string }

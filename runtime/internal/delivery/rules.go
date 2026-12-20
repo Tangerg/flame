@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -21,7 +20,7 @@ func (s *Handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (
 	}
 	set, err := s.approvals.ListRules(ctx, sessionID, in.WorkspaceID)
 	if err != nil {
-		return nil, wireRuleError(err)
+		return nil, ruleTargetError(err)
 	}
 	rows := make([]protocol.Rule, 0, len(set.Rules))
 	for _, r := range set.Rules {
@@ -34,7 +33,7 @@ func (s *Handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (
 	if in.Stale != nil {
 		stale = strconv.FormatBool(*in.Stale)
 	}
-	page, err := catalogPage(rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale, set.Version}, func(entry protocol.Rule) string { return entry.ID })
+	page, err := catalogPage(ctx, s, rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale, set.Version}, func(entry protocol.Rule) string { return entry.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -97,22 +96,10 @@ func parseMatchSubject(ref tool.Ref, wire protocol.MatchSubject) (approval.Subje
 	return value, nil
 }
 
-func (s *Handler) PutRule(ctx context.Context, in protocol.PutRuleRequest) (*protocol.Rule, error) {
-	var saved approvals.RuleView
-	if err := s.putRule(ctx, in, operation.DirectReply(&saved)); err != nil {
-		return nil, err
-	}
-	return new(presentRule(saved)), nil
-}
-
 func (s *Handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved approvals.RuleView) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, new(presentRule(saved)))
 	})
-	return outcome.settleRefusal(ctx, s.putRule(ctx, in, reply))
-}
-
-func (s *Handler) putRule(ctx context.Context, in protocol.PutRuleRequest, complete operation.Reply[approvals.RuleView]) error {
 	ref, authority, err := identifyTool(in.Spec.Tool)
 	if err != nil {
 		return err
@@ -134,32 +121,24 @@ func (s *Handler) putRule(ctx context.Context, in protocol.PutRuleRequest, compl
 		return protocol.ErrRuleInvalid
 	}
 	if scope == approval.ScopeWorkspace {
-		if _, err = s.sessionWorkspace(ctx, binding.Key(), false); err != nil {
-			return err
+		if _, err = s.workspaceDiscovery.Require(ctx, binding.Key()); err != nil {
+			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
 	if subject.WorkspaceID != "" && scope != approval.ScopeWorkspace {
-		if _, err = s.sessionWorkspace(ctx, subject.WorkspaceID, false); err != nil {
-			return err
+		if _, err = s.workspaceDiscovery.Require(ctx, subject.WorkspaceID); err != nil {
+			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
 	return wireRuleError(s.approvals.SetRule(ctx, approvals.RuleChange{ID: in.RuleID, RulesVersion: in.RulesVersion,
-		Tool: ref, Authority: authority, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}, complete))
-}
-
-func (s *Handler) RemoveRule(ctx context.Context, in protocol.RemoveRuleRequest) (*protocol.Removed, error) {
-	var removed time.Time
-	if err := s.approvals.ForgetRule(ctx, in.RuleID, in.Version, operation.DirectReply(&removed)); err != nil {
-		return nil, wireRuleError(err)
-	}
-	return &protocol.Removed{ID: in.RuleID, RemovedAt: removed}, nil
+		Tool: ref, Authority: authority, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}, reply))
 }
 
 func (s *Handler) commitRemoveRule(ctx context.Context, in protocol.RemoveRuleRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(at time.Time) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &protocol.Removed{ID: in.RuleID, RemovedAt: at})
 	})
-	return outcome.settleRefusal(ctx, wireRuleError(s.approvals.ForgetRule(ctx, in.RuleID, in.Version, reply)))
+	return ruleTargetError(s.approvals.ForgetRule(ctx, in.RuleID, in.Version, reply))
 }
 
 func wireRuleError(err error) error {
@@ -173,4 +152,11 @@ func wireRuleError(err error) error {
 	default:
 		return wireSessionErr(wirePolicyErr(err))
 	}
+}
+
+func ruleTargetError(err error) error {
+	if errors.Is(err, approval.ErrInvalidRule) {
+		return protocol.ErrInvalidParams
+	}
+	return wireSessionErr(wirePolicyErr(err))
 }

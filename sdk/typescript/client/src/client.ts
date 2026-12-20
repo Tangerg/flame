@@ -1,21 +1,23 @@
 import { canonicalJSON } from "@frame/sdk/json";
 import {
   errorMessage,
+  isRpcFailure,
   RpcError,
+  RpcStreamError,
   RpcProtocolError,
   RpcTransportError,
   RpcCancellationError,
   RpcConnectionError,
 } from "./errors";
-import { requestRequiresIdempotency } from "./request";
+import { isPluginDeliveryMethod } from "./request";
 import {
   PROBLEM_CODES,
   SESSION_CHANGE,
   SESSION_RESET,
   SESSION_PREVIEW,
   SESSION_PREVIEW_END,
-  type RPCFailureData,
-  type RequestMeta,
+  STREAM_ERROR,
+  type FailureData,
 } from "@flame/runtime-client/wire";
 import type {
   Transport,
@@ -71,7 +73,8 @@ export function observeNotifications<M extends WireNotificationName>(
 ): StreamObservation {
   return {
     deliver(message, metadata) {
-      if (message.method !== method) {
+      const kind = message.method === STREAM_ERROR ? STREAM_ERROR : method;
+      if (message.method !== kind) {
         consumer.fail(
           new RpcProtocolError(
             method,
@@ -83,14 +86,13 @@ export function observeNotifications<M extends WireNotificationName>(
       }
       const frame = metadata?.eventStream;
       if (
-        frame?.cursor &&
-        method !== SESSION_CHANGE &&
-        !(
-          (method === SESSION_RESET ||
-            method === SESSION_PREVIEW ||
-            method === SESSION_PREVIEW_END) &&
-          !frame.idSet
-        )
+        (frame?.idSet && kind !== SESSION_CHANGE) ||
+        (frame?.cursor &&
+          kind !== SESSION_CHANGE &&
+          kind !== SESSION_RESET &&
+          kind !== SESSION_PREVIEW &&
+          kind !== SESSION_PREVIEW_END &&
+          kind !== STREAM_ERROR)
       ) {
         consumer.fail(
           new RpcProtocolError(
@@ -104,16 +106,36 @@ export function observeNotifications<M extends WireNotificationName>(
 
       let params: WireNotificationParams[M];
       try {
-        const violations = validateNotificationParams(method, message.params);
+        const violations = validateNotificationParams(kind, message.params);
         if (violations.length > 0)
-          throw new RpcProtocolError(`${method} params`, violations, metadata?.requestId);
-        params = projectNotificationParams(method, message.params) as WireNotificationParams[M];
+          throw new RpcProtocolError(`${kind} params`, violations, metadata?.requestId);
+        const value = projectNotificationParams(kind, message.params);
+        if (kind === STREAM_ERROR) {
+          const { failure, reconnect } = value as WireNotificationParams[typeof STREAM_ERROR];
+          const requestId = metadata?.requestId;
+          if (
+            !isRpcFailure(failure) ||
+            failure.recorded !== undefined ||
+            (requestId !== undefined &&
+              failure.requestId !== undefined &&
+              requestId !== failure.requestId)
+          ) {
+            throw new RpcProtocolError(
+              kind,
+              [{ path: "$.failure", detail: "does not describe this observation" }],
+              requestId,
+            );
+          }
+          consumer.fail(new RpcStreamError(failure, reconnect, requestId));
+          return;
+        }
+        params = value as WireNotificationParams[M];
       } catch (cause) {
         const failure =
           cause instanceof RpcProtocolError
             ? cause
             : protocolFailure(
-                `${method} params`,
+                `${kind} params`,
                 "number cannot be represented by the typed wire projection",
                 metadata?.requestId,
                 cause,
@@ -143,8 +165,9 @@ export function observeNotifications<M extends WireNotificationName>(
 export interface RpcCallOptions<Result = unknown> {
   signal?: AbortSignal;
   idempotencyKey?: string;
+  waitMs?: number;
   idempotencyNamespace?: string;
-  requestMeta?: RequestMeta | null;
+  realmCredential?: string;
   observe?: (result: Result) => StreamObservation;
   // Durable command admission must finish before transport can observe the request.
   beforeDispatch?: () => void;
@@ -159,7 +182,7 @@ export interface RpcClient {
   callJSON<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    options?: Pick<RpcCallOptions, "signal" | "requestMeta">,
+    options?: Pick<RpcCallOptions, "signal">,
   ): Promise<string>;
   close(): Promise<void>;
 }
@@ -194,39 +217,19 @@ function protocolFailure(
   return error;
 }
 
-// A problem response must name a declared problem type with its own code.
-function problemViolations(method: WireMethodName, payload: RpcErrorPayload) {
-  const violations = validateWire("RPCFailureData", payload.data);
-  if (violations.length > 0) return violations;
-  const { problem } = payload.data as RPCFailureData;
-  const expectedCode = PROBLEM_CODES[problem.type as keyof typeof PROBLEM_CODES];
-  if (
-    expectedCode !== undefined &&
-    payload.code === expectedCode &&
-    payload.message === problem.type
-  )
-    return violations;
-  return [
-    {
-      path: `${method}.error`,
-      detail: "code and message must identify the declared problem type",
-    },
-  ];
-}
-
 function rejectWithProblem(
   entry: AwaitingResponse,
   payload: RpcErrorPayload,
   requestId: string | undefined,
 ): void {
-  const violations = problemViolations(entry.method, payload);
+  const violations = validateWire("FailureData", payload.data);
   if (violations.length > 0) {
     entry.reject(new RpcProtocolError(`${entry.method} error`, violations, requestId));
     return;
   }
-  let data: RPCFailureData;
+  let data: FailureData;
   try {
-    data = projectWire("RPCFailureData", payload.data) as RPCFailureData;
+    data = projectWire("FailureData", payload.data) as FailureData;
   } catch (cause) {
     entry.reject(
       protocolFailure(
@@ -238,17 +241,22 @@ function rejectWithProblem(
     );
     return;
   }
-  entry.reject(
-    new RpcError(
-      {
-        code: payload.code,
-        message: payload.message,
-        data: data.problem,
-        recordedOutcome: data.recordedOutcome,
-      },
-      requestId,
-    ),
-  );
+  if (
+    !isRpcFailure(data) ||
+    payload.code !== PROBLEM_CODES[data.code] ||
+    !payload.message ||
+    (requestId !== undefined && data.requestId !== undefined && data.requestId !== requestId)
+  ) {
+    entry.reject(
+      new RpcProtocolError(
+        `${entry.method} error`,
+        [{ path: "error.data", detail: "failure does not match the RPC contract and request" }],
+        requestId,
+      ),
+    );
+    return;
+  }
+  entry.reject(new RpcError(data, requestId));
 }
 
 function settleResult(
@@ -277,75 +285,81 @@ function settleResult(
     );
     return;
   }
-  let violations;
-  try {
-    violations = validateMethodResult(entry.method, result);
-  } catch (cause) {
-    entry.reject(
-      protocolFailure(
-        `${entry.method} result`,
-        "numeric evidence cannot be validated",
-        requestId,
-        cause,
-      ),
-    );
-    return;
-  }
-  if (violations.length > 0) {
-    entry.reject(new RpcProtocolError(`${entry.method} result`, violations, requestId));
-    return;
-  }
-  const mismatch = entry.acknowledgement?.(result);
-  if (mismatch !== undefined) {
-    entry.reject(
-      new RpcProtocolError(
-        `${entry.method} result`,
-        [{ path: `${entry.method}.result.${mismatch}`, detail: "must match the request" }],
-        requestId,
-      ),
-    );
-    return;
-  }
   try {
     entry.resolve(
-      entry.delivery === "json"
-        ? canonicalJSON(result)
-        : wireMethodReturnsValue(entry.method)
-          ? projectMethodResult(entry.method, result)
-          : undefined,
+      readMethodResult(entry.method, result, entry.acknowledgement, entry.delivery, requestId),
       streamed,
     );
+  } catch (error) {
+    entry.reject(error);
+  }
+}
+
+export function readMethodResult(
+  method: WireMethodName,
+  result: unknown,
+  acknowledge: AwaitingResponse["acknowledgement"],
+  delivery: ResultDelivery,
+  requestId?: string,
+): unknown {
+  let violations;
+  try {
+    violations = validateMethodResult(method, result);
   } catch (cause) {
-    entry.reject(
-      protocolFailure(
-        `${entry.method} result`,
-        "number cannot be represented by the typed wire projection",
-        requestId,
-        cause,
-      ),
+    throw protocolFailure(
+      `${method} result`,
+      "numeric evidence cannot be validated",
+      requestId,
+      cause,
+    );
+  }
+  if (violations.length) throw new RpcProtocolError(`${method} result`, violations, requestId);
+  const mismatch = acknowledge?.(result);
+  if (mismatch !== undefined)
+    throw new RpcProtocolError(
+      `${method} result`,
+      [{ path: `${method}.result.${mismatch}`, detail: "must match the request" }],
+      requestId,
+    );
+  try {
+    return delivery === "json"
+      ? canonicalJSON(result)
+      : wireMethodReturnsValue(method)
+        ? projectMethodResult(method, result)
+        : undefined;
+  } catch (cause) {
+    throw protocolFailure(
+      `${method} result`,
+      "number cannot be represented by the typed wire projection",
+      requestId,
+      cause,
     );
   }
 }
 
 function assertCallOptions<M extends WireMethodName>(
   method: M,
-  params: WireParams<M>,
   callOptions: RpcCallOptions<WireResult<M>>,
 ): void {
-  const requiresIdempotency = requestRequiresIdempotency(method, params);
+  const requiresIdempotency =
+    wireMethodRequiresIdempotency(method) || isPluginDeliveryMethod(method);
   if (callOptions.observe && !isWireStreamingMethodName(method))
     throw new TypeError("notification observation requires a streaming method");
   if (callOptions.idempotencyKey !== undefined && !requiresIdempotency) {
     throw new TypeError(`${method} does not accept an idempotency key`);
   }
-  if (callOptions.idempotencyNamespace !== undefined && callOptions.idempotencyKey === undefined) {
-    throw new TypeError("An idempotency namespace requires an idempotency key");
+  if (
+    (callOptions.idempotencyNamespace !== undefined || callOptions.waitMs !== undefined) &&
+    callOptions.idempotencyKey === undefined
+  ) {
+    throw new TypeError("Command options require an idempotency key");
   }
 }
 
 export function createRpcClient(
   transport: Transport,
   negotiatedScope?: () => string | undefined,
+  commandWaitMs?: number,
 ): RpcClient {
   let lastRequestId = 0n;
   const requests = new Map<RpcId, RequestState>();
@@ -483,7 +497,16 @@ export function createRpcClient(
     delivery: ResultDelivery = "value",
   ): Promise<WireResult<M> | string> {
     requireOpen();
-    assertCallOptions(method, params, callOptions);
+    assertCallOptions(method, callOptions);
+    const key = callOptions.idempotencyKey;
+    const waitMs = callOptions.waitMs ?? commandWaitMs;
+    const command =
+      key === undefined ? undefined : waitMs === undefined ? { key } : { key, waitMs };
+    if (command) {
+      const violations = validateWire("CommandIn", command);
+      if (violations.length)
+        throw new TypeError(`Invalid command options: ${violations[0]?.detail}`);
+    }
     const scope = negotiatedScope?.();
     if (
       scope !== undefined &&
@@ -496,13 +519,12 @@ export function createRpcClient(
       await request("runtime.describe", {}, { signal: callOptions.signal });
       requireOpen();
     }
-    const { requestMeta } = callOptions;
     const id = (++lastRequestId).toString();
     const req: TransportRequest = {
       jsonrpc: JSONRPC_VERSION,
       id,
       method,
-      params: requestMeta ? { ...params, _meta: requestMeta } : params,
+      params,
     };
 
     return new Promise<WireResult<M> | string>((resolve, reject) => {
@@ -559,7 +581,8 @@ export function createRpcClient(
         void transport
           .send(req, signal, {
             awaitConsumption: observe !== undefined,
-            idempotencyKey: callOptions.idempotencyKey,
+            command,
+            realmCredential: callOptions.realmCredential,
             scope: expectedScope,
           })
           .catch(sendFailed);
@@ -579,7 +602,7 @@ export function createRpcClient(
   function callJSON<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    options?: Pick<RpcCallOptions, "signal" | "requestMeta">,
+    options?: Pick<RpcCallOptions, "signal">,
   ): Promise<string> {
     return request(method, params, options, "json") as Promise<string>;
   }

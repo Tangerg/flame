@@ -1,9 +1,7 @@
-import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
+import { callDesktop, DesktopError } from "@/platform/desktopCall";
 import { errorMessage, normalizeRuntimeEndpoint } from "@flame/runtime-client";
 import { type ClientBootstrap, type ClientHost } from "@/platform/host";
 import {
-  callDesktop,
-  DesktopMethods,
   MAXIMUM_EXPORT_CHUNK_BYTES,
   NotificationOpenedEvent,
   NotificationTargetSchema,
@@ -16,25 +14,6 @@ interface DesktopHostBinding {
   on(event: string, listener: (data: unknown) => void): Promise<() => void>;
 }
 
-async function readAuthorization(
-  host: DesktopHostBinding,
-  method: "NotificationAuthorization" | "RequestNotificationAuthorization",
-): Promise<NotificationAuthorization> {
-  let value: unknown;
-  try {
-    value = await callDesktop(host, method);
-  } catch (error) {
-    throw new Error(`desktop host notification check failed: ${errorMessage(error)}`);
-  }
-  const parsed = DesktopMethods[method].result.safeParse(value);
-  if (!parsed.success) {
-    throw new Error(
-      `desktop host notification check returned an invalid shape: ${parsed.error.message}`,
-    );
-  }
-  return parsed.data;
-}
-
 async function saveExport(
   binding: DesktopHostBinding,
   filename: string,
@@ -42,9 +21,7 @@ async function saveExport(
 ): Promise<"saved" | "canceled"> {
   // The picker yields. A plugin may reuse its buffer as soon as saveFile returns the promise.
   const snapshot = new Uint8Array(bytes);
-  const transfer = DesktopMethods.BeginFileSave.result.parse(
-    await callDesktop(binding, "BeginFileSave", filename, snapshot.byteLength),
-  );
+  const transfer = await callDesktop(binding, "BeginFileSave", filename, snapshot.byteLength);
   if (!transfer) return "canceled";
   try {
     for (let offset = 0; offset < snapshot.byteLength; offset += MAXIMUM_EXPORT_CHUNK_BYTES) {
@@ -57,10 +34,13 @@ async function saveExport(
     try {
       await callDesktop(binding, "CancelFileSave", transfer);
     } catch (cleanup) {
-      throw new AggregateError(
-        [error, cleanup],
-        `file export failed: ${errorMessage(error)}; cleanup failed: ${errorMessage(cleanup)}`,
-      );
+      if (!(cleanup instanceof DesktopError && cleanup.code === "save_missing")) {
+        throw new DesktopError(
+          error instanceof DesktopError ? error.code : "host_failed",
+          `file export failed: ${errorMessage(error)}, cleanup failed: ${errorMessage(cleanup)}`,
+          { cause: new AggregateError([error, cleanup]) },
+        );
+      }
     }
     throw error;
   }
@@ -72,25 +52,16 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
     openBrowserPreview: createBrowserPreview(binding),
     bootstrap() {
       pending ??= (async () => {
-        const host = binding;
-        let value: unknown;
-        try {
-          value = await callDesktop(host, "Bootstrap");
-        } catch (error) {
-          throw new Error(`desktop host bootstrap failed: ${errorMessage(error)}`);
-        }
-        const parsed = DesktopMethods.Bootstrap.result.safeParse(value);
-        if (!parsed.success) {
-          throw new Error(
-            `desktop host bootstrap returned an invalid shape: ${parsed.error.message}`,
+        const { localRuntime } = await callDesktop(binding, "Bootstrap");
+        const endpoint = normalizeRuntimeEndpoint(localRuntime.endpoint);
+        if (!endpoint) {
+          throw new DesktopError(
+            "runtime_unavailable",
+            "desktop host returned an invalid runtime endpoint",
           );
         }
-        const endpoint = normalizeRuntimeEndpoint(parsed.data.localRuntime.endpoint);
-        if (!endpoint) {
-          throw new Error("desktop host bootstrap returned an invalid Runtime endpoint");
-        }
         return {
-          runtime: { ...parsed.data.localRuntime, endpoint },
+          runtime: { ...localRuntime, endpoint },
           localFilesystemEndpoint: endpoint,
         };
       })().finally(() => {
@@ -99,69 +70,35 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
       return pending;
     },
     async chooseWorkingDirectory() {
-      const host = binding;
-      let value: unknown;
-      try {
-        value = await callDesktop(host, "ChooseWorkingDirectory");
-      } catch (error) {
-        throw new Error(`desktop host directory selection failed: ${errorMessage(error)}`);
-      }
-      const parsed = DesktopMethods.ChooseWorkingDirectory.result.safeParse(value);
-      if (!parsed.success) {
-        throw new Error(
-          `desktop host directory selection returned an invalid shape: ${parsed.error.message}`,
-        );
-      }
-      return parsed.data.length > 0 ? parsed.data : null;
+      const selection = await callDesktop(binding, "ChooseWorkingDirectory");
+      return selection || null;
     },
-    async saveFile({ filename, bytes }) {
-      try {
-        return await saveExport(binding, filename, bytes);
-      } catch (error) {
-        throw new Error(`desktop host file save failed: ${errorMessage(error)}`, { cause: error });
-      }
+    saveFile({ filename, bytes }) {
+      return saveExport(binding, filename, bytes);
     },
     async revealPath(path) {
-      const host = binding;
-      try {
-        await callDesktop(host, "RevealPath", path);
-        return true;
-      } catch (error) {
-        throw new Error(`desktop host path reveal failed: ${errorMessage(error)}`);
-      }
+      await callDesktop(binding, "RevealPath", path);
+      return true;
     },
     async openPath(path) {
-      const host = binding;
-      try {
-        await callDesktop(host, "OpenPath", path);
-        return true;
-      } catch (error) {
-        throw new Error(`desktop host path open failed: ${errorMessage(error)}`);
-      }
+      await callDesktop(binding, "OpenPath", path);
+      return true;
     },
-    async openTerminal(directory) {
-      await callDesktop(binding, "OpenTerminal", directory);
+    openTerminal(directory) {
+      return callDesktop(binding, "OpenTerminal", directory);
     },
-    async notificationAuthorization() {
-      const host = binding;
-      return readAuthorization(host, "NotificationAuthorization");
+    notificationAuthorization() {
+      return callDesktop(binding, "NotificationAuthorization");
     },
-    async requestNotificationAuthorization() {
-      const host = binding;
-      return readAuthorization(host, "RequestNotificationAuthorization");
+    requestNotificationAuthorization() {
+      return callDesktop(binding, "RequestNotificationAuthorization");
     },
     async sendNotification(notification) {
-      const host = binding;
-      try {
-        await callDesktop(host, "SendNotification", notification);
-        return true;
-      } catch (error) {
-        throw new Error(`desktop host notification failed: ${errorMessage(error)}`);
-      }
+      await callDesktop(binding, "SendNotification", notification);
+      return true;
     },
     async onNotificationOpened(listener) {
-      const host = binding;
-      return host.on(NotificationOpenedEvent, (data) => {
+      return binding.on(NotificationOpenedEvent, (data) => {
         const target = NotificationTargetSchema.safeParse(data);
         if (target.success) listener(target.data);
         else console.error("[desktop] notification opened without a target:", data);
@@ -174,9 +111,7 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         pending = pending
           .then(async () => {
             if (retired) return;
-            const { url } = DesktopMethods.TakeViewLink.result.parse(
-              await callDesktop(binding, "TakeViewLink"),
-            );
+            const { url } = await callDesktop(binding, "TakeViewLink");
             const parsed = url ? URL.parse(url) : null;
             if (parsed && !retired) listener(parsed);
           })
@@ -189,28 +124,15 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         stop();
       };
     },
-    async revealWindow() {
-      const host = binding;
-      try {
-        await callDesktop(host, "RevealWindow");
-      } catch (error) {
-        throw new Error(`desktop host window reveal failed: ${errorMessage(error)}`);
-      }
+    revealWindow() {
+      return callDesktop(binding, "RevealWindow");
     },
     async windowChrome() {
-      const host = binding;
-      try {
-        const parsed = DesktopMethods.WindowChrome.result.safeParse(
-          await callDesktop(host, "WindowChrome"),
-        );
-        if (!parsed.success || !parsed.data.measured) return null;
-        return {
-          controlsCentreY: parsed.data.controlsCentreY,
-          controlsInlineEnd: parsed.data.controlsInlineEnd,
-        };
-      } catch {
-        return null;
-      }
+      const { measured, controlsCentreY, controlsInlineEnd } = await callDesktop(
+        binding,
+        "WindowChrome",
+      );
+      return measured ? { controlsCentreY, controlsInlineEnd } : null;
     },
   };
 }

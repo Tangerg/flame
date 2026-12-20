@@ -166,6 +166,16 @@ func (r RunAdmission) Finish() {
 	r.claim.release()
 }
 
+// WaitForSettlement observes the same checkpoint fence as a following
+// foreground mutation, without taking a write claim.
+func (g *Gate) WaitForSettlement(ctx context.Context, id identity.SessionID) error {
+	if err := g.lockForegroundSession(ctx, id); err != nil {
+		return err
+	}
+	g.mu.Unlock()
+	return nil
+}
+
 func (g *Gate) AcquireSession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
 	release, ok, err = g.acquireForegroundSession(ctx, sessionID)
 	if err != nil || !ok {

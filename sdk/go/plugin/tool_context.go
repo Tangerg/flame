@@ -13,6 +13,7 @@ import (
 // identifies the original directory independently of that execution. Project
 // is the captured Project identity when the Session belongs to one.
 type ToolContext struct {
+	SessionID      string `json:"sessionId"`
 	CWD            string `json:"cwd"`
 	WorkspaceCWD   string `json:"workspaceCwd,omitzero"`
 	Project        string `json:"project,omitzero"`
@@ -20,6 +21,9 @@ type ToolContext struct {
 }
 
 func (c ToolContext) Validate() error {
+	if err := identity.ValidateSession(c.SessionID); err != nil {
+		return err
+	}
 	if strings.TrimSpace(c.CWD) == "" || !utf8.ValidString(c.CWD) || !utf8.ValidString(c.WorkspaceCWD) || !utf8.ValidString(c.EmbeddingSpace) {
 		return errors.New("plugin: captured Tool workspace is required")
 	}

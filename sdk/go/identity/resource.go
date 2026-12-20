@@ -8,7 +8,6 @@ const (
 	segmentPrefix = "seg_"
 	projectPrefix = "prj_"
 	ItemPrefix    = "item_"
-	EventPrefix   = "evt_"
 )
 
 func NewSession(entropy string) (SessionID, error) { return ParseSession(sessionPrefix + entropy) }
@@ -18,5 +17,3 @@ func NewItem(entropy string) (ItemID, error)       { return ParseItem(ItemPrefix
 func NewProject(entropy string) (ProjectID, error) { return ParseProject(projectPrefix + entropy) }
 
 const MaximumResourceCharacters = 256
-
-const MaximumEventCharacters = len(EventPrefix) + MaximumCursorCharacters

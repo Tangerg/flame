@@ -1,5 +1,8 @@
 {
   "name": "pdf-processing",
   "description": "Extract text and tables from PDF documents.",
-  "scope": "user"
+  "scope": "user",
+  "id": "skill",
+  "version": "version",
+  "rootId": "user-skills"
 }

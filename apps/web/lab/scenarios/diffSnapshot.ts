@@ -1,8 +1,10 @@
-import type { Diff, DiffMode, WorkspaceFileChange } from "@flame/runtime-client/wire";
+import { VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
+
+import type { Diff, ComparisonMode, FileChange } from "@flame/runtime-client/wire";
 
 export const ACTIVE_DIFF_FILE = "apps/web/src/features/shell/workbench/panel/DockResizer.tsx";
-type VisualRead = Extract<Diff, { type: "visual" }>;
-const BUDGET = { files: 5_000, rows: 5_000, bytes: 64 << 20 };
+type VisualRead = Diff & { files: NonNullable<Diff["files"]> };
+const LARGE_FILE_LINES = 4999;
 const SDK_FILE = "sdk/go/protocol/session.go";
 const DOCK_LINES = [
   "@@ -104,8 +104,20 @@ export function DockResizer",
@@ -50,21 +52,23 @@ const SDK_LINES = [
 ];
 
 interface CapturedFile {
-  change: WorkspaceFileChange;
+  change: Pick<FileChange, "path" | "kind" | "addedLines" | "deletedLines" | "oldPath"> & {
+    binary?: boolean;
+  };
   body: readonly string[];
 }
 
 function patchFile({ change, body }: CapturedFile) {
-  const old = change.previousPath ?? change.path;
-  const added = change.status === "added" || change.status === "untracked";
-  const deleted = change.status === "deleted";
+  const old = change.oldPath ?? change.path;
+  const added = change.kind === "added" || change.kind === "untracked";
+  const deleted = change.kind === "deleted";
   const lines = [`diff --git ${JSON.stringify(`a/${old}`)} ${JSON.stringify(`b/${change.path}`)}`];
   if (added) lines.push("new file mode 100644");
   if (deleted) lines.push("deleted file mode 100644");
-  if (change.previousPath)
+  if (change.oldPath)
     lines.push(
       `similarity index ${body.length ? 80 : 100}%`,
-      `rename from ${change.previousPath}`,
+      `rename from ${change.oldPath}`,
       `rename to ${change.path}`,
     );
   if (change.binary)
@@ -77,7 +81,7 @@ function patchFile({ change, body }: CapturedFile) {
       `+++ ${deleted ? "/dev/null" : JSON.stringify(`b/${change.path}`)}`,
       ...body,
     );
-  else if (change.status === "modified") lines.push("old mode 100644", "new mode 100755");
+  else if (change.kind === "modified") lines.push("old mode 100644", "new mode 100755");
   return [...lines, ""].join("\n");
 }
 
@@ -85,42 +89,62 @@ interface ReadSelection {
   firstPath?: string;
   path?: string;
 }
-const HEAD: VisualRead["baseline"] = {
-  type: "head",
-  commit: "1234567890abcdef1234567890abcdef12345678",
+const HEAD: VisualRead["comparison"] = {
+  mode: "all",
+  before: "head",
+  after: "worktree",
+  workspaceId: VISUAL_WORKSPACE_ID,
+  repositoryId: "repo",
+  revision: "head_1",
+  head: "1234567890abcdef1234567890abcdef12345678",
+  indexDigest: "a".repeat(64),
 };
-const MERGE_BASE: VisualRead["baseline"] = {
-  type: "mergeBase",
-  commit: "abcdef1234567890abcdef1234567890abcdef12",
+const MERGE_BASE: VisualRead["comparison"] = {
+  ...HEAD,
+  mode: "base",
+  before: "mergeBase",
+  baseCommit: "abcdef1234567890abcdef1234567890abcdef12",
+  revision: "base_1",
 };
-
 function visualRead(
   files: readonly CapturedFile[],
-  baseline: VisualRead["baseline"],
+  comparison: VisualRead["comparison"],
   path?: string,
 ): VisualRead {
-  const selected = path ? files.filter((file) => file.change.path === path) : files;
   return {
-    type: "visual",
-    baseline,
-    visual: {
-      budget: BUDGET,
-      truncated: false,
-      manifest: selected.map((file) => file.change),
-      patch: selected.map(patchFile).join(""),
-    },
+    comparison,
+    format: "unified",
+    files: files
+      .filter((file) => !path || file.change.path === path)
+      .map((file) => ({
+        change: {
+          id: file.change.path,
+          staged: false,
+          unstaged: true,
+          nonUtf8: false,
+          binary: false,
+          ...file.change,
+        },
+        ...(file.change.kind === "conflict"
+          ? { reason: "conflict" as const }
+          : file.change.binary
+            ? { reason: "binary" as const }
+            : { text: patchFile(file) }),
+      })),
   };
 }
-
 function dockFile(path: string): CapturedFile {
-  return { change: { path, status: "modified", added: 18, removed: 6 }, body: DOCK_LINES };
+  return { change: { path, kind: "modified", addedLines: 18, deletedLines: 6 }, body: DOCK_LINES };
 }
 
 export function reviewDiff({ firstPath = ACTIVE_DIFF_FILE, path }: ReadSelection = {}): VisualRead {
   return visualRead(
     [
       dockFile(firstPath),
-      { change: { path: SDK_FILE, status: "modified", added: 7, removed: 3 }, body: SDK_LINES },
+      {
+        change: { path: SDK_FILE, kind: "modified", addedLines: 7, deletedLines: 3 },
+        body: SDK_LINES,
+      },
     ],
     HEAD,
     path,
@@ -137,15 +161,15 @@ export function branchReviewDiff(path?: string): VisualRead {
       {
         change: {
           path: RENAME_PATH,
-          previousPath: PREVIOUS_PATH,
-          status: "renamed",
-          added: 0,
-          removed: 0,
+          oldPath: PREVIOUS_PATH,
+          kind: "renamed",
+          addedLines: 0,
+          deletedLines: 0,
         },
         body: [],
       },
       {
-        change: { path: BINARY_PATH, status: "modified", binary: true },
+        change: { path: BINARY_PATH, kind: "modified", binary: true },
         body: [],
       },
     ],
@@ -160,8 +184,7 @@ export function scaledReview(
   { firstPath, path }: ReadSelection = {},
 ): VisualRead {
   const files: CapturedFile[] = [];
-  const admitted = Math.min(fileCount, BUDGET.files, Math.floor(BUDGET.rows / 25));
-  for (let index = 0; index < admitted; index++) {
+  for (let index = 0; index < Math.min(fileCount, 5000); index++) {
     const name =
       index === 0 && firstPath
         ? firstPath
@@ -175,20 +198,22 @@ export function scaledReview(
       lines.push(` ${code}`);
       if (line % 2 === 0) lines.push(`-${code} // before`, `+${code} // after`);
     }
-    files.push({ change: { path: name, status: "modified", added: 6, removed: 6 }, body: lines });
+    files.push({
+      change: { path: name, kind: "modified", addedLines: 6, deletedLines: 6 },
+      body: lines,
+    });
   }
-  const result = visualRead(files, HEAD, path);
-  return { ...result, visual: { ...result.visual, truncated: admitted < fileCount } };
+  return visualRead(files, HEAD, path);
 }
 
 export function evidenceDiff(
   path?: string,
-  mode: DiffMode = "worktree",
+  mode: ComparisonMode = "all",
   refreshed = false,
 ): VisualRead {
   const files: CapturedFile[] = [
     {
-      change: { path: ACTIVE_DIFF_FILE, status: "modified", added: 2, removed: 2 },
+      change: { path: ACTIVE_DIFF_FILE, kind: "modified", addedLines: 2, deletedLines: 2 },
       body: [
         "@@ -1,4 +1,4 @@",
         " alpha中🙂omega\r",
@@ -204,41 +229,42 @@ export function evidenceDiff(
     {
       change: {
         path: "docs/新名字.md",
-        previousPath: "docs/旧名字.md",
-        status: "renamed",
-        added: 0,
-        removed: 0,
+        oldPath: "docs/旧名字.md",
+        kind: "renamed",
+        addedLines: 0,
+        deletedLines: 0,
       },
       body: [],
     },
-    { change: { path: "assets/image.bin", status: "modified", binary: true }, body: [] },
+    { change: { path: "assets/image.bin", kind: "modified", binary: true }, body: [] },
   ];
-  if (mode === "worktree") {
+  if (mode === "all") {
     files.push({
-      change: { path: "empty.txt", status: "untracked", added: 0, removed: 0 },
+      change: { path: "empty.txt", kind: "untracked", addedLines: 0, deletedLines: 0 },
       body: [],
     });
   }
   return visualRead(files, mode === "base" ? MERGE_BASE : HEAD, path);
 }
 
-export function budgetDiff(): VisualRead {
-  return {
-    type: "visual",
-    baseline: HEAD,
-    visual: { patch: "", manifest: [], budget: { ...BUDGET, rows: 1 }, truncated: true },
-  };
+export function conflictDiff(): VisualRead {
+  return visualRead([{ change: { path: ACTIVE_DIFF_FILE, kind: "conflict" }, body: [] }], HEAD);
 }
 
 export function largeFileDiff(path?: string): VisualRead {
   return visualRead(
     [
       {
-        change: { path: ACTIVE_DIFF_FILE, status: "untracked", added: BUDGET.rows - 1, removed: 0 },
+        change: {
+          path: ACTIVE_DIFF_FILE,
+          kind: "untracked",
+          addedLines: LARGE_FILE_LINES,
+          deletedLines: 0,
+        },
         body: [
-          `@@ -0,0 +1,${BUDGET.rows - 1} @@`,
+          `@@ -0,0 +1,${LARGE_FILE_LINES} @@`,
           ...Array.from(
-            { length: BUDGET.rows - 1 },
+            { length: LARGE_FILE_LINES },
             (_, index) => `+export const item${index + 1} = ${index + 1};`,
           ),
         ],

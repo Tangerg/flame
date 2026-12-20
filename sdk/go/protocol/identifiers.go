@@ -1,33 +1,27 @@
 package protocol
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 )
 
-const IDPrefixEvent = flameidentity.EventPrefix
-
 const MaximumResourceIdentityCharacters = flameidentity.MaximumResourceCharacters
 
-const MaximumIdempotencyKeyCharacters = 255
+const MaximumIdempotencyKeyCharacters = 128
+const MinimumIdempotencyKeyCharacters = 22
 
-// Keys must round-trip unchanged through both an HTTP field and JSON.
-const IdempotencyKeyPattern = `^[!-~]+$`
+// Command identities cross JSON, URL and HTTP header boundaries unchanged.
+const IdempotencyKeyPattern = `^[A-Za-z0-9_-]+$`
 
 var idempotencyKeyPattern = regexp.MustCompile(IdempotencyKeyPattern)
 
 func ValidateIdempotencyKey(key string) error {
-	switch {
-	case len(key) > MaximumIdempotencyKeyCharacters:
-		return fmt.Errorf("idempotency key must not exceed %d characters", MaximumIdempotencyKeyCharacters)
-	case !idempotencyKeyPattern.MatchString(key):
-		return errors.New("idempotency key must contain only visible ascii characters")
-	default:
-		return nil
+	if len(key) < MinimumIdempotencyKeyCharacters || len(key) > MaximumIdempotencyKeyCharacters || !idempotencyKeyPattern.MatchString(key) {
+		return fmt.Errorf("command key must contain %d to %d URL-safe characters", MinimumIdempotencyKeyCharacters, MaximumIdempotencyKeyCharacters)
 	}
+	return nil
 }
 
 func ValidateSessionID(value string) error {
@@ -36,10 +30,6 @@ func ValidateSessionID(value string) error {
 
 func ValidateRunID(value string) error {
 	return flameidentity.ValidateResource("run", value, MaximumResourceIdentityCharacters)
-}
-
-func ValidateSegmentID(value string) error {
-	return flameidentity.ValidateResource("segment", value, MaximumResourceIdentityCharacters)
 }
 
 func ValidateItemID(value string) error {

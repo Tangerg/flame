@@ -1,9 +1,8 @@
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { createImageExport } from "@/platform/imageExport";
+import { createMessageSave } from "@/app/messageSave";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
 import { ApplicationCalloutLabels } from "@/app/calloutLabels";
-import { IMAGE_FILENAME_STEM } from "@/app/product";
 import { type ReactNode } from "react";
 import { type FlameClient } from "@flame/runtime-client";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
@@ -23,7 +22,7 @@ import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/wor
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
 import { createProjects } from "@/features/projects";
 import { ProjectsProvider } from "@/features/projects/public/projects";
-import { ImageSaveProvider } from "@/features/chat/public/imageSave";
+import { MessageSaveContext } from "@/features/chat/public/messageSave";
 import { createNotifications } from "@/features/notifications/adapters/notifications";
 import { NotificationProvider } from "@/features/notifications/public/notifier";
 import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
@@ -115,6 +114,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     async () => "/Users/visual/selected-project",
     () => true,
     runtime.endpoint.currentRuntimeEndpoint,
+    runtimeClient,
   );
   const notifications = createNotifications(
     host,
@@ -136,6 +136,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     (request) => host.saveFile(request),
     (children) => <Wrapper>{children}</Wrapper>,
   );
+  const messageSave = createMessageSave(runtimeClient, scope, host.saveFile);
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <GoalProvider value={goals.access}>
@@ -147,15 +148,13 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
                   <WorkspaceProvider value={workspace.access}>
                     <WorkingDirectoryProvider value={directory.access}>
                       <ProjectsProvider value={projects.access}>
-                        <ImageSaveProvider
-                          saveImage={createImageExport(IMAGE_FILENAME_STEM, host.saveFile)}
-                        >
+                        <MessageSaveContext value={messageSave}>
                           <NotificationProvider value={notifications.access}>
                             <InstalledPluginsProvider value={installedPlugins.access}>
                               {children}
                             </InstalledPluginsProvider>
                           </NotificationProvider>
-                        </ImageSaveProvider>
+                        </MessageSaveContext>
                       </ProjectsProvider>
                     </WorkingDirectoryProvider>
                   </WorkspaceProvider>

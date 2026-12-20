@@ -31,7 +31,7 @@ const (
 )
 
 type mcpFormResult struct {
-	probe     protocol.MCPTestOutcome
+	probe     protocol.ProbeState
 	probeName string
 }
 
@@ -39,10 +39,12 @@ type mcpFormSubmission struct {
 	label string
 	// The admitted snapshot outlives UI cleanup; a retry must never read the live
 	// draft or allocate another command identity.
-	work func(context.Context) (mcpFormResult, error)
+	work func(context.Context, bool) (mcpFormResult, error)
 }
 
 type mcpFormFlow struct {
+	programs     []protocol.Executable
+	workspaceID  string
 	mode         mcpFormMode
 	server       protocol.MCPServer
 	draft        mcpFormDraft
@@ -140,9 +142,9 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 		if err != nil || !changed {
 			return nil, err
 		}
-		return newMCPFormMutation("updating MCP server "+mcp.ServerLabel(update.Server), policy,
-			func(ctx context.Context, commandID authoring.CommandID) error {
-				return service.UpdateServer(ctx, commandID, update)
+		return newMCPFormMutation("updating MCP server "+mcp.ServerLabel(m.server), policy,
+			func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
+				return mcpFormResult{}, service.UpdateServer(ctx, commandID, update, mode)
 			})
 	}
 	candidate, err := m.draft.candidate()
@@ -150,21 +152,18 @@ func (m *mcpFormFlow) prepare(service MCPManagement, policy mutation.ReplayPolic
 		return nil, err
 	}
 	if m.mode == mcpFormProbe {
-		return &mcpFormSubmission{
-			label: "testing MCP candidate " + candidate.Name,
-			work: func(ctx context.Context) (mcpFormResult, error) {
-				outcome, err := service.TestServer(ctx, candidate)
-				return mcpFormResult{probe: outcome, probeName: candidate.Name}, err
-			},
-		}, nil
+		return newMCPFormMutation("testing MCP candidate "+candidate.Name, policy, func(ctx context.Context, id authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
+			state, err := service.TestServer(ctx, id, candidate, mode)
+			return mcpFormResult{probe: state, probeName: candidate.Name}, err
+		})
 	}
 	return newMCPFormMutation("creating MCP server "+candidate.Name, policy,
-		func(ctx context.Context, commandID authoring.CommandID) error {
-			return service.CreateServer(ctx, commandID, candidate)
+		func(ctx context.Context, commandID authoring.CommandID, mode mutation.Delivery) (mcpFormResult, error) {
+			return mcpFormResult{}, service.CreateServer(ctx, commandID, candidate, mode)
 		})
 }
 
-func newMCPFormMutation(label string, policy mutation.ReplayPolicy, change func(context.Context, authoring.CommandID) error) (*mcpFormSubmission, error) {
+func newMCPFormMutation(label string, policy mutation.ReplayPolicy, change func(context.Context, authoring.CommandID, mutation.Delivery) (mcpFormResult, error)) (*mcpFormSubmission, error) {
 	guard, err := policy.NewGuard()
 	if err != nil {
 		return nil, err
@@ -172,11 +171,12 @@ func newMCPFormMutation(label string, policy mutation.ReplayPolicy, change func(
 	commandID := mutation.NewCommandID()
 	return &mcpFormSubmission{
 		label: label,
-		work: func(ctx context.Context) (mcpFormResult, error) {
-			if err := policy.Admit(guard); err != nil {
+		work: func(ctx context.Context, retained bool) (mcpFormResult, error) {
+			mode, err := policy.Delivery(guard, retained)
+			if err != nil {
 				return mcpFormResult{}, err
 			}
-			return mcpFormResult{}, change(ctx, commandID)
+			return change(ctx, commandID, mode)
 		},
 	}, nil
 }
@@ -192,9 +192,9 @@ func (m *mcpFormFlow) settle(err error) {
 	switch {
 	case err == nil:
 		m.close()
-	case m.mode != mcpFormProbe && mutation.AcknowledgementUncertain(err):
+	case mutation.AcknowledgementUncertain(err):
 		m.state = mcpFormUncertain
-	case m.mode != mcpFormProbe && mutation.OutcomeUnknown(err):
+	case mutation.OutcomeUnknown(err):
 		m.state = mcpFormBlocked
 	default:
 		m.state, m.submission = mcpFormEditing, nil
@@ -217,7 +217,7 @@ func (m *mcpFormFlow) feedback(message string) {
 }
 
 func (m *mcpFormFlow) clearSecrets() {
-	m.draft.authorization, m.draft.headers, m.draft.environment = "", "", ""
+	m.draft.authorization, m.draft.headers, m.draft.environment, m.draft.arguments = "", "", "", ""
 	for _, field := range m.secretFields {
 		field.Reset("")
 	}

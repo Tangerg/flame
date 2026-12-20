@@ -3,10 +3,8 @@ package models
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type RoleKind string
@@ -45,8 +43,8 @@ func DisabledEmbeddingRole() Role {
 	return Role{kind: EmbeddingRole, mode: disabledRole}
 }
 
-func NewConfiguredRole(kind RoleKind, provider, model string) (Role, error) {
-	selection, err := flamemodel.New(provider, model)
+func NewConfiguredRole(kind RoleKind, provider, model, effort string) (Role, error) {
+	selection, err := flamemodel.NewWithReasoningEffort(provider, model, effort)
 	if err != nil {
 		return Role{}, fmt.Errorf("configured model role: %w", err)
 	}
@@ -115,154 +113,4 @@ func (r Roles) Validate() error {
 	return nil
 }
 
-type Credential struct {
-	masked string
-	source protocol.ProviderKeySource
-}
-
-func NewCredential(masked string, source protocol.ProviderKeySource) (Credential, error) {
-	credential := Credential{masked: masked, source: source}
-	if err := credential.Validate(); err != nil {
-		return Credential{}, err
-	}
-	return credential, nil
-}
-
-func (c Credential) Validate() error {
-	if strings.TrimSpace(c.masked) == "" {
-		return errors.New("provider credential mask is empty")
-	}
-	if c.source != protocol.ProviderKeySourceStored && c.source != protocol.ProviderKeySourceEnv {
-		return fmt.Errorf("provider credential source %q is invalid", c.source)
-	}
-	return nil
-}
-
-func (c Credential) Masked() string { return c.masked }
-
-func (c Credential) FromEnvironment() bool {
-	return c.source == protocol.ProviderKeySourceEnv
-}
-
-func (c Credential) Stored() bool { return c.source == protocol.ProviderKeySourceStored }
-
-type ProviderSpec struct {
-	ID               string
-	BaseURL          *string
-	Credential       *Credential
-	Configured       bool
-	Endpoint         flamemodel.EndpointPolicy
-	RequiresBaseURL  bool
-	EmbeddingCapable bool
-}
-
-type Provider struct {
-	id               string
-	baseURL          string
-	credential       Credential
-	configured       bool
-	endpoint         flamemodel.EndpointPolicy
-	requiresBaseURL  bool
-	embeddingCapable bool
-}
-
-func NewProvider(spec ProviderSpec) (Provider, error) {
-	provider := Provider{
-		id: spec.ID, configured: spec.Configured,
-		endpoint: spec.Endpoint, requiresBaseURL: spec.RequiresBaseURL, embeddingCapable: spec.EmbeddingCapable,
-	}
-	if spec.BaseURL != nil {
-		if strings.TrimSpace(*spec.BaseURL) == "" {
-			return Provider{}, errors.New("provider base URL is empty")
-		}
-		provider.baseURL = *spec.BaseURL
-	}
-	if spec.Credential != nil {
-		provider.credential = *spec.Credential
-	}
-	if err := provider.Validate(); err != nil {
-		return Provider{}, err
-	}
-	return provider, nil
-}
-
-func (p Provider) Validate() error {
-	if err := flamemodel.ValidateProviderIdentity(p.id); err != nil {
-		return err
-	}
-	if p.baseURL != "" && (p.baseURL != strings.TrimSpace(p.baseURL)) {
-		return fmt.Errorf("provider %s has a non-canonical base URL", p.id)
-	}
-	if p.credential != (Credential{}) {
-		if err := p.credential.Validate(); err != nil {
-			return fmt.Errorf("provider %s: %w", p.id, err)
-		}
-	}
-	return nil
-}
-
-func (p Provider) ID() string { return p.id }
-
-func (p Provider) Configured() bool { return p.configured }
-
-func (p Provider) Endpoint() flamemodel.EndpointPolicy { return p.endpoint }
-
-func (p Provider) RequiresBaseURL() bool { return p.requiresBaseURL }
-
-func (p Provider) EmbeddingCapable() bool { return p.embeddingCapable }
-
-func (p Provider) Credential() (Credential, bool) {
-	return p.credential, p.credential != (Credential{})
-}
-
-func (p Provider) BaseURL() (string, bool) { return p.baseURL, p.baseURL != "" }
-
-type ValueChange struct {
-	Kind  protocol.ProviderConfigChangeType
-	Value string
-}
-
-func (v ValueChange) Validate() error {
-	switch v.Kind {
-	case protocol.ProviderConfigSet:
-		if strings.TrimSpace(v.Value) == "" {
-			return errors.New("set change value is empty")
-		}
-	case protocol.ProviderConfigClear:
-		if v.Value != "" {
-			return errors.New("clear change carries a value")
-		}
-	default:
-		return fmt.Errorf("provider change kind %q is invalid", v.Kind)
-	}
-	return nil
-}
-
-type UpdateProvider struct {
-	Provider string
-	BaseURL  *ValueChange
-	APIKey   *ValueChange
-}
-
-func (u UpdateProvider) Validate() error {
-	if err := flamemodel.ValidateProviderIdentity(u.Provider); err != nil {
-		return fmt.Errorf("update provider: %w", err)
-	}
-	if u.BaseURL == nil && u.APIKey == nil {
-		return errors.New("update provider has no changes")
-	}
-	for _, field := range []struct {
-		name   string
-		change *ValueChange
-	}{
-		{name: "base URL", change: u.BaseURL},
-		{name: "API key", change: u.APIKey},
-	} {
-		if field.change != nil {
-			if err := field.change.Validate(); err != nil {
-				return fmt.Errorf("update provider %s: %w", field.name, err)
-			}
-		}
-	}
-	return nil
-}
+func (r Role) ReasoningEffort() string { return r.selection.ReasoningEffort() }

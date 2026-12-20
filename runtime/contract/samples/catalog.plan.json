@@ -1,0 +1,11 @@
+{
+  "topic": {
+    "name": "plan",
+    "sessionId": "ses_01"
+  },
+  "ref": {
+    "type": "Session",
+    "id": "ses_01"
+  },
+  "at": "2026-06-02T10:03:23Z"
+}

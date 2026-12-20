@@ -42,7 +42,7 @@ func newReplyStub(reply string) *replyStub {
 
 func (r *replyStub) Call(_ context.Context, _ *chat.Request) (*chat.Response, error) {
 	message := chat.NewAssistantMessage(chat.NewTextPart(r.reply))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, nil)
+	return chat.NewResponse(&message, chat.FinishReasonStop, nil)
 }
 
 func (r *replyStub) Stream(ctx context.Context, req *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
@@ -82,15 +82,13 @@ func (l *lifecycleModel) Call(ctx context.Context, _ *chat.Request) (*chat.Respo
 			Name:      "ask_user",
 			Arguments: `{"questions":[{"question":"Continue the lifecycle check?"}]}`,
 		}))
-		return chat.NewResponse(&chat.Output{
-			Message: &message, FinishReason: chat.FinishReasonToolCalls,
-		}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	default:
 		l.resumedStartedOnce.Do(func() { close(l.resumedCallStarted) })
 		select {
 		case <-l.releaseResumedCall:
 			message := chat.NewAssistantMessage(chat.NewTextPart("settled before cancellation"))
-			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+			return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 		case <-ctx.Done():
 			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
 		}
@@ -143,5 +141,5 @@ func toolBatchResponse(finish chat.FinishReason, calls []chat.ToolCall) (*chat.R
 		parts = append(parts, chat.NewToolCallPart(call))
 	}
 	message := chat.NewAssistantMessage(parts...)
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, nil)
+	return chat.NewResponse(&message, finish, nil)
 }

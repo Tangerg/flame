@@ -5,10 +5,11 @@ import { createPresentationPreferences } from "./presentationPreferences";
 import { create } from "zustand";
 import { createDataQuery } from "@/extensions/dataQuery";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
-import { type Methods } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import {
   type PluginClientComponent,
-  type PluginProviderSelection,
+  type Role,
+  type Release,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
 import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
@@ -24,22 +25,25 @@ export function packageScopedId(installationId: string, localId: string): string
   return `${packageId(installationId)}:${localId}`;
 }
 
-export function operationBinding(
-  installation: PluginInstallation,
-  entry: PluginClientComponent,
-) {
-  const release = installation.selected;
-  const contribution = release.contributions.find((value) => value.id === entry.contribution);
-  if (entry.contribution && !contribution)
-    throw new Error("The component's declared callable contribution is unavailable.");
-  return contribution
-    ? {
-        installationId: installation.id,
-        digest: release.digest,
-        contribution: contribution.id,
-        contract: contribution.contract,
-      }
-    : undefined;
+export interface InstalledPackage extends PluginInstallation {
+  readonly release: Release;
+}
+
+export function releaseID(installation: PluginInstallation) {
+  return { installationId: installation.id, release: installation.selected.digest };
+}
+
+export function installationTarget(installation: PluginInstallation) {
+  return { ...releaseID(installation), version: installation.version };
+}
+
+export function operationBinding(installation: InstalledPackage, entry: PluginClientComponent) {
+  if (!entry.contributionId) return;
+  const declared = installation.release.contributions.find(
+    (value) => value.id === entry.contributionId,
+  );
+  if (!declared) throw new Error("The component's declared contribution is unavailable.");
+  return declared.source;
 }
 
 export function installedWorkspaceViewTitle(
@@ -59,21 +63,24 @@ export const INSTALLED_PLUGIN_LOADER = "flame.builtin.installed-plugin-loader";
 
 export const PACKAGES_KEY = "runtime-packages";
 
-export const usePackages = createDataQuery<PluginInstallation[]>(PACKAGES_KEY);
+export const usePackages = createDataQuery<InstalledPackage[]>(PACKAGES_KEY);
 
 export const PROVIDERS_KEY = "runtime-plugin-providers";
 
-export const usePluginProviders = createDataQuery<PluginProviderSelection[]>(PROVIDERS_KEY);
+export const usePluginProviders = createDataQuery<Role[]>(PROVIDERS_KEY);
 
-export type PackageOperations = Omit<
-  Methods["plugins"],
-  "commands" | "commandsVersion" | "subscribeCommands" | "selectProvider"
-> & {
+export interface PackageOperations {
+  plugins: Pick<
+    FlameClient["plugins"],
+    "install" | "stage" | "select" | "setEnabled" | "configure" | "track" | "uninstall" | "catalog"
+  >;
+  bindings: Pick<FlameClient["bindings"], "point" | "resolve">;
+  content: Pick<FlameClient["content"], "stage">;
   signal: AbortSignal;
   pendingCommands: PendingPluginCommands;
   providerSelections: ProviderSelectionCommands;
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
-};
+}
 
 export interface PackageRealizationFailure {
   readonly reason: string;
@@ -81,7 +88,7 @@ export interface PackageRealizationFailure {
 }
 
 export type PackageRealizationOutcome =
-  | { readonly installations: readonly PluginInstallation[]; readonly failure: null }
+  | { readonly installations: readonly InstalledPackage[]; readonly failure: null }
   | { readonly installations?: undefined; readonly failure: PackageRealizationFailure };
 
 export type PackageRealizationSettlement = PackageRealizationOutcome & {
@@ -114,7 +121,7 @@ export function createInstalledPackageState(useStoreNamespace: () => string | nu
       if (useState.getState().settlement === settlement) useState.setState({ settlement: null });
     },
     clear() {
-      workflows.publish([], []);
+      workflows.publish([]);
       useState.setState({ operations: null, settlement: null });
     },
   };

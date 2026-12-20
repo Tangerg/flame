@@ -57,17 +57,17 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	runtime := poMCPOpen(t, cfg)
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "approval-plan", planworkflow.Reference, "plan-workflow")
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	api := runtime.api
 	setDefault := func(mode protocol.ApprovalMode) {
 		t.Helper()
-		if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: mode}); err != nil {
+		if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: mode}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	create := func(title string) string {
 		t.Helper()
-		session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: title})
+		session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: title})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	}
 	readMode := func(sessionID string) (*protocol.EffectiveMode, error) {
 		return runtime.Endpoint().Call[protocol.GetSessionRequest, *protocol.EffectiveMode](
-			ctx, delivery.Name("policy.effective"), protocol.GetSessionRequest{SessionID: sessionID}, protocol.CallMetadata{},
+			ctx, delivery.Name("policy.effective"), protocol.GetSessionRequest{SessionID: sessionID}, protocol.CommandOptions{},
 		)
 	}
 	checkMode := func(sessionID string, want protocol.ApprovalMode, plan bool) {
@@ -91,16 +91,23 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	checkMode(regular, protocol.ApprovalModeBalanced, false)
 	watchContext, cancelWatch := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancelWatch()
-	_, notices, err := api.SubscribeRuntime(watchContext, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicApprovalsChanged}})
+	_, notices, err := api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](watchContext, "runtime.watch", protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicPolicy}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	nextNotice, stopNotices := iter.Pull2(notices)
 	defer stopNotices()
-	awaitChange := func() {
+	awaitChange := func(session string) {
 		t.Helper()
-		if notice, err, ok := nextNotice(); !ok || err != nil || notice.Type != protocol.RuntimeApprovalsChanged {
-			t.Fatalf("expected an approvals change, got %+v, %v", notice, err)
+		for {
+			notice, err, ok := nextNotice()
+			if !ok || err != nil || notice.Invalidate == nil || notice.Invalidate.Topic.Name != protocol.TopicPolicy {
+				t.Fatalf("expected an approvals change for %q, got %+v, %v", session, notice, err)
+			}
+			ref := notice.Invalidate.Ref
+			if session == "" && ref == nil || ref != nil && ref.Type == "Session" && ref.ID == session {
+				return
+			}
 		}
 	}
 	opened, events, err := api.startObserved(ctx, planning, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Propose a read-only plan"}}, nil)
@@ -108,23 +115,23 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	planningEvents := events
-	awaitChange()
+	awaitChange(planning)
 	checkMode(planning, protocol.ApprovalModeBalanced, true)
 	checkMode(regular, protocol.ApprovalModeBalanced, false)
 	awaitBoundary(t, planningEvents, "park for Plan approval")
 	if result := runtime.Endpoint().Invoke(ctx, delivery.Name("policy.setPlanMode"), protocol.SetPlanModeRequest{
 		SessionID: planning, Version: reviewedMode(t, api, planning).Version, Enabled: false,
-	}, protocol.CallMetadata{IdempotencyKey: "manual-exit-while-waiting"}); !errors.Is(result.Failure, protocol.ErrSessionBusy) {
+	}, protocol.CommandOptions{IdempotencyKey: "manual-exit-while-waiting"}); !errors.Is(result.Failure, protocol.ErrSessionBusy) {
 		t.Fatalf("manual exit during plan review = %+v, want session busy", result)
 	}
 	setDefault(protocol.ApprovalModeSafe)
-	awaitChange()
+	awaitChange("")
 	checkMode(planning, protocol.ApprovalModeSafe, true)
 	checkMode(regular, protocol.ApprovalModeSafe, false)
 
 	resumeReview := func(verdict protocol.AnswerDecision, reason string) *sessionObservation {
 		t.Helper()
-		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: opened.RunID})
+		pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: opened.RunID})
 		if err != nil || len(pending.Data) != 1 || pending.Data[0].Kind != protocol.RequestPlanReview {
 			t.Fatalf("Plan review was not pending: %+v, %v", pending, err)
 		}
@@ -139,13 +146,13 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	awaitBoundary(t, resumeReview(protocol.DecisionRequestChanges, "check the notes first"), "request Plan changes")
 	checkMode(planning, protocol.ApprovalModeSafe, true)
 	resumedEvents := resumeReview(protocol.DecisionApprovePlan, "")
-	awaitChange()
+	awaitChange(planning)
 	checkMode(planning, protocol.ApprovalModeSafe, false)
 	awaitBoundary(t, resumedEvents, "complete Plan approval")
-	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, regular)); err != nil {
+	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, regular)); err != nil {
 		t.Fatal(err)
 	}
-	if result, err := readMode(regular); !errors.Is(err, protocol.ErrSessionNotFound) {
+	if result, err := readMode(regular); !errors.Is(err, protocol.ErrNotFound) {
 		t.Fatalf("deleted Session mode = %+v, %v; want missing Session", result, err)
 	}
 }
@@ -189,8 +196,8 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = testChatResolver(model)
 	runtime := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Original workflow tools"})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Original workflow tools"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,12 +212,12 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	}
 	goals := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "goals"), "goals-before-capture", goalworkflow.Reference, "goal-workflow")
 	original := start("Ask before changing the workflow tools.")
-	pending, err := runtime.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: original})
+	pending, err := runtime.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: original})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("original Run did not park with its question: %+v, %v", pending, err)
 	}
 	question := pending.Data[0]
-	runtime.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: goals.ID, Enabled: false}, "withdraw-goals-after-capture")
+	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(goals.ID, false), "withdraw-goals-after-capture")
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "plans-after-capture", planworkflow.Reference, "plan-workflow")
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	_, events, err := runtime.api.respondObserved(ctx, replyTo(question, "Proceed"))
@@ -220,7 +227,7 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	awaitBoundary(t, events, "the original Run to finish")
 	requireCompletion := func(id string) {
 		t.Helper()
-		finished, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, id))
+		finished, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, id))
 		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run %s did not complete: %+v, %v", id, finished, err)
 		}

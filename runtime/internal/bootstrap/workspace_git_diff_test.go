@@ -36,35 +36,46 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	client := connectRuntimeHTTP(t, r.Instance, r.api, 0)
+	page, err := client.ListChanges(t.Context(), protocol.ListChangesRequest{WorkspaceID: testWorkspaceID(t, r.api, source), Mode: protocol.CompareAll})
+	if err != nil {
+		t.Fatal(err)
+	}
 	read := func(format protocol.DiffFormat) (*protocol.Diff, error) {
-		request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: format}
-		if format != protocol.DiffFormatRaw {
-			request.Limit = new(3)
-		}
-		return client.GetWorkspaceDiff(t.Context(), request, protocol.CallOptions{})
+		return client.GetDiff(t.Context(), protocol.GetDiffRequest{Comparison: page.Comparison, Format: format})
 	}
 	rows, err := read(protocol.DiffFormatRows)
-	if err != nil || rows.Rows == nil || rows.Rows.Truncated || len(rows.Rows.Files) != 2 {
+	if err != nil || len(rows.Files) != 2 {
 		t.Fatalf("structured patch lost changes: %+v, %v", rows, err)
 	}
-	legacyFile, textFile := rows.Rows.Files[0], rows.Rows.Files[1]
-	if legacyFile.Path != legacy || legacyFile.Binary || !legacyFile.NonUTF8Patch || len(legacyFile.Rows) != 0 ||
-		legacyFile.Added == nil || *legacyFile.Added != 1 || legacyFile.Removed == nil || *legacyFile.Removed != 1 {
-		t.Fatalf("legacy file lost its identity or line statistics: %+v", legacyFile)
+	legacyFile, textFile := rows.Files[0].Change, rows.Files[1]
+	if legacyFile.Path != legacy || legacyFile.Binary || !legacyFile.NonUTF8 || rows.Files[0].Reason != protocol.DiffReasonNonUTF8 || len(rows.Files[0].Rows) != 0 ||
+		legacyFile.AddedLines == nil || *legacyFile.AddedLines != 1 || legacyFile.DeletedLines == nil || *legacyFile.DeletedLines != 1 {
+		t.Fatalf("legacy file lost identity or counts: %+v", legacyFile)
 	}
-	if textFile.Path != unicode || !slices.ContainsFunc(textFile.Rows, func(row protocol.DiffRow) bool {
-		return row.Type == protocol.DiffRowAdded && row.Code != nil && *row.Code == "茶,2"
-	}) {
+	if textFile.Change.Path != unicode || !slices.ContainsFunc(textFile.Rows, func(row protocol.DiffRow) bool { return row.Kind == protocol.DiffRowAdded && row.Text == "茶,2" }) {
 		t.Fatalf("valid UTF-8 rows were lost: %+v", textFile)
 	}
-	visual, err := read(protocol.DiffFormatVisual)
-	if err != nil || visual.Visual == nil || visual.Visual.Truncated || len(visual.Visual.Manifest) != 2 || !visual.Visual.Manifest[0].NonUTF8Patch ||
-		!strings.Contains(visual.Visual.Patch, "+茶,2") || strings.Contains(visual.Visual.Patch, legacy) {
-		t.Fatalf("visual patch lost valid text or retained undecodable bytes: %+v, %v", visual, err)
+	unified, err := read(protocol.DiffFormatUnified)
+	if err != nil || len(unified.Files) != 2 || unified.Files[0].Reason != protocol.DiffReasonNonUTF8 || unified.Files[0].Text != "" || !strings.Contains(unified.Files[1].Text, "+茶,2") {
+		t.Fatalf("unified diff lost valid text or retained undecodable bytes: %+v, %v", unified, err)
 	}
-	if _, err := read(protocol.DiffFormatRaw); !errors.Is(err, protocol.ErrUnsupportedMime) || !strings.Contains(err.Error(), "UTF-8") {
-		t.Fatalf("raw patch refusal = %v, want the precise encoding failure", err)
+	write(unicode, "new bytes of the same shape\n")
+	if _, err := read(protocol.DiffFormatRows); !errors.Is(err, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("the old manifest authorized new file contents: %v", err)
 	}
+}
+
+func (r *poMCPRuntime) changes(path string, mode protocol.ComparisonMode) *protocol.Changes {
+	r.t.Helper()
+	return r.must(delivery.WorkspaceChangesList, protocol.ListChangesRequest{WorkspaceID: testWorkspaceID(r.t, r.api, path), Mode: mode}, "").(*protocol.Changes)
+}
+
+func diffChanges(value *protocol.Diff) []protocol.FileChange {
+	rows := make([]protocol.FileChange, len(value.Files))
+	for i, file := range value.Files {
+		rows[i] = file.Change
+	}
+	return rows
 }
 
 func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
@@ -95,15 +106,12 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	workspace := protocol.WorkspaceRef{Path: nested}
-	changes := func() []protocol.WorkspaceFileChange {
-		return r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange]).Data
-	}
+	changes := func() []protocol.FileChange { return r.changes(nested, protocol.CompareAll).Data }
 	if listed := changes(); len(listed) != 0 {
 		t.Fatalf("the original LFS object appeared changed after a metadata update: %+v", listed)
 	}
 	write(asset, "Hydrated LFS asset\n")
-	if listed := changes(); len(listed) != 1 || listed[0].Path != path || listed[0].Status != protocol.FileStatusModified || !listed[0].Binary {
+	if listed := changes(); len(listed) != 1 || listed[0].Path != path || listed[0].Kind != protocol.ChangeModified || !listed[0].Binary {
 		t.Fatalf("the edited LFS asset disappeared or became a textual pointer diff: %+v", listed)
 	}
 	if unchanged := git("-C", nested, "ls-files", "-v", "--", path); unchanged != "H "+path {
@@ -141,16 +149,11 @@ func TestWorkspaceChangesUseTheSameGitComparisonAsDiff(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			cfg.defaultWorkspacePath = source
 			r := poMCPOpen(t, cfg)
-			workspace := protocol.WorkspaceRef{Path: source}
-			visual := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-				Workspace: workspace, Format: protocol.DiffFormatVisual,
-			}, "").(*protocol.Diff).Visual
-			if visual == nil || visual.Truncated || len(visual.Manifest) != 2 {
-				t.Fatalf("worktree comparison = %+v; want both files", visual)
-			}
-			listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
-			if !reflect.DeepEqual(listed.Data, visual.Manifest) {
-				t.Fatalf("change list = %+v; want Git comparison %+v", listed.Data, visual.Manifest)
+
+			listed := r.changes(source, protocol.CompareAll)
+			visual := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{Comparison: listed.Comparison, Format: protocol.DiffFormatUnified}, "").(*protocol.Diff)
+			if len(visual.Files) != 2 || !reflect.DeepEqual(listed.Data, diffChanges(visual)) {
+				t.Fatalf("files for recreated or initial content: %+v, want %+v", visual, listed.Data)
 			}
 		})
 	}
@@ -187,11 +190,10 @@ func TestWorkspaceGitComparisonKeepsLinkedSplitIndexUntouched(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = checkout
 	r := poMCPOpen(t, cfg)
-	visual := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-		Workspace: protocol.WorkspaceRef{Path: checkout}, Format: protocol.DiffFormatVisual,
-	}, "").(*protocol.Diff).Visual
-	if visual == nil || len(visual.Manifest) != 2 || visual.Manifest[0].Path != draft || visual.Manifest[1].Path != tracked {
-		t.Errorf("worktree comparison = %+v; want the draft and the staged edit", visual)
+	listed := r.changes(checkout, protocol.CompareAll)
+	read := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{Comparison: listed.Comparison, Format: protocol.DiffFormatUnified}, "").(*protocol.Diff)
+	if len(read.Files) != 2 || read.Files[0].Change.Path != draft || read.Files[1].Change.Path != tracked || !read.Files[0].Change.Unstaged || !read.Files[1].Change.Staged {
+		t.Errorf("worktree comparison = %+v, want draft and staged edit", read)
 	}
 	info, err := os.Stat(index)
 	if err != nil {
@@ -242,56 +244,55 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "diff"))
-	workspace := protocol.WorkspaceRef{Path: source}
-	read := protocol.GetDiffRequest{Workspace: workspace, Format: protocol.DiffFormatVisual, Mode: protocol.DiffModeWorktree}
+	listed := r.changes(source, protocol.CompareAll)
+	read := protocol.GetDiffRequest{Comparison: listed.Comparison, Format: protocol.DiffFormatUnified}
 	diff := r.must(delivery.WorkspaceDiffGet, read, "").(*protocol.Diff)
-	if diff.Baseline.Type != protocol.DiffBaselineHead || diff.Baseline.Commit != git("rev-parse", "HEAD") {
-		t.Fatalf("worktree baseline: %+v", diff.Baseline)
+	if diff.Comparison.Before != protocol.BeforeHead || diff.Comparison.Head != git("rev-parse", "HEAD") {
+		t.Fatalf("worktree baseline: %+v", diff.Comparison)
 	}
 	want := []struct {
 		path, previous string
-		status         protocol.FileStatus
+		status         protocol.ChangeKind
 		binary         bool
 	}{
-		{path: tracked, status: protocol.FileStatusModified},
-		{path: untracked, status: protocol.FileStatusUntracked},
-		{path: modeOnly, status: protocol.FileStatusModified},
-		{path: binaryModeOnly, status: protocol.FileStatusModified, binary: true},
-		{path: binary, status: protocol.FileStatusModified, binary: true},
-		{path: after, previous: before, status: protocol.FileStatusRenamed},
+		{path: tracked, status: protocol.ChangeModified},
+		{path: untracked, status: protocol.ChangeUntracked},
+		{path: modeOnly, status: protocol.ChangeModified},
+		{path: binaryModeOnly, status: protocol.ChangeModified, binary: true},
+		{path: binary, status: protocol.ChangeModified, binary: true},
+		{path: after, previous: before, status: protocol.ChangeRenamed},
 	}
-	if diff.Visual == nil || len(diff.Visual.Manifest) != len(want) {
-		t.Fatalf("workspace diff has the wrong set of files: %+v", diff.Visual)
+	manifest := diffChanges(diff)
+	if len(manifest) != len(want) {
+		t.Fatalf("workspace diff has the wrong set of files: %+v", manifest)
 	}
-	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
-	if !reflect.DeepEqual(listed.Data, diff.Visual.Manifest) {
-		t.Errorf("change list = %+v; want Git comparison %+v", listed.Data, diff.Visual.Manifest)
+	if !reflect.DeepEqual(listed.Data, manifest) {
+		t.Errorf("change list = %+v; want Git comparison %+v", listed.Data, manifest)
 	}
 	for _, expected := range want {
-		if !slices.ContainsFunc(diff.Visual.Manifest, func(change protocol.WorkspaceFileChange) bool {
-			return change.Path == expected.path && change.PreviousPath == expected.previous && change.Status == expected.status && change.Binary == expected.binary &&
-				(!change.Binary || change.Added == nil && change.Removed == nil)
+		if !slices.ContainsFunc(manifest, func(change protocol.FileChange) bool {
+			return change.Path == expected.path && change.OldPath == expected.previous && change.Kind == expected.status && change.Binary == expected.binary &&
+				(!change.Binary || change.AddedLines == nil && change.DeletedLines == nil)
 		}) {
-			t.Errorf("workspace diff lacks %+v: %+v", expected, diff.Visual.Manifest)
+			t.Errorf("workspace diff lacks %+v: %+v", expected, manifest)
 		}
 	}
 	base := read
-	base.Mode = protocol.DiffModeBase
-	if got := r.must(delivery.WorkspaceDiffGet, base, "").(*protocol.Diff); got.Baseline.Type != protocol.DiffBaselineMergeBase || got.Baseline.Commit != diff.Baseline.Commit {
-		t.Fatalf("base comparison: %+v", got.Baseline)
+	base.Comparison = r.changes(source, protocol.CompareBase).Comparison
+	if got := r.must(delivery.WorkspaceDiffGet, base, "").(*protocol.Diff); got.Comparison.Before != protocol.BeforeMergeBase || got.Comparison.BaseCommit != diff.Comparison.Head {
+		t.Fatalf("base comparison: %+v", got.Comparison)
 	}
 	invalid := read
-	invalid.Path = "../outside"
-	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrPathForbidden)
+	invalid.ChangeIDs = []string{"../outside"}
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrChangeInvalid)
 	invalid = read
-	invalid.Workspace.Path = t.TempDir()
-	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrVcsUnavailable)
+	invalid.Comparison.WorkspaceID = testWorkspaceID(t, r.api, t.TempDir())
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrWorkspaceChanged)
 	invalid = read
-	invalid.Mode = "invalid"
+	invalid.Comparison.Mode = "invalid"
 	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrInvalidParams)
-
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "disable-diff")
-	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-diff")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-diff"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(installed.ID), fixtureCommandKey("uninstall-diff"))
 	if got := r.must(delivery.WorkspaceDiffGet, read, ""); !reflect.DeepEqual(got, diff) {
 		t.Fatal("uninstall changed workspace evidence")
 	}
@@ -325,26 +326,25 @@ func TestWorkspaceGitDiffProjectsTypeChangesAsOneFile(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: protocol.DiffFormatRows}
-	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: request.Workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
-	if len(listed.Data) != 1 || listed.Data[0].Path != name || listed.Data[0].Status != protocol.FileStatusModified ||
-		listed.Data[0].Added == nil || *listed.Data[0].Added != 1 || listed.Data[0].Removed == nil || *listed.Data[0].Removed != 1 {
+	listed := r.changes(source, protocol.CompareAll)
+	request := protocol.GetDiffRequest{Comparison: listed.Comparison, Format: protocol.DiffFormatRows}
+	if len(listed.Data) != 1 || listed.Data[0].Path != name || listed.Data[0].Kind != protocol.ChangeModified ||
+		listed.Data[0].AddedLines == nil || *listed.Data[0].AddedLines != 1 || listed.Data[0].DeletedLines == nil || *listed.Data[0].DeletedLines != 1 {
 		t.Errorf("change list should contain one type change with both line counts: %+v", listed.Data)
 	}
 	read := r.must(delivery.WorkspaceDiffGet, request, "").(*protocol.Diff)
-	if read.Rows == nil || read.Rows.Truncated || len(read.Rows.Files) != 1 {
-		t.Errorf("type change should be one complete file: %+v", read.Rows)
+	if len(read.Files) != 1 {
+		t.Errorf("type change should be one complete file: %+v", read.Files)
 	} else {
-		change := read.Rows.Files[0]
-		if change.Path != name || change.Status != protocol.FileStatusModified || change.Added == nil || *change.Added != 1 || change.Removed == nil || *change.Removed != 1 {
+		change := read.Files[0].Change
+		if change.Path != name || change.Kind != protocol.ChangeModified || change.AddedLines == nil || *change.AddedLines != 1 || change.DeletedLines == nil || *change.DeletedLines != 1 {
 			t.Errorf("type change lost evidence from one of its fragments: %+v", change)
 		}
 	}
 
-	request.Format = protocol.DiffFormatVisual
-	request.Limit = new(2)
-	bounded := r.must(delivery.WorkspaceDiffGet, request, "").(*protocol.Diff)
-	if bounded.Visual == nil || !bounded.Visual.Truncated || len(bounded.Visual.Manifest) != 0 || bounded.Visual.Patch != "" {
-		t.Errorf("row limit exposed a partial file type change: %+v", bounded.Visual)
+	request.Format = protocol.DiffFormatUnified
+	unified := r.must(delivery.WorkspaceDiffGet, request, "").(*protocol.Diff)
+	if len(unified.Files) != 1 || strings.Count(unified.Files[0].Text, "diff --git ") != 2 {
+		t.Fatalf("type change lost a file fragment: %+v", unified)
 	}
 }

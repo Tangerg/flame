@@ -37,16 +37,6 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	channel, err := method.ImplementQuery(func(ctx context.Context, request contract.ChannelRequest) (contract.ChannelAddress, error) {
-		invocation, found := framecall.InvocationFrom(ctx)
-		if !found || invocation.Origin != extension.Human {
-			return contract.ChannelAddress{}, refused("a human must open the workspace surface")
-		}
-		return console.prepare(request)
-	})
-	if err != nil {
-		return err
-	}
 	terminal, err := console.readTool("terminal", pluginsdk.ToolConfig{Name: "read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
 	if err != nil {
 		return err
@@ -58,7 +48,18 @@ func run(ctx context.Context, directory string) (err error) {
 	return backend.Serve(ctx, backend.Unit{
 		Name:          "workspace_console",
 		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			channel, err := method.ImplementQuery(func(ctx context.Context, request contract.ChannelRequest) (contract.ChannelAddress, error) {
+				invocation, found := framecall.InvocationFrom(ctx)
+				if !found || invocation.Origin != extension.Human {
+					return contract.ChannelAddress{}, refused("a human must open the workspace surface")
+				}
+				return console.prepare(ctx, setup.Runtime, request)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contract.Export: {channel}},
 				ToolSummary:   toolSummary,

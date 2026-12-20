@@ -31,3 +31,14 @@ func (s Summary) Clone() Summary {
 	}
 	return s
 }
+
+type TaskDirectory struct {
+	ID, BaseCommit string
+	Workspace      Workspace
+}
+
+type TaskCatalog struct {
+	Source   Workspace
+	Revision string
+	Tasks    []TaskDirectory
+}

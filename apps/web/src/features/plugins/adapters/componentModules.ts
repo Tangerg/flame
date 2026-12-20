@@ -2,16 +2,25 @@ import { createElement, type ReactNode } from "react";
 import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/sdk";
 import { parseJSON } from "@frame/sdk/json";
 import { connectRealm, type RealmSession, type RealmTransport, type Use } from "@frame/sdk/browser";
-import { type PlannedUnit } from "@frame/sdk/protocol";
-import { isErrorType, type FlameClient } from "@flame/runtime-client";
+import { PROTOCOL, type PlannedUnit } from "@frame/sdk/protocol";
 import {
-  type PluginBrowserSession,
+  isErrorType,
+  type BrowserUse,
+  componentRuntime,
+  type FlameClient,
+} from "@flame/runtime-client";
+import {
+  type Realm,
+  type RealmOpened,
+  type ComponentContext as WireContext,
   type PluginClientComponent,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
 import {
   isComponentDefinition,
   type ComponentDefinition,
+  type ComponentReference,
+  type ComponentContext,
   type PluginComponent,
 } from "@flame/component-sdk";
 import {
@@ -35,20 +44,16 @@ export interface LoadedComponent {
   reload(): Promise<void>;
 }
 
-type BrowserRealmClient = Pick<FlameClient, "close"> & {
-  readonly plugins: Pick<
-    FlameClient["plugins"],
-    "openBrowserRealm" | "closeBrowserRealm" | "acquireComponent" | "readResource"
-  >;
-};
-
 export type OpenBrowserRealmClient = (
   generation: RuntimeConnectionGeneration,
-) => BrowserRealmClient;
+  browser?: BrowserUse,
+  source?: ComponentReference,
+  signal?: AbortSignal,
+) => Promise<FlameClient>;
 
 interface RealmRPC {
   readonly generation: RuntimeConnectionGeneration;
-  readonly client: BrowserRealmClient;
+  readonly client: FlameClient;
   readonly lifetime: Lifetime;
 }
 
@@ -113,7 +118,7 @@ function componentConfiguration(configurationJson: string): {
 export class ComponentModules {
   readonly #bootstrap = new Lifetime("flame-browser-bootstrap");
   readonly #opening = Object.freeze({
-    operationId: crypto.randomUUID(),
+    idempotencyKey: crypto.randomUUID(),
     resumeToken: crypto.randomUUID() + crypto.randomUUID(),
   });
   readonly #openClient: OpenBrowserRealmClient;
@@ -121,7 +126,10 @@ export class ComponentModules {
   #attachedGeneration?: RuntimeConnectionGeneration;
   #rpc?: RealmRPC;
   #selectedHost?: RuntimeConnectionGeneration;
-  #session?: PluginBrowserSession;
+  #session?: RealmOpened;
+  readonly #clientId = crypto.randomUUID();
+  readonly #sealKey = crypto.randomUUID();
+  readonly #plans = new WeakMap<PlannedUnit, string>();
   #runtime?: RealmSession;
   #connection?: Promise<void>;
   #retiring?: Promise<void>;
@@ -199,7 +207,7 @@ export class ComponentModules {
         this.#runtime?.disconnect();
         let rpc = preceding;
         if (!rpc || rpc.generation !== generation) {
-          const client = this.#openClient(generation);
+          const client = await this.#openClient(generation);
           const lifetime = this.#bootstrap.branch("realm-rpc");
           lifetime.cleanup(() => client.close());
           rpc = { generation, client, lifetime };
@@ -214,13 +222,10 @@ export class ComponentModules {
               );
           }
         }
-        const request = {
-          ...this.#opening,
-          ...(this.#session ? { resume: this.#session.realm } : {}),
-        };
-        const session = await rpc.client.plugins.openBrowserRealm(request, signal);
-        const transport = this.#transport(session, generation);
-        this.#session = session;
+        const opened = await this.#openRealm(rpc, signal);
+        const transport = this.#transport(opened, generation);
+        this.#session = opened;
+        const session = opened.realm;
         if (this.#runtime) {
           await this.#runtime.reconnect(transport);
           if (this.#runtime.connection === "cleanupOnly" && this.#phase === "active")
@@ -229,7 +234,7 @@ export class ComponentModules {
           const contract = new Service<SourceComponent>(session.componentContract);
           this.#runtime = connectRealm({
             authority: session.authority,
-            realm: session.realm,
+            realm: session.id,
             transport,
             modules: (unit, signal) => this.#openArtifact(unit, signal),
             preparationCapacity: session.preparationCapacity,
@@ -239,10 +244,7 @@ export class ComponentModules {
               const rpc = this.#rpc!;
               if (this.#addressDisplaced(rpc.generation))
                 throw new FrameError("unavailable", "the original Runtime store is unavailable");
-              const resumed = await rpc.client.plugins.openBrowserRealm({
-                ...this.#opening,
-                resume: session.realm,
-              });
+              const resumed = await this.#openRealm(rpc);
               this.#session = resumed;
               return this.#transport(resumed, rpc.generation);
             },
@@ -256,16 +258,20 @@ export class ComponentModules {
                   "this client cannot share installed component modules",
                 );
               const configuration = componentConfiguration(unit.configurationJson);
-              const exports = await modules.evaluate(plan, owner).catch((error: unknown) => {
-                if (
-                  error instanceof FrameError &&
-                  error.code === "reload_required" &&
-                  this.#phase === "active"
-                ) {
-                  this.#changePhase("reloadRequired");
-                }
-                throw error;
-              });
+              this.#plans.set(unit, plan.approvalToken);
+              const exports = await modules
+                .evaluate(plan, owner)
+                .finally(() => this.#plans.delete(unit))
+                .catch((error: unknown) => {
+                  if (
+                    error instanceof FrameError &&
+                    error.code === "reload_required" &&
+                    this.#phase === "active"
+                  ) {
+                    this.#changePhase("reloadRequired");
+                  }
+                  throw error;
+                });
               const component = exports[configuration.export];
               if (!component || (typeof component !== "function" && typeof component !== "object"))
                 throw new FrameError(
@@ -301,49 +307,111 @@ export class ComponentModules {
     await this.#connection;
   }
 
+  #openRealm(rpc: RealmRPC, signal?: AbortSignal): Promise<RealmOpened> {
+    const resumeRealmId = this.#session?.realm.id;
+    return rpc.client.host.openRealm(
+      { resumeToken: this.#opening.resumeToken, ...(resumeRealmId ? { resumeRealmId } : {}) },
+      {
+        idempotencyKey: resumeRealmId ? crypto.randomUUID() : this.#opening.idempotencyKey,
+        signal,
+      },
+    );
+  }
+
   #transport(
-    session: PluginBrowserSession,
+    { realm, credential }: RealmOpened,
     generation: RuntimeConnectionGeneration,
   ): RealmTransport {
+    const endpoint = new URL(realm.controlEndpoint, generation.endpoint);
+    if (
+      realm.protocol !== PROTOCOL ||
+      endpoint.origin !== new URL(generation.endpoint).origin ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    )
+      throw new FrameError(
+        "contract_mismatch",
+        "Frame control must use the verified Runtime origin and protocol",
+      );
     return {
-      endpoint: new URL(session.controlEndpoint, generation.endpoint).href,
-      credential: session.credential,
-      maximumMessageBytes: session.maximumMessageBytes,
+      endpoint: endpoint.href,
+      credential,
+      maximumMessageBytes: realm.maximumMessageBytes,
       fetch: (input, init) => {
         if (this.#addressDisplaced(generation))
           throw new FrameError(
             "unavailable",
             "the original Runtime store no longer serves this address",
           );
-        return fetch(input, init);
+        return fetch(input, { ...init, redirect: "error" });
       },
     };
   }
 
   async #openArtifact(unit: PlannedUnit, signal: AbortSignal) {
-    const client = this.#rpc?.client;
-    if (!client)
-      throw new FrameError("invalid_plan", "component execution has no Flame artifact source");
+    const rpc = this.#rpc;
+    const token = this.#plans.get(unit);
+    const opened = this.#session;
+    if (!rpc || !token || !opened || this.#addressDisplaced(rpc.generation))
+      throw new FrameError("invalid_plan", "component execution has no current Frame plan");
     const { componentId } = componentConfiguration(unit.configurationJson);
-    const resource = await client.plugins.readResource(
-      {
-        installationId: unit.source.installationId,
-        digest: unit.source.release,
-        componentId,
-        path: unit.module.path,
-      },
-      signal,
-    );
-    // Frame evaluates these captured bytes itself, so the module holds no Runtime resource.
-    const binary = atob(resource.body);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-    return { bytes, close() {} };
+    const client = await this.#openClient(rpc.generation, {
+      credential: opened.credential,
+      use: `plan.${token}`,
+    });
+    try {
+      const content = await client.plugins.asset(
+        {
+          installationId: unit.source.installationId,
+          release: unit.source.release,
+          componentId,
+          path: unit.module.path,
+        },
+        signal,
+      );
+      if (content.purpose !== "module" || content.sha256 !== unit.module.digest)
+        throw new FrameError("invalid_plan", "asset does not match the approved module");
+      const bytes = await client.content.read(content, signal);
+      return { bytes, close() {} };
+    } finally {
+      await client.close();
+    }
+  }
+
+  #context(scope: WireContext["scope"], context: ComponentContext): WireContext {
+    switch (scope) {
+      case "client":
+        return { scope, clientId: this.#clientId };
+      case "installation":
+        return { scope, installationId: context.component.installationId };
+      case "file":
+        if (context.file) return { scope, ...context.file.source };
+        break;
+      case "workspace": {
+        const workspace = context.workspace;
+        if (!workspace) break;
+        return { scope, workspaceId: workspace.workspaceId };
+      }
+      case "session": {
+        const sessionId = context.sessionId,
+          historyId = context.historyId ?? context.message?.historyId;
+        if (sessionId && historyId) return { scope, sessionId, historyId };
+        break;
+      }
+      case "toolResult": {
+        const item = context.toolResult;
+        if (item)
+          return { scope, sessionId: item.sessionId, historyId: item.historyId, itemId: item.id };
+        break;
+      }
+    }
+    throw new FrameError("invalid_plan", `Missing captured ${scope} context`);
   }
 
   async component(
     scope: ContributionScope,
-    client: FlameClient,
     generation: RuntimeConnectionGeneration,
     installation: PluginInstallation,
     entry: PluginClientComponent,
@@ -359,39 +427,49 @@ export class ComponentModules {
     }
     const request = Object.freeze({
       installationId: installation.id,
-      digest: installation.selected.digest,
+      release: installation.selected.digest,
       componentId: entry.id,
     });
     const rpc = this.#rpc!;
     const runtime = this.#runtime!;
-    const session = this.#session!;
-    const acquire = async (parent?: Use): Promise<ComponentAcquisition> => {
-      const operationId = crypto.randomUUID();
+    const { realm: session, credential } = this.#session!;
+    const acquire = async (
+      context: ComponentContext,
+      parent?: Use,
+    ): Promise<ComponentAcquisition> => {
+      const idempotencyKey = crypto.randomUUID();
+      const captured = this.#context(entry.scope, context);
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(
             (signal) => {
-              if (this.#phase !== "active" || this.#rpc !== rpc)
+              if (
+                this.#phase !== "active" ||
+                this.#rpc !== rpc ||
+                this.#addressDisplaced(generation)
+              )
                 throw new FrameError(
                   "unavailable",
                   "component admission requires the current Host control channel",
                 );
-              return rpc.client.plugins.acquireComponent(
-                {
-                  ...request,
-                  operationId,
-                  realm: session.realm,
-                  ...(parent ? { parentUseId: parent.id } : {}),
-                },
-                signal,
-              );
+              return rpc.client.host
+                .acquire(
+                  {
+                    ...request,
+                    realmId: session.id,
+                    context: captured,
+                    ...(parent ? { parentUseId: parent.id } : {}),
+                  },
+                  { credential, idempotencyKey, signal },
+                )
+                .then((result) => result.grant);
             },
-            AbortSignal.any([owner, scope.abortSignal]),
+            AbortSignal.any([owner, scope.abortSignal, context.signal]),
           ),
         )
         .catch((error: unknown) => {
           // The Host sees a cancelled setup. Only the browser can observe the retired module.
-          if (this.#phase === "reloadRequired" && isErrorType(error, "source_changed"))
+          if (this.#phase === "reloadRequired" && isErrorType(error, "binding_stale"))
             throw new FrameError(
               "reload_required",
               "the installed module requires a new document",
@@ -414,7 +492,20 @@ export class ComponentModules {
             "contract_mismatch",
             "component grant must identify one exact component object",
           );
-        return { use, reference: objects[0]!, contract, flush: () => runtime.flushProofs() };
+        const delegate = await this.#openClient(
+          generation,
+          { credential, use: use.id },
+          request,
+          AbortSignal.any([context.signal, scope.abortSignal, use.lifetime.signal]),
+        );
+        use.lifetime.cleanup(() => delegate.close());
+        return {
+          use,
+          runtime: componentRuntime(delegate),
+          reference: objects[0]!,
+          contract,
+          flush: () => runtime.flushProofs(),
+        };
       } catch (error) {
         await releaseComponent(use, () => runtime.flushProofs()).catch(this.report);
         throw error;
@@ -440,7 +531,7 @@ export class ComponentModules {
         ]);
         try {
           const component = definition.create(
-            Object.freeze({ runtimeIdentity: client, component: request, signal }),
+            Object.freeze({ runtimeIdentity: generation, component: request, signal }),
           );
           if (
             !component ||
@@ -475,6 +566,13 @@ export class ComponentModules {
     const component: PluginComponent = (props) =>
       createElement(NativeComponentMount, {
         ...props,
+        key: JSON.stringify([
+          props.context.sessionId,
+          props.context.historyId,
+          props.context.workspace?.workspaceId,
+          props.context.file?.source,
+          props.context.toolResult?.id,
+        ]),
         acquire,
         instantiate,
         wrap: this.#wrap,
@@ -493,16 +591,19 @@ export class ComponentModules {
     return this.#retiring;
   }
 
-  async #seal(original: PluginBrowserSession["authority"]): Promise<void> {
+  async #seal(original: Realm["authority"]): Promise<void> {
     const rpc = this.#rpc!;
-    const session = this.#session!;
+    const { realm: session, credential } = this.#session!;
     if (
       this.#addressDisplaced(rpc.generation) ||
       session.authority.id !== original.id ||
       session.authority.epoch !== original.epoch
     )
       return;
-    await rpc.client.plugins.closeBrowserRealm({ credential: session.credential });
+    await rpc.client.host.seal(
+      { realmId: session.id },
+      { credential, idempotencyKey: this.#sealKey },
+    );
   }
 
   async #close(): Promise<void> {

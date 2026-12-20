@@ -23,8 +23,8 @@ type interruptedRollbackReply struct {
 	disconnect context.CancelFunc
 }
 
-func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request conversation.RollbackSession) (conversation.RollbackRestoration, error) {
-	if _, err := r.Connection.RollbackSession(ctx, request); err != nil {
+func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request conversation.RollbackSession, mode mutation.Delivery) (conversation.RollbackRestoration, error) {
+	if _, err := r.Connection.RollbackSession(ctx, request, mode); err != nil {
 		return conversation.RollbackRestoration{}, err
 	}
 	r.disconnect()
@@ -62,15 +62,11 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	startRun := func(prompt string) string {
 		t.Helper()
-		stream, err := connection.StartRun(ctx, testStartRequest(created.ID, prompt))
+		stream, err := connection.StartRun(ctx, testStartRequest(t, connection, created.ID, prompt))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, err := range stream.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
+		awaitRunBoundary(t, ctx, connection, created.ID, stream.RunID)
 		return stream.RunID
 	}
 	kept := startRun("Keep this prompt.")
@@ -81,13 +77,13 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	preview, err := sessionworkflow.PreviewRollback(ctx, connection, conversation.RollbackTarget{
-		SessionID: created.ID, ToRunID: kept, Scope: protocol.RestoreHistory,
+		SessionID: created.ID, ToRunID: kept, Scope: protocol.RollbackHistory,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	directory := t.TempDir()
-	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +113,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if !ok {
 		t.Fatal("lost the original rollback request")
 	}
-	if _, err := sessionworkflow.SubmitRollback(ctx, connection, reopened, pending, policy); err != nil {
+	if _, err := sessionworkflow.RecoverRollback(ctx, connection, reopened, pending, policy); err != nil {
 		t.Fatal(err)
 	}
 	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Session.Workspace.Path}

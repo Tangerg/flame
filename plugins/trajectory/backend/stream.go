@@ -24,7 +24,7 @@ func renderMarkdown(ctx context.Context, host frame.Service, id plugin.DocumentI
 	if err != nil {
 		return plugin.DocumentIdentity{}, err
 	}
-	body, err := renderSessionMarkdown(source.Session, source.Items, source.ToolResults)
+	body, err := renderSessionMarkdown(source)
 	if err != nil {
 		return plugin.DocumentIdentity{}, err
 	}
@@ -45,8 +45,8 @@ func renderMarkdown(ctx context.Context, host frame.Service, id plugin.DocumentI
 	return result, nil
 }
 
-func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read func(plugin.DocumentRange) (string, error)) (protocol.SessionArtifact, error) {
-	var archive protocol.SessionArtifact
+func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read func(plugin.DocumentRange) (string, error)) (protocol.Archive, error) {
+	var archive protocol.Archive
 	if err := id.Validate(); err != nil {
 		return archive, err
 	}
@@ -74,8 +74,8 @@ func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read f
 	if err := json.Unmarshal(body, &archive, json.RejectUnknownMembers(true), framevalue.Numbers()); err != nil {
 		return archive, err
 	}
-	if archive.Version != protocol.SessionArtifactVersion {
-		return archive, fmt.Errorf("trajectory: unsupported archive version %d", archive.Version)
+	if archive.Format != protocol.ArchiveFormat || archive.Revision != protocol.ArchiveRevision {
+		return archive, fmt.Errorf("trajectory: unsupported archive revision %q", archive.Revision)
 	}
 	return archive, nil
 }

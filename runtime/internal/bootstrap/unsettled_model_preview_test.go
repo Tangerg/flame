@@ -27,21 +27,21 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_failed_model_publication BEFORE UPDATE OF state ON model_invocations
 		WHEN NEW.state = 'failed' AND OLD.endpoint_json IS NULL
 		BEGIN SELECT RAISE(ABORT, 'failed model publication refused'); END`)
-	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), 25*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "keep unsettled output incomplete",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	window := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}, Previews: new(true)}
-	start, events, err := api.WatchSession(ctx, window)
+	start, events, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, "sessions.watch", window)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := protocol.StartRunRequest{Target: existingTarget(&start.View.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "produce only a fragment"}}}
-	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CallMetadata{IdempotencyKey: "incomplete-publication"})
+	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: "incomplete-publication"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,15 +82,15 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER refuse_failed_model_publication")
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	finished, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("run got %+v, error %v, want Lost with the refused model settlement", finished, err)
 	}
-	calls, err := reader.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
+	calls, err := reader.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationUnknown {
 		t.Fatalf("unsettled logical call = %+v, error %v", calls, err)
 	}
-	items, err := reader.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := reader.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,14 +1,15 @@
 import { type TelemetrySnapshot } from "@flame/component-sdk";
-import { pluginContract, type PluginOperationBinding } from "@flame/runtime-client";
 import {
   type UsageReport,
   type UsageBucket,
   type PluginInstallation,
-  type PluginProviderSelection,
+  type Role,
+  type Source,
+  type Release,
 } from "@flame/runtime-client/wire";
-import { CAPABILITY_JSON as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
-import { CAPABILITY_JSON as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
-import { CAPABILITY_JSON as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
+import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
+import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
+import { CAPABILITY as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_PLUGIN_DIGEST, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { type MethodOutputs as MemoryOutputs } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { type MethodOutputs as ScheduleOutputs } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
@@ -283,25 +284,28 @@ export const VISUAL_SCHEDULES_PAGE: ScheduleOutputs[typeof SCHEDULE_METHODS.list
   nextCursor: "",
 };
 
-export const VISUAL_MEMORY_BINDING: PluginOperationBinding = {
+export const VISUAL_MEMORY_BINDING: Source = {
   installationId: "11111111-1111-4111-8111-111111111111",
-  digest: VISUAL_PLUGIN_DIGEST,
-  contribution: "memory-provider",
-  contract: MEMORY_CAPABILITY,
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "memory-provider",
+  contract: MEMORY_CAPABILITY.reference,
+  contractDigest: MEMORY_CAPABILITY.contract,
 };
 
-export const VISUAL_SCHEDULES_BINDING: PluginOperationBinding = {
+export const VISUAL_SCHEDULES_BINDING: Source = {
   installationId: "22222222-2222-4222-8222-222222222222",
-  digest: VISUAL_PLUGIN_DIGEST,
-  contribution: "schedules-provider",
-  contract: SCHEDULES_CAPABILITY,
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "schedules-provider",
+  contract: SCHEDULES_CAPABILITY.reference,
+  contractDigest: SCHEDULES_CAPABILITY.contract,
 };
 
-export const VISUAL_USAGE_REPORTS_BINDING: PluginOperationBinding = {
+export const VISUAL_USAGE_REPORTS_BINDING: Source = {
   installationId: "44444444-4444-4444-8444-444444444444",
-  digest: VISUAL_PLUGIN_DIGEST,
-  contribution: "usage-reports",
-  contract: USAGE_REPORTS_CAPABILITY,
+  release: VISUAL_PLUGIN_DIGEST,
+  contributionId: "usage-reports",
+  contract: USAGE_REPORTS_CAPABILITY.reference,
+  contractDigest: USAGE_REPORTS_CAPABILITY.contract,
 };
 
 function usageBucket(
@@ -500,60 +504,84 @@ export const VISUAL_DIAGNOSTICS: TelemetrySnapshot = {
   ],
 };
 
-export const VISUAL_PACKAGES: PluginInstallation[] = (
-  [
-    [VISUAL_MEMORY_BINDING, "flame.memory", "memory", "memory"],
-    [VISUAL_SCHEDULES_BINDING, "flame.schedules", "schedules", "schedules"],
-    [VISUAL_USAGE_REPORTS_BINDING, "flame.usagereports", "usagereports", "reports"],
-  ] satisfies readonly (readonly [PluginOperationBinding, string, string, string])[]
-).map(([operation, name, server, exportName]) => {
-  return {
-    id: operation.installationId,
-    source: `/visual/packages/${name}`,
+export function visualPackage(
+  id: string,
+  name: string,
+  digest: string,
+  declarations: Partial<Pick<Release, "servers" | "contributions" | "components" | "points">>,
+) {
+  const selected = { digest, name, packageVersion: "2.0.0", isolated: false, description: "" };
+  const installation: PluginInstallation = {
+    id,
+    source: { kind: "catalog", catalogId: "visual", entryId: name, sha256: digest },
     enabled: true,
-    inputStates: {},
+    inputs: {},
     disabledServers: [],
     disabledSkills: [],
-    realization: { type: "available" },
-    presentation: "withheld",
-    selected: {
-      digest: operation.digest,
-      name,
-      packageVersion: "2.0.0",
-      isolated: false,
-      description: "",
-      contributions: [
-        {
-          id: operation.contribution,
-          server,
-          export: exportName,
-          contract: operation.contract,
-          selectionRoles: [pluginContract(operation.contract).reference],
-          requires: [],
-        },
-      ],
-      points: [],
-      pointValues: [],
-      terminalViews: [],
-      components: [],
-      servers: [
-        server === "usagereports"
-          ? { name: server, runtime: "node", entry: "backend/start.mjs" }
-          : { name: server, runtime: "native", entry: `bin/${server}` },
-      ],
-      inputs: [],
-      skills: [],
-      locales: [],
-      themes: [],
-      diagnostics: [],
-    },
+    realization: "available",
+    presentation: "admitted",
+    unavailableBackends: [],
+    version: "1",
+    selected,
   };
-});
+  const release: Release = {
+    installationId: id,
+    release: digest,
+    summary: selected,
+    contributions: [],
+    values: [],
+    points: [],
+    terminalViews: [],
+    components: [],
+    servers: [],
+    inputs: [],
+    skills: [],
+    locales: [],
+    themes: [],
+    diagnostics: [],
+    assets: [],
+    ...declarations,
+  };
+  return { installation, release };
+}
 
-export const VISUAL_PLUGIN_PROVIDERS: PluginProviderSelection[] = VISUAL_PACKAGES.map(
-  (installation) => ({
-    role: installation.selected.contributions[0]!.selectionRoles![0]!,
-    installationId: installation.id,
-    contribution: installation.selected.contributions[0]!.id,
+const sources = [
+  [VISUAL_MEMORY_BINDING, "memory", MEMORY_CAPABILITY],
+  [VISUAL_SCHEDULES_BINDING, "schedules", SCHEDULES_CAPABILITY],
+  [VISUAL_USAGE_REPORTS_BINDING, "usagereports", USAGE_REPORTS_CAPABILITY],
+] as const;
+
+export const VISUAL_PACKAGES = sources.map(([source, server, contract]) =>
+  visualPackage(source.installationId, `flame.${server}`, source.release, {
+    contributions: [
+      {
+        id: source.contributionId,
+        source,
+        serverId: server,
+        operations: [],
+        composition: contract.composition,
+        scope: contract.scope,
+        roles: contract.composition === "selection" ? [contract.reference] : [],
+        requirements: [],
+        afterRun: false,
+        background: false,
+      },
+    ],
+    servers: [
+      {
+        id: server,
+        args: [],
+        onDemand: false,
+        ...(server === "usagereports"
+          ? { runtime: "node", entry: "backend/start.mjs" }
+          : { runtime: "native", entry: `bin/${server}` }),
+      },
+    ],
   }),
+);
+
+export const VISUAL_PLUGIN_PROVIDERS: Role[] = VISUAL_PACKAGES.flatMap(({ release }) =>
+  release.contributions.flatMap(({ source, roles }) =>
+    roles.map((role) => ({ role, version: "1", selected: source, candidates: [source] })),
+  ),
 );

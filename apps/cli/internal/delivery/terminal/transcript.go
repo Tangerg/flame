@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/base"
@@ -61,15 +62,22 @@ const (
 )
 
 type liveTool struct {
+	previewID string
+	offset    int
+	frozen    bool
 	*toolEntry
 	index int
 }
 
 type liveText struct {
-	document *content.StreamDocument
-	block    *markdownBlock
-	id       base.BlockID
-	onChange func()
+	previewID string
+	channel   protocol.PreviewChannel
+	offset    int
+	frozen    bool
+	document  *content.StreamDocument
+	block     *markdownBlock
+	id        base.BlockID
+	onChange  func()
 }
 
 type toolEntry struct {
@@ -82,7 +90,7 @@ func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 	next := disclosureCollapsed
 	var entries []base.BlockID
 	for index := range t.content.Len() {
-		id := t.content.BlockAt(index)
+		id := t.content.ItemAt(index).ID()
 		entry := t.entries[id]
 		if _, ok := entry.content.(T); !ok {
 			continue
@@ -423,7 +431,7 @@ func (t *transcriptView) SetRuns(runs []conversation.Run) {
 
 func (t *transcriptView) JumpToRun(runID string) bool {
 	for index := range t.content.Len() {
-		id := t.content.BlockAt(index)
+		id := t.content.ItemAt(index).ID()
 		if runID != "" && t.entries[id].origin.run == runID {
 			t.selectEntry(id)
 			return true

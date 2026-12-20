@@ -21,21 +21,21 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 
-	activate := func(source, key string) *protocol.PluginInstallation {
+	activate := func(source, key string) *installedFixture {
 		t.Helper()
-		installed := r.installAndInspect(source, "install-"+key)
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-"+key)
+		installed := r.installAndInspect(source, fixtureCommandKey("install-"+key))
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-"+key))
 		return r.pluginInstallation(installed.ID)
 	}
 	analyzer := activate(reviewAuthorPackage(t, "review-analyzer"), "analyzer")
-	r.waitServerState(t.Context(), protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: analyzer.ID}, "analyzer", protocol.MCPServerConnected)
+	r.waitServerState(t.Context(), installedServerKey(analyzer.ID, "analyzer"), protocol.MCPServerReady)
 	reviews := activate(reviewExamplePackage(t), "reviews")
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: reviews.ID}, Name: "reviews"}
+	server := installedServerKey(reviews.ID, "reviews")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, "session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Analyze the open review", "analyze-start", protocol.InterruptApproval)
-	r.respond(r.reviewApproval(runID), "analyze-approved", protocol.InterruptApproval)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Analyze the open review", fixtureCommandKey("analyze-start"))
+	r.respond(r.reviewApproval(runID), fixtureCommandKey("analyze-approved"))
 
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var analysis protocol.Item
@@ -89,5 +89,5 @@ func analyzeReviewScript(_ context.Context, request *chat.Request) (*chat.Respon
 	}
 	call := deferredToolCall(request, "analyze-call", chat.ToolCall{ID: "analyze-call", Name: name, Arguments: `{}`})
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+	return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 }

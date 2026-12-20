@@ -1,3 +1,5 @@
+import { readVisualDiff } from "./visualDiff";
+
 import {
   type FormEvent,
   type Ref,
@@ -28,7 +30,6 @@ import {
   ListBox,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
-import type { WorkspaceRef } from "@flame/runtime-client/wire";
 import {
   readLineRange,
   reviewReference,
@@ -78,7 +79,7 @@ export function DiffReview({
   ref: Ref<(lines: DiffLineRange) => void>;
   context: ComponentContext;
   t: Translate;
-  workspace: WorkspaceRef;
+  workspace: { workspaceId: string; hostPath: string };
   source?: ReviewSource;
   draft: ReviewDraft;
   onDraft(draft: ReviewDraft): void;
@@ -193,9 +194,12 @@ export function DiffReview({
         stale ??
         (await context.track(() =>
           staleReviewNotes(notes, (query) =>
-            context.runtime
-              .workspace(workspace)
-              .diff.get({ ...query, format: "visual" }, signal),
+            readVisualDiff(
+              context.runtime,
+              workspace.workspaceId,
+              query,
+              signal,
+            ),
           ),
         ));
       if (signal.aborted) return;
@@ -205,7 +209,7 @@ export function DiffReview({
       }
       const reference = {
         label,
-        text: reviewReference(workspace, notes, verified),
+        text: reviewReference(workspace.hostPath, notes, verified),
       };
       transfer.current = () => {
         if (context.signal.aborted) return;

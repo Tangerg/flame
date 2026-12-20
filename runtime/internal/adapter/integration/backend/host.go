@@ -3,7 +3,6 @@ package backend
 import (
 	"context"
 	"errors"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -11,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -88,18 +88,23 @@ func (h *Host) Setup(ctx context.Context, setup framehost.Setup) ([]framehost.Ex
 	if err != nil {
 		return nil, err
 	}
-	exports, err := plugins.HostExports()
-	if err != nil {
-		return nil, err
-	}
+	exports := setup.Unit().Exports
 	served := hostService{host: h, actor: actor, backend: framehost.UnitRef{
 		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: plugins.BackendUnit(server),
 	}}
 	values := make([]framehost.ExportValue, 0, len(exports))
 	for _, export := range exports {
-		var service frame.Service = runtimeService{served}
+		capability, err := setup.Capability(export.Contract)
+		if err != nil {
+			return nil, err
+		}
+		transport := frame.Transport{Call: served.invokeRuntime}
 		if export.Name == sdkbackend.HostImport {
-			service = hostServices{served}
+			transport.Call = served.invokeHost(capability)
+		}
+		service, err := transport.Bind(capability)
+		if err != nil {
+			return nil, err
 		}
 		values = append(values, framehost.ExportValue{Name: export.Name, Contract: export.Contract, Value: service})
 	}
@@ -166,20 +171,7 @@ func (s hostService) admit(ctx context.Context) (context.Context, []frame.Implem
 	return restored, nil, func() {}, nil
 }
 
-type runtimeService struct{ hostService }
-
-func (s runtimeService) Invoke(ctx context.Context, invocation frame.Invocation) (framevalue.JSON, error) {
-	return s.serve(ctx, invocation, nil)
-}
-
-func (s runtimeService) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-	if emit == nil {
-		return framevalue.JSON{}, frame.ErrInvalid
-	}
-	return s.serve(ctx, invocation, emit)
-}
-
-func (s runtimeService) serve(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+func (s hostService) invokeRuntime(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	calling, _, release, err := s.admit(ctx)
 	if err != nil {
 		return framevalue.JSON{}, err
@@ -188,42 +180,27 @@ func (s runtimeService) serve(ctx context.Context, invocation frame.Invocation, 
 	return s.host.endpoint.InvokeFrame(calling, invocation, emit)
 }
 
-type hostServices struct{ hostService }
-
-func (s hostServices) Invoke(ctx context.Context, invocation frame.Invocation) (framevalue.JSON, error) {
-	calling, service, release, err := s.compose(ctx)
-	if err != nil {
-		return framevalue.JSON{}, err
+// Only implementations granted to this invocation can override a published
+// member. The export stays bound to its original capability across calls.
+func (s hostService) invokeHost(capability frame.Capability) frame.StreamHandler {
+	return func(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		calling, scoped, release, err := s.admit(ctx)
+		if err != nil {
+			return framevalue.JSON{}, err
+		}
+		defer release()
+		service, err := s.compose(capability, scoped)
+		if err != nil {
+			return framevalue.JSON{}, err
+		}
+		if emit != nil {
+			return service.Stream(calling, invocation, emit)
+		}
+		return service.Invoke(calling, invocation)
 	}
-	defer release()
-	return service.Invoke(calling, invocation)
 }
 
-func (s hostServices) Stream(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-	calling, service, release, err := s.compose(ctx)
-	if err != nil {
-		return framevalue.JSON{}, err
-	}
-	defer release()
-	streaming, ok := service.(frame.StreamingService)
-	if !ok {
-		return framevalue.JSON{}, frame.ErrContractMismatch
-	}
-	return streaming.Stream(calling, invocation, emit)
-}
-
-// compose answers each member with the call's scoped implementation, then the
-// published one; any other member is refused.
-func (s hostServices) compose(ctx context.Context) (context.Context, frame.Service, func(), error) {
-	calling, scoped, release, err := s.admit(ctx)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	capability, err := sdkbackend.HostCapability()
-	if err != nil {
-		release()
-		return nil, nil, nil, err
-	}
+func (s hostService) compose(capability frame.Capability, scoped []frame.Implementation) (frame.Service, error) {
 	members := make(map[string]frame.Implementation, len(s.host.published)+len(scoped))
 	for name, implementation := range s.host.published {
 		members[name] = implementation
@@ -239,12 +216,7 @@ func (s hostServices) compose(ctx context.Context) (context.Context, frame.Servi
 		}
 		implementations = append(implementations, implementation)
 	}
-	service, err := frame.Implement(capability, implementations...)
-	if err != nil {
-		release()
-		return nil, nil, nil, err
-	}
-	return calling, service, release, nil
+	return frame.Implement(capability, implementations...)
 }
 
 func ungranted(method frame.Method) frame.Implementation {

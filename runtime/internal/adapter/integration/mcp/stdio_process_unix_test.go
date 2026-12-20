@@ -45,15 +45,15 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 	pidFile := t.TempDir() + "/descendant.pid"
 	client := sdk.NewClient(&sdk.Implementation{Name: "process-owner-test", Version: "v1"}, nil)
 	config := mcpserver.Server{
-		Source:           mcpserver.UserSource(),
-		Name:             testsupport.ServerName("process-owner-test"),
-		HandshakeSeconds: 2,
+		Source:      mcpserver.UserSource(),
+		Name:        testsupport.ServerName("process-owner-test"),
+		HandshakeMS: 2000,
 		Connection: mcpserver.StdioConnection{Command: os.Args[0], Env: stdioProcessEnvironment(map[string]string{
 			stdioProcessRoleEnv: "server",
 			stdioDescendantPID:  pidFile,
 		})},
 	}
-	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil, config.HandshakeSeconds.Duration())
+	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil, config.HandshakeMS.Duration())
 	if err != nil {
 		t.Fatalf("dial helper server: %v", err)
 	}

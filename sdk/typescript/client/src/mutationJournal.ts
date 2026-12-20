@@ -1,3 +1,5 @@
+import type { RuntimeCommandMethod } from "./mutationJournalEntry";
+
 import {
   mutationEntryKey,
   openDurableMutationJournal,
@@ -29,13 +31,18 @@ import {
   mutationSettlementIsUnknown,
   type MutationPromise,
 } from "./mutation";
-import type { CallPluginRequest, PluginCallRoute } from "@flame/runtime-client/wire";
-import { isErrorType, OperationFailure, RpcCancellationError, RpcError } from "./errors";
-import { captureRequestMeta } from "./request";
-import { cloneJSON } from "@frame/sdk/json";
+import type { CallPluginRequest, InvocationTarget } from "@flame/runtime-client/wire";
+import {
+  isErrorType,
+  OperationFailure,
+  RpcCancellationError,
+  RpcError,
+  RpcTransportError,
+} from "./errors";
+import type { PluginDeliveryMethod } from "./request";
+import { canonicalJSON, cloneJSON } from "@frame/sdk/json";
 
 export type { PluginCommandInput, PluginCommandBinding } from "./mutationJournalEntry";
-import type { RequestMeta } from "./generated/wire.generated";
 
 export {
   MutationJournalCapacityError,
@@ -47,7 +54,6 @@ export type { MutationJournalScope, MutationJournalStorage } from "./durableMuta
 
 export interface MutationReservation {
   readonly idempotencyKey: string;
-  readonly requestMeta: RequestMeta | null;
   lookup(): ReturnType<DurableMutationJournal["lookup"]>;
   authorizeDispatch(): string;
   markDispatched(): DispatchPhase;
@@ -62,7 +68,8 @@ interface PendingWorktreeCommand {
 
 export interface PluginCommandIdentity {
   readonly idempotencyKey: string;
-  readonly binding: PluginCallRoute;
+  readonly binding: InvocationTarget;
+  readonly method: PluginDeliveryMethod;
   matchesIntent(intent: string): boolean;
 }
 
@@ -70,7 +77,6 @@ export interface PluginCommandReservation extends PluginCommandIdentity {
   readonly state: "recoverable";
   readonly namespace: string;
   reserve(action: PluginRecoveryAction): MutationReservation;
-  validate(request: CallPluginRequest): void;
 }
 
 export type ActivePluginCommand = PluginCommandIdentity & { readonly state: "active" };
@@ -93,7 +99,7 @@ type PluginCommandChangeWith<Resolution> = { readonly idempotencyKey: string } &
 export type PluginCommandChange = PluginCommandChangeWith<PluginCommandResolution>;
 
 type JournalPluginCommandChange = PluginCommandChangeWith<PluginRecoveryResolution<unknown>> & {
-  readonly route: PluginCallRoute;
+  readonly binding: InvocationTarget;
 };
 
 function recoveryResolution(
@@ -110,18 +116,6 @@ function recoveryResolution(
     : { type: "refused" };
 }
 
-function samePluginRoute(a: PluginCallRoute, b: PluginCallRoute): boolean {
-  return (
-    a.installationId === b.installationId &&
-    a.digest === b.digest &&
-    a.contribution === b.contribution &&
-    a.contract === b.contract &&
-    a.method === b.method &&
-    a.target.scope === b.target.scope &&
-    a.target.reference === b.target.reference
-  );
-}
-
 export type PendingRunCommand = RunCommand & {
   readonly idempotencyKey: string;
   readonly namespace: string;
@@ -129,7 +123,8 @@ export type PendingRunCommand = RunCommand & {
   reserve(): MutationReservation;
 };
 
-type UnconfirmedAttempt = { type: "unrecordedRefusal"; error: RpcError } | { type: "unresolved" };
+type UnconfirmedAttempt =
+  { type: "unrecordedRefusal"; error: RpcError | RpcTransportError } | { type: "unresolved" };
 
 type AttemptOutcome<T> =
   | UnconfirmedAttempt
@@ -221,6 +216,21 @@ export class MutationJournal {
     });
   }
 
+  pendingReview(method: RuntimeCommandMethod, intent: string) {
+    this.#assertCurrent();
+    for (const entry of this.#journal.pendingEntries()) {
+      const { command, namespace, idempotencyKey } = entry;
+      if (
+        command.kind === "history" &&
+        command.request.method === method &&
+        command.intent === intent
+      ) {
+        return { request: command.request, namespace, idempotencyKey };
+      }
+    }
+    return undefined;
+  }
+
   pendingWorktreeCommands(): PendingWorktreeCommand[] {
     this.#assertCurrent();
     return this.#journal
@@ -251,7 +261,8 @@ export class MutationJournal {
       const identity = mutationIdentity(entry);
       const reference: PluginCommandIdentity = {
         idempotencyKey: identity.idempotencyKey,
-        binding: copyJournalProjection(command.route),
+        binding: copyJournalProjection(command.binding),
+        method: command.method,
         matchesIntent: (intent) => {
           this.#assertCurrent();
           return this.#journal.matchesPluginCommandIntent(identity, intent);
@@ -270,10 +281,6 @@ export class MutationJournal {
                 "plugin command is already owned by an active attempt",
               );
             return this.#claim(identity, action);
-          },
-          validate: (request) => {
-            this.#assertClaim(identity);
-            this.#journal.validatePluginCommand(identity, request);
           },
         },
       ];
@@ -298,17 +305,17 @@ export class MutationJournal {
 
   observePluginRecovery = (
     idempotencyKey: string,
-    route: PluginCallRoute,
+    binding: InvocationTarget,
     listener: (resolution: PluginRecoveryResolution<unknown>) => void,
     signal: AbortSignal,
   ): (() => void) => {
-    const captured = copyJournalProjection(route);
+    const captured = copyJournalProjection(binding);
     const stop = this.#subscribePluginCommands(
       (change) => {
         if (
           change.type !== "resolved" ||
           change.idempotencyKey !== idempotencyKey ||
-          !samePluginRoute(change.route, captured)
+          canonicalJSON(change.binding) !== canonicalJSON(captured)
         )
           return;
         stop();
@@ -332,10 +339,10 @@ export class MutationJournal {
   }
 
   async capturePluginCommand(
+    method: PluginDeliveryMethod,
     intent: string,
     input: PluginCommandInput,
     prepare: () => Promise<PluginCommandBinding>,
-    requestMeta?: () => RequestMeta | undefined,
     signal?: AbortSignal,
   ): Promise<{ request: CallPluginRequest; reservation: MutationReservation }> {
     this.#assertCurrent();
@@ -346,31 +353,24 @@ export class MutationJournal {
       throw new MutationJournalOwnershipError("plugin command intent is already being prepared");
     this.#preparing.add(preparation);
     try {
-      const preparedInput: PluginCommandInput = {
-        contract: input.contract,
-        method: input.method,
-        input: input.input,
-      };
+      const preparedInput = copyJournalProjection(input);
       let captured = this.#journal.findPluginCommand(
         namespace,
+        method,
         intent,
         preparedInput,
         this.#claimed,
       );
       if (!captured) {
-        const metadata = captureRequestMeta(requestMeta?.());
         const binding = await prepare();
         this.#assertCurrent();
         if (signal?.aborted) throw new RpcCancellationError(signal.reason);
         captured = this.#journal.stagePluginCommand(
           namespace,
+          method,
           intent,
-          {
-            route: { ...binding, contract: preparedInput.contract, method: preparedInput.method },
-            input: preparedInput.input,
-          },
+          { ...binding, ...preparedInput },
           this.#claimed,
-          metadata,
         );
       }
       return { request: captured.request, reservation: this.#claim(captured.identity) };
@@ -406,7 +406,7 @@ export class MutationJournal {
     method: WireMethodName,
     params: unknown,
     requestedKey?: string,
-    requestMeta: RequestMeta | null = null,
+    reviewIntent?: string,
   ): MutationReservation {
     this.#assertCurrent();
     const identity = this.#journal.reserve(
@@ -414,7 +414,7 @@ export class MutationJournal {
       params,
       requestedKey,
       this.#claimed,
-      requestMeta,
+      reviewIntent,
     );
     return this.#claim(identity);
   }
@@ -423,9 +423,6 @@ export class MutationJournal {
     this.#own(identity);
     return {
       idempotencyKey: identity.idempotencyKey,
-      get requestMeta() {
-        return copyJournalProjection(identity.requestMeta);
-      },
       lookup: () => {
         this.#assertClaim(identity);
         return this.#journal.lookup(identity);
@@ -463,11 +460,11 @@ export class MutationJournal {
     this.#pluginCommandVersion += 1;
     const {
       idempotencyKey,
-      command: { route },
+      command: { binding },
     } = identity;
     const change: JournalPluginCommandChange = resolution
-      ? { type: "resolved", idempotencyKey, route, resolution }
-      : { type: "availability", idempotencyKey, route };
+      ? { type: "resolved", idempotencyKey, binding, resolution }
+      : { type: "availability", idempotencyKey, binding };
     this.#pluginCommandChanges.dispatchEvent(
       new CustomEvent(PLUGIN_COMMANDS_CHANGED, { detail: change }),
     );
@@ -559,7 +556,10 @@ export class MutationJournal {
             finish({ type: "canceled" });
           } else if (mutationSettlementIsUnknown(error) || error instanceof MutationJournalError) {
             finish({ type: "unresolved" });
-          } else if (error instanceof RpcError && !error.recordedOutcome) {
+          } else if (
+            (error instanceof RpcError && error.data.recorded === false) ||
+            error instanceof RpcTransportError
+          ) {
             finish({ type: "unrecordedRefusal", error });
           } else {
             finish({ type: "confirmed", confirmation: { type: "refused", error } });

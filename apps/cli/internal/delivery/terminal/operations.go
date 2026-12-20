@@ -61,6 +61,7 @@ var (
 	sessionCenterOperation        = exclusiveSlot("session action")
 	sessionChangeOperation        = exclusiveSlot("session change")
 	sessionOutputOperation        = exclusiveSlot("session output operation")
+	approvalPreviewOperation      = exclusiveSlot("approval preview")
 	approvalRuleOperation         = exclusiveSlot("approval operation")
 	cancelRunOperation            = latestSlot()
 	steerRunOperation             = exclusiveSlot("steer operation")

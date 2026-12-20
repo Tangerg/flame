@@ -1,0 +1,35 @@
+{
+  "id": "run_04",
+  "sessionId": "ses_01",
+  "spawnedByItemId": "item_03",
+  "parentRunId": "run_02",
+  "rootRunId": "run_02",
+  "model": {
+    "provider": "anthropic",
+    "model": "claude-opus-4-8"
+  },
+  "status": "finished",
+  "createdAt": "2026-07-07T10:00:02Z",
+  "finishedAt": "2026-07-07T10:00:09Z",
+  "outcome": {
+    "kind": "completed",
+    "unresolved": []
+  },
+  "historyId": "history01",
+  "stopping": false,
+  "recovering": false,
+  "actions": {
+    "cancel": {
+      "allowed": false,
+      "reason": "run_finished"
+    },
+    "steer": {
+      "allowed": false,
+      "reason": "run_finished"
+    },
+    "respond": {
+      "allowed": false,
+      "reason": "run_finished"
+    }
+  }
+}

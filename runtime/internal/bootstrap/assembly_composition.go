@@ -229,10 +229,6 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build transient Session state: %w", err)
 	}
-	toolInterpreter, err := toolset.NewInterpreter(toolRuntime.plans)
-	if err != nil {
-		return executionComposition{}, err
-	}
 	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, modelServices.utilityModel)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
@@ -267,8 +263,6 @@ func buildExecutionComposition(
 		ModelEvidence:          cfg.stores.ModelInvocations,
 		CallComposition:        toolRuntime.callComposition,
 		StreamModelResponses:   true,
-		ToolInterpreter:        toolInterpreter,
-		ToolPresenter:          toolset.Presenter{},
 		ToolAuthorizer:         toolAuthorizer,
 		ToolHooks:              workingContexts,
 		Maintenance:            runMaintenance,

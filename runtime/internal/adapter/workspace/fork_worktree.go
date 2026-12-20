@@ -10,7 +10,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+
 	"github.com/google/uuid"
 )
 
@@ -34,6 +36,10 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, path, id string) (work.
 	if source != path {
 		return work.WorktreeFork{}, work.ErrTaskWorktreeInput
 	}
+	sourceID, err := repository.DirectoryID(source)
+	if err != nil {
+		return work.WorktreeFork{}, err
+	}
 	head, err := b.git.value(ctx, source, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		return work.WorktreeFork{}, err
@@ -43,7 +49,7 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, path, id string) (work.
 		return work.WorktreeFork{}, err
 	}
 	return work.WorktreeFork{
-		ID: id, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch),
+		ID: id, SourceID: sourceID, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch),
 		Backend: b.taskWriter.backend,
 	}, nil
 }
@@ -111,7 +117,11 @@ func writeForkCheckout(ctx context.Context, git taskGit, fork work.WorktreeFork,
 	if err := git.stampCustody(ctx, fork.Path, fork.ID); err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}
-	record := taskRecord{ID: fork.ID, Source: fork.Source, CommonDir: fork.Repository, Base: fork.Head}
+	workspaceID, err := repository.DirectoryID(fork.Path)
+	if err != nil {
+		return errors.Join(operation.ErrOutcomePending, err)
+	}
+	record := taskRecord{TaskTransition: work.Transition(work.Ready), SourceID: fork.SourceID, WorkspaceID: workspaceID, ID: fork.ID, Source: fork.Source, CommonDir: fork.Repository, Base: fork.Head}
 	if err := writeTaskRecord(root, record); err != nil {
 		return fmt.Errorf("workspace: publish fork checkout: %w", errors.Join(operation.ErrOutcomePending, err))
 	}

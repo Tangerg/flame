@@ -12,9 +12,11 @@ export const ja: Record<string, string> = {
   "read.error.review": "スキルの提案を読み込めませんでした。",
   "read.error.library": "個人用スキルライブラリを読み込めませんでした。",
   "read.retained": "前回読み込んだ結果を表示しています。",
-  "observation.error": "自動更新を利用できません。「更新」で最新の内容を確認してください。",
+  "observation.error":
+    "自動更新を利用できません。「更新」で最新の内容を確認してください。",
   "read.unavailable": "この Runtime ではスキルを利用できません。",
-  "read.connection": "「設定 → 接続」でスキルに対応した Runtime に接続してください。",
+  "read.connection":
+    "「設定 → 接続」でスキルに対応した Runtime に接続してください。",
   "read.retry": "「更新」で再試行してください。",
   "diagnostic.details": "技術情報",
   "diagnostic.copy": "詳細をコピー",
@@ -59,6 +61,7 @@ export const ja: Record<string, string> = {
   "command.reject": "{{name}} を拒否",
   "command.restore": "{{name}} を復元",
   "command.archive": "{{name}} をアーカイブ",
+  "notice.unpublished": "承認済みです。公開は完了していません。 {{detail}}",
   "notice.completed": "{{label}}が完了しました。",
   "notice.revisionConflict":
     "提案が変更されました。再度決定する前に最新のリビジョンを読み込んでください。",

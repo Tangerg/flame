@@ -1,10 +1,22 @@
 {
   "id": "openai",
+  "version": "revision",
+  "name": "OpenAI",
+  "source": {
+    "installationId": "14a6bf74-8af4-4935-846c-71e279286a07",
+    "release": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "contributionId": "model-provider",
+    "contract": "flame.model-provider",
+    "contractDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "enabled": true,
+  "endpoint": "configurable",
   "baseUrl": "https://api.openai.com/v1",
   "credential": {
-    "masked": "sk****78",
-    "source": "stored"
+    "configured": true
   },
+  "credentialSource": "stored",
   "configured": true,
-  "credentialRequirement": "apiKeyRequired"
+  "credentialRequired": true,
+  "embeddingCapable": true
 }

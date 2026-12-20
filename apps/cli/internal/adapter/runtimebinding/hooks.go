@@ -7,24 +7,30 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) RepositoryTrust(ctx context.Context, workspacePath string) (workspace.RepositoryHookTrust, error) {
-	result, err := r.client.ListHooks(ctx, protocol.ListHooksRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspacePath},
-	}, r.callOptions())
+func (r *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (workspace.RepositoryHookTrust, error) {
+	result, err := r.client.ListHooks(ctx, protocol.WorkspaceRequest{WorkspaceID: workspaceID})
 	if err != nil {
 		return workspace.RepositoryHookTrust{}, classifyError(err)
 	}
 	if result == nil {
 		return workspace.RepositoryHookTrust{}, runtimeContractViolation("list hooks returned nil")
 	}
-	return workspace.RepositoryHookTrust{
-		RepositoryRoot: result.RepositoryRoot, Trusted: result.RepositoryTrusted,
-	}, nil
+	value := workspace.RepositoryHookTrust{WorkspaceID: workspaceID, Version: result.Version, Trusted: result.Trusted}
+	if result.Root != nil {
+		value.RepositoryRoot = result.Root.HostPath
+	}
+	return value, nil
 }
 
-func (r *Connection) SetRepositoryTrust(ctx context.Context, repositoryRoot string, trusted bool) error {
-	options := r.commandOptions()
-	return classifyError(r.client.SetHookTrust(ctx, protocol.SetHookTrustRequest{
-		RepositoryRoot: repositoryRoot, Trusted: trusted,
-	}, options))
+func (r *Connection) SetRepositoryTrust(ctx context.Context, current workspace.RepositoryHookTrust, trusted bool) error {
+	result, err := r.client.SetHookTrust(ctx, protocol.SetHookTrustRequest{
+		WorkspaceID: current.WorkspaceID, Version: current.Version, Trusted: trusted,
+	}, r.commandOptions())
+	if err != nil {
+		return classifyError(err)
+	}
+	if result == nil || result.Trusted != trusted || result.Version == current.Version {
+		return runtimeContractViolation("trust response did not acknowledge the reviewed repository")
+	}
+	return nil
 }

@@ -14,7 +14,9 @@ selection.
 ## Configure a connection
 
 1. Select the contribution for `flame.model-provider.v1/<provider-id>` in
-   plugin management or with `flame plugins select-provider`. Fresh stores
+   plugin management. For the CLI, inspect `flame plugins roles` and send
+   `role`, `version` and the chosen candidate as `selected` to
+   `flame plugins choose --request '<JSON>'`. Fresh stores
    grant the shipped adapter its [published IDs](package/io.github.tangerg.flame/model-providers.generated.json).
    Credentials go only to the chosen adapter for that provider.
 2. Open the `model-providers` settings entry to save credentials, test the

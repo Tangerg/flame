@@ -1,12 +1,9 @@
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { asyncDisposeSymbol } from "dougong";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
-import { type FlameClient } from "@flame/runtime-client";
-import {
-  type ComponentScope,
-  type PluginInstallation,
-  type ResolvePluginPointRequest,
-} from "@flame/runtime-client/wire";
+import { checkRequest, type FlameClient } from "@flame/runtime-client";
+import { type ComponentScope, type ResolvePluginPointRequest } from "@flame/runtime-client/wire";
 import {
   type ComponentComposition,
   type ComponentContext,
@@ -30,7 +27,7 @@ import {
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { packageId } from "@/features/plugins/adapters/packages";
 interface LoadedContribution extends LoadedComponent {
-  valueSource: string;
+  valueSource: unknown;
   key: string;
   reference: ComponentReference;
   value: ComponentValue;
@@ -52,7 +49,7 @@ type CompositionContext = Pick<
 >;
 
 function identity(value: ComponentReference): string {
-  return `${value.installationId}/${value.digest}/${value.componentId}`;
+  return `${value.installationId}/${value.release}/${value.componentId}`;
 }
 
 // A composed component cannot choose its own target; its scope reads the one
@@ -70,8 +67,7 @@ function assertCapturedScope(scope: ComponentScope, context: CompositionContext)
     throw new Error(`The composed component requires captured ${scope} context.`);
 }
 
-function composedValue(source: string): ComponentValue {
-  const value = parseJSON(source);
+function composedValue(value: unknown): ComponentValue {
   if (
     !value ||
     typeof value !== "object" ||
@@ -79,14 +75,14 @@ function composedValue(source: string): ComponentValue {
     typeof value.component !== "string"
   )
     throw new Error("The component point value must name a local component.");
-  return { component: value.component, props: value.props };
+  return { component: value.component, props: "props" in value ? value.props : undefined };
 }
 
 // Runtime owns contribution membership and order. This adapter only realizes
 // exact component bindings and keeps the captured parent context/lifetime.
 export class ComponentCompositions {
   constructor(
-    private readonly client: FlameClient,
+    readonly client: FlameClient,
     private readonly modules: ComponentModules,
     readonly generation: RuntimeConnectionGeneration,
     private readonly moduleScope: ContributionScope,
@@ -111,27 +107,25 @@ export class ComponentCompositions {
 
   async resolve(
     request: ResolvePluginPointRequest,
-    installations: readonly PluginInstallation[],
+    installations: readonly InstalledPackage[],
     context: CompositionContext,
     lifetime: ContributionScope,
     ancestry: readonly ComponentReference[],
   ): Promise<LoadedContribution[]> {
     const signal = AbortSignal.any([context.signal, lifetime.abortSignal]);
-    const page = await lifetime.lifetime.track(() =>
-      this.client.plugins.resolvePoint(request, signal),
-    );
+    const page = await lifetime.lifetime.track(() => this.client.bindings.point(request, signal));
     signal.throwIfAborted();
     return Promise.all(
-      page.items.map(async (binding) => {
+      page.matches.map(async (binding) => {
         const installation = installations.find(
           (row) =>
-            row.id === binding.installationId &&
-            row.selected.digest === binding.digest &&
+            row.id === binding.source.installationId &&
+            row.selected.digest === binding.source.release &&
             row.presentation === "admitted",
         );
         if (!installation) throw new Error("The composed plugin release is no longer available.");
         const value = composedValue(binding.value);
-        const entry = installation.selected.components.find(
+        const entry = installation.release.components.find(
           (row) => row.id === value.component && row.placement === "export",
         );
         if (!entry)
@@ -139,8 +133,8 @@ export class ComponentCompositions {
             `The composed component "${value.component}" is not exported by its bound release.`,
           );
         const reference: ComponentReference = {
-          installationId: binding.installationId,
-          digest: binding.digest,
+          installationId: binding.source.installationId,
+          release: binding.source.release,
           componentId: entry.id,
         };
         if (ancestry.some((parent) => identity(parent) === identity(reference)))
@@ -150,13 +144,7 @@ export class ComponentCompositions {
         assertCapturedScope(entry.scope, context);
         const operations = operationBinding(installation, entry);
         const loaded = await settleBeforeAbort(
-          this.modules.component(
-            this.moduleScope,
-            this.client,
-            this.generation,
-            installation,
-            entry,
-          ),
+          this.modules.component(this.moduleScope, this.generation, installation, entry),
           signal,
         );
         if (loaded === ASYNC_OWNERSHIP_RETIRED) throw signal.reason;
@@ -164,7 +152,7 @@ export class ComponentCompositions {
         return {
           ...loaded,
           valueSource: binding.value,
-          key: `${binding.installationId}/${binding.digest}/${binding.contribution}`,
+          key: `${binding.source.installationId}/${binding.source.release}/${binding.source.contributionId}`,
           reference,
           value,
           binding: operations,
@@ -186,10 +174,14 @@ function ComposedComponents(props: CompositionProps) {
   const packages = usePackages();
   const { composition } = props;
   const requestKey = stringifyJSON({
-    contract: composition.contract,
+    owner: {
+      installationId: props.context.component.installationId,
+      release: props.context.component.release,
+    },
+    pointId: composition.pointId,
     target: composition.target,
-    attributes: stringifyJSON(composition.attributes),
-    order: composition.order ?? [],
+    attributes: composition.attributes,
+    ...(composition.order !== undefined ? { order: composition.order } : {}),
   });
   const resetKey = useMemo(
     () => ({ requestKey, rows: packages.data }),
@@ -258,7 +250,7 @@ class CompositionInstance {
     return this.retiring;
   }
 
-  refresh(rows: PluginInstallation[], predecessor: Promise<void>): () => void {
+  refresh(rows: InstalledPackage[], predecessor: Promise<void>): () => void {
     if (this.lifetime.lifetime.signal.aborted || this.context.signal.aborted) return () => {};
     const read = this.lifetime.child("component-point-read");
     const signal = AbortSignal.any([this.context.signal, read.abortSignal]);
@@ -269,7 +261,7 @@ class CompositionInstance {
           !rows.some(
             (row) =>
               row.id === reference.installationId &&
-              row.selected.digest === reference.digest &&
+              row.selected.digest === reference.release &&
               row.presentation === "admitted",
           ),
       )
@@ -282,7 +274,7 @@ class CompositionInstance {
         await this.retiring;
         signal.throwIfAborted();
         const contributions = await this.host.resolve(
-          JSON.parse(this.requestKey) as ResolvePluginPointRequest,
+          checkRequest("bindings.point", parseJSON(this.requestKey)),
           rows,
           this.context,
           read,
@@ -353,7 +345,7 @@ function InstalledComposition({
   failure,
   requestKey,
 }: CompositionProps & {
-  rows: PluginInstallation[] | undefined;
+  rows: InstalledPackage[] | undefined;
   failure: unknown;
   requestKey: string;
 }) {
@@ -392,17 +384,21 @@ function InstalledComposition({
   useEffect(() => (rows ? instance.refresh(rows, retiring.current) : undefined), [instance, rows]);
   if (failure) throw failure;
   if (result.status === "failed") throw result.error;
+  if (!rows) return <ComponentLoading />;
+  const descriptor = rows
+    .find((row) => row.id === component.installationId && row.selected.digest === component.release)
+    ?.release.points.find((point) => point.id === composition.pointId);
+  if (!descriptor) throw new Error("The composing component's point is unavailable.");
+  if (descriptor.ordering === "explicitList" && composition.order === undefined)
+    throw new Error("An explicit composition requires a choice or order.");
   if (result.status === "loading") return <ComponentLoading />;
-  const descriptor = parseJSON(composition.contract) as {
-    composition: "collection" | "selection" | "decoration";
-  };
   const render = (entry: ResolvedComponent, children?: ReactNode) => (
     <RenderingComponent
       key={entry.key}
       entry={entry.component}
       reload={entry.reload}
       resources={entry.signal}
-      runtime={context.runtime}
+      runtime={host.client}
       binding={entry.binding}
       lifetime={result.lifetime}
       component={entry.reference}
@@ -411,6 +407,7 @@ function InstalledComposition({
       saveFile={context.saveFile}
       workspace={context.workspace}
       sessionId={context.sessionId}
+      historyId={context.historyId}
       file={context.file}
       toolResult={context.toolResult}
       sessionTarget={context.sessionTarget}

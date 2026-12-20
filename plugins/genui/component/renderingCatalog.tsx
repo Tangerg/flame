@@ -187,11 +187,12 @@ function DirectRows({
           {binding && (
             <>
               <Metadata>
-                {t("interaction.method")} · {binding.method}
+                {t("interaction.method")} · {binding.operation}
               </Metadata>
               <Metadata>
-                {t("interaction.installation")} · {binding.installationId} ·{" "}
-                {binding.contribution}
+                {t("interaction.installation")} ·{" "}
+                {binding.source.installationId} ·{" "}
+                {binding.source.contributionId}
               </Metadata>
             </>
           )}

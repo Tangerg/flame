@@ -71,7 +71,7 @@ export function TerminalView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
   if (!context.sessionId || !context.workspace) return <p>{t("choose")}</p>;
-  const path = context.workspace.ref.path;
+  const path = context.workspace.hostPath;
   return (
     <TerminalTabs
       key={JSON.stringify([context.sessionId, path])}
@@ -339,6 +339,8 @@ function TerminalPane({
           if (seq <= written.current) send({ type: "ack", seq });
           return;
         }
+        if (seq !== queued.current + 1)
+          throw new Error("terminal output sequence was interrupted");
         queued.current = seq;
         terminal.current.write(
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),

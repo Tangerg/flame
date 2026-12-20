@@ -2,24 +2,27 @@ package runtimebinding
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"iter"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]conversation.Block, error) {
+func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.SessionKey, runID string) ([]conversation.Block, error) {
 	request := protocol.ListItemsRequest{
-		Scope:           protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
+		SessionKey: key, RunID: runID,
 		IncludeChildren: new(false),
 		Order:           protocol.ItemOrderAsc,
 	}
@@ -32,7 +35,7 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]con
 			if item.RunID != runID {
 				return nil, runtimeContractViolation("list items for run %q returned item %q from %q", runID, item.ID, item.RunID)
 			}
-			block, err := projectItem(item)
+			block, err := r.projectItem(ctx, item, nil)
 			if err != nil {
 				return nil, runtimeContractViolation("list run items: %v", err)
 			}
@@ -42,9 +45,9 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, runID string) ([]con
 	return blocks, nil
 }
 
-func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID string) iter.Seq2[conversation.Block, error] {
+func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.SessionKey) iter.Seq2[conversation.Block, error] {
 	request := protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: sessionID},
+		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemAssistant},
 		Order: protocol.ItemOrderDesc,
 	}
 	return func(yield func(conversation.Block, error) bool) {
@@ -54,10 +57,17 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID strin
 				return
 			}
 			for _, item := range page.Data {
-				if item.Type != protocol.ItemTypeAgentMessage {
+				if item.Kind != protocol.ItemAssistant || item.State != protocol.ItemSettled {
 					continue
 				}
-				reply, err := projectItem(item)
+				if err := r.resolveItemBody(ctx, &item); err != nil {
+					yield(conversation.Block{}, err)
+					return
+				}
+				if item.Body.Phase != protocol.MessagePhaseFinalAnswer {
+					continue
+				}
+				reply, err := r.projectItem(ctx, item, nil)
 				if err != nil {
 					yield(conversation.Block{}, runtimeContractViolation("read assistant reply: %v", err))
 					return
@@ -70,8 +80,8 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, sessionID strin
 	}
 }
 
-func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ListItemsResponse, error] {
-	return func(yield func(*protocol.ListItemsResponse, error) bool) {
+func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.Page[protocol.Item], error] {
+	return func(yield func(*protocol.Page[protocol.Item], error) bool) {
 		request := first
 		pages := pagination.FromCursor(request.Cursor)
 		for {
@@ -84,8 +94,8 @@ func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequ
 	}
 }
 
-func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.ListItemsResponse, error) {
-	page, err := r.client.ListItems(ctx, request, r.callOptions())
+func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.Page[protocol.Item], error) {
+	page, err := r.client.ListItems(ctx, request)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -98,203 +108,195 @@ func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	return page, nil
 }
 
-func projectItem(value protocol.Item) (conversation.Block, error) {
-	projection := itemProjection{
-		source: value,
-		block: conversation.Block{
-			ID: value.ID, RunID: value.RunID, Status: conversation.BlockStatus(value.Status), CreatedAt: value.CreatedAt,
-		},
-	}
-	if err := projection.project(); err != nil {
-		return conversation.Block{}, err
-	}
-	if err := validateProjectedBlock(projection.block); err != nil {
-		return conversation.Block{}, fmt.Errorf("runtime item %s: %w", value.ID, err)
-	}
-	return projection.block, nil
-}
-
-type itemProjection struct {
-	source protocol.Item
-	block  conversation.Block
-}
-
-func (i *itemProjection) project() error {
-	switch i.source.Type {
-	case protocol.ItemTypeUserMessage:
-		i.block.Kind = conversation.BlockUser
-		i.block.UserPrompt = userPromptText(i.source.Input)
-		return i.block.SetMessageContent(protocol.InputContent(i.source.Input))
-	case protocol.ItemTypeAgentMessage:
-		i.block.Kind = conversation.BlockAssistant
-		return i.block.SetMessageContent(slices.All(i.source.Content))
-	case protocol.ItemTypeReasoning:
-		i.block.Kind = conversation.BlockReasoning
-		i.block.Text = i.source.Text
-		i.block.Redacted = i.source.Redacted
-		if i.block.Redacted && strings.TrimSpace(i.block.Text) == "" {
-			i.block.Text = "Reasoning redacted by provider."
-		}
-	case protocol.ItemTypeQuestion:
-		i.block.Kind = conversation.BlockQuestion
-		question, err := projectQuestion(i.source.RunID, i.source.ID, i.source.Question)
+func (r *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) error {
+	if item.Body.Type == protocol.BodyDeferred {
+		data, err := r.readContent(ctx, item.Body.Content)
 		if err != nil {
 			return err
 		}
-		i.block.Question = &question
-	case protocol.ItemTypeToolCall:
-		i.block.Kind = conversation.BlockTool
-		tool, err := projectTool(toolProjection{
-			invocation: i.source.Tool,
-			status:     i.source.Status, safety: i.source.SafetyClass,
-			startedAt: i.source.StartedAt, finishedAt: i.source.FinishedAt,
-			durationMillis: i.source.DurationMillis, problem: i.source.Error,
-			approval: i.source.ApprovalDecision,
-		})
+		var body protocol.ItemBody
+		if err := json.Unmarshal(data, &body); err != nil {
+			return fmt.Errorf("read item %s body: %w", item.ID, err)
+		}
+		item.Body = body
+	}
+	return nil
+}
+func (r *Connection) projectItem(ctx context.Context, item protocol.Item, request *protocol.Request) (conversation.Block, error) {
+	if err := r.resolveItemBody(ctx, &item); err != nil {
+		return conversation.Block{}, err
+	}
+	body := item.Body
+	b := conversation.Block{Feedback: item.Feedback, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
+	switch body.Type {
+	case protocol.BodyMessage:
+		b.Kind = conversation.BlockAssistant
+		if item.Kind == protocol.ItemUser {
+			b.Kind = conversation.BlockUser
+		}
+		if err := r.messageContent(ctx, &b, body.Blocks); err != nil {
+			return conversation.Block{}, err
+		}
+	case protocol.BodyTool:
+		tool, err := r.projectTool(ctx, item)
 		if err != nil {
-			return fmt.Errorf("item %s: %w", i.source.ID, err)
+			return conversation.Block{}, err
 		}
-		i.block.Tool = &tool
-	case protocol.ItemTypeCompaction:
-		return i.projectCompaction()
-	default:
-		return fmt.Errorf("item %s has unsupported type %q", i.source.ID, i.source.Type)
-	}
-	return nil
-}
-
-func (i *itemProjection) projectCompaction() error {
-	if strings.TrimSpace(i.source.Summary) == "" {
-		return fmt.Errorf("item %s has an empty compaction summary", i.source.ID)
-	}
-	if i.source.Summary != strings.TrimSpace(i.source.Summary) {
-		return fmt.Errorf("item %s has a non-canonical compaction summary", i.source.ID)
-	}
-	i.block.Kind = conversation.BlockNotice
-	i.block.Text = i.source.Summary
-	i.block.DroppedMessages = i.source.DroppedMessages
-	return nil
-}
-
-func validateProjectedBlock(block conversation.Block) error {
-	event := conversation.Event(conversation.BlockCompleted{Block: block})
-	if block.Status == conversation.BlockStatusRunning {
-		event = conversation.BlockStarted{Block: block}
-	}
-	return conversation.ValidateEvent(event)
-}
-
-func projectQuestion(runID, itemID string, value *protocol.Question) (conversation.Question, error) {
-	if value == nil {
-		return conversation.Question{}, fmt.Errorf("question item %s has no payload", itemID)
-	}
-	question := conversation.Question{
-		RunID: runID, ItemID: itemID, Fields: make([]conversation.QuestionField, 0, len(value.Fields)),
-		Answers: conversation.CloneAnswers(value.Answers),
-	}
-	for _, field := range value.Fields {
-		projected := conversation.QuestionField{
-			Prompt: field.Prompt, Header: field.Header, AllowCustom: field.AllowCustom,
-			Options: slices.Clone(field.Options),
+		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
+		switch tool.Status {
+		case conversation.ToolRunning:
+			b.Status = conversation.BlockStatusRunning
+		case conversation.ToolCanceled, conversation.ToolError:
+			b.Status = conversation.BlockStatusIncomplete
 		}
-		switch field.Type {
-		case protocol.QuestionFieldText:
-			projected.Kind = conversation.QuestionText
-		case protocol.QuestionFieldChoice:
-			if field.Multiple {
-				projected.Kind = conversation.QuestionMulti
-			} else {
-				projected.Kind = conversation.QuestionSingle
+	case protocol.BodyPrompt:
+		if request != nil {
+			q, err := projectQuestion(*request)
+			if err != nil {
+				return conversation.Block{}, err
 			}
+			b.Kind, b.Question = conversation.BlockQuestion, &q
+		} else {
+			b.Kind, b.Text = conversation.BlockNotice, body.Prompt
+			for _, decision := range body.Decisions {
+				b.Text += "\n" + decision.Decision
+				if decision.Reason != "" {
+					b.Text += " · " + decision.Reason
+				}
+			}
+			for _, part := range body.Result {
+				b.Text += "\n" + part.Text
+			}
+		}
+	case protocol.BodyCompaction:
+		b.Kind, b.Text = conversation.BlockNotice, cmp.Or(body.Summary, body.Reason)
+	case protocol.BodyNotice:
+		b.Kind, b.Text = conversation.BlockNotice, body.Message
+	case protocol.BodyRestricted:
+		b.Kind, b.Text = conversation.BlockNotice, body.Reason
+	default:
+		return conversation.Block{}, runtimeContractViolation("unsupported item body %q", body.Type)
+	}
+	if err := b.Validate(); err != nil {
+		return conversation.Block{}, fmt.Errorf("project item %s: %w", item.ID, err)
+	}
+	return b, nil
+}
+
+func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, parts []protocol.Block) error {
+	var prose strings.Builder
+	var notes, prompt []string
+	for i, part := range parts {
+		switch part.Kind {
+		case protocol.BlockText:
+			if b.Kind == conversation.BlockUser {
+				prompt = append(prompt, part.Text)
+			} else {
+				prose.WriteString(part.Text)
+			}
+		case protocol.BlockImage, protocol.BlockAttachment:
+			ref := part.Content
+			if ref == nil {
+				return runtimeContractViolation("item %s lacks attachment content", b.ID)
+			}
+			size, err := strconv.ParseInt(ref.Bytes, 10, 64)
+			if err != nil {
+				return fmt.Errorf("attachment size: %w", err)
+			}
+			id := fmt.Sprintf("%s:%d", b.ID, i)
+			name := cmp.Or(part.Label, ref.Name, string(part.Kind))
+			kind := protocol.InputAttachment
+			if part.Kind == protocol.BlockImage {
+				kind = protocol.InputImage
+				data, err := r.readContent(ctx, ref)
+				if err != nil {
+					return err
+				}
+				b.Images = append(b.Images, conversation.InlineImage{ID: id, Name: name, MIMEType: ref.MediaType, Data: data})
+			}
+			if b.Kind == conversation.BlockUser {
+				b.Attachments = append(b.Attachments, authoring.Attachment{ID: id, Name: name, MimeType: ref.MediaType, Kind: kind, Size: size})
+			} else if part.Kind == protocol.BlockAttachment {
+				notes = append(notes, name)
+			}
+		case protocol.BlockLink:
+			notes = append(notes, part.Label+" · "+part.URL)
+		case protocol.BlockExcerpt:
+			notes = append(notes, part.Text)
+		case protocol.BlockRestricted:
+			notes = append(notes, part.Reason)
 		default:
-			return conversation.Question{}, fmt.Errorf("question item %s has unsupported field type %q", itemID, field.Type)
-		}
-		question.Fields = append(question.Fields, projected)
-	}
-	for _, field := range question.Fields {
-		if strings.TrimSpace(field.Header) != "" {
-			question.Title = field.Header
-			break
+			return runtimeContractViolation("unsupported block %q", part.Kind)
 		}
 	}
-	if question.Title == "" {
-		question.Title = "Question"
+	if b.Kind == conversation.BlockUser {
+		b.UserPrompt = strings.Join(prompt, "\n\n")
+		prose.WriteString(b.UserPrompt)
 	}
-	if err := question.Validate(); err != nil {
-		return conversation.Question{}, err
+	if prose.Len() > 0 {
+		notes = slices.Insert(notes, 0, prose.String())
 	}
-	return question, nil
+	b.Text = strings.Join(notes, "\n\n")
+	return nil
 }
 
-type toolProjection struct {
-	invocation     *protocol.ToolInvocation
-	status         protocol.ItemStatus
-	safety         protocol.SafetyClass
-	startedAt      time.Time
-	finishedAt     time.Time
-	durationMillis *int64
-	problem        *protocol.ProblemData
-	approval       protocol.ApprovalDecision
-}
-
-func projectTool(projection toolProjection) (conversation.ToolCall, error) {
-	value := projection.invocation
-	if value == nil {
-		return conversation.ToolCall{}, errors.New("tool payload is absent")
-	}
-	argumentsJSON, err := encodeProjection(value.Arguments)
-	if err != nil {
-		return conversation.ToolCall{}, fmt.Errorf("encode tool arguments: %w", err)
+func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conversation.ToolCall, error) {
+	body := item.Body
+	if body.Tool == nil || body.Target == nil {
+		return conversation.ToolCall{}, errors.New("tool identity missing")
 	}
 	tool := conversation.ToolCall{
-		Name: value.Name, Summary: value.Title,
-		Safety:    projection.safety,
-		StartedAt: projection.startedAt, FinishedAt: projection.finishedAt,
+		Name: body.Tool.Name, Origin: body.Tool.Origin, Summary: body.Title, StartedAt: item.CreatedAt, FinishedAt: item.FinishedAt,
+		ArgumentsJSON: bytes.Clone(body.Arguments),
 	}
-	if source := value.Source; source != nil {
-		tool.Origin = source.Origin
+	if !item.FinishedAt.IsZero() {
+		tool.Duration = item.FinishedAt.Sub(item.CreatedAt)
 	}
-	tool.ArgumentsJSON = argumentsJSON
-	tool.ArgumentsText = value.ArgumentsText
-	summarizeToolArguments(&tool)
-	if value.Result != nil {
-		tool.ResultJSON = bytes.Clone(value.Result)
-		if err := projectToolResult(&tool); err != nil {
-			return conversation.ToolCall{}, fmt.Errorf("project tool %q result: %w", value.Name, err)
+	switch item.State {
+	case protocol.ItemOpen:
+		tool.Status = conversation.ToolRunning
+	case protocol.ItemSettled:
+		tool.Status = conversation.ToolOK
+	case protocol.ItemCanceled:
+		tool.Status = conversation.ToolCanceled
+	case protocol.ItemFailed:
+		tool.Status = conversation.ToolError
+	default:
+		return tool, runtimeContractViolation("unknown tool state %q", item.State)
+	}
+	summarizeToolArguments(&tool, *body.Target)
+	tool.ResultJSON = bytes.Clone(body.Structured)
+	if body.ResultRef != nil {
+		data, err := r.readContent(ctx, body.ResultRef)
+		if err != nil {
+			return tool, err
 		}
+		tool.ResultJSON = data
 	}
-	if projection.problem != nil {
-		tool.Problem = failure.Clone(projection.problem)
+	if len(tool.ResultJSON) > 0 {
+		if err := projectToolResult(&tool); err != nil {
+			return tool, fmt.Errorf("project tool %q result: %w", tool.Name, err)
+		}
+	} else {
+		var text []string
+		for _, part := range body.Result {
+			if part.Kind == protocol.BlockExcerpt {
+				data, err := r.readContent(ctx, part.Content)
+				if err != nil {
+					return tool, err
+				}
+				text = append(text, string(data))
+			} else {
+				text = append(text, cmp.Or(part.Text, part.Reason))
+			}
+		}
+		tool.Output = strings.Join(text, "\n")
 	}
-	if projection.durationMillis != nil {
-		tool.Duration = time.Duration(*projection.durationMillis) * time.Millisecond
-	}
-	if tool.Status, err = projection.toolStatus(); err != nil {
-		return conversation.ToolCall{}, err
-	}
-	if projection.problem != nil && strings.TrimSpace(projection.problem.Detail) != "" {
-		tool.Output, tool.FirstLine = projection.problem.Detail, 0
-	}
-	if err := tool.Validate(); err != nil {
-		return conversation.ToolCall{}, err
+	if problem := body.Problem; problem != nil {
+		tool.Problem = problem.Clone()
+		tool.Output, tool.FirstLine = problem.Message, 0
 	}
 	return tool, nil
-}
-
-func (p toolProjection) toolStatus() (conversation.ToolStatus, error) {
-	switch p.status {
-	case protocol.ItemStatusRunning:
-		return conversation.ToolRunning, nil
-	case protocol.ItemStatusCompleted:
-		return conversation.ToolOK, nil
-	case protocol.ItemStatusIncomplete:
-		if p.approval == protocol.ApprovalDeny || p.problem != nil && (p.problem.Type == protocol.ProblemChildRunCanceled || p.problem.Type == protocol.ProblemToolCanceled) {
-			return conversation.ToolCanceled, nil
-		}
-		return conversation.ToolError, nil
-	default:
-		return "", fmt.Errorf("tool status %q is unsupported", p.status)
-	}
 }
 
 const toolSummaryRuneLimit = 120

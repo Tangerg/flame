@@ -111,6 +111,8 @@ func (c Credential) Source() (KeySource, bool) {
 }
 
 type Provider struct {
+	revision   string
+	disabled   bool
 	id         flamemodel.ProviderIdentity
 	credential Credential
 	baseURL    BaseURL
@@ -140,6 +142,22 @@ func NewConfigured(id string, key APIKey, baseURL BaseURL) (Provider, error) {
 	}
 	return Provider{id: identity, credential: storedCredential(key), baseURL: baseURL}, nil
 }
+
+func Restore(id string, key APIKey, baseURL BaseURL, enabled bool, revision string) (Provider, error) {
+	if revision == "" {
+		return Provider{}, errors.New("provider: missing stored revision")
+	}
+	p, err := NewConfigured(id, key, baseURL)
+	if err != nil {
+		return Provider{}, err
+	}
+	p.disabled = !enabled
+	p.revision = revision
+	return p, nil
+}
+
+func (p Provider) Enabled() bool    { return !p.disabled }
+func (p Provider) Revision() string { return p.revision }
 
 func (p Provider) ID() string { return p.id.String() }
 
@@ -207,11 +225,12 @@ func (c Change[T]) Resolve(current T) (T, error) {
 }
 
 type Patch struct {
+	Enabled *bool
 	APIKey  Change[APIKey]
 	BaseURL Change[BaseURL]
 }
 
-func (p Patch) Empty() bool { return p.APIKey.Empty() && p.BaseURL.Empty() }
+func (p Patch) Empty() bool { return p.Enabled == nil && p.APIKey.Empty() && p.BaseURL.Empty() }
 
 func (p Patch) ClearsConnection() bool {
 	return p.APIKey.kind == changeClear && p.BaseURL.kind == changeClear
@@ -230,6 +249,8 @@ func (p Patch) validate() error {
 	return nil
 }
 
+var ErrCredentialDestination = errors.New("provider: changing destinations requires a new credential or explicit removal")
+
 func (p Provider) Apply(patch Patch) (Provider, error) {
 	if err := patch.validate(); err != nil {
 		return Provider{}, err
@@ -246,6 +267,12 @@ func (p Provider) Apply(patch Patch) (Provider, error) {
 	baseURL, err := patch.BaseURL.Resolve(p.baseURL)
 	if err != nil {
 		return Provider{}, err
+	}
+	if baseURL != p.baseURL && patch.APIKey.Empty() && p.credential.Configured() {
+		return Provider{}, ErrCredentialDestination
+	}
+	if patch.Enabled != nil {
+		p.disabled = !*patch.Enabled
 	}
 	p.baseURL = baseURL
 	return p, nil

@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (state Snapshot) WorkflowValue() goalworkflow.Value {
@@ -38,6 +39,8 @@ func (state Snapshot) Publish(value goalworkflow.Value, author extension.Contrib
 	state.ReasonRunOutcome, state.ReasonExplanation = value.Outcome, value.Explanation
 	if state.Revision == 0 || incarnation != state.IncarnationID {
 		state.IncarnationID, state.Revision, state.Used = incarnation, exactint.First().Value(), Usage{}
+		state.CreatedAt = now
+		state.CurrentRunID = identity.RunID{}
 	} else {
 		next, err := exactint.Restore(state.Revision)
 		if err != nil {

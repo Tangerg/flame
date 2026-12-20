@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -23,12 +24,12 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original, _ := releaseChoiceSource(t, "original")
-	installed := r.installAndInspect(original, "install-for-staging")
+	installed := r.installAndInspect(original, fixtureCommandKey("install-for-staging"))
 	source, digest := releaseChoiceSource(t, "first candidate")
-	request := protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}
+	request := r.stage(installed.ID, source)
 	const key = "stage-original-candidate"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsStage, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsStage, request, protocol.CommandOptions{
 		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
@@ -42,15 +43,15 @@ func TestPluginStagingCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if current := r.pluginInstallation(installed.ID); current.Staged != nil || current.Selected.Digest != installed.Selected.Digest {
 		t.Fatal("a candidate escaped the staging acknowledgement transaction")
 	}
-	first := r.must(delivery.PluginsStage, request, key).(*protocol.PluginReleaseRef)
+	first := r.must(delivery.PluginsStage, request, key).(*protocol.PluginInstallation)
 	replacementSource, _ := releaseChoiceSource(t, "second candidate")
-	replacement := protocol.StagePluginRequest{InstallationID: installed.ID, Source: replacementSource}
-	second := r.must(delivery.PluginsStage, replacement, "stage-new-candidate").(*protocol.PluginReleaseRef)
-	replayed := r.must(delivery.PluginsStage, request, key).(*protocol.PluginReleaseRef)
-	if first.InstallationID != installed.ID || second.InstallationID != installed.ID || first.Digest == second.Digest || *replayed != *first {
+	replacement := r.stage(installed.ID, replacementSource)
+	second := r.must(delivery.PluginsStage, replacement, fixtureCommandKey("stage-new-candidate")).(*protocol.PluginInstallation)
+	replayed := r.must(delivery.PluginsStage, request, key).(*protocol.PluginInstallation)
+	if first.ID != installed.ID || second.ID != installed.ID || first.Staged.Digest == second.Staged.Digest || !reflect.DeepEqual(replayed, first) {
 		t.Fatal("staging lost an exact candidate identity")
 	}
-	if current := r.pluginInstallation(installed.ID); current.Staged == nil || current.Staged.Digest != second.Digest || current.Selected.Digest != installed.Selected.Digest {
+	if current := r.pluginInstallation(installed.ID); current.Staged == nil || current.Staged.Digest != second.Staged.Digest || current.Selected.Digest != installed.Selected.Digest {
 		t.Fatal("staging replay displaced the later candidate")
 	}
 }
@@ -59,16 +60,16 @@ func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	original, _ := releaseChoiceSource(t, "original")
-	installed := r.installAndInspect(original, "install-for-selection")
-	stage := func(contents, key string) protocol.PluginReleaseRef {
+	installed := r.installAndInspect(original, fixtureCommandKey("install-for-selection"))
+	stage := func(contents, key string) protocol.SelectPluginRequest {
 		t.Helper()
 		source, _ := releaseChoiceSource(t, contents)
-		return *r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: source}, key).(*protocol.PluginReleaseRef)
+		return selectStaged(r.must(delivery.PluginsStage, r.stage(installed.ID, source), key).(*protocol.PluginInstallation))
 	}
-	request := stage("approved candidate", "stage-for-selection")
+	request := stage("approved candidate", fixtureCommandKey("stage-for-selection"))
 	const key = "select-approved-candidate"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CommandOptions{
 		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
@@ -76,22 +77,22 @@ func TestPluginSelectionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != installed.Selected.Digest || current.Staged == nil || current.Staged.Digest != request.Digest {
+	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != installed.Selected.Digest || current.Staged == nil || current.Staged.Digest != request.Release {
 		t.Fatal("the selected release and staged slot changed after a refused receipt")
 	}
-	first := r.must(delivery.PluginsSelect, request, key).(*protocol.PluginReleaseRef)
-	second := stage("later candidate", "stage-after-selection")
+	first := r.must(delivery.PluginsSelect, request, key).(*protocol.PluginInstallation)
+	second := stage("later candidate", fixtureCommandKey("stage-after-selection"))
 	r.must(delivery.PluginsSelect, second, "select-later-candidate")
-	replayed := r.must(delivery.PluginsSelect, request, key).(*protocol.PluginReleaseRef)
-	if *first != request || *replayed != request {
+	replayed := r.must(delivery.PluginsSelect, request, key).(*protocol.PluginInstallation)
+	if selectedRelease(first) != request.ReleaseID || !reflect.DeepEqual(replayed, first) {
 		t.Fatal("selection did not retain its approved digest")
 	}
-	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != second.Digest || current.Staged != nil {
+	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != second.Release || current.Staged != nil {
 		t.Fatal("selection replay changed the later release")
 	}
-	stale := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CallMetadata{
+	stale := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelect, request, protocol.CommandOptions{
 		IdempotencyKey: "new-selection-of-old-release"})
-	if !errors.Is(stale.Failure, protocol.ErrSourceChanged) {
+	if !errors.Is(stale.Failure, protocol.ErrVersionConflict) {
 		t.Fatalf("selection of a consumed candidate returned %v", stale.Failure)
 	}
 }

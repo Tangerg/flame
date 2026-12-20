@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -24,10 +23,9 @@ type steerDesk struct {
 	runs         *runs
 	tasks        taskRunner
 
-	notify         func(string)
-	report         func(workbenchConcern, error)
-	drainQueue     func() bool
-	readTranscript func(context.Context, string) (conversation.SessionSnapshot, error)
+	notify     func(string)
+	report     func(workbenchConcern, error)
+	drainQueue func() bool
 }
 
 func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, workbench.Draft, error) {
@@ -35,9 +33,9 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, work
 		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("/steer needs a non-empty instruction")
 	}
 	observed := s.runs.conversation()
-	runID, segmentID := observed.RunID(), observed.SegmentID()
-	if runID == "" || segmentID == "" || observed.Phase() != conversation.Running {
-		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("no observed run segment is available to steer")
+	runID, condition := observed.RunID(), observed.SteerCondition()
+	if runID == "" || condition == "" || observed.Phase() != conversation.Running {
+		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("no observed run is available to steer")
 	}
 	draft, err := editorDraft(s.composer.Controller())
 	if err != nil {
@@ -47,7 +45,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, work
 	if err := s.composer.validate(message); err != nil {
 		return authoring.SteerDraft{}, workbench.Draft{}, err
 	}
-	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, HistoryID: s.session.current.HistoryID}, Message: message}
+	request := authoring.SteerDraft{SteerTarget: authoring.SteerTarget{CommandID: mutation.NewCommandID(), RunID: runID, Condition: condition, HistoryID: s.session.current.HistoryID}, Message: message}
 	return request, draft, nil
 }
 
@@ -67,23 +65,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 		}
 	}
 	key := s.session.current.Key()
-	observed := s.runs.conversation().SegmentID()
-	type preparedSteer struct {
-		input     *workbench.PreparedAttachments
-		condition string
-	}
-	started := s.tasks.sessionFence(inputPreparationOperation, func(ctx context.Context) (preparedSteer, error) {
-		detail, err := s.runtime.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: request.RunID})
-		if err != nil {
-			return preparedSteer{}, err
-		}
-		action := detail.Run.Actions.Steer
-		if !action.Allowed || action.Condition == nil {
-			return preparedSteer{}, fmt.Errorf("root cannot receive input: %s", action.Reason)
-		}
-		input, err := preparePromptInput(s.runtime, s.workbench, request.Message)(ctx)
-		return preparedSteer{input, action.Condition.Token}, err
-	}, func(prepared preparedSteer, prepareErr error) {
+	started := s.tasks.sessionFence(inputPreparationOperation, preparePromptInput(s.runtime, s.workbench, request.Message), func(prepared *workbench.PreparedAttachments, prepareErr error) {
 		if prepareErr != nil {
 			s.notify("prepare steer input: " + prepareErr.Error())
 			s.drainQueue()
@@ -95,13 +77,13 @@ func (s *steerDesk) steerRun(instruction string) error {
 			s.drainQueue()
 			return
 		}
-		if s.session.current.Key() != key || s.runs.conversation().SegmentID() != observed {
+		if s.session.current.Key() != key || s.runs.conversation().SteerCondition() != request.Condition {
 			s.notify("steer preparation canceled because the running turn changed")
 			s.drainQueue()
 			return
 		}
-		request.Condition = prepared.condition
-		if err := s.deliverPreparedSteer(request, sourceDraft.Message, prepared.input); err != nil {
+
+		if err := s.deliverPreparedSteer(request, sourceDraft.Message, prepared); err != nil {
 			s.notify(err.Error())
 			s.drainQueue()
 		}
@@ -160,6 +142,7 @@ func (s *steerDesk) settleSteer(result runworkflow.SteerResult, deliveryErr erro
 			s.notify(retiredSteerNotice(result))
 		} else {
 			s.presentSteerReceipts()
+			s.readSteerReceipts()
 		}
 		if err := s.acknowledgeSteer(result.Pending); err != nil {
 			s.notify("steer accepted; local settlement pending: " + err.Error())

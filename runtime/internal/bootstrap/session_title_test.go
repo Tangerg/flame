@@ -22,50 +22,44 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	const manualTitle = "My chosen title"
 	for _, test := range []struct {
 		name      string
-		mutate    func(context.Context, *testing.T, *protocolFixture, *delivery.Endpoint, protocol.SessionArtifact, string) error
+		mutate    func(context.Context, *testing.T, *protocolFixture, *delivery.Endpoint, protocol.Archive, string) error
 		wantTitle string
 	}{
 		{
 			name: "restore history",
-			mutate: func(ctx context.Context, _ *testing.T, _ *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				_, err := callSessionImport(ctx, endpoint, empty)
+			mutate: func(ctx context.Context, _ *testing.T, _ *protocolFixture, endpoint *delivery.Endpoint, empty protocol.Archive, _ string) error {
+				_, err := restoreArchive(ctx, endpoint, empty)
 				return err
 			},
 		},
 		{
 			name: "delete and reimport",
-			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				if _, err := api.DeleteSession(ctx, deletionRequest(t, api, empty.Session.ID)); err != nil {
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.Archive, _ string) error {
+				if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, empty.Session.ID)); err != nil {
 					return err
 				}
-				_, err := callSessionImport(ctx, endpoint, empty)
+				_, err := restoreArchive(ctx, endpoint, empty)
 				return err
 			},
 		},
 		{
 			name: "rollback history",
-			mutate: func(ctx context.Context, _ *testing.T, _ *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
-				_, err := callSessionRollback(ctx, endpoint, protocol.RollbackSessionRequest{
-					SessionID: empty.Session.ID, RestoreType: protocol.RestoreHistory,
-					ExpectedLastRootRunID: originalRunID, ExpectedWorkspacePath: empty.Session.Workspace.Path,
-				}, "discard-original-title-history")
+			mutate: func(ctx context.Context, t *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.Archive, originalRunID string) error {
+				_, err := callSessionRollback(ctx, endpoint, reviewRollback(t, endpoint, empty.Session.ID, "", protocol.RollbackHistory), "discard-original-title-history")
 				return err
 			},
 		},
 		{
 			name: "rollback keeps original Run",
-			mutate: func(ctx context.Context, t *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, originalRunID string) error {
+			mutate: func(ctx context.Context, t *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.Archive, originalRunID string) error {
 				followup, events, err := api.startObserved(ctx, empty.Session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "A follow-up to discard."}}, nil)
 				if err != nil {
 					return err
 				}
 				awaitBoundary(t, events, "follow-up Run to finish")
-				result, err := callSessionRollback(ctx, endpoint, protocol.RollbackSessionRequest{
-					SessionID: empty.Session.ID, ToRunID: originalRunID, RestoreType: protocol.RestoreHistory,
-					ExpectedLastRootRunID: followup.RunID, ExpectedWorkspacePath: empty.Session.Workspace.Path,
-				}, "discard-followup-title-history")
-				if err == nil && len(result.DroppedRuns) != 1 {
-					t.Fatalf("rollback dropped %d Runs, want one follow-up", len(result.DroppedRuns))
+				result, err := callSessionRollback(ctx, endpoint, reviewRollback(t, endpoint, empty.Session.ID, originalRunID, protocol.RollbackHistory), "discard-followup-title-history")
+				if err == nil && (result.Draft == nil || result.Draft.RunID != followup.RunID) {
+					t.Fatalf("rollback returned the wrong follow-up: %+v", result)
 				}
 				return err
 			},
@@ -73,26 +67,26 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 		},
 		{
 			name: "edit favorite",
-			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				current, err := api.GetSession(ctx, empty.Session.ID)
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, endpoint *delivery.Endpoint, empty protocol.Archive, _ string) error {
+				current, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: empty.Session.ID})
 				if err != nil {
 					return err
 				}
 				_, err = endpoint.Call[protocol.SetFavoriteRequest, *protocol.Preferences](ctx, delivery.SessionsSetFavorite, protocol.SetFavoriteRequest{
 					SessionID: current.ID, Preferences: protocol.Preferences{Version: current.Preferences.Version, Favorite: true},
-				}, protocol.CallMetadata{IdempotencyKey: "set-favorite-while-naming"})
+				}, protocol.CommandOptions{IdempotencyKey: "set-favorite-while-naming"})
 				return err
 			},
 			wantTitle: generatedTitle,
 		},
 		{
 			name: "explicit title",
-			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				current, err := api.GetSession(ctx, empty.Session.ID)
+			mutate: func(ctx context.Context, _ *testing.T, api *protocolFixture, _ *delivery.Endpoint, empty protocol.Archive, _ string) error {
+				current, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: empty.Session.ID})
 				if err != nil {
 					return err
 				}
-				_, err = api.UpdateSession(ctx, protocol.UpdateSessionRequest{
+				_, err = api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 					SessionID: current.ID, Version: current.Version, Title: new(manualTitle),
 				})
 				return err
@@ -125,15 +119,15 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
 			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			defer cancel()
-			if _, err := selectModelRole(ctx, host.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: "anthropic", Model: "claude-opus-5"}, "utility-title-selection"); err != nil {
+			if _, err := selectModelRole(ctx, host.Endpoint(), protocol.RoleUtility, protocol.SessionModel{Provider: "anthropic", Model: "claude-opus-5"}, "utility-title-selection"); err != nil {
 				t.Fatal(err)
 			}
-			created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			empty, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: created.ID})
-			if err != nil || empty.Artifact == nil {
+			empty, err := api.exportArchive(ctx, created.ID)
+			if err != nil || empty == nil {
 				t.Fatalf("export empty Session: %v", err)
 			}
 			started, events, err := api.startObserved(ctx, created.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect original history."}}, nil)
@@ -146,10 +140,10 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("utility model did not begin generating the title")
 			}
-			if err := test.mutate(ctx, t, api, host.Endpoint(), *empty.Artifact, started.RunID); err != nil {
+			if err := test.mutate(ctx, t, api, host.Endpoint(), *empty, started.RunID); err != nil {
 				t.Fatal(err)
 			}
-			updated, err := api.GetSession(ctx, created.ID)
+			updated, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: created.ID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -162,7 +156,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				t.Fatal("a second title generation started while the original title was pending")
 			default:
 			}
-			settled, err := api.GetSession(ctx, created.ID)
+			settled, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: created.ID})
 			if err != nil || settled.Title != test.wantTitle || settled.Preferences != updated.Preferences {
 				t.Fatalf("settled Session = %+v, %v, want title %q and favorite %t", settled, err, test.wantTitle, updated.Preferences.Favorite)
 			}

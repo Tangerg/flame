@@ -11,8 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-	"github.com/Tangerg/frame/sdk/go"
+
 	"github.com/samber/lo"
 )
 
@@ -40,6 +41,8 @@ const (
 )
 
 type FileEntry struct {
+	Version    string
+	Ignored    bool
 	Path       string
 	Kind       FileEntryKind
 	SizeBytes  int64
@@ -53,19 +56,19 @@ type FileCatalogSelection struct {
 }
 
 type fileBrowser interface {
-	ListCatalog(ctx context.Context, root string, plan FileCatalogPlan) (FilePage, error)
-	ListDirectory(ctx context.Context, root string, plan DirectoryListPlan) (DirectoryPage, error)
-	Read(ctx context.Context, root string, plan FileReadPlan) (FileReadResult, error)
-	Grep(ctx context.Context, root string, input GrepPlan) (GrepResult, error)
+	ListCatalog(ctx context.Context, root session.Workspace, plan FileCatalogPlan) (FilePage, error)
+	ListDirectory(ctx context.Context, root session.Workspace, plan DirectoryListPlan) (DirectoryPage, error)
+	Read(ctx context.Context, root session.Workspace, plan FileReadPlan) (FileReadResult, error)
+	Grep(ctx context.Context, root session.Workspace, input GrepPlan) (GrepResult, error)
 }
 
 type FileListInput struct {
-	CWD string
 	FileCatalogSelection
-	NameQuery *string
+	NameQuery string
+	Revision  string
 	Recursive bool
 	Cursor    string
-	Limit     pagination.RequestedLimit
+	Limit     int
 }
 
 type FileListCoverage struct {
@@ -75,10 +78,11 @@ type FileListCoverage struct {
 }
 
 type DirectoryListPlan struct {
-	Path           string
-	IncludeIgnored bool
-	Limit          int
-	After          *DirectoryPosition
+	NameQuery, Glob, Revision string
+	Path                      string
+	IncludeIgnored            bool
+	Limit                     int
+	After                     *DirectoryPosition
 }
 
 type DirectoryPosition struct {
@@ -88,66 +92,78 @@ type DirectoryPosition struct {
 }
 
 type DirectoryPage struct {
-	Entries []FileEntry
-	Next    *DirectoryPosition
+	Revision string
+	Entries  []FileEntry
+	Next     *DirectoryPosition
 	FileListCoverage
 }
 
 type FilePage struct {
+	Revision string
 	FileListCoverage
 	Entries    []FileEntry
 	NextCursor string
 }
 
-type FileReadInput struct {
-	Path      string
-	Range     FileLineRange
-	ByteLimit FileReadByteLimit
-	FromEnd   bool
-}
+type FileReadMode uint8
+
+const (
+	ReadText FileReadMode = iota
+	ReadRaw
+	VerifyFile
+)
 
 type FileReadPlan struct {
-	Path      string
-	MaxBytes  int
-	StartLine int
-	EndLine   int
-	FromEnd   bool
+	Path                           string
+	Version                        string
+	MaxBytes, FirstLine, LineCount int
+	FromEnd                        bool
+	Mode                           FileReadMode
 }
 
 type FileReadResult struct {
-	Content       string
-	TotalLines    int
-	StartLine     int
-	EndLine       int
-	Truncated     bool
-	CanonicalPath string
-	SHA256        string
+	Path, Version, SHA256 string
+	Size, Start, End      int64
+	Content               string
+	Raw                   []byte
+	FirstLine, LastLine   int
+	Truncated             bool
 }
 
-type GrepInput struct {
-	Path    string
-	Query   string
-	Limit   GrepResultLimit
-	ScanAll bool
+type SearchInput struct {
+	Path, Query, Revision, Cursor                 string
+	Limit                                         int
+	Names, CaseSensitive, IncludeIgnored, ScanAll bool
+}
+
+type SearchPosition struct {
+	Revision    string
+	Index, Line int
 }
 
 type GrepPlan struct {
-	Path    string
-	Pattern *regexp.Regexp
-	Limit   int
-	ScanAll bool
+	Position              *SearchPosition
+	Names, IncludeIgnored bool
+	Path                  string
+	Pattern               *regexp.Regexp
+	Limit                 int
+	ScanAll               bool
 }
 
 type GrepMatch struct {
-	Path       string
-	LineNumber int
-	Text       string
+	Version                string
+	StartColumn, EndColumn int
+	Path                   string
+	LineNumber             int
+	Text                   string
 }
 
 type GrepResult struct {
-	Matches  []GrepMatch
-	Total    int
-	Coverage GrepCoverage
+	Revision, NextCursor string
+	Next                 *SearchPosition
+	Matches              []GrepMatch
+	Total                int
+	Coverage             GrepCoverage
 }
 
 type GrepCoverage struct {
@@ -160,8 +176,8 @@ type GrepCoverage struct {
 func (c GrepCoverage) Complete() bool { return c.SkippedFiles == 0 && c.RemainingPaths == 0 }
 
 const (
-	defaultFileListPageLimit = 1000
-	directoryPageNamespace   = "workspace.directory-by-name"
+	searchNamespace        = "files.search"
+	directoryPageNamespace = "workspace.directory-by-name"
 )
 
 const (
@@ -181,17 +197,13 @@ const (
 	MaxGrepSourceBytes       = 512 << 20
 )
 
-func (f *Files) listDirectory(ctx context.Context, root, path string, input FileListInput) (FilePage, error) {
-	size, err := input.Limit.Resolve(defaultFileListPageLimit)
-	if err != nil {
-		return FilePage{}, fmt.Errorf("%w: %w", ErrPageLimit, err)
-	}
-	filters := []string{root, path, strconv.FormatBool(input.IncludeIgnored)}
+func (f *Files) listDirectory(ctx context.Context, root session.Workspace, path string, input FileListInput) (FilePage, error) {
+	filters := []string{root.ID(), path, input.NameQuery, input.Glob, strconv.FormatBool(input.IncludeIgnored)}
 	anchor, err := pagination.Decode(input.Cursor, directoryPageNamespace, filters)
 	if err != nil {
 		return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
 	}
-	plan := DirectoryListPlan{Path: path, IncludeIgnored: input.IncludeIgnored, Limit: size}
+	plan := DirectoryListPlan{Path: path, NameQuery: input.NameQuery, Glob: input.Glob, Revision: input.Revision, IncludeIgnored: input.IncludeIgnored, Limit: input.Limit}
 	if len(anchor) > 0 {
 		if len(anchor) != 3 || anchor[2] == "" {
 			return FilePage{}, ErrPageCursor
@@ -216,77 +228,108 @@ func (f *Files) listDirectory(ctx context.Context, root, path string, input File
 			return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
 		}
 	}
-	return FilePage{Entries: page.Entries, NextCursor: next, FileListCoverage: page.FileListCoverage}, nil
+	return FilePage{Revision: page.Revision, Entries: page.Entries, NextCursor: next, FileListCoverage: page.FileListCoverage}, nil
 }
 
-func (f *Files) List(ctx context.Context, input FileListInput) (FilePage, error) {
-	root, err := f.scope.ResolveRoot(input.CWD)
-	if err != nil {
-		return FilePage{}, err
-	}
+func (f *Files) List(ctx context.Context, root session.Workspace, input FileListInput) (FilePage, error) {
+	var err error
 	path := ""
 	if input.Path != "" {
 		// Listing a subdirectory dereferences it. Resolve its physical identity at
 		// the application boundary just like read/search, otherwise a lexical
 		// in-root symlink could make the file browser port enumerate a directory
 		// outside the admitted workspace.
-		path, err = f.scope.paths.ResolveExistingInRoot(root, input.Path)
+		path, err = f.scope.paths.ResolveExistingInRoot(root.Path(), input.Path)
 		if err != nil {
 			return FilePage{}, err
 		}
 	}
-	if !input.Recursive && input.Glob == "" && input.NameQuery == nil {
+	if len(input.NameQuery) > maxNameQueryBytes {
+		return FilePage{}, ErrInvalidFileNameQuery
+	}
+	if !input.Recursive {
 		return f.listDirectory(ctx, root, path, input)
 	}
 	input.Path = path
-	plan, err := newFileCatalogPlan(root, input)
+	plan, err := newFileCatalogPlan(root.ID(), input)
 	if err != nil {
 		return FilePage{}, err
 	}
 	return f.files.ListCatalog(ctx, root, plan)
 }
 
-func (f *Files) Read(ctx context.Context, cwd string, input FileReadInput) (FileReadResult, error) {
+func (f *Files) Read(ctx context.Context, root session.Workspace, input FileReadPlan) (FileReadResult, error) {
 	if input.Path == "" {
 		return FileReadResult{}, ErrPathRequired
 	}
-	root, err := f.scope.ResolveRoot(cwd)
+	if input.FirstLine < 0 || input.LineCount < 0 || input.FromEnd && input.FirstLine > 0 {
+		return FileReadResult{}, ErrInvalidFileRange
+	}
+	if input.MaxBytes < 0 {
+		return FileReadResult{}, ErrInvalidFileReadLimit
+	}
+	if input.MaxBytes == 0 {
+		input.MaxBytes = DefaultFileReadBytes
+	}
+	input.MaxBytes = min(input.MaxBytes, maxFileReadBytes)
+	var err error
+	input.Path, err = f.scope.paths.ResolveExistingInRoot(root.Path(), input.Path)
 	if err != nil {
 		return FileReadResult{}, err
 	}
-	path, err := f.scope.paths.ResolveExistingInRoot(root, input.Path)
-	if err != nil {
-		return FileReadResult{}, err
-	}
-	start, end := input.Range.Bounds()
-	return f.files.Read(ctx, root, FileReadPlan{
-		Path: path, StartLine: start, EndLine: end, MaxBytes: input.ByteLimit.Bytes(), FromEnd: input.FromEnd,
-	})
+	return f.files.Read(ctx, root, input)
 }
 
-func (f *Files) Grep(ctx context.Context, cwd string, input GrepInput) (GrepResult, error) {
-	if cause := frame.ContextError(ctx); cause != nil {
-		return GrepResult{}, cause
+func (f *Files) Search(ctx context.Context, root session.Workspace, in SearchInput) (GrepResult, error) {
+	if err := ctx.Err(); err != nil {
+		return GrepResult{}, err
 	}
-	if input.Query == "" {
-		return GrepResult{}, ErrGrepQueryMissing
-	}
-	if len(input.Query) > MaxGrepQueryBytes || !utf8.ValidString(input.Query) || strings.ContainsRune(input.Query, 0) {
+	if in.Query == "" || len(in.Query) > MaxGrepQueryBytes || !utf8.ValidString(in.Query) || strings.ContainsRune(in.Query, 0) {
 		return GrepResult{}, ErrInvalidGrepQuery
 	}
-	pattern, err := regexp.Compile(input.Query)
+	expression := regexp.QuoteMeta(in.Query)
+	if !in.CaseSensitive {
+		expression = "(?i)" + expression
+	}
+	pattern, err := regexp.Compile(expression)
 	if err != nil {
 		return GrepResult{}, fmt.Errorf("%w: %w", ErrInvalidGrepQuery, err)
 	}
-	root, err := f.scope.ResolveRoot(cwd)
-	if err != nil {
-		return GrepResult{}, err
-	}
-	if input.Path != "" {
-		input.Path, err = f.scope.paths.ResolveExistingInRoot(root, input.Path)
+	if in.Path != "" {
+		in.Path, err = f.scope.paths.ResolveExistingInRoot(root.Path(), in.Path)
 		if err != nil {
 			return GrepResult{}, err
 		}
 	}
-	return f.files.Grep(ctx, root, GrepPlan{Path: input.Path, Pattern: pattern, Limit: input.Limit.Matches(), ScanAll: input.ScanAll})
+	filters := []string{root.ID(), in.Path, in.Query, strconv.FormatBool(in.Names), strconv.FormatBool(in.CaseSensitive), strconv.FormatBool(in.IncludeIgnored), strconv.FormatBool(in.ScanAll)}
+	anchor, err := pagination.Decode(in.Cursor, searchNamespace, filters)
+	if err != nil {
+		return GrepResult{}, ErrPageCursor
+	}
+	position := SearchPosition{Revision: in.Revision}
+	if len(anchor) > 0 {
+		if len(anchor) != 3 || anchor[0] == "" {
+			return GrepResult{}, ErrPageCursor
+		}
+		if in.Revision != "" && in.Revision != anchor[0] {
+			return GrepResult{}, ErrWorkspaceChanged
+		}
+		index, indexErr := strconv.Atoi(anchor[1])
+		line, lineErr := strconv.Atoi(anchor[2])
+		if indexErr != nil || lineErr != nil || index < 0 || line < 0 || index == 0 && line == 0 {
+			return GrepResult{}, ErrPageCursor
+		}
+		position = SearchPosition{Revision: anchor[0], Index: index, Line: line}
+	}
+	result, err := f.files.Grep(ctx, root, GrepPlan{Path: in.Path, Names: in.Names, IncludeIgnored: in.IncludeIgnored, Pattern: pattern, Limit: in.Limit, ScanAll: in.ScanAll, Position: &position})
+	if err != nil {
+		return GrepResult{}, err
+	}
+	if next := result.Next; next != nil {
+		result.NextCursor, err = pagination.Encode(searchNamespace, filters, []string{result.Revision, strconv.Itoa(next.Index), strconv.Itoa(next.Line)})
+		if err != nil {
+			return GrepResult{}, err
+		}
+	}
+	return result, nil
 }

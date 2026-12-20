@@ -1,4 +1,4 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
@@ -23,28 +23,28 @@ export function steerRunningTurn(
     sessionId,
     runId,
     historyId,
-    segmentId,
+    condition,
     input,
   }: {
     sessionId: string;
     runId: string;
     historyId: string;
-    segmentId: string;
-    input: InputBlock[];
+    condition: string;
+    input: DraftPart[];
   },
 ): Promise<AgentInputSettlement> | null {
   if (input.length === 0) return null;
   const owner = agentAccess.commands.current();
   const prepared = structuredClone(input);
   return owner
-    .run(() => agentAccess.runtime.prepareSteer(sessionId, historyId, runId, prepared))
+    .run(() => agentAccess.runtime.prepareSteer(sessionId, historyId, runId, prepared, condition))
     .then(
       (open) => {
         owner.assertCurrent();
         const latest = agentAccess.view.getSession(sessionId)?.view;
         if (
           latest?.historyId !== historyId ||
-          latest.runsById.get(runId)?.activeSegmentId !== segmentId
+          latest.runsById.get(runId)?.actions.steer.condition?.token !== condition
         )
           throw new Error("the running turn changed during preparation");
         const submission = open();
@@ -84,7 +84,7 @@ type Steer =
   | AgentUnresolvedSteer
   | {
       runId: string;
-      input: InputBlock[];
+      input: DraftPart[];
       submission: AgentSteerSubmission;
     };
 
@@ -126,22 +126,14 @@ function observeSteer(
     const acceptance = observation.then(
       (result): AgentOpeningAcceptance => {
         const accepted: AgentOpeningAcceptance = {
-          status: result.type,
+          status: "accepted",
           sessionId,
           runId,
           userItemId: result.userItemId,
         };
         if (!owner.isCurrent()) return accepted;
         effect.settle();
-        if (result.type === "retired") {
-          clearProvisional();
-          if (!owner.isCurrent()) return accepted;
-          view.appendRetiredSteer(sessionId, {
-            runId,
-            userItemId: result.userItemId,
-            input: prepared,
-          });
-        } else {
+        {
           const messages = view.getSession(sessionId)?.view.messages;
           if (
             messages &&

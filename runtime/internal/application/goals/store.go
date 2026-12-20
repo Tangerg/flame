@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -9,9 +10,10 @@ import (
 )
 
 type Store interface {
+	Slot(context.Context, identity.SessionID) (goal.Slot, error)
 	Get(ctx context.Context, sessionID identity.SessionID) (goal.Current, error)
 	Save(ctx context.Context, replacement goal.Replacement) (applied bool, err error)
-	ClearIf(ctx context.Context, sessionID identity.SessionID, expected goal.Version) (applied bool, err error)
+	ClearIf(ctx context.Context, sessionID identity.SessionID, expected goal.Version, cause goal.EndCause, at time.Time) (applied bool, err error)
 	List(ctx context.Context) ([]goal.Goal, error)
 }
 

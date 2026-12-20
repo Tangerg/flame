@@ -23,7 +23,7 @@ func TestTerminalDraftOpensTheDisplayedApproval(t *testing.T) {
 	if !host.Type("exercise the shell branch") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the shell request")
 	}
-	host.Shows(t, "calling model")
+	host.Shows(t, "working")
 	host.Type("draft")
 	host.Shows(t, "draft")
 	respond()
@@ -49,7 +49,7 @@ func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
 	if !host.Type("exercise the shell branch") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the shell request")
 	}
-	host.Shows(t, "calling model")
+	host.Shows(t, "working")
 	if !host.Press(input.Tab) || !host.Type("v") {
 		t.Fatal("terminal refused to open the reader")
 	}
@@ -121,7 +121,7 @@ func TestTerminalLiveSearchOpensTheDisplayedQuestion(t *testing.T) {
 	if !host.Type("exercise the question branch") || !host.Press(input.Enter) {
 		t.Fatal("terminal refused the question request")
 	}
-	host.Shows(t, "calling model")
+	host.Shows(t, "working")
 	host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl})
 	host.Shows(t, "Find in the live transcript")
 	host.Type("exercise")

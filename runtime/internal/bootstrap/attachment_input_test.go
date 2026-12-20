@@ -2,10 +2,13 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -38,18 +41,39 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		return completedTextResponse("done"), nil
 	})}
 	const payload = "Deck d1 revision r12, slide s4, element 7."
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
+	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
 	client := connectRuntimeHTTP(t, first, api, 1<<20)
-	upload, err := client.StageContent(ctx, protocol.Upload{Scope: first.Endpoint().StoreNamespace(), Key: "slide-description", Purpose: "attachment", Name: "slide.txt", MediaType: "text/plain", Data: []byte(payload)})
+	upload, err := client.StageContent(ctx, protocol.Upload{Scope: first.Endpoint().Scope(t.Context()), Key: fixtureCommandKey("slide-description"), Purpose: "attachment", Name: "slide.txt", MediaType: "text/plain", Data: []byte(payload)})
 	if err != nil {
 		t.Fatal(err)
+	}
+	digest := strings.Repeat("1", 64)
+	actor, err := operation.NewActor("00000000-0000-0000-0000-000000000001", digest, digest, "attachments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegated := operation.WithActor(ctx, actor)
+	if _, err := first.Endpoint().ReadContent(delegated, upload.Value.Ref); !errors.Is(err, delivery.ErrContentGone) {
+		t.Fatalf("another principal could resolve the uploaded input: %v", err)
+	}
+	independent := protocol.Upload{Scope: first.Endpoint().Scope(t.Context()), Key: upload.Receipt.Key, Purpose: "attachment", MediaType: "text/plain", Data: []byte("private")}
+	if _, _, err := first.Endpoint().StageContent(delegated, independent, "wrong-scope", protocol.ContentDigest(independent.Data)); !errors.Is(err, protocol.ErrScopeMismatch) {
+		t.Fatalf("accepted the owner's scope for a delegated upload: %v", err)
+	}
+	independent.Scope = first.Endpoint().Scope(delegated)
+	other, created, err := first.Endpoint().StageContent(delegated, independent, "delegated-upload", protocol.ContentDigest(independent.Data))
+	if err != nil || !created || other.Receipt.Scope != independent.Scope || other.Value.Ref == upload.Value.Ref {
+		t.Fatalf("delegated upload shared owner's idempotency key: %+v, %v", other, err)
+	}
+	if _, err := first.Endpoint().ReadContent(ctx, other.Value.Ref); !errors.Is(err, delivery.ErrContentGone) {
+		t.Fatalf("owner could read delegated upload: %v", err)
 	}
 	input := []protocol.InputBlock{
 		{Kind: protocol.InputText, Text: "Shorten this title."},
 		{Kind: protocol.InputAttachment, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256},
 	}
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "reference"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "reference"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +86,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{input[0].Text, "slide.txt", payload}
+	want := []string{input[0].Text, "--- attached file: \"slide.txt\" ---\n" + payload + "\n--- end attached file ---"}
 	mu.Lock()
 	received := slices.Clone(seen)
 	mu.Unlock()
@@ -71,7 +95,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	}
 
 	second, api, _ := openProtocolRuntime(t, model)
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,7 @@ func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *test
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "skills")
 	first := poMCPActivate(r, source)
-	waitCallContributorState(t, r, first.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, first.ID, protocol.MCPServerReady)
 	consumer := func() *pluginservices.SkillGovernance {
 		files, err := skillauthoring.NewUserStore(cfg.skillsUserDir, cfg.stores.SkillMoves(delivery.EncodeSkillMoveReceipt))
 		if err != nil {
@@ -46,12 +46,12 @@ func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *test
 	if err != nil || capture.Command == "" || len(result.Entries) != 1 {
 		t.Fatalf("capture = %+v %+v %v", capture, result, err)
 	}
-	second := r.installAndInspect(source, "install-other")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: true}, "enable-other")
-	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: skilllearning.Reference, InstallationID: second.ID, Contribution: "skill-learning"}, "select-other")
-	waitCallContributorState(t, r, second.ID, protocol.MCPServerConnected)
+	second := r.installAndInspect(source, fixtureCommandKey("install-other"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("enable-other"))
+	r.must(delivery.BindingsChoose, r.choose(skilllearning.Reference, second.ID, "skill-learning"), fixtureCommandKey("select-other"))
+	waitCallContributorState(t, r, second.ID, protocol.MCPServerReady)
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, first.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, first.ID, protocol.MCPServerReady)
 	withNewReader := original
 	withNewReader.Items = append(withNewReader.Items, skilllearning.Candidate{Name: "verify", Scope: skill.Repository, Source: "repository"})
 	restore := &promptsource.SkillCapture{Restore: true, Command: capture.Command}
@@ -64,7 +64,7 @@ func TestSkillDiscoveryRestoresOriginalReleaseAndRefusesForeignWorkspace(t *test
 	if _, err = consumer().Discover(t.Context(), foreign, restore); !errors.Is(err, plugin.ErrStale) {
 		t.Fatalf("foreign workspace reused capture: %v", err)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: false}, "retire-original")
+	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("retire-original"))
 	if _, err = consumer().Discover(t.Context(), withNewReader, restore); err == nil {
 		t.Fatal("replacement supplied an original capture")
 	}

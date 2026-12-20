@@ -24,17 +24,17 @@ func (s *Handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 		}
 		workspaceID := view.Session.Workspace().ID()
 		if in.WorkspaceID != "" && in.WorkspaceID != workspaceID {
-			return nil, protocol.ErrWorkspaceUnavailable
+			return nil, protocol.ErrInvalidParams
 		}
 		in.WorkspaceID = workspaceID
 	}
-	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, false)
+	bound, err := s.workspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
-		return nil, err
+		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
 	tools, err := s.tools.List(ctx, id, bound.Path(), in.DiagnosticOnly)
 	if err != nil {
-		return nil, wireWorkspaceError(err)
+		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
 	rows := make([]protocol.Tool, 0, len(tools))
 	for _, t := range tools {
@@ -48,7 +48,7 @@ func (s *Handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 			Safety: safety, Diagnostic: t.Diagnostic, MatchFields: []protocol.MatchField{protocol.MatchField(t.Reference.MatchField())}, Available: true,
 		})
 	}
-	return catalogPage(rows, toolsList, in.PageQuery, []string{bound.ID(), in.SessionID, strconv.FormatBool(in.DiagnosticOnly)}, func(t protocol.Tool) string { return t.Name })
+	return catalogPage(ctx, s, rows, toolsList, in.PageQuery, []string{bound.ID(), in.SessionID, strconv.FormatBool(in.DiagnosticOnly)}, func(t protocol.Tool) string { return t.Name })
 }
 
 var toolSafeties = wireVocabulary[tool.SafetyClass, protocol.ToolSafety]{

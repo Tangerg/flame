@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -17,12 +18,13 @@ import (
 const questionChoiceRows = 5
 
 type questionnaire struct {
-	itemID    string
-	title     string
-	contract  questioncontract.Contract
-	responses []questionResponse
-	current   int
-	dialog    *base.Dialog
+	planReview bool
+	itemID     string
+	title      string
+	contract   questioncontract.Contract
+	responses  []questionResponse
+	current    int
+	dialog     *base.Dialog
 }
 
 type questionResponse struct {
@@ -59,7 +61,7 @@ func newQuestionnaire(question conversation.Question, previous conversation.Answ
 		return nil, err
 	}
 	review := &questionnaire{
-		itemID: question.ItemID, title: question.Title, contract: contract,
+		planReview: question.Plan != nil, itemID: question.ItemID, title: question.Title, contract: contract,
 		responses: make([]questionResponse, len(question.Fields)),
 	}
 	answer, hasPrevious := previous.(conversation.QuestionAnswer)
@@ -130,6 +132,15 @@ func (q *questionnaire) dismissField() {
 
 func (q *questionnaire) Advance() bool {
 	q.dismissField()
+	if q.planReview && q.current == 0 && len(q.responses) > 1 {
+		selected := q.responses[0].single
+		for _, choice := range q.responses[0].field.Options {
+			if selected.kind == offeredChoice && selected.value == choice.Label && choice.ID == string(protocol.DecisionApprovePlan) {
+				q.responses[1].text = ""
+				return false
+			}
+		}
+	}
 	if q.current+1 >= len(q.responses) {
 		return false
 	}
@@ -403,9 +414,6 @@ func questionOptions(field conversation.QuestionField) []base.Option[questionCho
 		label := option.Label
 		if option.Description != "" {
 			label += " — " + option.Description
-		}
-		if option.Preview != "" {
-			label += format.Separator + option.Preview
 		}
 		out = append(out, base.Option[questionChoice]{Label: label, Value: offeredQuestionChoice(option.Label)})
 	}

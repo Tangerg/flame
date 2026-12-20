@@ -1,6 +1,6 @@
 import { failureText, type ComponentContext } from "@flame/component-sdk";
 import { asSessionId, RpcError } from "@flame/runtime-client";
-import type { PendingInterruptSet, Run } from "@flame/runtime-client/wire";
+import type { Request, Run } from "@flame/runtime-client/wire";
 
 export function runAttention(status: string, outcome?: string) {
   if (status === "waiting") return "inboxWaiting";
@@ -21,20 +21,17 @@ export function workInboxAttention(run: Run) {
 }
 
 export async function readWorkInboxRuns(
-  runtime: Pick<
-    ComponentContext["runtime"],
-    "interrupts" | "runs" | "sessions"
-  >,
+  runtime: Pick<ComponentContext["runtime"], "requests" | "runs" | "sessions">,
   signal: AbortSignal,
 ) {
-  const pending: PendingInterruptSet[] = [];
+  const pending: Request[] = [];
   const issues: {
     run: Run;
     state: NonNullable<ReturnType<typeof workInboxAttention>>;
   }[] = [];
   const checked = await Promise.allSettled([
-    runtime.interrupts.list(undefined, signal).autoPagingEach((group) => {
-      pending.push(group);
+    runtime.requests.list(undefined, signal).autoPagingEach((request) => {
+      pending.push(request);
     }),
     runtime.runs
       .list({ status: ["finished"] }, signal)
@@ -62,21 +59,17 @@ export async function readWorkInboxRuns(
         titles.set(id, session.card.session.title);
     } catch (error) {
       signal.throwIfAborted();
-      if (!(
-        error instanceof RpcError && error.data.type === "session_not_found"
-      ))
+      if (!(error instanceof RpcError && error.data.code === "not_found"))
         failures.add(failureText(error));
     }
   }
   return {
-    requests: pending.flatMap(({ sessionId, rootRunId, interrupts }) =>
-      interrupts.map((interrupt) => ({
-        sessionId,
-        title: titles.get(sessionId) ?? sessionId,
-        childRunId: interrupt.runId === rootRunId ? null : interrupt.runId,
-        interrupt,
-      })),
-    ),
+    requests: pending.map((request) => ({
+      sessionId: request.sessionId,
+      title: titles.get(request.sessionId) ?? request.sessionId,
+      childRunId: request.runId === request.rootRunId ? null : request.runId,
+      request,
+    })),
     issues: issues.map(({ run, state }) => ({
       run,
       state,

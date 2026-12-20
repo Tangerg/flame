@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,13 +21,13 @@ import (
 // A filter, a page position and a single-session read must describe the same
 // tree. Metadata edits never move a session ahead of newer conversations.
 const sessionCatalog = `(
- SELECT sessions.*,
+ SELECT sessions.*, p.favorite, p.version AS preferences_version,
     MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id), created_at)) AS last_activity_at,
     COALESCE((SELECT state FROM ` + nonTerminalRuns + ` AND session_id = sessions.id
         ORDER BY state = '` + string(run.Running) + `' DESC LIMIT 1), '` + string(session.ActivityIdle) + `') AS activity,
     (SELECT run_id FROM runs WHERE session_id = sessions.id AND ` + rootRunPredicate + ` ORDER BY state = 'finished', ` + runCatalogOrder + ` LIMIT 1) AS latest_root_id,
     (SELECT run_id FROM runs WHERE session_id=sessions.id AND ` + rootRunPredicate + ` AND state='finished' ORDER BY ` + runCatalogOrder + ` LIMIT 1) AS settled_root_id
- FROM sessions
+ FROM sessions JOIN session_preferences p ON p.session_id=sessions.id
 ) AS catalog`
 
 const failedChild = `child.root_run_id != '' AND child.outcome IN ('` + string(runoutcome.Failed) + `','` + string(runoutcome.TimedOut) + `','` + string(runoutcome.Lost) + `')`
@@ -34,15 +35,23 @@ const failedChild = `child.root_run_id != '' AND child.outcome IN ('` + string(r
 const catalogFailure = `EXISTS(SELECT 1 FROM runs AS child WHERE child.root_run_id = catalog.latest_root_id AND child.session_id = catalog.id AND ` + failedChild + `)`
 const catalogFields = `history_id, favorite, preferences_version, last_activity_at, activity, ` + catalogFailure
 
-func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) ([]sessions.CatalogEntry, error) {
+func (s *SessionStore) CatalogVersion(ctx context.Context) (int64, error) {
+	return scopedValue(ctx, s.db.read, func(tx context.Context) (int64, error) {
+		var through int64
+		err := s.db.connection(tx).QueryRowContext(tx, `SELECT coalesce(max(version),0) FROM session_preferences`).Scan(&through)
+		return through, err
+	})
+}
+
+func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead, through int64) ([]sessions.CatalogEntry, error) {
 	if err := read.Validate(); err != nil {
 		return nil, fmt.Errorf("sqlite: list sessions: %w", err)
 	}
 	filter := read.Filter()
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.CatalogEntry, error) {
 		query := `SELECT ` + sessionColumns + `, ` + catalogFields + ` FROM ` + sessionCatalog
-		var predicates []string
-		var args []any
+		predicates := []string{"preferences_version<=?"}
+		args := []any{through}
 		if search, present := filter.Search(); present {
 			predicates = append(predicates, `(instr(title_search, ?) > 0 OR instr((SELECT path_search FROM workspace_roots WHERE id=workspace_id), ?) > 0)`)
 			args = append(args, search, search)
@@ -79,9 +88,7 @@ func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) (
 			predicates = append(predicates, `(favorite, last_activity_at, id) < (?, ?, ?)`)
 			args = append(args, boolToInt(after.Favorite()), after.LastActivityAt().UnixNano(), after.ID())
 		}
-		if len(predicates) > 0 {
-			query += ` WHERE ` + strings.Join(predicates, ` AND `)
-		}
+		query += ` WHERE ` + strings.Join(predicates, ` AND `)
 		query += ` ORDER BY favorite DESC, last_activity_at DESC, id DESC LIMIT ?`
 		args = append(args, read.Limit())
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
@@ -127,6 +134,18 @@ func (s *SessionStore) Workspace(ctx context.Context, id string) (session.Worksp
 
 func (s *SessionStore) WorkspaceUsage(ctx context.Context, q workspace.CatalogRead) ([]workspace.SessionUsage, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]workspace.SessionUsage, error) {
+		roots := ""
+		if q.Roots != nil {
+			addresses := make(map[string]string, len(q.Roots))
+			for _, root := range q.Roots {
+				addresses[root.ID()] = root.Path()
+			}
+			data, err := json.Marshal(addresses)
+			if err != nil {
+				return nil, err
+			}
+			roots = string(data)
+		}
 		// Keep unbound addresses available for exact lookups. The default catalog
 		// represents the workspaces in use, never the history of chooser visits.
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `WITH usage AS (
@@ -134,11 +153,15 @@ func (s *SessionStore) WorkspaceUsage(ctx context.Context, q workspace.CatalogRe
             WHERE (?1='' OR project_id=?1) AND (?2='' OR workspace_id=?2) GROUP BY workspace_id
         )
         SELECT r.id,r.path,COALESCE(usage.count,0),COALESCE(last_active_at,0)
-        FROM workspace_roots r LEFT JOIN usage ON r.id=usage.workspace_id
-        WHERE (?2='' OR r.id=?2) AND (usage.count>0 OR (?2!='' AND ?1=''))
+        FROM (
+            SELECT id,path FROM workspace_roots WHERE ?6=''
+            UNION ALL
+            SELECT key,value FROM json_each(NULLIF(?6,''))
+        ) r LEFT JOIN usage ON r.id=usage.workspace_id
+        WHERE (?2='' OR r.id=?2) AND (usage.count>0 OR ((?2!='' OR ?6!='') AND ?1=''))
           AND (?3='' OR (COALESCE(last_active_at,0),r.id)<(?4,?3))
         ORDER BY COALESCE(last_active_at,0) DESC,r.id DESC LIMIT ?5`,
-			q.ProjectID, q.WorkspaceID, q.AfterID, q.AfterActivity, q.Limit)
+			q.ProjectID, q.WorkspaceID, q.AfterID, q.AfterActivity, q.Limit, roots)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read workspace usage: %w", err)
 		}

@@ -47,31 +47,28 @@ func ValidateModelInput(original, transformed *chat.Request) error {
 	if transformed.Options.Model != original.Options.Model || transformed.Options.ReasoningEffort != original.Options.ReasoningEffort {
 		return errors.New("model input: transformation cannot replace the captured model options")
 	}
-	originalTools := make([]toolcontract.Definition, len(original.Tools))
-	copy(originalTools, original.Tools)
-	transformedTools := make([]toolcontract.Definition, len(transformed.Tools))
-	copy(transformedTools, transformed.Tools)
-	before, err := framevalue.EncodeJSON(struct {
-		Tools  []toolcontract.Definition `json:"tools"`
-		Choice *chat.ToolChoice          `json:"choice"`
-	}{originalTools, original.ToolChoice})
+	contracts := func(request *chat.Request) (framevalue.JSON, error) {
+		return framevalue.EncodeJSON(struct {
+			Tools     []toolcontract.Definition `json:"tools,omitempty"`
+			Choice    *chat.ToolChoice          `json:"choice,omitzero"`
+			Discovery *chat.ToolDiscovery       `json:"discovery,omitzero"`
+		}{request.Tools, request.ToolChoice, request.Discovery})
+	}
+	before, err := contracts(original)
 	if err != nil {
 		return err
 	}
-	after, err := framevalue.EncodeJSON(struct {
-		Tools  []toolcontract.Definition `json:"tools"`
-		Choice *chat.ToolChoice          `json:"choice"`
-	}{transformedTools, transformed.ToolChoice})
+	after, err := contracts(transformed)
 	if err != nil {
 		return err
 	}
 	if before != after {
-		return errors.New("model input: transformation cannot replace Tool contracts or choice")
+		return errors.New("model input: transformation cannot replace tool contracts, discovery or choice")
 	}
 	reserved := original.Options.MaxOutputTokens
 	output := transformed.Options.MaxOutputTokens
 	if (reserved == nil) != (output == nil) || (reserved != nil && *output > *reserved) {
 		return errors.New("model input: transformation cannot increase or replace the original output envelope")
 	}
-	return nil
+	return chat.ValidateContextReplacement(original.Messages, transformed.Messages, original.Discovery != nil)
 }

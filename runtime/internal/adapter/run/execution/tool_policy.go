@@ -95,7 +95,7 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 		Tool:                   request.Tool,
 		RequireApproval:        request.RequireApproval,
 		FileMutation:           request.FileMutation,
-		ShellCommand:           request.ShellCommand,
+		Arguments:              request.Arguments,
 		ScriptRequiresApproval: request.ScriptRequiresApproval,
 	}).Plan()
 	if plan.Action() == approval.GateDeny {

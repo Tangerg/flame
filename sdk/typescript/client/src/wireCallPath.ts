@@ -1,7 +1,13 @@
-import type { ResultDelivery, RpcCallOptions, RpcClient } from "./client";
+import {
+  readMethodResult,
+  type ResultDelivery,
+  type RpcCallOptions,
+  type RpcClient,
+} from "./client";
+import { inspectCommand, decisionValue } from "./commandResult";
 import { cloneJSON } from "@frame/sdk/json";
-import { RpcCancellationError, RpcError } from "./errors";
-import { captureRequestMeta, checkRequest, requestRequiresIdempotency } from "./request";
+import { RpcCancellationError, RpcError, RpcTransportError } from "./errors";
+import { checkRequest, type PluginDeliveryMethod } from "./request";
 import {
   createMutationPromise,
   MutationLookupError,
@@ -23,10 +29,12 @@ import {
   type AutoPagingPromise,
   type CursorPage,
 } from "./pagination";
-import type { RequestMeta, ServerCapabilities } from "@flame/runtime-client/wire";
+import type { ServerCapabilities } from "@flame/runtime-client/wire";
 import {
   WIRE_METHOD_POLICY,
   isWireStreamingMethodName,
+  wireAcknowledgementCheck,
+  wireMethodRequiresIdempotency,
   wireMethodIsPaginated,
   wireMethodReturnsValue,
   type WireMethodName,
@@ -36,15 +44,9 @@ import {
   type WireResult,
 } from "@flame/runtime-client/methods";
 
-type UnkeyedCall = <M extends WireMethodName>(
-  method: M,
-  params: WireParams<M>,
-  options?: RpcCallOptions<WireResult<M>>,
-) => Promise<WireResult<M>>;
-
 type CommandCallOptions<Result> = Omit<
   RpcCallOptions<Result>,
-  "idempotencyKey" | "idempotencyNamespace" | "requestMeta" | "beforeDispatch"
+  "idempotencyKey" | "idempotencyNamespace" | "beforeDispatch"
 >;
 
 type CommandDispatch = <M extends WireMethodName>(
@@ -81,13 +83,14 @@ export type WireCall = <M extends WireMethodName>(
 
 export interface WireCallPathOptions {
   capabilities?: () => ServerCapabilities | null | undefined;
-  requestMeta?: () => RequestMeta | undefined;
   mutationJournal: MutationJournal;
 }
 
 export interface WireCallPath {
   call: WireCall;
-  callUnkeyed: UnkeyedCall;
+  // Realm control keeps recovery keys in the original loader. Resume tokens
+  // and grants must not be captured in the ordinary mutation journal.
+  callDirect: RpcClient["call"];
   queryJSON: RpcClient["callJSON"];
   dispatchCommand: CommandDispatch;
   openMutation: OpenMutation;
@@ -98,6 +101,7 @@ export interface WireCallPath {
     signal?: AbortSignal,
   ): MutationPromise<WireResult<M>>;
   capturePluginCommand(
+    method: PluginDeliveryMethod,
     intent: string,
     input: PluginCommandInput,
     prepare: () => Promise<PluginCommandBinding>,
@@ -111,9 +115,10 @@ interface OriginalMutation {
 
 type MutationOpeningOptions = {
   signal?: AbortSignal;
+  reviewIntent?: string;
 } & (
-  | { original: OriginalMutation; requestedKey?: never; requestMeta?: never }
-  | { original?: undefined; requestedKey?: string; requestMeta?: RequestMeta | null }
+  | { original: OriginalMutation; requestedKey?: never }
+  | { original?: undefined; requestedKey?: string }
 );
 
 type OpenMutation = <M extends WireMethodName, Result>(
@@ -128,13 +133,9 @@ type OpenMutation = <M extends WireMethodName, Result>(
 ) => MutationPromise<Result>;
 
 export function createWireCallPath(client: RpcClient, options: WireCallPathOptions): WireCallPath {
-  const captureMetadata = (supplied?: RequestMeta | null) =>
-    captureRequestMeta(supplied === undefined ? options.requestMeta?.() : supplied);
-
-  const prepareUnkeyed = <M extends WireMethodName>(
+  const prepareDirect = <M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    suppliedMeta?: RequestMeta | null,
     delivery: ResultDelivery = "value",
   ) => {
     const prepared = checkRequest(method, cloneJSON(params));
@@ -143,44 +144,58 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
       (isWireStreamingMethodName(method) ||
         !wireMethodReturnsValue(method) ||
         WIRE_METHOD_POLICY[method].operation === "command" ||
-        requestRequiresIdempotency(method, prepared))
+        wireMethodRequiresIdempotency(method))
     )
       throw new TypeError("exact JSON delivery requires a unary query result");
-    const requestMeta = captureMetadata(suppliedMeta);
-    requireCapabilities(
-      method,
-      prepared,
-      options.capabilities?.(),
-      requestMeta?.clientCapabilities,
-    );
-    return { params: prepared, requestMeta };
+    requireCapabilities(method, prepared, options.capabilities?.());
+    return prepared;
   };
 
-  const callUnkeyed: UnkeyedCall = async (method, params, callOptions) => {
-    const prepared = prepareUnkeyed(method, params, callOptions?.requestMeta);
-    return client.call(method, prepared.params, {
-      ...callOptions,
-      requestMeta: prepared.requestMeta,
-    });
-  };
+  const callDirect: RpcClient["call"] = async (method, params, callOptions) =>
+    client.call(method, prepareDirect(method, params), callOptions);
 
-  const queryJSON: WireCallPath["queryJSON"] = async (method, params, callOptions) => {
-    const prepared = prepareUnkeyed(method, params, callOptions?.requestMeta, "json");
-    return client.callJSON(method, prepared.params, {
-      ...callOptions,
-      requestMeta: prepared.requestMeta,
-    });
-  };
+  const queryJSON: WireCallPath["queryJSON"] = async (method, params, callOptions) =>
+    client.callJSON(method, prepareDirect(method, params, "json"), callOptions);
 
   // A reservation can outlive the capabilities observed when it was admitted.
-  const dispatchCommand: CommandDispatch = async (method, params, reservation, callOptions) => {
+  const dispatchCommand: CommandDispatch = async <M extends WireMethodName>(
+    method: M,
+    params: WireParams<M>,
+    reservation: MutationReservation,
+    callOptions?: CommandCallOptions<WireResult<M>>,
+  ) => {
     const prepared = checkRequest(method, params);
     const idempotencyNamespace = reservation.authorizeDispatch();
+    const owner = WIRE_METHOD_POLICY[method].idempotency;
+    if (
+      owner !== "ownerRun" &&
+      owner !== "ownerPlugin" &&
+      reservation.lookup().delivery !== "reserved"
+    ) {
+      const lookup = await inspectCommand(
+        callDirect,
+        method,
+        reservation.idempotencyKey,
+        idempotencyNamespace,
+        callOptions?.signal,
+      );
+      if (lookup.state !== "absent") {
+        if (!lookup.decision) throw new MutationLookupError(lookup);
+        return readMethodResult(
+          method,
+          decisionValue(lookup.decision),
+          wireAcknowledgementCheck(method, prepared),
+          "value",
+          lookup.receipt?.requestId,
+        ) as WireResult<M>;
+      }
+      // The lookup may race scope replacement or revocation of the local owner.
+      reservation.authorizeDispatch();
+    }
     let phase: DispatchPhase | undefined;
     try {
       return await client.call(method, prepared, {
         ...callOptions,
-        requestMeta: reservation.requestMeta,
         idempotencyKey: reservation.idempotencyKey,
         idempotencyNamespace,
         beforeDispatch: () => {
@@ -190,9 +205,8 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     } catch (error) {
       if (
         phase === "replay" &&
-        error instanceof RpcError &&
-        !error.recordedOutcome &&
-        !mutationSettlementIsUnknown(error)
+        ((error instanceof RpcError && error.data.recorded === false) ||
+          (error instanceof RpcTransportError && !mutationSettlementIsUnknown(error)))
       ) {
         throw new MutationLookupError(error);
       }
@@ -210,17 +224,12 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     ) => Promise<Result>,
     opening: MutationOpeningOptions = {},
   ): MutationPromise<Result> => {
-    const { signal, requestedKey, original, requestMeta } = opening;
+    const { signal, requestedKey, original } = opening;
     if (!original && signal?.aborted) throw new RpcCancellationError(signal.reason);
     const preparedParams = checkRequest(method, cloneJSON(params));
     const reservation = original
       ? original.reserve(preparedParams)
-      : options.mutationJournal.reserve(
-          method,
-          preparedParams,
-          requestedKey,
-          captureMetadata(requestMeta),
-        );
+      : options.mutationJournal.reserve(method, preparedParams, requestedKey, opening.reviewIntent);
     const create = () =>
       createMutationPromise(
         (_, attempt) => execute(preparedParams, reservation, attempt.signal),
@@ -255,10 +264,10 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     params: WireParams<M>,
     callOptions?: RpcCallOptions<WireResult<M>>,
   ): WireInvokeResult<M> => {
-    if (!requestRequiresIdempotency(method, params)) {
-      return callUnkeyed(method, params, callOptions) as WireInvokeResult<M>;
+    if (!wireMethodRequiresIdempotency(method)) {
+      return callDirect(method, params, callOptions) as WireInvokeResult<M>;
     }
-    const { signal, idempotencyKey, requestMeta, ...stableCallOptions } = callOptions ?? {};
+    const { signal, idempotencyKey, ...stableCallOptions } = callOptions ?? {};
     return openMutation(
       method,
       params,
@@ -267,7 +276,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
           ...stableCallOptions,
           signal: attemptSignal,
         }),
-      { signal, requestedKey: idempotencyKey, requestMeta },
+      { signal, requestedKey: idempotencyKey },
     ) as WireInvokeResult<M>;
   }) as WireInvoke;
 
@@ -295,22 +304,16 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
   }) as WireCall;
 
   const capturePluginCommand: WireCallPath["capturePluginCommand"] = (
+    method,
     intent,
     input,
     prepare,
     signal,
-  ) =>
-    options.mutationJournal.capturePluginCommand(
-      intent,
-      input,
-      prepare,
-      options.requestMeta,
-      signal,
-    );
+  ) => options.mutationJournal.capturePluginCommand(method, intent, input, prepare, signal);
 
   return {
     call,
-    callUnkeyed,
+    callDirect,
     queryJSON,
     dispatchCommand,
     openMutation,

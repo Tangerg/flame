@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	json "encoding/json/v2"
 	"errors"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -25,11 +26,11 @@ func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, session
 	})
 }
 
-func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head runs.ExecutionTreeHead, after scoperun.LSN) ([]scoperun.Entry, error) {
+func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head runs.ExecutionTreeHead, after scoperun.LSN) (runs.ExecutionEntries, error) {
 	if uint64(after) >= head.Sequence {
 		return nil, nil
 	}
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]scoperun.Entry, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionEntries, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT c.commit_id, c.batch
             FROM execution_tree_commits c JOIN execution_trees t USING(root_id)
             WHERE t.session_id = ? AND c.root_id = ? AND c.sequence > ? AND c.sequence <= ?
@@ -38,7 +39,7 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 			return nil, err
 		}
 		defer rows.Close()
-		var entries []scoperun.Entry
+		var entries runs.ExecutionEntries
 		var commit string
 		position := after
 		for rows.Next() {
@@ -49,14 +50,14 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 			if scoperun.ComputeDigest(data).String() != commit {
 				return nil, errors.New("sqlite: stored execution batch differs from its commit")
 			}
-			var batch scoperun.Batch
-			if err := batch.UnmarshalJSON(data); err != nil {
+			var batch runs.StoredExecutionBatch
+			if err := json.Unmarshal(data, &batch, json.RejectUnknownMembers(true)); err != nil {
 				return nil, err
 			}
 			if batch.Root.String() != head.RootID {
 				return nil, scoperun.ErrInvalidLog
 			}
-			for _, entry := range batch.Entries() {
+			for _, entry := range batch.Entries {
 				if entry.LSN <= after {
 					continue
 				}

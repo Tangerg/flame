@@ -189,7 +189,7 @@ export function FileReadingBody({
   const titleFor = useRendererTitle();
   const sessionId = useActiveSessionId();
   const folderVisit = use(WorkspaceFolderContext);
-  const { version, ...rendererContent } = file;
+  const { version } = file;
   const quoteSessionId = folderVisit ? undefined : sessionId;
   const recorded = (
     <FileView
@@ -224,7 +224,16 @@ export function FileReadingBody({
             label={titleFor(renderer)}
             fallback={recorded}
           >
-            <Renderer cwd={cwd} path={path} {...rendererContent} fallback={recorded} />
+            <Renderer
+              source={file.source}
+              cwd={cwd}
+              path={path}
+              content={file.content}
+              startLine={file.startLine}
+              totalLines={file.endLine}
+              truncated={file.truncated}
+              fallback={recorded}
+            />
           </PluginBoundary>
         </div>
       ) : (

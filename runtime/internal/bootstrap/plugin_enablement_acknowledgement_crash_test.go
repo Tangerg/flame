@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -41,8 +42,8 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+pluginEnablementCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_exit_before_enablement_acknowledgement(); END`)
-	request := protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}
-	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSetEnablement, request, protocol.CallMetadata{IdempotencyKey: pluginEnablementCrashKey})
+	request := r.enablement(installed.ID, false)
+	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSetEnablement, request, protocol.CommandOptions{IdempotencyKey: pluginEnablementCrashKey})
 	t.Fatalf("enablement did not stop before acknowledging: %+v", result)
 }
 
@@ -64,22 +65,23 @@ func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		}
 	}
 	requireEnabled(true)
-	disable := protocol.SetPluginEnablementRequest{InstallationID: id, Enabled: false}
-	first := r.must(delivery.PluginsSetEnablement, disable, pluginEnablementCrashKey).(*protocol.PluginEnablement)
+	disable := r.enablement(id, false)
+	first := r.must(delivery.PluginsSetEnablement, disable, pluginEnablementCrashKey).(*protocol.PluginInstallation)
 	requireEnabled(false)
-	enable := protocol.SetPluginEnablementRequest{InstallationID: id, Enabled: true}
+	enable := r.enablement(id, true)
 	r.must(delivery.PluginsSetEnablement, enable, "reenable-original-plugin-installation")
-	replayed := r.must(delivery.PluginsSetEnablement, disable, pluginEnablementCrashKey).(*protocol.PluginEnablement)
-	if *first != (protocol.PluginEnablement{InstallationID: id}) || *replayed != *first {
+	replayed := r.must(delivery.PluginsSetEnablement, disable, pluginEnablementCrashKey).(*protocol.PluginInstallation)
+	if first.ID != id || first.Enabled || !reflect.DeepEqual(replayed, first) {
 		t.Fatalf("original enablement receipts differ: %+v, %+v", first, replayed)
 	}
 	requireEnabled(true)
 
+	enable = r.enablement(id, true)
 	const confirmedEnabled = "confirm-already-enabled-installation"
-	unchanged := r.must(delivery.PluginsSetEnablement, enable, confirmedEnabled).(*protocol.PluginEnablement)
-	r.must(delivery.PluginsSetEnablement, disable, "disable-again-after-confirmation")
-	replayed = r.must(delivery.PluginsSetEnablement, enable, confirmedEnabled).(*protocol.PluginEnablement)
-	if *unchanged != (protocol.PluginEnablement{InstallationID: id, Enabled: true}) || *replayed != *unchanged {
+	unchanged := r.must(delivery.PluginsSetEnablement, enable, confirmedEnabled).(*protocol.PluginInstallation)
+	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), "disable-again-after-confirmation")
+	replayed = r.must(delivery.PluginsSetEnablement, enable, confirmedEnabled).(*protocol.PluginInstallation)
+	if unchanged.ID != id || !unchanged.Enabled || !reflect.DeepEqual(replayed, unchanged) {
 		t.Fatalf("unchanged enablement receipts differ: %+v, %+v", unchanged, replayed)
 	}
 	requireEnabled(false)
@@ -95,15 +97,15 @@ func TestPluginEnablementReturnsTheDecisionAfterFrameConfirmationFails(t *testin
 		BEGIN SELECT RAISE(ABORT, 'plugin enablement confirmation refused'); END`)
 
 	const key = "disable-with-refused-confirmation"
-	request := protocol.SetPluginEnablementRequest{InstallationID: id}
-	result := r.must(delivery.PluginsSetEnablement, request, key).(*protocol.PluginEnablement)
-	if *result != (protocol.PluginEnablement{InstallationID: id}) {
+	request := r.enablement(id, false)
+	result := r.must(delivery.PluginsSetEnablement, request, key).(*protocol.PluginInstallation)
+	if result.ID != id || result.Enabled {
 		t.Fatalf("enablement despite refused confirmation = %+v", result)
 	}
 	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_plugin_enablement_confirmation")
 	r = reopenPluginRuntime(t, r, &cfg)
-	replayed := r.must(delivery.PluginsSetEnablement, request, key).(*protocol.PluginEnablement)
-	if *replayed != *result || r.pluginInstallation(id).Enabled {
+	replayed := r.must(delivery.PluginsSetEnablement, request, key).(*protocol.PluginInstallation)
+	if !reflect.DeepEqual(replayed, result) || r.pluginInstallation(id).Enabled {
 		t.Fatalf("recovered enablement = %+v, original %+v", replayed, result)
 	}
 }

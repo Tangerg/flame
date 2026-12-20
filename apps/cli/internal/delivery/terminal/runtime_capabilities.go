@@ -9,10 +9,8 @@ import (
 )
 
 type RuntimeProfile interface {
-	IdempotencyLimits() protocol.IdempotencyLimits
 	Discovery() protocol.DiscoverResponse
 	SupportsFeature(string) bool
-	AvailableFeatureNames() []string
 }
 
 func (a *app) requireRuntimeFeature(feature string) error {
@@ -24,7 +22,7 @@ func (a *app) requireRuntimeFeature(feature string) error {
 
 func (a *app) validateMessageCapabilities(message authoring.Message) error {
 	for _, attachment := range message.Attachments {
-		if attachment.Kind == protocol.ContentBlockImage {
+		if attachment.Kind == protocol.InputImage {
 			return a.requireRuntimeFeature(protocol.FeatureMultimodal)
 		}
 	}

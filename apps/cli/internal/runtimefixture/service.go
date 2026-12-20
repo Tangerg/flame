@@ -3,6 +3,7 @@ package runtimefixture
 import (
 	"bufio"
 	"bytes"
+	json "encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
@@ -14,21 +15,39 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 )
 
 // StartService runs the packaged executable on a kernel-assigned loopback port.
 // Its data, user configuration and lifetime belong to this test.
-func StartService(t *testing.T, workspace string, environment []string) string {
+func StartService(t *testing.T, workspace string, environment []string, executables ...string) runtimeclient.RemoteConfig {
 	t.Helper()
 	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		t.Fatal(err)
 	}
+	home := disttest.TempDirectory(t)
+	directory, err := localruntime.DataDirectoryUnder(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(executables) > 0 {
+		if err := os.MkdirAll(directory.Path(), 0700); err != nil {
+			t.Fatal(err)
+		}
+		programs, err := json.Marshal(executables)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory.Path(), "config.yaml"), []byte("mcp:\n  executables: "+string(programs)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cmd := exec.Command(filepath.Join(deployment.Directory(), "flame-runtime"))
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(append([]string{}, environment...),
-		"FLAME_HOME="+disttest.TempDirectory(t), "HOME="+workspace, "USERPROFILE="+workspace,
-		"FLAME_SERVER_LISTEN=127.0.0.1:0", "FLAME_SERVER_NOLOCALTOKEN=true", "OTEL_SDK_DISABLED=true")
+		"FLAME_HOME="+home, "HOME="+workspace, "USERPROFILE="+workspace,
+		"FLAME_SERVER_LISTEN=127.0.0.1:0", "FLAME_SERVER_LOCALTOKENPATH="+directory.LocalTokenPath(), "OTEL_SDK_DISABLED=true")
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -70,11 +89,15 @@ func StartService(t *testing.T, workspace string, environment []string) string {
 	})
 	select {
 	case endpoint := <-ready:
-		return endpoint
+		token, err := localruntime.ReadToken(directory.LocalTokenPath())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runtimeclient.RemoteConfig{Endpoint: endpoint, Token: token.Value()}
 	case <-done:
 		t.Fatalf("Runtime exited before listening: %v\n%s", result, &diagnostics)
 	case <-time.After(30 * time.Second):
 		t.Fatal("Runtime did not publish its listening address")
 	}
-	return ""
+	return runtimeclient.RemoteConfig{}
 }

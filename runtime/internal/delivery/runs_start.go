@@ -4,19 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/sdk/go/builtin"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -82,9 +81,9 @@ func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identi
 	}
 	if options := in.Options; options != nil {
 		if model := options.Model; model != nil {
-			selection, err := flamemodel.NewWithReasoningEffort(model.Provider, model.Model, model.ReasoningEffort)
-			if err != nil || !selection.Configured() {
-				return protocol.ErrModelUnavailable
+			selection, err := selectionFromWire(*model)
+			if err != nil {
+				return err
 			}
 			command.ModelSelection = selection
 		}
@@ -98,10 +97,7 @@ func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identi
 		return err
 	}
 	command.Input = input
-	command.Capabilities, err = s.negotiateCapabilities(ctx)
-	if err != nil {
-		return err
-	}
+	command.Capabilities = s.runCapabilities()
 	// Host-owned preparation runs with its own authority. The opening
 	// transaction rechecks the caller's grant before committing the work.
 	opening, actor := operation.DetachActor(ctx)
@@ -190,14 +186,20 @@ func (s *Handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlo
 	return input, nil
 }
 
-func invalidWireContentBlock(index int, field, detail string) error {
-	constraint := &protocol.ConstraintError{Shape: "RunInput", Fields: []protocol.FieldError{{
-		Field: fmt.Sprintf("input[%d].%s", index, field), Detail: detail,
-	}}}
-	return protocol.NewFailure(protocol.ErrInvalidParams, constraint.Error(), constraint)
+func inputError(err error) error {
+	if input, ok := errors.AsType[*runs.InputBlockError](err); ok {
+		return protocol.NewFailure(protocol.ErrInputInvalid, fmt.Sprintf("input[%d]: %s", input.Index, input.Detail), err)
+	}
+	if errors.Is(err, runs.ErrInputRequired) || errors.Is(err, runs.ErrUnsupportedMedia) {
+		return protocol.NewFailure(protocol.ErrInputInvalid, "input must contain supported content", err)
+	}
+	return nil
 }
 
 func wireRunStartErr(err error) error {
+	if invalid := inputError(err); invalid != nil {
+		return invalid
+	}
 	if errors.Is(err, runs.ErrIsolationUnavailable) {
 		return protocol.ErrIsolationUnavailable
 	}
@@ -208,24 +210,23 @@ func wireRunStartErr(err error) error {
 		return unavailable
 	}
 	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
-		return protocol.NewFailure(protocol.ErrPromptRejected, rundomain.Diagnostic(refusal), err)
+		return protocol.NewFailure(protocol.ErrForbidden, rundomain.Diagnostic(refusal), err)
 	}
 	switch {
 	case errors.Is(err, runs.ErrOpeningChanged):
 		return protocol.ErrConditionStale
 	case errors.Is(err, sessions.ErrMaintenancePending):
-		return protocol.ErrMaintenancePending
+		return protocol.ErrSessionBusy
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrCommandKeyConflict):
-		return protocol.NewFailure(protocol.ErrIdempotencyConflict, errIdempotencyRebound.Error(), err)
-	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge), errors.Is(err, workspaceapp.ErrCWDUnavailable):
+		return protocol.NewFailure(protocol.ErrKeyConflict, errIdempotencyRebound.Error(), err)
+	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge):
+		return protocol.NewFailure(protocol.ErrTooLarge, "workspace instructions exceed the guidance budget", err)
+	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
 		return wireWorkspaceError(err)
-	case errors.Is(err, runs.ErrInputRequired):
-		return protocol.NewFailure(protocol.ErrInputInvalid, "input must contain content", err)
 	case flamemodel.IsInvalid(err),
 		errors.Is(err, runs.ErrInvalidRunOptions),
-		errors.Is(err, runs.ErrUnsupportedMedia),
 		errors.Is(err, runs.ErrInvalidStart),
 		errors.Is(err, session.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
@@ -238,14 +239,14 @@ func wireRunStartErr(err error) error {
 	case errors.Is(err, runs.ErrInstallationChanged), errors.Is(err, framehost.ErrStaleBinding):
 		return pluginChanged(err)
 	case errors.Is(err, session.ErrNotFound):
-		return protocol.ErrSessionNotFound
+		return protocol.ErrNotFound
 	case errors.Is(err, project.ErrNotFound):
-		return protocol.ErrProjectNotFound
+		return protocol.ErrNotFound
 	default:
 		return mapModelError(err)
 	}
 }
 
 func pluginChanged(err error) error {
-	return protocol.NewFailure(protocol.ErrPluginChanged, "a plugin installation changed while the run was being prepared; nothing was started", err)
+	return protocol.NewFailure(protocol.ErrConditionStale, "a plugin changed during run preparation", err)
 }

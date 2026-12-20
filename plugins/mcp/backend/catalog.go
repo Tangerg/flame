@@ -27,7 +27,7 @@ const attemptsSchema = `CREATE TABLE IF NOT EXISTS attempts(
  status TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER,
  CHECK(finished IS NULL OR finished>=started),
  CHECK((status='` + string(wire.Pending) + `' AND finished IS NULL) OR
- (status IN ('` + string(wire.Unconfirmed) + `','` + string(wire.Succeeded) + `','` + string(wire.Failed) + `','` + string(wire.Canceled) + `') AND finished IS NOT NULL))
+ (status IN ('` + string(wire.Unconfirmed) + `','` + string(wire.Succeeded) + `','` + string(wire.Failed) + `','` + string(wire.Canceled) + `','` + string(wire.Denied) + `','` + string(wire.Expired) + `') AND finished IS NOT NULL))
 )`
 
 type catalog struct {
@@ -68,16 +68,21 @@ func (c catalog) prepareChange(ctx context.Context, change wire.Change) (plugins
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
 	if change.Replacement == nil {
-		return pluginstorage.NewCommandPlan(wire.Applied, func(ctx context.Context) error {
-			if _, err := c.db.Executor(ctx).ExecContext(ctx, `DELETE FROM entries WHERE name=?`, change.Name); err != nil {
-				return err
-			}
-			return c.cancelPending(ctx, change.Name, c.now())
+		var pending bool
+		if err := c.db.Executor(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM attempts WHERE name=? AND status=?)`, change.Name, wire.Pending).Scan(&pending); err != nil {
+			return pluginstorage.CommandPlan[wire.Decision]{}, err
+		}
+		if pending {
+			return pluginstorage.NewCommandPlan(wire.Busy, nil)
+		}
+		return pluginstorage.NewCommandPlan(wire.Removed(c.now()), func(ctx context.Context) error {
+			_, err := c.db.Executor(ctx).ExecContext(ctx, `DELETE FROM entries WHERE name=?`, change.Name)
+			return err
 		})
 	}
 	settings := *change.Replacement
 	revision = rand.Text()
-	return pluginstorage.NewCommandPlan(wire.Applied, func(ctx context.Context) error {
+	return pluginstorage.NewCommandPlan(wire.Saved(revision), func(ctx context.Context) error {
 		if _, err := c.db.Executor(ctx).ExecContext(ctx, `INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET revision=excluded.revision,grant=excluded.grant, enabled=excluded.enabled, description=excluded.description, handshake_seconds=excluded.handshake_seconds`, change.Name, revision, settings.LaunchGrant, settings.Enabled, settings.Description, settings.HandshakeSeconds); err != nil {
 			return err
 		}
@@ -106,10 +111,15 @@ func (c catalog) prepareStart(ctx context.Context, start wire.Start) (pluginstor
 		return pluginstorage.CommandPlan[wire.StartDecision]{}, err
 	}
 	now := c.now()
-	return pluginstorage.NewCommandPlan(wire.StartAccepted, func(ctx context.Context) error {
-		if err := c.cancelPending(ctx, start.Name, now); err != nil {
-			return err
-		}
+	var active string
+	err = c.db.Executor(ctx).QueryRowContext(ctx, `SELECT id FROM attempts WHERE name=? AND status=?`, start.Name, wire.Pending).Scan(&active)
+	if err == nil {
+		return pluginstorage.NewCommandPlan(wire.InProgress(active), nil)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return pluginstorage.CommandPlan[wire.StartDecision]{}, err
+	}
+	return pluginstorage.NewCommandPlan(wire.Started(now), func(ctx context.Context) error {
 		connection := c.db.Executor(ctx)
 		if _, err := connection.ExecContext(ctx, `DELETE FROM attempts WHERE finished<=?`, now.Add(-wire.AttemptRetentionSeconds*time.Second).UnixNano()); err != nil {
 			return err
@@ -120,7 +130,7 @@ func (c catalog) prepareStart(ctx context.Context, start wire.Start) (pluginstor
 }
 
 func (c catalog) prepareFinish(ctx context.Context, completion wire.Completion) (pluginstorage.CommandPlan[wire.Decision], error) {
-	if completion.Status != wire.Succeeded && completion.Status != wire.Failed && completion.Status != wire.Canceled {
+	if completion.Status != wire.Succeeded && completion.Status != wire.Failed && completion.Status != wire.Canceled && completion.Status != wire.Expired && completion.Status != wire.Denied {
 		return pluginstorage.NewCommandPlan(wire.Conflict, nil)
 	}
 	var pending bool

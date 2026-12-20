@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
+	"slices"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -23,7 +25,7 @@ import (
 
 type storedOutcome struct {
 	Value   jsontext.Value        `json:"value,omitzero"`
-	Problem *protocol.ProblemData `json:"problem,omitzero"`
+	Problem *protocol.FailureData `json:"problem,omitzero"`
 }
 
 func encodeAcknowledgement(err error) ([]byte, error) {
@@ -41,25 +43,18 @@ type keyedCall struct {
 	admit       operation.ReplayAdmission
 }
 
-type ownedReplay func(target any, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult
+type ownedReplay func(target *Handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult
 
 var errIdempotencyRebound = errors.New("idempotency key is already bound to another operation")
 
 func (e *Endpoint) replayOperation(ctx context.Context, method *Method, parameters admittedParameters, key string) protocol.OperationResult {
-	var admit operation.ReplayAdmission
-	switch method.Meta.Idempotency {
-	case idempotencyRequiredReplayResponse:
-		// A stable receipt can be read while the capability it took to produce it is unavailable.
-		admit = func(ctx context.Context) error {
-			if failure := e.enforceCapabilities(ctx, method.Meta, parameters.members); failure != nil {
-				return failure
-			}
-			return nil
+	// The original receipt can be read while the capability used to produce it
+	// is unavailable. Check today's requirements only for a new admission.
+	admit := func(ctx context.Context) error {
+		if failure := e.enforceCapabilities(method.Meta, parameters.members); failure != nil {
+			return failure
 		}
-	case idempotencyReplayResponse:
-		if failure := e.enforceCapabilities(ctx, method.Meta, parameters.members); failure != nil {
-			return failed(failure)
-		}
+		return nil
 	}
 	fingerprint, err := operationFingerprint(method.Meta.Name, parameters.value)
 	if err != nil {
@@ -74,12 +69,12 @@ func (c keyedCall) result(ctx context.Context, payload []byte, err error) protoc
 	case err == nil:
 		return replayOutcome(c.method, payload)
 	case errors.Is(err, frame.ErrConflict):
-		return failed(protocol.NewFailure(protocol.ErrIdempotencyConflict, errIdempotencyRebound.Error()))
+		return failed(protocol.NewFailure(protocol.ErrKeyConflict, errIdempotencyRebound.Error()))
 	case errors.Is(err, operation.ErrOutcomePending):
 		c.reportUnconfirmed(ctx, err)
-		return failed(protocol.NewFailure(protocol.ErrIdempotencyInProgress, operation.ErrOutcomePending.Error()))
+		return failed(protocol.NewFailure(protocol.ErrCommandProcessing, operation.ErrOutcomePending.Error()))
 	case errors.Is(err, operation.ErrInProgress):
-		return failed(protocol.NewFailure(protocol.ErrIdempotencyInProgress, operation.ErrInProgress.Error()))
+		return failed(protocol.NewFailure(protocol.ErrCommandProcessing, operation.ErrInProgress.Error()))
 	default:
 		return failed(projectError(err))
 	}
@@ -92,13 +87,25 @@ func (c keyedCall) reportUnconfirmed(ctx context.Context, err error) {
 
 func (c keyedCall) invokeAtomic(ctx context.Context, commit func(atomicOutcome) error) protocol.OperationResult {
 	payload, err := c.replay.InvokeAtomic(ctx, c.key, c.fingerprint, c.admit, func(complete *operation.AtomicCompletion) error {
-		return commit(atomicOutcome{method: c.method, complete: complete})
+		err := commit(atomicOutcome{method: c.method, complete: complete})
+		if err == nil || complete.Attempted() {
+			return err
+		}
+		// An admission failure leaves the key unused. A business refusal made
+		// before the write is a decision and must survive subsequent changes.
+		failure := projectError(err)
+		if protocol.ProblemScope(failure.Problem().Code) == protocol.ProblemCommon {
+			return err
+		}
+		return complete.Commit(ctx, func(context.Context) ([]byte, error) {
+			return encodeStoredOutcome(failed(failure))
+		})
 	})
 	return c.result(ctx, payload, err)
 }
 
-func atomicReplay[Capability, Params any](commit func(Capability, context.Context, Params, atomicOutcome) error) func(Capability, context.Context, Params, keyedCall) protocol.OperationResult {
-	return func(owner Capability, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+func atomicReplay[Params any](commit func(*Handler, context.Context, Params, atomicOutcome) error) func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult {
+	return func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
 			return commit(owner, ctx, in, outcome)
 		})
@@ -127,27 +134,17 @@ func (o atomicOutcome) project() operation.Reply[project.Project] {
 	})
 }
 
-func (o atomicOutcome) settleRefusal(ctx context.Context, err error) error {
-	if err == nil || o.complete.Attempted() {
-		return err
-	}
-	return o.commitFailure(ctx, err)
-}
-
-func (o atomicOutcome) commitFailure(ctx context.Context, cause error) error {
-	return o.complete.Commit(ctx, func(context.Context) ([]byte, error) {
-		return encodeStoredOutcome(failed(projectError(cause)))
-	})
-}
-
 func atomicReply[T any](complete *operation.AtomicCompletion, encode func(T) ([]byte, error)) operation.Reply[T] {
+	return atomicWriteReply(complete, func(_ context.Context, value T) ([]byte, error) { return encode(value) })
+}
+func atomicWriteReply[T any](complete *operation.AtomicCompletion, encode func(context.Context, T) ([]byte, error)) operation.Reply[T] {
 	return func(ctx context.Context, write func(context.Context) (T, error)) error {
 		return complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
 			value, err := write(tx)
 			if err != nil {
 				return nil, err
 			}
-			return encode(value)
+			return encode(tx, value)
 		})
 	}
 }
@@ -177,6 +174,9 @@ func replayOutcome(method *Method, payload []byte) protocol.OperationResult {
 	value, err := method.Meta.DecodeResult(stored.Value)
 	if err != nil {
 		return failed(projectError(fmt.Errorf("idempotency: decode stored result: %w", err)))
+	}
+	if rollback, ok := value.(*protocol.RollbackResult); ok {
+		expireDraft(rollback)
 	}
 	return protocol.OperationResult{Value: value}
 }
@@ -212,4 +212,33 @@ func operationFingerprint(name Name, parameters any) (string, error) {
 	_, _ = hash.Write([]byte{0})
 	_, _ = hash.Write(encoded)
 	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*Handler, context.Context, P) (*T, error)) {
+	meta.Result = reflect.TypeFor[*T]()
+
+	loss := protocol.ErrOutcomeUnknown
+	if slices.Contains(meta.Errors, protocol.ErrEffectUnresolved) {
+		loss = protocol.ErrEffectUnresolved
+	}
+	method := registry.command(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, func() ([]byte, error) {
+			value, err := apply(owner, ctx, in)
+			if err != nil {
+				if projectError(err).Problem().Recovery == protocol.RecoverLookup {
+					return nil, err
+				}
+				return encodeAcknowledgement(err)
+			}
+			return encodeAtomicResult(call.method, value)
+		})
+		if errors.Is(err, operation.ErrOutcomePending) {
+			if err != operation.ErrOutcomePending {
+				call.reportUnconfirmed(ctx, err)
+			}
+			return failed(projectError(loss))
+		}
+		return call.result(ctx, payload, err)
+	})
+	method.dispatchLoss = loss
 }

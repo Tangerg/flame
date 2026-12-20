@@ -1,3 +1,5 @@
+import { installationTarget } from "../adapters/packages";
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";
@@ -5,11 +7,9 @@ import { checkRequest, RpcProtocolError } from "@flame/runtime-client";
 import { validateWire } from "@flame/runtime-client/validation";
 import type {
   ConfigurePluginRequest,
-  PluginComponentChange,
   PluginInput,
   PluginInputState,
-  PluginInstallation,
-  PluginValueChange,
+  SecretEdit,
 } from "@flame/runtime-client/wire";
 import {
   Button,
@@ -52,36 +52,33 @@ const styles = stylex.create({
   },
 });
 
-type ConfigurationChanges = Pick<
-  ConfigurePluginRequest,
-  "valueChanges" | "serverChanges" | "skillChanges"
->;
+type ConfigurationChanges = Required<Pick<ConfigurePluginRequest, "inputs" | "servers" | "skills">>;
 
 type ConfigurationDraft =
   { kind: "form"; changes: ConfigurationChanges } | { kind: "json"; source: string };
 
 export type PackageConfigurationEdit = {
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   runtime: string;
   draft: ConfigurationDraft;
 };
 
 const emptyChanges: ConfigurationChanges = {
-  valueChanges: {},
-  serverChanges: {},
-  skillChanges: {},
+  inputs: {},
+  servers: {},
+  skills: {},
 };
 
 function configureRequest(
-  installation: PluginInstallation,
+  installation: InstalledPackage,
   changes: ConfigurationChanges,
 ): ConfigurePluginRequest {
-  return { ...changes, installationId: installation.id, digest: installation.selected.digest };
+  return { ...changes, ...installationTarget(installation) };
 }
 
 function readJsonChanges(
   t: Translate,
-  installation: PluginInstallation,
+  installation: InstalledPackage,
   source: string,
 ): { request: ConfigurePluginRequest } | { error: string } {
   let value: unknown;
@@ -105,8 +102,7 @@ function readJsonChanges(
     request = checkRequest("plugins.configure", {
       ...emptyChanges,
       ...value,
-      installationId: installation.id,
-      digest: installation.selected.digest,
+      ...installationTarget(installation),
     });
   } catch (error) {
     if (!(error instanceof RpcProtocolError)) throw error;
@@ -117,21 +113,21 @@ function readJsonChanges(
     );
   }
 
-  const release = installation.selected;
+  const release = installation.release;
   const declarations = [
-    ["valueChanges", release.inputs.map(({ id }) => id)],
-    ["serverChanges", release.servers.map(({ name }) => name)],
-    ["skillChanges", release.skills.map(({ name }) => name)],
+    ["inputs", release.inputs.map(({ id }) => id)],
+    ["servers", release.servers.map(({ id }) => id)],
+    ["skills", release.skills.map(({ id }) => id)],
   ] as const;
   for (const [group, names] of declarations) {
-    const unknown = Object.keys(request[group]).find((name) => !names.includes(name));
+    const unknown = Object.keys(request[group] ?? {}).find((name) => !names.includes(name));
     if (unknown !== undefined) return invalidField(group + "." + unknown);
   }
   return { request };
 }
 
 export function packageConfigurationEdit(
-  installation: PluginInstallation,
+  installation: InstalledPackage,
   runtime: string,
 ): PackageConfigurationEdit {
   return { installation, runtime, draft: { kind: "form", changes: emptyChanges } };
@@ -183,7 +179,7 @@ export function PackageConfigurationDialog({
   const form = draft?.kind === "form" ? draft.changes : undefined;
   const json = draft?.kind === "json" ? draft : undefined;
   const installation = edit?.installation;
-  const release = installation?.selected;
+  const release = installation?.release;
   const initialFocus = () =>
     body.current?.querySelector<HTMLElement>(
       '[data-slot="input"], [data-slot="textarea"], [role="switch"]',
@@ -200,8 +196,8 @@ export function PackageConfigurationDialog({
   }, [error]);
 
   const invalidInputs = new Set<string>();
-  for (const [name, change] of Object.entries(form?.valueChanges ?? {})) {
-    if (validateWire("PluginValueChange", change).length > 0) invalidInputs.add(name);
+  for (const [name, change] of Object.entries(form?.inputs ?? {})) {
+    if (validateWire("SecretEdit", change).length > 0) invalidInputs.add(name);
   }
   const formChanged = !!form && Object.values(form).some((group) => Object.keys(group).length > 0);
 
@@ -226,8 +222,8 @@ export function PackageConfigurationDialog({
     const request = readCurrentJson();
     if (request) {
       setJsonError("");
-      const { valueChanges, serverChanges, skillChanges } = request;
-      changeForm({ valueChanges, serverChanges, skillChanges });
+      const { inputs = {}, servers = {}, skills = {} } = request;
+      changeForm({ inputs, servers, skills });
     }
   }
 
@@ -283,14 +279,14 @@ export function PackageConfigurationDialog({
                           <ConfigurationInput
                             key={input.id}
                             input={input}
-                            initial={installation.inputStates[input.id]}
-                            change={getChange(form.valueChanges, input.id)}
+                            initial={installation.inputs[input.id]}
+                            change={getChange(form.inputs, input.id)}
                             busy={busy}
                             invalid={invalidInputs.has(input.id)}
                             onChange={(change) =>
                               changeForm({
                                 ...form,
-                                valueChanges: updateDraft(form.valueChanges, input.id, change),
+                                inputs: updateDraft(form.inputs, input.id, change),
                               })
                             }
                           />
@@ -301,17 +297,17 @@ export function PackageConfigurationDialog({
                       title={t("packages.configuration.servers")}
                       components={release.servers}
                       disabledNames={installation.disabledServers}
-                      changes={form.serverChanges}
+                      changes={form.servers}
                       busy={busy}
-                      onChange={(serverChanges) => changeForm({ ...form, serverChanges })}
+                      onChange={(servers) => changeForm({ ...form, servers })}
                     />
                     <ComponentSwitches
                       title={t("tools.family.skills")}
                       components={release.skills}
                       disabledNames={installation.disabledSkills}
-                      changes={form.skillChanges}
+                      changes={form.skills}
                       busy={busy}
-                      onChange={(skillChanges) => changeForm({ ...form, skillChanges })}
+                      onChange={(skills) => changeForm({ ...form, skills })}
                     />
                   </>
                 )}
@@ -406,17 +402,17 @@ function ConfigurationInput({
 }: {
   input: PluginInput;
   initial: PluginInputState | undefined;
-  change: PluginValueChange | undefined;
+  change: SecretEdit | undefined;
   busy: boolean;
   invalid: boolean;
-  onChange(change?: PluginValueChange): void;
+  onChange(change?: SecretEdit): void;
 }) {
   const t = useT();
   const errorId = useId();
-  const original = !input.secret && initial?.type === "value" ? initial.value : undefined;
-  const stored = original !== undefined || initial?.type === "configured";
-  const clearing = change?.type === "clear";
-  const value = (change?.type === "set" ? change.value : clearing ? "" : original) ?? "";
+  const original = !input.secret && initial?.state === "value" ? initial.value : undefined;
+  const stored = original !== undefined || initial?.state === "configured";
+  const clearing = change?.op === "clear";
+  const value = (change?.op === "set" ? change.value : clearing ? "" : original) ?? "";
   const label = input.required
     ? t("packages.configuration.requiredInput", { name: input.id })
     : input.id;
@@ -436,7 +432,7 @@ function ConfigurationInput({
     autoComplete: "off",
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = event.target.value;
-      onChange(text === (original ?? "") ? undefined : { type: "set", value: text });
+      onChange(text === (original ?? "") ? undefined : { op: "set", value: text });
     },
   };
   return (
@@ -469,7 +465,7 @@ function ConfigurationInput({
               : "packages.configuration.clearValueFor",
             { name: input.id },
           )}
-          onClick={() => onChange(clearing ? undefined : { type: "clear" })}
+          onClick={() => onChange(clearing ? undefined : { op: "clear" })}
           variant="ghost"
           size="sm"
         >
@@ -494,27 +490,26 @@ function ComponentSwitches({
   onChange,
 }: {
   title: string;
-  components: readonly { name: string }[];
+  components: readonly { id: string }[];
   disabledNames: readonly string[];
-  changes: Readonly<Record<string, PluginComponentChange>>;
+  changes: Readonly<Record<string, boolean>>;
   busy: boolean;
-  onChange(changes: Readonly<Record<string, PluginComponentChange>>): void;
+  onChange(changes: Readonly<Record<string, boolean>>): void;
 }) {
   if (components.length === 0) return null;
   return (
     <FormSection title={title}>
-      {components.map(({ name }) => {
+      {components.map(({ id: name }) => {
         const enabled = !disabledNames.includes(name);
         const change = getChange(changes, name);
         return (
           <div key={name} {...stylex.props(styles.toggle, type.uiMd)}>
             <span>{name}</span>
             <Switch
-              checked={change === undefined ? enabled : change === "enable"}
+              checked={change ?? enabled}
               disabled={busy}
               onCheckedChange={(checked) => {
-                const next = checked ? "enable" : "disable";
-                onChange(updateDraft(changes, name, checked === enabled ? undefined : next));
+                onChange(updateDraft(changes, name, checked === enabled ? undefined : checked));
               }}
             >
               <Switch.Content aria-label={name}>

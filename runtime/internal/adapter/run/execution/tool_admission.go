@@ -25,7 +25,6 @@ func (o *observedInteractionTool) authorizationRequest(callID string, arguments 
 		CallID: callID, Tool: o.ref, Title: definition.Title, QualifiedName: definition.Name != o.ref.ModelName(),
 		SourceFingerprint: o.sourceFingerprint, InputSchema: string(o.binding.Contract().Definition().InputSchema.JSON()), Arguments: arguments,
 		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
-		ShellCommand: o.interpreter.ShellCommand(o.ref, arguments.Canonical()),
 	}
 }
 

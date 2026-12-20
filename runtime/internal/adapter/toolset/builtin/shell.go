@@ -130,7 +130,12 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if !attached {
 		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
 	}
-	sh, err := c.shells.Launch(ctx, executionctx.SessionID(ctx).String(), cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
+	binding := executionctx.ToolBinding(ctx)
+	if binding.ItemID.IsZero() || binding.RunID.IsZero() {
+		return "", pluginsdk.DefiniteToolFailure(errors.New("shell: launch requires a committed tool item"))
+	}
+	origin := session.ShellOrigin{SessionID: executionctx.SessionID(ctx).String(), RunID: binding.RunID.String(), ItemID: binding.ItemID.String(), Title: a.Description}
+	sh, err := c.shells.Launch(ctx, origin, cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
 	if err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
@@ -312,7 +317,7 @@ func (c *commandTools) stop(ctx context.Context, a shellIDArgs) (string, error) 
 	if err := a.validate(); err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	requested, err := c.shells.Stop(executionctx.SessionID(ctx).String(), a.ShellID)
+	_, requested, err := c.shells.Stop(executionctx.SessionID(ctx).String(), a.ShellID)
 	switch {
 	case errors.Is(err, session.ErrShellNotFound):
 		return "", pluginsdk.DefiniteToolFailure(err)
@@ -329,7 +334,7 @@ func (c *commandTools) release(ctx context.Context, a shellIDArgs) (string, erro
 	if err := a.validate(); err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	if err := c.shells.Release(executionctx.SessionID(ctx).String(), a.ShellID); err != nil {
+	if err := c.shells.Release(executionctx.SessionID(ctx).String(), a.ShellID, ""); err != nil {
 		if errors.Is(err, session.ErrShellNotFound) || errors.Is(err, session.ErrShellRunning) {
 			return "", pluginsdk.DefiniteToolFailure(err)
 		}

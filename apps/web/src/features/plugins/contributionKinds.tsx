@@ -1,3 +1,6 @@
+import type { PluginClientComponent } from "@flame/runtime-client/wire";
+
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { InstalledMessageAction } from "@/features/plugins/ui/InstalledMessageAction";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
@@ -26,7 +29,6 @@ import {
   type InstalledComponentProps,
 } from "@/features/plugins/ui/InstalledComponent";
 import { type FlameClient } from "@flame/runtime-client";
-import { type PluginInstallation } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import {
   WORKSPACE_VIEW,
@@ -44,14 +46,18 @@ import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolCompone
 import { type CapturedFile, type CapturedToolResult } from "@flame/component-sdk";
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { installedWorkspaceViewTitle, packageScopedId } from "@/features/plugins/adapters/packages";
+import {
+  installedWorkspaceViewTitle,
+  releaseID,
+  packageScopedId,
+} from "@/features/plugins/adapters/packages";
 
-type ComponentEntry = PluginInstallation["selected"]["components"][number];
+type ComponentEntry = PluginClientComponent;
 
 // One installed component and the scope that owns everything it contributes.
 interface PackageComponent {
   lifetime: ContributionScope;
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   entry: ComponentEntry;
   id: string;
   failureScope: string;
@@ -82,7 +88,7 @@ function contributeFileRenderer({
   modules,
   load,
 }: PackageComponent) {
-  if (!entry.selector || entry.selector.type !== "fileExtension")
+  if (!entry.selector || entry.selector.kind !== "fileExtension")
     throw new Error("File component requires an extension selector");
   const File = lazy(async () => {
     const rendering = await load();
@@ -124,7 +130,7 @@ function contributeToolResultRenderer({
   modules,
   load,
 }: PackageComponent) {
-  if (!entry.selector || entry.selector.type === "fileExtension")
+  if (!entry.selector || entry.selector.kind === "fileExtension")
     throw new Error("Tool result component requires a result selector");
   const Result = lazy(async () => {
     const rendering = await load();
@@ -330,7 +336,7 @@ function contributePlacedComponent(
     {
       id,
       ...installedWorkspaceViewTitle(installation, entry),
-      release: { installationId: installation.id, digest: installation.selected.digest },
+      release: releaseID(installation),
       ...workspaceViewDestination(entry),
       component: PlacedComponent,
     },
@@ -341,30 +347,30 @@ function contributePlacedComponent(
 export function contributeThemes(
   themeAccess: ThemeAccess,
   lifetime: ContributionScope,
-  installation: PluginInstallation,
+  installation: InstalledPackage,
 ) {
-  const release = installation.selected;
+  const release = installation.release;
   for (const theme of release.themes) {
     const { background, foreground, accent, muted, border } = theme.colors;
     contributePaletteTheme(themeAccess.preference, lifetime, {
       id: packageScopedId(installation.id, theme.id),
-      label: { text: `${release.name} · ${theme.title}` },
+      label: { text: `${release.summary.name} · ${theme.title}` },
       scheme: theme.scheme,
       palette: { background, foreground, accent, muted, border },
     });
   }
 }
 
-export function localeSources(client: FlameClient, admitted: PluginInstallation[]) {
+export function localeSources(client: FlameClient, admitted: InstalledPackage[]) {
   return admitted.flatMap((installation) =>
-    installation.selected.locales.map((locale) => {
+    installation.release.locales.map((locale) => {
       const request = {
         installationId: installation.id,
-        digest: installation.selected.digest,
+        release: installation.selected.digest,
         tag: locale.tag,
       };
       return {
-        key: JSON.stringify([request.installationId, request.digest, request.tag]),
+        key: JSON.stringify([request.installationId, request.release, request.tag]),
         tag: locale.tag,
         title: locale.title,
         load: async (signal: AbortSignal) =>

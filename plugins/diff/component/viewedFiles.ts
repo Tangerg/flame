@@ -1,6 +1,6 @@
 import type { ComponentSource } from "@flame/component-sdk";
-import type { DiffMode } from "@flame/runtime-client/wire";
 import type { FileVersion, ViewedFiles } from "./diffRead";
+import type { Query } from "./visualDiff";
 
 function createViewedFiles() {
   const sessions = new Map<string, ViewedFiles>();
@@ -15,7 +15,12 @@ function createViewedFiles() {
         listeners.delete(listener);
       };
     },
-    update(scope: string, mode: DiffMode, path: string, version?: FileVersion) {
+    update(
+      scope: string,
+      mode: Query["mode"],
+      path: string,
+      version?: FileVersion,
+    ) {
       const previous = sessions.get(scope);
       const files = new Map(previous?.[mode]);
       if (version) files.set(path, version);
@@ -42,25 +47,39 @@ const releasesByRuntime = new WeakMap<
 >();
 
 // The summary action and reader are admitted separately within the same release.
-export function captureViewedFiles({ component, runtimeIdentity, signal }: ComponentSource) {
+export function captureViewedFiles({
+  component,
+  runtimeIdentity,
+  signal,
+}: ComponentSource) {
   signal.throwIfAborted();
   let releases = releasesByRuntime.get(runtimeIdentity);
   if (!releases) {
     releases = new Map();
     releasesByRuntime.set(runtimeIdentity, releases);
   }
-  const key = JSON.stringify([component.installationId, component.digest]);
-  const release = releases.get(key) ?? { files: createViewedFiles(), sources: 0 };
+  const key = JSON.stringify([component.installationId, component.release]);
+  const release = releases.get(key) ?? {
+    files: createViewedFiles(),
+    sources: 0,
+  };
   releases.set(key, release);
   release.sources += 1;
-  signal.addEventListener("abort", () => {
-    if (--release.sources !== 0) return;
-    releases.delete(key);
-    release.files.clear();
-  }, { once: true });
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (--release.sources !== 0) return;
+      releases.delete(key);
+      release.files.clear();
+    },
+    { once: true },
+  );
   return release.files;
 }
 
-export function viewedFilesScope(sessionId: string | undefined, path: string) {
-  return JSON.stringify([sessionId, path]);
+export function viewedFilesScope(
+  sessionId: string | undefined,
+  workspaceId: string,
+) {
+  return JSON.stringify([sessionId, workspaceId]);
 }

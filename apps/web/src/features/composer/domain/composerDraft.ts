@@ -1,4 +1,4 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftFile, DraftPart } from "@/features/agent/public/contentBlock";
 import {
   DraftContent,
   parseComposerSlashCommand,
@@ -17,7 +17,8 @@ export interface DraftTextAttachment {
 }
 
 export type DurableDraftAttachment = DraftReference | DraftTextAttachment;
-export type ComposerAttachment = DurableDraftAttachment | DraftImage;
+export type ComposerAttachment =
+  DurableDraftAttachment | DraftImage | (DraftFile & { readonly id: string });
 
 export interface DurableComposerDraft {
   readonly content: DraftContent;
@@ -29,7 +30,8 @@ function textAttachment(text: string, revision: string, id = revision): DraftTex
   return { kind: "text", id, revision, text };
 }
 
-const durable = (part: ComposerAttachment): part is DurableDraftAttachment => part.kind !== "image";
+const durable = (part: ComposerAttachment): part is DurableDraftAttachment =>
+  part.kind === "text" || part.kind === "reference";
 const isImage = (part: ComposerAttachment): part is DraftImage => part.kind === "image";
 
 function sameDurableParts(
@@ -42,15 +44,27 @@ function sameDurableParts(
   return saved.length === next.length && saved.every((part, index) => part === next[index]);
 }
 
-function inputPart(attachment: ComposerAttachment): InputBlock {
+function inputPart(attachment: ComposerAttachment): DraftPart {
   switch (attachment.kind) {
     case "image":
       if (attachment.status !== "ready") throw new Error("draft image is not ready to send");
-      return { type: "image", mime: attachment.mime, data: attachment.data };
+      return {
+        kind: "image",
+        mime: attachment.mime,
+        data: attachment.data,
+        label: attachment.label,
+      };
+    case "attachment":
+      return {
+        kind: "attachment",
+        content: attachment.content,
+        label: attachment.label,
+        data: attachment.data,
+      };
     case "reference":
-      return { type: "reference", label: attachment.label, text: attachment.text };
+      return { kind: "reference", label: attachment.label, text: attachment.text };
     case "text":
-      return { type: "text", text: attachment.text };
+      return { kind: "text", text: attachment.text };
   }
 }
 
@@ -69,13 +83,13 @@ export class ComposerDraft {
     return ComposerDraft.EMPTY;
   }
 
-  static fromInput(input: InputBlock[], newId: () => string): ComposerDraft {
+  static fromInput(input: DraftPart[], newId: () => string): ComposerDraft {
     let editor: DraftContent | undefined;
     const before: ComposerAttachment[] = [];
     const after: ComposerAttachment[] = [];
     for (const part of input) {
       const side = editor ? after : before;
-      switch (part.type) {
+      switch (part.kind) {
         case "text":
           if (editor) after.push(textAttachment(part.text, newId()));
           else editor = DraftContent.fromText(part.text);
@@ -83,8 +97,19 @@ export class ComposerDraft {
         case "reference":
           side.push({ kind: "reference", label: part.label, text: part.text, id: newId() });
           break;
+        case "attachment":
+          side.push({ ...part, id: newId() });
+          break;
         case "image":
-          side.push({ kind: "image", mime: part.mime, data: part.data, id: newId(), status: "ready" });
+          side.push({
+            label: part.label,
+            name: part.label,
+            kind: "image",
+            mime: part.mime,
+            data: part.data,
+            id: newId(),
+            status: "ready",
+          });
           break;
       }
     }
@@ -132,25 +157,39 @@ export class ComposerDraft {
     return this.attachments.some((part) => part.kind === "image" && part.status === "pending");
   }
 
-  toInput(): InputBlock[] {
+  toInput(): DraftPart[] {
     const parts = this.beforeEditor.map(inputPart);
-    if (this.value) parts.push({ type: "text", text: this.value });
+    if (this.value) parts.push({ kind: "text", text: this.value });
     return parts.concat(this.afterEditor.map(inputPart));
   }
 
-  matchesInput(input: readonly InputBlock[]): boolean {
+  matchesInput(input: readonly DraftPart[]): boolean {
     if (!this.attachmentsReady) return false;
     const parts = this.toInput();
     if (parts.length !== input.length) return false;
     return parts.every((part, index) => {
       const other = input[index]!;
-      switch (part.type) {
+      switch (part.kind) {
         case "text":
-          return other.type === "text" && part.text === other.text;
+          return other.kind === "text" && part.text === other.text;
         case "image":
-          return other.type === "image" && part.mime === other.mime && part.data === other.data;
+          return (
+            other.kind === "image" &&
+            part.mime === other.mime &&
+            part.data === other.data &&
+            part.label === other.label
+          );
+        case "attachment":
+          return (
+            other.kind === "attachment" &&
+            part.content.sha256 === other.content.sha256 &&
+            part.content.mediaType === other.content.mediaType &&
+            part.label === other.label
+          );
         case "reference":
-          return other.type === "reference" && part.label === other.label && part.text === other.text;
+          return (
+            other.kind === "reference" && part.label === other.label && part.text === other.text
+          );
       }
     });
   }

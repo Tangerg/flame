@@ -31,13 +31,10 @@ func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (p
 		})
 	}
 
-	var prompts []transcript.Interrupt
 	for _, request := range requests {
-		prompt, err := r.parkInterrupt(&p, request)
-		if err != nil {
+		if err := r.parkInterrupt(&p, request); err != nil {
 			return parkedMember{}, err
 		}
-		prompts = append(prompts, prompt)
 	}
 	p.drained = r.resume.remainingDrainedTools()
 	for _, ref := range started {
@@ -51,11 +48,11 @@ func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (p
 	if err != nil {
 		return parkedMember{}, err
 	}
-	r.finishSegment(&p.reduction, SegmentFinished{Run: waiting, Interrupts: prompts})
+	p.commit.Run = &waiting
 	return p, p.validate(run.Waiting)
 }
 
-func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) (transcript.Interrupt, error) {
+func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) error {
 	open := OpenInterrupt{MemberID: request.MemberID, RequestID: request.RequestID}
 	var item transcript.Item
 	switch prompt := request.Interrupt.(type) {
@@ -64,35 +61,31 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) (tr
 		invocation := transcript.ToolInvocation{
 			Name: name, Title: prompt.Title, Source: prompt.Tool, SourceFingerprint: prompt.SourceFingerprint, Input: transcript.AdmittedInput(arguments),
 		}
-		var reused bool
 		var err error
-		item, reused, err = r.reuseOrCreateToolItem(prompt.CallID, invocation, prompt.Tool.SafetyClass())
+		item, err = r.reuseOrCreateToolItem(prompt.CallID, invocation, prompt.Tool.SafetyClass())
 		if err != nil {
-			return transcript.Interrupt{}, err
+			return err
 		}
 		open.Approval = new(prompt.Review())
 		p.commit.Items = append(p.commit.Items, ItemWrite{item: item})
-		if !reused {
-			started, err := newToolItemStart(item)
-			if err != nil {
-				return transcript.Interrupt{}, err
-			}
-			p.events = append(p.events, ItemStarted{Item: started})
-		}
 	case QuestionPrompt:
 		id, err := r.nextItemID()
 		if err != nil {
-			return transcript.Interrupt{}, err
+			return err
 		}
 		item, err = transcript.NewQuestion(r.itemIdentity(id, r.now()), prompt.question())
 		if err != nil {
-			return transcript.Interrupt{}, err
+			return err
 		}
 		p.completeItem(ItemWrite{item: item})
 	default:
-		return transcript.Interrupt{}, fmt.Errorf("interrupt %T is invalid", request.Interrupt)
+		return fmt.Errorf("interrupt %T is invalid", request.Interrupt)
 	}
 	open.ItemID = item.ID()
 	p.interrupts = append(p.interrupts, open)
-	return open.project(item)
+	prompt, err := open.project(item)
+	if err != nil {
+		return err
+	}
+	return prompt.Validate()
 }

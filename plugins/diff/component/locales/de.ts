@@ -13,17 +13,17 @@ export const de: Record<string, string> = {
   "patch.wrap": "Zeilenumbruch aktivieren",
   "patch.unwrap": "Zeilenumbruch deaktivieren",
   "comparison.label": "Vergleich",
-  "comparison.worktree": "Nicht committete Änderungen",
+  "comparison.all": "Nicht committete Änderungen",
   "comparison.base": "Branch-Änderungen",
   "read.gitRequired":
     "Prüfe, ob Git installiert ist und dieser Ordner in einem Git-Repository liegt.",
   "read.failed": "Der Diff konnte nicht gelesen werden.",
-  "status.reading.worktree": "Nicht committete Änderungen werden gelesen…",
+  "status.reading.all": "Nicht committete Änderungen werden gelesen…",
   "status.reading.base": "Branch-Änderungen werden gelesen…",
-  "status.error.worktree":
+  "status.error.all":
     "Nicht committete Änderungen konnten nicht gelesen werden",
   "status.error.base": "Branch-Änderungen konnten nicht gelesen werden",
-  "status.stale.worktree":
+  "status.stale.all":
     "Zeigt nicht committete Änderungen aus dem letzten erfolgreichen Lesevorgang.",
   "status.stale.base":
     "Zeigt Branch-Änderungen aus dem letzten erfolgreichen Lesevorgang.",
@@ -43,18 +43,13 @@ export const de: Record<string, string> = {
   "filter.label": "Dateien filtern",
   "filter.placeholder": "Geänderte Datei finden…",
   "filter.clear": "Filter löschen",
-  partial:
-    "Teilweiser Diff. Es werden nur die enthaltenen Dateien und Zeilenänderungen angezeigt.",
   "files.changed_one": "{{count}} geänderte Datei",
   "files.changed_other": "{{count}} geänderte Dateien",
-  "files.included_one": "{{count}} enthaltene Datei",
-  "files.included_other": "{{count}} enthaltene Dateien",
   "files.match_one": "{{count}} von {{total}} Dateien stimmt überein",
   "files.match_other": "{{count}} von {{total}} Dateien stimmen überein",
   "stat.title": "Zeilenänderungen in enthaltenen Textdateien",
   "empty.title": "Keine Änderungen in diesem Vergleich",
   "file.unchanged": "Keine Änderungen an dieser Datei in diesem Vergleich.",
-  "file.overBudget": "Diese Datei passt nicht in das Leselimit.",
   "nomatch.title": "Keine übereinstimmenden Dateien",
   "files.region": "Geänderte Dateien",
   "file.changes": "Änderungen in {{path}}",
@@ -69,9 +64,11 @@ export const de: Record<string, string> = {
   "file.status.modified": "Geändert",
   "file.status.deleted": "Gelöscht",
   "file.status.renamed": "Umbenannt",
+  "file.status.conflict": "Konflikt",
   "file.status.untracked": "Nicht verfolgt",
   "reader.region": "Scrollbarer Diff für {{path}}",
-  "reader.updated": "Der Diff hat sich geändert. Die Prüfung beginnt wieder oben.",
+  "reader.updated":
+    "Der Diff hat sich geändert. Die Prüfung beginnt wieder oben.",
   "details.file": "Datei",
   "details.emptyTree":
     "Noch keine Commits. Änderungen werden mit einem leeren Baum verglichen.",
@@ -84,15 +81,18 @@ export const de: Record<string, string> = {
   "baseline.head": "HEAD",
   "terminal.open": "Arbeitsverzeichnis im Terminal öffnen",
   "terminal.opened": "Dieses Arbeitsverzeichnis wurde im Terminal geöffnet.",
-  "terminal.failed": "Dieses Arbeitsverzeichnis konnte nicht im Terminal geöffnet werden.",
+  "terminal.failed":
+    "Dieses Arbeitsverzeichnis konnte nicht im Terminal geöffnet werden.",
   "baseline.mergeBase": "Merge-Basis",
-  "budget.empty": "Keine vollständige Datei passt in das Leselimit",
   "review.title": "Review-Feedback",
-  "read.manualRefresh": "Automatische Aktualisierung pausiert. Lade den Vergleich neu, um die letzten Änderungen zu sehen.",
+  "read.manualRefresh":
+    "Automatische Aktualisierung pausiert. Lade den Vergleich neu, um die letzten Änderungen zu sehen.",
   "review.viewed": "Gesehen",
   "review.again": "Erneut prüfen",
-  "review.updated": "Diese Datei wurde geändert, nachdem du sie als gesehen markiert hast.",
-  "review.remaining": "Noch {{remaining}} von {{total}} Dateien mit Vorschau anzusehen",
+  "review.updated":
+    "Diese Datei wurde geändert, nachdem du sie als gesehen markiert hast.",
+  "review.remaining":
+    "Noch {{remaining}} von {{total}} Dateien mit Vorschau anzusehen",
   "review.onlyPending": "Nur ungesehene Dateien",
   "review.nonePending": "Alle Dateien mit Vorschau wurden angesehen",
   "review.count": "Review-Feedback ({{count}})",
@@ -103,15 +103,18 @@ export const de: Record<string, string> = {
   "review.after": "Nach der Änderung",
   "review.line.before": "Vorher, Zeile {{line}}",
   "review.line.after": "Nachher, Zeile {{line}}",
-  "review.invalidLines": "Gib eine Zeile oder einen Bereich aus dem Diff ein, etwa 12–15.",
+  "review.invalidLines":
+    "Gib eine Zeile oder einen Bereich aus dem Diff ein, etwa 12–15.",
   "review.discard": "Kommentar verwerfen",
   "review.add": "Kommentar hinzufügen",
   "review.addFile": "Datei kommentieren",
   "review.remove": "Kommentar zu {{file}} entfernen",
-  "review.checkFailed": "Der Vergleich konnte nicht geprüft werden. Versuche es erneut.",
+  "review.checkFailed":
+    "Der Vergleich konnte nicht geprüft werden. Versuche es erneut.",
   "review.draftUnavailable": "Der Sitzungsentwurf ist nicht mehr verfügbar.",
   "review.stale": "Die Position könnte veraltet sein.",
-  "review.staleHelp": "Einige Positionen konnten im aktuellen Vergleich nicht bestätigt werden.",
+  "review.staleHelp":
+    "Einige Positionen konnten im aktuellen Vergleich nicht bestätigt werden.",
   "review.attach": "Zum Entwurf hinzufügen",
   "review.attachOriginal": "Ursprüngliche Kommentare zum Entwurf hinzufügen",
 };

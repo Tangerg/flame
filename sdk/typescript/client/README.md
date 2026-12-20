@@ -51,34 +51,34 @@ and principal that returned it.
   to order Runtime timestamps without losing fractional precision.
 - Keep a visual diff's baseline, patch, manifest, truncation and budget
   together. An empty truncated manifest can mean no complete file fit.
-- `runtimeEvents.subscribe` can share a connection for negotiated topics.
-  Each subscriber receives its own event data, including nested resource IDs.
-  Filtered events retain their source sequence numbers, so gaps can be
-  expected. The client verifies continuity before filtering. File watches
-  have dedicated connections. Abort or return the iterator to unsubscribe.
+- `runtime.watch({ topics }, signal)` returns `result` and `events`.
+  Identical topic requests can share a connection. Subscribe before reading
+  the catalog. Refresh affected projections on invalidation, resync and
+  reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.watch({ sessionId, after }, signal)` returns `result` and `events`.
-  Omit `after` for a snapshot. Each `change` replaces the bounded window
-  atomically and carries its previous cursor. Clear cached data on deletion.
-  After a reloadable `reset`, request a fresh baseline.
+  Omit `after` for a snapshot. Narrow `result.kind` to `snapshot` or `replay`.
+  The SDK skips repeat deliveries of the current cursor and rejects gaps.
+  Apply each change atomically before saving the cursor. Clear cached data
+  on deletion or loss of access. A reloadable `reset` needs a new baseline.
+- A `stream.error` frame rejects iteration with `RpcStreamError`. Honor
+  `reconnect` and `data.retryAfterMs` for observations. Resolve an interrupted
+  plugin command by its original key.
 - `models.role({ role })` returns a versioned selection. Supply that version
   to `models.setRole` even when clearing the choice with `model: null`.
-- A Run stream ends at `segment.finished` for **both** the acknowledged
-  root Run and Segment. Live previews may be discarded under pressure.
-  Keyed redelivery can return just the original acknowledgement. Use
-  `runs.subscribe` with the snapshot or Segment replay cursor to observe it.
-- `sessions.shells.subscribe({ sessionId, shellId, offset }, signal)` returns
-  the log at a byte offset followed by live writes and exit. Iterate `events`
-  through the last page even if earlier pages already include `exit`. Decode
-  each base64 page into bytes before decoding text across page boundaries.
-  Break after one page for a snapshot or use `nextOffset` to reconnect.
-  Subscribe to `shells.changed` to refresh the affected session's shell list.
+- `shells.watch({sessionId, shellId, offset}, signal)` acknowledges the
+  process and byte position. Decode each `data.bytes` as Base64 and use a
+  streaming decoder per channel. A first data page is sent even at the
+  live tail. Resume at `data.next` after an interruption. Only `exit` or
+  `gap` completes the byte stream. Stop and release are separate commands.
+  Release needs the version observed after exit.
 
 ## Send a command once
 
 Capture the returned mutation handle. A fresh invocation normally creates a
 new command. Use `handle.retry()` to retry that exact input and key. Explicit
-keys must contain 1–255 visible ASCII characters without spaces. HTTP metadata
-must round-trip exactly. A local staging failure can throw synchronously.
+keys require at least 128 random bits in 22–128 ASCII letters, digits,
+underscores or hyphens. HTTP metadata must round-trip exactly. A local
+staging failure can throw synchronously.
 
 `createMutationSettler().settle(open, options)` observes a command factory.
 Use `onCommand` to retain the handle. A deadline must be a positive whole
@@ -93,8 +93,8 @@ wait. A lookup can return `absent` before a late delivery reaches Runtime.
 `client.commands.retire({ key })` uses its own journal entry to prevent a
 future dispatch only where Runtime can prove no dispatch has occurred.
 
-The HTTP transport exposes `stageContent(upload, signal)` and
-`readContent(ref, signal)` after discovery. Retain the upload key and the
+Use `client.content.stage(upload, signal)` and
+`client.content.read(ref, signal)` after discovery. Retain the upload key and the
 exact bytes until acknowledgement. The transport checks the scope, revision
 and digest on the response. Downloading a reference is subject to expiry
 even when its receipt remains readable.
@@ -102,11 +102,18 @@ even when its receipt remains readable.
 ## Control approvals and Plan mode
 
 `approval.getMode()` supplies the shared default and the available gates,
-including `review` for Auto-review. `approval.setMode("auto")` changes the
-Runtime default. `approval.setPlanMode(sessionId, enabled)` requires the
-`plan` capability and an idle session. It acknowledges the change. Read
-`approval.getSessionMode(sessionId)` for the effective mode and refresh on
-`approvals.changed`. Leaving Plan does not approve the saved plan.
+including `review` for Auto-review. Use `approval.setMode({ mode, version })`
+with the default policy version. Read `approval.getSessionMode(sessionId)`
+for the effective mode. Send its version in
+`approval.setPlanMode({ sessionId, enabled, version })` for an idle Session.
+Refresh both on the `policy` topic. Leaving Plan does not approve the saved
+plan.
+
+`runs.start`, `runs.steer` and `runs.respond` acknowledge admissions.
+Observe progress with `sessions.watch`. Track delivery and model observation
+by user Item ID through `inputs.get`. Use `requests.openSet` for the current
+answer batch and its condition. Preview argument edits and remembered rules
+with `requests.preview` before responding.
 
 ## Recover after disconnection
 
@@ -120,16 +127,20 @@ outstanding work settles.
 | Command | Recovery |
 | --- | --- |
 | Ordinary Runtime command | Find the identity in `runtime.pendingCommands()`. Supply the original input to `runtime.retryCommand(method, identity, params)`. The journal keeps a fingerprint of that input. |
-| Start, Resume or Steer | Read `runs.recoverCommands()`. Apply a `recorded` acceptance before calling `acknowledge()`. Keep `notRecorded` and `unknown` unresolved. |
-| Task handoff or release | Use `retry()` on the entry in `workspaces.tasks.pendingCommands()` to send its captured task and any approved digest. |
+| Start, Respond or Steer | Read `runs.recoverCommands()`. Check `observation.type`. Apply a `recorded` receipt before calling `observation.acknowledge()`. Keep `notRecorded` and `unknown` unresolved. |
+| Task handoff or release | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest. |
 | Installed plugin | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch. |
 
-`plugins.call` and `plugins.stream` take a `PluginCallRoute` and exact JSON
-input. Match authored intents with `matchesIntent(intent)`. Two requests to
-the same binding can represent distinct actions. Use `plugins.subscribeCommands`
-with `commandsVersion` to follow changes or `plugins.observeRecovery` for an
-exact key and route. Stream recovery reads the final receipt without replaying
-chunks.
+Use `plugins.call` for a query and `plugins.invoke` for a command. Both
+accept the captured source, operation, target and input in one request.
+`plugins.queryStream` consumes query chunks and decodes the final output.
+For an authored intent use `plugins.command(intent, input, prepare, decode)`
+or `plugins.stream(intent, input, prepare, consume, decode)`. Preparation
+binds the target before dispatch. Two requests to the same binding can
+represent distinct actions. Match them with `matchesIntent(intent)`.
+Use `plugins.subscribeCommands` with `commandsVersion` to follow journal
+changes or `plugins.observeRecovery` for an exact command. Stream recovery
+reads the final receipt without replaying chunks.
 
 A `MutationJournalCleanupError` carries the confirmed outcome. Call
 `retryCleanup()` to retry local removal without repeating the command.

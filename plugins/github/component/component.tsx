@@ -11,6 +11,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
+  contributionTopic,
   observeRuntimeSnapshot,
   type ComponentContext,
   type PluginComponentProps,
@@ -54,7 +55,6 @@ import {
   ProjectReviewLinks,
   reviewReference,
 } from "./reviewLinks";
-
 
 const catalogs = { en, zh, "zh-TW": zhTW, de, es, fr, ja, ko };
 const read = "flame.github/review-work.v1";
@@ -217,7 +217,7 @@ function Review({
     };
     const stop = observeRuntimeSnapshot(
       context,
-      { topics: ["plugins.dataChanged"] },
+      { topics: [contributionTopic(context)] },
       refresh,
       (error) => setObservationError(failureText(error)),
     );

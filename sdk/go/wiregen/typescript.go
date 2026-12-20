@@ -51,7 +51,7 @@ func (t *typeScriptWriter) define(name string, node *Schema) {
 		}
 		t.trimTrailingNewline()
 		t.out.WriteString(";\n")
-	case node.Type != SchemaTypeObject || len(node.AnyOf) > 0 || len(node.OneOf) > 0 || node.Ref != "" || node.TypeScriptType != "" || node.AdditionalProps != nil:
+	case node.Type != SchemaTypeObject || len(node.AnyOf) > 0 || len(node.OneOf) > 0 || node.Ref != "" || node.AdditionalProps != nil:
 		t.line("export type %s = %s;", name, t.TypeOf(node))
 	default:
 		t.line("export interface %s {", name)
@@ -104,9 +104,6 @@ func (t *TypeScript) narrow(baseChild, narrowing *Schema) string {
 	if len(narrowing.Enum) > 0 {
 		return unionOf(QuoteAll(narrowing.Enum))
 	}
-	if narrowing.TypeScriptType != "" {
-		return narrowing.TypeScriptType
-	}
 	frame := t.resolve(baseChild)
 	if frame == nil {
 		return t.TypeOf(baseChild)
@@ -151,9 +148,6 @@ func (t *TypeScript) TypeOf(node *Schema) string {
 			parts = append(parts, t.TypeOf(member))
 		}
 		return intersectionOf(parts)
-	}
-	if node.TypeScriptType != "" {
-		return node.TypeScriptType
 	}
 	if node.Const != nil {
 		return Literal(node.Const)

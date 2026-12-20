@@ -21,21 +21,6 @@ func (c *CommandCalls) GoalAvailable(ctx context.Context) (bool, error) {
 	return found, err
 }
 
-func (c *CommandCalls) RequireGoalAuthor(ctx context.Context, source extension.ContributionSource) error {
-	if err := source.Validate(); err != nil {
-		return errors.Join(plugin.ErrUnavailable, err)
-	}
-	contract, err := goalmcp.Contract()
-	if err != nil {
-		return err
-	}
-	_, borrow, err := workflowSession(ctx, c, contract, source)
-	if err != nil {
-		return err
-	}
-	return borrow.Close()
-}
-
 func (c *CommandCalls) DecideGoal(ctx context.Context, source extension.ContributionSource, input goalworkflow.Request) (_ goalworkflow.AuthoredDecision, returned error) {
 	if source == (extension.ContributionSource{}) && input.Signal != goalworkflow.Start {
 		return goalworkflow.AuthoredDecision{}, plugin.ErrUnavailable

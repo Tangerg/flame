@@ -17,9 +17,9 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	t.Setenv("A2A_AGENTS", "invalid parent configuration")
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "a2a"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "a2a"}
+	server := new(installedServerKey(installed.ID, "a2a"))
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
-	makeRequest := installedCapabilityRequests(t, installed, "remote-agents", testsupport.A2ACapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "remote-agents")
 	list := makeRequest(testsupport.A2AAgentsV1Method, testsupport.A2AAgentsV1Input{})
 	agents := pluginOutput[testsupport.A2AAgentsV1Output](r, list, "")
 	if len(agents.Agents) != 0 {
@@ -54,10 +54,9 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	t.Cleanup(gateway.Close)
 	configuration := fmt.Sprintf(`[{"name":"research","cardUrl":%q}]`, gateway.URL+"/card")
 	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		InstallationID: installed.ID,
-		Digest:         installed.Selected.Digest,
-		ValueChanges:   map[string]protocol.PluginValueChange{"agents": {Type: protocol.PluginValueSet, Value: &configuration}},
-	}, "configure-a2a-gateway")
+		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
+		Inputs: map[string]protocol.SecretEdit{"agents": {Op: protocol.SecretSet, Value: &configuration}},
+	}, fixtureCommandKey("configure-a2a-gateway"))
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	request := makeRequest(testsupport.A2ASendV1Method, testsupport.A2ASendV1Input{Agent: "research", Message: "hello"})
 	send := pluginOutput[testsupport.A2ASendV1Output](r, request, "send-through-a2a-gateway")
@@ -65,9 +64,9 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 		t.Fatalf("installed send did not reach the configured gateway: %+v", send)
 	}
 
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-a2a")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-a2a"))
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 0 })
-	response := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, list, protocol.CallMetadata{})
+	response := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, list, protocol.CommandOptions{})
 	if response.Failure == nil {
 		t.Fatal("disabled connector accepted a new call")
 	}

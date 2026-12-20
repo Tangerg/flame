@@ -2,24 +2,28 @@ package http
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 
 type rpcHandler struct {
-	router *dispatch.Router
-	store  string
+	router   *dispatch.Router
+	endpoint *delivery.Endpoint
 }
 
 func NewRPCHandler(endpoint *delivery.Endpoint) (http.Handler, error) {
@@ -27,85 +31,91 @@ func NewRPCHandler(endpoint *delivery.Endpoint) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &rpcHandler{router: router, store: endpoint.StoreNamespace()}, nil
+	return &rpcHandler{router: router, endpoint: endpoint}, nil
 }
 
-func acceptHeaders(w http.ResponseWriter, r *http.Request, store string, allowDiscovery bool) bool {
+func acceptHeaders(w http.ResponseWriter, r *http.Request, endpoint *delivery.Endpoint, allowDiscovery bool) *http.Request {
 	w.Header().Set(headerRevision, protocol.Version)
 	w.Header().Set(headerCacheControl, cacheNoStore)
 	for _, name := range requestHeaders() {
 		values := r.Header.Values(name)
 		if len(values) > 1 || (len(values) == 1 && values[0] == "") {
-			writeProblem(w, problemInvalidRequest, name+" must have one nonempty value")
-			return false
+			writeProblem(w, protocol.ErrInvalidRequest, name+" must have one nonempty value")
+			return nil
 		}
 	}
 	if r.Header.Get(headerRevision) != protocol.Version {
-		writeProblem(w, problemRevisionMismatch, "unsupported or missing Flame-Revision")
-		return false
+		writeProblem(w, protocol.ErrRevisionMismatch, "unsupported or missing Flame-Revision")
+		return nil
 	}
+	ctx, err := endpoint.BindBrowser(browserContext(r))
+	if err != nil {
+		writeProblem(w, protocol.ErrForbidden, "invalid browser use")
+		return nil
+	}
+	store := endpoint.Scope(ctx)
 	scope := r.Header.Get(headerScope)
 	if scope != store && (scope != "" || !allowDiscovery) {
-		writeProblem(w, problemScopeMismatch, "the endpoint no longer identifies this store")
-		return false
+		writeProblem(w, protocol.ErrScopeMismatch, "the endpoint no longer identifies this store")
+		return nil
 	}
 	if r.Header.Get("Content-Encoding") != "" {
-		writeProblem(w, problemUnsupportedMediaType, "content encoding is not supported")
-		return false
+		writeProblem(w, protocol.ErrUnsupportedMedia, "content encoding is not supported")
+		return nil
 	}
 	w.Header().Set(headerScope, store)
-	return true
+	return r.WithContext(ctx)
 }
 
 func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !acceptHeaders(w, r, s.store, true) {
+	if r = acceptHeaders(w, r, s.endpoint, true); r == nil {
 		return
 	}
 	scope := r.Header.Get(headerScope)
+	if len(r.Header.Values("Last-Event-ID")) != 0 {
+		writeProblem(w, protocol.ErrInvalidRequest, "session replay requires an explicit params.after")
+		return
+	}
 	if r.Header.Get(headerIdempotencyKey) != "" {
-		writeProblem(w, problemInvalidRequest, "RPC command identity belongs in params._command")
+		writeProblem(w, protocol.ErrInvalidRequest, "RPC command identity belongs in params._command")
 		return
 	}
 	if !isJSONMediaType(r.Header.Get(headerContentType)) {
-		writeProblem(w, problemUnsupportedMediaType, "unencoded application/json is required")
+		writeProblem(w, protocol.ErrUnsupportedMedia, "unencoded application/json is required")
 		return
 	}
 	lifetime, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	r = r.WithContext(lifetime)
 	hint := r.Header.Get(headerMethod)
-	body, err := readRPCBody(r, hint)
+	body, err := readRPCBody(r)
 	if errors.Is(err, errRPCBodyTooLarge) {
-		writeProblem(w, problemRequestTooLarge, err.Error())
+		writeProblem(w, protocol.ErrTooLarge, err.Error())
 		return
 	}
 	if err != nil {
 		recordError(r.Context(), "rpc.read-request", err)
-		writeProblem(w, problemInvalidRequest, "request body could not be read")
+		writeProblem(w, protocol.ErrInvalidRequest, "request body could not be read")
 		return
 	}
 
 	message, err := protocol.DecodeRPCMessage(body)
-	if err != nil {
-		writeProblem(w, problemInvalidRequest, "invalid JSON-RPC message: "+err.Error())
-		return
-	}
 	request, ok := message.(*jsonrpc.Request)
-	if !ok || !request.IsCall() || request.ID.Raw() == "" || len(request.Params) == 0 {
-		writeProblem(w, problemInvalidRequest, "expected a JSON-RPC call with a nonempty string id and named params")
+	if err != nil || !ok || !request.IsCall() || jsontext.Value(request.Params).Kind() != jsontext.KindBeginObject {
+		invalidRPCRequest(w, body, err)
 		return
 	}
 	if hint != "" && hint != request.Method {
-		writeProblem(w, problemInvalidRequest, "method header does not match the RPC envelope")
+		writeProblem(w, protocol.ErrInvalidRequest, "method header does not match the RPC envelope")
 		return
 	}
 	name := delivery.Name(request.Method)
 	if scope == "" && name != delivery.RuntimeDescribe {
-		writeProblem(w, problemScopeMismatch, "Flame-Scope is required")
+		writeProblem(w, protocol.ErrScopeMismatch, "Flame-Scope is required")
 		return
 	}
 	if !acceptsDelivery(r.Header.Get("Accept"), delivery.Contract().Streams(name)) {
-		writeProblem(w, problemDeliveryMismatch, "Accept does not match the method delivery")
+		writeProblem(w, protocol.ErrDeliveryMismatch, "Accept does not match the method delivery")
 		return
 	}
 	methodLabel := request.Method
@@ -117,6 +127,33 @@ func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeRPCResponse(w, r, &reply.Response, methodLabel)
+}
+
+// The JSON-RPC library omits an invalid ID. Parse and envelope errors
+// must still include an explicit null when no call can be identified.
+func invalidRPCRequest(w http.ResponseWriter, body []byte, cause error) {
+	var id *string
+	failure := protocol.NewFailure(protocol.ErrInvalidRequest, "expected a JSON-RPC call with a string id and named params")
+	if errors.Is(cause, protocol.ErrParseError) {
+		failure = protocol.NewFailure(protocol.ErrParseError, "invalid JSON document")
+	} else {
+		var envelope struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(body, &envelope) == nil && envelope.ID != "" {
+			id = &envelope.ID
+		}
+	}
+	reply := struct {
+		Version string         `json:"jsonrpc"`
+		ID      *string        `json:"id"`
+		Error   *jsonrpc.Error `json:"error"`
+	}{"2.0", id, dispatch.Error(w.Header().Get(headerRequestID), failure)}
+	w.Header().Set(headerContentType, jsonUTF8MediaType)
+	w.WriteHeader(protocol.RPCCallStatus)
+	if err := json.MarshalWrite(w, reply); err != nil {
+		slog.Error("write RPC refusal", telemetry.Error(err))
+	}
 }
 
 func acceptsDelivery(accept string, stream bool) bool {
@@ -136,11 +173,15 @@ func acceptsDelivery(accept string, stream bool) bool {
 
 func writeRPCResponse(w http.ResponseWriter, r *http.Request, response *jsonrpc.Response, methodLabel string) {
 	responseBytes, err := jsonrpc.EncodeMessage(response)
+	if len(responseBytes) > protocol.MaximumMessageBytes {
+		writeProblem(w, protocol.ErrInternal, "response exceeds the Runtime limit")
+		return
+	}
 	if err != nil {
 		recordError(r.Context(), "rpc.encode-response", err,
 			telemetry.RPCMethodKey.String(methodLabel),
 		)
-		writeProblem(w, problemResponseEncodingFailed, "the transport could not encode the RPC response")
+		writeProblem(w, protocol.ErrInternal, "the transport could not encode the RPC response")
 		return
 	}
 	w.Header().Set(headerContentType, protocol.RPCDocumentMediaType+"; charset=utf-8")
@@ -155,11 +196,8 @@ func writeRPCResponse(w http.ResponseWriter, r *http.Request, response *jsonrpc.
 
 var errRPCBodyTooLarge = errors.New("request body exceeds limit")
 
-func readRPCBody(r *http.Request, methodHint string) ([]byte, error) {
+func readRPCBody(r *http.Request) ([]byte, error) {
 	limit := int64(delivery.MaxRPCBodyBytes)
-	if methodHint == delivery.SessionsImport.String() {
-		limit += protocol.MaximumSessionArtifactBytes
-	}
 	if r.ContentLength > limit {
 		return nil, errRPCBodyTooLarge
 	}
@@ -170,54 +208,15 @@ func readRPCBody(r *http.Request, methodHint string) ([]byte, error) {
 	return body, err
 }
 
-type problemKind struct {
-	name    string
-	status  int
-	refusal bool
-	noStore bool
-}
-
-var (
-	problemUnsupportedMediaType   = problemKind{name: "unsupported_media_type", status: http.StatusUnsupportedMediaType, refusal: true}
-	problemRequestTooLarge        = problemKind{name: "request_too_large", status: http.StatusRequestEntityTooLarge, refusal: true}
-	problemInvalidRequest         = problemKind{name: protocol.ProblemInvalidRequest, status: http.StatusBadRequest, refusal: true}
-	problemForbiddenOrigin        = problemKind{name: "forbidden_origin", status: http.StatusForbidden, refusal: true, noStore: true}
-	problemRevisionMismatch       = problemKind{name: protocol.ErrRevisionMismatch.Error(), status: http.StatusConflict, refusal: true, noStore: true}
-	problemDeliveryMismatch       = problemKind{name: "delivery_mismatch", status: http.StatusNotAcceptable, refusal: true, noStore: true}
-	problemScopeMismatch          = problemKind{name: protocol.ErrIdempotencyStoreMismatch.Error(), status: http.StatusConflict, refusal: true, noStore: true}
-	problemUnauthorized           = problemKind{name: "unauthorized", status: http.StatusUnauthorized, refusal: true, noStore: true}
-	problemResponseEncodingFailed = problemKind{name: "response_encoding_failed", status: http.StatusInternalServerError}
-	problemInternalError          = problemKind{name: protocol.ProblemInternalError, status: http.StatusInternalServerError}
-
-	problemKinds = []problemKind{
-		problemInvalidContent, problemDigestMismatch, problemContentGone, problemPurpose, problemQuota, problemKeyConflict, problemRange,
-		problemUnsupportedMediaType,
-		problemRequestTooLarge,
-		problemInvalidRequest,
-		problemUnauthorized,
-		problemForbiddenOrigin,
-		problemRevisionMismatch, problemScopeMismatch, problemDeliveryMismatch,
-		problemResponseEncodingFailed,
-		problemInternalError,
-	}
-)
-
-func (k problemKind) problemType() string { return protocol.HTTPProblemNamespace + k.name }
-
-func writeProblem(w http.ResponseWriter, kind problemKind, detail string) {
+func writeProblem(w http.ResponseWriter, kind error, detail string) {
+	problem, status := protocol.NewHTTPProblem(w.Header().Get(headerRequestID), kind, detail)
 	w.Header().Set(headerContentType, protocol.HTTPProblemMediaType+"; charset=utf-8")
-	if kind.noStore {
-		w.Header().Set(headerCacheControl, cacheNoStore)
+	w.Header().Set(headerCacheControl, cacheNoStore)
+	w.Header().Set(headerRevision, protocol.Version)
+	w.WriteHeader(status)
+	if err := json.MarshalWrite(w, problem); err != nil {
+		slog.Error("write HTTP failure", telemetry.Error(err))
 	}
-	w.WriteHeader(kind.status)
-	// The status line is already on the wire, so a failed body write has no
-	// remaining way to change what this response says.
-	_ = json.MarshalWrite(w, protocol.HTTPProblem{
-		Type:   kind.problemType(),
-		Title:  http.StatusText(kind.status),
-		Status: kind.status,
-		Detail: detail,
-	})
 }
 
 func isJSONMediaType(ct string) bool {
@@ -228,12 +227,10 @@ func isJSONMediaType(ct string) bool {
 	return mt == protocol.RPCDocumentMediaType
 }
 
-func RefusalProblems() map[string]int {
-	values := make(map[string]int)
-	for _, kind := range problemKinds {
-		if kind.refusal {
-			values[kind.problemType()] = kind.status
-		}
+func browserContext(r *http.Request) context.Context {
+	credentials := pluginbrowser.Credentials{Realm: r.Header.Get(headerRealm), Use: r.Header.Get(headerUse)}
+	if credentials == (pluginbrowser.Credentials{}) {
+		return r.Context()
 	}
-	return values
+	return pluginbrowser.WithCredentials(r.Context(), credentials)
 }

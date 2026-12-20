@@ -200,7 +200,7 @@ func admitRuntimeTerminalList(view TerminalView) error {
 	if list.Method == "" || list.Refresh == "" || !validTerminalPath(list.Rows) || !validTerminalPath(list.Key) {
 		return fmt.Errorf("Runtime list requires a query, refresh topic, rows and row key")
 	}
-	if len(view.Actions) != 0 || list.Paging != nil {
+	if len(view.Actions) != 0 {
 		return fmt.Errorf("Runtime list supports a single read-only projection")
 	}
 	if len(list.Columns) == 0 {
@@ -213,6 +213,12 @@ func admitRuntimeTerminalList(view TerminalView) error {
 		return fmt.Errorf("invalid list field")
 	}
 	var paths []string
+	if list.Paging != nil {
+		if !validTerminalPath(list.Paging.Input) || !validTerminalPath(list.Paging.Output) {
+			return fmt.Errorf("invalid Runtime list paging paths")
+		}
+		paths = append(paths, list.Paging.Input)
+	}
 	for _, binding := range list.Input {
 		if !validTerminalPath(binding.Path) || terminalPathOverlaps(paths, binding.Path) {
 			return fmt.Errorf("invalid or overlapping input %q", binding.Path)

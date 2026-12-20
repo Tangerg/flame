@@ -32,9 +32,9 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 			})
 		}
 		response, err := longRun.Call(ctx, request)
-		if err == nil && response.Output != nil && response.Output.Message != nil {
-			for index := range response.Output.Message.Parts {
-				if call := response.Output.Message.Parts[index].ToolCall; call != nil {
+		if err == nil && response.Message != nil {
+			for index := range response.Message.Parts {
+				if call := response.Message.Parts[index].ToolCall; call != nil {
 					call.Name = "unavailable"
 				}
 			}
@@ -45,7 +45,7 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	api := runtime.api
 	activateHookProvider(t, api)
 	t.Cleanup(release)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "compaction hook configuration failure",
 	})
 	if err != nil {
@@ -69,7 +69,7 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	}
 	release()
 	awaitBoundary(t, events, "compaction hook configuration failure")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}

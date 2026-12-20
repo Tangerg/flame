@@ -65,9 +65,9 @@ Use the current test command.
 			cfg.approvalMode = approval.ModeYolo
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-			ctx := protocolLifecycleContext(t.Context())
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, "session").(*protocol.SessionInfo)
+			waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+			ctx := t.Context()
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			run := func() {
 				t.Helper()
 				started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the test fixture."}}, nil)
@@ -75,7 +75,7 @@ Use the current test command.
 					t.Fatal(err)
 				}
 				awaitBoundary(t, events, "learn from the committed Run")
-				finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, started.RunID))
+				finished, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, started.RunID))
 				if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 					t.Fatalf("Run did not complete: %+v, %v", finished, err)
 				}
@@ -83,8 +83,8 @@ Use the current test command.
 			for range 3 {
 				run()
 			}
-			target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
-			proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
+			target := testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)
+			proposals := r.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
 			if name == "missing" {
 				if model.calls != 1 {
 					t.Fatalf("unavailable document reached revision generation: %d model calls", model.calls)
@@ -100,18 +100,18 @@ Use the current test command.
 			if len(proposals) != 1 || !proposals[0].Revises || proposals[0].Origin != protocol.SkillProposalOriginMined {
 				t.Fatalf("mined revision = %+v", proposals)
 			}
-			current := r.must(delivery.SkillsDiscoveredGet, protocol.SkillDetailRequest{Workspace: target, Name: "run-tests"}, "").(*protocol.SkillDetail)
+			current := r.must(delivery.SkillsDiscoveredGet, skillDetailQuery(r, target, "run-tests"), "").(*protocol.SkillDetail)
 			if !strings.Contains(current.Instructions, "Use the current test command.") {
 				t.Fatalf("mining changed active document before approval: %+v", current)
 			}
 			proposal := proposals[0]
-			r.must(delivery.SkillsProposalsApprove, protocol.SkillProposalRef{Workspace: target, Scope: proposal.Scope, Name: proposal.Name, Revision: proposal.Revision}, "approve")
-			current = r.must(delivery.SkillsDiscoveredGet, protocol.SkillDetailRequest{Workspace: target, Name: "run-tests"}, "").(*protocol.SkillDetail)
+			r.must(delivery.SkillsReview, reviewSkill(proposal, protocol.SkillApprove), fixtureCommandKey("approve"))
+			current = r.must(delivery.SkillsDiscoveredGet, skillDetailQuery(r, target, "run-tests"), "").(*protocol.SkillDetail)
 			if !strings.Contains(current.Instructions, "Run go test ./...") {
 				t.Fatalf("approved revision = %+v", current)
 			}
-			managed := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.List[protocol.ManagedSkill]).Data
-			if len(managed) != 1 || managed[0].Name != proposal.Name || managed[0].Lifecycle != protocol.SkillLifecycleActive {
+			managed := r.must(delivery.SkillsLibraryList, protocol.ListManagedSkillsRequest{}, "").(*protocol.Page[protocol.ManagedSkill]).Data
+			if len(managed) != 1 || managed[0].Name != proposal.Name || managed[0].State != protocol.SkillActive {
 				t.Fatalf("revised personal library = %+v", managed)
 			}
 			if contents, err := os.ReadFile(reference); err != nil || string(contents) != referenceContents {
@@ -128,9 +128,9 @@ Use the current test command.
 			if published.License != "MIT" || published.Compatibility != "Requires a Go toolchain." || published.AllowedTools != "Bash(go:*)" || published.Metadata["maintainer"] != "local-team" || published.Metadata["origin"] != "" {
 				t.Fatalf("revision changed authored frontmatter: %+v", published.Frontmatter)
 			}
-			r.must(delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: proposal.Name}, "archive-revised")
-			r.must(delivery.SkillsLibraryRestore, protocol.SkillNameRequest{Name: proposal.Name}, "restore-revised")
-			r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-learning")
+			r.must(delivery.SkillsSetState, skillMoveQuery(r, proposal.Name, protocol.SkillArchived), fixtureCommandKey("archive-revised"))
+			r.must(delivery.SkillsSetState, skillMoveQuery(r, proposal.Name, protocol.SkillActive), fixtureCommandKey("restore-revised"))
+			r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-learning"))
 			run()
 			if model.calls != 2 {
 				t.Fatalf("disabled plugin made new model calls: %d", model.calls)
@@ -165,7 +165,7 @@ func (s *skillRevisionModel) Call(_ context.Context, request *chat.Request) (*ch
 		text = "---\nname: run-tests\ndescription: Run the project tests.\n---\nRun go test ./... with the current workspace."
 	}
 	message := chat.NewAssistantMessage(chat.NewTextPart(text))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, nil)
+	return chat.NewResponse(&message, chat.FinishReasonStop, nil)
 }
 
 func (s *skillRevisionModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {

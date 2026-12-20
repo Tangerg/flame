@@ -1,12 +1,14 @@
+import { releaseID, type InstalledPackage } from "@/features/plugins/adapters/packages";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
-import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, expect, inject } from "vitest";
 import {
   createFlameClient,
+  connectComponentClient,
+  type BrowserUse,
   createHttpTransport,
   JSONRPC_VERSION,
   type SessionId,
@@ -18,9 +20,7 @@ import {
   HTTP_HEADERS,
   PROTOCOL_VERSION,
   RPC_HTTP,
-  type ClientCapabilities,
   type DiscoverResponse,
-  type MCPServerID,
   type MCPTool,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
@@ -75,21 +75,19 @@ const sandboxExecutable = "/usr/bin/sandbox-exec";
 const worktreeWriterName = "flame-worktree-writer";
 const unavailableIsolationProfile = `(version 1)(allow default)(deny file-read-metadata (literal "${sandboxExecutable}"))`;
 
-async function openRuntimeConnection(baseUrl: string, localToken: string | undefined) {
+async function openRuntimeConnection(baseUrl: string, localToken: string) {
   let discovery: DiscoverResponse | undefined;
-  const connect = (
-    fetch?: typeof globalThis.fetch,
-    name = "runtime-http-e2e",
-    features: ClientCapabilities["features"] = {},
-  ) =>
+  const connect = (fetch?: typeof globalThis.fetch, browser?: BrowserUse) =>
     createFlameClient(
-      createHttpTransport({ baseUrl, fetch, localToken, expectedRuntimeStore: discovery?.scope }),
+      createHttpTransport({
+        baseUrl,
+        fetch,
+        localToken,
+        browser,
+        expectedScope: discovery?.scope,
+      }),
       {
         capabilities: () => discovery,
-        requestMeta: () => ({
-          clientInfo: { name, version: "1" },
-          clientCapabilities: { features, interruptTypes: ["approval", "question"] },
-        }),
       },
     );
   const client = connect();
@@ -115,13 +113,11 @@ export function useRuntimeFixture(
     isolationUnavailable: defaultIsolationUnavailable = false,
     instructions,
     modelCatalogUnavailable,
-    withLocalToken = false,
   }: {
     packages: readonly string[] | "all";
     instructions?: string;
     isolationUnavailable?: boolean;
     modelCatalogUnavailable?: () => boolean;
-    withLocalToken?: boolean;
   },
 ) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
@@ -147,7 +143,7 @@ export function useRuntimeFixture(
   const runtimeExecutable = join(distribution, "flame-e2e");
   const worktreeWriterExecutable = join(distribution, worktreeWriterName);
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
-  const initialManagedInstallations = new Map<ManagedPackage, PluginInstallation>();
+  const initialManagedInstallations = new Map<ManagedPackage, InstalledPackage>();
   const managedPackages = managedPackageTools.filter(
     ([name]) => packages === "all" || packages.includes(name),
   );
@@ -157,12 +153,22 @@ export function useRuntimeFixture(
     return connection;
   };
 
-  const getInstallation = async (id: string) => {
-    const installation = (await current().client.plugins.list()).items.find(
-      (item) => item.id === id,
-    );
-    if (!installation) throw new Error(`installation ${id} is unavailable`);
-    return installation;
+  const withRelease = async (installation: PluginInstallation): Promise<InstalledPackage> => ({
+    ...installation,
+    release: await current().client.plugins.release(releaseID(installation)),
+  });
+  const getInstallation = async (installationId: string) => {
+    const { items } = await current().client.plugins.list({ installationId });
+    if (items.length !== 1 || items[0]!.id !== installationId)
+      throw new Error(`installation ${installationId} is unavailable`);
+    return withRelease(items[0]!);
+  };
+  const packageNamed = async (name: string) => {
+    const rows = await current().client.plugins.list().autoPagingToArray();
+    const found = rows.filter((row) => row.selected.name === name);
+    if (found.length !== 1)
+      throw new Error(`expected one distribution package ${name}, got ${found.length}`);
+    return withRelease(found[0]!);
   };
 
   const initialManagedInstallation = (feature: ManagedPackage) => {
@@ -171,8 +177,18 @@ export function useRuntimeFixture(
     return installation;
   };
 
+  const installationServer = async (installationId: string, name: string) => {
+    const servers = await current()
+      .client.mcp.servers({ origin: "installation" })
+      .autoPagingToArray();
+    const server = servers.find(
+      (server) => server.release?.installationId === installationId && server.name === name,
+    );
+    if (!server) throw new Error(`Missing server ${name} for installation ${installationId}`);
+    return server.id;
+  };
   const awaitMCPTools = async (
-    server: MCPServerID,
+    server: string,
     ready: (tools: MCPTool[]) => boolean,
     readyBefore = Date.now() + processStartupMilliseconds,
   ) => {
@@ -182,22 +198,15 @@ export function useRuntimeFixture(
     const signal = AbortSignal.any([controller.signal, deadline]);
     let tools: MCPTool[] = [];
     const read = async () => {
-      tools = (await runtime.mcp.listTools(server, signal)).items;
+      tools = await runtime.mcp.tools({ serverId: server }, signal).autoPagingToArray();
       return ready(tools);
     };
     try {
-      const subscription = await runtime.runtimeEvents.subscribe(
-        { topics: ["mcp.changed"] },
-        signal,
-      );
+      const subscription = await runtime.runtime.watch({ topics: [{ name: "mcp" }] }, signal);
       if (await read()) return tools;
       for await (const event of subscription.events) {
-        if (
-          event.type === "mcp.changed" &&
-          event.servers?.length &&
-          !event.servers.some((changed) => isDeepStrictEqual(changed, server))
-        )
-          continue;
+        const ref = event.invalidate?.ref;
+        if (ref?.type === "Server" && ref.id !== server) continue;
         if (await read()) return tools;
       }
       throw new Error("MCP tool subscription ended before discovery completed");
@@ -222,7 +231,6 @@ export function useRuntimeFixture(
     OPENAI_COMPATIBLE_API_KEY: "e2e-placeholder-key",
     OPENAI_API_KEY: "",
     FLAME_SERVER_LISTEN: runtimeListen,
-    FLAME_SERVER_NOLOCALTOKEN: String(!withLocalToken),
     FLAME_SERVER_LOCALTOKENPATH: localTokenPath,
     OTEL_SDK_DISABLED: "true",
   });
@@ -333,7 +341,7 @@ export function useRuntimeFixture(
     const url = new URL(`http://${address}`);
     if (url.port === "0") throw new Error(`Runtime advertised the unbound listener ${address}`);
     await Promise.race([waitUntilReady(url.origin, () => processOutput, readyBefore), stopped]);
-    const token = withLocalToken ? await readFile(localTokenPath, "utf8") : undefined;
+    const token = await readFile(localTokenPath, "utf8");
     connection = await openRuntimeConnection(url.origin, token);
     if (previous) {
       const description = connection.discovery;
@@ -341,19 +349,18 @@ export function useRuntimeFixture(
       expect(description.scope).toBe(previous.scope);
     }
     if (managedPackages.length && initialManagedInstallations.size === 0) {
-      const { items } = await connection.client.plugins.list();
       for (const [feature] of managedPackages) {
         const name = `flame.${feature}`;
-        const installation = items.find(({ selected }) => selected.name === name);
+        const installation = await packageNamed(name);
         if (!installation?.enabled) throw new Error(`the distribution did not enable ${name}`);
-        expect(installation.selected.diagnostics).toEqual([]);
+        expect(installation.release.diagnostics).toEqual([]);
         initialManagedInstallations.set(feature, installation);
       }
     }
     for (const [feature, toolName] of managedPackages) {
       const installation = initialManagedInstallation(feature);
       await awaitMCPTools(
-        { origin: { type: "installation", installationId: installation.id }, name: feature },
+        await installationServer(installation.id, feature),
         (tools) => tools.some(({ name }) => name === toolName),
         readyBefore,
       );
@@ -379,6 +386,7 @@ export function useRuntimeFixture(
     return fetch(new URL(endpoint.path, current().baseUrl), {
       method: endpoint.method,
       headers: {
+        Authorization: "Bearer " + current().localToken,
         Accept: RPC_HTTP.documentMediaType,
         [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
         [HTTP_HEADERS.scope]: current().discovery.scope,
@@ -415,7 +423,7 @@ export function useRuntimeFixture(
         ...process.env,
         FLAME_HOME: home,
         XDG_CONFIG_HOME: join(suiteRoot, "cli-config"),
-        FLAME_RUNTIME_TOKEN: "",
+        FLAME_RUNTIME_TOKEN: current().localToken,
         FLAME_PROVIDER: "",
         FLAME_MODEL: "",
         FLAME_APIKEY: "",
@@ -484,6 +492,11 @@ export function useRuntimeFixture(
     }
     if (packages === "all" || packages.includes("mcp")) {
       await copyFile(mcpFixtureSource, mcpFixturePath);
+      await mkdir(runtimeStore, { recursive: true });
+      await writeFile(
+        join(runtimeStore, "config.yaml"),
+        JSON.stringify({ mcp: { executables: [process.execPath] } }),
+      );
     }
     if (packages === "all" || packages.includes("skills")) {
       const managedSkillDirectory = join(runtimeStore, "skills", managedSkillName);
@@ -553,6 +566,20 @@ export function useRuntimeFixture(
     get workspaceId() {
       return current().workspaceId;
     },
+    async startTarget(sessionId: SessionId) {
+      const {
+        card: { session },
+        current: { start },
+      } = await current().client.sessions.get(sessionId);
+      if (!start.allowed || !start.condition)
+        throw new Error(`Cannot start in ${sessionId}: ${start.reason}`);
+      return {
+        kind: "existing" as const,
+        sessionId,
+        historyId: session.historyId,
+        condition: start.condition.token,
+      };
+    },
     async steerTarget(session: { id: string; historyId: string }, rootRunId: string) {
       const { run } = await current().client.runs.get({
         sessionId: session.id,
@@ -592,26 +619,58 @@ export function useRuntimeFixture(
     get client() {
       return current().client;
     },
-    get negotiated() {
+    get discovery() {
       return current().discovery;
     },
-    get serverInfo() {
-      return current().discovery;
-    },
+
     set providerGate(gate: ProviderGate | undefined) {
       providerGate = gate;
     },
     getInstallation,
+    packageNamed,
+    installationServer,
+    async program() {
+      const programs = await current().client.host.executables().autoPagingToArray();
+      const [program] = programs;
+      if (programs.length !== 1 || !program?.enabled)
+        throw new Error("Node program not admitted in the test Runtime");
+      return program;
+    },
+    async stdio(args: string[] = []) {
+      const { id, version } = await this.program();
+      return { transport: "stdio" as const, executable: { id, version }, args };
+    },
+    async mcpToolID(serverId: string, name: string) {
+      const tools = await current().client.tools.list().autoPagingToArray();
+      const tool = tools.find(
+        ({ identity }) =>
+          identity.origin === "mcp" && identity.serverId === serverId && identity.name === name,
+      );
+      if (!tool) throw new Error(`No visible MCP identity for ${serverId} / ${name}`);
+      return tool.identity;
+    },
     awaitMCPTools,
     startRuntimeProcess,
     stopRuntimeProcess,
     killRuntimeProcess,
-    createRuntimeClient: (fetch?: typeof globalThis.fetch, name?: string) =>
-      current().connect(fetch, name),
+    createRuntimeClient: (fetch?: typeof globalThis.fetch, browser?: BrowserUse) =>
+      current().connect(fetch, browser),
+    async openBrowserClient(
+      browser?: BrowserUse,
+      source?: Parameters<typeof connectComponentClient>[2],
+      signal?: AbortSignal,
+    ) {
+      const { baseUrl, localToken, discovery, connect } = current();
+      if (!source) return connect(undefined, browser);
+      return connectComponentClient(
+        createHttpTransport({ baseUrl, localToken, browser }),
+        discovery,
+        source,
+        { signal },
+      );
+    },
     postRPC,
     postRPCDocument,
-    createSharedClient: (fetch?: typeof globalThis.fetch) =>
-      current().connect(fetch, "shared-client-e2e", { childRuns: { enabled: true } }),
     startCLI,
   };
 }

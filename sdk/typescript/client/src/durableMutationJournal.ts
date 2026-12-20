@@ -1,6 +1,6 @@
-import type { CallPluginRequest, RequestMeta } from "@flame/runtime-client/wire";
+import type { CallPluginRequest } from "@flame/runtime-client/wire";
 import type { WireMethodName } from "@flame/runtime-client/methods";
-import { checkRequest, pluginMethod } from "./request";
+import { checkRequest, type PluginDeliveryMethod } from "./request";
 import { canonicalJSON, cloneJSON } from "@frame/sdk/json";
 import { isIdempotencyKey } from "./idempotencyKey";
 import {
@@ -16,7 +16,7 @@ import {
   fingerprintCommand,
   matchesCommand,
   mutationIdentity,
-  pluginRouteForIntent,
+  pluginBindingForIntent,
   runtimeCommandMethod,
   validText,
 } from "./mutationJournalEntry";
@@ -32,8 +32,6 @@ const MAX_ENTRIES = 256;
 
 const ENTRY_PREFIX = "command:";
 
-const MILLISECONDS_PER_SECOND = 1_000;
-
 // Serialized stores must preserve exact JSON values with parseJSON/stringifyJSON.
 export interface MutationJournalStorage {
   get(key: string): unknown;
@@ -44,7 +42,7 @@ export interface MutationJournalStorage {
 
 export interface MutationJournalScope {
   namespace: string;
-  retentionSeconds: number;
+  receiptMs: number;
 }
 
 export type DispatchPhase = "initial" | "replay";
@@ -56,27 +54,27 @@ export interface DurableMutationJournal {
   matchesPluginCommandIntent(identity: DurableMutationIdentity, intent: string): boolean;
   findPluginCommand(
     namespace: string,
+    method: PluginDeliveryMethod,
     intent: string,
     input: PluginCommandInput,
     claimed: IsClaimed,
   ): CapturedPluginCommand | undefined;
   stagePluginCommand(
     namespace: string,
+    method: PluginDeliveryMethod,
     intent: string,
     request: CallPluginRequest,
     claimed: IsClaimed,
-    requestMeta: RequestMeta | null,
   ): CapturedPluginCommand;
   pendingEntries(): JournalEntry[];
   replayableEntries(): JournalEntry[];
-  validatePluginCommand(identity: DurableMutationIdentity, request: CallPluginRequest): void;
   recoverRuntimeCommand(command: PendingRuntimeCommand, params: unknown): DurableMutationIdentity;
   reserve(
     method: WireMethodName,
     params: unknown,
     requestedKey: string | undefined,
     claimed: IsClaimed,
-    requestMeta: RequestMeta | null,
+    reviewIntent?: string,
   ): DurableMutationIdentity;
   authorizeDispatch(identity: DurableMutationIdentity): string;
   markDispatched(identity: DurableMutationIdentity): DispatchPhase;
@@ -92,7 +90,7 @@ export interface DurableMutationJournalOptions {
   storage: MutationJournalStorage;
   scope: () => MutationJournalScope | null | undefined;
   now: () => number;
-  admitNewCommand(method: WireMethodName, params: unknown, requestMeta: RequestMeta | null): void;
+  admitNewCommand(method: WireMethodName, params: unknown): void;
 }
 
 function storageError(message: string, cause?: unknown): MutationJournalStorageError {
@@ -112,8 +110,8 @@ function validScope(scope: MutationJournalScope | null | undefined): scope is Mu
   if (!scope) return false;
   return (
     validText(scope.namespace, MAX_IDENTITY_LENGTH) &&
-    Number.isInteger(scope.retentionSeconds) &&
-    scope.retentionSeconds > 0
+    Number.isSafeInteger(scope.receiptMs) &&
+    scope.receiptMs > 0
   );
 }
 
@@ -176,13 +174,14 @@ function loadEntries(storage: MutationJournalStorage, namespace: string): Journa
 
 function selectPluginCommand(
   entries: readonly JournalEntry[],
+  method: PluginDeliveryMethod,
   intent: string,
   input: PluginCommandInput,
   claimed: IsClaimed,
 ): CapturedPluginCommand | undefined {
   const matches = entries.flatMap((entry) => {
-    const route = pluginRouteForIntent(entry, intent);
-    return route === undefined ? [] : [{ entry, route }];
+    const binding = pluginBindingForIntent(entry, intent);
+    return binding === undefined ? [] : [{ entry, binding }];
   });
   if (matches.length > 1)
     throw new MutationJournalOwnershipError(
@@ -190,12 +189,13 @@ function selectPluginCommand(
     );
   const match = matches[0];
   if (!match) return undefined;
-  const { entry, route } = match;
-  const candidate = checkRequest("plugins.call", {
-    route: { ...route, contract: input.contract, method: input.method },
+  const { entry, binding } = match;
+  const candidate = checkRequest(method, {
+    ...binding,
+    operation: input.operation,
     input: input.input,
   });
-  if (!matchesCommand(entry, pluginMethod(candidate.route).delivery, candidate, entry.requestMeta))
+  if (!matchesCommand(entry, method, candidate))
     throw new MutationJournalOwnershipError(
       "plugin command intent requires its original contract and input",
     );
@@ -203,7 +203,7 @@ function selectPluginCommand(
     throw new MutationJournalOwnershipError(
       "plugin command intent is already owned by an active command",
     );
-  return { identity: mutationIdentity(entry), request: { route, input: candidate.input } };
+  return { identity: mutationIdentity(entry), request: candidate };
 }
 
 export function openDurableMutationJournal(
@@ -247,10 +247,7 @@ export function openDurableMutationJournal(
   };
 
   const expired = (identity: DurableMutationIdentity, scope: MutationJournalScope) =>
-    Math.min(
-      identity.expiresAt,
-      identity.createdAt + scope.retentionSeconds * MILLISECONDS_PER_SECOND,
-    ) <= options.now();
+    Math.min(identity.expiresAt, identity.createdAt + scope.receiptMs) <= options.now();
 
   const validateIdentity = (identity: DurableMutationIdentity, scope: MutationJournalScope) => {
     if (identity.namespace !== scope.namespace) {
@@ -276,22 +273,20 @@ export function openDurableMutationJournal(
     params: unknown,
     scope: MutationJournalScope,
     idempotencyKey: string,
-    requestMeta: RequestMeta | null,
     intent: string | null = null,
   ) => {
     const createdAt = options.now();
     const salt = crypto.randomUUID();
     const command = captureJournalCommand(method, params, salt, intent);
-    options.admitNewCommand(method, params, requestMeta);
+    options.admitNewCommand(method, params);
     return reserveEntry({
       salt,
       namespace: scope.namespace,
-      fingerprint: fingerprintCommand(salt, method, params, requestMeta),
+      fingerprint: fingerprintCommand(salt, method, params),
       idempotencyKey,
       createdAt,
-      expiresAt: createdAt + scope.retentionSeconds * MILLISECONDS_PER_SECOND,
+      expiresAt: createdAt + scope.receiptMs,
       command,
-      requestMeta,
     });
   };
 
@@ -301,32 +296,32 @@ export function openDurableMutationJournal(
       if (!validText(intent, MAX_IDENTITY_LENGTH))
         throw new MutationJournalError("plugin command intent is invalid");
       const entry = readReservedEntry(identity);
-      return entry !== undefined && pluginRouteForIntent(entry, intent) !== undefined;
+      return entry !== undefined && pluginBindingForIntent(entry, intent) !== undefined;
     },
-    findPluginCommand(namespace, intent, input, claimed) {
+    findPluginCommand(namespace, method, intent, input, claimed) {
       if (!validText(intent, MAX_IDENTITY_LENGTH))
         throw new MutationJournalError("plugin command intent is invalid");
-      return selectPluginCommand(loadEntries(options.storage, namespace), intent, input, claimed);
+      return selectPluginCommand(
+        loadEntries(options.storage, namespace),
+        method,
+        intent,
+        input,
+        claimed,
+      );
     },
-    stagePluginCommand(namespace, intent, request, claimed, requestMeta) {
+    stagePluginCommand(namespace, method, intent, request, claimed) {
       const scope = requireScope();
       if (scope.namespace !== namespace)
         throw new MutationJournalOwnershipError(
           "plugin command was prepared for a replaced Runtime store",
         );
-      request = checkRequest("plugins.call", cloneJSON(request));
+      request = checkRequest(method, cloneJSON(request));
       const entries = loadEntries(options.storage, namespace);
-      const original = selectPluginCommand(
-        entries,
-        intent,
-        { contract: request.route.contract, method: request.route.method, input: request.input },
-        claimed,
-      );
+      const original = selectPluginCommand(entries, method, intent, request, claimed);
       if (original) return original;
-      const method = pluginMethod(request.route).delivery;
       if (entries.length >= MAX_ENTRIES)
         throw new MutationJournalCapacityError("Runtime mutation journal capacity is exhausted");
-      const entry = createEntry(method, request, scope, crypto.randomUUID(), requestMeta, intent);
+      const entry = createEntry(method, request, scope, crypto.randomUUID(), intent);
       return { identity: mutationIdentity(entry), request };
     },
     pendingEntries() {
@@ -340,22 +335,6 @@ export function openDurableMutationJournal(
         (entry) => !expired(entry, scope),
       );
     },
-    validatePluginCommand(identity, request) {
-      validateIdentity(identity, requireScope());
-      readReservedEntry(identity);
-      if (
-        !matchesCommand(
-          identity,
-          pluginMethod(request.route).delivery,
-          request,
-          identity.requestMeta,
-        )
-      ) {
-        throw new MutationJournalOwnershipError(
-          "original plugin command differs from retained identity",
-        );
-      }
-    },
     recoverRuntimeCommand(command, params) {
       if (!isIdempotencyKey(command.idempotencyKey)) {
         throw new MutationJournalError("Runtime mutation key is invalid");
@@ -364,7 +343,7 @@ export function openDurableMutationJournal(
       if (
         !entry ||
         runtimeCommandMethod(entry.command) !== command.method ||
-        !matchesCommand(entry, command.method, params, entry.requestMeta)
+        !matchesCommand(entry, command.method, params)
       ) {
         throw new MutationJournalOwnershipError(
           "Runtime command does not match a retained journal entry",
@@ -372,7 +351,7 @@ export function openDurableMutationJournal(
       }
       return mutationIdentity(entry);
     },
-    reserve(method, params, requestedKey, claimed, requestMeta) {
+    reserve(method, params, requestedKey, claimed, reviewIntent) {
       if (requestedKey !== undefined && !isIdempotencyKey(requestedKey)) {
         throw new MutationJournalError("Runtime mutation key is invalid");
       }
@@ -386,17 +365,29 @@ export function openDurableMutationJournal(
         if (
           entry &&
           ((entry.command.kind === "plugin" && entry.command.intentFingerprint !== null) ||
-            !matchesCommand(entry, method, params, requestMeta))
+            !matchesCommand(entry, method, params))
         ) {
           throw new MutationJournalOwnershipError(
             "Runtime mutation key belongs to a different command",
           );
         }
-      } else if (method === "history.restore") {
-        // Reselecting the archive supplies the original bytes after a client reload.
-        entry = entries.find((pending) =>
-          matchesCommand(pending, method, params, pending.requestMeta),
-        );
+      } else if (reviewIntent !== undefined) {
+        if (
+          !["history.restore", "history.fork", "history.rollback"].includes(method) ||
+          !validText(reviewIntent, MAX_IDENTITY_LENGTH)
+        )
+          throw new MutationJournalError("Invalid history review identity");
+        if (
+          entries.some(
+            ({ command }) =>
+              command.kind === "history" &&
+              command.request.method === method &&
+              command.intent === reviewIntent,
+          )
+        )
+          throw new MutationJournalOwnershipError(
+            "Resolve the original history command before submitting another review",
+          );
       }
       const key = entry?.idempotencyKey ?? requestedKey;
       if (key !== undefined && claimed({ namespace: scope.namespace, idempotencyKey: key })) {
@@ -413,7 +404,7 @@ export function openDurableMutationJournal(
           params,
           scope,
           requestedKey ?? crypto.randomUUID(),
-          requestMeta,
+          reviewIntent,
         );
       }
       return mutationIdentity(entry);

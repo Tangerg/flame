@@ -15,6 +15,7 @@ type OccurrenceSnapshot struct {
 	Execution  ExecutionSnapshot
 	DueAt      time.Time
 	FiredAt    time.Time
+	Scope      string
 	Invocation framecall.Invocation
 }
 
@@ -37,13 +38,13 @@ type Claim struct {
 	state            Schedule
 }
 
-func (s Schedule) Claim(firedAt time.Time, invocation framecall.Invocation) (Claim, error) {
+func (s Schedule) Claim(firedAt time.Time, invocation framecall.Invocation, scope string) (Claim, error) {
 	if !s.Enabled() {
 		return Claim{}, errors.New("schedule: only an enabled due schedule can form an occurrence")
 	}
 	firedAt = canonicalTime(firedAt)
 	occurrence := Occurrence{
-		runCapture: runCapture{execution: s.execution(), firedAt: firedAt, invocation: invocation},
+		runCapture: runCapture{execution: s.execution(), firedAt: firedAt, invocation: invocation, scope: scope},
 		key:        OccurrenceKey{scheduleID: s.id, dueAt: s.nextRunAt},
 	}
 	if err := occurrence.validate(); err != nil {
@@ -91,7 +92,7 @@ func RestoreOccurrence(snapshot OccurrenceSnapshot) (Occurrence, error) {
 	value := Occurrence{
 		runCapture: runCapture{
 			execution: execution, firedAt: canonicalTime(snapshot.FiredAt),
-			invocation: snapshot.Invocation,
+			invocation: snapshot.Invocation, scope: snapshot.Scope,
 		},
 		key: OccurrenceKey{scheduleID: scheduleID, dueAt: canonicalTime(snapshot.DueAt)},
 	}
@@ -106,7 +107,7 @@ func (o Occurrence) Snapshot() OccurrenceSnapshot {
 		ScheduleID: o.ScheduleID(), Execution: o.execution.snapshot(),
 		DueAt: o.key.dueAt, FiredAt: o.firedAt,
 
-		Invocation: o.invocation,
+		Invocation: o.invocation, Scope: o.scope,
 	}
 }
 

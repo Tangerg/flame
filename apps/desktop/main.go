@@ -48,7 +48,9 @@ func main() {
 		}
 	})
 	discardRenderer := func(*application.WindowEvent) {
-		nativePreview(window.NativeWindow(), "", "discard", "", bridge.PreviewBounds{})
+		if err := nativePreview(window.NativeWindow(), "", "discard", "", bridge.PreviewBounds{}); err != nil {
+			log.Printf("desktop host: discard preview: %v", err)
+		}
 		if err := host.transfer.abort(); err != nil {
 			log.Printf("desktop host: discard export: %v", err)
 		}

@@ -15,6 +15,8 @@ import (
 	"golang.org/x/mod/semver"
 )
 
+const Distribution = "distribution"
+
 const maxIndexBytes = 1 << 20
 
 type Entry struct {
@@ -119,15 +121,8 @@ func Stable(version string) bool {
 	return semver.Canonical(v) == v && semver.Prerelease(v) == ""
 }
 
-func (i Index) Newer(name, version, os, arch string) (Entry, bool) {
-	current := "v" + version
-	for _, entry := range i.entries {
-		next := "v" + entry.Version
-		if entry.Package == name && (entry.OS == "" || entry.OS == os && entry.Arch == arch) &&
-			semver.Major(next) == semver.Major(current) && Stable(entry.Version) &&
-			semver.Compare(next, current) > 0 {
-			return entry, true
-		}
-	}
-	return Entry{}, false
+// Upgrade allows stable updates within the selected major only.
+func Upgrade(current, candidate string) bool {
+	a, b := "v"+current, "v"+candidate
+	return Stable(current) && Stable(candidate) && semver.Major(a) == semver.Major(b) && semver.Compare(b, a) > 0
 }

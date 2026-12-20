@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -30,26 +29,25 @@ func (l *shellLog) document(theme kit.Theme, title, status string, live bool) re
 	return doc
 }
 
-func shellStatus(exit *protocol.ShellExit) string {
-	if exit == nil {
-		return "running"
+func shellStatus(state protocol.ShellState, exitCode *int, signal string) string {
+	if signal != "" {
+		return "stopped" + format.Separator + statusLineText(signal)
 	}
-	label := fmt.Sprintf("exit %d", exit.Code)
-	if exit.Killed {
-		label = "stopped"
+	if exitCode != nil {
+		return fmt.Sprintf("exit %d", *exitCode)
 	}
-	return label + format.Separator + format.Duration(time.Duration(exit.DurationMillis)*time.Millisecond)
+	return string(state)
 }
 
 // The log stream ends on exit. A different client can still release the
 // handle while this reader is open, including during confirmation.
-func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
+func (a *app) checkRetainedLog(shells []protocol.Shell) {
 	r := a.reader
 	shell := r.shell
 	if shell == nil || shell.output == nil || shell.output.shellAction != releaseShell {
 		return
 	}
-	if slices.ContainsFunc(shells, func(sh protocol.SessionShell) bool { return sh.ID == shell.ref.ShellID }) {
+	if slices.ContainsFunc(shells, func(sh protocol.Shell) bool { return sh.ID == shell.ref.ShellID }) {
 		return
 	}
 	shell.output.shellAction = ""
@@ -60,13 +58,14 @@ func (a *app) checkRetainedLog(shells []protocol.SessionShell) {
 }
 
 type shellReading struct {
-	ref     protocol.SessionShellRequest
-	output  *readerDocument
-	details readerDocument
+	ref           protocol.ShellKey
+	output        *readerDocument
+	details       readerDocument
+	cancelDetails func()
 }
 
-func (a *app) openShell(sh protocol.SessionShell) {
-	title := "$ " + statusLineText(sh.Command)
+func (a *app) openShell(sh protocol.Shell) {
+	title := statusLineText(sh.Title)
 	r := a.reader
 	loading := readerDocument{Title: "Output" + format.Separator + title, Detail: "loading", live: true,
 		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
@@ -76,7 +75,7 @@ func (a *app) openShell(sh protocol.SessionShell) {
 		r.dismiss()
 		a.reopenShells()
 	}
-	r.pane.metadata = printableSource(sh.Command)
+	r.pane.metadata = printableSource(sh.Title)
 	r.pane.scroll.ToBottom()
 	a.enableReaderQuotes()
 	a.followShell(sh.ID, title)
@@ -84,12 +83,29 @@ func (a *app) openShell(sh protocol.SessionShell) {
 	r.shell.details = readerDocument{
 		Title: "Shell " + sh.ID, alternate: "output",
 		Sections: []toolSection{
-			{Title: "Command", Text: printableSource(sh.Command), Style: toolSectionCode, Language: codeLanguageBash},
-			{Title: "Directory", Text: printableSource(sh.Directory), Style: toolSectionCode},
-			{Title: "Started", Text: sh.StartedAt.Format(time.RFC3339), Style: toolSectionCode},
+			{Title: "Command", Text: "Loading…"},
+			{Title: "Run", Text: sh.RunID, Style: toolSectionCode},
+			{Title: "Item", Text: sh.ItemID, Style: toolSectionCode},
 		},
 	}
 	r.enableAlternate(readerOutput)
+	key := a.lifecycle.state.current.Key()
+	shell := r.shell
+	shell.cancelDetails = a.tasks.lookup(func(ctx context.Context) (string, error) {
+		return a.runtime.ReadShellCommand(ctx, key, sh)
+	}, func(command string, err error) {
+		if r.shell != shell {
+			return
+		}
+		section := toolSection{Title: "Command", Text: printableSource(command), Language: codeLanguageBash}
+		if err != nil {
+			section = toolSection{Title: "Command unavailable", Text: printableSource(err.Error())}
+		}
+		shell.details.Sections[0] = section
+		if r.pane.mode != readerOutput {
+			r.whenUnselected(r.refreshSource)
+		}
+	})
 }
 
 func (r *readerSurface) followRetainedCommand() {
@@ -101,7 +117,7 @@ func (r *readerSurface) followRetainedCommand() {
 }
 
 func (a *app) followShell(id, title string) {
-	shell := &shellReading{ref: protocol.SessionShellRequest{SessionID: a.lifecycle.state.current.ID, ShellID: id}}
+	shell := &shellReading{ref: protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: id}}
 	r := a.reader
 	r.shell = shell
 	theme := a.appearance.theme
@@ -109,7 +125,7 @@ func (a *app) followShell(id, title string) {
 	// A same-session refresh retires Run observers, even when this reader
 	// stays open. Closing or replacing its document cancels this observation.
 	a.operations.Go(r.documentOperation, func(ctx context.Context, lease *operationLease) {
-		request := protocol.ReadSessionShellRequest{SessionShellRequest: shell.ref}
+		request := protocol.WatchShellRequest{ShellKey: shell.ref}
 		failures := 0
 		for ctx.Err() == nil {
 			var disconnected bool
@@ -127,10 +143,10 @@ func (a *app) followShell(id, title string) {
 					disconnected = retry.IsReconnectable(readErr)
 					break
 				}
-				if output.NextOffset > request.Offset {
+				if output.Next != request.Offset {
 					failures = 0
 				}
-				request.Offset = output.NextOffset
+				request.Offset = output.Next
 			}
 			if !disconnected {
 				return
@@ -144,7 +160,7 @@ func (a *app) followShell(id, title string) {
 }
 
 func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page conversation.ShellOutput, err error) {
-	live := err == nil && page.Exit == nil && !page.Dropped && page.Issue == ""
+	live := err == nil && page.Exit == nil
 	reconnecting := retry.IsReconnectable(err)
 	log.append(page.Text, !page.HasMore && !live && !reconnecting)
 	// Publish at the live edge. A partial batch would rewind a reader at
@@ -152,20 +168,19 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	if page.HasMore {
 		return
 	}
-	status := shellStatus(page.Exit)
+	status := "background · running"
+	if exit := page.Exit; exit != nil {
+		status = shellStatus(exit.State, exit.ExitCode, exit.Signal)
+	}
 	switch {
 	case reconnecting:
 		status = "reconnecting"
-	case errors.Is(err, protocol.ErrShellNotFound):
+	case errors.Is(err, protocol.ErrOutputReleased):
 		status = "retained log unavailable"
 	case err != nil:
 		status = "read failed · " + statusLineText(err.Error())
-	case page.Issue != "":
-		status = "incomplete · " + statusLineText(page.Issue)
-	case page.Dropped:
-		status = "incomplete · " + status
-	case live:
-		status = "background · running"
+	case page.Exit != nil && page.Exit.Problem != nil:
+		status = "incomplete · " + statusLineText(page.Exit.Problem.Message)
 	}
 	doc := log.document(r.pane.theme, title, status, live)
 	switch {
@@ -187,7 +202,7 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 
 func (a *app) confirmShell(action keymap.Action) {
 	r, d := a.reader, a.shellPicker
-	var ref protocol.SessionShellRequest
+	var ref protocol.ShellKey
 	var available func() bool
 	dialog, problem := r.dialog, r.pane.RefreshFailed
 	if d.dialog.Foreground() {
@@ -195,7 +210,7 @@ func (a *app) confirmShell(action keymap.Action) {
 		if !ok || shellAction(sh) != action {
 			return
 		}
-		ref = protocol.SessionShellRequest{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
+		ref = protocol.ShellKey{SessionID: a.lifecycle.state.current.ID, ShellID: sh.ID}
 		dialog, problem = d.dialog, d.dialog.SetDescription
 		available = func() bool {
 			selected, ok := d.picker.Current()
@@ -217,19 +232,19 @@ func (a *app) confirmShell(action keymap.Action) {
 		return
 	}
 	// Resolve the command from the live handle, never from imported history.
-	check := func(ctx context.Context) (protocol.SessionShell, error) {
+	check := func(ctx context.Context) (protocol.Shell, error) {
 		shells, err := a.runtime.ListSessionShells(ctx, ref.SessionID)
 		if err != nil {
-			return protocol.SessionShell{}, err
+			return protocol.Shell{}, err
 		}
 		for _, sh := range shells {
 			if sh.ID == ref.ShellID && shellAction(sh) == action {
 				return sh, nil
 			}
 		}
-		return protocol.SessionShell{}, errors.New("shell state changed · reopen /shells")
+		return protocol.Shell{}, errors.New("shell state changed · reopen /shells")
 	}
-	if !a.tasks.session(shellControlOperation, check, func(sh protocol.SessionShell, err error) {
+	if !a.tasks.session(shellControlOperation, check, func(sh protocol.Shell, err error) {
 		if !current() || !dialog.Foreground() {
 			return
 		}
@@ -237,26 +252,26 @@ func (a *app) confirmShell(action keymap.Action) {
 			problem("check shell: " + statusLineText(err.Error()))
 			return
 		}
-		detail := sh.ID + "\n" + statusLineText(sh.Directory) + "\n\n$ " + printableSource(sh.Command)
+		detail := sh.ID + "\n" + sh.RunID + "\n\n" + printableSource(sh.Title)
 		title, question, label := "Stop background shell", "Stop this process and keep its log?", "Stop process"
 		if action == releaseShell {
 			title, question, label = "Release shell log", "Discard the retained log for all clients?", "Release log"
 		}
 		a.confirm.askWhile(title, question, label, detail, current, func() {
-			a.controlShell(ref, action)
+			a.controlShell(ref, sh.Version, action)
 		})
 	}) {
 		problem(shellControlOperation.busy().Error())
 	}
 }
 
-func (a *app) controlShell(ref protocol.SessionShellRequest, action keymap.Action) {
+func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.Action) {
 	run := func(ctx context.Context) (struct{}, error) {
 		switch action {
 		case stopShell:
 			return struct{}{}, a.runtime.StopSessionShell(ctx, ref)
 		case releaseShell:
-			return struct{}{}, a.runtime.ReleaseSessionShell(ctx, ref)
+			return struct{}{}, a.runtime.ReleaseSessionShell(ctx, protocol.ReleaseShellRequest{ShellKey: ref, Version: version})
 		default:
 			return struct{}{}, errors.New("unknown shell action")
 		}

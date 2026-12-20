@@ -1,3 +1,5 @@
+import type { SessionLocation } from "../runtimeGateway";
+
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
 import { editAgentSession } from "@/features/agent/application/session/editSession";
@@ -8,18 +10,18 @@ import { reportSessionError } from "@/features/agent/application/session/reportS
 export function useRelocateSession(): (
   id: string,
   version: string,
-  cwd: string,
+  location: SessionLocation,
   failureTarget?: "notification" | "caller",
 ) => Promise<boolean> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, version, cwd, failureTarget = "notification") => {
+    async (id, version, location, failureTarget = "notification") => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
         await editAgentSession(owner, id, () =>
-          runtime.updateSession({ sessionId: id, version, cwd }),
+          runtime.updateSession({ sessionId: id, version, location }),
         );
         owner.assertCurrent();
         return true;

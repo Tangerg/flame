@@ -2,12 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"iter"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -16,17 +17,9 @@ type runHost struct {
 	source protocol.Source
 }
 
-func (h *runHost) Namespace(ctx context.Context) (string, error) {
-	discovery, err := h.client.Discover(ctx, protocol.CallOptions{})
-	if err != nil {
-		return "", err
-	}
-	return discovery.Scope, nil
-}
-
-func (h *runHost) Watch(ctx context.Context, generation string, trigger filewatch.Trigger) (iter.Seq2[protocol.RuntimeEvent, error], error) {
+func (h *runHost) Watch(ctx context.Context, generation string, trigger filewatch.Trigger) (iter.Seq2[protocol.CatalogEvent, error], error) {
 	draft := trigger.Draft()
-	workspace, err := h.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: draft.WorkspaceID}}, protocol.CallOptions{})
+	workspace, err := h.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: draft.WorkspaceID}})
 	if err != nil {
 		return nil, err
 	}
@@ -38,15 +31,14 @@ func (h *runHost) Watch(ctx context.Context, generation string, trigger filewatc
 			return nil, err
 		}
 	}
-	_, events, err := h.client.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-		Topics:  []protocol.RuntimeTopic{protocol.TopicFilesChanged},
-		Watches: []protocol.WatchSpec{{WatchID: generation, Workspace: protocol.WorkspaceRef{Path: draft.Workspace}, Paths: draft.Paths}},
-	}, protocol.SubscriptionOptions{})
+	_, events, err := h.client.WatchRuntime(ctx, protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicWorkspace, WatchID: generation, WorkspaceID: draft.WorkspaceID, Paths: draft.Paths}},
+	})
 	return events, err
 }
 
 func (h *runHost) checkTarget(ctx context.Context, id, workspaceID, projectID string) (*protocol.SessionInfo, error) {
-	session, err := h.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id}, protocol.CallOptions{})
+	session, err := h.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
 		return nil, err
 	}
@@ -59,13 +51,10 @@ func (h *runHost) checkTarget(ctx context.Context, id, workspaceID, projectID st
 	return session, nil
 }
 
-func (h *runHost) Admit(ctx context.Context, namespace string, observation filewatch.Observation) (filewatch.Destination, error) {
+func (h *runHost) Admit(ctx context.Context, scope string, observation filewatch.Observation) (filewatch.Destination, error) {
 	capture := observation.Capture()
 	trigger := capture.Trigger
-	options := protocol.CommandOptions{IdempotencyKey: "filewatch:observation:" + capture.Invocation.ID, IdempotencyNamespace: namespace}
-	if trigger.ProjectID != "" {
-		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval}}
-	}
+	options := protocol.CommandOptions{IdempotencyKey: identity.DigestStrings("filewatch-observation", capture.Invocation.ID).String(), IdempotencyNamespace: scope}
 	destination, err := h.client.StartCaptured(ctx, options, func() (protocol.StartRunRequest, error) {
 		var start protocol.StartRunRequest
 		input, err := observation.Input()
@@ -101,5 +90,5 @@ func (h *runHost) Admit(ctx context.Context, namespace string, observation filew
 }
 
 func (h *runHost) Notify(ctx context.Context, contribution string) error {
-	return h.client.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
+	return h.client.InvalidateContribution(ctx, protocol.InvalidateContributionRequest{Source: h.source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }

@@ -218,11 +218,8 @@ func (r AuxiliaryResolver) Complete(ctx context.Context, prompt AuxiliaryPrompt)
 }
 
 func (m SelectedChat) AdmitRequest(ctx context.Context, request *chat.Request) error {
-	if request == nil {
-		return errors.New("auxiliary model: request is required")
-	}
 	if err := m.AdmitInput(request); err != nil {
-		return err
+		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 	}
 	reservation := modelref.OutputReservation{}
 	if request.Options.MaxOutputTokens != nil {
@@ -258,7 +255,7 @@ func (m SelectedChat) AdmitRequest(ctx context.Context, request *chat.Request) e
 		count = int64(estimated)
 	}
 	if count > ceiling {
-		return fmt.Errorf("auxiliary model: %s requires %d tokens; selected model permits %d after output reservation", measurement, count, ceiling)
+		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: fmt.Errorf("auxiliary model: %s requires %d tokens; selected model permits %d after output reservation", measurement, count, ceiling)}
 	}
 	return nil
 }

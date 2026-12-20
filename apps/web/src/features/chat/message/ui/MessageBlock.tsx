@@ -58,7 +58,7 @@ const draftReplacementCopy = {
     body: "msgActions.replaceDraft.historyBody",
     confirm: "msgActions.replaceDraft.historyConfirm",
   },
-  both: {
+  historyAndFiles: {
     body: "msgActions.replaceDraft.historyFilesBody",
     confirm: "msgActions.replaceDraft.historyFilesConfirm",
   },

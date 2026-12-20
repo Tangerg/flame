@@ -10,7 +10,7 @@ import (
 )
 
 // QueryJSON reads a registered unary Runtime query for a declarative client view.
-func (r *Runtime) QueryJSON(ctx context.Context, name string, input jsontext.Value, options protocol.CallOptions) (jsontext.Value, error) {
+func (r *Runtime) QueryJSON(ctx context.Context, name string, input jsontext.Value) (jsontext.Value, error) {
 	endpoint, err := r.endpoint(ctx)
 	if err != nil {
 		return nil, err
@@ -21,7 +21,7 @@ func (r *Runtime) QueryJSON(ctx context.Context, name string, input jsontext.Val
 	if input.Kind() != '{' {
 		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "query parameters must be an object")
 	}
-	result := endpoint.InvokeWire(ctx, delivery.Name(name), input, options.Metadata())
+	result := endpoint.InvokeWire(ctx, delivery.Name(name), input, protocol.CommandOptions{})
 	if result.Failure != nil {
 		return nil, result.Failure
 	}

@@ -6,7 +6,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
-import { pluginSource, type MutationPromise } from "@flame/runtime-client";
+import { type MutationPromise } from "@flame/runtime-client";
 import {
   Button,
   Checkbox,
@@ -149,8 +149,8 @@ export function WorkReview({
     const reader = new AbortController();
     void context
       .track(async (signal) =>
-        context.runtime.plugins.resolve(
-          { kind: "requirements", owner: await pluginSource(owner) },
+        context.runtime.bindings.resolve(
+          { kind: "requirements", owner },
           AbortSignal.any([reader.signal, signal]),
         ),
       )

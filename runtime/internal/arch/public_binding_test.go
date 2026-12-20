@@ -24,27 +24,25 @@ func TestPublicBindingsCompileForAnExternalModule(t *testing.T) {
 	source := `package runtimeconsumer
 
 import (
-"github.com/Tangerg/flame/sdk/go/extension"
-"context"
-"errors"
-"testing"
-"path/filepath"
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
 
-flameruntime "github.com/Tangerg/flame/runtime"
-runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-
-
-"github.com/Tangerg/flame/packages/local-runtime"
-flamemodel "github.com/Tangerg/flame/sdk/go/model"
-pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-"github.com/Tangerg/flame/sdk/go/plugin/backend"
-pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
-"github.com/Tangerg/flame/sdk/go/protocol"
-"github.com/Tangerg/frame/sdk/go"
-framevalue "github.com/Tangerg/frame/sdk/go/value"
-plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/flame/packages/local-runtime"
+	flameruntime "github.com/Tangerg/flame/runtime"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/frame/sdk/go"
+	sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 var _ = flameruntime.Open
@@ -52,7 +50,7 @@ var _ *flameruntime.Runtime
 var _ = runtimeclient.NewFrame
 var _ = localruntime.ReadToken
 var _ = flamemodel.NewWithReasoningEffort
-var _ protocol.RunEvent
+var _ protocol.SessionEvent
 var _ = protocol.DecodeRequest
 var _ = backend.Serve
 var _ backend.Unit
@@ -92,16 +90,31 @@ func TestLocalContractAdmission(t *testing.T) {
 	}
 }
 
-func consume(ctx context.Context, runtime *flameruntime.Runtime) error {
-	if _, err := runtime.Discover(ctx, protocol.CallOptions{}); err != nil {
-		return err
-	}
-	_, events, err := runtime.StartRun(ctx, protocol.StartRunRequest{}, protocol.CommandOptions{})
+func consume(ctx context.Context, runtime *flameruntime.Runtime, request protocol.StartRunRequest, key string, observe func(protocol.SessionEvent) error) error {
+	discovery, err := runtime.Discover(ctx)
 	if err != nil {
 		return err
 	}
-	for _, err := range events {
+	started, err := runtime.StartRun(ctx, request, protocol.CommandOptions{
+		IdempotencyNamespace: discovery.Scope, IdempotencyKey: key,
+	})
+	if err != nil {
+		return err
+	}
+	start, events, err := runtime.WatchSession(ctx, protocol.WatchSessionRequest{
+		GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: started.SessionID},
+	})
+	if err != nil {
+		return err
+	}
+	if start.View == nil || start.View.Info.ID != started.SessionID {
+		return errors.New("missing initial session view")
+	}
+	for event, err := range events {
 		if err != nil {
+			return err
+		}
+		if err := observe(event); err != nil {
 			return err
 		}
 	}
@@ -109,64 +122,97 @@ func consume(ctx context.Context, runtime *flameruntime.Runtime) error {
 }
 
 func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
- want := pluginsdk.ToolContext{CWD: t.TempDir(), EmbeddingSpace: "captured-space"}
- ctx, err := pluginsdk.WithToolContext(t.Context(), want)
- if err != nil { t.Fatal(err) }
- actual, err := pluginsdk.ToolContextFromContext(ctx)
- if err != nil || actual != want { t.Fatalf("public Tool context = %+v, %v", actual, err) }
- method, err := pluginsdk.TextEmbeddingMethod()
- if err != nil { t.Fatal(err) }
- definition := method.Method()
- if definition.Kind() != frame.Command || definition.Target() != "call" { t.Fatalf("public embedding contract = %+v", definition.Descriptor()) }
+	want := pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir(), EmbeddingSpace: "captured-space"}
+	ctx, err := pluginsdk.WithToolContext(t.Context(), want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := pluginsdk.ToolContextFromContext(ctx)
+	if err != nil || actual != want {
+		t.Fatalf("public Tool context = %+v, %v", actual, err)
+	}
+	method, err := pluginsdk.TextEmbeddingMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition := method.Method()
+	if definition.Kind() != frame.Command || definition.Target() != "call" {
+		t.Fatalf("public embedding contract = %+v", definition.Descriptor())
+	}
 }
 
 func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
- schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE IF NOT EXISTS records (value TEXT NOT NULL)"}
- db, err := sqlitebase.OpenSchema(t.Context(), filepath.Join(t.TempDir(), "private.db"), schema)
- if err != nil { t.Fatal(err) }
- defer db.Close()
- input, err := framevalue.EncodeJSON(struct{}{})
- if err != nil { t.Fatal(err) }
- calls := 0
- for range 2 {
-  value, err := pluginstorage.Command(t.Context(), db, "records.update", "original", input, nil, func(_ context.Context, _ struct{}) (pluginstorage.CommandPlan[bool], error) {
-   calls++
-   return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
-    _, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES ('owned')")
-    return err
-   })
-  })
-  if err != nil || !value { t.Fatalf("owned command = %v, %v", value, err) }
- }
- receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
- if err != nil || !receipt.HasReply() { t.Fatalf("public owner read = %+v, %v", receipt, err) }
- value, err := pluginsdk.DecodeReply[bool](receipt.Reply)
- if err != nil || !value { t.Fatalf("original owner value = %v, %v", value, err) }
- command, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records.update", nil, func(context.Context, struct{}) (pluginstorage.CommandPlan[bool], error) {
-  calls++
-  return pluginstorage.NewCommandPlan(true, nil)
- })
- if err != nil { t.Fatal(err) }
- tools, err := pluginsdk.ServeTools("Manage records.", []toolcontract.Tool{command}, pluginstorage.Receipts(db))
- if err != nil { t.Fatal(err) }
- methods, err := pluginsdk.NewToolMethods()
- if err != nil { t.Fatal(err) }
- projected, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: "update_record", InputDigest: input.Digest()})
- if err != nil || projected.Result == nil || projected.Result.FailureKind != "" || string(projected.Result.Output.Details) != "true" { t.Fatalf("public Tool projection = %+v, %v", projected, err) }
- changed, err := framevalue.EncodeJSON(map[string]bool{"changed": true})
- if err != nil { t.Fatal(err) }
- _, err = pluginstorage.Command(t.Context(), db, "records.update", "original", changed, nil, func(context.Context, map[string]bool) (pluginstorage.CommandPlan[bool], error) {
-   calls++
-   return pluginstorage.NewCommandPlan(false, nil)
- })
- if !errors.Is(err, frame.ErrConflict) { t.Fatalf("changed identity lacks public conflict category: %v", err) }
- var count int
- if err := db.Read(t.Context(), func(reader sqlitebase.Reader) error {
-  return reader.QueryRowContext(t.Context(), "SELECT count(*) FROM records").Scan(&count)
- }); err != nil { t.Fatal(err) }
- if calls != 1 || count != 1 { t.Fatalf("receipt repeated business mutation: calls=%d records=%d", calls, count) }
+	schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE IF NOT EXISTS records (value TEXT NOT NULL)"}
+	db, err := sqlitebase.OpenSchema(t.Context(), filepath.Join(t.TempDir(), "private.db"), schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	input, err := framevalue.EncodeJSON(struct{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	for range 2 {
+		value, err := pluginstorage.Command(t.Context(), db, "records.update", "original", input, nil, func(_ context.Context, _ struct{}) (pluginstorage.CommandPlan[bool], error) {
+			calls++
+			return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
+				_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES ('owned')")
+				return err
+			})
+		})
+		if err != nil || !value {
+			t.Fatalf("owned command = %v, %v", value, err)
+		}
+	}
+	receipt, err := pluginstorage.ReadReceipt(t.Context(), db, pluginsdk.ReceiptRequest{ID: "original", Method: "records.update", InputDigest: input.Digest()})
+	if err != nil || !receipt.HasReply() {
+		t.Fatalf("public owner read = %+v, %v", receipt, err)
+	}
+	value, err := pluginsdk.DecodeReply[bool](receipt.Reply)
+	if err != nil || !value {
+		t.Fatalf("original owner value = %v, %v", value, err)
+	}
+	command, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records.update", nil, func(context.Context, struct{}) (pluginstorage.CommandPlan[bool], error) {
+		calls++
+		return pluginstorage.NewCommandPlan(true, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := pluginsdk.ServeTools("Manage records.", []toolcontract.Tool{command}, pluginstorage.Receipts(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	methods, err := pluginsdk.NewToolMethods()
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected, err := methods.Receipt.Query(t.Context(), tools, pluginsdk.ReceiptRequest{ID: "original", Method: "update_record", InputDigest: input.Digest()})
+	if err != nil || projected.Result == nil || projected.Result.FailureKind != "" || string(projected.Result.Output.Details) != "true" {
+		t.Fatalf("public Tool projection = %+v, %v", projected, err)
+	}
+	changed, err := framevalue.EncodeJSON(map[string]bool{"changed": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = pluginstorage.Command(t.Context(), db, "records.update", "original", changed, nil, func(context.Context, map[string]bool) (pluginstorage.CommandPlan[bool], error) {
+		calls++
+		return pluginstorage.NewCommandPlan(false, nil)
+	})
+	if !errors.Is(err, frame.ErrConflict) {
+		t.Fatalf("changed identity lacks public conflict category: %v", err)
+	}
+	var count int
+	if err := db.Read(t.Context(), func(reader sqlitebase.Reader) error {
+		return reader.QueryRowContext(t.Context(), "SELECT count(*) FROM records").Scan(&count)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 || count != 1 {
+		t.Fatalf("receipt repeated business mutation: calls=%d records=%d", calls, count)
+	}
 }
-
 `
 	writeConsumerFile(t, filepath.Join(directory, "go.mod"), goMod)
 	writeConsumerFile(t, filepath.Join(directory, "consumer_test.go"), source)

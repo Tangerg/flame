@@ -38,7 +38,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	})
 	framework := runtime.framework
 	installed := poMCPActivate(runtime, source)
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
+	server := installedServerKey(installed.ID, "reviews")
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
 	use, instanceID := runtime.reserveConnectedBackend(installed.ID)
@@ -118,7 +118,7 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	installed := poMCPActivate(first, source)
-	if len(installed.Selected.Servers) != 1 {
+	if len(installed.Details.Servers) != 1 {
 		t.Fatalf("stdio fixture was not admitted: %+v", installed.Selected)
 	}
 	firstPID := waitPluginPID(t, marker, 0, lifecycleWaitBudget(t))
@@ -140,14 +140,14 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
 	restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 	defer restarted.close()
 	restartedPID := waitPluginPID(t, marker, firstPID, lifecycleWaitBudget(t))
-	restarted.must(delivery.PluginsList, struct{}{}, "")
-	restarted.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
+	restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "")
+	restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	assertPluginExited(t, restartedPID, time.Now().Add(lifecycleWaitBudget(t)))
 }
 

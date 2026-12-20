@@ -4,12 +4,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func (e *Endpoint) CaptureRoots(paths []string) (*operation.ReadGrant, error) {
+	return e.target.workspaceDiscovery.CaptureRoots(paths)
+}
 
 func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
 	locator := in.Locator
@@ -33,27 +37,30 @@ func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorks
 	if err != nil {
 		return nil, wireWorkspaceError(err)
 	}
-	out := s.presentWorkspace(resolved)
-	return &out, nil
+	out, err := s.presentWorkspace(ctx, resolved)
+	return &out, err
 }
 
 func (s *Handler) ListWorkspaces(ctx context.Context, in protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error) {
-	limit, err := pagination.PageSize(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	page, err := s.workspaceDiscovery.Workspaces(ctx, in.ProjectID, in.WorkspaceID, in.Cursor, limit)
+	page, err := s.workspaceDiscovery.Workspaces(ctx, in.ProjectID, in.WorkspaceID, position, limit)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, wireWorkspaceError(wirePageError(err))
 	}
 	out := make([]protocol.Workspace, len(page.Rows))
 	for i, value := range page.Rows {
-		out[i] = s.presentWorkspace(value)
+		out[i], err = s.presentWorkspace(ctx, value)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return protocol.NewPageWithCursor(out, page.NextCursor), nil
+	return protocol.NewPageWithCursor(out, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *Handler) presentWorkspace(value workspaceapp.Summary) protocol.Workspace {
+func (s *Handler) presentWorkspace(ctx context.Context, value workspaceapp.Summary) (protocol.Workspace, error) {
 	id, path := value.Workspace.ID(), value.Workspace.Path()
 	name := filepath.Base(path)
 	out := protocol.Workspace{
@@ -70,7 +77,25 @@ func (s *Handler) presentWorkspace(value workspaceapp.Summary) protocol.Workspac
 	if value.Replaced {
 		out.State = protocol.WorkspaceUnavailable
 	}
-	out.IsolationAvailable = s.features.isolation && out.State == protocol.WorkspaceReady
+	if operation.GrantFrom(ctx) != nil {
+		out.Root.HostPath = ""
+	} else {
+		state, err := s.taskWorktrees.Classify(value.Workspace)
+		if err != nil {
+			return protocol.Workspace{}, err
+		}
+		if state != 0 {
+			out.Kind = protocol.WorkspaceTask
+			switch state {
+			case workspaceapp.Released:
+				out.State = protocol.WorkspaceReleased
+			case workspaceapp.Ready:
+			default:
+				out.State = protocol.WorkspaceUnavailable
+			}
+		}
+		out.IsolationAvailable = s.features.isolation && out.State == protocol.WorkspaceReady
+	}
 	out.Version = fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s/%s/%s/%s/%t/%d/%d", id, out.Kind, out.State, out.RepositoryID, out.IsolationAvailable, out.SessionCount, value.LastActiveAt.UnixNano())))
-	return out
+	return out, nil
 }

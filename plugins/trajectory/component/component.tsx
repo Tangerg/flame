@@ -1,3 +1,5 @@
+import { recordedPage, type RecordedPage } from "./evidence";
+
 import {
   TrajectoryReport,
   KIND_FILTERS,
@@ -24,11 +26,7 @@ import {
 } from "@flame/component-sdk";
 import { asSessionId, type MutationPromise } from "@flame/runtime-client";
 import { Refresh } from "@flame/icons/react";
-import type {
-  Page,
-  Session,
-  TrajectoryEntry,
-} from "@flame/runtime-client/wire";
+import type { Session } from "@flame/runtime-client/wire";
 import {
   Button,
   isImeKey,
@@ -51,15 +49,9 @@ import {
 import { catalogs } from "./catalogs";
 export { SessionTransfers } from "./transfers";
 
-type AcceptedPage = {
-  page: Page<TrajectoryEntry>;
-  cursors: (string | undefined)[];
-  includeDescendants: boolean;
-};
-
 type Read = {
   loading: boolean;
-  accepted?: AcceptedPage;
+  accepted?: RecordedPage;
   error?: { cause: unknown };
 };
 
@@ -77,11 +69,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
   const summary = useRef<HTMLParagraphElement>(null);
   const searchElement = useRef<HTMLInputElement>(null);
   const load = useCallback(
-    async (
-      cursors: (string | undefined)[] = [undefined],
-      capturedDescendants?: boolean,
-      origin?: HTMLElement,
-    ) => {
+    async (previous?: RecordedPage, origin?: HTMLElement) => {
       reading.current?.abort();
       arrival.current = undefined;
       const controller = new AbortController();
@@ -89,30 +77,12 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
       const signal = AbortSignal.any([componentSignal, controller.signal]);
       setRead((previous) => ({ ...previous, loading: true, error: undefined }));
       try {
-        const includeDescendants =
-          capturedDescendants ??
-          Boolean(
-            (await track(() => runtime.runtime.describe(signal))).features
-              ?.childRuns?.enabled,
-          );
-        signal.throwIfAborted();
-        const page = await track(() =>
-          runtime.sessions.trajectory(
-            {
-              sessionId,
-              ...(includeDescendants ? { includeDescendants: true } : {}),
-              cursor: cursors.at(-1),
-              limit: 100,
-            },
-            signal,
-          ),
+        const accepted = await track(() =>
+          recordedPage(runtime, sessionId, signal, previous),
         );
         if (!signal.aborted) {
           arrival.current = origin;
-          setRead({
-            loading: false,
-            accepted: { page, cursors, includeDescendants },
-          });
+          setRead({ loading: false, accepted });
         }
       } catch (error) {
         if (!signal.aborted)
@@ -139,7 +109,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
   }, [accepted]);
   const runOptions = useMemo(() => {
     const rows = accepted?.page.items ?? [];
-    const ids = new Set(rows.map(runId));
+    const ids = new Set(rows.map(runId).filter(Boolean));
     if (run !== UNFILTERED) ids.add(run);
 
     // A page can contain a Run's events without its own start record.
@@ -150,8 +120,8 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
     const starts = new Map<string, string>();
     const counts = new Map<string, number>();
     for (const row of rows) {
-      if (row.type !== "run") continue;
-      const start = format.format(new Date(row.occurredAt));
+      if (row.kind !== "run") continue;
+      const start = format.format(new Date(row.trace.occurredAt));
       starts.set(row.run.id, start);
       counts.set(start, (counts.get(start) ?? 0) + 1);
     }
@@ -196,11 +166,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
             <Tooltip>
               <Button
                 aria-label={t("refresh")}
-                onClick={() =>
-                  void (accepted
-                    ? load(accepted.cursors, accepted.includeDescendants)
-                    : load())
-                }
+                onClick={() => void load()}
                 variant="ghost"
                 isIconOnly
                 isPending={read.loading}
@@ -295,7 +261,8 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
           <TrajectoryReport
             ref={summary}
             page={accepted.page}
-            pageNumber={accepted.cursors.length}
+            pageNumber={accepted.number}
+            context={context}
             kind={kind}
             run={run}
             search={search}
@@ -309,37 +276,29 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
             t={t}
             locale={locale}
           />
-          {(accepted.cursors.length > 1 || Boolean(accepted.page.next)) && (
+          {(accepted.previous || Boolean(accepted.page.next)) && (
             <PanelFooter>
               {" "}
               <Toolbar label={t("pages.label")}>
                 <Button
                   focusableWhenDisabled={read.loading}
-                  disabled={read.loading || accepted.cursors.length === 1}
-                  onClick={(event) =>
-                    void load(
-                      accepted.cursors.slice(0, -1),
-                      accepted.includeDescendants,
-                      event.currentTarget,
-                    )
-                  }
+                  disabled={read.loading || !accepted.previous}
+                  onClick={(event) => {
+                    if (!accepted.previous) return;
+                    arrival.current = event.currentTarget;
+                    setRead({ loading: false, accepted: accepted.previous });
+                  }}
                   variant="ghost"
                 >
-                  {t("pages.newer")}
+                  {t("pages.older")}
                 </Button>
                 <Button
                   focusableWhenDisabled={read.loading}
                   disabled={read.loading || !accepted.page.next}
-                  onClick={(event) =>
-                    void load(
-                      [...accepted.cursors, accepted.page.next!],
-                      accepted.includeDescendants,
-                      event.currentTarget,
-                    )
-                  }
+                  onClick={(event) => void load(accepted, event.currentTarget)}
                   variant="ghost"
                 >
-                  {t("pages.older")}
+                  {t("pages.newer")}
                 </Button>
               </Toolbar>
             </PanelFooter>
@@ -423,6 +382,7 @@ export function RenameSession({
           }
           setBase({
             id: latest.card.session.id,
+            historyId: latest.card.session.historyId,
             version: latest.card.session.version,
             title: latest.card.session.title,
           });

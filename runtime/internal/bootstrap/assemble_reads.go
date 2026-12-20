@@ -9,7 +9,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/promptsource"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/feedback"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 )
 
@@ -18,11 +19,9 @@ type readServices struct {
 	workspaceVCS       *workspace.VCS
 	workspaceDiscovery *workspace.Discovery
 	workspaceWatch     *workspace.Watch
-	modelEndpoints     *models.EndpointObservations
 	queries            *sessions.QueryCoordinator
 	usage              *sessions.UsageReporter
 	feedback           *feedback.Recorder
-	trajectoryExports  *sessions.TrajectoryExporter
 }
 
 func assembleReadServices(
@@ -30,8 +29,8 @@ func assembleReadServices(
 	lifetime *runtimeLifetime,
 	workspaceServices workspaceComposition,
 	execution executionComposition,
-	sessionCoordinator *sessions.Coordinator,
 	sessionStores *persistence.SessionStores,
+	admissions *ownership.Gate, publish invalidation.Publish,
 ) (readServices, error) {
 	workspaceFiles, err := workspace.NewFiles(workspaceServices.scope, workspaceServices.files)
 	if err != nil {
@@ -54,19 +53,16 @@ func assembleReadServices(
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: build workspace git watch: %w", err)
 	}
-	modelEndpoints, err := models.NewEndpointObservations(cfg.stores.ModelInvocations)
-	if err != nil {
-		return readServices{}, err
-	}
 	queries, err := sessions.NewQueryCoordinator(sessions.QueryDependencies{
-		Material:         sessionStores,
-		ReadSnapshot:     cfg.stores.ReadSnapshot,
-		ModelInvocations: cfg.stores.ModelInvocations,
-		Transcript:       cfg.stores.Transcript,
-		Interrupts:       cfg.stores.Interrupts,
-		Runs:             cfg.stores.Runs,
-		Sessions:         cfg.stores.Sessions,
-		Plan:             cfg.stores.Plan,
+		Material: sessionStores, Annotations: cfg.stores.Annotations, ToolAttempts: cfg.stores.ToolInvocations,
+		WaitForSettlement: admissions.WaitForSettlement,
+		ReadSnapshot:      cfg.stores.ReadSnapshot,
+		ModelInvocations:  cfg.stores.ModelInvocations,
+		Transcript:        cfg.stores.Transcript,
+		Interrupts:        cfg.stores.Interrupts,
+		Runs:              cfg.stores.Runs,
+		Sessions:          cfg.stores.Sessions,
+		Plan:              cfg.stores.Plan,
 	})
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct session queries: %w", err)
@@ -77,24 +73,12 @@ func assembleReadServices(
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct usage reporter: %w", err)
 	}
-	recorder, err := feedback.NewRecorder(execution.tools.pluginCalls, cfg.stores.Annotations, time.Now)
+	recorder, err := feedback.NewRecorder(execution.tools.pluginCalls, cfg.stores.Annotations, time.Now, publish)
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct feedback recorder: %w", err)
 	}
-	trajectoryReader, err := persistence.NewTrajectoryExportReader(persistence.TrajectoryExportConfig{
-		Snapshots: sessionStores, Sessions: cfg.stores.Sessions, ModelInvocations: cfg.stores.ModelInvocations,
-		ToolInvocations: cfg.stores.ToolInvocations,
-		Annotations:     cfg.stores.Annotations, ReadSnapshot: cfg.stores.ReadSnapshot,
-	})
-	if err != nil {
-		return readServices{}, fmt.Errorf("runtime: construct trajectory export reader: %w", err)
-	}
-	trajectoryExports, err := sessions.NewTrajectoryExporter(sessionCoordinator, trajectoryReader)
-	if err != nil {
-		return readServices{}, fmt.Errorf("runtime: construct trajectory exporter: %w", err)
-	}
 	return readServices{
 		workspaceFiles: workspaceFiles, workspaceVCS: workspaceVCS, workspaceDiscovery: workspaceDiscovery, workspaceWatch: workspaceWatch,
-		modelEndpoints: modelEndpoints, queries: queries, usage: usage, feedback: recorder, trajectoryExports: trajectoryExports,
+		queries: queries, usage: usage, feedback: recorder,
 	}, nil
 }

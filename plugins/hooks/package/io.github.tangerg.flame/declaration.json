@@ -43,22 +43,22 @@
       "title": "Lifecycle hooks",
       "list": {
         "method": "hooks.list",
-        "refresh": "hooks.changed",
-        "rows": "hooks",
+        "refresh": "hooks",
+        "rows": "items",
         "key": "event",
         "input": {
-          "workspace/path": {
-            "context": "workspace"
+          "workspaceId": {
+            "context": "workspaceId"
           }
         },
         "summary": [
           {
             "title": "Repository trusted",
-            "field": "repositoryTrusted"
+            "field": "trusted"
           },
           {
             "title": "Repository",
-            "field": "repositoryRoot"
+            "field": "root/label"
           }
         ],
         "columns": [
@@ -88,7 +88,7 @@
           },
           {
             "title": "Timeout (ms)",
-            "field": "timeoutMillis"
+            "field": "timeoutMs"
           },
           {
             "title": "Failure policy",

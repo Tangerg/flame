@@ -57,7 +57,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		}
 		call := loadToolsCall(fmt.Sprintf("discover-%d", count), name)
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -67,17 +67,17 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	serverID := runtime.createUserServer(protocol.MCPServerCandidate{
-		Name: "catalog", Enabled: true, HandshakeSeconds: 0,
-		Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
-	}, "create-catalog")
+	serverID := runtime.createUserServer(protocol.MCPServerDraft{
+		Name: "catalog", Enabled: true, HandshakeMS: 5000,
+		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
+	}, fixtureCommandKey("create-catalog"))
 	ready := func(name string) {
 		t.Helper()
 		runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == name })
 	}
 	ready("read")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "changing tools"}, "create-session").(*protocol.SessionInfo)
-	ctx := protocolLifecycleContext(t.Context())
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "changing tools"}, fixtureCommandKey("create-session")).(*protocol.SessionInfo)
+	ctx := t.Context()
 	execute := func(expected string) {
 		t.Helper()
 		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Discover " + expected}}, nil)
@@ -85,7 +85,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 			t.Fatal(err)
 		}
 		awaitBoundary(t, events, expected)
-		finished, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, started.RunID))
+		finished, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, started.RunID))
 		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("discovery Run = %+v, %v", finished, err)
 		}
@@ -171,15 +171,15 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			cfg.approvalMode = approval.ModeYolo
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)
-			server := runtime.createUserServer(protocol.MCPServerCandidate{
-				Name: sourceName, Enabled: true, HandshakeSeconds: 0,
-				Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
-			}, "register-live-catalog")
+			server := runtime.createUserServer(protocol.MCPServerDraft{
+				Name: sourceName, Enabled: true, HandshakeMS: 5000,
+				Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
+			}, fixtureCommandKey("register-live-catalog"))
 			runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool {
 				return len(tools) == 1 && tools[0].Name == remoteTool
 			})
-			ctx := protocolLifecycleContext(t.Context())
-			session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Dispatch the original tool contract"})
+			ctx := t.Context()
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Dispatch the original tool contract"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -197,7 +197,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			})
 			releaseModel()
 			awaitBoundary(t, completed, "the captured Tool call to settle")
-			finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			finished, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if calls.Load() != scenario.wantCalls || err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("Run = %+v, %v; actual MCP calls = %d, want %d", finished, err, calls.Load(), scenario.wantCalls)
 			}

@@ -6,9 +6,7 @@ import (
 	"fmt"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *runs) followRecoveredSession() {
@@ -16,63 +14,21 @@ func (r *runs) followRecoveredSession() {
 	r.startFollowing(func(ctx context.Context, lease *operationLease) {
 		follower := streamFollower{
 			runs: r, ctx: ctx, lease: lease, sessionID: sessionID,
-			applyEvent: r.apply,
 		}
-		follower.followAttachedSession()
+		follower.follow()
 	})
 }
 
-func (s *streamFollower) followAttachedSession() {
-	recovered, ok := s.restoreAttachedSession(s.sessionID)
-	if !ok {
-		return
-	}
-	if !s.adoptRecovery(recovered) {
-		return
-	}
-	s.runStream(recovered.Stream)
-}
-
 type streamFollower struct {
-	runs       *runs
-	ctx        context.Context
-	lease      *operationLease
-	sessionID  string
-	open       func(context.Context) (runworkflow.Opening, error)
-	applyEvent func(conversation.RunEvent) error
-
-	opening  streamOpeningObserver
-	failures int
+	runs      *runs
+	ctx       context.Context
+	lease     *operationLease
+	sessionID string
+	open      func(context.Context) (runworkflow.Opening, error)
+	opening   streamOpeningObserver
 }
 
-func (s *streamFollower) current() bool {
-	return s != nil && s.runs != nil && s.runs.tasks.operations.Current(s.lease)
-}
-
-func (s *streamFollower) restoreAttachedSession(sessionID string) (runworkflow.Recovery, bool) {
-	for {
-		recovered, err := runworkflow.AttachSession(s.ctx, s.runs.runtime, sessionID)
-		if err == nil {
-			s.failures = 0
-			return recovered, true
-		}
-		if runworkflow.RecoveryRequired(err) {
-			s.failures++
-			if !s.postRetryStatus() || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
-				return runworkflow.Recovery{}, false
-			}
-			continue
-		}
-		if !s.waitBeforeRetry(fmt.Errorf("restore active session: %w", err)) {
-			return runworkflow.Recovery{}, false
-		}
-	}
-}
-
-type eventApplicationError struct{ err error }
-
-func (e *eventApplicationError) Error() string { return e.err.Error() }
-func (e *eventApplicationError) Unwrap() error { return e.err }
+func (s *streamFollower) current() bool { return s.runs.tasks.operations.Current(s.lease) }
 
 func (s *streamFollower) run() {
 	opening, err := s.open(s.ctx)
@@ -80,16 +36,57 @@ func (s *streamFollower) run() {
 		s.postOpenFailure(err)
 		return
 	}
-	if s.postOpenAccepted(opening) != followOpenedStream {
+	if s.postOpenAccepted(opening) == followOpenedStream {
+		s.follow()
+	}
+}
+
+// The terminal tracks the selected session, including work admitted by another
+// client before our own acknowledgement reached the UI.
+func (s *streamFollower) follow() {
+	var committed *conversation.SessionSnapshot
+	follow := runworkflow.Follow{Source: s.runs.runtime, SessionID: s.sessionID}
+	follow.Reconnecting = func(attempt int) {
+		_ = s.runs.tasks.deliver(s.ctx, func() {
+			if s.current() {
+				committed = nil
+				s.runs.status.note(fmt.Sprintf("reconnecting · attempt %d", attempt))
+			}
+		})
+	}
+	follow.Update = func(update conversation.SessionUpdate) error {
+		var applyErr error
+		err := s.runs.tasks.deliver(s.ctx, func() {
+			if !s.current() {
+				applyErr = context.Canceled
+				return
+			}
+			switch {
+			case update.Snapshot != nil:
+				var previews *transcriptView
+				if committed != nil && committed.Session.Key() == update.Snapshot.Session.Key() {
+					previews = s.runs.transcript()
+				}
+				committed = update.Snapshot
+				applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, previews, "")
+			case update.Preview != nil && committed != nil:
+				delta := update.Preview
+				if delta.Channel == "stdout" || delta.Channel == "stderr" || acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
+					applyErr = s.runs.transcript().preview(*delta)
+				}
+			case update.PreviewEnd != nil && committed != nil:
+				if s.runs.transcript().hasPreview(update.PreviewEnd.PreviewID) {
+					applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, s.runs.transcript(), update.PreviewEnd.PreviewID)
+				}
+			}
+		})
+		return errors.Join(err, applyErr)
+	}
+	if _, err := follow.UntilBoundary(s.ctx); err != nil {
+		s.postFailure(err)
 		return
 	}
-	stream, attached := opening.Stream()
-	if !attached {
-		stream, attached = s.recoverStream(opening.RunID())
-	}
-	if attached {
-		s.runStream(stream)
-	}
+	s.finish()
 }
 
 func (s *streamFollower) postOpenAccepted(opened runworkflow.Opening) streamOpeningDisposition {
@@ -110,188 +107,6 @@ func (s *streamFollower) postOpenAccepted(opened runworkflow.Opening) streamOpen
 		return rejectOpenedStream
 	}
 	return disposition
-}
-
-func (s *streamFollower) runStream(current conversation.SegmentStream) {
-	if err := current.Validate(); err != nil {
-		s.postFailure(err)
-		return
-	}
-	for {
-		active, applied, streamErr := s.consume(current.Events)
-		if !active {
-			return
-		}
-		if applicationErr, ok := errors.AsType[*eventApplicationError](streamErr); ok {
-			s.postFailure(applicationErr.err)
-			return
-		}
-		snapshot, err := s.snapshot()
-		if err != nil || !snapshot.active {
-			return
-		}
-		if !runworkflow.RecoveryRequired(streamErr) {
-			if snapshot.phase != conversation.Running {
-				s.finish()
-				return
-			}
-			if streamErr == nil {
-				streamErr = fmt.Errorf("%w: segment stream ended without a terminal event", conversation.ErrDisconnected)
-			}
-			if context.Cause(s.ctx) != nil {
-				return
-			}
-			if applied > 0 {
-				s.failures = 0
-			}
-		}
-		request := conversation.SubscribeRun{
-			RunID: current.RunID, SegmentID: current.SegmentID, AfterEventID: snapshot.checkpoint,
-		}
-		rebound, ok := s.reconnect(request, streamErr)
-		if !ok {
-			return
-		}
-		current = rebound
-	}
-}
-
-func (s *streamFollower) consume(stream conversation.EventStream) (bool, int, error) {
-	applied := 0
-	for event, err := range stream {
-		if err != nil {
-			return true, applied, err
-		}
-		accepted, err := s.apply(event)
-		if err != nil || !accepted {
-			return accepted, applied, err
-		}
-		applied++
-	}
-	return true, applied, nil
-}
-
-func (s *streamFollower) apply(event conversation.RunEvent) (bool, error) {
-	active := true
-	var applyErr error
-	err := s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
-			active = false
-			return
-		}
-		applyErr = s.applyEvent(event)
-	})
-	if applyErr != nil {
-		applyErr = &eventApplicationError{err: applyErr}
-	}
-	return active, errors.Join(err, applyErr)
-}
-
-type followSnapshot struct {
-	active     bool
-	checkpoint string
-	phase      conversation.Phase
-}
-
-func (s *streamFollower) snapshot() (followSnapshot, error) {
-	snapshot := followSnapshot{active: true}
-	err := s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
-			snapshot.active = false
-			return
-		}
-		snapshot.checkpoint = s.runs.execution.conversation.Checkpoint()
-		snapshot.phase = s.runs.execution.conversation.Phase()
-	})
-	return snapshot, err
-}
-
-func (s *streamFollower) reconnect(request conversation.SubscribeRun, cause error) (conversation.SegmentStream, bool) {
-	for {
-		if runworkflow.RecoveryRequired(cause) {
-			return s.recoverStream(request.RunID)
-		}
-		if !s.waitBeforeRetry(cause) {
-			return conversation.SegmentStream{}, false
-		}
-		rebound, err := s.runs.runtime.SubscribeRun(s.ctx, request)
-		if err == nil {
-			return s.acceptRebound(request.RunID, request.SegmentID, rebound)
-		}
-		cause = err
-	}
-}
-
-func (s *streamFollower) waitBeforeRetry(cause error) bool {
-	s.failures++
-	delay, shouldRetry, policyErr := retry.ReconnectDelay(s.failures, cause)
-	if policyErr != nil {
-		s.postFailure(policyErr)
-		return false
-	}
-	if !shouldRetry {
-		s.postFailure(cause)
-		return false
-	}
-	return s.postRetryStatus() && retry.Wait(s.ctx, delay) == nil
-}
-
-func (s *streamFollower) postRetryStatus() bool {
-	err := s.runs.tasks.deliver(s.ctx, func() {
-		if s.current() {
-			s.runs.status.note(fmt.Sprintf("reconnecting · attempt %d", s.failures))
-			s.runs.syncAnimation()
-		}
-	})
-	return err == nil
-}
-
-func (s *streamFollower) acceptRebound(runID, segmentID string, rebound conversation.SegmentStream) (conversation.SegmentStream, bool) {
-	if err := rebound.ValidateSubscription(); err != nil {
-		s.postFailure(err)
-		return conversation.SegmentStream{}, false
-	}
-	if rebound.RunID != runID || rebound.SegmentID != segmentID {
-		s.postFailure(errors.New("runtime rebound a different run segment"))
-		return conversation.SegmentStream{}, false
-	}
-	return rebound, true
-}
-
-func (s *streamFollower) recoverStream(runID string) (conversation.SegmentStream, bool) {
-	for {
-		recovered, err := runworkflow.RecoverSegment(s.ctx, s.runs.runtime, s.sessionID, runID)
-		if err == nil {
-			return recovered.Stream, s.adoptRecovery(recovered)
-		}
-		if runworkflow.RecoveryRequired(err) {
-			s.failures++
-			if !s.postRetryStatus() || runtimeRecoveryBackoff.Wait(s.ctx, s.failures) != nil {
-				return conversation.SegmentStream{}, false
-			}
-		} else if !s.waitBeforeRetry(err) {
-			return conversation.SegmentStream{}, false
-		}
-	}
-}
-
-// adoptRecovery reconciles the recovered snapshot on the UI goroutine and
-// reports whether its run is still live for this follower to stream.
-func (s *streamFollower) adoptRecovery(recovered runworkflow.Recovery) bool {
-	active := true
-	var reconcileErr error
-	postErr := s.runs.tasks.deliver(s.ctx, func() {
-		if !s.current() {
-			active = false
-			return
-		}
-		reconcileErr = s.runs.sessions.reconcileRunSnapshot(recovered.Snapshot, recovered.Stream)
-	})
-	if postErr != nil || reconcileErr != nil {
-		s.postFailure(errors.Join(postErr, reconcileErr))
-		return false
-	}
-	return active && recovered.Run.Status == protocol.RunStatusRunning
 }
 
 func (s *streamFollower) finish() {

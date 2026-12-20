@@ -18,19 +18,25 @@ const Namespace = "io.github.tangerg.flame"
 const MaxInstallations = 128
 
 var (
-	ErrInvalid     = errors.New("plugin: invalid installation")
-	ErrDisabled    = errors.New("plugin: installation is disabled")
-	ErrStale       = errors.New("plugin: stale release")
-	ErrInUse       = errors.New("plugin: release is in use")
-	ErrNotFound    = errors.New("plugin: installation not found")
-	ErrUnavailable = errors.New("plugin: release is unavailable")
+	ErrGrantRequired    = errors.New("plugin: required credential is not configured")
+	ErrDependencyInUse  = errors.New("plugin: required by an active installation")
+	ErrEffectUnresolved = errors.New("plugin: dispatched command remains unconfirmed")
+	ErrLocaleMissing    = errors.New("plugin: locale missing")
+	ErrAssetForbidden   = errors.New("plugin: resource does not belong to component")
+	ErrInvalid          = errors.New("plugin: invalid installation")
+	ErrDisabled         = errors.New("plugin: installation is disabled")
+	ErrVersionConflict  = errors.New("plugin: installation version changed")
+	ErrStale            = errors.New("plugin: stale release")
+	ErrInUse            = errors.New("plugin: release is in use")
+	ErrNotFound         = errors.New("plugin: installation not found")
+	ErrUnavailable      = errors.New("plugin: release is unavailable")
 )
 
 type Record struct {
 	ID              identity.InstallationID
-	Source          string
+	Source          PackageSource
 	Selected        framevalue.Digest
-	Staged          *framevalue.Digest
+	Staged          *StagedPackage
 	Enabled         bool
 	Values          map[string]string
 	DisabledServers []mcpserver.ServerName
@@ -52,7 +58,13 @@ type Configuration struct {
 	SkillEnablement  map[string]bool
 }
 
+type StagedPackage struct {
+	Digest framevalue.Digest
+	Source PackageSource
+}
+
 type Snapshot struct {
+	Version       string
 	Installation  Installation
 	Selected      Release
 	Staged        *Release
@@ -61,12 +73,11 @@ type Snapshot struct {
 
 type Installation struct{ record Record }
 
-func New(id identity.InstallationID, source string, release Release) (Installation, error) {
+func New(id identity.InstallationID, source PackageSource, release Release) (Installation, error) {
 	return Restore(Record{ID: id, Source: source, Selected: release.Digest(), Values: map[string]string{}}, release, nil)
 }
 
 const (
-	MaximumSourceCharacters      = 4096
 	MaximumValueCharacters       = 8192
 	MaximumCommandTextCharacters = 256
 	MaximumRoleCharacters        = 256
@@ -76,8 +87,8 @@ func Restore(r Record, selected Release, staged *Release) (Installation, error) 
 	if err := r.ID.Validate(); err != nil {
 		return Installation{}, fmt.Errorf("%w: installation identity: %w", ErrInvalid, err)
 	}
-	if r.Source == "" || !utf8.ValidString(r.Source) || utf8.RuneCountInString(r.Source) > MaximumSourceCharacters {
-		return Installation{}, fmt.Errorf("%w: installation source", ErrInvalid)
+	if err := r.Source.Validate(); err != nil {
+		return Installation{}, err
 	}
 	if err := r.bindReleases(selected, staged); err != nil {
 		return Installation{}, err
@@ -115,10 +126,13 @@ func (r Record) bindReleases(selected Release, staged *Release) error {
 		}
 		return nil
 	}
-	if err := r.Staged.Validate(); err != nil {
+	if err := r.Staged.Source.Validate(); err != nil {
+		return err
+	}
+	if err := r.Staged.Digest.Validate(); err != nil {
 		return fmt.Errorf("%w: staged release: %w", ErrInvalid, err)
 	}
-	if staged == nil || staged.Digest() != *r.Staged {
+	if staged == nil || staged.Digest() != r.Staged.Digest {
 		return fmt.Errorf("%w: staged release binding", ErrStale)
 	}
 	return validateStaged(selected, *staged)
@@ -174,8 +188,8 @@ func (i Installation) bound(release Release) error {
 }
 
 type StagedRelease struct {
+	source       PackageSource
 	installation identity.InstallationID
-	from         framevalue.Digest
 	release      Release
 }
 
@@ -183,14 +197,18 @@ func (s StagedRelease) InstallationID() identity.InstallationID { return s.insta
 func (s StagedRelease) Digest() framevalue.Digest               { return s.release.Digest() }
 func (s StagedRelease) Release() Release                        { return s.release }
 
-func (i Installation) Stage(selected, candidate Release) (StagedRelease, error) {
+func (s StagedRelease) Source() PackageSource { return s.source }
+func (i Installation) Stage(selected, candidate Release, source PackageSource) (StagedRelease, error) {
+	if err := source.Validate(); err != nil {
+		return StagedRelease{}, err
+	}
 	if err := i.bound(selected); err != nil {
 		return StagedRelease{}, err
 	}
 	if err := validateStaged(selected, candidate); err != nil {
 		return StagedRelease{}, err
 	}
-	return StagedRelease{installation: i.ID(), from: i.Selected(), release: candidate}, nil
+	return StagedRelease{installation: i.ID(), release: candidate, source: source}, nil
 }
 
 func validateStaged(selected, candidate Release) error {
@@ -206,15 +224,14 @@ func validateStaged(selected, candidate Release) error {
 	return nil
 }
 
-func (i Installation) Select(selected Release, candidate StagedRelease) (Installation, error) {
+func (i Installation) Select(selected, staged Release) (Installation, error) {
 	if err := i.bound(selected); err != nil {
 		return Installation{}, err
 	}
-	if candidate.installation != i.ID() || candidate.from != i.Selected() {
+	if i.record.Staged == nil || staged.Digest() != i.record.Staged.Digest {
 		return Installation{}, fmt.Errorf("%w: release was prepared for another selection", ErrStale)
 	}
-	staged := candidate.release
-	next := Record{ID: i.record.ID, Source: i.record.Source, Selected: staged.Digest(), Enabled: i.record.Enabled, Values: map[string]string{}}
+	next := Record{ID: i.record.ID, Source: i.record.Staged.Source, Selected: staged.Digest(), Enabled: i.record.Enabled, Values: map[string]string{}}
 	for id, value := range i.record.Values {
 		if retainsInput(selected, staged, id) {
 			next.Values[id] = value
@@ -348,6 +365,9 @@ func validateValues(release Release, values map[string]string) error {
 func requiredValues(release Release, values map[string]string, disabled []mcpserver.ServerName) error {
 	for _, input := range release.declaration.Inputs {
 		if input.Required && !slices.Contains(disabled, input.Server) && values[input.ID] == "" {
+			if input.Secret {
+				return fmt.Errorf("%w: %s", ErrGrantRequired, input.ID)
+			}
 			return fmt.Errorf("%w: required input %q", ErrInvalid, input.ID)
 		}
 	}
@@ -373,7 +393,7 @@ func (s InputState) Value() (string, bool) { return s.value, s.presence == Input
 
 type View struct {
 	ID              identity.InstallationID
-	Source          string
+	Source          PackageSource
 	Enabled         bool
 	Inputs          map[string]InputState
 	DisabledServers []mcpserver.ServerName

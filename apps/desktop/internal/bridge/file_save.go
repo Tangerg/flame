@@ -26,13 +26,18 @@ func ValidateFileName(suggestedFilename string) error {
 	return nil
 }
 
+var errChunkTooLarge = Reject(ChunkTooLarge, errors.New("chunk exceeds native export capacity"))
+
 func DecodeExportChunk(contentBase64 string) ([]byte, error) {
 	if len(contentBase64) > base64.StdEncoding.EncodedLen(MaximumExportChunkBytes) {
-		return nil, errors.New("file exceeds native export capacity")
+		return nil, errChunkTooLarge
 	}
 	contents, err := base64.StdEncoding.Strict().DecodeString(contentBase64)
-	if err != nil || len(contents) > MaximumExportChunkBytes || strings.ContainsAny(contentBase64, "\r\n") {
-		return nil, errors.New("contents must be canonical base64")
+	if err != nil || len(contents) == 0 || strings.ContainsAny(contentBase64, "\r\n") {
+		return nil, Reject(InvalidArgs, errors.New("contents must be nonempty canonical base64"))
+	}
+	if len(contents) > MaximumExportChunkBytes {
+		return nil, errChunkTooLarge
 	}
 	return contents, nil
 }

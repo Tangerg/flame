@@ -12,55 +12,38 @@ import (
 
 const minimumMarkdownFenceLength = 3
 
-func offloadsByItem(items []protocol.ArtifactItem, results []protocol.ArtifactToolResult) (map[string]*protocol.ArtifactToolResult, error) {
-	if len(results) == 0 {
-		return nil, nil
-	}
-	byItem := make(map[string]*protocol.ArtifactToolResult)
-	for _, item := range items {
-		if item.Type == protocol.ItemTypeToolCall {
-			byItem[item.ID] = nil
-		}
-	}
-	for i := range results {
-		result := &results[i]
-		prior, found := byItem[result.ItemID]
-		if !found {
-			return nil, fmt.Errorf("trajectory: tool result %q has no matching tool item", result.ID)
-		}
-		if prior != nil {
-			return nil, fmt.Errorf("trajectory: tool item %q has duplicate tool results", result.ItemID)
-		}
-		byItem[result.ItemID] = result
-	}
-	return byItem, nil
-}
-
-func renderToolMarkdown(b *strings.Builder, item protocol.ArtifactItem, offload *protocol.ArtifactToolResult) error {
-	if item.Tool == nil {
+func renderToolMarkdown(b *strings.Builder, item protocol.ArchiveItem, record protocol.ArchiveResult, blobs map[string][]byte) error {
+	if item.Body.Tool == nil {
 		return errors.New("tool invocation is absent")
 	}
-	invocation := *item.Tool
-	result := invocation.Result
-	invocation.Result = nil
-	item.Tool = &invocation
-	record, err := json.Marshal(item, json.Deterministic(true), jsontext.WithIndent("  "))
+	hasResult := item.Body.Result != nil || len(item.Body.Structured) != 0 || item.Body.ResultRef != nil
+	item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
+	call, err := json.Marshal(item, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return fmt.Errorf("encode call record: %w", err)
 	}
 	b.WriteString("## Tool call\n\n### Call record\n\n")
-	writeMarkdownCode(b, fenceJSON, string(record))
-	if offload != nil && !offload.ModelOnly {
-		b.WriteString("### Result (text)\n\n")
-		writeMarkdownCode(b, fenceText, offload.Body)
+	writeMarkdownCode(b, fenceJSON, string(call))
+	writeEvidence := func(header, sha string) error {
+		data, ok := blobs[sha]
+		if !ok || protocol.ContentDigest(data) != sha {
+			return errors.New("missing or invalid tool evidence")
+		}
+		b.WriteString(header)
+		writeMarkdownCode(b, fenceText, string(data))
 		return nil
 	}
-	if err := renderRecordedResult(b, result); err != nil {
+	if record.BodySHA != "" {
+		return writeEvidence("### Result (text)\n\n", record.BodySHA)
+	}
+	if !hasResult {
+		record.Result = nil
+	}
+	if err := renderRecordedResult(b, record.Result); err != nil {
 		return err
 	}
-	if offload != nil {
-		b.WriteString("### Model-visible text evidence\n\n")
-		writeMarkdownCode(b, fenceText, offload.Body)
+	if record.ModelOnlySHA != "" {
+		return writeEvidence("### Model-visible text evidence\n\n", record.ModelOnlySHA)
 	}
 	return nil
 }

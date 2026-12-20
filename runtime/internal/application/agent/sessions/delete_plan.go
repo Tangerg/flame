@@ -3,10 +3,10 @@ package sessions
 import (
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -44,7 +44,7 @@ func (target DeleteTarget) check(entry Info) error {
 	if entry.Session.ID() != target.SessionID || entry.HistoryID != target.HistoryID {
 		return ErrHistoryChanged
 	}
-	if entry.MaintenanceID != "" {
+	if entry.Maintenance != nil {
 		return ErrMaintenancePending
 	}
 	if entry.ActiveRoot != nil || entry.Goal != nil || entry.HasUnresolvedEffects {

@@ -18,7 +18,6 @@ import (
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -44,7 +43,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -55,11 +54,11 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	waitForChange := watchPluginData(r)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, "session").(*protocol.SessionInfo)
-	r.runText(session.ID, "Create a recurring progress inspection.", "schedule-tool-start")
+	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	r.runText(session.ID, "Create a recurring progress inspection.", fixtureCommandKey("schedule-tool-start"))
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "model-owned schedule" {
 		t.Fatalf("model Tool did not reach the human fact owner: %+v", page.Rows)
@@ -72,39 +71,39 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "memory")
 	first := poMCPActivate(r, source)
-	server := func(id string) *protocol.MCPServerID {
-		return &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: id}, Name: "memory"}
+	server := func(id string) *string {
+		return new(installedServerKey(id, "memory"))
 	}
 	r.poMCPTools(server(first.ID), memoryToolsReady)
-	invalid := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.MaintainV2Method, memorycontract.MaintainV2Input{
+	invalid := r.selectedRequest("memory", memorycontract.MaintainV2Method, memorycontract.MaintainV2Input{
 		Compacted: true, SessionId: "unparsed session", Project: cfg.defaultWorkspacePath,
 		Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
 	})
 	requireReplayablePluginRefusal(t, r, invalid, pluginsdk.InvalidInputCode)
-	fact := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "owned fact"}), "fact")
-	second := r.installAndInspect(source, "second-install")
+	fact := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "owned fact"}), fixtureCommandKey("fact"))
+	second := r.installAndInspect(source, fixtureCommandKey("second-install"))
 
-	enabled := r.invoke(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: true}, "second-enable")
-	if enabled.Failure != nil || !enabled.Value.(*protocol.PluginEnablement).Enabled {
+	enabled := r.invoke(delivery.PluginsSetEnablement, r.enablement(second.ID, true), fixtureCommandKey("second-enable"))
+	if enabled.Failure != nil || !enabled.Value.(*protocol.PluginInstallation).Enabled {
 		t.Fatalf("second candidate was not enabled: %v", enabled.Failure)
 	}
-	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(choices.Data) != 1 || choices.Data[0].InstallationID != first.ID {
-		t.Fatalf("enabling another candidate changed the owner: %+v", choices.Data)
+	choice := r.role("memory")
+	if choice.Selected == nil || choice.Selected.InstallationID != first.ID {
+		t.Fatalf("enabling another candidate changed the owner: %+v", choice)
 	}
-	reused := r.invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "different fact"}), "fact")
-	if !errors.Is(reused.Failure, protocol.ErrIdempotencyConflict) {
+	reused := r.invoke(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "different fact"}), fixtureCommandKey("fact"))
+	if !errors.Is(reused.Failure, protocol.ErrKeyConflict) {
 		t.Fatalf("private command identity conflict=%v", reused.Failure)
 	}
 	query := memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser}
-	list := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.ListV3Method, query)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: false}, "disable")
-	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrPluginDisabled) {
+	list := r.selectedRequest("memory", memorycontract.ListV3Method, query)
+	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), fixtureCommandKey("disable"))
+	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("query against disabled owner: %v", result.Failure)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: true}, "reenable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, true), fixtureCommandKey("reenable"))
 	r.poMCPTools(server(first.ID), memoryToolsReady)
-	other := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "second fact"}), "other")
+	other := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "second fact"}), fixtureCommandKey("other"))
 	query.Limit = generatedNumber(t, "1")
 	page := readMemoryPage(r, query)
 	if len(page.Rows) != 1 || page.NextCursor == "" {
@@ -125,15 +124,10 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 func requirePrivateDataAfterUninstall(r *poMCPRuntime, cfg assemblyConfig, list protocol.CallPluginRequest, database string) {
 	t := r.t
 	t.Helper()
-	id := list.Route.InstallationID
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: id, Enabled: false}, "withdraw-owner")
-	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
-	defer cancel()
-	if err := r.framework.WaitRetired(ctx, framehost.InstallationID(id)); err != nil {
-		t.Fatalf("retire disabled backend before uninstall: %v", err)
-	}
-	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, "uninstall-owner")
-	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrPluginNotFound) {
+	id := list.Source.InstallationID
+	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), fixtureCommandKey("withdraw-owner"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(id), fixtureCommandKey("uninstall-owner"))
+	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrSourceChanged) {
 		t.Fatalf("query against uninstalled owner: %v", result.Failure)
 	}
 	if _, err := os.Stat(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", id, database)); err != nil {
@@ -145,22 +139,22 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 * * * *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 * * * *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
-	accepted := readScheduleRun(r, request, "manual")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-schedules")
+	accepted := readScheduleRun(r, request, fixtureCommandKey("manual"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-schedules"))
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable-schedules")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable-schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	replay := readScheduleRun(r, request, "manual")
+	replay := readScheduleRun(r, request, fixtureCommandKey("manual"))
 	if *replay != *accepted {
 		t.Fatal("manual replay opened another Run")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, scheduleToolsReady)
-	replay = readScheduleRun(r, request, "manual")
+	replay = readScheduleRun(r, request, fixtureCommandKey("manual"))
 	if *replay != *accepted {
 		t.Fatal("restart reopened an accepted Run")
 	}
@@ -171,7 +165,7 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 	if page.Rows[0].Title != saved.Title || page.Rows[0].Instructions != saved.Instructions {
 		t.Fatalf("restart altered the schedule: %+v", page.Rows[0])
 	}
-	list := r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{})
+	list := r.selectedRequest("schedules", testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{})
 	requirePrivateDataAfterUninstall(r, cfg, list, "schedules.db")
 }
 
@@ -180,14 +174,14 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	if len(installed.Selected.Diagnostics) != 0 {
-		t.Fatalf("response-loss fixture admission=%+v", installed.Selected.Diagnostics)
+	if len(installed.Details.Diagnostics) != 0 {
+		t.Fatalf("response-loss fixture admission=%+v", installed.Details.Diagnostics)
 	}
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
+	server := installedServerKey(installed.ID, "memory")
 	r.poMCPTools(&server, memoryToolsReady)
-	waitForChange := watchPluginData(r)
+	waitForChange := watchPluginData(r, installed.source("memory-provider"))
 	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "committed before transport loss"})
-	lost := r.invoke(delivery.PluginsCall, request, "lost")
+	lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost"))
 	if lost.Failure == nil {
 		t.Fatal("withheld reply appeared successful")
 	}
@@ -196,70 +190,72 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	}
 	waitForChange()
 	installed = stageCommandReplacement(t, r, installed, source)
-	assertUnresolvedInstallationIsHeld(t, r, installed)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-memory")
+	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-memory"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	assertUnresolvedInstallationIsHeld(t, r, installed)
-	pending := r.invoke(delivery.PluginsCall, request, "lost")
-	if !errors.Is(pending.Failure, protocol.ErrInternalError) {
+	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
+	pending := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost"))
+	if !errors.Is(pending.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("disabled original command became a definite result: %v", pending.Failure)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable-memory")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable-memory"))
 	r.poMCPTools(&server, memoryToolsReady)
-	replay := mustMemoryAdd(r, request, "lost")
+	replay := mustMemoryAdd(r, request, fixtureCommandKey("lost"))
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, replay) {
 		t.Fatalf("lost reply replay repeated the mutation=%+v", page.Rows)
 	}
 	r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{
-		InstallationID: installed.ID, Digest: installed.Selected.Digest,
-		ServerChanges: map[string]protocol.PluginComponentChange{server.Name: protocol.PluginComponentDisable},
+		ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version,
+		Servers: map[string]bool{"memory": false},
 	}, "configure-after-receipt")
 }
 
-func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed *protocol.PluginInstallation) {
+func assertUnresolvedInstallationIsHeld(t *testing.T, r *poMCPRuntime, installed *installedFixture, removalError error) {
 	t.Helper()
-	if len(installed.Selected.Servers) == 0 {
+	if len(installed.Details.Servers) == 0 {
 		t.Fatal("command fixture has no declared backend")
 	}
-	unchanged := protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest}
+	server := installed.Details.Servers[0].ID
+	unchanged := protocol.ConfigurePluginRequest{Servers: map[string]bool{server: !slices.Contains(installed.DisabledServers, server)}, ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version}
 	result := r.invoke(delivery.PluginsConfigure, unchanged, rand.Text())
 	if result.Failure != nil {
 		t.Fatalf("unchanged configuration replaced the retained binding: %v", result.Failure)
 	}
-	server := installed.Selected.Servers[0].Name
-	change := protocol.PluginComponentDisable
+
+	change := false
 	if slices.Contains(installed.DisabledServers, server) {
-		change = protocol.PluginComponentEnable
+		change = true
 	}
 	for _, action := range []struct {
 		method delivery.Name
 		input  any
+		want   error
 	}{
-		{delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}},
-		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest, ServerChanges: map[string]protocol.PluginComponentChange{server: change}}},
+		{delivery.PluginsUninstall, r.uninstall(installed.ID), removalError},
+		{delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version, Servers: map[string]bool{server: change}}, protocol.ErrPluginInUse},
 	} {
 		result := r.invoke(action.method, action.input, rand.Text())
-		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
-			t.Fatalf("unresolved command did not pin its installation for %s: %v", action.method, result.Failure)
+		if !errors.Is(result.Failure, action.want) {
+			t.Fatalf("unresolved command did not pin its installation for %s: %v, want %v", action.method, result.Failure, action.want)
 		}
 	}
 	if installed.Staged != nil {
-		result := r.invoke(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Staged.Digest}, rand.Text())
-		if !errors.Is(result.Failure, protocol.ErrPluginInUse) {
+		result := r.invoke(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), rand.Text())
+		if !errors.Is(result.Failure, protocol.ErrReleaseUnavailable) {
 			t.Fatalf("unresolved command did not pin its release: %v", result.Failure)
 		}
 	}
 }
 
-func watchPluginData(r *poMCPRuntime) func() {
+func watchPluginData(r *poMCPRuntime, source protocol.Source) func() {
 	t := r.t
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	t.Cleanup(cancel)
-	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged},
-	}, protocol.CallMetadata{})
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeWatch, protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicContribution, Source: &source}},
+	}, protocol.CommandOptions{})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
@@ -270,7 +266,7 @@ func watchPluginData(r *poMCPRuntime) func() {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if event.(protocol.RuntimeEvent).Type == protocol.RuntimePluginDataChanged {
+			if event.(protocol.CatalogEvent).Affects(protocol.TopicContribution) {
 				return
 			}
 		}
@@ -283,21 +279,21 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	waitForChange := watchPluginData(r)
+	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
 	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
-	lost := r.invoke(delivery.PluginsCall, request, "lost-create")
+	lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost-create"))
 	if lost.Failure == nil {
 		t.Fatal("withheld create reply appeared successful")
 	}
 	waitForChange()
 	committed := withheldResult[testsupport.SchedulesCreateV2Output](t, evidence)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
 	r.poMCPTools(server, scheduleToolsReady)
-	replay := readScheduleCreate(r, request, "lost-create")
+	replay := readScheduleCreate(r, request, fixtureCommandKey("lost-create"))
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || generatedJSON(t, page.Rows[0]) != generatedJSON(t, replay) || replay.Id != committed.Id {
 		t.Fatalf("lost create repeated mutation: %+v", page.Rows)
@@ -307,7 +303,7 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 func loseManualScheduleReply(r *poMCPRuntime, request protocol.CallPluginRequest, evidence string) testsupport.SchedulesRunNowV2Output {
 	t := r.t
 	t.Helper()
-	if lost := r.invoke(delivery.PluginsCall, request, "lost-manual"); lost.Failure == nil {
+	if lost := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("lost-manual")); lost.Failure == nil {
 		t.Fatal("withheld manual reply appeared successful")
 	}
 	accepted := withheldResult[testsupport.SchedulesRunNowV2Output](t, evidence)
@@ -323,20 +319,20 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := loseManualScheduleReply(r, request, evidence)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, accepted.SessionId), "delete-accepted")
+	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, accepted.SessionId), fixtureCommandKey("delete-accepted"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
 	r.poMCPTools(server, scheduleToolsReady)
 	for range 2 {
-		replay := readScheduleRun(r, request, "lost-manual")
+		replay := readScheduleRun(r, request, fixtureCommandKey("lost-manual"))
 		if *replay != accepted {
 			t.Fatalf("manual replay changed acceptance: %+v", replay)
 		}
@@ -356,15 +352,15 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := installedServerKey(installed.ID, "schedules")
 	r.poMCPTools(&server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := loseManualScheduleReply(r, request, evidence)
-	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect")
+	r.must(delivery.MCPServersReconnect, r.serverTarget(server), fixtureCommandKey("reconnect"))
 	r.poMCPTools(&server, scheduleToolsReady)
 	title, instructions := "edited title", "edited instructions"
-	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), "edit-after-capture")
+	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), fixtureCommandKey("edit-after-capture"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, scheduleToolsReady)
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
@@ -375,21 +371,24 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	if session.Title != saved.Title {
 		t.Fatalf("startup rewrote captured execution: %+v", session)
 	}
-	trajectory := r.must(delivery.SessionsTrajectory, protocol.ListSessionTrajectoryRequest{SessionID: accepted.SessionId}, "").(*protocol.Page[protocol.TrajectoryEntry])
+	items, err := r.api.query[*protocol.Page[protocol.Item]](t.Context(), "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), RunID: accepted.RunId, Order: protocol.ItemOrderAsc})
+	if err != nil {
+		t.Fatal(err)
+	}
 	capturedInput := false
-	for _, entry := range trajectory.Data {
-		if entry.Item == nil || entry.Item.Kind != protocol.ItemUser {
+	for _, item := range items.Data {
+		if item.Kind != protocol.ItemUser {
 			continue
 		}
-		if len(entry.Item.Body.Blocks) != 1 || entry.Item.Body.Blocks[0].Text != saved.Instructions {
-			t.Fatalf("startup replaced captured instructions: %+v", entry.Item.Body.Blocks)
+		if len(item.Body.Blocks) != 1 || item.Body.Blocks[0].Text != saved.Instructions {
+			t.Fatalf("startup replaced captured instructions: %+v", item.Body.Blocks)
 		}
 		capturedInput = true
 	}
 	if !capturedInput {
 		t.Fatal("startup opening omitted captured instructions")
 	}
-	replay := readScheduleRun(r, request, "lost-manual")
+	replay := readScheduleRun(r, request, fixtureCommandKey("lost-manual"))
 	if *replay != accepted {
 		t.Fatalf("startup recovery repeated admission: %+v", replay)
 	}
@@ -404,15 +403,15 @@ func TestScheduleRunNowMissingReceiptRetainsUncertaintyWithoutCreatingRun(t *tes
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured", Instructions: "inspect", Cron: "0 0 1 1 *", TimeZone: "UTC"}), "create")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured", Instructions: "inspect", Cron: "0 0 1 1 *", TimeZone: "UTC"}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
-	options := protocol.CallMetadata{IdempotencyKey: "missing-receipt"}
+	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("missing-receipt")}
 	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); outcome.Failure == nil {
 		t.Fatal("withheld manual request appeared successful")
 	}
-	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: *server}, "reconnect")
+	r.must(delivery.MCPServersReconnect, r.serverTarget(*server), fixtureCommandKey("reconnect"))
 	r.poMCPTools(server, scheduleToolsReady)
 	if outcome := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(outcome.Failure, plugin.ErrCommandUnconfirmed) {
 		t.Fatalf("missing receipt became permission to dispatch: %v", outcome.Failure)

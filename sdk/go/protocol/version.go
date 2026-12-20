@@ -1,3 +1,3 @@
 package protocol
 
-const Version = "flame.rpc.1"
+const Version = "flame.rpc.2"

@@ -2,11 +2,12 @@ package hooks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+
 	"github.com/samber/lo"
 )
 
@@ -19,8 +20,8 @@ type Inspector interface {
 }
 
 type TrustStore interface {
-	Trust(ctx context.Context, repositoryRoot string) error
-	Untrust(ctx context.Context, repositoryRoot string) error
+	Read(ctx context.Context, repositoryID string) (Grant, error)
+	Replace(ctx context.Context, repositoryID, revision, configuration string) (Grant, error)
 }
 
 type Catalog struct {
@@ -30,16 +31,10 @@ type Catalog struct {
 	invalidations invalidation.Publish
 }
 
-type CatalogView struct {
-	RepositoryRoot    string
-	RepositoryTrusted bool
-	Hooks             []Resolved
-}
-
-type Resolved struct {
-	Hook   hookdata.Hook
-	Active bool
-}
+var (
+	ErrChanged     = errors.New("hooks: repository configuration or trust changed")
+	ErrNoAuthority = errors.New("hooks: no repository rule provider")
+)
 
 func NewCatalog(roots roots, inspector Inspector, trust TrustStore, invalidations invalidation.Publish) (*Catalog, error) {
 	for _, required := range []struct {
@@ -58,44 +53,39 @@ func NewCatalog(roots roots, inspector Inspector, trust TrustStore, invalidation
 	return &Catalog{roots: roots, inspector: inspector, trust: trust, invalidations: invalidations}, nil
 }
 
-func (h *Catalog) Inspect(ctx context.Context, cwd string) (CatalogView, error) {
+func (h *Catalog) Inspect(ctx context.Context, cwd string) (Inspection, error) {
 	root, err := h.roots.ResolveRoot(cwd)
 	if err != nil {
-		return CatalogView{}, err
+		return Inspection{}, err
 	}
-	inspection, err := h.inspector.Inspect(ctx, root)
-	if err != nil {
-		return CatalogView{}, err
-	}
-	if err := inspection.ValidateFor(root); err != nil {
-		return CatalogView{}, err
-	}
-	resolved := CatalogView{
-		RepositoryRoot: inspection.RepositoryRoot, RepositoryTrusted: inspection.RepositoryTrusted,
-		Hooks: make([]Resolved, 0, len(inspection.Hooks)),
-	}
-	for _, hook := range inspection.Hooks {
-		resolved.Hooks = append(resolved.Hooks, Resolved{
-			Hook: hook, Active: hook.Scope == hookdata.ScopeGlobal || inspection.RepositoryTrusted,
-		})
-	}
-	return resolved, nil
+	return h.inspector.Inspect(ctx, root)
 }
 
-func (h *Catalog) SetRepositoryTrust(ctx context.Context, repositoryRoot string, trusted bool, complete operation.Reply[struct{}]) error {
-	root, err := h.roots.ResolveRoot(repositoryRoot)
+func (h *Catalog) SetRepositoryTrust(ctx context.Context, cwd, workspaceID, version string, trusted bool, complete operation.Reply[Inspection]) error {
+	inspection, err := h.Inspect(ctx, cwd)
 	if err != nil {
 		return err
 	}
-	change := h.trust.Untrust
-	if trusted {
-		change = h.trust.Trust
+	if workspaceID != inspection.WorkspaceID || version != inspection.Version() {
+		return ErrChanged
 	}
-	if err := complete(ctx, func(tx context.Context) (struct{}, error) {
-		return struct{}{}, change(tx, root)
+	configuration := ""
+	if trusted {
+		if inspection.configuration == "" {
+			return ErrNoAuthority
+		}
+		configuration = inspection.configuration
+	}
+	if err := complete(ctx, func(tx context.Context) (Inspection, error) {
+		saved, err := h.trust.Replace(tx, inspection.RepositoryID, inspection.Grant.Revision, configuration)
+		if err != nil {
+			return Inspection{}, err
+		}
+		inspection.Grant = saved
+		return inspection, nil
 	}); err != nil {
 		return err
 	}
-	h.invalidations.Notify(invalidation.Notice{Resource: invalidation.Hooks})
+	h.invalidations.Notify(invalidation.Notice{Resource: invalidation.Hooks}, invalidation.Notice{Resource: invalidation.Approvals})
 	return nil
 }

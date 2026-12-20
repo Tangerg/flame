@@ -78,6 +78,9 @@ func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunR
 	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, call.admit, func(complete *operation.DeferredCompletion) ([]byte, error) {
 		command.Receipt = &cancellationReceipt{key: call.key, method: method, completion: complete}
 		result, err := s.runCancellations.Cancel(ctx, command)
+		if errors.Is(err, runs.ErrCancellationPending) {
+			return nil, operation.ErrInProgress
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -94,6 +97,9 @@ func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunR
 		}
 		return pending.Outcome, nil
 	})
+	if refusal, ok := errors.AsType[*operation.StoredRefusal](err); ok {
+		return failed(protocol.WithRegistration(projectError(wireCancellationError(refusal.Cause)), true))
+	}
 	return call.result(ctx, payload, wireCancellationError(err))
 }
 

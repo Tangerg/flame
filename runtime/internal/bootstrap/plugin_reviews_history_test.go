@@ -121,7 +121,7 @@ func TestReviewReceiptHistoryMatchesModelToolAndExecutableCLI(t *testing.T) {
 	}
 }
 
-func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *protocol.PluginInstallation) {
+func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *installedFixture) {
 	t.Helper()
 	const toolName = "reviews_update_review"
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -144,7 +144,7 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *prot
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installed := poMCPActivate(runtime, source)
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
+	server := installedServerKey(installed.ID, "reviews")
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	return runtime, installed
 }
@@ -152,8 +152,8 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *prot
 func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, outcome string) {
 	t.Helper()
 	const toolName = "reviews_update_review"
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, "session-"+outcome).(*protocol.SessionInfo)
-	runID := runtime.runText(session.ID, arguments, "run-"+outcome)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, fixtureCommandKey("session-"+outcome)).(*protocol.SessionInfo)
+	runID := runtime.runText(session.ID, arguments, fixtureCommandKey("run-"+outcome))
 	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("known history refusal became uncertain execution: %+v", finished)

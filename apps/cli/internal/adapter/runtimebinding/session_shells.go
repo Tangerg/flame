@@ -2,63 +2,89 @@ package runtimebinding
 
 import (
 	"context"
-	"encoding/base64"
 	"iter"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.SessionShell, error) {
-	list, err := r.client.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: sessionID}, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
+func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.Shell, error) {
+	var out []protocol.Shell
+	var pages pagination.Traversal
+	for {
+		page, err := r.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		out = append(out, page.Data...)
+		if err := pages.Advance(page.NextCursor); err != nil {
+			return nil, runtimeContractViolation("list shells: %v", err)
+		}
+		if pages.Cursor() == "" {
+			break
+		}
 	}
-	if list == nil {
-		return nil, runtimeContractViolation("list session shells returned nil")
-	}
-	if err := requireUniqueIdentities("list session shells", list.Data, func(sh protocol.SessionShell) string { return sh.ID }); err != nil {
+	if err := requireUniqueIdentities("list shells", out, func(sh protocol.Shell) string { return sh.ID }); err != nil {
 		return nil, err
 	}
-	return list.Data, nil
+	return out, nil
 }
 
-func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.SessionShellRequest) error {
-	return classifyError(r.client.StopSessionShell(ctx, ref, r.callOptions()))
+func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
+	_, err := r.client.StopShell(ctx, protocol.StopShellRequest{ShellKey: ref}, r.commandOptions())
+	return classifyError(err)
+}
+func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.ReleaseShellRequest) error {
+	_, err := r.client.ReleaseShell(ctx, ref, r.commandOptions())
+	return classifyError(err)
 }
 
-func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.SessionShellRequest) error {
-	return classifyError(r.client.ReleaseSessionShell(ctx, ref, r.callOptions()))
-}
-
-func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest) iter.Seq2[conversation.ShellOutput, error] {
+func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error] {
 	return func(yield func(conversation.ShellOutput, error) bool) {
-		ack, pages, err := r.client.SubscribeSessionShell(ctx, request, r.subscriptionOptions())
+		_, events, err := r.client.WatchShell(ctx, request)
 		if err != nil {
 			yield(conversation.ShellOutput{}, classifyError(err))
 			return
 		}
-		if ack == nil || pages == nil {
-			yield(conversation.ShellOutput{}, runtimeContractViolation("subscribe session shell returned an incomplete stream"))
-			return
-		}
-		for page, err := range pages {
+		for event, err := range events {
 			if err != nil {
 				yield(conversation.ShellOutput{}, classifyError(err))
 				return
 			}
-			data, err := base64.StdEncoding.DecodeString(page.Base64)
-			if err != nil || page.NextOffset-page.Offset != int64(len(data)) {
-				yield(conversation.ShellOutput{}, runtimeContractViolation("invalid shell output page at byte %d", page.Offset))
+			switch {
+			case event.Data != nil:
+				page := event.Data
+				if !yield(conversation.ShellOutput{Text: string(page.Bytes), Next: page.Next, HasMore: page.HasMore}, nil) {
+					return
+				}
+			case event.Exit != nil:
+				yield(conversation.ShellOutput{Next: event.Exit.Next, Exit: event.Exit}, nil)
 				return
-			}
-			output := conversation.ShellOutput{
-				Text: string(data), NextOffset: page.NextOffset, HasMore: page.HasMore,
-				Exit: page.Exit, Dropped: page.Dropped, Issue: page.Issue,
-			}
-			if !yield(output, nil) {
+			case event.Gap != nil:
+				yield(conversation.ShellOutput{}, protocol.NewFailure(protocol.ErrOutputReleased, "Shell output is unavailable before byte "+event.Gap.First))
+				return
+			default:
+				yield(conversation.ShellOutput{}, runtimeContractViolation("empty shell event"))
 				return
 			}
 		}
 	}
+}
+
+func (r *Connection) ReadShellCommand(ctx context.Context, key protocol.SessionKey, sh protocol.Shell) (string, error) {
+	item, err := r.client.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: sh.ItemID})
+	if err != nil {
+		return "", classifyError(err)
+	}
+	if item.SessionKey != key || item.ID != sh.ItemID || item.RunID != sh.RunID {
+		return "", runtimeContractViolation("unexpected item for shell %q", sh.ID)
+	}
+	if err := r.resolveItemBody(ctx, item); err != nil {
+		return "", err
+	}
+	if item.Body.Type != protocol.BodyTool || item.Body.Target == nil || *item.Body.Target == "" {
+		return "", runtimeContractViolation("missing command for shell %q", sh.ID)
+	}
+	return *item.Body.Target, nil
 }

@@ -8,7 +8,7 @@ import { FormField, Input, vocab } from "@flame/ui";
 import type { ProviderCredentialsDraft } from "./draft";
 
 function pathHint(
-  endpoint: Provider["endpoint"],
+  endpoint: Provider["endpointPolicy"],
   path: string | undefined,
   t: Translate,
 ) {
@@ -40,7 +40,11 @@ export function EndpointField({
 }) {
   const hintId = useId();
   const errorId = useId();
-  const hint = pathHint(provider.endpoint, draft.endpointPath(provider), t);
+  const hint = pathHint(
+    provider.endpointPolicy,
+    draft.endpointPath(provider),
+    t,
+  );
   const issue =
     error === "required"
       ? t("providers.baseUrl.required")
@@ -50,14 +54,14 @@ export function EndpointField({
   return (
     <FormField
       label={t(
-        provider.requiresBaseUrl
+        provider.endpoint === "required"
           ? "providers.baseUrl.labelRequired"
           : "providers.baseUrl.label",
       )}
     >
       <Input
         type="text"
-        required={provider.requiresBaseUrl}
+        required={provider.endpoint === "required"}
         aria-label={t("providers.baseUrl.aria", {
           provider: providerDisplayName(provider.id),
         })}
@@ -68,7 +72,7 @@ export function EndpointField({
         }
         value={draft.baseURL(provider)}
         onChange={(event) => change(draft.withBaseURL(event.target.value))}
-        placeholder={provider.endpoint?.example}
+        placeholder={provider.endpointPolicy?.example}
         aria-invalid={error !== undefined || undefined}
         spellCheck={false}
         autoCorrect="off"

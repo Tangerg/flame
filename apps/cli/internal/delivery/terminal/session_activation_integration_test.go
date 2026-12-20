@@ -104,11 +104,11 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 
 func confirmSessionActivationRollback(t *testing.T, ctx context.Context, connection *runtimebinding.Connection, store *workbench.Store, destinationID string) authoring.CommandID {
 	t.Helper()
-	preview, err := session.PreviewRollback(ctx, connection, conversation.RollbackTarget{SessionID: destinationID, Scope: protocol.RestoreHistory})
+	preview, err := session.PreviewRollback(ctx, connection, conversation.RollbackTarget{SessionID: destinationID, Scope: protocol.RollbackHistory})
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

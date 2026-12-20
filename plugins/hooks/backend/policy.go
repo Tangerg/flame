@@ -14,8 +14,6 @@ import (
 
 type eventAdvice struct{ hookdata.CommandDecision }
 
-const defaultTimeout = 30 * time.Second
-
 const blockExitCode = 2
 
 type commandRunner interface {
@@ -69,10 +67,7 @@ func (r *policyEvaluator) Run(ctx context.Context, hooks []hookdata.Hook, in hoo
 }
 
 func (r *policyEvaluator) runOne(ctx context.Context, ordinal int, h hookdata.Hook, in hookdata.Input, dec *eventAdvice) {
-	timeout := defaultTimeout
-	if h.TimeoutMillis > 0 {
-		timeout = time.Duration(h.TimeoutMillis) * time.Millisecond
-	}
+	timeout := time.Duration(h.EffectiveTimeoutMillis()) * time.Millisecond
 	result := r.commands.RunHookCommand(ctx, commandRequest{
 		Ordinal: ordinal, Command: h.Command,
 		CWD:     in.CWD,

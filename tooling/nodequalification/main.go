@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	json "encoding/json/v2"
@@ -30,8 +31,8 @@ const (
 	runtimeExecutable     = "flame-runtime"
 	cliExecutable         = "flame"
 	configFile            = "config.yaml"
-	originalSaveCommand   = "original-save"
-	originalRemoveCommand = "original-remove"
+	originalSaveCommand   = "qualification-original-save"
+	originalRemoveCommand = "qualification-original-remove"
 )
 
 const qualificationTimeout = 90 * time.Second
@@ -53,7 +54,7 @@ const readinessPollInterval = 20 * time.Millisecond
 type distribution struct {
 	launchDir string
 	stateDir  string
-	endpoint  string
+	remote    runtimeclient.RemoteConfig
 	env       []string
 	process   *exec.Cmd
 	exited    <-chan error
@@ -110,7 +111,11 @@ func newDistribution(directory, state string) (*distribution, error) {
 	if err := listener.Close(); err != nil {
 		return nil, err
 	}
-	env := []string{"PATH=", localruntime.ProductRootVariable + "=" + filepath.Join(state, "home"), "FLAME_PROVIDER=anthropic", "FLAME_MODEL=claude-opus-5", "FLAME_APIKEY=qualification-key", "FLAME_SERVER_LISTEN=" + address, "FLAME_SERVER_NOLOCALTOKEN=true"}
+	token, err := localruntime.OpenToken(filepath.Join(state, "runtime-token"))
+	if err != nil {
+		return nil, err
+	}
+	env := []string{"PATH=", localruntime.ProductRootVariable + "=" + filepath.Join(state, "home"), "FLAME_PROVIDER=anthropic", "FLAME_MODEL=claude-opus-5", "FLAME_APIKEY=qualification-key", "FLAME_SERVER_LISTEN=" + address, "FLAME_SERVER_LOCALTOKENPATH=" + token.Path()}
 	if home, ok := os.LookupEnv("HOME"); ok {
 		env = append(env, "HOME="+home)
 	}
@@ -126,7 +131,7 @@ func newDistribution(directory, state string) (*distribution, error) {
 			return nil, err
 		}
 	}
-	return &distribution{launchDir: launchDir, stateDir: state, endpoint: "http://" + address, env: env}, nil
+	return &distribution{launchDir: launchDir, stateDir: state, remote: runtimeclient.RemoteConfig{Endpoint: "http://" + address, Token: token.Value()}, env: env}, nil
 }
 
 func (d *distribution) start(ctx context.Context) error {
@@ -138,13 +143,13 @@ func (d *distribution) start(ctx context.Context) error {
 	exited := make(chan error, 1)
 	d.process, d.exited = cmd, exited
 	go func() { exited <- cmd.Wait() }()
-	client, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: d.endpoint})
+	client, err := runtimeclient.Connect(ctx, d.remote)
 	if err != nil {
 		return err
 	}
 	d.client = client
 	for {
-		_, err := client.Discover(ctx, protocol.CallOptions{})
+		_, err := client.Discover(ctx)
 		if err == nil {
 			return nil
 		}
@@ -195,21 +200,28 @@ func (d *distribution) stop(ctx context.Context) error {
 
 func (d *distribution) waitBackend(ctx context.Context, id string) error {
 	for {
-		servers, err := d.client.ListMCPServers(ctx, protocol.CallOptions{})
-		if err != nil {
-			return err
-		}
-		for _, server := range servers.Data {
-			if server.ID.Origin.InstallationID != id {
-				continue
+		request := protocol.ListMCPServersRequest{Origin: protocol.MCPOriginInstallation}
+		for {
+			servers, err := d.client.ListMCPServers(ctx, request)
+			if err != nil {
+				return err
 			}
-			switch server.Status.Type {
-			case protocol.MCPServerConnected:
-				return nil
-			case protocol.MCPServerFailed:
-				return errors.New("qualification: managed backend activation failed")
-			case protocol.MCPServerDisabled, protocol.MCPServerDisconnected, protocol.MCPServerConnecting, protocol.MCPServerNeedsAuth:
+			for _, server := range servers.Data {
+				if server.Release == nil || server.Release.InstallationID != id {
+					continue
+				}
+				switch server.State {
+				case protocol.MCPServerReady:
+					return nil
+				case protocol.MCPServerFailed:
+					return errors.New("qualification: managed backend activation failed")
+				case protocol.MCPServerDisabled, protocol.MCPServerDisconnected, protocol.MCPServerConnecting, protocol.MCPServerAuthorizationRequired:
+				}
 			}
+			if servers.NextCursor == "" {
+				break
+			}
+			request.Cursor = servers.NextCursor
 		}
 		select {
 		case <-ctx.Done():
@@ -220,49 +232,44 @@ func (d *distribution) waitBackend(ctx context.Context, id string) error {
 }
 
 func (d *distribution) captureRequest(ctx context.Context) (protocol.CallPluginRequest, error) {
-	installed, err := d.client.ListPlugins(ctx, protocol.CallOptions{})
-	if err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
-	for _, usage := range installed.Data {
-		if usage.Selected.Name != "flame.usagereports" {
-			continue
+	var query protocol.ListPluginsRequest
+	for {
+		installed, err := d.client.ListPlugins(ctx, query)
+		if err != nil {
+			return protocol.CallPluginRequest{}, err
 		}
-		if len(usage.Selected.Components) != 1 {
+		for _, usage := range installed.Data {
+			if usage.Selected.Name != "flame.usagereports" {
+				continue
+			}
+			release, err := d.client.GetPluginRelease(ctx, protocol.ReleaseID{InstallationID: usage.ID, Release: usage.Selected.Digest})
+			if err != nil {
+				return protocol.CallPluginRequest{}, err
+			}
+			if len(release.Components) != 1 {
+				break
+			}
+			contract, err := plugincontract.ParseCapability([]byte(firstparty.UsageReportsCapabilityJSON))
+			if err != nil {
+				return protocol.CallPluginRequest{}, err
+			}
+			input, err := json.Marshal(firstparty.UsageReportsCaptureV1Input{Period: firstparty.UsageReportsCaptureV1InputPeriodDaily})
+			if err != nil {
+				return protocol.CallPluginRequest{}, err
+			}
+			for _, contribution := range release.Contributions {
+				if contribution.ID != "usage-reports" || contribution.Source.ContractDigest != contract.Identity().Digest().String() {
+					continue
+				}
+				return protocol.CallPluginRequest{InvocationTarget: protocol.InvocationTarget{Source: contribution.Source, Operation: firstparty.UsageReportsCaptureV1Method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: usage.ID}}, Input: input}, nil
+			}
+		}
+		if installed.NextCursor == "" {
 			break
 		}
-		contract, err := plugincontract.ParseCapability([]byte(firstparty.UsageReportsCapabilityJSON))
-		if err != nil {
-			return protocol.CallPluginRequest{}, err
-		}
-		input, err := json.Marshal(firstparty.UsageReportsCaptureV1Input{Period: firstparty.UsageReportsCaptureV1InputPeriodDaily})
-		if err != nil {
-			return protocol.CallPluginRequest{}, err
-		}
-		return protocol.CallPluginRequest{
-			Route: protocol.PluginCallRoute{
-				InstallationID: usage.ID,
-				Digest:         usage.Selected.Digest,
-				Contribution:   "usage-reports",
-				Contract:       contract.Identity().String(),
-				Method:         firstparty.UsageReportsCaptureV1Method,
-				Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: usage.ID},
-			},
-			Input: string(input),
-		}, nil
+		query.Cursor = installed.NextCursor
 	}
 	return protocol.CallPluginRequest{}, errors.New("qualification: complete managed usage package is absent")
-}
-
-func (d *distribution) call(ctx context.Context, request protocol.CallPluginRequest, key string) (*protocol.CallPluginResponse, error) {
-	response, err := d.client.CallPlugin(ctx, request, protocol.PluginCallOptions{IdempotencyKey: key})
-	if err != nil {
-		return nil, err
-	}
-	if response.Failure != nil {
-		return nil, fmt.Errorf("qualification: business refusal %s", response.Failure.Code)
-	}
-	return response, nil
 }
 
 func (d *distribution) captureWithCLI(ctx context.Context, request protocol.CallPluginRequest) error {
@@ -270,14 +277,14 @@ func (d *distribution) captureWithCLI(ctx context.Context, request protocol.Call
 	if err != nil {
 		return err
 	}
-	cli := exec.CommandContext(ctx, filepath.Join(d.launchDir, cliExecutable), "--config", filepath.Join(d.stateDir, configFile), "--runtime-url", d.endpoint, "plugins", "call", "--request", string(input), "--command-id", "cli_0123456789abcdef0123456789abcdef")
-	cli.Dir, cli.Env, cli.Stderr = d.stateDir, d.env, os.Stderr
+	cli := exec.CommandContext(ctx, filepath.Join(d.launchDir, cliExecutable), "--config", filepath.Join(d.stateDir, configFile), "--runtime-url", d.remote.Endpoint, "plugins", "call", "--request", string(input), "--command-id", "cli_0123456789abcdef0123456789abcdef")
+	cli.Dir, cli.Env, cli.Stderr = d.stateDir, append(d.env, "FLAME_RUNTIME_TOKEN="+d.remote.Token), os.Stderr
 	output, err := cli.Output()
 	if err != nil {
 		return fmt.Errorf("qualification: CLI call: %w", err)
 	}
-	var reply protocol.CallPluginResponse
-	if err := json.Unmarshal(output, &reply); err != nil || reply.Failure != nil || reply.Output == "" {
+	var reply protocol.PluginOutput
+	if err := json.Unmarshal(output, &reply); err != nil || len(reply.Output) == 0 {
 		return errors.Join(errors.New("qualification: CLI did not capture the installed capability"), err)
 	}
 	return nil
@@ -288,10 +295,10 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := d.waitBackend(ctx, request.Route.InstallationID); err != nil {
+	if err := d.waitBackend(ctx, request.Source.InstallationID); err != nil {
 		return err
 	}
-	original, err := d.call(ctx, request, originalSaveCommand)
+	original, err := d.client.CallPlugin(ctx, request, protocol.CommandOptions{IdempotencyKey: originalSaveCommand})
 	if err != nil {
 		return err
 	}
@@ -306,11 +313,11 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	saved, err := d.call(ctx, read, "")
+	saved, err := d.client.CallPlugin(ctx, read, protocol.CommandOptions{IdempotencyKey: ""})
 	if err != nil {
 		return err
 	}
-	if err := d.restart(ctx, request.Route.InstallationID); err != nil {
+	if err := d.restart(ctx, request.Source.InstallationID); err != nil {
 		return err
 	}
 	if err := errors.Join(
@@ -323,7 +330,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	removed, err := d.call(ctx, remove, originalRemoveCommand)
+	removed, err := d.client.CallPlugin(ctx, remove, protocol.CommandOptions{IdempotencyKey: originalRemoveCommand})
 	if err != nil {
 		return err
 	}
@@ -340,7 +347,14 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	_, err = d.client.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: request.Route.InstallationID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	current, err := d.client.ListPlugins(ctx, protocol.ListPluginsRequest{InstallationID: request.Source.InstallationID})
+	if err != nil {
+		return err
+	}
+	if len(current.Data) != 1 {
+		return errors.New("qualification: usage installation disappeared")
+	}
+	_, err = d.client.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{ReleaseID: protocol.ReleaseID{InstallationID: request.Source.InstallationID, Release: request.Source.Release}, Version: current.Data[0].Version, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	return err
 }
 
@@ -349,7 +363,7 @@ func reportRequest(base protocol.CallPluginRequest, method string, input any) (p
 	if err != nil {
 		return protocol.CallPluginRequest{}, err
 	}
-	base.Route.Method, base.Input = method, string(encoded)
+	base.Operation, base.Input = method, encoded
 	return base, nil
 }
 
@@ -363,13 +377,13 @@ func (d *distribution) restart(ctx context.Context, installation string) error {
 	return d.waitBackend(ctx, installation)
 }
 
-func (d *distribution) verifyOriginal(ctx context.Context, request protocol.CallPluginRequest, key, output string) error {
-	reply, err := d.call(ctx, request, key)
+func (d *distribution) verifyOriginal(ctx context.Context, request protocol.CallPluginRequest, key string, output []byte) error {
+	reply, err := d.client.CallPlugin(ctx, request, protocol.CommandOptions{IdempotencyKey: key})
 	if err != nil {
 		return err
 	}
-	if reply.Output != output {
-		return fmt.Errorf("qualification: %s result changed across restart", request.Route.Method)
+	if !bytes.Equal(reply.Output, output) {
+		return fmt.Errorf("qualification: %s result changed across restart", request.Operation)
 	}
 	return nil
 }

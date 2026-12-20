@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const ko = {
+  previousPage: "이전 페이지",
+  nextPage: "다음 페이지",
   title: "백그라운드 작업",
   loading: "불러오는 중…",
   settings: "백그라운드 설정",

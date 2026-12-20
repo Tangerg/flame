@@ -86,14 +86,15 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 	}, nil
 }
 
-func (c *Segments) ReplayRetention() Retention { return c.retention }
-
-func (c *Segments) openSegment(reqCtx context.Context, spec segmentSpec) (iter.Seq2[Event, error], error) {
+func (c *Segments) openSegment(reqCtx context.Context, spec segmentSpec) (*runTreeOwner, error) {
 	startup, err := c.prepareSegmentStartup(reqCtx, spec)
 	if err != nil {
 		return nil, err
 	}
-	return startup.activate(reqCtx)
+	if err := startup.activate(reqCtx); err != nil {
+		return nil, err
+	}
+	return startup.treeOwner, nil
 }
 
 type segmentStartup struct {
@@ -105,7 +106,6 @@ type segmentStartup struct {
 	releaseTask      func()
 	executorEvents   iter.Seq[ExecutorEvent]
 	observationReady chan iter.Seq[ExecutorEvent]
-	journal          *journal
 	treeOwner        *runTreeOwner
 	routes           *executorRoutes
 }
@@ -154,11 +154,7 @@ func (c *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.journal, err = newJournal(streamScope{Epoch: c.epoch, RunID: spec.RunID, SegmentID: spec.SegmentID}, c.retention)
-	if err != nil {
-		return nil, startup.abort(err)
-	}
-	startup.treeOwner = newRunTreeOwner(cancelRun, taskContext, startup.journal)
+	startup.treeOwner = newRunTreeOwner(cancelRun, taskContext)
 	startup.routes, err = c.openingRoutes(spec)
 	if err != nil {
 		return nil, startup.abort(err)
@@ -173,90 +169,37 @@ func (s *segmentStartup) abort(cause error) error {
 	return cause
 }
 
-func (s *segmentStartup) activate(requestContext context.Context) (iter.Seq2[Event, error], error) {
+func (s *segmentStartup) activate(requestContext context.Context) error {
 	spec := s.spec
-	restoring := spec.restoresSegments()
-	s.treeOwner.observation.Lock()
-	var openings []routeOpening
 	err := s.segments.registry.Open(Record{
-		ID:         spec.RunID,
-		SegmentID:  spec.SegmentID,
-		ExecutorID: spec.ExecutorID,
+		ID: spec.RunID, SegmentID: spec.SegmentID, ExecutorID: spec.ExecutorID,
 	}, s.treeOwner, func() error {
-		var err error
-		openings, err = s.segments.commitOpening(requestContext, spec, s.routes)
-		if err != nil {
+		if err := s.segments.commitOpening(requestContext, spec, s.routes); err != nil {
 			return err
 		}
 		spec.admission.Admit(spec.SessionID)
 		return nil
 	})
 	if err != nil {
-		s.treeOwner.observation.Unlock()
-		return nil, s.abort(err)
+		return s.abort(err)
 	}
 	if spec.staged != nil {
 		spec.staged.transfer()
 	}
 	s.markSegmentsStarted()
-	// Attach before publishing so this opening stream has no gap; a fresh journal
-	// has no earlier events to replay.
-	subscription := s.journal.tail(requestContext)
-	publicationErr := s.publishOpenings(openings)
-	s.treeOwner.observation.Unlock()
-	if publicationErr != nil {
-		subscription.Cancel()
-		publicationErr = errors.Join(publicationErr, s.treeOwner.rejectActivation(publicationErr))
+	if spec.restoresSegments() {
+		s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
 	}
-	// Durable activation may synchronously await a fact receipt from the pump.
-	// Consume events during activation; the owner gate still orders cancellation.
-	if publicationErr == nil {
-		if restoring {
-			s.segments.publications.publishRunMoved(spec.SessionID, spec.RunID)
-		}
-		go s.beginExecution()
-	}
+	// Activation can wait for a fact receipt from the pump.
+	go s.beginExecution()
 	go func() {
 		defer s.releaseTask()
-		s.segments.pump(
-			s.runContext,
-			s.taskContext,
-			s.spec,
-			s.executorEvents,
-			s.treeOwner,
-			s.routes,
-			publicationErr,
-		)
+		s.segments.pump(s.runContext, s.taskContext, spec, s.executorEvents, s.treeOwner, s.routes)
 	}()
-	if publicationErr != nil {
-		return nil, publicationErr
+	if spec.DetachActivation {
+		return nil
 	}
-	if !s.spec.DetachActivation {
-		if err := s.treeOwner.awaitActivation(context.WithoutCancel(requestContext)); err != nil {
-			subscription.Cancel()
-			return nil, err
-		}
-	}
-	if restoring {
-		subscription.Cancel()
-		return nil, nil
-	}
-	return subscription.Events, nil
-}
-
-func (s *segmentStartup) publishOpenings(openings []routeOpening) error {
-	for _, opening := range openings {
-		for _, event := range opening.events {
-			if err := s.journal.append(s.segments.publications.event(
-				opening.route.runID,
-				opening.route.segmentID,
-				event,
-			)); err != nil {
-				return fmt.Errorf("runs: publish opening replay position: %w", err)
-			}
-		}
-	}
-	return nil
+	return s.treeOwner.awaitActivation(context.WithoutCancel(requestContext))
 }
 
 func (s *segmentStartup) markSegmentsStarted() {
@@ -298,60 +241,50 @@ func (s *segmentStartup) activateExecutor(ctx context.Context) error {
 	return s.spec.BeginExecution(ctx)
 }
 
-type routeOpening struct {
-	route  *executorRoute
-	events []ProjectionEvent
-}
-
-func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) ([]routeOpening, error) {
+func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) error {
 	if spec.restoresSegments() {
-		return nil, nil
+		return nil
 	}
 	ordered, err := routes.unfinishedInPostorder()
 	if err != nil {
-		return nil, fmt.Errorf("runs: order opening tree: %w", err)
+		return fmt.Errorf("runs: order opening tree: %w", err)
 	}
-	openings, events, err := reduceOpenings(spec, ordered)
+	events, err := reduceOpenings(spec, ordered)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	opening, commit, err := c.openingCommit(spec, ordered, events)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if spec.CommandAcceptance != nil {
 		acceptance, err := acceptCommand(spec.CommandAcceptance.Key, spec.CommandAcceptance.Fingerprint, spec.CommandAcceptance.RequestID, opening)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		opening, err = opening.WithCommandAcceptance(acceptance)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := commit(ctx, opening); err != nil {
-		return nil, err
-	}
-	return openings, nil
+	return commit(ctx, opening)
 }
 
-func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]routeOpening, []EventCommit, error) {
-	openings := make([]routeOpening, 0, len(ordered))
+func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]EventCommit, error) {
 	events := make([]EventCommit, 0, len(ordered))
 	for _, route := range ordered {
 		projected, err := route.reducer.open(spec.Opening)
 		if err != nil {
-			return nil, nil, fmt.Errorf("runs: reduce opening for Run %q: %w", route.runID, err)
+			return nil, fmt.Errorf("runs: reduce opening for Run %q: %w", route.runID, err)
 		}
 		if err := projected.validateRoute(route, spec.SessionID); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if projected.commit != nil {
 			events = append(events, *projected.commit)
 		}
-		openings = append(openings, routeOpening{route: route, events: projected.events})
 	}
-	return openings, events, nil
+	return events, nil
 }
 
 func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, events []EventCommit) (OpeningCommit, func(context.Context, OpeningCommit) error, error) {
@@ -384,55 +317,6 @@ func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 	}
 }
 
-func (c *Segments) Subscribe(ctx context.Context, target SubscriptionTarget, cursor string) (Subscription, error) {
-	live, err := c.addressSubscription(ctx, target.clone())
-	if err != nil {
-		return Subscription{}, err
-	}
-	return subscribeLiveSegment(ctx, live, cursor)
-}
-
-func (c *Segments) SubscribeSnapshot(ctx context.Context, target SubscriptionTarget, read func(context.Context, identity.SessionID) error) (Subscription, error) {
-	live, err := c.addressSubscription(ctx, target.clone())
-	if err != nil {
-		return Subscription{}, err
-	}
-	live.owner.observation.Lock()
-	defer live.owner.observation.Unlock()
-	if err := ctx.Err(); err != nil {
-		return Subscription{}, err
-	}
-	// Waiting for publication may cross a park/finish/resume boundary. The
-	// snapshot must not describe a successor Segment while tailing the old one.
-	_, durable, err := c.addressLiveSegment(ctx, target.RunID, target.SegmentID)
-	if err != nil {
-		return Subscription{}, err
-	}
-	if err := read(ctx, durable.SessionID()); err != nil {
-		return Subscription{}, err
-	}
-	return subscribeLiveSegment(ctx, live, "")
-}
-
-func subscribeLiveSegment(ctx context.Context, live liveSegment, cursor string) (Subscription, error) {
-	attached, err := live.owner.hub.attach(ctx, cursor)
-	if err != nil {
-		return Subscription{}, err
-	}
-	return Subscription{Record: live.record, HeadCursor: attached.HeadCursor, Events: attached.Events}, nil
-}
-
-func (c *Segments) addressSubscription(ctx context.Context, target SubscriptionTarget) (liveSegment, error) {
-	live, durable, err := c.addressLiveSegment(ctx, target.RunID, target.SegmentID)
-	if err != nil && !errors.Is(err, ErrSegmentRecovering) {
-		return liveSegment{}, err
-	}
-	if gap := durable.Capabilities().MissingFrom(target.CallerCapabilities); !gap.IsEmpty() {
-		return liveSegment{}, fmt.Errorf("runs: run %q: %w", target.RunID, &rundomain.InsufficientCapabilitiesError{Missing: gap})
-	}
-	return live, err
-}
-
 // Live addressing and the durable recording of a steer both ask the Run the
 // same question, so they share one answer.
 func RequireRunningSegment(current rundomain.Run, segmentID identity.SegmentID) error {
@@ -456,7 +340,7 @@ func RequireRunningSegment(current rundomain.Run, segmentID identity.SegmentID) 
 
 func (c *Segments) addressLiveSegment(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (liveSegment, rundomain.Run, error) {
 	// Capture the owner before reading its durable state. Retirement may remove
-	// that entry after the read, but cannot invalidate the captured journal.
+	// the entry after the read. The captured owner remains valid.
 	// Exclude openings until both reads finish so a newly committed Segment
 	// cannot be paired with an absent or predecessor owner.
 	c.registry.opening.RLock()

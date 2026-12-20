@@ -22,13 +22,13 @@ import {
 } from "./settings";
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
-const mono = { fontFamily: token.font.mono } as const;
 const hint = { color: token.color.muted } as const;
-const MASKED = "\u0000";
 
 // A stored key replaces the effective key, whether that key was stored or read from the environment.
 function apiKeyPlaceholder(provider: Provider, t: Translate) {
-  return provider.credential ? t("providers.apiKey.replace") : undefined;
+  return provider.credential.configured
+    ? t("providers.apiKey.replace")
+    : undefined;
 }
 
 // An unsaved edit is saved before it is tested.
@@ -69,12 +69,9 @@ export function ProviderRow({
   const feedbackId = useId();
   const keyHintId = useId();
   const providerName = providerDisplayName(provider.id);
-  const credential = provider.credential;
-  const [keyPrefix, keySuffix] = credential
-    ? t("providers.key", { masked: MASKED }).split(MASKED)
-    : [];
+  const credential = provider.credential.configured;
   const dirty = draft.dirty(provider);
-  const hasStoredKey = credential?.source === "stored";
+  const hasStoredKey = provider.credentialSource === "stored";
   const hasAddress = Boolean(provider.baseUrl);
   const idle =
     !provider.configured &&
@@ -134,22 +131,22 @@ export function ProviderRow({
                 />
                 {credential && (
                   <span id={keyHintId} style={hint}>
-                    {keyPrefix}
-                    <span style={mono}>{credential.masked}</span>
-                    {keySuffix}
-                    {credential.source === "env" &&
+                    {t("providers.key")}
+                    {provider.credentialSource === "env" &&
                       ` · ${t("providers.fromEnv")}`}
                   </span>
                 )}
               </FormField>
-              <EndpointField
-                provider={provider}
-                draft={draft}
-                error={dirty ? error : undefined}
-                feedback={describedBy}
-                change={change}
-                t={t}
-              />
+              {provider.endpoint !== "fixed" && (
+                <EndpointField
+                  provider={provider}
+                  draft={draft}
+                  error={dirty ? error : undefined}
+                  feedback={describedBy}
+                  change={change}
+                  t={t}
+                />
+              )}
             </FormRow>
             {!idle && (
               <FormActions
@@ -183,7 +180,9 @@ export function ProviderRow({
               >
                 <Button
                   disabled={
-                    Boolean(command) || (dirty ? !valid : !provider.configured)
+                    Boolean(command) ||
+                    !provider.enabled ||
+                    (dirty ? !valid : !provider.configured)
                   }
                   onClick={() => void settings.test(context, provider, draft)}
                   variant="outline"
@@ -256,7 +255,7 @@ export function ProviderRow({
                           changeRemovalOpen(false);
                           void settings.removeSaved(
                             context,
-                            provider.id,
+                            provider,
                             removal.kind,
                           );
                         }}

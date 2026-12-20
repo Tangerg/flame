@@ -16,11 +16,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type runFoundation struct {
 	sessions    *sessions.Coordinator
+	queries     *sessions.QueryCoordinator
 	admissions  *ownership.Gate
 	fileChanges func(workspace.FileChangeNotice)
 }
@@ -37,6 +39,17 @@ func assembleRuns(
 	runEffectTasks := &taskgroup.Group{}
 	lifetime.runEffectTasks = runEffectTasks
 	runSegmentConfig := segment.Config{
+		CheckRequests: func(ctx context.Context, sessionID identity.SessionID, rootID identity.RunID) error {
+			history, err := cfg.stores.Sessions.HistoryID(ctx, sessionID)
+			if err != nil {
+				return err
+			}
+			set, err := foundation.queries.OpenRequests(ctx, sessionID, history, rootID)
+			if err != nil {
+				return err
+			}
+			return delivery.CheckAnswerBudget(ctx, cfg.stores.Idempotency.ActionKey(), policy.approvals, set)
+		},
 		Interrupts:          cfg.stores.Interrupts,
 		Sessions:            cfg.stores.Sessions,
 		Transcript:          cfg.stores.Transcript,
@@ -93,7 +106,6 @@ func assembleRuns(
 		ToolAttempts:  cfg.stores.ToolInvocations,
 		Admissions:    foundation.admissions,
 		Now:           time.Now,
-		Retention:     runs.DefaultRetention(),
 		NewRunID:      newRunID,
 		NewSegmentID:  newSegmentID,
 		Invalidations: policy.invalidations.publish,

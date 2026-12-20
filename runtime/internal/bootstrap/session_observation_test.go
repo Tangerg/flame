@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,8 +17,21 @@ import (
 
 // Commands must cross the same admission boundary as native and remote clients.
 type protocolFixture struct {
-	*delivery.Handler
-	host *Instance
+	handler *delivery.Handler
+	host    *Instance
+}
+
+func (a *protocolFixture) command[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
+	return a.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+}
+
+func (a *protocolFixture) query[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
+	return a.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{})
+}
+
+func (a *protocolFixture) subscribe[T, Event any](ctx context.Context, method delivery.Name, input any) (T, iter.Seq2[Event, error], error) {
+	result := a.host.Endpoint().Invoke(ctx, method, input, protocol.CommandOptions{})
+	return result.Stream[T, Event](method.String())
 }
 
 type sessionObservation struct {
@@ -29,7 +43,7 @@ type sessionObservation struct {
 
 func (a *protocolFixture) observe(ctx context.Context, id string) (*sessionObservation, error) {
 	observed, cancel := context.WithCancel(ctx)
-	start, changes, err := a.WatchSession(observed, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
+	start, changes, err := a.subscribe[*protocol.WatchStart, protocol.SessionEvent](observed, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
 	if err != nil {
 		cancel()
 		return nil, err
@@ -61,8 +75,8 @@ func (a *protocolFixture) startObserved(ctx context.Context, id string, input []
 		return nil, nil, fmt.Errorf("session does not permit opening: %s", observation.view.Info.Current.Start.Reason)
 	}
 	request := protocol.StartRunRequest{Target: existingTarget(&observation.view.Info), Input: input, Options: options}
-	meta, _ := delivery.RequestMetaFrom(ctx)
-	started, err := a.host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CallMetadata{IdempotencyKey: rand.Text(), RequestMeta: meta})
+
+	started, err := a.host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		observation.cancel()
 		return nil, nil, err
@@ -76,8 +90,8 @@ func (a *protocolFixture) respondObserved(ctx context.Context, request protocol.
 	if err != nil {
 		return nil, nil, err
 	}
-	meta, _ := delivery.RequestMetaFrom(ctx)
-	resumed, err := a.host.Endpoint().Call[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.RunsRespond, request, protocol.CallMetadata{IdempotencyKey: rand.Text(), RequestMeta: meta})
+
+	resumed, err := a.host.Endpoint().Call[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.RunsRespond, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		observation.cancel()
 		return nil, nil, err
@@ -129,17 +143,17 @@ func TestNativeSessionObservationPreservesCancellationCause(t *testing.T) {
 	defer stop()
 	ctx, cancel := context.WithCancelCause(deadline)
 	defer cancel(nil)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	watch := host.Endpoint().Invoke(ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}, protocol.CallMetadata{})
+	watch := host.Endpoint().Invoke(ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}, protocol.CommandOptions{})
 	start, events, err := watch.Stream[*protocol.WatchStart, protocol.SessionEvent](delivery.SessionsWatch.String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := protocol.StartRunRequest{Target: existingTarget(&start.View.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "hold while the observer detaches"}}}
-	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](deadline, delivery.RunsStart, request, protocol.CallMetadata{IdempotencyKey: "detach-original-run-observer"})
+	started, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](deadline, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: "detach-original-run-observer"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,10 +169,10 @@ func TestNativeSessionObservationPreservesCancellationCause(t *testing.T) {
 		}
 		cancel(detached)
 	}
-	if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternalError) {
+	if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternal) {
 		t.Fatalf("session observation returned %v", observationErr)
 	}
-	run, err := api.GetRun(deadline, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err := api.query[*protocol.RunDetail](deadline, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Status != protocol.RunStatusRunning {
 		t.Fatalf("run after detaching = %+v, %v", run, err)
 	}
@@ -166,7 +180,7 @@ func TestNativeSessionObservationPreservesCancellationCause(t *testing.T) {
 
 func recordedCommand[T any](t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, method delivery.Name, key string) T {
 	t.Helper()
-	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, protocol.CallMetadata{})
+	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, protocol.CommandOptions{})
 	if err != nil || lookup.State != "accepted" || lookup.Receipt == nil || lookup.Receipt.Method != method.String() || lookup.Receipt.Key != key || lookup.Decision == nil {
 		t.Fatalf("expected accepted %s command %s: %+v, %v", method, key, lookup, err)
 	}
@@ -175,4 +189,71 @@ func recordedCommand[T any](t *testing.T, ctx context.Context, endpoint *deliver
 		t.Fatal(err)
 	}
 	return value
+}
+
+func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	_, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	created, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, run, err := api.startObserved(ctx, created.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Say hello"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := awaitBoundary(t, run, "prepare history")
+	if len(finished.Items) < 2 {
+		t.Fatal("expected both opening and reply")
+	}
+	watch := func(limit *int) func() *protocol.ViewChange {
+		t.Helper()
+		start, events, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, delivery.SessionsWatch, protocol.WatchSessionRequest{
+			GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: created.ID, ItemLimit: limit}, Previews: new(false),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, stop := iter.Pull2(events)
+		t.Cleanup(stop)
+		cursor := start.View.Cursor
+		return func() *protocol.ViewChange {
+			t.Helper()
+			event, err, ok := next()
+			change := event.Change
+			if !ok || err != nil || change == nil || change.Info == nil || change.Previous != cursor || change.Cursor == cursor {
+				t.Errorf("session observation lost its position: %+v, %v", event, err)
+				return nil
+			}
+			cursor = change.Cursor
+			return change
+		}
+	}
+	first, second, delayed := watch(nil), watch(nil), watch(new(1))
+	version := finished.Info.Version
+	for _, title := range []string{"First", "Latest"} {
+		updated, err := api.command[*protocol.Session](ctx, delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: version, Title: &title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		version = updated.Version
+		var pair sync.WaitGroup
+		var left, right *protocol.ViewChange
+		pair.Go(func() { left = first() })
+		pair.Go(func() { right = second() })
+		pair.Wait()
+		if left == nil || right == nil || left.Cursor != right.Cursor || left.Info.Version != version || len(left.Items) != len(finished.Items) || len(right.Items) != len(left.Items) {
+			t.Fatalf("observers disagree after %q", title)
+		}
+		left.Info.Title = "local draft"
+		left.Items[0].ID = "local"
+		if right.Info.Title != title || right.Items[0].ID != finished.Items[0].ID {
+			t.Fatal("one observer mutated another observer's result")
+		}
+	}
+	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 1 || slow.Items[0].ID != finished.Items[0].ID {
+		t.Fatalf("delayed observer did not receive its own latest window: %+v", slow)
+	}
 }

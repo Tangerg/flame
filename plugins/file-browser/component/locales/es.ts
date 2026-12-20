@@ -6,6 +6,7 @@ export const es = {
   copy: "Copiar ruta",
   reveal: "Mostrar en Finder",
   added: "Añadido",
+  conflict: "Conflicto",
   untracked: "Sin seguimiento",
   modified: "Modificado",
   deleted: "Eliminado",

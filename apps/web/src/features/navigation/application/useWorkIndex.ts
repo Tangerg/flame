@@ -3,7 +3,7 @@ import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
 import { useProjects } from "@/features/projects/public/projects";
 import {
-  resolvedWorkspaceCwd,
+  resolvedWorkspaceId,
   useActiveSessionWorkspace,
   useActiveSessionId,
   useRunOutcomeReads,
@@ -42,13 +42,21 @@ export function useWorkIndex(): WorkIndex {
       childFailureReads,
       pendingReviews,
     });
-  }, [folders.data, projects.data, sessions, hiddenSessions, readOutcomes, childFailureReads, reviews]);
+  }, [
+    folders.data,
+    projects.data,
+    sessions,
+    hiddenSessions,
+    readOutcomes,
+    childFailureReads,
+    reviews,
+  ]);
   const { groups } = content;
 
   return {
     ...content,
     activeSessionId: showingConversation ? activeSessionId : "",
-    activeCwd: showingConversation ? resolvedWorkspaceCwd(workspace) : undefined,
+    activeWorkspaceId: showingConversation ? resolvedWorkspaceId(workspace) : undefined,
     isLoading: folders.isPending && groups === undefined,
     error: folders.isError && groups === undefined ? folders.error : undefined,
     retry: () => void folders.refetch(),

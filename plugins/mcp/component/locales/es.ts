@@ -32,15 +32,14 @@ export const es: Record<string, string> = {
   "mcp.signingIn.aria": "Iniciando sesión en {{server}}…",
   "mcp.reconnect": "Reconectar",
   "mcp.reconnect.aria": "Reconectar {{server}}",
-  "mcp.status.connected": "Conectado",
+  "mcp.status.ready": "Conectado",
   "mcp.status.disabled": "Desactivado",
   "mcp.status.disconnected": "Desconectado",
   "mcp.status.connecting": "Conectando…",
   "mcp.status.failed": "Error de conexión",
-  "mcp.status.needsAuth": "Inicio de sesión necesario",
+  "mcp.status.authorizationRequired": "Inicio de sesión necesario",
   "mcp.form.name.aria": "Nombre del servidor",
   "mcp.form.transport.aria": "Transporte",
-  "mcp.form.command.aria": "Comando",
   "mcp.form.args": "Argumentos",
   "mcp.form.args.add": "Añadir argumento",
   "mcp.form.args.value": "Argumento",
@@ -50,7 +49,6 @@ export const es: Record<string, string> = {
   "mcp.form.env.clear": "Eliminar el entorno guardado",
   "mcp.form.env.targetChanged":
     "El destino del proceso cambió. Introduce un entorno nuevo o elimina los valores guardados.",
-  "mcp.form.dir.aria": "Directorio de trabajo",
   "mcp.form.url.aria": "URL del servidor",
   "mcp.form.auth.placeholder": "Token de autorización (opcional)",
   "mcp.form.auth.keep": "Déjalo en blanco para conservar el token guardado",
@@ -69,10 +67,6 @@ export const es: Record<string, string> = {
   "mcp.form.rows.value": "Valor",
   "mcp.form.rows.remove": "Quitar fila",
   "mcp.form.rows.replace": "Reemplazar valores guardados",
-  "mcp.form.timeout": "Tiempo de espera de la negociación (segundos)",
-  "mcp.form.timeout.none": "Sin límite",
-  "mcp.form.timeout.invalid":
-    "Introduce un número entero de segundos entre 1 y {{maximum}}, o deja el campo vacío para no fijar un límite.",
   "mcp.form.description.aria": "Descripción",
   "mcp.import": "Importar desde JSON",
   "mcp.import.confirm": "Importar",
@@ -94,8 +88,6 @@ export const es: Record<string, string> = {
   "mcp.tools.enable.aria": "Activar {{tool}}",
   "mcp.tools.autoApprove.aria": "Aprobar automáticamente {{tool}}",
   "mcp.error.loadTools": "No se pudieron cargar las herramientas",
-  "mcp.error.loadToolVisibility":
-    "No se pudo cargar la visibilidad de las herramientas",
   "mcp.error.loadAutoApproveRules":
     "No se pudieron cargar las reglas de aprobación automática",
   "mcp.testOutcome.timedOut":
@@ -123,7 +115,7 @@ export const es: Record<string, string> = {
   "mcp.import.invalidName":
     "El nombre del servidor «{{server}}» no cumple las reglas de Runtime. Corrige la clave y vuelve a intentarlo.",
   "mcp.import.unsupportedTransport":
-    "El «type» del servidor «{{server}}» no está admitido. Usa «stdio» o «streamableHttp».",
+    "El «type» del servidor «{{server}}» no está admitido. Usa «stdio» o «http».",
   "mcp.import.headerConflict":
     "El servidor «{{server}}» declara «{{header}}» más de una vez. Conserva una sola declaración.",
   title: "Servidores MCP",
@@ -136,6 +128,23 @@ export const es: Record<string, string> = {
   "mcp.import.missingCommand":
     "Añade un comando para el servidor «{{server}}».",
   "mcp.import.missingUrl": "Añade una URL para el servidor «{{server}}».",
+  "mcp.form.program": "Programa permitido",
+  "mcp.form.program.none":
+    "No hay programas habilitados en la configuración de Runtime.",
+  "mcp.form.program.choose": "Elegir programa",
+  "mcp.form.workspace": "Espacio de trabajo",
+  "mcp.form.workspace.default": "Sin espacio de trabajo",
+  "mcp.form.args.replace": "Sustituir argumentos guardados",
+  "mcp.form.args.required":
+    "Vuelve a introducir los argumentos ocultos para cambiar el inicio.",
+  "mcp.form.clearFirst":
+    "Elimina las credenciales guardadas antes de cambiar el transporte.",
+  "mcp.form.timeout": "Tiempo de espera inicial (ms)",
+  "mcp.form.timeout.invalid":
+    "Introduce un número entero entre 1 y {{maximum}} ms.",
+  "mcp.import.launch":
+    "Elige un programa permitido para {{server}} y un espacio de trabajo si se indica un directorio.",
+  "mcp.tools.unavailable": "No disponible por ahora",
   "mcp.import.invalidTimeout":
-    "Para el servidor «{{server}}», indica un número entero de segundos entre 1 y {{maximum}} u omite el tiempo de espera de la negociación.",
+    "{{server}} · Introduce un número entero entre 1 y {{maximum}} ms.",
 };

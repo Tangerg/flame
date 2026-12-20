@@ -1,3 +1,4 @@
+export { AttachmentBlock } from "./AttachmentBlock";
 export { ApprovalCard } from "@/features/chat/message/ui/cards/ApprovalCard";
 export { Citations } from "@/features/chat/message/ui/cards/Citations";
 export { CompactionBlock } from "@/features/chat/message/ui/cards/CompactionBlock";

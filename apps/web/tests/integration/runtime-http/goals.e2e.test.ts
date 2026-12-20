@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { asRunId, asSessionId, RpcError } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
-import { collectRunEvents, originalOpeningEvents, watchGoal, within } from "./observation";
+import { awaitRun, watchGoal, within, sessionKey, answerText } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
@@ -10,65 +10,105 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
   it("fences every Goal mutation to the incarnation observed by its caller", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
-    const other = fixture.createSharedClient();
+    const address = { sessionId, historyId: session.card.session.historyId };
+    const { version: slotVersion } = await fixture.client.goals.get(address);
+    const other = fixture.createRuntimeClient();
     const oldGate = createProviderGate("E2E_ORIGINAL_GOAL_TARGET");
     const newGate = createProviderGate("E2E_REPLACEMENT_GOAL_TARGET");
     fixture.providerGate = oldGate;
     try {
       const original = await fixture.client.goals.start({
-        sessionId,
+        ...address,
+        slotVersion,
         objective: "E2E_ORIGINAL_GOAL_TARGET an earlier goal the user saw.",
       });
       await within(oldGate.arrived.promise, "the first Goal's model request");
-      await other.goals.stop(original);
+      const paused = await other.goals.stop(original);
       oldGate.release.resolve();
-
       const objective = "E2E_REPLACEMENT_GOAL_TARGET a different goal by another client.";
       fixture.providerGate = newGate;
       const isGoalConflict = (error: unknown) =>
-        error instanceof RpcError && error.data.type === "version_conflict";
-      await expect(other.goals.start({ sessionId, objective })).rejects.toSatisfy(isGoalConflict);
+        error instanceof RpcError && error.data.code === "goal_stale";
+      const slot = await other.goals.get(address);
+      await expect(
+        other.goals.start({ ...address, slotVersion: slot.version, objective }),
+      ).rejects.toMatchObject({ data: { code: "goal_exists" } });
+      await expect(other.goals.resume(original)).rejects.toSatisfy(isGoalConflict);
       const replacement = await other.goals.start({
-        sessionId,
+        ...address,
+        slotVersion: slot.version,
         objective,
-        replaceIncarnationId: original.incarnationId,
+        replace: paused,
       });
-      expect(replacement.incarnationId).not.toBe(original.incarnationId);
+      expect(replacement.goalId).not.toBe(original.goalId);
       await within(newGate.arrived.promise, "the replacement Goal's model request");
       await expect(fixture.client.goals.stop(original)).rejects.toSatisfy(isGoalConflict);
       await expect(fixture.client.goals.resume(original)).rejects.toSatisfy(isGoalConflict);
       await expect(fixture.client.goals.clear(original)).rejects.toSatisfy(isGoalConflict);
       await expect(
-        fixture.client.goals.update({
-          sessionId,
-          incarnationId: original.incarnationId,
-          objective: "Edit an earlier goal.",
-        }),
+        fixture.client.goals.revise({ ...original, objective: "Edit an earlier goal." }),
       ).rejects.toSatisfy(isGoalConflict);
       const staleReplacement = {
-        sessionId,
+        ...address,
+        slotVersion: slot.version,
         objective: "Replace an earlier goal.",
-        replaceIncarnationId: original.incarnationId,
+        replace: original,
       };
       await expect(fixture.client.goals.start(staleReplacement)).rejects.toSatisfy(isGoalConflict);
-      await expect(other.goals.get(sessionId)).resolves.toMatchObject({
-        incarnationId: replacement.incarnationId,
-        objective,
-        status: "active",
+      await expect(other.goals.get(address)).resolves.toMatchObject({
+        current: { goalId: replacement.goalId, objective, status: "active" },
+        last: { goalId: original.goalId, cause: "revised", used: { runs: "1" } },
       });
-
-      await other.goals.clear(replacement);
-      await expect(fixture.client.goals.clear(replacement)).resolves.toBeUndefined();
+      await expect(other.goals.clear(replacement)).rejects.toMatchObject({
+        data: { code: "goal_locked" },
+      });
+      const stopped = await other.goals.stop(replacement);
+      const cleared = await other.goals.clear(stopped);
+      expect(cleared).toMatchObject({
+        current: null,
+        last: { goalId: replacement.goalId, cause: "cleared" },
+      });
+      expect(cleared.version).not.toBe(slotVersion);
+      await expect(fixture.client.goals.clear(stopped)).rejects.toSatisfy(isGoalConflict);
       await expect(fixture.client.goals.start(staleReplacement)).rejects.toSatisfy(isGoalConflict);
-      await expect(other.goals.get(sessionId)).resolves.toBeNull();
+      await expect(other.goals.get(address)).resolves.toEqual(cleared);
     } finally {
       oldGate.release.resolve();
       newGate.release.resolve();
       fixture.providerGate = undefined;
-      const remaining = await other.goals.get(sessionId);
-      if (remaining) await other.goals.clear(remaining);
+      const { current } = await other.goals.get(address);
+      if (current?.status === "active") await other.goals.stop(current);
       await other.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30_000);
+
+  it("charges a stopped Goal's admitted model call against its resumption budget", async () => {
+    const { session } = (await fixture.client.sessions.create({ workspaceId: fixture.workspaceId }))
+      .card;
+    const key = { sessionId: asSessionId(session.id), historyId: session.historyId };
+    const { version: slotVersion } = await fixture.client.goals.get(key);
+    const gate = createProviderGate("E2E_GOAL_BUDGET");
+    fixture.providerGate = gate;
+    try {
+      const active = await fixture.client.goals.start({
+        ...key,
+        slotVersion,
+        maxModelCalls: 1,
+        objective: "E2E_GOAL_BUDGET end this run at its first model request.",
+      });
+      await within(gate.arrived.promise, "the only permitted model request");
+      const stopped = await fixture.client.goals.stop(active);
+      await expect(fixture.client.goals.get(key)).resolves.toMatchObject({
+        current: { goalId: active.goalId, maxModelCalls: 1, used: { calls: "1", runs: "1" } },
+      });
+      await expect(fixture.client.goals.resume(stopped)).rejects.toMatchObject({
+        data: { code: "budget_exceeded" },
+      });
+      await fixture.client.goals.clear(stopped);
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
     }
   }, 30_000);
 
@@ -81,14 +121,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
         title: "HTTP goal settlement lifecycle",
       });
       const sessionId = asSessionId(session.card.session.id);
+      const address = { sessionId, historyId: session.card.session.historyId };
+      const { version: slotVersion } = await fixture.client.goals.get(address);
       const waitForGoal = await watchGoal(fixture.client, sessionId);
 
       await expect(
         fixture.client.goals.start({
-          sessionId,
+          ...address,
+          slotVersion,
           objective: "E2E_GOAL_SETTLEMENT expose the terminal settlement window.",
         }),
-      ).resolves.toMatchObject({ sessionId, status: "active", used: { runs: 0 } });
+      ).resolves.toMatchObject({ sessionId, status: "active", used: { runs: "0" } });
       await waitForGoal();
 
       await within(gate.arrived.promise, "the post-outcome model request");
@@ -102,12 +145,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       gate.release.resolve();
       fixture.providerGate = undefined;
       await waitForGoal(null);
+      await expect(fixture.client.goals.get(address)).resolves.toMatchObject({
+        current: null,
+        last: { cause: "fulfilled", used: { runs: "1", calls: "2" } },
+      });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
           expect.objectContaining({
             sessionId,
             status: "finished",
-            outcome: { kind: "completed" },
+            outcome: { kind: "completed", unresolved: [] },
           }),
         ],
       });
@@ -117,21 +164,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     }
   }, 30_000);
 
-  it("parks and resumes a goal run through the negotiated HITL capability", async () => {
+  it("parks and resumes a goal run through a durable answer set", async () => {
     const session = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "HTTP goal HITL lifecycle",
     });
     const sessionId = asSessionId(session.card.session.id);
+    const address = { sessionId, historyId: session.card.session.historyId };
+    const { version: slotVersion } = await fixture.client.goals.get(address);
     const waitForGoal = await watchGoal(fixture.client, sessionId);
     const started = await fixture.client.goals.start({
-      sessionId,
+      ...address,
+      slotVersion,
       objective: "E2E_HITL E2E_GOAL_AFTER_INPUT ask for input, then complete the goal.",
     });
     expect(started).toMatchObject({
       sessionId: session.card.session.id,
       status: "active",
-      used: { runs: 0 },
+      used: { runs: "0" },
     });
 
     const current = await waitForGoal("paused");
@@ -139,7 +189,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
       sessionId: session.card.session.id,
       status: "paused",
       reason: { code: "awaitingInput" },
-      used: { runs: 0 },
+      used: { runs: "0" },
     });
 
     const runs = await fixture.client.runs.list({ sessionId });
@@ -152,52 +202,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
     const ownedRun = runs.items[0];
     if (!ownedRun) throw new Error("goal-owned waiting run disappeared");
     const runId = asRunId(ownedRun.id);
-    const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    const question = pending.items[0]?.interrupts[0];
-    if (!question || question.type !== "question") {
-      throw new Error("goal-owned run did not persist its question interrupt");
-    }
-
-    await expect(fixture.client.goals.resume(started)).resolves.toMatchObject({
+    const key = sessionKey(ownedRun);
+    const set = await fixture.client.requests.openSet({ ...key, rootRunId: runId });
+    if (!set.condition) throw new Error("the waiting goal has no answer condition");
+    if (!current) throw new Error("missing parked goal");
+    await expect(fixture.client.goals.resume(current)).resolves.toMatchObject({
       sessionId: session.card.session.id,
       status: "active",
     });
 
-    const resumed = await fixture.client.runs.respond({
-      runId,
-      responses: [
-        {
-          itemId: question.itemId,
-          response: { type: "answer", answers: [["Yes"]] },
-        },
-      ],
-    });
-    const resumeEvents = await collectRunEvents(originalOpeningEvents(resumed));
-    expect(resumeEvents.slice(0, 2).map((frame) => frame.event)).toMatchObject([
-      { type: "segment.started" },
-      {
-        type: "item.completed",
-        item: { type: "question", id: question.itemId, question: { answers: [["Yes"]] } },
-      },
+    const resumed = await fixture.client.runs.respond(
+      answerText({ ...set, condition: set.condition }, "Yes"),
+    );
+    expect(resumed.resolutions).toMatchObject([
+      { requestId: set.requests[0]!.id, decision: "answer" },
     ]);
-    expect(resumeEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "finished", outcome: { kind: "completed" } },
+    await expect(awaitRun(fixture.client, { ...key, runId })).resolves.toMatchObject({
+      outcome: { kind: "completed" },
     });
-    await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-      items: [],
-    });
-    await expect(
-      fixture.client.items.list({ scope: { type: "run", runId } }),
-    ).resolves.toMatchObject({
-      items: expect.arrayContaining([
-        expect.objectContaining({
-          type: "question",
-          status: "completed",
-          question: expect.objectContaining({ answers: [["Yes"]] }),
-        }),
-      ]),
-    });
+    expect((await fixture.client.requests.list({ ...key, rootRunId: runId })).items).toEqual([]);
+    const { items } = await fixture.client.items.list({ ...key, runId, kind: ["question"] });
+    expect(items).toMatchObject([
+      { state: "settled", body: { type: "prompt", decisions: [{ values: [{ text: "Yes" }] }] } },
+    ]);
 
     await waitForGoal(null);
   }, 30_000);
@@ -211,37 +238,41 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
         title: "HTTP goal stop and resume",
       });
       const sessionId = asSessionId(session.card.session.id);
+      const address = { sessionId, historyId: session.card.session.historyId };
+      const { version: slotVersion } = await fixture.client.goals.get(address);
       const started = await fixture.client.goals.start({
-        sessionId,
+        ...address,
+        slotVersion,
         objective: "E2E_GOAL_STOP exercise stop and resume.",
       });
-      expect(started).toMatchObject({ status: "active", used: { runs: 0 } });
+      expect(started).toMatchObject({ status: "active", used: { runs: "0" } });
       await within(gate.arrived.promise, "the goal-owned model request");
 
-      await expect(fixture.client.goals.stop(started)).resolves.toBeUndefined();
+      const paused = await fixture.client.goals.stop(started);
+      expect(paused.status).toBe("paused");
       await within(gate.closed.promise, "the stopped goal provider connection to close");
       gate.release.resolve();
       fixture.providerGate = undefined;
-      await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
+      expect((await fixture.client.goals.get(address)).current).toMatchObject({
         sessionId: session.card.session.id,
         status: "paused",
         reason: { code: "stoppedByUser" },
-        used: { runs: 1 },
+        used: { runs: "1" },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
           expect.objectContaining({
-            outcome: { kind: "canceled" },
+            outcome: { kind: "canceled", unresolved: [] },
             status: "finished",
           }),
         ],
       });
 
       const waitForGoal = await watchGoal(fixture.client, sessionId);
-      await expect(fixture.client.goals.resume(started)).resolves.toMatchObject({
+      await expect(fixture.client.goals.resume(paused)).resolves.toMatchObject({
         sessionId: session.card.session.id,
         status: "active",
-        used: { runs: 1 },
+        used: { runs: "1" },
       });
       await waitForGoal(null);
       const runs = await fixture.client.runs.list({ sessionId });

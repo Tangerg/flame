@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -185,6 +185,10 @@ func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.Reque
 		if !filter.RootRunID.IsZero() {
 			conditions = append(conditions, "i.root_run_id=?")
 			args = append(args, filter.RootRunID)
+		}
+		if filter.Through > 0 {
+			conditions = append(conditions, "h.seq<=?")
+			args = append(args, filter.Through)
 		}
 		if !filter.ItemID.IsZero() {
 			conditions = append(conditions, "h.item_id=?")

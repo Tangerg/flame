@@ -164,7 +164,7 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 					return nil, errors.New("model reply lost")
 				}
 				message := chat.NewAssistantMessage(chat.NewTextPart(reply.text))
-				return chat.NewResponse(&chat.Output{Message: &message, FinishReason: reply.finish}, nil)
+				return chat.NewResponse(&message, reply.finish, nil)
 			})
 			owner := openLearning(t, path, host)
 			ctx := learningInvocation(t, "maintenance", extension.Automatic)

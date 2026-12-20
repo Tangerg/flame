@@ -16,6 +16,7 @@ export type DirectorySelectionUpdate = Partial<Pick<DirectorySelection, "path" |
 
 export interface WorkingDirectoryAccess {
   open(target?: DirectoryTarget): void;
+  resolve(path: string): Promise<{ workspaceId: string; cwd: string }>;
   browse(expectedOwner: object): Promise<void>;
   useSelection(): DirectorySelection | null;
   selection(): DirectorySelection | null;

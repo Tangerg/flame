@@ -6,25 +6,21 @@ import (
 	"math"
 	"slices"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
 	"github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
 	corecontent "github.com/Tangerg/scope/core/content"
 )
 
 type modelContextBudget struct {
-	maxTokens    int
-	instructions []chat.Message
-	tail         []chat.Message
-	tools        []toolcontract.Definition
-	options      chat.Options
-	adjustment   int
-	counter      modelContextInputTokenCounter
+	maxTokens  int
+	prefix     *chat.Request
+	tail       []chat.Message
+	adjustment int
+	counter    modelContextInputTokenCounter
 }
 
 type modelContextInputTokenCounter interface {
-	CountInputTokens(context.Context, []chat.Message) (int64, error)
+	CountInputTokens(context.Context, *chat.Request) (int64, error)
 }
 
 type modelContextFootprint struct {
@@ -42,21 +38,17 @@ func (m modelContextFootprint) budgetTokens(adjustment int) int {
 
 func newModelContextBudget(
 	maxTokens int,
-	instructions []chat.Message,
+	prefix *chat.Request,
 	tail []chat.Message,
-	tools []toolcontract.Definition,
-	options chat.Options,
 	adjustment int,
 	counter modelContextInputTokenCounter,
 ) modelContextBudget {
 	return modelContextBudget{
-		maxTokens:    maxTokens,
-		instructions: cloneMessages(instructions),
-		tail:         cloneMessages(tail),
-		tools:        slices.Clone(tools),
-		options:      options.Clone(),
-		adjustment:   adjustment,
-		counter:      counter,
+		maxTokens:  maxTokens,
+		prefix:     prefix,
+		tail:       cloneMessages(tail),
+		adjustment: adjustment,
+		counter:    counter,
 	}
 }
 
@@ -104,10 +96,7 @@ func (m modelContextBudget) countInputTokens(
 	messages []chat.Message,
 	estimatedTokens int,
 ) (modelContextFootprint, error) {
-	mutable := make([]chat.Message, 0, len(messages)+len(m.tail))
-	mutable = append(mutable, cloneMessages(messages)...)
-	mutable = append(mutable, cloneMessages(m.tail)...)
-	count, err := m.counter.CountInputTokens(ctx, mutable)
+	count, err := m.counter.CountInputTokens(ctx, m.request(messages).Clone())
 	if err != nil {
 		return modelContextFootprint{}, fmt.Errorf("maintenance: count provider input tokens: %w", err)
 	}
@@ -119,7 +108,7 @@ func (m modelContextBudget) countInputTokens(
 }
 
 func (m modelContextBudget) hasProviderPricedMedia(messages []chat.Message) bool {
-	for _, group := range [][]chat.Message{m.instructions, messages, m.tail} {
+	for _, group := range [][]chat.Message{m.prefix.Messages, messages, m.tail} {
 		for messageIndex := range group {
 			for partIndex := range group[messageIndex].Parts {
 				part := group[messageIndex].Parts[partIndex]
@@ -139,15 +128,18 @@ func (m modelContextBudget) hasProviderPricedMedia(messages []chat.Message) bool
 	return false
 }
 
+func (m modelContextBudget) request(messages []chat.Message) *chat.Request {
+	request := *m.prefix
+	request.Messages = slices.Concat(m.prefix.Messages, messages, m.tail)
+	return &request
+}
+
 func (m modelContextBudget) estimatedTokens(messages []chat.Message) (int, error) {
-	effective := make([]chat.Message, 0, len(m.instructions)+len(messages)+len(m.tail))
-	effective = append(effective, m.instructions...)
-	effective = append(effective, messages...)
-	effective = append(effective, m.tail...)
-	if len(effective) == 0 {
+	request := m.request(messages)
+	if len(request.Messages) == 0 {
 		return 0, nil
 	}
-	tokens, err := model.EstimateRequestTokens(&chat.Request{Messages: effective, Tools: m.tools, Options: m.options})
+	tokens, err := model.EstimateRequestTokens(request)
 	if err != nil {
 		return 0, fmt.Errorf("maintenance: estimate model context: %w", err)
 	}

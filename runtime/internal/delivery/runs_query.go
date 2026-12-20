@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -18,16 +17,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) runQuery(ctx context.Context, id identity.RunID) sessions.RunQuery {
-	return sessions.RunQuery{ID: id, AllowChildRun: s.requestCanUseFeature(ctx, protocol.FeatureChildRuns)}
-}
-
 func wireRunAccessError(err error) error {
 	switch {
 	case errors.Is(err, runs.ErrRunNotFound):
-		return protocol.ErrRunNotFound
-	case errors.Is(err, runs.ErrChildRunNotAllowed):
-		return capabilityGap(run.Capabilities{ChildRuns: true})
+		return protocol.ErrNotFound
 	default:
 		return err
 	}
@@ -45,7 +38,7 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if err != nil {
 		return nil, err
 	}
-	detail, err := s.queries.RunDetail(ctx, s.runQuery(ctx, runID), sessionID, in.HistoryID)
+	detail, err := s.queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return nil, protocol.ErrHistoryChanged
 	}
@@ -56,8 +49,8 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	metrics := detail.Metrics()
 	out := &protocol.RunDetail{
 		Run:       work,
-		Options:   protocol.RunOptions{Model: &work.Model, GenerationParams: protocol.GenerationParams(detail.Generation())},
-		Usage:     protocol.TokenUsage{Completeness: protocol.UsageUnknown},
+		Options:   protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
+		Usage:     presentRunUsage(metrics),
 		CallsUsed: detail.CallsUsed, Steps: metrics.Steps(), ActiveMS: strconv.FormatInt(metrics.ActiveDuration().Milliseconds(), 10),
 		Effects:          presentEffects(detail.Run),
 		RequiredFeatures: requiredRunFeatures(detail.Capabilities()), RequiredCount: detail.RequiredCount,
@@ -68,29 +61,24 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if tokens := detail.ContextTokens(); tokens > 0 {
 		out.ContextTokens = strconv.FormatInt(tokens, 10)
 	}
+	return out, nil
+}
+
+func presentRunUsage(metrics run.Metrics) protocol.TokenUsage {
+	out := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
 	if usage, reported := metrics.Usage(); reported {
 		total := usage.Total()
 		completeness := protocol.UsageComplete
 		if metrics.Partial() {
 			completeness = protocol.UsagePartial
 		}
-		out.Usage = presentTokenUsage(total.Tokens, completeness)
+		out = presentTokenUsage(total.Tokens, completeness)
 		if nano, known := total.Cost.NanoUSD(); known {
-			out.Usage.Cost = new(presentUSD(nano))
+			out.Cost = new(presentUSD(nano))
 		}
 	}
-	return out, nil
-}
 
-func requiredRunFeatures(value run.Capabilities) []string {
-	required := make([]string, 0, 1+len(value.InterruptTypes))
-	if value.ChildRuns {
-		required = append(required, protocol.FeatureChildRuns)
-	}
-	for _, kind := range value.InterruptTypes {
-		required = append(required, string(presentInterruptType(kind)))
-	}
-	return required
+	return out
 }
 
 func presentEffects(value run.Run) []protocol.Effect {
@@ -131,9 +119,9 @@ func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	limit, err := pagination.PageSize(in.Limit)
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
 	statuses, err := runStatusesFromWire(in.Status)
 	if err != nil {
@@ -142,7 +130,7 @@ func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	page, err := s.queries.ListRunPage(ctx, sessions.RunPageFilter{
 		SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: root, ParentRunID: parent,
 		Statuses: statuses, IncludeChildren: in.IncludeChildren,
-	}, in.Cursor, limit)
+	}, position, limit)
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return nil, protocol.ErrHistoryChanged
 	}
@@ -153,7 +141,7 @@ func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	for _, record := range page.Rows {
 		out = append(out, s.presentWork(ctx, record, s.runStreams.ControlState(record.Run)))
 	}
-	return protocol.NewPageWithCursor(out, page.NextCursor), nil
+	return protocol.NewPageWithCursor(out, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
 // Go's decoder puts any string into a named string type, so an unknown value must
@@ -181,21 +169,17 @@ func wireLiveSegmentError(err error) error {
 	}
 	switch {
 	case errors.Is(err, runs.ErrRunNotFound):
-		return protocol.ErrRunNotFound
+		return protocol.ErrNotFound
 	case errors.Is(err, transcript.ErrNotRoot):
-		return protocol.NewFailure(protocol.ErrRunNotRoot, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	case errors.Is(err, runs.ErrRunWaiting):
 		return protocol.NewFailure(protocol.ErrRunWaiting, err.Error(), err)
 	case errors.Is(err, runs.ErrRunFinished):
 		return protocol.NewFailure(protocol.ErrRunFinished, err.Error(), err)
 	case errors.Is(err, runs.ErrStaleSegment):
-		return protocol.NewFailure(protocol.ErrStaleSegment, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrConditionStale, err.Error(), err)
 	case errors.Is(err, runs.ErrSegmentRecovering):
-		return protocol.NewFailure(protocol.ErrSessionBusy, "the active segment is recovering", err)
-	case errors.Is(err, runs.ErrReplayCursorInvalid):
-		return protocol.NewFailure(protocol.ErrReplayCursorInvalid, err.Error(), err)
-	case errors.Is(err, runs.ErrReplayUnavailable):
-		return protocol.NewFailure(protocol.ErrReplayUnavailable, err.Error(), err)
+		return protocol.NewFailure(protocol.ErrUnavailable, "the run is recovering", err)
 	default:
 		return err
 	}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -129,7 +129,7 @@ func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, ve
 	}); err != nil {
 		return err
 	}
-	c.publishSessionMoved(id)
+	c.invalidations.Notify(invalidation.InSession(invalidation.Settings, id), invalidation.InSession(invalidation.Sessions, id))
 	return nil
 }
 

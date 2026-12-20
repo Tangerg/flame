@@ -11,30 +11,20 @@ import (
 type RollbackTarget struct {
 	SessionID string
 	ToRunID   string
-	Scope     protocol.RestoreType
+	Scope     protocol.RollbackScope
 }
 
 func (r RollbackTarget) RestoresFiles() bool {
-	return r.Scope == protocol.RestoreFiles || r.Scope == protocol.RestoreBoth
+	return r.Scope == protocol.RollbackFiles || r.Scope == protocol.RollbackHistoryAndFiles
 }
 
-func (r RollbackTarget) FilesOnly() bool { return r.Scope == protocol.RestoreFiles }
+func (r RollbackTarget) FilesOnly() bool { return r.Scope == protocol.RollbackFiles }
 
 type RollbackSession struct {
 	RollbackTarget
-	CommandID             authoring.CommandID
-	ExpectedLastRootRunID string
-	ExpectedWorkspacePath string
-}
-
-func (r RollbackSession) Parameters() protocol.RollbackSessionRequest {
-	return protocol.RollbackSessionRequest{
-		SessionID:             r.SessionID,
-		ToRunID:               r.ToRunID,
-		ExpectedLastRootRunID: r.ExpectedLastRootRunID,
-		ExpectedWorkspacePath: r.ExpectedWorkspacePath,
-		RestoreType:           r.Scope,
-	}
+	CommandID authoring.CommandID
+	Preview   protocol.Preview
+	Removed   int
 }
 
 func (r RollbackSession) Validate() error {
@@ -44,7 +34,7 @@ func (r RollbackSession) Validate() error {
 			problems = append(problems, err)
 		}
 	}
-	if err := protocol.ValidateWireTree(r.Parameters()); err != nil {
+	if err := protocol.ValidateWireTree(r.Preview); err != nil {
 		problems = append(problems, err)
 	}
 	if err := errors.Join(problems...); err != nil {
@@ -54,16 +44,20 @@ func (r RollbackSession) Validate() error {
 }
 
 type RollbackRestoration struct {
-	DroppedCount  int    `json:"droppedCount"`
-	OpeningText   string `json:"openingText,omitzero"`
-	OpeningImages int    `json:"openingImages,omitzero"`
+	DraftID      string            `json:"draftId,omitempty"`
+	DroppedCount int               `json:"droppedCount"`
+	Opening      authoring.Message `json:"opening"`
 }
 
 func (r RollbackRestoration) ValidateFor(target RollbackTarget) error {
-	if r.DroppedCount < 0 || r.OpeningImages < 0 ||
-		(target.FilesOnly() && r.DroppedCount != 0) ||
-		(r.DroppedCount == 0 && (r.OpeningText != "" || r.OpeningImages != 0)) {
+	if r.DroppedCount < 0 || (target.FilesOnly() && r.DroppedCount != 0) || (r.DroppedCount == 0 && r.DraftID != "") {
 		return errors.New("session rollback restoration contradicts the committed scope")
+	}
+	if !r.Opening.IsEmpty() {
+		if r.DraftID == "" {
+			return errors.New("rollback draft has no identity")
+		}
+		return r.Opening.ValidateDraft()
 	}
 	return nil
 }

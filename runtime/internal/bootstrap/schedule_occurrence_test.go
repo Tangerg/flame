@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,23 +45,18 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(&protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
-	}, scheduleToolsReady)
+	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
 	oldWorkspace, newWorkspace := t.TempDir(), t.TempDir()
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, Title: "Daily review", Instructions: "Review this workspace.",
 		Cron: "0 9 * * *", TimeZone: "Asia/Shanghai", Cwd: oldWorkspace,
-	}), "create-daily-schedule")
+	}), fixtureCommandKey("create-daily-schedule"))
 	if err := os.Remove(oldWorkspace); err != nil {
 		t.Fatal(err)
 	}
 	setEnabled := func(enabled bool, key string) {
 		t.Helper()
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{
-			InstallationID: installed.ID, Enabled: enabled,
-		}, key)
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, enabled), key)
 	}
 	setEnabled(false, "stop-before-first-firing")
 	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
@@ -68,39 +64,35 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	first := time.Now().UTC().Truncate(time.Minute).Add(-25 * time.Hour)
 	second := first.Add(24 * time.Hour)
-	scan := func(due time.Time, key string) (state, runID, cwd string) {
+	scan := func(due time.Time, key string) (state, runID, workspaceID string) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
 			t.Fatal(err)
 		}
-		waitForChange := watchPluginData(r)
 		setEnabled(true, key)
-		waitForChange()
-		if err := db.QueryRowContext(ctx, `SELECT state, run_id, workspace_id FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &cwd); err != nil {
+		awaitScheduleScan(r, installed.source("schedules-provider"), db, saved.Id, due, false)
+		if err := db.QueryRowContext(ctx, `SELECT state, coalesce(run_id,''), workspace_id FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &workspaceID); err != nil {
 			t.Fatalf("missing firing at %v: %v", due, err)
 		}
-		return state, runID, cwd
+		return state, runID, workspaceID
 	}
 	state, rejected, captured := scan(first, "scan-captured-unavailable-workspace")
 	if state != "refused" || saved.WorkspaceId == nil || captured != *saved.WorkspaceId {
 		t.Fatalf("unavailable captured workspace left its firing in state %q for %q", state, captured)
 	}
-	if run, found := findRun(t, r.api.ListRuns, rejected); found {
-		t.Fatalf("refused firing produced a Run: %+v", run)
+	if rejected != "" {
+		t.Fatalf("refused firing produced a Run: %s", rejected)
 	}
 	var reason string
-	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE run_id = ?`, rejected).Scan(&reason); err != nil || !strings.Contains(reason, saved.Cwd) {
+	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE schedule_id=? AND due_at=?`, saved.Id, first.UnixMilli()).Scan(&reason); err != nil || reason != protocol.ErrWorkspaceUnavailable.Error() {
 		t.Fatalf("original refusal evidence = %q, %v", reason, err)
 	}
-	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
+	r.mustPluginCall(scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: readSchedulePage(r).Rows[0].Revision, Cwd: &newWorkspace,
-	}), "repair-schedule-workspace").(*protocol.CallPluginResponse)
-	if updated.Failure != nil {
-		t.Fatal(updated.Failure)
-	}
+	}), "repair-schedule-workspace")
 	setEnabled(false, "stop-before-next-firing")
 	state, accepted, captured := scan(second, "scan-next-firing-with-repaired-workspace")
 	expectedWorkspace := testWorkspaceID(t, r.api, newWorkspace)
@@ -108,7 +100,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		t.Fatalf("next firing = %q, %q in %q, want a new accepted Run in %q", state, accepted, captured, expectedWorkspace)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, accepted)
-	run, err := r.api.GetRun(ctx, getRunRequest(t, r.api, accepted))
+	run, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, accepted))
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("repaired occurrence did not run: %+v, %v", run, err)
 	}
@@ -119,27 +111,24 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   serverName,
-	}
+	server := new(installedServerKey(installed.ID, serverName))
 	r.poMCPTools(server, scheduleToolsReady)
-	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Automatic schedule project"}, "create-project").(*protocol.Project)
-	activity := func() *protocol.ProjectBackgroundActivity {
-		return r.must(delivery.ProjectsGetBackground, protocol.GetProjectRequest{ProjectID: project.ID}, "").(*protocol.ProjectBackgroundActivity)
+	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Automatic schedule project"}, fixtureCommandKey("create-project")).(*protocol.Project)
+	activity := func() *protocol.Background {
+		return r.must(delivery.ProjectsGetBackground, protocol.GetBackgroundRequest{ProjectID: project.ID}, "").(*protocol.Background)
 	}
 	policy := activity().Policy
 	if restart {
 		policy.Paused = true
-		policy = *r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "pause-project").(*protocol.ProjectBackgroundPolicy)
+		policy = *r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("pause-project")).(*protocol.BackgroundPolicy)
 	}
 	create := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, ProjectId: &project.ID, Title: "Scheduled project check",
 		Instructions: "Complete the original scheduled work.", Cron: "0 0 1 1 *",
 		TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
 	})
-	saved := readScheduleCreate(r, create, "create-schedule")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "stop-before-due")
+	saved := readScheduleCreate(r, create, fixtureCommandKey("create-schedule"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-before-due"))
 	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "schedules.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -149,49 +138,56 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 			t.Error(err)
 		}
 	}()
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	due := time.Now().UTC().Truncate(time.Minute).Add(-time.Minute)
 	if _, err := db.ExecContext(ctx, "UPDATE schedules SET next_run_at = ? WHERE id = ?", due.UnixMilli(), saved.Id); err != nil {
 		t.Fatal(err)
 	}
-	activate := func(key string) {
+	activate := func(key string, paused bool) {
 		t.Helper()
-		waitForChange := watchPluginData(r)
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, key)
-		waitForChange()
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), key)
+		awaitScheduleScan(r, installed.source("schedules-provider"), db, saved.Id, due, paused)
 	}
-	activate("scan-due-occurrence")
+	activate(fixtureCommandKey("scan-due-occurrence"), policy.Paused)
 
-	var runID, sessionID, capturedProject string
-	if err := db.QueryRowContext(ctx, `SELECT run_id, session_id, project_id
-		FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&runID, &sessionID, &capturedProject); err != nil {
-		t.Fatal(err)
-	}
-	if capturedProject != project.ID {
-		t.Fatalf("occurrence captured Project %q, want %q", capturedProject, project.ID)
-	}
-	if restart {
-		if run, found := findRun(t, r.api.ListRuns, runID); found {
-			t.Fatalf("the paused Project should retain an unadmitted occurrence, got %+v", run)
+	var runID, sessionID, capturedProject, state string
+	readFiring := func() {
+		t.Helper()
+		if err := db.QueryRowContext(ctx, `SELECT coalesce(run_id,''),coalesce(session_id,''),project_id,state
+       FROM schedule_firings WHERE schedule_id=? AND due_at=?`, saved.Id, due.UnixMilli()).Scan(&runID, &sessionID, &capturedProject, &state); err != nil {
+			t.Fatal(err)
 		}
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "stop-with-pending-occurrence")
+		if capturedProject != project.ID {
+			t.Fatalf("occurrence captured Project %q, want %q", capturedProject, project.ID)
+		}
+	}
+	readFiring()
+	if restart {
+		if state != "pending" || runID != "" || sessionID != "" || activity().AdmittedToday != 0 {
+			t.Fatalf("paused project admitted an occurrence: %s, %q, %q", state, runID, sessionID)
+		}
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), "stop-with-pending-occurrence")
 		policy.Paused = false
-		r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "unpause-project")
-		activate("reopen-with-pending-occurrence")
+		r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("unpause-project"))
+		activate("reopen-with-pending-occurrence", policy.Paused)
+		readFiring()
+	}
+	if state != "accepted" || runID == "" || sessionID == "" {
+		t.Fatalf("missing Runtime admission: %s, %q, %q", state, runID, sessionID)
 	}
 	admitted := activity()
-	if admitted.Admitted != 1 || len(admitted.Recent) != 1 {
-		t.Fatalf("automatic dispatch admitted %d Runs to the captured Project, want one", admitted.Admitted)
+	if admitted.AdmittedToday != 1 || len(admitted.Recent.Data) != 1 {
+		t.Fatalf("automatic dispatch admitted %d Runs to the captured Project, want one", admitted.AdmittedToday)
 	}
-	entry := admitted.Recent[0]
+	entry := admitted.Recent.Data[0]
 	occurrenceID := fmt.Sprintf("%s:%d", saved.Id, due.UnixMilli())
-	if entry.RunID != runID || entry.SessionID != sessionID || entry.Source.Name != "schedule" ||
-		entry.Source.InstallationID != installed.ID || entry.Source.Release != installed.Selected.Digest || entry.Source.Contribution != create.Route.Contribution ||
-		entry.Source.ID != saved.Id || entry.Source.Version != occurrenceID || entry.Source.ProjectID != capturedProject {
+	if entry.RunID != runID || entry.SessionID != sessionID || entry.Trigger.Event != "schedule" ||
+		entry.Trigger.Source.InstallationID != installed.ID || entry.Trigger.Source.Release != installed.Selected.Digest || entry.Trigger.Source.ContributionID != create.Source.ContributionID ||
+		entry.Trigger.OccurrenceID != saved.Id || entry.Trigger.OccurrenceVersion != occurrenceID || entry.Trigger.ProjectID != capturedProject {
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, runID)
-	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, runID))
+	finished, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, runID))
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
@@ -205,5 +201,23 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	if next, err := time.Parse(time.RFC3339Nano, string(*page.Rows[0].NextRunAt)); err != nil || !next.After(due) {
 		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
+	}
+}
+
+// A disabled source cannot be observed. Subscribe once it is active, then
+// read the firing in case the initial scan already committed its change.
+func awaitScheduleScan(r *poMCPRuntime, source protocol.Source, db *sql.DB, id string, due time.Time, paused bool) {
+	t := r.t
+	t.Helper()
+	waitForChange := watchPluginData(r, source)
+	var ready bool
+	if err := db.QueryRowContext(t.Context(), `SELECT EXISTS(
+        SELECT 1 FROM schedule_firings
+        WHERE schedule_id = ? AND due_at = ? AND (? OR state <> 'pending')
+    )`, id, due.UnixMilli(), paused).Scan(&ready); err != nil {
+		t.Fatal(err)
+	}
+	if !ready {
+		waitForChange()
 	}
 }

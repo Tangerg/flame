@@ -1,12 +1,16 @@
 package protocol
 
 import (
+	"cmp"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 const (
+	rpcParse          = -32700
 	rpcInvalidRequest = -32600
 	rpcMethodNotFound = -32601
 	rpcInvalidParams  = -32602
@@ -21,151 +25,188 @@ const (
 	rpcDomain         = -32010
 )
 
+// Common problems may arise at the transport or admission boundary. A
+// dynamically bound extension inherits command failures only for commands.
+const (
+	ProblemCommon  = "common"
+	ProblemCommand = "command"
+	ProblemMethod  = "method"
+)
+
 type problemSpec struct {
-	rpcCode           int
-	sentinel          error
-	retryAfterSeconds int
-	methodDeclarable  bool
-	recovery          RecoveryAction
+	rpcCode          int
+	sentinel         error
+	methodDeclarable bool
+	recovery         Recovery
 }
 
 var problemSpecs = mustProblemSpecs([]problemSpec{
-	frameworkProblem(ErrInvalidRequest, rpcInvalidRequest, RecoveryStop),
-	frameworkProblem(ErrInternalError, RPCInternalError, RecoveryStop),
-	frameworkProblem(ErrMethodNotFound, rpcMethodNotFound, RecoveryStop),
-	frameworkProblem(ErrInvalidParams, rpcInvalidParams, RecoveryStop),
-	declaredProblem(ErrSessionNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrShellNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrProjectNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrRunNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrItemNotCommitted, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrResultUnavailable, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrItemNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrRangeInvalid, rpcDomain, RecoveryStop),
-	declaredProblem(ErrInputUnavailable, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrHistoryChanged, rpcCursor, RecoveryRefetch),
-	declaredProblem(ErrPlanUnavailable, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrPluginUnavailable, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrPluginNotFound, rpcAccess, RecoveryPromptUser),
-	declaredProblem(ErrPluginInUse, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrPluginDisabled, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrSourceChanged, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrAudienceForbidden, rpcAccess, RecoveryStop),
-	declaredProblem(ErrReleaseUnavailable, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrContractInvalid, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrPluginCommandRetired, rpcCommand, RecoveryStop),
-	declaredProblem(ErrPluginChanged, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrMCPOwnedByInstallation, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrMCPServerNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrSkillNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrSkillUnavailable, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrMCPServerAlreadyExists, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrMCPServerDisabled, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrMCPAuthorizationAttemptNotFound, rpcAccess, RecoveryStop),
-	declaredProblem(ErrRunNotRoot, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrSessionBusy, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrMaintenancePending, rpcDomain, RecoveryColdRecover),
-	declaredProblem(ErrRunStopping, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrRunNotCancellable, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrNotResumable, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrPreviewExpired, rpcCondition, RecoveryRefetch),
-	declaredProblem(ErrPreviewChanged, rpcCondition, RecoveryRefetch),
-	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrBudgetExceeded, rpcLimit, RecoveryPromptUser),
-	declaredProblem(ErrInputInvalid, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrEditForbidden, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrRememberForbidden, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrProposalChanged, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrAnswersIncomplete, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrAnswerInvalid, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrRequestClosed, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrConditionStale, rpcCondition, RecoveryRefetch),
-	declaredProblem(ErrModeForbidden, rpcDomain, RecoveryReauthenticate),
-	declaredProblem(ErrRevisionConflict, rpcCondition, RecoveryRefetch),
-	declaredProblem(ErrInterruptNotOpen, rpcDomain, RecoveryColdRecover),
-	declaredProblem(ErrReplayUnavailable, rpcCursor, RecoveryColdRecover),
-	declaredProblem(ErrRunWaiting, rpcDomain, RecoveryColdRecover),
-	declaredProblem(ErrRunFinished, rpcDomain, RecoveryColdRecover),
-	declaredProblem(ErrStaleSegment, rpcCondition, RecoveryRefetch),
-	declaredProblem(ErrReplayCursorInvalid, rpcCursor, RecoveryResubscribe),
-	declaredProblem(ErrCapabilityNotNeg, rpcConnection, RecoveryPromptUser),
-	declaredProblem(ErrBindingInvalid, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrBindingLocked, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrIsolationUnavailable, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrWorkspaceUnavailable, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrWorkspaceFileNotFound, rpcAccess, RecoveryRefetch),
-	declaredProblem(ErrCheckpointUnavailable, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrCheckpointConflict, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrPromptSourceTooLarge, rpcLimit, RecoveryPromptUser),
-	declaredProblem(ErrPromptRejected, rpcDomain, RecoveryStop),
-	declaredProblem(ErrExportTooLarge, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrUnsupportedMime, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrRuleInvalid, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrRuleConflict, rpcDomain, RecoveryRefetch),
-	declaredProblem(ErrDiagnosticForbidden, rpcAccess, RecoveryStop),
-	declaredProblem(ErrPathForbidden, rpcAccess, RecoveryPromptUser),
-	declaredProblem(ErrVcsUnavailable, rpcDomain, RecoveryPromptUser),
-	frameworkProblem(ErrRevisionMismatch, rpcConnection, RecoveryPromptUser),
-	declaredProblem(ErrDispatchUnconfirmed, rpcCommand, RecoveryStop),
-	frameworkProblem(ErrIdempotencyConflict, rpcCommand, RecoveryPromptUser),
-	frameworkProblem(ErrIdempotencyStoreMismatch, rpcConnection, RecoveryColdRecover),
-	declaredProblem(ErrProviderError, rpcDomain, RecoveryPromptUser),
-	declaredProblem(ErrModelUnavailable, rpcDomain, RecoveryPromptUser),
-	retryingProblem(ErrIdempotencyInProgress, rpcCommand, 1),
+	frameworkProblem(ErrParseError, rpcParse, RecoverFix),
+	frameworkProblem(ErrInvalidRequest, rpcInvalidRequest, RecoverFix),
+	frameworkProblem(ErrMethodNotFound, rpcMethodNotFound, RecoverFix),
+	frameworkProblem(ErrInvalidParams, rpcInvalidParams, RecoverFix),
+	frameworkProblem(ErrInternal, RPCInternalError, RecoverLookup),
+	frameworkProblem(ErrUnauthenticated, rpcAccess, RecoverReauthorize),
+	frameworkProblem(ErrForbidden, rpcAccess, RecoverNone),
+	declaredProblem(ErrNotFound, rpcAccess, RecoverRefresh),
+	frameworkProblem(ErrAudienceForbidden, rpcAccess, RecoverNone),
+	declaredProblem(ErrLookupForbidden, rpcAccess, RecoverNone),
+	frameworkProblem(ErrRevisionMismatch, rpcConnection, RecoverUpgrade),
+	frameworkProblem(ErrScopeMismatch, rpcConnection, RecoverRefresh),
+	declaredProblem(ErrCapabilityUnavailable, rpcConnection, RecoverReview),
+	frameworkProblem(ErrDeliveryMismatch, rpcConnection, RecoverFix),
+	frameworkProblem(ErrKeyConflict, rpcCommand, RecoverReview),
+	frameworkProblem(ErrCommandProcessing, rpcCommand, RecoverLookup),
+	frameworkProblem(ErrCommandRetired, rpcCommand, RecoverNone),
+	frameworkProblem(ErrDispatchUnconfirmed, rpcCommand, RecoverLookup),
+	declaredProblem(ErrVersionConflict, rpcCondition, RecoverRefresh),
+	declaredProblem(ErrConditionStale, rpcCondition, RecoverRefresh),
+	declaredProblem(ErrPreviewExpired, rpcCondition, RecoverRefresh),
+	declaredProblem(ErrPreviewChanged, rpcCondition, RecoverRefresh),
+	declaredProblem(ErrCursorInvalid, rpcCursor, RecoverFix),
+	declaredProblem(ErrCursorExpired, rpcCursor, RecoverRefresh),
+	declaredProblem(ErrHistoryChanged, rpcCursor, RecoverRefresh),
+	declaredProblem(ErrAccessChanged, rpcCursor, RecoverReauthorize),
+	frameworkProblem(ErrTooLarge, rpcLimit, RecoverFix),
+	frameworkProblem(ErrQuotaExceeded, rpcLimit, RecoverWait),
+	frameworkProblem(ErrRateLimited, rpcLimit, RecoverWait),
+	frameworkProblem(ErrOperationLimited, rpcLimit, RecoverFix),
+	frameworkProblem(ErrSlowConsumer, rpcLimit, RecoverRefresh),
+	frameworkProblem(ErrUnavailable, rpcUnavailable, RecoverWait),
+	frameworkProblem(ErrDeadline, rpcUnavailable, RecoverLookup),
+	frameworkProblem(ErrInterrupted, rpcUnavailable, RecoverLookup),
+	frameworkProblem(ErrOutcomeUnknown, rpcUnavailable, RecoverLookup),
+	declaredProblem(ErrAnswerInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrAnswersIncomplete, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrArchiveInvalid, rpcDomain, RecoverReview),
+	declaredProblem(ErrArchiveRevision, rpcDomain, RecoverUpgrade),
+	declaredProblem(ErrAssetForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrAuthExpired, rpcDomain, RecoverReview),
+	declaredProblem(ErrAuthInProgress, rpcDomain, RecoverLookup),
+	declaredProblem(ErrAuthUnsupported, rpcDomain, RecoverFix),
+	declaredProblem(ErrBindingInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrBindingLocked, rpcDomain, RecoverReview),
+	declaredProblem(ErrBindingStale, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrBoundaryInvalid, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrBudgetExceeded, rpcDomain, RecoverReview),
+	declaredProblem(ErrCatalogUnavailable, rpcDomain, RecoverWait),
+	declaredProblem(ErrChangeInvalid, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrComponentInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrCompositionInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrConfigInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrConnectorUnavailable, rpcDomain, RecoverWait),
+	declaredProblem(ErrContentGone, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrContractInvalid, rpcDomain, RecoverReview),
+	declaredProblem(ErrDependencyInUse, rpcDomain, RecoverReview),
+	declaredProblem(ErrDependencyMissing, rpcDomain, RecoverReview),
+	declaredProblem(ErrDiagnosticForbidden, rpcDomain, RecoverNone),
+	declaredProblem(ErrEditForbidden, rpcDomain, RecoverFix),
+	declaredProblem(ErrEffectUnresolved, rpcDomain, RecoverLookup),
+	declaredProblem(ErrEmbeddingIncompatible, rpcDomain, RecoverReview),
+	declaredProblem(ErrEndpointForbidden, rpcDomain, RecoverFix),
+	declaredProblem(ErrExportTooLarge, rpcDomain, RecoverReview),
+	declaredProblem(ErrGoalExists, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrGoalLocked, rpcDomain, RecoverReview),
+	declaredProblem(ErrGoalStale, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrGrantRequired, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrIdentityConflict, rpcDomain, RecoverReview),
+	declaredProblem(ErrInputInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrInputUnavailable, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrIsolationUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrItemNotCommitted, rpcDomain, RecoverLookup),
+	declaredProblem(ErrLaunchForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrLocaleMissing, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrLocationInvalid, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrMaintenancePending, rpcDomain, RecoverLookup),
+	declaredProblem(ErrMediaUnsupported, rpcDomain, RecoverFix),
+	declaredProblem(ErrModeForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrModelUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrNotResumable, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrOffsetInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrOperationUnknown, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrOutputReleased, rpcDomain, RecoverNone),
+	declaredProblem(ErrPackageInvalid, rpcDomain, RecoverReview),
+	declaredProblem(ErrPathForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrPlanUnavailable, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrPluginInUse, rpcDomain, RecoverLookup),
+	declaredProblem(ErrPluginRefused, rpcDomain, RecoverReview),
+	declaredProblem(ErrPluginUnavailable, rpcDomain, RecoverWait),
+	declaredProblem(ErrPolicyInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrPromptSourceTooLarge, rpcDomain, RecoverFix),
+	declaredProblem(ErrProposalChanged, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrRangeInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrRealmInvalid, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrRecoveryRequired, rpcDomain, RecoverLookup),
+	declaredProblem(ErrReleaseUnavailable, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrRememberForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrRendererUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrRequestClosed, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrResultUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrRoleInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrRuleConflict, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrRuleInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrRunFinished, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrRunNotCancellable, rpcDomain, RecoverReview),
+	declaredProblem(ErrRunStopping, rpcDomain, RecoverWait),
+	declaredProblem(ErrRunWaiting, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrSecretInvalid, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrServerBusy, rpcDomain, RecoverLookup),
+	declaredProblem(ErrServerDisabled, rpcDomain, RecoverReview),
+	declaredProblem(ErrServerExists, rpcDomain, RecoverFix),
+	declaredProblem(ErrServerManaged, rpcDomain, RecoverReview),
+	declaredProblem(ErrSessionBusy, rpcDomain, RecoverWait),
+	declaredProblem(ErrShellRunning, rpcDomain, RecoverWait),
+	declaredProblem(ErrSourceChanged, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrSourceUnsettled, rpcDomain, RecoverWait),
+	declaredProblem(ErrSourceUntrusted, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrTargetInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrTaskConflict, rpcDomain, RecoverReview),
+	declaredProblem(ErrTaskInUse, rpcDomain, RecoverReview),
+	declaredProblem(ErrTaskNotReady, rpcDomain, RecoverWait),
+	declaredProblem(ErrTestForbidden, rpcDomain, RecoverReauthorize),
+	declaredProblem(ErrTopicInvalid, rpcDomain, RecoverFix),
+	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoverReview),
+	declaredProblem(ErrVcsUnavailable, rpcDomain, RecoverReview),
+	declaredProblem(ErrWorkflowRefused, rpcDomain, RecoverReview),
+	declaredProblem(ErrWorkflowUnavailable, rpcDomain, RecoverWait),
+	declaredProblem(ErrWorkspaceChanged, rpcDomain, RecoverRefresh),
+	declaredProblem(ErrWorkspaceUnavailable, rpcDomain, RecoverReview),
 })
 
-func frameworkProblem(sentinel error, code int, recovery RecoveryAction) problemSpec {
+func frameworkProblem(sentinel error, code int, recovery Recovery) problemSpec {
 	return problemSpec{rpcCode: code, sentinel: sentinel, recovery: recovery}
 }
 
-func declaredProblem(sentinel error, code int, recovery RecoveryAction) problemSpec {
+func declaredProblem(sentinel error, code int, recovery Recovery) problemSpec {
 	return problemSpec{rpcCode: code, sentinel: sentinel, methodDeclarable: true, recovery: recovery}
 }
 
-func retryingProblem(sentinel error, code int, retryAfterSeconds int) problemSpec {
-	return problemSpec{
-		rpcCode:           code,
-		sentinel:          sentinel,
-		retryAfterSeconds: retryAfterSeconds,
-		recovery:          RecoveryWaitRetryAfter,
-	}
-}
-
-// Failure carries a validated public problem and its local cause. Success is a nil interface.
+// A Failure preserves the original cause locally. Its projection is the only
+// data visible to other processes, including replay after a lost response.
 type Failure interface {
 	error
-	Problem() ProblemData
-	RPCData() RPCFailureData
+	Problem() FailureData
+	Recorded() bool
 	withCause(error) Failure
 }
 
 type operationFailure struct {
-	cause           error
-	data            ProblemData
-	recordedOutcome bool
+	cause error
+	data  FailureData
 }
 
 type problemDetailed interface {
 	error
-	Enrich(*ProblemData)
+	Enrich(*FailureData)
 }
 
-func (f *operationFailure) Error() string {
-	if f.data.Detail != "" {
-		return f.data.Detail
-	}
-	return f.data.Type
-}
+func (f *operationFailure) Error() string { return f.data.Message }
 
 func (f *operationFailure) Unwrap() error { return f.cause }
 
-func (f *operationFailure) Problem() ProblemData {
-	return cloneProblemData(f.data)
-}
+func (f *operationFailure) Problem() FailureData { return *f.data.Clone() }
 
-func (f *operationFailure) RPCData() RPCFailureData {
-	return RPCFailureData{Problem: f.Problem(), RecordedOutcome: f.recordedOutcome}
-}
+func (f *operationFailure) Recorded() bool { return f.data.Recorded != nil && *f.data.Recorded }
 
 func (f *operationFailure) withCause(err error) Failure {
 	if err == f {
@@ -185,6 +226,14 @@ func NewFailure(kind error, detail string, causes ...error) Failure {
 	return spec.failure(detail, cause)
 }
 
+// WithRegistration is used at the command boundary when admission or a
+// durable lookup has established whether a refusal consumed the key.
+func WithRegistration(failure Failure, recorded bool) Failure {
+	data := failure.Problem()
+	data.Recorded = new(recorded)
+	return &operationFailure{cause: failure, data: data}
+}
+
 func ProjectError(err error) Failure {
 	if err == nil {
 		return nil
@@ -196,11 +245,10 @@ func ProjectError(err error) Failure {
 	if !ok {
 		return internalFailure(err)
 	}
-	detail := err.Error()
-	if detail == spec.sentinel.Error() {
-		detail = ""
+	if spec.sentinel == ErrInternal {
+		return internalFailure(err)
 	}
-	return spec.failure(detail, err)
+	return spec.failure(err.Error(), err)
 }
 
 func InvalidParameters(err error) Failure {
@@ -209,79 +257,119 @@ func InvalidParameters(err error) Failure {
 
 func (s problemSpec) failure(detail string, cause error) Failure {
 	data := s.problem(detail)
-	if detailed, ok := errors.AsType[problemDetailed](cause); ok && s.sentinel != ErrInternalError && errors.Is(detailed, s.sentinel) {
+	if detailed, ok := errors.AsType[problemDetailed](cause); ok && s.sentinel != ErrInternal && errors.Is(detailed, s.sentinel) {
 		detailed.Enrich(&data)
 	}
-	if s.sentinel == ErrInvalidParams {
+	if s.sentinel == ErrInvalidParams || s.sentinel == ErrPolicyInvalid {
 		if constraint, ok := errors.AsType[*ConstraintError](cause); ok {
-			data.Errors = constraint.Fields
+			if len(constraint.Fields) > 0 {
+				data.Field = string(constraint.Fields[0].Field)
+			}
+		} else if semantic, ok := errors.AsType[*json.SemanticError](cause); ok {
+			data.Field = string(semantic.JSONPointer)
 		}
 	}
-	data = cloneProblemData(data)
 	if ValidateWireTree(data) != nil {
 		return internalFailure(cause)
 	}
 	return &operationFailure{cause: cause, data: data}
 }
 
-func (s problemSpec) problem(detail string) ProblemData {
-	return ProblemData{
-		Type:              s.sentinel.Error(),
-		Detail:            detail,
-		RetryAfterSeconds: s.retryAfterSeconds,
+func (s problemSpec) problem(detail string) FailureData {
+	return failureData(s.sentinel.Error(), detail, s.recovery)
+}
+
+func failureData(code, detail string, recovery Recovery) FailureData {
+	data := FailureData{Code: code, Message: cmp.Or(detail, code), Recovery: recovery}
+	if data.Recovery == RecoverWait {
+		data.RetryAfterMS = time.Second.Milliseconds()
 	}
+	return data
 }
 
 func internalFailure(cause error) Failure {
 	spec, _ := problemSpecForType(ProblemInternalError)
 	return &operationFailure{
-		cause: errors.Join(ErrInternalError, cause),
+		cause: errors.Join(ErrInternal, cause),
 		data:  spec.problem("the runtime could not complete the request"),
 	}
 }
 
 // DecodeRecordedFailure restores the outcome from a matched durable receipt.
-func DecodeRecordedFailure(data ProblemData) (Failure, error) {
+func DecodeRecordedFailure(data FailureData) (Failure, error) {
 	if err := ValidateWireTree(data); err != nil {
 		return nil, err
 	}
-	return decodedFailure(data, true)
+	if data.Recorded != nil && !*data.Recorded {
+		return nil, ErrInvalidResponse
+	}
+	data.Recorded = new(true)
+	return decodedFailure(*data.Clone())
 }
 
 func DecodeRPCFailure(encoded []byte) (Failure, error) {
-	var data RPCFailureData
+	var data FailureData
 	if err := DecodeResponse(encoded, &data); err != nil {
 		return nil, err
 	}
-	return decodedFailure(data.Problem, data.RecordedOutcome)
+	return decodedFailure(data)
 }
 
-func decodedFailure(data ProblemData, recorded bool) (Failure, error) {
-	spec, ok := problemSpecForType(data.Type)
-	if !ok {
-		return nil, errors.New("unknown operation problem type")
+func decodedFailure(data FailureData) (Failure, error) {
+	spec, ok := problemSpecForType(data.Code)
+	if !ok || data.Recovery != spec.recovery ||
+		data.Plugin != nil && spec.sentinel != ErrPluginRefused ||
+		spec.sentinel == ErrAuthInProgress && data.Ref == nil {
+		return nil, ErrInvalidResponse
 	}
-	return &operationFailure{
-		cause:           spec.sentinel,
-		data:            cloneProblemData(data),
-		recordedOutcome: recorded,
-	}, nil
+	return &operationFailure{cause: spec.sentinel, data: data}, nil
 }
 
-func cloneProblemData(data ProblemData) ProblemData {
-	data.RequiredCapabilities = slices.Clone(data.RequiredCapabilities)
-	data.Errors = slices.Clone(data.Errors)
-	return data
+func (data *FailureData) Clone() *FailureData {
+	if data == nil {
+		return nil
+	}
+	copy := *data
+	if data.Recorded != nil {
+		copy.Recorded = new(*data.Recorded)
+	}
+	if data.Plugin != nil {
+		copy.Plugin = new(*data.Plugin)
+	}
+	if data.Ref != nil {
+		copy.Ref = new(*data.Ref)
+	}
+	copy.Effects = slices.Clone(data.Effects)
+	for i, effect := range copy.Effects {
+		if effect.Subject != nil {
+			effect.Subject = new(*effect.Subject)
+		}
+		if effect.Source != nil {
+			effect.Source = new(*effect.Source)
+		}
+		effect.Problem = effect.Problem.Clone()
+		copy.Effects[i] = effect
+	}
+	return &copy
 }
 
-func RecoveryFor(problemType string) (RecoveryAction, bool) {
+func RecoveryFor(problemType string) (Recovery, bool) {
 	spec, ok := problemSpecForType(problemType)
 	return spec.recovery, ok
 }
 
-func IsMethodProblemType(problemType string) bool {
+func ProblemScope(problemType string) string {
 	spec, ok := problemSpecForType(problemType)
-	return ok && spec.methodDeclarable
+	switch {
+	case !ok:
+		return ""
+	case spec.rpcCode == rpcCommand:
+		return ProblemCommand
+	case spec.methodDeclarable:
+		return ProblemMethod
+	default:
+		return ProblemCommon
+	}
 }
 
 func ProblemCode(problemType string) (int, bool) {
@@ -295,19 +383,6 @@ func ProblemCodes() map[string]int {
 		codes[spec.sentinel.Error()] = spec.rpcCode
 	}
 	return codes
-}
-
-func ProblemTypes() []string {
-	out := make([]string, 0, len(problemSpecs))
-	for _, spec := range problemSpecs {
-		out = append(out, spec.sentinel.Error())
-	}
-	return out
-}
-
-func RetryAfterFor(problemType string) int {
-	spec, _ := problemSpecForType(problemType)
-	return spec.retryAfterSeconds
 }
 
 func problemSpecForError(err error) (problemSpec, bool) {
@@ -338,12 +413,8 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 			panic(fmt.Sprintf("operation: problem spec %d has no sentinel", index))
 		case seen[spec.sentinel.Error()]:
 			panic(fmt.Sprintf("operation: problem type %q is registered twice", spec.sentinel))
-		case !spec.recovery.Valid():
-			panic(fmt.Sprintf("operation: problem type %q has invalid recovery %q", spec.sentinel, spec.recovery))
-		case spec.recovery == RecoveryWaitRetryAfter && spec.retryAfterSeconds <= 0:
-			panic(fmt.Sprintf("operation: problem type %q waits without retryAfterSeconds", spec.sentinel))
-		case spec.recovery != RecoveryWaitRetryAfter && spec.retryAfterSeconds != 0:
-			panic(fmt.Sprintf("operation: problem type %q publishes retryAfterSeconds for recovery %q", spec.sentinel, spec.recovery))
+		case spec.recovery == "":
+			panic(fmt.Sprintf("operation: problem type %q has no recovery", spec.sentinel))
 		}
 		seen[spec.sentinel.Error()] = true
 	}
@@ -352,5 +423,26 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 
 // DecodeProblem restores a failure a transport carried as its problem type and detail.
 func DecodeProblem(problemType, detail string) (Failure, error) {
-	return decodedFailure(ProblemData{Type: problemType, Detail: detail}, false)
+	spec, ok := problemSpecForType(problemType)
+	if !ok {
+		return nil, ErrInvalidResponse
+	}
+	return &operationFailure{cause: spec.sentinel, data: spec.problem(detail)}, nil
+}
+
+func ReferencedFailure(kind error, reference Ref, message string, cause error) Failure {
+	spec, ok := problemSpecForError(kind)
+	if !ok {
+		return internalFailure(cause)
+	}
+	data := spec.problem(message)
+	data.Ref = &reference
+	return &operationFailure{cause: errors.Join(kind, cause), data: data}
+}
+
+func ProviderRefusal(failure PluginFailure) Failure {
+	spec, _ := problemSpecForType(PluginRefused)
+	data := spec.problem("the original provider refused the operation")
+	data.Plugin = &failure
+	return &operationFailure{cause: ErrPluginRefused, data: data}
 }

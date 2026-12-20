@@ -2,21 +2,26 @@ package workspace
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
-	"fmt"
-	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 var (
 	ErrTaskWorktreeNotFound  = errors.New("workspace: task worktree is not registered")
+	ErrTaskVersionConflict   = errors.New("workspace: the task version changed")
+	ErrTaskNotReady          = errors.New("workspace: the task is not ready for handoff")
 	ErrTaskWorktreeBusy      = errors.New("workspace: a task or its destination is in use")
 	ErrTaskWorktreeChanged   = errors.New("workspace: the worktree or destination changed")
 	ErrTaskWorktreeInput     = errors.New("workspace: a valid commit or branch is required")
-	ErrTaskWorktreeScope     = errors.New("workspace: invalid task worktree catalog scope")
+	ErrTaskUnresolved        = errors.New("workspace: cannot confirm last worktree operation")
+	ErrTaskConflict          = errors.New("workspace: task or handoff conflicts with the destination")
+	ErrSetupForbidden        = errors.New("workspace: setup requires an authorized local command")
 	ErrWorktreePatchEncoding = errors.New("workspace: worktree patch contains invalid UTF-8 bytes")
 )
 
@@ -25,31 +30,49 @@ const (
 	maxTaskSetupBytes = 4096
 )
 
+type TaskState uint8
+
+const (
+	Preparing TaskState = iota + 1
+	Ready
+	HandingOff
+	Releasing
+	Released
+	Failed
+	NeedsReconciliation
+)
+
+type TaskTransition struct {
+	State   TaskState
+	Version string
+	At      time.Time
+}
+
+func Transition(state TaskState) TaskTransition {
+	return TaskTransition{State: state, Version: rand.Text(), At: time.Now().UTC()}
+}
+
 type TaskWorktree struct {
-	ID        string
-	Path      string
-	Source    string
-	Base      string
-	Setup     *TaskWorktreeSetup
-	Available bool
+	TaskTransition
+	SourceID, WorkspaceID string
+	ID                    string
+	Base                  string
+	Setup                 *TaskWorktreeSetup
+	Available             bool
 }
 
 type TaskWorktreeSetup struct {
 	Command  string
 	ExitCode *int
 	Output   string
+	Failure  string
 }
 
-type TaskWorktreeCatalogScope struct {
-	Workspace *string
-	Source    *string
-}
-
-type TaskWorktreeCatalog struct {
+type TaskCatalog struct {
 	Tasks   []TaskWorktree
 	Sources []string
-	Source  string
 }
+type TaskFilter struct{ SourceID, WorkspaceID, TaskID string }
 
 type WorktreeHandoff struct {
 	Worktree TaskWorktree
@@ -62,7 +85,8 @@ type WorktreeHandoff struct {
 type taskWorktreeBackend interface {
 	operation.ExternalWriter
 	PrepareCreate(context.Context, string, string, string) ([]byte, error)
-	List(context.Context, TaskWorktreeCatalogScope) (TaskWorktreeCatalog, error)
+	List(context.Context, TaskFilter) (TaskCatalog, error)
+	Classify(string, string) (TaskState, error)
 	CheckoutPath(string) (string, error)
 	OpenCheckout(string) (TaskCheckout, error)
 	PreviewFork(context.Context, string, string) (WorktreeFork, error)
@@ -72,10 +96,10 @@ type taskWorktreeBackend interface {
 // The checkout admission must stay live from opening through an admitted write.
 type TaskCheckout interface {
 	SourcePath() string
-	Inspect(context.Context) (TaskWorktree, error)
+	RequireReady(string) error
 	PreviewHandoff(context.Context) (WorktreeHandoff, error)
-	PrepareHandoff(context.Context, string) (WorktreeHandoff, operation.ExternalExecution, error)
-	PrepareRelease(context.Context) (operation.ExternalExecution, error)
+	PrepareHandoff(context.Context, string) (TaskWorktree, operation.ExternalExecution, error)
+	PrepareRelease(context.Context) (TaskWorktree, operation.ExternalExecution, error)
 }
 
 type worktreeMutationGate interface {
@@ -85,6 +109,7 @@ type worktreeMutationGate interface {
 
 type boundWorkspaceReader interface {
 	BoundWorkspacePaths(context.Context) ([]string, error)
+	RegisterWorkspace(context.Context, session.Workspace) error
 }
 
 type TaskWorktrees struct {
@@ -104,6 +129,11 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source, base, setup s
 	if strings.TrimSpace(base) != base || base == "" || len(base) > maxTaskBaseBytes || len(setup) > maxTaskSetupBytes {
 		return nil, ErrTaskWorktreeInput
 	}
+	if setup != "" {
+		if _, managed := operation.ActorFrom(ctx); managed {
+			return nil, ErrSetupForbidden
+		}
+	}
 	path, err := w.scope.ResolveRoot(source)
 	if err != nil {
 		return nil, err
@@ -111,26 +141,45 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source, base, setup s
 	return w.backend.PrepareCreate(ctx, path, base, setup)
 }
 
-func (w *TaskWorktrees) List(ctx context.Context, scope TaskWorktreeCatalogScope) (TaskWorktreeCatalog, error) {
-	if scope.Workspace != nil {
-		if scope.Source != nil || *scope.Workspace == "" {
-			return TaskWorktreeCatalog{}, fmt.Errorf("%w: select one workspace or source", ErrTaskWorktreeScope)
-		}
-		root, err := w.scope.ResolveRoot(*scope.Workspace)
-		if err != nil {
-			return TaskWorktreeCatalog{}, err
-		}
-		scope.Workspace = &root
+func (w *TaskWorktrees) List(ctx context.Context, filter TaskFilter) (TaskCatalog, error) {
+	catalog, err := w.backend.List(ctx, filter)
+	if err != nil {
+		return TaskCatalog{}, err
 	}
-	if scope.Source != nil && !filepath.IsAbs(*scope.Source) {
-		return TaskWorktreeCatalog{}, fmt.Errorf("%w: source must be an absolute path", ErrTaskWorktreeScope)
+	for _, task := range catalog.Tasks {
+		if task.Available {
+			if err := w.Register(ctx, task.ID, task.WorkspaceID); err != nil {
+				return TaskCatalog{}, err
+			}
+		}
 	}
-	return w.backend.List(ctx, scope)
+	return catalog, nil
 }
 
-func (w *TaskWorktrees) Preview(ctx context.Context, id string) (WorktreeHandoff, error) {
+// The external writer owns checkout identity. The address book allows the
+// normal workspace authorizer to revalidate it on every future use.
+func (w *TaskWorktrees) Register(ctx context.Context, id, workspaceID string) error {
+	path, err := w.backend.CheckoutPath(id)
+	if err != nil {
+		return err
+	}
+	bound, err := session.NewWorkspace(workspaceID, path)
+	if err != nil {
+		return err
+	}
+	return w.sessions.RegisterWorkspace(ctx, bound)
+}
+
+func (w *TaskWorktrees) Classify(location session.Workspace) (TaskState, error) {
+	return w.backend.Classify(location.ID(), location.Path())
+}
+
+func (w *TaskWorktrees) Preview(ctx context.Context, id, version string) (WorktreeHandoff, error) {
 	task, err := w.backend.OpenCheckout(id)
 	if err != nil {
+		return WorktreeHandoff{}, err
+	}
+	if err := task.RequireReady(version); err != nil {
 		return WorktreeHandoff{}, err
 	}
 	return task.PreviewHandoff(ctx)
@@ -138,7 +187,7 @@ func (w *TaskWorktrees) Preview(ctx context.Context, id string) (WorktreeHandoff
 
 func (w *TaskWorktrees) Writer() operation.ExternalWriter { return w.backend }
 
-func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, digest string, complete operation.ExternalReply[WorktreeHandoff]) error {
+func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, version, digest string, complete operation.ExternalReply[TaskWorktree]) error {
 	path, err := w.backend.CheckoutPath(id)
 	if err != nil {
 		return err
@@ -152,6 +201,9 @@ func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, digest string, com
 	if err != nil {
 		return err
 	}
+	if err := task.RequireReady(version); err != nil {
+		return err
+	}
 	releaseSource, err := w.claim(task.SourcePath())
 	if err != nil {
 		return err
@@ -161,11 +213,14 @@ func (w *TaskWorktrees) ApplyHandoff(ctx context.Context, id, digest string, com
 	if err != nil {
 		return err
 	}
-	_, err = complete(ctx, result, apply)
+	applied, err := complete(ctx, result, apply)
+	if applied {
+		w.PublishCatalogChange()
+	}
 	return err
 }
 
-func (w *TaskWorktrees) Release(ctx context.Context, id string, complete operation.ExternalReply[struct{}]) error {
+func (w *TaskWorktrees) Release(ctx context.Context, id, version string, complete operation.ExternalReply[TaskWorktree]) error {
 	path, err := w.backend.CheckoutPath(id)
 	if err != nil {
 		return err
@@ -189,6 +244,9 @@ func (w *TaskWorktrees) Release(ctx context.Context, id string, complete operati
 	if err != nil {
 		return err
 	}
+	if err := task.RequireReady(version); err != nil {
+		return err
+	}
 	paths, err := w.sessions.BoundWorkspacePaths(ctx)
 	if err != nil {
 		return err
@@ -202,11 +260,11 @@ func (w *TaskWorktrees) Release(ctx context.Context, id string, complete operati
 			return ErrTaskWorktreeBusy
 		}
 	}
-	remove, err := task.PrepareRelease(ctx)
+	result, remove, err := task.PrepareRelease(ctx)
 	if err != nil {
 		return err
 	}
-	applied, err := complete(ctx, struct{}{}, remove)
+	applied, err := complete(ctx, result, remove)
 	if applied {
 		w.PublishCatalogChange()
 	}
@@ -223,7 +281,7 @@ func (w *TaskWorktrees) claim(path string) (func(), error) {
 		return nil, err
 	}
 	if !ok {
-		return nil, ErrTaskWorktreeBusy
+		return nil, ErrTaskNotReady
 	}
 	return release, nil
 }

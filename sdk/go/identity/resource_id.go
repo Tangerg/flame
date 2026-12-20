@@ -69,7 +69,6 @@ func ParseProject(text string) (ProjectID, error) { return parseID[projectKind](
 
 func ParseOptionalSession(text string) (SessionID, error) { return parseOptionalID[sessionKind](text) }
 func ParseOptionalRun(text string) (RunID, error)         { return parseOptionalID[runKind](text) }
-func ParseOptionalSegment(text string) (SegmentID, error) { return parseOptionalID[segmentKind](text) }
 func ParseOptionalItem(text string) (ItemID, error)       { return parseOptionalID[itemKind](text) }
 func ParseOptionalProject(text string) (ProjectID, error) { return parseOptionalID[projectKind](text) }
 

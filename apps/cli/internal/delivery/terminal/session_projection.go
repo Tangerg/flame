@@ -3,10 +3,10 @@ package terminal
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
@@ -31,11 +31,13 @@ func (l *sessionLifecycle) restore(snapshot conversation.SessionSnapshot) {
 func presentSnapshot(view *transcriptView, snapshot conversation.SessionSnapshot) error {
 	view.SetRuns(snapshot.Runs)
 	for _, block := range snapshot.Transcript {
-		var event conversation.Event = conversation.BlockCompleted{Block: block}
+		var err error
 		if block.Status == conversation.BlockStatusRunning {
-			event = conversation.BlockStarted{Block: block}
+			err = view.beginTool(block)
+		} else {
+			err = view.appendCompleted(block)
 		}
-		if err := view.Apply(event); err != nil {
+		if err != nil {
 			return fmt.Errorf("restore transcript block %s: %w", block.ID, err)
 		}
 	}
@@ -58,17 +60,12 @@ func (s sessionProjection) close() {
 	}
 }
 
-func (l *sessionLifecycle) projectSession(snapshot conversation.SessionSnapshot, attached *conversation.SegmentStream) (sessionProjection, error) {
+func (l *sessionLifecycle) projectSession(snapshot conversation.SessionSnapshot) (sessionProjection, error) {
 	if err := snapshot.Validate(); err != nil {
 		return sessionProjection{}, err
 	}
 	projection := conversation.New()
-	var err error
-	if active, ok := snapshot.ActiveRun(); attached != nil && ok && active.Status == protocol.RunStatusRunning {
-		err = projection.RestoreAttachedSnapshot(snapshot, *attached)
-	} else {
-		err = projection.RestoreSnapshot(snapshot)
-	}
+	err := projection.RestoreSnapshot(snapshot)
 	if err != nil {
 		return sessionProjection{}, err
 	}
@@ -86,15 +83,21 @@ func (a *app) newTranscript() *transcriptView {
 
 // The current stream operation stays alive: recovery attached the replacement
 // stream before taking this snapshot, so canceling it here would reopen a gap.
-func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSnapshot, stream conversation.SegmentStream) error {
+func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSnapshot, previews *transcriptView, ended string) error {
 	if snapshot.Session.ID != l.state.current.ID {
 		return fmt.Errorf("reconcile run snapshot: session %s does not match %s", snapshot.Session.ID, l.state.current.ID)
 	}
-	projection, err := l.projectSession(snapshot, &stream)
+	projection, err := l.projectSession(snapshot)
 	if err != nil {
 		return fmt.Errorf("reconcile run snapshot: %w", err)
 	}
 
+	if previews != nil {
+		if err := projection.transcript.retainPreviews(snapshot, previews, ended); err != nil {
+			projection.close()
+			return fmt.Errorf("reconcile previews: %w", err)
+		}
+	}
 	l.prepareSessionProjectionReplacement(snapshot.Session, projection)
 	l.setActiveSession(snapshot.Session)
 	l.runs.adoptProjection(projection.conversation)
@@ -104,12 +107,30 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 	l.status.setRunningDescendants(projection.conversation.RunningDescendants())
 	l.prompt.SetBusy(projection.conversation.Busy())
 	previousTranscript.Close()
-	l.steering.receipts.observeSnapshot(snapshot)
 
-	resumed, err := l.runs.resumeReconciled(snapshot)
-	if err != nil || !resumed {
-		return err
+	r := l.runs
+	r.observeCurrentRunStatus()
+	switch projection.conversation.Phase() {
+	case conversation.Running:
+		r.execution.clock.start(projection.conversation.Usage().Duration, time.Now())
+		if r.cancelPending() || r.queuedDispatchCanceling() {
+			r.status.active(statusCanceling)
+		} else {
+			r.status.active(statusWorking)
+			if n := len(snapshot.Transcript); n > 0 {
+				block := snapshot.Transcript[n-1]
+				if block.Status == conversation.BlockStatusRunning {
+					r.noteBlockStarted(block.RunID, block)
+				}
+			}
+		}
+	case conversation.Waiting:
+		if r.prompts.review == nil {
+			r.openInterrupts(snapshot.Interrupts)
+		}
+		r.status.note(statusWaitingForAnswers)
 	}
+	r.link.refreshOpenTimeline()
 	l.steering.restoreSteerReceipts(snapshot)
 	l.runs.syncAnimation()
 	return nil

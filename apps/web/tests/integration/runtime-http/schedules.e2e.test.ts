@@ -8,7 +8,7 @@ import {
 import {
   HTTP_HEADERS,
   type CallPluginRequest,
-  type CallPluginResponse,
+  type PluginOutput,
 } from "@flame/runtime-client/wire";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
@@ -40,7 +40,7 @@ describe("Schedules commands over Runtime HTTP", () => {
 
   const bindView = (runtime: FlameClient, signal: AbortSignal, componentId = "schedules") => {
     const installed = fixture.initialManagedInstallation("schedules");
-    const component = installed.selected.components.find(({ id }) => id === componentId)!;
+    const component = installed.release.components.find(({ id }) => id === componentId)!;
     return bindScheduleOperations({
       binding: operationBinding(installed, component),
       runtime,
@@ -57,24 +57,24 @@ describe("Schedules commands over Runtime HTTP", () => {
     const client = fixture.createRuntimeClient(async (url, init) => {
       const headers = new Headers(init?.headers);
       const method = headers.get(HTTP_HEADERS.method);
-      if (method === "plugins.getCommand") {
+      if (method === "commands.get") {
         const { params } = JSON.parse(String(init?.body)) as { params: { key: string } };
         recovered.push(params.key);
       }
       if (method !== "plugins.call") return fetch(url, init);
       const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
-      if (params.route.method !== METHODS.runNow) return fetch(url, init);
+      if (params.operation !== METHODS.runNow) return fetch(url, init);
       delivered.push(rpcCommandKey(init?.body));
       if (delivered.length !== 1) return fetch(url, init);
       const response = await fetch(url, init);
-      const reply = (await response.clone().json()) as { result?: { value: CallPluginResponse } };
+      const reply = (await response.clone().json()) as { result?: { value: PluginOutput } };
       if (!reply.result?.value?.output) {
         committed.reject(
           new Error(`Runtime did not accept the manual Run: ${JSON.stringify(reply)}`),
         );
         return response;
       }
-      committed.resolve(JSON.parse(reply.result.value.output) as RunNowV2Output);
+      committed.resolve(reply.result.value.output as RunNowV2Output);
       await dropReply.promise;
       throw new TypeError("injected loss of the original Schedule response");
     });
@@ -126,7 +126,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       expect(resolutions).toEqual([]);
       await expect(command.recover()).resolves.toEqual(receipt);
       expect(recovered).toEqual([command.idempotencyKey]);
-      expect(delivered).toEqual([command.idempotencyKey, command.idempotencyKey]);
+      expect(delivered).toEqual([command.idempotencyKey]);
       expect(second.originalCommand()).toBeUndefined();
       expect(resolutions).toEqual([
         {
@@ -221,7 +221,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       if (!holdOriginal || headers.get(HTTP_HEADERS.method) !== "plugins.call")
         return fetch(url, init);
       const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
-      if (params.route.method !== METHODS.create) return fetch(url, init);
+      if (params.operation !== METHODS.create) return fetch(url, init);
       holdOriginal = false;
       const signal = init?.signal;
       if (!signal) throw new Error("the original delivery has no lifetime");
@@ -283,7 +283,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       expect(replacement.originalCommand()).toBeUndefined();
       const reply = await delayed.send();
       await expect(reply.json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "command_retired" } } },
+        error: { data: { code: "command_retired" } },
       });
       const page = await replacement.query(METHODS.list, {});
       expect(page.rows.some(({ title }) => title === draft.title)).toBe(false);
@@ -307,11 +307,11 @@ describe("Schedules commands over Runtime HTTP", () => {
     let readingOriginal = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (method === "plugins.getCommand") readingOriginal = true;
+      if (method === "commands.get") readingOriginal = true;
       const response = await fetch(url, init);
       if (readingOriginal || method !== "plugins.call") return response;
       const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
-      if (params.route.method !== METHODS.update) return response;
+      if (params.operation !== METHODS.update) return response;
       await response.arrayBuffer();
       throw new TypeError("injected loss of a stale Schedule update reply");
     });

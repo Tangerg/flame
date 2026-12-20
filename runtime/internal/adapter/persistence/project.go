@@ -30,9 +30,9 @@ func (s *ProjectStore) Insert(ctx context.Context, value project.Project) error 
 		if snapshot.Revision != exactint.First().Value() {
 			return fmt.Errorf("sqlite: initial Project revision is %d: %w", snapshot.Revision, project.ErrInvalid)
 		}
-		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO projects(`+projectColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO projects(`+projectColumns+`, name_search) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ID, snapshot.Name, snapshot.Instructions, boolToInt(snapshot.Archived),
-			snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Revision)
+			snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Revision, strings.ToLower(snapshot.Name))
 		if err != nil {
 			return fmt.Errorf("sqlite: insert Project: %w", err)
 		}
@@ -44,8 +44,8 @@ func (s *ProjectStore) Save(ctx context.Context, expectedRevision uint64, value 
 	return s.db.write(ctx, func(ctx context.Context) error {
 		snapshot := value.Snapshot()
 		result, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE projects SET
-		name = ?, instructions = ?, archived = ?, updated_at = ?, revision = ?
-		WHERE id = ? AND revision = ?`, snapshot.Name, snapshot.Instructions, boolToInt(snapshot.Archived),
+		name = ?, name_search=?, instructions = ?, archived = ?, updated_at = ?, revision = ?
+		WHERE id = ? AND revision = ?`, snapshot.Name, strings.ToLower(snapshot.Name), snapshot.Instructions, boolToInt(snapshot.Archived),
 			snapshot.UpdatedAt.UnixNano(), snapshot.Revision, snapshot.ID, expectedRevision)
 		if err != nil {
 			return fmt.Errorf("sqlite: save Project: %w", err)
@@ -85,6 +85,10 @@ func (s *ProjectStore) ListPage(ctx context.Context, read projects.CatalogRead) 
 		query := `SELECT ` + projectColumns + ` FROM projects`
 		var predicates []string
 		var args []any
+		if read.Search != "" {
+			predicates = append(predicates, `instr(name_search,?)>0`)
+			args = append(args, read.Search)
+		}
 		if read.Archived != nil {
 			predicates = append(predicates, `archived = ?`)
 			args = append(args, boolToInt(*read.Archived))

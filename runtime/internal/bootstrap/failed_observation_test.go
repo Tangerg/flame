@@ -30,8 +30,8 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, incompleteObservationModel{})
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,11 +47,11 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	current, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	current, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || current.Run.Outcome == nil || current.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reopened run=%+v error=%v", current, err)
 	}
-	items, err := reader.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+	items, err := reader.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if visible != 1 {
 		t.Fatalf("visible incomplete items=%d", visible)
 	}
-	calls, err := reader.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
+	calls, err := reader.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed {
 		t.Fatalf("failed invocation=%+v error=%v", calls, err)
 	}

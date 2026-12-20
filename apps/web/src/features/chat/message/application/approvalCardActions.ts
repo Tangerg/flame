@@ -1,75 +1,33 @@
 import { useCallback, useEffect } from "react";
-import { useApprovalSubmit, type ApprovalSubmitOptions } from "@/features/agent/public/hitl";
-import { type RememberScope } from "@/features/agent/public/hitl";
-interface ApprovalArgsCommitter {
-  commit: () => Record<string, unknown> | undefined | null;
-}
+import { useApprovalSubmit, type ApprovalRequest } from "@/features/agent/public/hitl";
 
-interface ApprovalCardActionState {
-  disabled: boolean;
-  argsReadOnly: boolean;
-  approve: (rememberScope?: RememberScope) => void;
-  decline: () => void;
-}
-
-function approvalSubmitOptions({
-  editedArgs,
-  rememberScope,
-}: {
-  editedArgs?: Record<string, unknown>;
-  rememberScope?: RememberScope;
-}): ApprovalSubmitOptions | undefined {
-  if (editedArgs === undefined && rememberScope === undefined) return undefined;
-  return {
-    ...(editedArgs !== undefined ? { editedArgs } : {}),
-    ...(rememberScope !== undefined ? { rememberScope } : {}),
-  };
-}
-
-export function useApprovalCardActions({
-  sessionId,
-  resumeRunId,
-  itemId,
-  argsEditor,
-  runtimeAvailable,
-}: {
-  sessionId: string;
-  resumeRunId: string;
-  itemId: string;
-  argsEditor?: ApprovalArgsCommitter;
-  runtimeAvailable: boolean;
-}): ApprovalCardActionState {
-  const { submit, available, responseStaged, registerActions } = useApprovalSubmit(
-    sessionId,
-    resumeRunId,
-    itemId,
-  );
-
+export function useApprovalCardActions(
+  request: ApprovalRequest,
+  runtimeAvailable: boolean,
+  argsEditor?: { commit: () => Record<string, unknown> | undefined | null },
+) {
+  const { send, available, responseStaged, registerActions, pending, review, back, confirm } =
+    useApprovalSubmit(request);
   const approve = useCallback(
-    (rememberScope?: RememberScope) => {
+    (rememberId?: string) => {
       const editedArgs = argsEditor?.commit();
-      if (editedArgs === null) return;
-      submit("approve", approvalSubmitOptions({ editedArgs, rememberScope }));
+      if (editedArgs !== null) send("allow", { editedArgs, rememberId });
     },
-    [argsEditor, submit],
+    [argsEditor, send],
   );
-
-  const decline = useCallback(() => {
-    submit("deny");
-  }, [submit]);
-
+  const decline = useCallback(() => send("deny"), [send]);
   useEffect(() => {
     if (!runtimeAvailable) return;
-    return registerActions({
-      approve: () => approve(),
-      decline,
-    });
+    return registerActions({ approve: () => approve(), decline });
   }, [approve, decline, runtimeAvailable, registerActions]);
-
   return {
     disabled: !runtimeAvailable || !available,
-    argsReadOnly: responseStaged,
+    argsReadOnly: responseStaged || pending || !!review,
     approve,
     decline,
+    pending,
+    review,
+    back,
+    confirm,
   };
 }

@@ -1,111 +1,136 @@
 package protocol
 
-// Every value except resync is also a subscribable topic; RuntimeTopic derives
-// from these so the two tables cannot disagree.
-type RuntimeEventType string
-
-const (
-	RuntimeFilesChanged         RuntimeEventType = "files.changed"
-	RuntimeSkillsChanged        RuntimeEventType = "skills.changed"
-	RuntimeMCPChanged           RuntimeEventType = "mcp.changed"
-	RuntimePluginsChanged       RuntimeEventType = "plugins.changed"
-	RuntimePluginDataChanged    RuntimeEventType = "plugins.dataChanged"
-	RuntimeSessionsChanged      RuntimeEventType = "sessions.changed"
-	RuntimeShellsChanged        RuntimeEventType = "shells.changed"
-	RuntimeRunsChanged          RuntimeEventType = "runs.changed"
-	RuntimePlanChanged          RuntimeEventType = "plan.changed"
-	RuntimeGoalsChanged         RuntimeEventType = "goals.changed"
-	RuntimeInterruptsChanged    RuntimeEventType = "interrupts.changed"
-	RuntimeHooksChanged         RuntimeEventType = "hooks.changed"
-	RuntimeModelsChanged        RuntimeEventType = "models.changed"
-	RuntimeApprovalsChanged     RuntimeEventType = "approvals.changed"
-	RuntimeProjectsChanged      RuntimeEventType = "projects.changed"
-	RuntimeTaskWorktreesChanged RuntimeEventType = "taskWorktrees.changed"
-	RuntimeResync               RuntimeEventType = "resync"
+import (
+	"reflect"
+	"slices"
+	"time"
 )
 
-type RuntimeTopic string
+//flame:enum
+type TopicName string
 
 const (
-	TopicFilesChanged         = RuntimeTopic(RuntimeFilesChanged)
-	TopicSkillsChanged        = RuntimeTopic(RuntimeSkillsChanged)
-	TopicMCPChanged           = RuntimeTopic(RuntimeMCPChanged)
-	TopicPluginsChanged       = RuntimeTopic(RuntimePluginsChanged)
-	TopicPluginDataChanged    = RuntimeTopic(RuntimePluginDataChanged)
-	TopicSessionsChanged      = RuntimeTopic(RuntimeSessionsChanged)
-	TopicShellsChanged        = RuntimeTopic(RuntimeShellsChanged)
-	TopicRunsChanged          = RuntimeTopic(RuntimeRunsChanged)
-	TopicPlanChanged          = RuntimeTopic(RuntimePlanChanged)
-	TopicGoalsChanged         = RuntimeTopic(RuntimeGoalsChanged)
-	TopicInterruptsChanged    = RuntimeTopic(RuntimeInterruptsChanged)
-	TopicHooksChanged         = RuntimeTopic(RuntimeHooksChanged)
-	TopicModelsChanged        = RuntimeTopic(RuntimeModelsChanged)
-	TopicApprovalsChanged     = RuntimeTopic(RuntimeApprovalsChanged)
-	TopicProjectsChanged      = RuntimeTopic(RuntimeProjectsChanged)
-	TopicTaskWorktreesChanged = RuntimeTopic(RuntimeTaskWorktreesChanged)
+	TopicSessions     TopicName = "sessions"
+	TopicRuns         TopicName = "runs"
+	TopicRequests     TopicName = "requests"
+	TopicSettings     TopicName = "settings"
+	TopicGoals        TopicName = "goals"
+	TopicPlan         TopicName = "plan"
+	TopicProjects     TopicName = "projects"
+	TopicBackground   TopicName = "background"
+	TopicWorkspaces   TopicName = "workspaces"
+	TopicWorkspace    TopicName = "workspace"
+	TopicTasks        TopicName = "tasks"
+	TopicShells       TopicName = "shells"
+	TopicModels       TopicName = "models"
+	TopicUsage        TopicName = "usage"
+	TopicTrajectory   TopicName = "trajectory"
+	TopicFeedback     TopicName = "feedback"
+	TopicPolicy       TopicName = "policy"
+	TopicTools        TopicName = "tools"
+	TopicHooks        TopicName = "hooks"
+	TopicSkills       TopicName = "skills"
+	TopicMCP          TopicName = "mcp"
+	TopicPlugins      TopicName = "plugins"
+	TopicComponents   TopicName = "components"
+	TopicBindings     TopicName = "bindings"
+	TopicContribution TopicName = "contribution"
 )
 
-func RuntimeTopics() []RuntimeTopic {
-	return []RuntimeTopic{
-		TopicFilesChanged, TopicSkillsChanged, TopicMCPChanged, TopicPluginsChanged, TopicPluginDataChanged,
-		TopicSessionsChanged, TopicShellsChanged, TopicRunsChanged, TopicPlanChanged, TopicGoalsChanged,
-		TopicInterruptsChanged, TopicHooksChanged,
-		TopicModelsChanged, TopicApprovalsChanged, TopicProjectsChanged, TopicTaskWorktreesChanged,
+const MaxSubscriptionTopics = 32
+
+func TopicNames() []TopicName {
+	names, _ := WireEnumValues(reflect.TypeFor[TopicName]())
+	out := make([]TopicName, len(names))
+	for i, name := range names {
+		out[i] = TopicName(name)
 	}
+	return out
 }
 
-func (RuntimeTopic) wireEnumValues() []string {
-	topics := RuntimeTopics()
-	values := make([]string, 0, len(topics))
-	for _, topic := range topics {
-		values = append(values, string(topic))
+type Topic struct {
+	Name        TopicName `json:"name"`
+	SessionID   string    `json:"sessionId,omitzero"`
+	ProjectID   string    `json:"projectId,omitzero"`
+	WorkspaceID string    `json:"workspaceId,omitzero"`
+	Source      *Source   `json:"source,omitzero"`
+	WatchID     string    `json:"watchId,omitzero"`
+	Paths       []string  `json:"paths,omitempty"`
+}
+
+func (t Topic) Clone() Topic {
+	if t.Source != nil {
+		t.Source = new(*t.Source)
 	}
-	return values
+	t.Paths = slices.Clone(t.Paths)
+	return t
 }
 
-func (RuntimeEventType) wireEnumValues() []string {
-	return append(RuntimeTopic("").wireEnumValues(), string(RuntimeResync))
+type WatchRuntimeRequest struct {
+	Topics []Topic `json:"topics"`
 }
+
+type CatalogStart struct {
+	Topics  []Topic   `json:"topics"`
+	ReadyAt time.Time `json:"readyAt"`
+}
+
+// Invalidation carries no decision. Re-read the named scope to obtain its current state.
+type Invalidation struct {
+	Topic        Topic     `json:"topic"`
+	Ref          *Ref      `json:"ref,omitzero"`
+	At           time.Time `json:"at"`
+	ChangedPaths []string  `json:"changedPaths,omitempty"`
+}
+
+//flame:enum
+type ResyncReason string
 
 const (
-	MaxSubscriptionTopics  = 32
-	MaxSubscriptionWatches = 32
+	ResyncGap           ResyncReason = "gap"
+	ResyncAccessChanged ResyncReason = "accessChanged"
+	ResyncOverload      ResyncReason = "overload"
 )
 
-type RuntimeSubscribeRequest struct {
-	Topics  []RuntimeTopic `json:"topics"`
-	Watches []WatchSpec    `json:"watches,omitempty"`
+type CatalogResync struct {
+	Topics []Topic      `json:"topics"`
+	Reason ResyncReason `json:"reason"`
 }
 
-type WatchSpec struct {
-	WatchID   string       `json:"watchId"`
-	Workspace WorkspaceRef `json:"workspace"`
-	Paths     []string     `json:"paths,omitempty"`
+type CatalogEvent struct {
+	Invalidate *Invalidation  `json:"invalidate,omitzero"`
+	Resync     *CatalogResync `json:"resync,omitzero"`
 }
 
-type RuntimeSubscribeResponse struct{}
-
-type RuntimeEventNotification struct {
-	Event RuntimeEvent `json:"event"`
+func (event CatalogEvent) Affects(names ...TopicName) bool {
+	if event.Resync != nil {
+		return slices.ContainsFunc(event.Resync.Topics, func(topic Topic) bool { return slices.Contains(names, topic.Name) })
+	}
+	return event.Invalidate != nil && slices.Contains(names, event.Invalidate.Topic.Name)
 }
 
-// The largest sequence that stays an exact integer after JSON decoding in
-// JavaScript; an imprecise sequence would make gap detection lie.
-const MaximumRuntimeEventSequence = MaximumExactJSONInteger
+func (t Topic) Equal(other Topic) bool {
+	if (t.Source == nil) != (other.Source == nil) || (t.Source != nil && *t.Source != *other.Source) {
+		return false
+	}
+	return t.Name == other.Name && t.SessionID == other.SessionID && t.ProjectID == other.ProjectID && t.WorkspaceID == other.WorkspaceID && t.WatchID == other.WatchID && slices.Equal(t.Paths, other.Paths)
+}
 
-// Every variant is an invalidation, not a payload: a status or count here would be
-// a second source of truth that drifts once a frame is dropped.
-type RuntimeEvent struct {
-	Type     RuntimeEventType `json:"type"`
-	Sequence uint64           `json:"sequence"`
+func (req WatchRuntimeRequest) Contains(topic Topic) bool {
+	return slices.ContainsFunc(req.Topics, topic.Equal)
+}
 
-	WatchID    string         `json:"watchId,omitempty"`
-	Workspace  *WorkspaceRef  `json:"workspace,omitzero"`
-	Paths      []string       `json:"paths,omitempty"`
-	Names      []string       `json:"names,omitempty"`
-	Servers    []MCPServerID  `json:"servers,omitempty"`
-	SessionIDs []string       `json:"sessionIds,omitempty"`
-	RunIDs     []string       `json:"runIds,omitempty"`
-	Topics     []RuntimeTopic `json:"topics,omitempty"`
-	WatchIDs   []string       `json:"watchIds,omitempty"`
+func (req WatchRuntimeRequest) Accepts(event CatalogEvent) bool {
+	if event.Invalidate != nil && event.Resync == nil {
+		return req.Contains(event.Invalidate.Topic) && !event.Invalidate.At.IsZero() && (len(event.Invalidate.ChangedPaths) == 0 || event.Invalidate.Topic.Name == TopicWorkspace)
+	}
+	if event.Resync == nil || event.Invalidate != nil || len(event.Resync.Topics) == 0 {
+		return false
+	}
+	for i, topic := range event.Resync.Topics {
+		if !req.Contains(topic) || slices.ContainsFunc(event.Resync.Topics[:i], topic.Equal) {
+			return false
+		}
+	}
+	return true
 }

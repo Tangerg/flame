@@ -1,50 +1,88 @@
-import { type Model, type Provider, type RoleModel } from "@flame/runtime-client/wire";
+import { type ModelInfo, type Provider, type RoleModel } from "@flame/runtime-client/wire";
 import { VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW } from "./agentFixtureFacts";
-export const VISUAL_MODELS: Model[] = [
+const catalogEntry = {
+  default: false,
+  deprecated: false,
+  enabled: true,
+  pricing: [],
+  options: { type: "object", additionalProperties: false },
+  limits: {},
+  capabilities: {
+    input: [],
+    output: [],
+    efforts: [],
+    reasoning: false,
+    tools: false,
+    structured: false,
+  },
+} satisfies Omit<ModelInfo, "provider" | "model" | "name">;
+export const VISUAL_MODELS: ModelInfo[] = [
   {
-    id: "gpt-5.6-sol",
+    ...catalogEntry,
+    model: "gpt-5.6-sol",
     provider: "openai",
-    displayName: "GPT-5.6 Sol",
+    name: "GPT-5.6 Sol",
     default: true,
     capabilities: {
-      inputModalities: ["text", "image", "pdf"],
-      outputModalities: ["text"],
+      input: ["text", "image", "pdf"],
+      output: ["text"],
       reasoning: true,
-      reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
-      reasoningDefaultLevel: "medium",
-      toolUse: true,
-      structuredOutput: true,
+      efforts: ["none", "low", "medium", "high", "xhigh", "max"],
+      defaultEffort: "medium",
+      tools: true,
+      structured: true,
     },
-    tokenLimits: {
-      contextWindow: VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW,
-      maxInputTokens: 922_000,
-      maxOutputTokens: 128_000,
+    limits: {
+      context: String(VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW),
+      maxInput: "922000",
+      maxOutput: "128000",
     },
     knowledgeCutoff: "2026-02-16",
   },
   {
-    id: "qwen-mt-plus",
+    ...catalogEntry,
+    model: "qwen-mt-plus",
     provider: "alibaba",
-    displayName: "Qwen MT Plus",
-    capabilities: { inputModalities: ["text"], outputModalities: ["text"] },
-    tokenLimits: { contextWindow: 32_768 },
+    name: "Qwen MT Plus",
+    capabilities: { ...catalogEntry.capabilities, input: ["text"], output: ["text"] },
+    limits: { context: "32768" },
   },
 ];
 
+const providerFacts = {
+  enabled: true,
+  endpoint: "configurable",
+  credentialRequired: true,
+  source: {
+    installationId: "providers",
+    release: "b".repeat(64),
+    contributionId: "model-provider",
+    contract: "flame.model-provider",
+    contractDigest: "c".repeat(64),
+  },
+} as const;
 const VISUAL_PROVIDERS: Provider[] = [
   {
+    ...providerFacts,
     id: "openai",
+    version: "openai",
+    name: "OpenAI",
     baseUrl: "https://api.openai.com/v1",
-    credential: { masked: "sk-…7F2A", source: "stored" },
-    credentialRequirement: "apiKeyRequired",
+    credential: { configured: true },
+    credentialSource: "stored",
+
     configured: true,
     embeddingCapable: true,
     defaultEmbeddingModel: "text-embedding-3-large",
   },
   {
+    ...providerFacts,
     id: "anthropic",
+    version: "anthropic",
+    name: "Anthropic",
+    credential: { configured: false },
     baseUrl: "https://api.anthropic.com",
-    credentialRequirement: "apiKeyRequired",
+
     configured: false,
     embeddingCapable: false,
   },
@@ -52,7 +90,7 @@ const VISUAL_PROVIDERS: Provider[] = [
 
 export interface VisualModelFacts {
   providers: Provider[];
-  models: Model[];
+  models: ModelInfo[];
   utility: RoleModel;
   embedding: RoleModel;
 }
@@ -63,7 +101,7 @@ export const VISUAL_MODEL_FACTS: VisualModelFacts = {
   utility: {
     role: "utility",
     version: "initial-utility",
-    model: { provider: VISUAL_MODELS[0]!.provider, model: VISUAL_MODELS[0]!.id },
+    model: { provider: VISUAL_MODELS[0]!.provider, model: VISUAL_MODELS[0]!.model },
   },
   embedding: { role: "embedding", version: "initial-embedding", model: null },
 };
@@ -74,8 +112,8 @@ export const SCROLLING_MODEL_FACTS: VisualModelFacts = {
     ...VISUAL_MODELS,
     ...Array.from({ length: 20 }, (_, index) => ({
       ...VISUAL_MODELS[0]!,
-      id: `panel-focus-${index}`,
-      displayName: `Panel focus model ${index}`,
+      model: `panel-focus-${index}`,
+      name: `Panel focus model ${index}`,
       default: false,
     })),
   ],
@@ -91,9 +129,9 @@ export const LONG_MODEL_FACTS: VisualModelFacts = {
     defaultEmbeddingModel: `${provider.id}-embedding-default`,
   })),
   models: [
-    { provider: "openai", id: LONG_MODEL_ID, displayName: LONG_MODEL_NAME },
-    { provider: "openai", id: "research-one", displayName: "Research model" },
-    { provider: "anthropic", id: "research-two", displayName: "Research model" },
+    { ...catalogEntry, provider: "openai", model: LONG_MODEL_ID, name: LONG_MODEL_NAME },
+    { ...catalogEntry, provider: "openai", model: "research-one", name: "Research model" },
+    { ...catalogEntry, provider: "anthropic", model: "research-two", name: "Research model" },
   ],
   utility: {
     role: "utility",

@@ -6,6 +6,7 @@ export const fr = {
   copy: "Copier le chemin",
   reveal: "Afficher dans le Finder",
   added: "Ajouté",
+  conflict: "Conflit",
   untracked: "Non suivi",
   modified: "Modifié",
   deleted: "Supprimé",

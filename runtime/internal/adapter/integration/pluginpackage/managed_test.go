@@ -65,7 +65,7 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	installation, err := plugin.New(testsupport.InstallationID(t), source, release)
+	installation, err := plugin.New(testsupport.InstallationID(t), plugins.DistributionSource(release.Name(), release.Digest()), release)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestMissingManagedCompanionKeepsNativeActivationAndManagementUsable(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	installation, err := plugin.New(testsupport.InstallationID(t), source, release)
+	installation, err := plugin.New(testsupport.InstallationID(t), plugins.DistributionSource(release.Name(), release.Digest()), release)
 	if err != nil {
 		t.Fatal(err)
 	}

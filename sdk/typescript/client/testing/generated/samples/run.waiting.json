@@ -1,0 +1,32 @@
+{
+  "id": "run_03",
+  "sessionId": "ses_01",
+  "model": {
+    "provider": "anthropic",
+    "model": "claude-opus-4-8"
+  },
+  "status": "waiting",
+  "createdAt": "2026-07-07T10:00:00Z",
+  "historyId": "history01",
+  "rootRunId": "run_03",
+  "stopping": false,
+  "recovering": false,
+  "actions": {
+    "cancel": {
+      "allowed": true,
+      "condition": {
+        "token": "condition01"
+      }
+    },
+    "steer": {
+      "allowed": false,
+      "reason": "run_waiting"
+    },
+    "respond": {
+      "allowed": true,
+      "condition": {
+        "token": "condition02"
+      }
+    }
+  }
+}

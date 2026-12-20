@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/models/catalog"
 	"github.com/samber/lo"
@@ -139,6 +141,9 @@ func connectionFromProvider(providerID string, entry provider.Provider) (modelpr
 	if entry.ID() != providerID {
 		return modelprovider.Connection{}, errors.New("model: provider registry identity mismatch")
 	}
+	if !entry.Enabled() {
+		return modelprovider.Connection{}, modelapp.ErrProviderDisabled
+	}
 	connection := modelprovider.Connection{Provider: providerID}
 	if key, present := entry.APIKey(); present {
 		connection.APIKey = key.Reveal()
@@ -149,20 +154,16 @@ func connectionFromProvider(providerID string, entry provider.Provider) (modelpr
 	return connection, connection.Validate()
 }
 
-func (c *ChatResolver) ValidateChatModel(ctx context.Context, providerID, model string) error {
-	return validateByOpening(ctx, providerID, model, c.ResolveChat)
+func (c *ChatResolver) ValidateChatModel(ctx context.Context, selection flamemodel.Selection) error {
+	return validateByOpening(ctx, selection, c.ResolveChat)
 }
 
 // A model is valid when its provider can open it; the handle is released at once.
 func validateByOpening[M interface{ Close(context.Context) error }](
 	ctx context.Context,
-	providerID, model string,
+	selection flamemodel.Selection,
 	open func(context.Context, flamemodel.Selection) (M, error),
 ) error {
-	selection, err := flamemodel.New(providerID, model)
-	if err != nil {
-		return err
-	}
 	resolved, err := open(ctx, selection)
 	if err != nil {
 		return err

@@ -1,5 +1,5 @@
 import { type ComponentContext } from "@flame/component-sdk";
-import { type Model } from "@flame/runtime-client/wire";
+import { type ModelInfo } from "@flame/runtime-client/wire";
 import {
   type MethodInputs,
   type MethodOutputs,
@@ -17,7 +17,7 @@ export type Notice = string | MethodOutputs[typeof METHODS.runNow];
 export type Edit = { basis?: Schedule; draft: Draft };
 export type ModelRead = {
   source: Pick<ComponentContext, "runtime" | "track" | "signal">;
-  catalogs: Map<string, Model[]>;
+  catalogs: Map<string, ModelInfo[]>;
   loading: boolean;
   error?: string;
 };

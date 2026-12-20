@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -95,14 +97,14 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}}, nil
+		return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
 	})}
 	cfg := protocolRuntimeConfig(t, stores, model)
 	cfg.toolResultOffloadThreshold = new(512)
 	host := poMCPOpen(t, cfg)
 	api := host.api
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, source), Title: "Offloaded Tool result",
 	})
 	if err != nil {
@@ -114,7 +116,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "offloaded Tool result")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run did not complete: %+v, %v", finished, err)
 	}
@@ -145,97 +147,132 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		}
 	}
 
-	preview, err := api.PreviewSessionFork(ctx, protocol.PreviewSessionForkRequest{SessionID: session.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	forked, err := host.Endpoint().Call[protocol.ForkSessionRequest, *protocol.Session](
-		ctx, delivery.Name("history.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Worktree: &preview.Worktree},
-		protocol.CallMetadata{IdempotencyKey: "fork-offloaded-tool-result"},
+	preview := reviewFork(t, host.Endpoint(), session.ID, "", "", true)
+	forked, err := host.Endpoint().Call[protocol.Confirmation, *protocol.Forked](
+		ctx, delivery.Name("history.fork"), protocol.Confirmation{Preview: preview.Preview},
+		protocol.CommandOptions{IdempotencyKey: "fork-offloaded-tool-result"},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertOriginal(forked.ID)
-	exported, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-	if err != nil || exported.Artifact == nil {
+	assertOriginal(forked.Session.ID)
+	exported, err := api.exportArchive(ctx, session.ID)
+	if err != nil || exported == nil {
 		t.Fatalf("expected a portable Session artifact: %v", err)
 	}
-	archive := *exported.Artifact
-	if len(archive.ToolResults) != 1 || archive.ToolResults[0].Body != original.Body {
+	archive := *exported
+	if len(archive.ToolResults) == 0 || !slices.ContainsFunc(archive.Blobs, func(blob protocol.ArchiveBlob) bool { return string(blob.Data) == original.Body }) {
 		t.Fatal("portable export lost the original tool text")
 	}
-	if _, err := callSessionRollback(ctx, host.Endpoint(), protocol.RollbackSessionRequest{
-		SessionID: session.ID, ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
-	}, "retire-tool-offload-history"); err != nil {
+	if _, err := callSessionRollback(ctx, host.Endpoint(), reviewRollback(t, host.Endpoint(), session.ID, "", protocol.RollbackHistory), "retire-tool-offload-history"); err != nil {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
-	if _, err := callSessionImport(ctx, host.Endpoint(), archive); err != nil {
+	if _, err := restoreArchive(ctx, host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
 	}
 	assertOriginal(session.ID)
 
 	checkToolResultArchive(t, host, archive)
 	assertOriginal(session.ID)
-	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, session.ID)); err != nil {
+	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, session.ID)); err != nil {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
-	assertOriginal(forked.ID)
+	assertOriginal(forked.Session.ID)
 }
 
-func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.SessionArtifact) {
+func checkToolResultArchive(t *testing.T, host *poMCPRuntime, archive protocol.Archive) {
 	t.Helper()
 	activateWorkflow(host, filepath.Join(firstPartyPackages, "trajectory"), "markdown", pluginsdk.SessionMarkdownReference, "markdown-export")
 	render := func() string {
 		t.Helper()
-		response := host.must("history.export", protocol.ExportSessionRequest{SessionID: archive.Session.ID, Format: protocol.ExportFormatMarkdown}, "")
-		return response.(*protocol.ExportSessionResponse).Markdown
+		body, err := host.api.exportFile(t.Context(), archive.Session.ID, protocol.ExportMarkdown)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
 	}
-	attachment := archive.ToolResults[0]
-	orphan := attachment
+	position := slices.IndexFunc(archive.ToolResults, func(result protocol.ArchiveResult) bool { return result.BodySHA != "" || result.ModelOnlySHA != "" })
+	if position < 0 {
+		t.Fatal("missing tool result offload")
+	}
+	attachment := &archive.ToolResults[position]
+	orphan := *attachment
 	orphan.ItemID = "item_missing"
-	duplicate := attachment
-	duplicate.ID = "SECOND"
-	nonTool := attachment
+	nonTool := *attachment
 	nonTool.ItemID = archive.Items[0].ID
-	for _, invalid := range [][]protocol.ArtifactToolResult{{orphan}, {nonTool}, {attachment, duplicate}} {
+	for _, invalid := range []protocol.ArchiveResult{orphan, nonTool, *attachment} {
 		rejected := archive
-		rejected.ToolResults = invalid
-		if _, err := callSessionImport(t.Context(), host.Endpoint(), rejected); !errors.Is(err, protocol.ErrInvalidParams) {
+		rejected.ToolResults = append(slices.Clone(archive.ToolResults), invalid)
+		if _, err := restoreArchive(t.Context(), host.Endpoint(), rejected); !errors.Is(err, protocol.ErrArchiveInvalid) {
 			t.Fatalf("invalid tool result binding returned %v", err)
 		}
 	}
-	owner := slices.IndexFunc(archive.Items, func(item protocol.ArtifactItem) bool { return item.ID == attachment.ItemID })
-	if owner < 0 || archive.Items[owner].Tool == nil {
+	owner := slices.IndexFunc(archive.Items, func(item protocol.ArchiveItem) bool { return item.ID == attachment.ItemID })
+	if owner < 0 || archive.Items[owner].Body.Tool == nil {
 		t.Fatal("offloaded result has no tool item")
 	}
-	attachment.ModelOnly = false
-	archive.ToolResults = []protocol.ArtifactToolResult{attachment}
-	archive.Items[owner].Tool.Result = []byte(`"short preview"`)
-	if _, err := callSessionImport(t.Context(), host.Endpoint(), archive); err != nil {
+	if attachment.ModelOnlySHA != "" {
+		attachment.BodySHA, attachment.ModelOnlySHA = attachment.ModelOnlySHA, ""
+	}
+	var full string
+	for _, blob := range archive.Blobs {
+		if blob.SHA256 == attachment.BodySHA {
+			full = string(blob.Data)
+		}
+	}
+	if full == "" {
+		t.Fatal("empty offload")
+	}
+	tool := &archive.Items[owner].Body
+	tool.Result = []protocol.Block{{Kind: protocol.BlockText, Text: "short preview"}}
+	tool.ResultRef, tool.Structured = nil, nil
+	attachment.Result = []byte(`"short preview"`)
+	if _, err := restoreArchive(t.Context(), host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
 	}
-	if text := render(); !strings.Contains(text, attachment.Body) || strings.Contains(text, "short preview") || strings.Contains(text, "### Model-visible text evidence") {
+	if text := render(); !strings.Contains(text, full) || strings.Contains(text, "short preview") || strings.Contains(text, "### Model-visible text evidence") {
 		t.Fatal("the installed Markdown renderer did not replace the preview with the full tool text")
 	}
 
-	archive.ToolResults[0].ModelOnly = true
-	for index := range archive.Items {
-		item := &archive.Items[index]
+	attachment.ModelOnlySHA, attachment.BodySHA = attachment.BodySHA, ""
+	for i := range archive.Items {
+		item := &archive.Items[i]
 		if item.ID == attachment.ItemID {
-			item.Tool.Result = []byte("null")
-			item.Tool.Arguments = map[string]any{"id": int64(9007199254740993)}
-		} else if item.Tool != nil {
-			item.Tool.Result = nil
+			item.Body.Structured = []byte("null")
+			item.Body.Result = []protocol.Block{}
+			var args map[string]jsontext.Value
+			if err := json.Unmarshal(item.Body.Arguments, &args); err != nil {
+				t.Fatal(err)
+			}
+			args["id"] = jsontext.Value("9007199254740993")
+			item.Body.Arguments = testsupport.Must(json.Marshal(args, json.Deterministic(true)))
+			var invocation map[string]jsontext.Value
+			if err := json.Unmarshal(attachment.Invocation, &invocation); err != nil {
+				t.Fatal(err)
+			}
+			invocation["arguments"] = item.Body.Arguments
+			var err error
+			attachment.Invocation, err = json.Marshal(invocation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			attachment.Result = []byte("null")
+		} else if item.Body.Tool != nil {
+			item.Body.Result, item.Body.Structured, item.Body.ResultRef = nil, nil, nil
+			for n := range archive.ToolResults {
+				if archive.ToolResults[n].ItemID == item.ID {
+					archive.ToolResults[n].Result = []byte("null")
+				}
+			}
 		}
 	}
-	if _, err := callSessionImport(t.Context(), host.Endpoint(), archive); err != nil {
+	if _, err := restoreArchive(t.Context(), host.Endpoint(), archive); err != nil {
 		t.Fatal(err)
 	}
 	rendered := render()
-	for _, text := range []string{"### Result (JSON)\n\n```json\nnull", "No result was recorded.", "9007199254740993", "### Model-visible text evidence", attachment.Body} {
+	for _, text := range []string{"### Result (JSON)\n\n```json\nnull", "No result was recorded.", "9007199254740993", "### Model-visible text evidence", full} {
 		if !strings.Contains(rendered, text) {
 			t.Fatalf("missing Markdown evidence %.64q", text)
 		}

@@ -20,7 +20,7 @@ export interface WorkIndexActions {
   canCreateSession: boolean;
   createSession: (projectId?: string) => void;
   chooseSessionFolder: () => void;
-  startSessionInFolder: (cwd: string, projectId?: string) => void;
+  startSessionInFolder: (workspaceId: string, projectId?: string) => void;
   selectSession: (id: string) => void;
   openSettings: (origin: HTMLElement) => void;
 }
@@ -64,10 +64,10 @@ export function useWorkIndexActions(): WorkIndexActions {
         workspaceAccess.navigation.closeCompactSidebar();
         directoryAccess.open();
       },
-      startSessionInFolder: (cwd, projectId) => {
+      startSessionInFolder: (workspaceId, projectId) => {
         if (!runtimeCommandsAvailable(runtimeAccess)) return;
         void create({
-          cwd,
+          workspaceId,
           projectId,
           beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
         }).then((sessionId) => {

@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/base64"
 	json "encoding/json/v2"
 	"errors"
 	"iter"
@@ -22,6 +21,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/Tangerg/scope/tools/content"
@@ -57,7 +57,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(*call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	cfg := testRuntimeConfig(t)
 	cfg.distribution.Shell = shell
@@ -70,14 +70,14 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := cfg.stores.ApprovalModes.SetDefaultMode(t.Context(), approval.ModeYolo); err != nil {
 		t.Fatal(err)
 	}
-	discovery, err := api.Discover(t.Context())
+	discovery, err := api.query[*protocol.DiscoverResponse](t.Context(), "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const token = "remote-shell-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
+		Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		return client
 	}
 	options := func(key string) protocol.CommandOptions {
-		return protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: discovery.Scope}
+		return protocol.CommandOptions{IdempotencyKey: fixtureCommandKey(key), IdempotencyNamespace: discovery.Scope}
 	}
 	first := connect()
 	defer first.Close()
@@ -126,7 +126,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	start := func(client *runtimeclient.Client, key string) (*protocol.Started, *sessionObservation) {
 		t.Helper()
-		observation := observeRemote(t, ctx, client, session.ID, protocol.RequestMeta{})
+		observation := observeRemote(t, ctx, client, session.ID)
 		started, err := client.StartRun(ctx, protocol.StartRunRequest{
 			Target: existingTarget(&observation.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: key}},
 		}, options(key))
@@ -141,7 +141,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		selected.Store(&chat.ToolCall{ID: key, Name: name, Arguments: arguments})
 		ack, events := start(client, key)
 		awaitBoundary(t, events, key)
-		run, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: ack.RunID}, protocol.CallOptions{})
+		run, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: ack.RunID})
 		if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s ended without an observed tool result: %+v %v", key, run, err)
 		}
@@ -157,19 +157,18 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := json.Unmarshal([]byte(output), &launched); err != nil || launched.ShellID == "" {
 		t.Fatalf("background command has no retained identity: %s %v", output, err)
 	}
-	ref := protocol.SessionShellRequest{SessionID: session.ID, ShellID: launched.ShellID}
+	ref := protocol.ShellKey{SessionID: session.ID, ShellID: launched.ShellID}
 	const initial = "origin=server workspace\n"
-	ack, pages, err := first.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.SubscriptionOptions{})
-	if err != nil || ack == nil || *ack != ref {
+	ack, pages, err := first.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: ref})
+	if err != nil || ack == nil || ack.Shell.SessionID != ref.SessionID || ack.Shell.ID != ref.ShellID || ack.From != "0" || ack.Shell.RunID == "" || ack.Shell.ItemID == "" {
 		t.Fatalf("could not follow the live handle: %+v %v", ack, err)
 	}
 	var log string
 	for page, err := range pages {
-		data, decodeErr := base64.StdEncoding.DecodeString(page.Base64)
-		if err != nil || decodeErr != nil || page.Exit != nil || page.Offset != int64(len(log)) {
-			t.Fatalf("streaming live log after %q: %+v %v %v", log, page, err, decodeErr)
+		if err != nil || page.Data == nil || page.Data.Offset != strconv.Itoa(len(log)) || page.Data.Channel != protocol.ShellCombined {
+			t.Fatalf("streaming live log after %q: %+v %v", log, page, err)
 		}
-		log += string(data)
+		log += string(page.Data.Bytes)
 		if strings.HasSuffix(log, initial) {
 			break
 		}
@@ -183,9 +182,8 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	second := connect()
 	defer second.Close()
-	active, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
-	if err != nil || len(active.Data) != 1 || active.Data[0].ID != ref.ShellID || active.Data[0].Exit != nil ||
-		!strings.Contains(active.Data[0].Command, "origin.txt") {
+	active, err := second.ListShells(ctx, protocol.ListShellsRequest{SessionID: session.ID})
+	if err != nil || len(active.Data) != 1 || active.Data[0].ID != ref.ShellID || active.Data[0].State != protocol.ShellRunning || active.Data[0].RunID != ack.Shell.RunID || active.Data[0].ItemID != ack.Shell.ItemID || active.Data[0].Title != "Start a workspace watcher" {
 		t.Fatalf("reconnection did not find the live original command: %+v %v", active, err)
 	}
 	var waiting struct {
@@ -197,10 +195,10 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := json.Unmarshal([]byte(observation), &waiting); err != nil || waiting.ShellID != ref.ShellID || waiting.Status != "still running" {
 		t.Fatalf("bounded read of a live command = %s, %v", observation, err)
 	}
-	info, err := second.ReadWorkspaceFile(ctx, protocol.ReadFileRequest{
-		Workspace: protocol.WorkspaceRef{Path: active.Data[0].Directory}, Path: "origin.txt",
-	}, protocol.CallOptions{})
-	if err != nil || info.Content != "server workspace\n" {
+	info, err := second.ReadFile(ctx, protocol.ReadFileRequest{
+		WorkspaceID: testWorkspaceID(t, api, workspace), Path: "origin.txt", Mode: protocol.ReadText,
+	})
+	if err != nil || info.Text == nil || *info.Text != "server workspace\n" {
 		t.Fatalf("workspace reader diverged from the shell's directory: %+v %v", info, err)
 	}
 	other, err := second.CreateSession(ctx, protocol.CreateSessionRequest{
@@ -209,30 +207,32 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{
-		SessionShellRequest: protocol.SessionShellRequest{SessionID: other.ID, ShellID: ref.ShellID},
-	}, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
+	if _, _, err := second.WatchShell(ctx, protocol.WatchShellRequest{
+		ShellKey: protocol.ShellKey{SessionID: other.ID, ShellID: ref.ShellID},
+	}); !errors.Is(err, protocol.ErrOutputReleased) {
 		t.Fatalf("another Session could observe the original handle: %v", err)
 	}
-	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); !errors.Is(err, protocol.ErrSessionBusy) {
-		t.Fatalf("release before exit = %v", err)
+	stale := protocol.ReleaseShellRequest{ShellKey: ref, Version: active.Data[0].Version}
+	if _, err := second.ReleaseShell(ctx, stale, options("release-before-exit")); !errors.Is(err, protocol.ErrShellRunning) {
+		t.Fatalf("release before exit: %v", err)
 	}
-	if result := host.Endpoint().Invoke(ctx, delivery.Name("shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
-		t.Fatalf("shell stop admitted a key the Shell does not own: %v", result.Failure)
+	stopRequest := protocol.StopShellRequest{ShellKey: ref, Reason: "retire workspace watcher"}
+	if result := host.Endpoint().Invoke(ctx, delivery.Name("shells.stop"), stopRequest, protocol.CommandOptions{}); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		t.Fatalf("shell stop admitted no key: %v", result.Failure)
 	}
-	resume := protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: int64(len(log))}
+	resume := protocol.WatchShellRequest{ShellKey: ref, Offset: strconv.Itoa(len(log))}
 	beyond := resume
-	beyond.Offset++
-	if _, _, err := second.SubscribeSessionShell(ctx, beyond, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrInvalidParams) {
-		t.Fatalf("subscribing beyond the live end = %v", err)
+	beyond.Offset = strconv.Itoa(len(log) + 1)
+	if _, _, err := second.WatchShell(ctx, beyond); !errors.Is(err, protocol.ErrOffsetInvalid) {
+		t.Fatalf("subscribing beyond the live end: %v", err)
 	}
-	_, resumed, err := second.SubscribeSessionShell(ctx, resume, protocol.SubscriptionOptions{})
+	_, resumed, err := second.WatchShell(ctx, resume)
 	if err != nil {
 		t.Fatal(err)
 	}
 	next, stop := iter.Pull2(resumed)
 	defer stop()
-	if page, err, ok := next(); !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset || page.NextOffset != resume.Offset || page.Base64 != "" {
+	if page, err, ok := next(); !ok || err != nil || page.Data == nil || page.Data.Offset != resume.Offset || page.Data.Next != resume.Offset || len(page.Data.Bytes) != 0 {
 		t.Fatalf("first page after reconnect = %+v %v", page, err)
 	}
 	prefixLength := int64(len(log) - len(initial))
@@ -246,11 +246,12 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, err, ok := next()
-	if !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset || page.Base64 != base64.StdEncoding.EncodeToString([]byte("advanced\n")) {
+	if !ok || err != nil || page.Data == nil || page.Data.Offset != resume.Offset || string(page.Data.Bytes) != "advanced\n" {
 		t.Fatalf("missing live output alongside model observation: %+v %v", page, err)
 	}
-	if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
-		t.Fatal(err)
+	stopped, err := second.StopShell(ctx, stopRequest, options("stop-watcher"))
+	if err != nil || stopped.ID != ref.ShellID || stopped.State != protocol.ShellStopping && stopped.State != protocol.ShellExited {
+		t.Fatalf("stop: %+v %v", stopped, err)
 	}
 	awaitBoundary(t, watcher, "read_shell_output")
 	if raw := toolOutput(follow); !strings.Contains(raw, "advanced") || !strings.Contains(raw, "origin=server workspace") {
@@ -272,7 +273,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		return text
 	}
 	want := log + "advanced\n"
-	if page, err, ok := next(); !ok || err != nil || page.Exit == nil || !page.Exit.Killed || page.Offset != int64(len(want)) || page.Base64 != "" {
+	if page, err, ok := next(); !ok || err != nil || page.Exit == nil || page.Exit.State != protocol.ShellExited || page.Exit.Signal == "" || page.Exit.Next != strconv.Itoa(len(want)) {
 		t.Fatalf("missing exit after last output: %+v %v", page, err)
 	}
 	if page, err, ok := next(); ok {
@@ -284,22 +285,65 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if got := read("repeat-log-read"); got != want {
 		t.Fatalf("reconnected client did not replay original log: %q", got)
 	}
-	_, replay, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: prefixLength}, protocol.SubscriptionOptions{})
+	_, replay, err := second.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: ref, Offset: strconv.FormatInt(prefixLength, 10)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	last, closeReplay := iter.Pull2(replay)
 	defer closeReplay()
 	page, err, ok = last()
-	if !ok || err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
-		page.Base64 != base64.StdEncoding.EncodeToString([]byte(want[prefixLength:])) ||
-		page.Offset != prefixLength || page.NextOffset != int64(len(want)) || page.HasMore || page.Dropped {
-		t.Fatalf("original terminal log page = %+v, %v", page, err)
+	if !ok || err != nil || page.Data == nil || page.Data.ShellID != ref.ShellID || string(page.Data.Bytes) != want[prefixLength:] || page.Data.Offset != strconv.FormatInt(prefixLength, 10) || page.Data.Next != strconv.Itoa(len(want)) || page.Data.HasMore {
+		t.Fatalf("original terminal log page: %+v %v", page, err)
 	}
-	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
-		t.Fatal(err)
+	if end, err, ok := last(); !ok || err != nil || end.Exit == nil || end.Exit.Signal == "" || end.Exit.Next != page.Data.Next {
+		t.Fatalf("original terminal log exit: %+v %v", end, err)
 	}
-	if _, _, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
+	if _, err := second.ReleaseShell(ctx, stale, options("release-stale")); !errors.Is(err, protocol.ErrVersionConflict) {
+		t.Fatalf("stale release: %v", err)
+	}
+	done, err := second.ListShells(ctx, protocol.ListShellsRequest{SessionID: ref.SessionID, ShellID: ref.ShellID, RunID: ack.Shell.RunID, State: protocol.ShellExited})
+	if err != nil || len(done.Data) != 1 || done.Data[0].Signal == "" || done.Data[0].Next != strconv.Itoa(len(want)) {
+		t.Fatalf("terminal filter: %+v %v", done, err)
+	}
+	// Lose only the final write after dispatch. A later replay must not
+	// attempt to stop the shell again, even after its handle disappears.
+	uncertain := options("stop-ended-lost-receipt")
+	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_stop_receipt
+        BEFORE UPDATE OF kind ON idempotency_records
+        WHEN OLD.method='shells.stop' AND OLD.kind='pending_response' AND NEW.kind='response'
+        BEGIN SELECT RAISE(ABORT, 'lost stop receipt'); END`)
+	_, err = second.StopShell(ctx, stopRequest, uncertain)
+	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER lose_stop_receipt")
+	if !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrOutcomeUnknown) {
+		t.Fatalf("lost dispatch receipt: %v", err)
+	}
+	lookup, err := second.GetCommand(ctx, protocol.GetCommandRequest{Key: uncertain.IdempotencyKey})
+	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionUnconfirmed || lookup.Decision == nil || lookup.Decision.Failure == nil || lookup.Decision.Failure.Code != protocol.ErrOutcomeUnknown.Error() {
+		t.Fatalf("unconfirmed stop lookup: %+v %v", lookup, err)
+	}
+	if _, err := lookup.Result[protocol.Shell](discovery.Scope, "shells.stop", uncertain.IdempotencyKey); !errors.Is(err, protocol.ErrOutcomeUnknown) {
+		t.Fatalf("stop outcome after receipt loss: %v", err)
+	}
+	release := protocol.ReleaseShellRequest{ShellKey: ref, Version: done.Data[0].Version}
+	removed, err := second.ReleaseShell(ctx, release, options("release-ended"))
+	if err != nil || removed.ID != ref.ShellID {
+		t.Fatalf("release: %+v %v", removed, err)
+	}
+	again, err := second.ReleaseShell(ctx, release, options("release-ended"))
+	if err != nil || *again != *removed {
+		t.Fatalf("release replay: %+v %v", again, err)
+	}
+	if _, err := second.StopShell(ctx, stopRequest, uncertain); !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrOutcomeUnknown) {
+		t.Fatalf("unconfirmed replay after release: %v", err)
+	}
+	proof, err := second.GetCommand(ctx, protocol.GetCommandRequest{Key: uncertain.IdempotencyKey, IncludeResult: new(false)})
+	if err != nil || proof.State != protocol.LookupAccepted || proof.Outcome != protocol.DecisionUnconfirmed || proof.Receipt == nil || proof.Receipt.RequestID != lookup.Receipt.RequestID || proof.Decision != nil || proof.Body == nil || proof.Body.State != protocol.BodyNotRequested {
+		t.Fatalf("stop receipt after release: %+v %v", proof, err)
+	}
+	if again, err := second.StopShell(ctx, stopRequest, options("stop-watcher")); err != nil || again.Version != stopped.Version {
+		t.Fatalf("stop replay: %+v %v", again, err)
+	}
+	if _, _, err := second.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: ref}); !errors.Is(err, protocol.ErrOutputReleased) {
 		t.Fatalf("the released log remained attached: %v", err)
 	}
 	if output, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "foreground-release"), filepath.Join(workspace, "foreground-started")).CombinedOutput(); err != nil {
@@ -313,7 +357,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if out, err := ready.Output(); err != nil || string(out) != "ready" {
 		t.Fatalf("foreground shell did not reach barrier: %s %v", out, err)
 	}
-	retained, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
+	retained, err := second.ListShells(ctx, protocol.ListShellsRequest{SessionID: session.ID})
 	if err != nil || len(retained.Data) != 0 {
 		t.Fatalf("foreground shell published a retained handle: %+v %v", retained, err)
 	}

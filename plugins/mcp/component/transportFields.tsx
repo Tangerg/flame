@@ -13,7 +13,6 @@ import {
   Button,
   FormField,
   FormGroup,
-  FormRow,
   Icon,
   Switch,
   TextArea,
@@ -350,75 +349,56 @@ export function StdioFields({
   t,
   edit,
   busy,
-  firstField,
   environmentStored,
   updateDraft,
 }: TransportFieldsProps & { environmentStored: boolean }) {
   const draft = edit.fields;
   return (
     <>
-      <FormRow>
-        <FormField label={t("mcp.form.command.aria")}>
-          <Input
-            ref={firstField}
-            type="text"
-            required
-            aria-label={t("mcp.form.command.aria")}
-            {...LITERAL_INPUT}
-            value={draft.command}
-            onChange={(e) => updateDraft("command", e.target.value)}
-            readOnly={busy}
-            aria-disabled={busy || undefined}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
+      {edit.original?.connection.transport === "stdio" &&
+        !edit.original.connection.args && (
+          <ClearStoredSecret
+            label={t("mcp.form.args.replace")}
+            disabled={busy}
+            clear={draft.args !== undefined}
+            onChange={(replace) =>
+              updateDraft("args", replace ? [] : undefined)
+            }
           />
-        </FormField>
-        <FormField label={t("mcp.form.dir.aria")}>
-          <Input
-            type="text"
-            aria-label={t("mcp.form.dir.aria")}
-            {...LITERAL_INPUT}
-            value={draft.dir}
-            onChange={(e) => updateDraft("dir", e.target.value)}
-            readOnly={busy}
-            aria-disabled={busy || undefined}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
+        )}
+      {edit.argumentsRequired && (
+        <FieldWarning message={t("mcp.form.args.required")} />
+      )}
+      {draft.args && (
+        <FormGroup label={t("mcp.form.args")}>
+          <EditableRows
+            rows={draft.args}
+            busy={busy}
+            addLabel={t("mcp.form.args.add")}
+            removeLabel={t("mcp.form.rows.remove")}
+            newRow={(id) => ({ id, value: "" })}
+            onChange={(value) => updateDraft("args", value)}
+            fields={(row, update) => (
+              <TextArea
+                rows={1}
+                style={entryArea}
+                aria-label={t("mcp.form.args.value")}
+                {...LITERAL_INPUT}
+                value={row.value}
+                onChange={(event) =>
+                  update({ ...row, value: event.currentTarget.value })
+                }
+                readOnly={busy}
+                aria-disabled={busy || undefined}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                {...stylex.props(vocab.mono, vocab.autosize)}
+              />
+            )}
           />
-        </FormField>
-      </FormRow>
-      <FormGroup label={t("mcp.form.args")}>
-        <EditableRows
-          rows={draft.args}
-          busy={busy}
-          addLabel={t("mcp.form.args.add")}
-          removeLabel={t("mcp.form.rows.remove")}
-          newRow={(id) => ({ id, value: "" })}
-          onChange={(value) => updateDraft("args", value)}
-          fields={(row, update) => (
-            <TextArea
-              rows={1}
-              style={entryArea}
-              aria-label={t("mcp.form.args.value")}
-              {...LITERAL_INPUT}
-              value={row.value}
-              onChange={(event) =>
-                update({ ...row, value: event.currentTarget.value })
-              }
-              readOnly={busy}
-              aria-disabled={busy || undefined}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="none"
-              {...stylex.props(vocab.mono, vocab.autosize)}
-            />
-          )}
-        />
-      </FormGroup>
+        </FormGroup>
+      )}
       <CredentialRows
         t={t}
         edit={edit}

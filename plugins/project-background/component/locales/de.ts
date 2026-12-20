@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const de = {
+  previousPage: "Vorherige Seite",
+  nextPage: "Nächste Seite",
   title: "Hintergrundarbeit",
   loading: "Wird geladen…",
   settings: "Hintergrundeinstellungen",

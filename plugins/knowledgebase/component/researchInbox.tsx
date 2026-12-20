@@ -88,14 +88,14 @@ export function InboxSessionLink({
   sessionId,
   label,
   description,
-  interrupt,
+  request,
   t,
 }: {
   context: ComponentContext;
   sessionId: string;
   label: string;
   description?: string;
-  interrupt?: ComponentSessionOpenOptions["interrupt"];
+  request?: ComponentSessionOpenOptions["request"];
   t: Translate;
 }) {
   const { openSession, signal } = context;
@@ -104,7 +104,7 @@ export function InboxSessionLink({
     setError(undefined);
     void openSession?.(
       sessionId,
-      interrupt ? { interrupt } : { refreshHistory: true },
+      request ? { request } : { refreshHistory: true },
     ).then(
       (outcome) => {
         if (outcome === "missing" && !signal.aborted)
@@ -149,7 +149,7 @@ export function ResearchInbox({
 }) {
   const read = useCallback(
     (signal: AbortSignal) =>
-      context.runtime.projects.background.get(project, signal),
+      context.runtime.projects.background({ projectId: project }, signal),
     [context.runtime, project],
   );
   const { value: activity, error: readError } = useInboxRead(
@@ -159,8 +159,8 @@ export function ResearchInbox({
   );
 
   const pending =
-    activity?.recent.flatMap((run) => {
-      const state = runAttention(run.status, run.outcome);
+    activity?.recent.items.flatMap((run) => {
+      const state = runAttention(run.status, run.outcome?.kind);
       return state ? [{ ...run, state }] : [];
     }) ?? [];
   const notices = researchNotices(project, claims, materials, t);
@@ -177,16 +177,16 @@ export function ResearchInbox({
       {readError && <Metadata role="alert">{readError}</Metadata>}
       {activity?.policy.paused && <Metadata>{t("inboxPaused")}</Metadata>}
       <ResearchNoticeRows context={context} notices={notices} />
-      {pending.map(({ runId, sessionId, source, state }) => (
+      {pending.map(({ runId, sessionId, trigger, state }) => (
         <RecordGroup key={runId}>
           <InboxSessionLink
             context={context}
             sessionId={sessionId}
-            label={source.title}
+            label={trigger.occurrenceId}
             t={t}
           />
           <Metadata>
-            {t(state)} · {source.name} · {runId}
+            {t(state)} · {trigger.event} · {runId}
           </Metadata>
         </RecordGroup>
       ))}

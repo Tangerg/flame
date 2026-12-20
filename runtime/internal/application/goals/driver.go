@@ -9,27 +9,31 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
 
 var (
-	ErrGoalActive   = errors.New("goals: a goal is already active for this session")
-	ErrNoSession    = errors.New("goals: session does not exist")
-	ErrGoalConflict = errors.New("goals: goal changed concurrently")
-	ErrClosed       = errors.New("goals: driver closed")
+	ErrGoalExists      = errors.New("goals: the session already has a goal")
+	ErrGoalLocked      = errors.New("goals: this goal is still settling")
+	ErrBudgetExceeded  = errors.New("goals: model call limit reached")
+	ErrWorkflowRefused = errors.New("goals: workflow refused the change")
+	ErrNoSession       = errors.New("goals: session does not exist")
+	ErrClosed          = errors.New("goals: driver closed")
 )
 
 type AutonomousRuns interface {
@@ -110,11 +114,14 @@ func NewDriver(
 func (d *Driver) Unsettled() <-chan struct{} { return d.unsettled }
 
 type StartCommand struct {
-	SessionID    identity.SessionID
-	Replaces     goalref.IncarnationID
-	Objective    string
-	Selection    flamemodel.Selection
-	Capabilities run.Capabilities
+	SessionID     identity.SessionID
+	HistoryID     string
+	SlotVersion   string
+	Replace       *goalref.Target
+	MaxModelCalls int64
+	Objective     string
+	Selection     flamemodel.Selection
+	Capabilities  run.Capabilities
 }
 
 func (d *Driver) Start(ctx context.Context, command StartCommand, complete operation.Reply[goal.Goal]) error {
@@ -124,50 +131,50 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 		return err
 	}
 	defer release()
-	exists, err := d.sessions.Exists(ctx, sessionID)
+	slot, err := d.Slot(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	if !exists {
-		return ErrNoSession
+	if slot.HistoryID != command.HistoryID {
+		return sessions.ErrHistoryChanged
 	}
-	current, err := d.goals.Get(ctx, sessionID)
-	if err != nil {
-		return err
+	existing, present := slot.Current.Goal()
+	if present && command.Replace == nil {
+		return ErrGoalExists
 	}
-	if existing, present := current.Goal(); present {
-		matches := command.Replaces == existing.IncarnationID()
-		if existing.Status() == goal.StatusActive && (command.Replaces.IsZero() || matches) {
-			return ErrGoalActive
+	if slot.Tag() != command.SlotVersion {
+		return goal.ErrStale
+	}
+	if replacement := command.Replace; replacement != nil {
+		if !present || !matchesTarget(existing, slot.HistoryID, *replacement) {
+			return goal.ErrStale
 		}
-		if !matches {
-			return ErrGoalConflict
+		if existing.Status() == goal.StatusComplete {
+			return ErrGoalLocked
 		}
-	} else if !command.Replaces.IsZero() {
-		return ErrGoalConflict
 	}
 	if command.Selection.Configured() {
 		if err := d.runs.AdmitSelection(ctx, command.Selection); err != nil {
 			return err
 		}
 	}
-	g, err := d.beginGoal(ctx, sessionID, command.Objective, command.Selection, command.Capabilities)
+	g, err := d.beginGoal(ctx, command)
 	if err != nil {
 		return err
 	}
-	return d.replaceAndDrive(ctx, current.Version(), g, complete)
+	return d.replaceAndDrive(ctx, slot.Current.Version(), g, complete)
 }
 
-func (d *Driver) beginGoal(ctx context.Context, sessionID identity.SessionID, objective string, selection flamemodel.Selection, capabilities run.Capabilities) (goal.Goal, error) {
+func (d *Driver) beginGoal(ctx context.Context, command StartCommand) (goal.Goal, error) {
 	now := d.now()
-	state := goal.Snapshot{SessionID: sessionID, ModelSelection: selection, Capabilities: capabilities.Normalized(), CreatedAt: now}
+	state := goal.Snapshot{SessionID: command.SessionID, ModelSelection: command.Selection, Capabilities: command.Capabilities.Normalized(), CreatedAt: now, MaxModelCalls: command.MaxModelCalls}
 	incarnation, err := d.newIncarnation()
 	if err != nil {
 		return goal.Goal{}, err
 	}
-	g, changed, err := decideGoal(ctx, d.workflow, state, goalworkflow.Request{Signal: goalworkflow.Start, Objective: objective}, incarnation, now)
+	g, changed, err := decideGoal(ctx, d.workflow, state, goalworkflow.Request{Signal: goalworkflow.Start, Objective: command.Objective}, incarnation, now)
 	if err == nil && !changed {
-		return goal.Goal{}, errors.New("goals: workflow omitted its initial objective")
+		return goal.Goal{}, ErrWorkflowRefused
 	}
 	return g, err
 }
@@ -179,18 +186,18 @@ func (d *Driver) Resume(ctx context.Context, target goalref.Target, caller run.C
 		return err
 	}
 	defer release()
-	g, ok, err := d.loadTarget(ctx, target)
+	g, err := d.loadTarget(ctx, target)
 	if err != nil {
 		return err
-	}
-	if !ok {
-		return ErrGoalConflict
 	}
 	if missing := g.Capabilities().MissingFrom(caller); !missing.IsEmpty() {
 		return fmt.Errorf("goals: session %q: %w", sessionID, &run.InsufficientCapabilitiesError{Missing: missing})
 	}
-	if g.Status() == goal.StatusActive {
-		return d.resumeActive(ctx, g, complete)
+	if g.Status() != goal.StatusPaused && g.Status() != goal.StatusBlocked {
+		return goal.ErrNotResumable
+	}
+	if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
+		return ErrBudgetExceeded
 	}
 	replacement, err := transition(ctx, d.workflow, g, goalworkflow.Request{Signal: goalworkflow.Resume}, g.IncarnationID(), d.now())
 	if err != nil {
@@ -199,72 +206,32 @@ func (d *Driver) Resume(ctx context.Context, target goalref.Target, caller run.C
 	return d.replaceAndDrive(ctx, g.Version(), replacement, complete)
 }
 
-func (d *Driver) resumeActive(ctx context.Context, g goal.Goal, complete operation.Reply[goal.Goal]) error {
-	if err := d.workflow.RequireGoalAuthor(ctx, g.Snapshot().Author); err != nil {
-		return err
-	}
-	sessionID, incarnation := g.SessionID(), g.IncarnationID()
-	drive := d.mutations.activeDrive(sessionID)
-	restart := drive == nil || drive.completed()
-	if drive != nil {
-		if drive.incarnationID != incarnation {
-			return ErrGoalConflict
-		}
-		if restart && drive.err != nil && !errors.Is(drive.err, plugin.ErrUnavailable) {
-			return drive.err
-		}
-	}
-	if err := complete(ctx, func(context.Context) (goal.Goal, error) { return g, nil }); err != nil {
-		return err
-	}
-	if restart {
-		if drive != nil {
-			d.mutations.forget(sessionID, drive)
-		}
-		d.launchLocked(ctx, sessionID, incarnation)
-	}
-	return nil
-}
-
-func (d *Driver) Stop(ctx context.Context, target goalref.Target, complete operation.Reply[struct{}]) error {
+func (d *Driver) Stop(ctx context.Context, target goalref.Target, complete operation.Reply[goal.Goal]) error {
 	sessionID := target.SessionID
 	release, err := d.admitCommand(ctx, sessionID)
 	if err != nil {
 		return err
 	}
 	defer release()
-	current, present, err := d.loadTarget(ctx, target)
+	current, err := d.loadTarget(ctx, target)
 	if err != nil {
 		return err
 	}
-	if !present {
-		return ErrGoalConflict
+	if current.Status() == goal.StatusComplete {
+		return ErrGoalLocked
 	}
-	var change *goal.Replacement
-	if current.Status() == goal.StatusActive {
-		paused, err := transition(ctx, d.workflow, current, goalworkflow.Request{Signal: goalworkflow.Stop}, current.IncarnationID(), d.now())
-		if err != nil {
-			return err
-		}
-		if paused.Status() != goal.StatusPaused {
-			return fmt.Errorf("%w: workflow stop must pause the Goal", goal.ErrInvalid)
-		}
-		replacement, err := goal.NewReplacement(current.Version(), paused)
-		if err != nil {
-			return err
-		}
-		change = &replacement
+	if current.Status() != goal.StatusActive {
+		return complete(ctx, func(tx context.Context) (goal.Goal, error) { return d.loadTarget(tx, target) })
 	}
-	if err := complete(ctx, func(tx context.Context) (struct{}, error) {
-		if change == nil {
-			return struct{}{}, nil
-		}
-		return struct{}{}, d.saveReplacement(tx, *change)
-	}); err != nil {
+	paused, err := transition(ctx, d.workflow, current, goalworkflow.Request{Signal: goalworkflow.Stop}, current.IncarnationID(), d.now())
+	if err != nil {
 		return err
 	}
-	if change != nil {
-		d.publishChange(sessionID)
+	if paused.Status() != goal.StatusPaused {
+		return ErrWorkflowRefused
+	}
+	if err := d.commitReplacement(ctx, current.Version(), paused, complete); err != nil {
+		return err
 	}
 	settlement, cancel := context.WithTimeout(context.WithoutCancel(ctx), goalRunCleanupTimeout)
 	defer cancel()
@@ -286,12 +253,9 @@ func (d *Driver) UpdateObjective(
 		return err
 	}
 	defer release()
-	current, present, err := d.loadTarget(ctx, target)
+	current, err := d.loadTarget(ctx, target)
 	if err != nil {
 		return err
-	}
-	if !present {
-		return ErrGoalConflict
 	}
 	if current.Status() == goal.StatusComplete {
 		return goal.ErrNotEditable
@@ -331,7 +295,17 @@ func (d *Driver) commitReplacement(ctx context.Context, expected goal.Version, r
 		return err
 	}
 	if err := complete(ctx, func(tx context.Context) (goal.Goal, error) {
-		return replacement, d.saveReplacement(tx, change)
+		if err := d.saveReplacement(tx, change); err != nil {
+			return goal.Goal{}, err
+		}
+		committed, ok, err := loadGoal(tx, d.goals, replacement.SessionID())
+		if err != nil {
+			return goal.Goal{}, err
+		}
+		if !ok || committed.Version() != replacement.Version() {
+			return goal.Goal{}, goal.ErrStale
+		}
+		return committed, nil
 	}); err != nil {
 		return err
 	}
@@ -345,50 +319,66 @@ func (d *Driver) saveReplacement(ctx context.Context, change goal.Replacement) e
 		return err
 	}
 	if !applied {
-		return ErrGoalConflict
+		return goal.ErrStale
 	}
 	return nil
 }
 
-func (d *Driver) Clear(ctx context.Context, target goalref.Target, complete operation.Reply[struct{}]) error {
-	sessionID := target.SessionID
-	release, err := d.admitCommand(ctx, sessionID)
+func (d *Driver) Clear(ctx context.Context, target goalref.Target, complete operation.Reply[goal.Slot]) error {
+	release, err := d.admitCommand(ctx, target.SessionID)
 	if err != nil {
 		return err
 	}
 	defer release()
-	current, present, err := d.loadTarget(ctx, target)
-	if err != nil {
-		return err
-	}
-	if err := complete(ctx, func(tx context.Context) (struct{}, error) {
-		if !present {
-			return struct{}{}, nil
-		}
-		applied, err := d.goals.ClearIf(tx, sessionID, current.Version())
+	if err := complete(ctx, func(tx context.Context) (goal.Slot, error) {
+		current, err := d.loadTarget(tx, target)
 		if err != nil {
-			return struct{}{}, err
+			return goal.Slot{}, err
+		}
+		if (current.Status() != goal.StatusPaused && current.Status() != goal.StatusBlocked) || !current.Snapshot().CurrentRunID.IsZero() {
+			return goal.Slot{}, ErrGoalLocked
+		}
+		applied, err := d.goals.ClearIf(tx, target.SessionID, current.Version(), goal.Cleared, d.now())
+		if err != nil {
+			return goal.Slot{}, err
 		}
 		if !applied {
-			return struct{}{}, ErrGoalConflict
+			return goal.Slot{}, goal.ErrStale
 		}
-		return struct{}{}, nil
+		return d.Slot(tx, target.SessionID)
 	}); err != nil {
 		return err
 	}
-	if present {
-		d.publishChange(sessionID)
-		d.retireDrive(ctx, sessionID)
-	}
+	d.publishChange(target.SessionID)
+	d.retireDrive(ctx, target.SessionID)
 	return nil
 }
 
-func (d *Driver) loadTarget(ctx context.Context, target goalref.Target) (goal.Goal, bool, error) {
-	current, present, err := loadGoal(ctx, d.goals, target.SessionID)
-	if present && current.IncarnationID() != target.IncarnationID {
-		return goal.Goal{}, false, ErrGoalConflict
+func matchesTarget(current goal.Goal, historyID string, target goalref.Target) bool {
+	return current.SessionID() == target.SessionID && historyID == target.HistoryID && current.IncarnationID() == target.IncarnationID && current.DecisionTag() == target.Version
+}
+
+func (d *Driver) loadTarget(ctx context.Context, target goalref.Target) (goal.Goal, error) {
+	slot, err := d.Slot(ctx, target.SessionID)
+	if err != nil {
+		return goal.Goal{}, err
 	}
-	return current, present, err
+	if slot.HistoryID != target.HistoryID {
+		return goal.Goal{}, sessions.ErrHistoryChanged
+	}
+	current, present := slot.Current.Goal()
+	if !present || !matchesTarget(current, slot.HistoryID, target) {
+		return goal.Goal{}, goal.ErrStale
+	}
+	return current, nil
+}
+
+func (d *Driver) Slot(ctx context.Context, sessionID identity.SessionID) (goal.Slot, error) {
+	slot, err := d.goals.Slot(ctx, sessionID)
+	if errors.Is(err, session.ErrNotFound) {
+		return goal.Slot{}, ErrNoSession
+	}
+	return slot, err
 }
 
 func (d *Driver) publishChange(sessionID identity.SessionID) {
@@ -405,10 +395,6 @@ func (d *Driver) admitCommand(ctx context.Context, sessionID identity.SessionID)
 		return nil, ErrClosed
 	}
 	return release, nil
-}
-
-func (d *Driver) Current(ctx context.Context, sessionID identity.SessionID) (goal.Goal, bool, error) {
-	return loadGoal(ctx, d.goals, sessionID)
 }
 
 func (d *Driver) Reconcile(ctx context.Context) error {
@@ -451,7 +437,7 @@ func (d *Driver) reconcileGoal(ctx context.Context, g goal.Goal) error {
 	var applied bool
 	switch {
 	case !exists || g.Status() == goal.StatusComplete:
-		applied, err = d.goals.ClearIf(ctx, g.SessionID(), g.Version())
+		applied, err = d.goals.ClearIf(ctx, g.SessionID(), g.Version(), goal.Fulfilled, d.now())
 		if err == nil && applied {
 			d.publishChange(g.SessionID())
 		}
@@ -463,7 +449,7 @@ func (d *Driver) reconcileGoal(ctx context.Context, g goal.Goal) error {
 	if err != nil || applied {
 		return err
 	}
-	return ErrGoalConflict
+	return goal.ErrStale
 }
 
 func (d *Driver) pauseInterrupted(ctx context.Context, g goal.Goal) (bool, error) {

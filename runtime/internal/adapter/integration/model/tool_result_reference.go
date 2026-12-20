@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"reflect"
+
 	"slices"
 	"strings"
 
@@ -59,16 +59,16 @@ func (r toolResultReference) validate() error {
 func WithoutToolResultReferences(output toolcontract.Output) toolcontract.Output {
 	var cloned bool
 	for index := range output.Content {
-		if _, present := output.Content[index].Metadata[toolResultReferencesKey]; !present {
+		if !output.Content[index].Metadata.Has(toolResultReferencesKey) {
 			continue
 		}
 		if !cloned {
 			output = output.Clone()
 			cloned = true
 		}
-		delete(output.Content[index].Metadata, toolResultReferencesKey)
-		if len(output.Content[index].Metadata) == 0 {
-			output.Content[index].Metadata = nil
+		output.Content[index].Metadata.Delete(toolResultReferencesKey)
+		if output.Content[index].Metadata.Len() == 0 {
+			output.Content[index].Metadata = metadata.Map{}
 		}
 	}
 	return output
@@ -99,31 +99,20 @@ func WithToolResultBlockReference(block content.Block, reference transcript.Tool
 	return result, nil
 }
 
-func RetainedToolResultReferences(messages []chat.Message) (chat.Message, bool, error) {
+// Keep the original call/result pair. A synthetic message carrying new
+// metadata would introduce a replay record with no issuing proposal.
+func CompactToolResult(result chat.ToolResult) (chat.ToolResult, bool, error) {
 	retained := make(toolResultReferenceSet)
-	for _, message := range messages {
-		reminder, err := IsToolResultReferenceReminder(message)
-		if err != nil {
-			return chat.Message{}, false, err
-		}
-		if reminder {
-			if err := retained.collect(message.Metadata); err != nil {
-				return chat.Message{}, false, err
-			}
-		}
-		for _, part := range message.Parts {
-			if part.ToolResult == nil {
-				continue
-			}
-			for _, block := range part.ToolResult.Output.Content {
-				if err := retained.collect(block.Metadata); err != nil {
-					return chat.Message{}, false, err
-				}
-			}
+	for _, block := range result.Output.Content {
+		if err := retained.collect(block.Metadata); err != nil {
+			return chat.ToolResult{}, false, err
 		}
 	}
 	if len(retained) == 0 {
-		return chat.Message{}, false, nil
+		return chat.ToolResult{}, false, nil
+	}
+	if result.Discovery != nil {
+		return result, true, nil
 	}
 	refs := make([]toolResultReference, 0, len(retained))
 	for ref := range retained {
@@ -132,8 +121,15 @@ func RetainedToolResultReferences(messages []chat.Message) (chat.Message, bool, 
 	slices.SortFunc(refs, func(a, b toolResultReference) int {
 		return cmp.Or(strings.Compare(a.ID.String(), b.ID.String()), cmp.Compare(a.Range.OffsetBytes, b.Range.OffsetBytes), cmp.Compare(a.Range.LengthBytes, b.Range.LengthBytes))
 	})
-	message, err := toolResultReferenceReminder(refs)
-	return message, err == nil, err
+	encoded, err := json.Marshal(refs)
+	if err != nil {
+		return chat.ToolResult{}, false, fmt.Errorf("model: encode retained tool-result references: %w", err)
+	}
+	result.Output = toolcontract.NewTextOutput(toolResultReferencesPrefix + string(encoded) + toolResultReferencesSuffix)
+	if err := result.Output.Content[0].Metadata.Set(toolResultReferencesKey, refs); err != nil {
+		return chat.ToolResult{}, false, err
+	}
+	return result, true, nil
 }
 
 type toolResultReferenceSet map[toolResultReference]struct{}
@@ -150,39 +146,4 @@ func (s toolResultReferenceSet) collect(values metadata.Map) error {
 		s[ref] = struct{}{}
 	}
 	return nil
-}
-
-func IsToolResultReferenceReminder(message chat.Message) (bool, error) {
-	if message.Role != chat.RoleUser || len(message.Parts) != 1 ||
-		message.Parts[0].Kind != chat.PartText || !strings.HasPrefix(message.Text(), toolResultReferencesPrefix) {
-		return false, nil
-	}
-	refs, present, err := message.Metadata.Decode[[]toolResultReference](toolResultReferencesKey)
-	if err != nil || !present {
-		return false, err
-	}
-	expected, err := toolResultReferenceReminder(refs)
-	if err != nil {
-		return false, err
-	}
-	return reflect.DeepEqual(message.Parts, expected.Parts), nil
-}
-
-func toolResultReferenceReminder(refs []toolResultReference) (chat.Message, error) {
-	for _, ref := range refs {
-		if err := ref.validate(); err != nil {
-			return chat.Message{}, err
-		}
-	}
-	encoded, err := json.Marshal(refs)
-	if err != nil {
-		return chat.Message{}, fmt.Errorf("model: encode retained tool-result references: %w", err)
-	}
-	// References can arrive in imported conversations. Keep every value in JSON
-	// data at User priority; neither metadata nor a marker can authorize a call.
-	message := chat.NewUserMessage(chat.NewTextPart(toolResultReferencesPrefix + string(encoded) + toolResultReferencesSuffix))
-	if err := message.Metadata.Set(toolResultReferencesKey, refs); err != nil {
-		return chat.Message{}, err
-	}
-	return message, nil
 }

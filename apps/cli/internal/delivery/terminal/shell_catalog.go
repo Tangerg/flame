@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -24,12 +23,11 @@ const (
 )
 
 type shellCatalog struct {
-	*pickerDialog[protocol.SessionShell]
+	*pickerDialog[protocol.Shell]
 	keys        keymap.Map
 	confirm     func(keymap.Action)
-	shells      []protocol.SessionShell
+	shells      []protocol.Shell
 	runningOnly bool
-	stopClock   func()
 }
 
 func (a *app) newShellPicker() *shellCatalog {
@@ -38,15 +36,15 @@ func (a *app) newShellPicker() *shellCatalog {
 	d.keys.Bind(toggleRunningShells, input.Ctrl.Rune('r'))
 	d.keys.Bind(stopShell, input.Alt.Rune('s'))
 	d.keys.Bind(releaseShell, input.Alt.Rune('d'))
-	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.SessionShell]{
+	d.pickerDialog = newPickerDialog(pickerDialogConfig[protocol.Shell]{
 		stack: &a.stack, theme: theme, glyphs: glyphs,
 		footer: d.footer(theme, glyphs),
-		title:  shellPickerTitle, search: "search commands or shell IDs", where: layout.Placement{Width: standardDialogWidth, Height: 14},
-		label: func(sh protocol.SessionShell) string {
-			return shellStatus(sh.Exit) + format.Separator + "$ " + statusLineText(sh.Command)
+		title:  shellPickerTitle, search: "search titles or shell IDs", where: layout.Placement{Width: standardDialogWidth, Height: 14},
+		label: func(sh protocol.Shell) string {
+			return shellStatus(sh.State, sh.ExitCode, sh.Signal) + format.Separator + statusLineText(sh.Title)
 		},
-		detail: func(sh protocol.SessionShell) string { return sh.ID },
-		same:   func(left, right protocol.SessionShell) bool { return left.ID == right.ID },
+		detail: func(sh protocol.Shell) string { return sh.ID },
+		same:   func(left, right protocol.Shell) bool { return left.ID == right.ID },
 		key: func(key input.Key) bool {
 			action, ok := d.keys.ActionFor(key)
 			if ok && key.Transition == input.Press {
@@ -54,32 +52,22 @@ func (a *app) newShellPicker() *shellCatalog {
 			}
 			return ok
 		},
-		preview: func(sh protocol.SessionShell, width int) []text.Line {
-			duration := shellStatus(sh.Exit)
-			if sh.Exit == nil && !sh.StartedAt.IsZero() {
-				duration += " " + max(time.Since(sh.StartedAt), 0).Truncate(time.Second).String()
-			}
-			directory := text.Of(statusLineText(sh.Directory), theme.Text)
-			if size := directory.Width(); size > width {
-				prefix := text.Of(glyphs.Ellipsis, theme.Muted)
-				from := directory.OffsetAt(size - width + prefix.Width())
-				directory = append(prefix, directory.Slice(from, directory.ByteLen())...)
-			}
-			lines := []text.Line{text.Of(duration+format.Separator+sh.ID, theme.Muted), directory}
-			command := text.Of("$ "+statusLineText(sh.Command), theme.Strong)
+		preview: func(sh protocol.Shell, width int) []text.Line {
+			status := shellStatus(sh.State, sh.ExitCode, sh.Signal)
+			lines := []text.Line{text.Of(status+format.Separator+sh.ID, theme.Muted), text.Of(sh.RunID, theme.Text).Truncate(width, glyphs.Ellipsis)}
+			command := text.Of(statusLineText(sh.Title), theme.Strong)
 			return append(lines, command.Preview(width, 2, glyphs.Ellipsis)...)
 		},
-		choose:    a.openShell,
-		dismissed: d.pauseClock,
+		choose: a.openShell,
 	})
-	d.picker.indicator = func(sh protocol.SessionShell) text.Line {
+	d.picker.indicator = func(sh protocol.Shell) text.Line {
 		style := theme.Success
 		switch {
-		case sh.Exit == nil:
+		case sh.EndedAt == nil:
 			style = theme.Info
-		case sh.Exit.Killed:
+		case sh.Signal != "":
 			style = theme.Warning
-		case sh.Exit.Code != 0:
+		case sh.State == protocol.ShellLost || sh.ExitCode != nil && *sh.ExitCode != 0:
 			style = theme.Danger
 		}
 		return text.Of(glyphs.Taken+" ", style)
@@ -110,19 +98,12 @@ func (a *app) reopenShells() {
 		a.refreshShells()
 		return
 	}
-	a.displayShells()
-}
-
-func (d *shellCatalog) pauseClock() {
-	if d.stopClock != nil {
-		d.stopClock()
-		d.stopClock = nil
-	}
+	d.display()
 }
 
 func (d *shellCatalog) running() int {
 	running := 0
-	for running < len(d.shells) && d.shells[running].Exit == nil {
+	for running < len(d.shells) && d.shells[running].EndedAt == nil {
 		running++
 	}
 	return running
@@ -138,25 +119,15 @@ func (d *shellCatalog) display() {
 	d.picker.SetItems(items)
 }
 
-func (a *app) displayShells() {
-	d := a.shellPicker
-	d.display()
-	if d.running() == 0 {
-		d.pauseClock()
-	} else if d.stopClock == nil {
-		d.stopClock = a.every(time.Second, d.dialog.Element().Invalidate)
-	}
-}
-
 func (a *app) refreshShells() {
 	sessionID := a.lifecycle.state.current.ID
 	if sessionID == "" {
 		return
 	}
 	d := a.shellPicker
-	a.tasks.application(shellCatalogOperation, func(ctx context.Context) ([]protocol.SessionShell, error) {
+	a.tasks.application(shellCatalogOperation, func(ctx context.Context) ([]protocol.Shell, error) {
 		return a.runtime.ListSessionShells(ctx, sessionID)
-	}, func(shells []protocol.SessionShell, err error) {
+	}, func(shells []protocol.Shell, err error) {
 		if a.lifecycle.state.current.ID != sessionID {
 			return
 		}
@@ -169,11 +140,14 @@ func (a *app) refreshShells() {
 			a.message("list session shells: " + statusLineText(err.Error()))
 			return
 		}
-		slices.SortStableFunc(shells, func(x, y protocol.SessionShell) int {
-			if (x.Exit == nil) == (y.Exit == nil) {
-				return y.StartedAt.Compare(x.StartedAt)
+		slices.SortStableFunc(shells, func(x, y protocol.Shell) int {
+			if (x.EndedAt == nil) == (y.EndedAt == nil) {
+				if x.EndedAt == nil {
+					return 0
+				}
+				return y.EndedAt.Compare(*x.EndedAt)
 			}
-			if x.Exit == nil {
+			if x.EndedAt == nil {
 				return -1
 			}
 			return 1
@@ -189,12 +163,12 @@ func (a *app) refreshShells() {
 			return
 		}
 		d.dialog.SetDescription("")
-		a.displayShells()
+		d.display()
 	})
 }
 
-func shellAction(sh protocol.SessionShell) keymap.Action {
-	if sh.Exit == nil {
+func shellAction(sh protocol.Shell) keymap.Action {
+	if sh.EndedAt == nil {
 		return stopShell
 	}
 	return releaseShell

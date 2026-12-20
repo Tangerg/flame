@@ -4,6 +4,7 @@ import (
 	"embed"
 	"io/fs"
 
+	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 	"github.com/Tangerg/flame/packages/local-runtime/webassets"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -31,7 +32,7 @@ func desktopApplicationOptions(host *DesktopHost) (application.Options, error) {
 	return application.Options{
 		Name:        productName,
 		Description: productDescription,
-		Services:    []application.Service{application.NewService(host)},
+		Services:    []application.Service{application.NewServiceWithOptions(host, application.ServiceOptions{MarshalError: bridge.MarshalError})},
 		Assets: application.AssetOptions{
 			Handler: handler,
 		},

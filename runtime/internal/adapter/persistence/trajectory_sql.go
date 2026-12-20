@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // Select keys before reading payloads. A single Item may carry a large offloaded
@@ -24,16 +23,16 @@ const trajectoryKeys = `SELECT occurred_at, kind, id FROM (
 	  FROM history_items WHERE session_id = ?1 AND json_extract(payload,'$.kind')!='reasoning'
 ) AS evidence WHERE 1 = 1`
 
-func (s *SessionStore) PageTrajectory(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, bool, error) {
+func (s *SessionStore) PageTrajectory(ctx context.Context, filter sessions.TrajectoryFilter, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) ([]sessions.TrajectoryEntry, bool, error) {
-		found, err := s.Exists(ctx, sessionID)
+		found, err := s.Exists(ctx, filter.SessionID)
 		if err != nil {
 			return nil, false, err
 		}
 		if !found {
 			return nil, false, session.ErrNotFound
 		}
-		keys, err := s.trajectoryPositions(ctx, sessionID, includeDescendants, anchor, limit+1)
+		keys, err := s.trajectoryPositions(ctx, filter, anchor, limit+1)
 		if err != nil {
 			return nil, false, err
 		}
@@ -63,18 +62,39 @@ func (s *SessionStore) PageTrajectory(ctx context.Context, sessionID identity.Se
 	})
 }
 
-func (s *SessionStore) trajectoryPositions(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryPosition, error) {
+func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.TrajectoryFilter, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryPosition, error) {
 	query := trajectoryKeys
-	args := []any{sessionID}
-	if !includeDescendants {
+	args := []any{filter.SessionID}
+	if !filter.RunID.IsZero() {
+		if filter.IncludeChildren {
+			query += ` AND run_id IN (WITH RECURSIVE members(id) AS (
+     SELECT ? UNION ALL SELECT r.run_id FROM runs r JOIN members m ON r.parent_run_id=m.id
+    ) SELECT id FROM members)`
+		} else {
+			query += ` AND run_id=?`
+		}
+		args = append(args, filter.RunID)
+	} else if filter.RootsOnly {
 		query += ` AND (run_id IS NULL OR EXISTS (
 				SELECT 1 FROM runs AS owner WHERE owner.run_id = evidence.run_id AND owner.` + rootRunPredicate + `))`
 	}
+	if !filter.ItemID.IsZero() {
+		query += ` AND kind=? AND id=?`
+		args = append(args, sessions.TrajectoryKindItem, filter.ItemID)
+	}
+	if filter.Kind != "" {
+		query += ` AND kind=?`
+		kind := filter.Kind
+		if kind == "toolAttempt" {
+			kind = string(sessions.TrajectoryKindItem)
+		}
+		args = append(args, kind)
+	}
 	if anchor != nil {
-		query += ` AND (occurred_at, kind, id) < (?, ?, ?)`
+		query += ` AND (occurred_at, kind, id) > (?, ?, ?)`
 		args = append(args, anchor.OccurredAt.UnixNano(), anchor.Kind, anchor.ID)
 	}
-	query += ` ORDER BY occurred_at DESC, kind DESC, id DESC LIMIT ?`
+	query += ` ORDER BY occurred_at ASC, kind ASC, id ASC LIMIT ?`
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query, append(args, limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: page trajectory: %w", err)
@@ -98,10 +118,10 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 	var scan func(scanRow) (sessions.TrajectoryEntry, error)
 	switch kind {
 	case sessions.TrajectoryKindRun:
-		query = `SELECT ` + runColumns + ` FROM runs AS r ` + runReadJoins + ` WHERE r.run_id`
+		query = `SELECT ` + runRecordColumns + ` FROM runs AS r ` + runRecordJoins + ` WHERE r.run_id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			value, err := scanRun(row)
-			return sessions.TrajectoryRun{Run: value}, err
+			value, err := scanRunRecord(row)
+			return sessions.TrajectoryRun{RunRecord: value}, err
 		}
 	case sessions.TrajectoryKindModel:
 		query = `SELECT ` + modelInvocationColumns + ` FROM model_invocations WHERE call_id`
@@ -115,7 +135,7 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 			return sessions.TrajectoryEndpoint{Observation: value}, err
 		}
 	case sessions.TrajectoryKindItem:
-		query = itemRecordSQL + ` AND h.item_id`
+		query = itemRecordSQL(visibleTranscriptColumns) + ` AND h.item_id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
 			value, err := readItemRecord(row)
 			return sessions.TrajectoryItem{Item: value}, err

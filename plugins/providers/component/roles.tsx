@@ -7,7 +7,7 @@ import {
   type ComponentContext,
   type Translate,
 } from "@flame/component-sdk";
-import type { Model } from "@flame/runtime-client/wire";
+import type { ModelInfo } from "@flame/runtime-client/wire";
 import {
   Button,
   FormRow,
@@ -38,11 +38,11 @@ type ModelRef = { provider: string; model: string };
 type Choice = ModelRef & { label: string };
 const choiceKey = (value: ModelRef) =>
   JSON.stringify([value.provider, value.model]);
-function modelChoice(model: Model): Choice {
+function modelChoice(model: ModelInfo): Choice {
   return {
     provider: model.provider,
-    model: model.id,
-    label: model.displayName ?? model.id,
+    model: model.model,
+    label: model.name,
   };
 }
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
@@ -68,6 +68,7 @@ function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
   return (state.providers.data ?? [])
     .filter(
       (provider) =>
+        provider.enabled &&
         provider.configured &&
         provider.embeddingCapable &&
         provider.defaultEmbeddingModel,
@@ -211,7 +212,9 @@ export function RoleSection({
   const title = t(labels.title);
   const saved = role?.model ?? undefined;
   const configured =
-    state.providers.data?.filter((provider) => provider.configured) ?? [];
+    state.providers.data?.filter(
+      (provider) => provider.enabled && provider.configured,
+    ) ?? [];
   const embeddingProviders = configured.filter(
     (provider) => provider.embeddingCapable,
   );

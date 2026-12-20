@@ -1,7 +1,7 @@
 package delivery
 
 import (
-	"context"
+	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -13,26 +13,8 @@ const (
 )
 
 func registerProviders(registry *Registry) {
-	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders", Errors: pluginProviderErrors()},
-		func(service interface {
-			ListProviders(context.Context) (*protocol.List[protocol.Provider], error)
-		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.Provider], error) {
-			return service.ListProviders(ctx)
-		})
+	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders"}, (*Handler).ListProviders)
+	registry.command(MethodMeta{Name: ProvidersUpdate, GoName: "UpdateProvider", Errors: []error{protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}, Result: reflect.TypeFor[*protocol.Provider]()}, atomicReplay((*Handler).commitProviderUpdate))
 
-	registry.command(MethodMeta{Name: ProvidersUpdate, GoName: "UpdateProvider", Errors: pluginProviderErrors()},
-		func(service interface {
-			UpdateProvider(context.Context, protocol.UpdateProviderRequest) (*protocol.Provider, error)
-		}, ctx context.Context, request protocol.UpdateProviderRequest) (*protocol.Provider, error) {
-			return service.UpdateProvider(ctx, request)
-		}).withOwnedReplay(atomicReplay((interface {
-		commitProviderUpdate(context.Context, protocol.UpdateProviderRequest, atomicOutcome) error
-	}).commitProviderUpdate))
-
-	registry.query(MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: pluginProviderErrors()},
-		func(service interface {
-			TestProvider(context.Context, string) (*protocol.ProviderTestResult, error)
-		}, ctx context.Context, request protocol.TestProviderRequest) (*protocol.ProviderTestResult, error) {
-			return service.TestProvider(ctx, request.Provider)
-		})
+	registerExternalCommand(registry, MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: []error{protocol.ErrTestForbidden, protocol.ErrSourceChanged}}, (*Handler).testProvider)
 }

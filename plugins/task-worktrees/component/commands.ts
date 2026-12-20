@@ -5,7 +5,7 @@ import {
   mutationSettlementIsUnknown,
 } from "@flame/runtime-client";
 
-type TaskWorktrees = FlameClient["workspaces"]["tasks"];
+type TaskWorktrees = FlameClient["tasks"];
 type OpenMutation = (signal: AbortSignal) => MutationPromise<unknown>;
 export type TaskWorktreeMutation = "create" | "apply" | "release";
 
@@ -50,7 +50,7 @@ export class TaskWorktreeCommands {
     )
       return false;
     try {
-      const [pending] = this.context.runtime.workspaces.tasks.pendingCommands();
+      const [pending] = this.context.runtime.tasks.pendingCommands();
       if (!pending) return true;
       this.#publish({
         phase: "unconfirmed",
@@ -63,21 +63,56 @@ export class TaskWorktreeCommands {
     return false;
   }
 
-  create(request: Parameters<TaskWorktrees["create"]>[0]): Promise<boolean> {
-    return this.#submit("create", (signal) =>
-      this.context.runtime.workspaces.tasks.create(request, signal),
-    );
+  async create({
+    source,
+    base,
+    setup,
+  }: {
+    source: { workspaceId: string } | { path: string };
+    base: string;
+    setup?: string;
+  }): Promise<boolean> {
+    if (!this.restorePending()) return false;
+    const { runtime } = this.context;
+    this.#publish({ phase: "sending", operation: "create" });
+    try {
+      const sourceId =
+        "workspaceId" in source
+          ? source.workspaceId
+          : (
+              await this.context.track((signal) =>
+                runtime.workspaces.resolve(
+                  { kind: "hostPath", path: source.path },
+                  signal,
+                ),
+              )
+            ).id;
+      const checkout = await this.context.track((signal) =>
+        runtime.workspaces.checkout({ workspaceId: sourceId }, signal),
+      );
+      if (!checkout) throw new Error("A Git checkout is required");
+      return this.#observe("create", (signal) =>
+        runtime.tasks.create(
+          { sourceId, revision: checkout.revision, base, setup },
+          signal,
+        ),
+      );
+    } catch (error) {
+      if (!this.context.signal.aborted)
+        this.#publish({ phase: "failed", error });
+      return false;
+    }
   }
 
-  apply(request: Parameters<TaskWorktrees["apply"]>[0]): Promise<boolean> {
+  apply(request: Parameters<TaskWorktrees["handoff"]>[0]): Promise<boolean> {
     return this.#submit("apply", (signal) =>
-      this.context.runtime.workspaces.tasks.apply(request, signal),
+      this.context.runtime.tasks.handoff(request, signal),
     );
   }
 
-  release(id: string): Promise<boolean> {
+  release(request: Parameters<TaskWorktrees["release"]>[0]): Promise<boolean> {
     return this.#submit("release", (signal) =>
-      this.context.runtime.workspaces.tasks.release(id, signal),
+      this.context.runtime.tasks.release(request, signal),
     );
   }
 
@@ -93,7 +128,10 @@ export class TaskWorktreeCommands {
     return accepted;
   }
 
-  #submit(operation: TaskWorktreeMutation, open: OpenMutation): Promise<boolean> {
+  #submit(
+    operation: TaskWorktreeMutation,
+    open: OpenMutation,
+  ): Promise<boolean> {
     if (!this.restorePending()) return Promise.resolve(false);
     return this.#observe(operation, open);
   }

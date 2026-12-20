@@ -14,6 +14,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
 const MaxRPCBodyBytes = 4 << 20
@@ -26,21 +28,18 @@ var (
 	ErrPurposeForbidden = errors.New("content purpose is not allowed")
 )
 
-func UploadLimit(purpose string) int64 {
-	switch purpose {
-	case "restore":
-		return protocol.MaximumSessionArtifactBytes
-	case "attachment", "package":
-		return 64 << 20
-	default:
-		return 0
-	}
+var uploadBytes = map[protocol.ContentPurpose]int64{
+	protocol.ContentRestore:    protocol.MaximumArchiveBytes,
+	protocol.ContentPackage:    distribution.DefaultLimits().MaxArchiveBytes,
+	protocol.ContentAttachment: 64 << 20,
 }
 
+func UploadLimit(purpose protocol.ContentPurpose) int64 { return uploadBytes[purpose] }
+
 func uploadLimits() map[string]string {
-	limits := make(map[string]string)
-	for _, purpose := range []string{"attachment", "restore", "package"} {
-		limits[purpose] = strconv.FormatInt(UploadLimit(purpose), 10)
+	limits := make(map[string]string, len(uploadBytes))
+	for purpose, size := range uploadBytes {
+		limits[string(purpose)] = strconv.FormatInt(size, 10)
 	}
 	return limits
 }
@@ -52,8 +51,15 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 		return decision, false, err
 	}
 	defer release()
-	if upload.Scope != e.StoreNamespace() {
-		return decision, false, protocol.ErrIdempotencyStoreMismatch
+	if operation.GrantFrom(ctx) != nil {
+		return decision, false, ErrPurposeForbidden
+	}
+	ctx, err = e.authorizeBrowser(ctx, stageMethod, nil)
+	if err != nil {
+		return decision, false, ErrPurposeForbidden
+	}
+	if upload.Scope != e.Scope(ctx) {
+		return decision, false, protocol.ErrScopeMismatch
 	}
 	limit := UploadLimit(upload.Purpose)
 	if limit == 0 {
@@ -62,7 +68,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	name := upload.Name
 	media, params, err := mime.ParseMediaType(upload.MediaType)
 	if err != nil || !strings.Contains(media, "/") || strings.Contains(media, "*") ||
-		!validLookupKey(upload.Key) || requestID == "" ||
+		validateLookupKey(upload.Key) != nil || requestID == "" ||
 		int64(len(upload.Data)) > limit || !utf8.ValidString(name) || len(name) > 255 ||
 		strings.ContainsAny(name, `/\:`) || name == "." || name == ".." || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return decision, false, ErrInvalidContent
@@ -76,14 +82,23 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 		return decision, false, err
 	}
 	ctx = operation.Originate(operation.WithRequestID(ctx, requestID), stageMethod.String())
+	key := operation.ScopedKey(ctx, upload.Key)
+	releaseKey, err := e.idempotency.Serialize(ctx, key, protocol.CommandOptions{}.WaitBudget())
+	if errors.Is(err, operation.ErrInProgress) {
+		return decision, false, protocol.ErrCommandProcessing
+	}
+	if err != nil {
+		return decision, false, err
+	}
+	defer releaseKey()
 	created := false
-	_, err = e.idempotency.InvokeAtomic(ctx, upload.Key, fingerprint, nil, func(completion *operation.AtomicCompletion) error {
+	_, err = e.idempotency.InvokeAtomic(ctx, key, fingerprint, nil, func(completion *operation.AtomicCompletion) error {
 		return completion.Commit(ctx, func(tx context.Context) ([]byte, error) {
 			now := time.Now().UTC().Truncate(time.Millisecond)
 			value.Ref = rand.Text()
 			value.ExpiresAt = now.Add(operation.StagingLifetime)
-			if err := e.store.PublishContent(tx, operation.StagedContent{
-				Ref: value.Ref, Purpose: value.Purpose, MediaType: value.MediaType, Name: name, SHA256: value.SHA256,
+			if err := e.store.PublishContent(tx, operation.ContentOwner(tx), operation.StagedContent{
+				Ref: value.Ref, Purpose: string(value.Purpose), MediaType: value.MediaType, Name: name, SHA256: value.SHA256,
 				ExpiresAt: value.ExpiresAt, Data: upload.Data,
 			}, now); err != nil {
 				return nil, err
@@ -98,11 +113,11 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	if created {
 		e.store.CommandsChanged()
 	}
-	record, err := e.idempotency.CommittedEvidence(ctx, upload.Key)
+	record, err := e.idempotency.CommittedEvidence(ctx, key)
 	if err != nil {
 		return decision, false, err
 	}
-	decision, err = presentStaging(e.StoreNamespace(), upload.Key, record)
+	decision, err = presentStaging(e.Scope(ctx), upload.Key, record)
 	return decision, created, err
 }
 
@@ -122,19 +137,27 @@ func (e *Endpoint) ReadContent(ctx context.Context, ref string) (operation.Stage
 		return operation.StagedContent{}, err
 	}
 	defer release()
-	if strings.HasPrefix(ref, itemContentPrefix) {
-		reader, ok := e.target.(interface {
-			readItemContent(context.Context, string) (operation.StagedContent, error)
-		})
-		if !ok {
-			return operation.StagedContent{}, ErrContentGone
-		}
-		return reader.readItemContent(ctx, ref)
+	var name Name
+	if strings.HasPrefix(ref, assetPrefix) {
+		name = PluginsAsset
 	}
-	return readStagedContent(ctx, e.store, ref)
+	ctx, err = e.authorizeBrowser(ctx, name, nil)
+	if err != nil {
+		return operation.StagedContent{}, ErrContentGone
+	}
+	return e.target.readContent(ctx, ref)
 }
 
 func (s *Handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+	if operation.GrantFrom(ctx) != nil {
+		return readStagedContent(ctx, s.content, ref)
+	}
+	if strings.HasPrefix(ref, assetPrefix) {
+		return s.readAssetContent(ctx, ref)
+	}
+	if strings.HasPrefix(ref, attemptPrefix) {
+		return s.readAttemptContent(ctx, ref)
+	}
 	if strings.HasPrefix(ref, itemContentPrefix) {
 		return s.readItemContent(ctx, ref)
 	}
@@ -146,8 +169,20 @@ func readStagedContent(ctx context.Context, store operation.ContentStore, ref st
 	if err != nil {
 		return c, err
 	}
-	if !found {
+	if !found || strings.HasPrefix(c.Purpose, "private.") {
 		return c, ErrContentGone
 	}
 	return c, nil
+}
+
+func (s *Handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+	return publishFor(ctx, s.content, operation.ContentOwner(ctx), purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
+}
+func publishFor(ctx context.Context, store operation.ContentStore, owner string, purpose protocol.ContentPurpose, name, media string, data []byte, expires time.Time) (protocol.Content, error) {
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	ref := protocol.Content{Ref: rand.Text(), Purpose: purpose, Name: name, MediaType: media, SHA256: protocol.ContentDigest(data), Bytes: strconv.Itoa(len(data)), ExpiresAt: expires}
+	if err := store.PublishContent(ctx, owner, operation.StagedContent{Ref: ref.Ref, Purpose: string(purpose), Name: name, MediaType: media, SHA256: ref.SHA256, ExpiresAt: ref.ExpiresAt, Data: data}, now); err != nil {
+		return protocol.Content{}, err
+	}
+	return ref, nil
 }

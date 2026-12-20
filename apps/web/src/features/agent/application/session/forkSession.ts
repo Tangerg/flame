@@ -11,8 +11,8 @@ export function forkSession(
   const owner = agentAccess.commands.current();
   const runtime = agentAccess.runtime;
   const state = agentAccess.state;
-  const { sessionId, fromRunId, worktree } = request;
-  const key = worktree?.id ?? (fromRunId ? `${sessionId}:${fromRunId}` : sessionId);
+  const { sessionId, fromRunId, review } = request;
+  const key = review?.preview.id ?? (fromRunId ? `${sessionId}:${fromRunId}` : sessionId);
   return owner
     .runSessionFork(key, async () => {
       const forkedId = await runtime.forkSession(request);

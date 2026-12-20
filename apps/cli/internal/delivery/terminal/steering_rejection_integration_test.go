@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -61,7 +61,7 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	case <-ctx.Done():
 		t.Fatal("the original steer was not ready for dispatch", context.Cause(ctx))
 	}
-	if len(original.Input) != 2 || !strings.Contains(original.Input[1].Text, content) {
+	if len(original.Input) != 2 || original.Input[1].Kind != protocol.InputAttachment || original.Input[1].Ref == "" || original.Input[1].SHA256 != protocol.ContentDigest([]byte(content)) {
 		t.Fatalf("original steer input = %+v", original.Input)
 	}
 	pending, found := currentStore().PendingSteer(source.ID)

@@ -6,6 +6,7 @@ export const zh = {
   copy: "复制路径",
   reveal: "在 Finder 中显示",
   added: "新增",
+  conflict: "冲突",
   untracked: "未跟踪",
   modified: "已修改",
   deleted: "已删除",

@@ -21,11 +21,6 @@ func (r *Replay) InvokePlannedExternal(
 	prepare func(context.Context) ([]byte, error),
 	refuse func(error) ([]byte, error),
 ) ([]byte, bool, error) {
-	release, err := r.inFlight.Acquire(ctx, key)
-	if err != nil {
-		return nil, false, err
-	}
-	defer release()
 	record, found, err := r.store.Lookup(ctx, key, fingerprint)
 	if err != nil {
 		return nil, false, err

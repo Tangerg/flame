@@ -25,7 +25,7 @@ import {
   Alert,
   mediaButton,
 } from "@flame/ui";
-import { useImageSave } from "@/features/chat/public/imageSave";
+import { useMessageSave } from "@/features/chat/public/messageSave";
 import { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
 import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 const ig = stylex.create({
@@ -160,7 +160,7 @@ function collectGallery(trigger: HTMLButtonElement, fallback: ImageSource): Gall
 }
 
 export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: Props) {
-  const saveInlineImage = useImageSave();
+  const { image: saveInlineImage } = useMessageSave();
   const t = useT();
   const [gallery, setGallery] = useState<GalleryState | null>(null);
   const description = useRef<HTMLSpanElement>(null);

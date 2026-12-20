@@ -25,7 +25,6 @@ type Schema struct {
 	MaxLength        *int           `json:"maxLength,omitzero"`
 	Const            any            `json:"const,omitzero"`
 	Pattern          string         `json:"pattern,omitempty"`
-	TypeScriptType   string         `json:"-"`
 	Minimum          *int64         `json:"minimum,omitzero"`
 	ExclusiveMinimum *int64         `json:"exclusiveMinimum,omitzero"`
 	Maximum          *int64         `json:"maximum,omitzero"`

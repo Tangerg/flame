@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // Separator joins inline metadata wherever the CLI presents it.
@@ -73,29 +72,4 @@ func Usage(usage conversation.Usage) string {
 		parts = append(parts, Duration(usage.Duration))
 	}
 	return strings.Join(parts, "  ")
-}
-
-func ApprovalCause(cause protocol.ApprovalCause) string {
-	switch cause {
-	case protocol.ApprovalCauseHook:
-		return "A pre-tool hook requires your approval."
-	case protocol.ApprovalCauseWorkspaceWrite:
-		return "Modifies files in the workspace."
-	case protocol.ApprovalCauseWorkspaceCommand:
-		return "Runs or manages a command in the workspace."
-	case protocol.ApprovalCauseExternalTool:
-		return "Calls a tool provided by an MCP server."
-	case protocol.ApprovalCauseNetworkAccess:
-		return "Accesses network resources."
-	case protocol.ApprovalCauseOutsideWorkspace:
-		return "Targets a path outside the workspace directory."
-	case protocol.ApprovalCauseUnknownMutation:
-		return "Has filesystem mutation targets that could not be verified."
-	case protocol.ApprovalCauseCatastrophicCommand:
-		return "Runs a high-confidence catastrophic shell command."
-	case protocol.ApprovalCauseScriptTools:
-		return "Lets a script call tools that need your approval."
-	default:
-		return "Unknown approval cause: " + string(cause)
-	}
 }

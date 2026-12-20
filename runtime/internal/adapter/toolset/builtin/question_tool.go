@@ -54,7 +54,7 @@ func (t *questionTool[Args]) Call(ctx context.Context, invocation toolcontract.I
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	arguments, err := tool.TakeArguments(invocation.Arguments())
+	arguments, err := tool.ParseArguments(invocation.Arguments())
 	if err != nil {
 		return toolcontract.Result{}, fmt.Errorf("%s: admitted arguments: %w", t.definition.Name, err)
 	}

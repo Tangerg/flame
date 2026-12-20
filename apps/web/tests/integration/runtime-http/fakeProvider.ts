@@ -123,17 +123,6 @@ const call = (name: string, input: unknown): ScriptedReply => ({
 // whose markers can appear in the same transcript.
 const SCRIPT: readonly ScriptRule[] = [
   {
-    when: (turn) => turn.toolResults < 2 && /E2E_DOCK_SHARE (terminal|browser) [A-Z2-7]+/.test(turn.transcript),
-    reply: (turn) => {
-      const match = /E2E_DOCK_SHARE (terminal|browser) ([A-Z2-7]+)/.exec(turn.transcript)!;
-      const tool = match[1] === "terminal" ? "read_terminal" : "read_browser_page";
-      const name = "workspace_console_" + tool;
-      return turn.toolResults === 0
-        ? call("search_tools", { names: [name] })
-        : call(name, { reference: match[2] });
-    },
-  },
-  {
     when: (turn) => said(turn, "E2E_CITED_ANSWER"),
     reply: () => ({
       text: "Measured result.",
@@ -335,12 +324,28 @@ const SCRIPT: readonly ScriptRule[] = [
 ];
 
 function scriptedReply(body: FakeChatRequest): ScriptedReply {
+  const messages = body.messages ?? [];
+  // Scope appends a separate user-role context message after the prompt.
+  const prompt = messages.findLastIndex(
+    (message) =>
+      message.role === "user" && JSON.stringify(message.content)?.includes("E2E_DOCK_SHARE "),
+  );
+  const share = /E2E_DOCK_SHARE (terminal|browser) ([A-Z2-7]+)/.exec(
+    JSON.stringify(messages[prompt]?.content),
+  );
+  if (share) {
+    const tool = share[1] === "terminal" ? "read_terminal" : "read_browser_page";
+    const name = "workspace_console_" + tool;
+    const results = messages.slice(prompt + 1).filter((message) => message.role === "tool");
+    if (!results.length) return call("search_tools", { names: [name] });
+    if (results.length === 1) return call(name, { reference: share[2] });
+  }
   const turn: ScriptTurn = {
-    transcript: JSON.stringify(body.messages ?? []),
+    transcript: JSON.stringify(messages),
     tools: new Set(
       (body.tools ?? []).flatMap((tool) => (tool.function?.name ? [tool.function.name] : [])),
     ),
-    toolResults: (body.messages ?? []).filter((message) => message.role === "tool").length,
+    toolResults: messages.filter((message) => message.role === "tool").length,
   };
   return (
     SCRIPT.find((rule) => rule.when(turn))?.reply(turn) ?? {
@@ -405,9 +410,10 @@ function writeChatCompletion(
   }
 
   response.writeHead(200, { "Content-Type": "text/event-stream" });
-  const previews = textChunks?.map((content) => ({
-    choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }],
-  })) ?? [];
+  const previews =
+    textChunks?.map((content) => ({
+      choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }],
+    })) ?? [];
   const remainingText = textChunks ? {} : textDelta;
   const chunks =
     tools.length > 0

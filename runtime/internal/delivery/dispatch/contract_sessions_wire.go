@@ -8,19 +8,33 @@ import (
 )
 
 func registerSessionConditions(s *Shapes) {
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.RollbackSessionRequest](),
-		Rules: []ConditionalRule{{
-			When:     whenEquals("restoreType", string(protocol.RestoreFiles)),
-			Required: []string{"toRunId"},
-		}, {
-			When:     whenEquals("restoreType", string(protocol.RestoreBoth)),
-			Required: []string{"toRunId"},
-		}},
-	})
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.WatchStart](), Variants: []VariantSpec{
+		{Tag: string(protocol.WatchSnapshot), Required: []string{"view"}},
+		{Tag: string(protocol.WatchReplay), Required: []string{"after"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.HistoryProposal](), Rules: []ConditionalRule{
+		{When: whenEquals("kind", string(protocol.HistoryFork)), Required: []string{"destination"}, Forbidden: []string{"scope"}},
+		{When: whenEquals("kind", string(protocol.HistoryRollback)), Required: []string{"scope"}, Forbidden: []string{"destination", "newTask"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Boundary](), Rules: []ConditionalRule{
+		{When: whenEquals("position", string(protocol.BoundaryBefore)), Required: []string{"runId"}},
+		{When: whenEquals("position", string(protocol.BoundaryThrough)), Required: []string{"runId"}},
+		{When: whenEquals("position", string(protocol.BoundaryBeginning)), Forbidden: []string{"runId"}},
+		{When: whenEquals("position", string(protocol.BoundaryLatest)), Forbidden: []string{"runId"}},
+	}})
 }
 
 func registerSessionValues(s *Shapes) {
+	nonEmpty[protocol.SessionView](s, "cursor")
+	nonEmpty[protocol.PreviewEnd](s, "previewId", "itemId")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ViewChange](), Constraints: []FieldConstraint{
+		{Field: "previous", Kind: ConstraintNonEmpty}, {Field: "cursor", Kind: ConstraintNonEmpty},
+		{Field: "invalidate", Kind: ConstraintUniqueItems}, {Field: "invalidItems", Kind: ConstraintUniqueItems}, {Field: "invalidItems", Kind: ConstraintNonEmptyItems},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PreviewDelta](), Constraints: []FieldConstraint{
+		{Field: "previewId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty},
+		{Field: "block", Kind: ConstraintNonNegative}, wideField("offset"), {Field: "text", Kind: ConstraintNonEmpty},
+	}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.Session](),
 		Constraints: append(append(append(requiredResourceIdentity("id"), resourceIdentity("projectId")...), resourceIdentity("workspaceId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}, FieldConstraint{Field: "historyId", Kind: ConstraintNonEmpty}),
@@ -36,34 +50,12 @@ func registerSessionValues(s *Shapes) {
 	})
 	for _, request := range []reflect.Type{
 		typeOf[protocol.GetSessionRequest](),
-		typeOf[protocol.ListSessionTrajectoryRequest](),
-		typeOf[protocol.ExportTrajectoryRequest](),
-		typeOf[protocol.ExportSessionRequest](),
+		typeOf[protocol.ListTrajectoryRequest](),
 	} {
 		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: requiredResourceIdentity("sessionId")})
 	}
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.PreviewSessionForkRequest](),
-		Constraints: append(requiredResourceIdentity("sessionId"), resourceIdentity("fromRunId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ForkWorktreeConfirmation](),
-		Constraints: []FieldConstraint{
-			{Field: "id", Kind: ConstraintPattern, Value: `^[0-9a-f]{32}$`},
-			{Field: "digest", Kind: ConstraintPattern, Value: `^[0-9a-f]{64}$`},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ForkSessionRequest](),
-		Constraints: append(requiredResourceIdentity("sessionId"), resourceIdentity("fromRunId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.RollbackSessionRequest](),
-		Constraints: append(append(append(requiredResourceIdentity("sessionId"),
-			resourceIdentity("toRunId")...), resourceIdentity("expectedLastRootRunId")...),
-			FieldConstraint{Field: "expectedWorkspacePath", Kind: ConstraintNonEmpty}),
-	})
-
+	nonEmpty[protocol.HistoryProposal](s, "sessionId", "historyId")
+	nonEmpty[protocol.HistoryOperationRequest](s, "sessionId", "operationId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DeleteSessionRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
 	constraints := append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionModel](), Constraints: append([]FieldConstraint{

@@ -5,20 +5,22 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
-const RuntimeTargetSchema = `CREATE TABLE IF NOT EXISTS runtime_target (id INTEGER PRIMARY KEY CHECK(id=1), namespace TEXT NOT NULL)`
+const RuntimeTargetSchema = `CREATE TABLE IF NOT EXISTS runtime_target (id INTEGER PRIMARY KEY CHECK(id=1), store_id TEXT NOT NULL, generation TEXT NOT NULL)`
 
-var ErrRuntimeTargetConflict = errors.New("managed plugin: private data belongs to another Runtime store")
+var ErrRuntimeTargetConflict = errors.New("managed plugin: private data belongs to another runtime store")
 
-func CheckRuntimeTarget(ctx context.Context, db framesqlite.Database, namespace string) error {
-	if namespace == "" {
-		return errors.New("managed plugin: Runtime store namespace is required")
+func CheckRuntimeTarget(ctx context.Context, db framesqlite.Database, store protocol.Store) error {
+	if store.ID == "" || store.Generation == "" {
+		return errors.New("managed plugin: runtime store identity is required")
 	}
-	var bound string
+	var bound protocol.Store
 	err := db.Read(ctx, func(reader framesqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT namespace FROM runtime_target WHERE id=1`).Scan(&bound)
+		return reader.QueryRowContext(ctx, `SELECT store_id,generation FROM runtime_target WHERE id=1`).Scan(&bound.ID, &bound.Generation)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
@@ -26,18 +28,18 @@ func CheckRuntimeTarget(ctx context.Context, db framesqlite.Database, namespace 
 	if err != nil {
 		return err
 	}
-	if bound != namespace {
+	if bound != store {
 		return ErrRuntimeTargetConflict
 	}
 	return nil
 }
 
-func BindRuntimeTarget(ctx context.Context, db framesqlite.Database, namespace string) error {
+func BindRuntimeTarget(ctx context.Context, db framesqlite.Database, store protocol.Store) error {
 	return db.RunInTx(ctx, func(ctx context.Context) error {
-		if err := CheckRuntimeTarget(ctx, db, namespace); err != nil {
+		if err := CheckRuntimeTarget(ctx, db, store); err != nil {
 			return err
 		}
-		_, err := db.Executor(ctx).ExecContext(ctx, `INSERT INTO runtime_target(id,namespace) VALUES(1,?) ON CONFLICT(id) DO NOTHING`, namespace)
+		_, err := db.Executor(ctx).ExecContext(ctx, `INSERT INTO runtime_target(id,store_id,generation) VALUES(1,?,?) ON CONFLICT(id) DO NOTHING`, store.ID, store.Generation)
 		return err
 	})
 }

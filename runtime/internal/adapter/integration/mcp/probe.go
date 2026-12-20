@@ -34,7 +34,7 @@ func probe(ctx context.Context, cfg mcpserver.Server, oauth auth.OAuthHandler) (
 	defer span.End()
 
 	client := newClient(nil)
-	session, cleanupSession, err := dial(ctx, ctx, client, cfg, oauth, cfg.HandshakeSeconds.Duration())
+	session, cleanupSession, err := dial(ctx, ctx, client, cfg, oauth, cfg.HandshakeMS.Duration())
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return err

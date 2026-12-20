@@ -23,7 +23,7 @@ func (m modelCalls) Start(ctx context.Context, id string, selection flamemodel.S
 	if err := selection.ValidateExact(); err != nil {
 		return nil, err
 	}
-	if err := m.session.commitFact(ctx, m.member, runs.ModelCallStarted{CallID: id, Purpose: run.ModelIndependent}); err != nil {
+	if err := m.session.commitFact(ctx, m.member, runs.ModelCallStarted{CallID: id, Requested: selection, Purpose: run.ModelIndependent}); err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context, cause error) error {

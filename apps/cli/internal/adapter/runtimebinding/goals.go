@@ -2,93 +2,42 @@ package runtimebinding
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) UpdateGoal(ctx context.Context, update protocol.UpdateGoalRequest) (protocol.Goal, error) {
-	if err := protocol.ValidateWireTree(update); err != nil {
-		return protocol.Goal{}, fmt.Errorf("update goal: %w", err)
+func (r *Connection) GetGoal(ctx context.Context, key protocol.SessionKey) (protocol.GoalSlot, error) {
+	slot, err := r.client.GetGoal(ctx, key)
+	if err != nil {
+		return protocol.GoalSlot{}, classifyError(err)
 	}
-	options := r.commandOptions()
-	result, err := r.client.UpdateGoal(ctx, update, options)
-	return goalResult("update goal", update.SessionID, result, err)
+	if slot.Current != nil && slot.Current.SessionKey != key {
+		return protocol.GoalSlot{}, runtimeContractViolation("unexpected goal session for %q", key.SessionID)
+	}
+	return *slot, nil
 }
 
 func (r *Connection) ClearGoal(ctx context.Context, target protocol.GoalTarget) error {
-	return r.acknowledgeGoalChange(ctx, "clear goal", target, r.client.ClearGoal)
+	_, err := r.client.ClearGoal(ctx, target, r.commandOptions())
+	return classifyError(err)
 }
 
-func (r *Connection) StopGoal(ctx context.Context, target protocol.GoalTarget) error {
-	return r.acknowledgeGoalChange(ctx, "stop goal", target, r.client.StopGoal)
+func (r *Connection) StartGoal(ctx context.Context, in protocol.StartGoalRequest) error {
+	_, err := r.client.StartGoal(ctx, in, r.commandOptions())
+	return classifyError(err)
 }
 
-func (r *Connection) acknowledgeGoalChange(
-	ctx context.Context, operation string, target protocol.GoalTarget,
-	command func(context.Context, protocol.GoalTarget, protocol.CommandOptions) error,
-) error {
-	if err := protocol.ValidateWireTree(target); err != nil {
-		return fmt.Errorf("%s: %w", operation, err)
-	}
-	return classifyError(command(ctx, target, r.commandOptions()))
+func (r *Connection) ReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest) error {
+	_, err := r.client.ReviseGoal(ctx, in, r.commandOptions())
+	return classifyError(err)
 }
 
-func (r *Connection) GetGoal(ctx context.Context, sessionID string) (protocol.Goal, bool, error) {
-	request := protocol.GetGoalRequest{SessionID: sessionID}
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return protocol.Goal{}, false, fmt.Errorf("get goal: %w", err)
-	}
-	result, err := r.client.GetGoal(ctx, request, r.callOptions())
-	if err != nil {
-		return protocol.Goal{}, false, classifyError(err)
-	}
-	if result == nil {
-		return protocol.Goal{}, false, nil
-	}
-	goal, err := goalResult("get goal", sessionID, result, nil)
-	return goal, err == nil, err
+func (r *Connection) StopGoal(ctx context.Context, in protocol.GoalTarget) error {
+	_, err := r.client.StopGoal(ctx, in, r.commandOptions())
+	return classifyError(err)
 }
 
-func (r *Connection) StartGoal(ctx context.Context, start protocol.StartGoalRequest) (protocol.Goal, error) {
-	if err := protocol.ValidateWireTree(start); err != nil {
-		return protocol.Goal{}, fmt.Errorf("start goal: %w", err)
-	}
-	options := r.commandOptions()
-	result, err := r.client.StartGoal(ctx, start, options)
-	return goalResult("start goal", start.SessionID, result, err)
-}
-
-func (r *Connection) ResumeGoal(ctx context.Context, target protocol.GoalTarget) (protocol.Goal, error) {
-	if err := protocol.ValidateWireTree(target); err != nil {
-		return protocol.Goal{}, fmt.Errorf("resume goal: %w", err)
-	}
-	result, err := r.client.ResumeGoal(ctx, target, r.commandOptions())
-	return goalResult("resume goal", target.SessionID, result, err)
-}
-
-func goalResult(operation, expectedSessionID string, result *protocol.Goal, err error) (protocol.Goal, error) {
-	if err != nil {
-		return protocol.Goal{}, classifyError(err)
-	}
-	if result == nil {
-		return protocol.Goal{}, runtimeContractViolation("%s returned nil", operation)
-	}
-	if result.SessionID != expectedSessionID {
-		return protocol.Goal{}, runtimeContractViolation(
-			"%s returned session %q for %q",
-			operation,
-			result.SessionID,
-			expectedSessionID,
-		)
-	}
-	return *result, nil
-}
-
-func cloneGoal(value protocol.Goal) protocol.Goal {
-	if value.Reason != nil {
-		value.Reason = new(*value.Reason)
-	}
-	value.Used.CostUSD = clonePointer(value.Used.CostUSD)
-	return value
+func (r *Connection) ResumeGoal(ctx context.Context, in protocol.GoalTarget) error {
+	_, err := r.client.ResumeGoal(ctx, in, r.commandOptions())
+	return classifyError(err)
 }

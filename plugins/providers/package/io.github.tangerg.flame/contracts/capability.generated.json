@@ -129,7 +129,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -649,32 +649,7 @@
             "type": "object"
           },
           "ToolResult": {
-            "additionalProperties": false,
-            "properties": {
-              "discovery": {
-                "$ref": "#/$defs/ToolDiscoveryResult"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "is_error": {
-                "type": "boolean"
-              },
-              "name": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "output": {
-                "$ref": "#/$defs/Output"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "output"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/wireToolResult"
           },
           "wireBlock": {
             "additionalProperties": false,
@@ -991,6 +966,34 @@
               "messages"
             ],
             "type": "object"
+          },
+          "wireToolResult": {
+            "additionalProperties": false,
+            "properties": {
+              "discovery": {
+                "$ref": "#/$defs/ToolDiscoveryResult"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "is_error": {
+                "type": "boolean"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "output": {
+                "$ref": "#/$defs/Output"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "output"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1148,7 +1151,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -1162,6 +1165,9 @@
           },
           "Message": {
             "$ref": "#/$defs/wireMessage"
+          },
+          "Output": {
+            "$ref": "#/$defs/wireOutput"
           },
           "Part": {
             "$ref": "#/$defs/wirePart",
@@ -1455,77 +1461,10 @@
             "type": "object"
           },
           "ToolResult": {
-            "additionalProperties": false,
-            "properties": {
-              "discovery": {
-                "$ref": "#/$defs/ToolDiscoveryResult"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "is_error": {
-                "type": "boolean"
-              },
-              "name": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "output": {
-                "$ref": "#/$defs/tool.Output"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "output"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/wireToolResult"
           },
           "Usage": {
             "$ref": "#/$defs/wireUsage"
-          },
-          "chat.Output": {
-            "$ref": "#/$defs/chat.wireOutput"
-          },
-          "chat.wireOutput": {
-            "additionalProperties": false,
-            "properties": {
-              "finish_reason": {
-                "enum": [
-                  "stop",
-                  "length",
-                  "tool_calls",
-                  "content_filter",
-                  "refusal",
-                  "other"
-                ],
-                "type": "string"
-              },
-              "message": {
-                "$ref": "#/$defs/Message"
-              }
-            },
-            "required": [
-              "finish_reason"
-            ],
-            "type": "object"
-          },
-          "tool.Output": {
-            "$ref": "#/$defs/tool.wireOutput"
-          },
-          "tool.wireOutput": {
-            "additionalProperties": false,
-            "properties": {
-              "content": {
-                "items": {
-                  "$ref": "#/$defs/Block"
-                },
-                "type": "array"
-              },
-              "details": true
-            },
-            "type": "object"
           },
           "wireBlock": {
             "additionalProperties": false,
@@ -1612,6 +1551,19 @@
             ],
             "type": "object"
           },
+          "wireOutput": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "items": {
+                  "$ref": "#/$defs/Block"
+                },
+                "type": "array"
+              },
+              "details": true
+            },
+            "type": "object"
+          },
           "wirePart": {
             "additionalProperties": false,
             "properties": {
@@ -1667,15 +1619,26 @@
           "wireResponse": {
             "additionalProperties": false,
             "properties": {
+              "finish_reason": {
+                "enum": [
+                  "stop",
+                  "length",
+                  "tool_calls",
+                  "content_filter",
+                  "refusal",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "$ref": "#/$defs/Message"
+              },
               "metadata": {
                 "$ref": "#/$defs/ResponseMetadata"
-              },
-              "output": {
-                "$ref": "#/$defs/chat.Output"
               }
             },
             "required": [
-              "output"
+              "finish_reason"
             ],
             "type": "object"
           },
@@ -1702,6 +1665,34 @@
                 "$ref": "#/$defs/Usage"
               }
             },
+            "type": "object"
+          },
+          "wireToolResult": {
+            "additionalProperties": false,
+            "properties": {
+              "discovery": {
+                "$ref": "#/$defs/ToolDiscoveryResult"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "is_error": {
+                "type": "boolean"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "output": {
+                "$ref": "#/$defs/Output"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "output"
+            ],
             "type": "object"
           },
           "wireUsage": {
@@ -1904,7 +1895,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -2424,32 +2415,7 @@
             "type": "object"
           },
           "ToolResult": {
-            "additionalProperties": false,
-            "properties": {
-              "discovery": {
-                "$ref": "#/$defs/ToolDiscoveryResult"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "is_error": {
-                "type": "boolean"
-              },
-              "name": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "output": {
-                "$ref": "#/$defs/Output"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "output"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/wireToolResult"
           },
           "wireBlock": {
             "additionalProperties": false,
@@ -2766,6 +2732,34 @@
               "messages"
             ],
             "type": "object"
+          },
+          "wireToolResult": {
+            "additionalProperties": false,
+            "properties": {
+              "discovery": {
+                "$ref": "#/$defs/ToolDiscoveryResult"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "is_error": {
+                "type": "boolean"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "output": {
+                "$ref": "#/$defs/Output"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "output"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2856,7 +2850,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -2886,9 +2880,6 @@
                 "type": "string"
               }
             },
-            "required": [
-              "model"
-            ],
             "type": "object"
           },
           "wireRequest": {
@@ -2971,7 +2962,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -4060,7 +4051,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },
@@ -4580,32 +4571,7 @@
             "type": "object"
           },
           "ToolResult": {
-            "additionalProperties": false,
-            "properties": {
-              "discovery": {
-                "$ref": "#/$defs/ToolDiscoveryResult"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "is_error": {
-                "type": "boolean"
-              },
-              "name": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "output": {
-                "$ref": "#/$defs/Output"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "output"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/wireToolResult"
           },
           "wireBlock": {
             "additionalProperties": false,
@@ -4922,6 +4888,34 @@
               "messages"
             ],
             "type": "object"
+          },
+          "wireToolResult": {
+            "additionalProperties": false,
+            "properties": {
+              "discovery": {
+                "$ref": "#/$defs/ToolDiscoveryResult"
+              },
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "is_error": {
+                "type": "boolean"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "output": {
+                "$ref": "#/$defs/Output"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "output"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5064,7 +5058,7 @@
             "type": "object"
           },
           "Map": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object"
               },

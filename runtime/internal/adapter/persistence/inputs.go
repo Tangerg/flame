@@ -7,16 +7,19 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence/transcriptjson"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (s *SessionStore) HistoryID(ctx context.Context, sessionID identity.SessionID) (string, error) {
+	return s.db.sessionHistoryID(ctx, sessionID)
+}
+func (db *database) sessionHistoryID(ctx context.Context, sessionID identity.SessionID) (string, error) {
 	var id string
-	err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT history_id FROM sessions WHERE id=?`, sessionID).Scan(&id)
+	err := db.connection(ctx).QueryRowContext(ctx, `SELECT history_id FROM sessions WHERE id=?`, sessionID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", session.ErrNotFound
 	}
@@ -60,6 +63,12 @@ func (db *database) indexInput(ctx context.Context, sessionID identity.SessionID
 	return nil
 }
 
+func (s *SessionStores) LastInputSequence(ctx context.Context, id identity.SessionID) (int64, error) {
+	var through int64
+	err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(max(seq),0) FROM session_inputs WHERE session_id=?`, id).Scan(&through)
+	return through, err
+}
+
 func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
 		if err := s.sessions.checkHistory(ctx, q.SessionID, q.HistoryID); err != nil {
@@ -69,17 +78,26 @@ func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) (
 	})
 }
 
+// Only the physical endpoint of the admitted conversation call can attest
+// to delivery. Independent calls and child executions have different owners.
 const inputEvidence = `
-    EXISTS(SELECT 1 FROM endpoint_inputs ei WHERE ei.item_id=i.item_id),
-    EXISTS(SELECT 1 FROM endpoint_inputs ei JOIN model_invocations m ON m.call_id=ei.call_id
-        WHERE ei.item_id=i.item_id AND m.outcome_evidence IS NOT NULL)`
+    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM model_invocations m WHERE m.endpoint_json IS NOT NULL
+        AND json_extract(m.endpoint_json,'$.caller.id')=i.applied_call_id AND m.run_id=i.run_id),
+    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM model_invocations m WHERE m.endpoint_json IS NOT NULL
+        AND json_extract(m.endpoint_json,'$.caller.id')=i.applied_call_id AND m.run_id=i.run_id
+        AND m.outcome_evidence IS NOT NULL)`
 
 func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
+	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,CASE WHEN ? THEN i.archived_body END,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
         FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
         LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
         WHERE i.session_id=? AND i.seq>? AND r.parent_run_id=''`
-	args := []any{q.SessionID, q.After}
+	material := !q.ItemID.IsZero() || q.IncludeBlocks
+	args := []any{material, q.SessionID, q.After}
+	if q.Through > 0 {
+		query += " AND i.seq<=?"
+		args = append(args, q.Through)
+	}
 	if !q.ItemID.IsZero() {
 		query += " AND i.item_id=?"
 		args = append(args, q.ItemID)
@@ -100,7 +118,8 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		var at, end int64
 		var applied sql.NullInt64
 		var key sql.NullString
-		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, &input.RootRunID, &input.Outcome, &end, &applied, &input.DispatchRecorded, &input.ResponseRecorded); err != nil {
+		var archived []byte
+		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, &archived, &input.RootRunID, &input.Outcome, &end, &applied, &input.DispatchRecorded, &input.ResponseRecorded); err != nil {
 			return nil, err
 		}
 		input.AcceptedAt = time.Unix(0, at).UTC()
@@ -112,6 +131,13 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		}
 		if q.Disposition != "" && input.Disposition() != q.Disposition {
 			continue
+		}
+		if len(archived) > 0 {
+			var body transcriptjson.Input
+			if err := decodeStoredJSON(archived, &body); err != nil {
+				return nil, err
+			}
+			input.Blocks = body.Blocks()
 		}
 		inputs = append(inputs, input)
 		keys = append(keys, key)
@@ -125,7 +151,7 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	if q.ItemID.IsZero() {
+	if !material {
 		return inputs, nil
 	}
 	for index := range inputs {
@@ -145,6 +171,9 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 			input.Blocks = user.Content
 			continue
 		}
+		if len(input.Blocks) > 0 {
+			continue
+		}
 		record, err := s.commandAcceptances.Lookup(ctx, keys[index].String)
 		if err != nil {
 			return nil, err
@@ -156,4 +185,34 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		input.Blocks = accepted.SteerInput
 	}
 	return inputs, nil
+}
+
+// Restored history has no local admission command or billing ledger.
+// Preserve an unapplied body only when no committed Item owns the bytes.
+func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID, inputs []sessions.InputRecord) error {
+	for _, input := range inputs {
+		var body []byte
+		if input.AppliedAt.IsZero() {
+			value, err := transcriptjson.CaptureInput(input.Blocks)
+			if err != nil {
+				return err
+			}
+			body, err = encodeStoredJSON(value)
+			if err != nil {
+				return err
+			}
+		}
+		observation := ""
+		if input.ResponseRecorded {
+			observation = "included"
+		} else if input.DispatchRecorded {
+			observation = "sent"
+		}
+		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(session_id,run_id,item_id,origin,accepted_at,archived_body,archived_observation)
+    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), body, observation)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

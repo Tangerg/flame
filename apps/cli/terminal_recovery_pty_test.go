@@ -22,8 +22,8 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
 		"XDG_CONFIG_HOME": t.TempDir(),
 	})
-	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	remote := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	home := isolatedProductHome(t, environment, "")
 	workspace := t.TempDir()
 	openTerminal := func(arguments ...string) *ptytest.Session {
@@ -52,14 +52,12 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		t.Fatalf("sessions after opening the original = %+v", catalog.Items)
 	}
 	original := catalog.Items[0]
-	profile := decodeCommandJSON[struct {
-		Discovery protocol.DiscoverResponse `json:"discovery"`
-	}](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "runtime profile")
-	namespace := profile.Discovery.Scope
+	profile := decodeCommandJSON[protocol.DiscoverResponse](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "runtime profile")
+	namespace := profile.Scope
 	openWorkbench := func() *workbench.Store {
 		t.Helper()
 		store, err := workbenchFactory(filepath.Join(home, "cli"))(
-			settings.Runtime{Endpoint: endpoint}, namespace,
+			settings.Runtime{Endpoint: remote.Endpoint}, namespace,
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -77,8 +75,8 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 		t.Fatal(err)
 	}
 	pending := workbench.PendingSessionRollback{
-		CommandID: mutation.NewCommandID(), SessionID: original.ID, Scope: protocol.RestoreHistory,
-		ExpectedWorkspacePath: original.Workspace.Path, StagedAt: stagedAt, Replay: guard,
+		CommandID: mutation.NewCommandID(), SessionID: original.ID, Scope: protocol.RollbackHistory,
+		Preview: protocol.Preview{ID: "expired", Condition: "expired", ExpiresAt: stagedAt}, StagedAt: stagedAt, Replay: guard,
 	}
 	store := openWorkbench()
 	if err := store.StageSessionRollback(pending); err != nil {

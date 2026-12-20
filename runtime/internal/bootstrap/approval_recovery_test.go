@@ -15,17 +15,16 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
@@ -79,25 +78,23 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 		return nil, errors.New("missing command target")
 	})}
 	_, api, _ := openProtocolRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
-	})
-	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeAuto}); err != nil {
+	ctx := t.Context()
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeAuto}); err != nil {
 		t.Fatal(err)
 	}
 	for _, target := range targets {
-		session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, workspace), Title: target})
+		session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, workspace), Title: target})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if target == "planning" {
-			if _, err := api.PutRule(ctx, protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+			if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
 				RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: session.ID},
 				Tool:      reviewedBuiltin(t, api, builtin.Shell), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchCommand, WorkspaceID: session.WorkspaceID, Value: "printf reviewed > planning"}, Decision: protocol.ApprovalRuleDecisionAllow,
 			}}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := api.SetPlanMode(ctx, protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version, Enabled: true}); err != nil {
+			if _, err := api.command[*protocol.EffectiveMode](ctx, "policy.setPlanMode", protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version, Enabled: true}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -112,20 +109,20 @@ func TestAutoReviewOnlyExecutesAnExplicitlyAllowedCall(t *testing.T) {
 			case <-time.After(lifecycleWaitBudget(t)):
 				t.Fatal("utility model never received the pending command")
 			}
-			_, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe})
+			_, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe})
 			close(releaseReview)
 			if err != nil {
 				t.Fatal(err)
 			}
 		}
 		awaitBoundary(t, done, target)
-		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+		pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		content, readErr := os.ReadFile(filepath.Join(workspace, target))
 		if target == "planning" {
-			finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed || !errors.Is(readErr, os.ErrNotExist) || len(pending.Data) != 0 {
 				t.Fatalf("Plan must refuse the allowed command without prompting: run = %+v, %v; file error = %v, interrupts = %+v", finished, err, readErr, pending.Data)
 			}
@@ -169,7 +166,7 @@ func previewApprovalRequest(t *testing.T, request protocol.Request, decision pro
 
 func rememberedApproval(t *testing.T, ctx context.Context, api *protocolFixture, request protocol.Request, choice protocol.AnswerDecision, args map[string]any) protocol.RespondRunRequest {
 	t.Helper()
-	preview, err := api.PreviewApproval(ctx, previewApprovalRequest(t, request, choice, args, true))
+	preview, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", previewApprovalRequest(t, request, choice, args, true))
 	if err != nil || preview.Rule == nil || len(preview.Conflicts) > 0 || preview.Preview.ID == "" || preview.Proposal.Digest == "" {
 		t.Fatalf("approval preview: %+v,%v", preview, err)
 	}
@@ -202,22 +199,17 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 				chat.NewToolCallPart(chat.ToolCall{ID: "delegate_shell", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Shell","instructions":"shell branch"}`}),
 				chat.NewToolCallPart(chat.ToolCall{ID: "delegate_edit", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Edit","instructions":"edit branch"}`}),
 			)
-			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+			return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 		}
 	})}
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	_, api, _ := openProtocolRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},
-		},
-	})
-	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}); err != nil {
+	ctx := t.Context()
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}); err != nil {
 		t.Fatal(err)
 	}
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "parallel approvals"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "parallel approvals"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +218,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "both approvals")
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("waiting tree = %+v, %v", pending, err)
 	}
@@ -257,7 +249,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "both approval decisions")
-	rules, err := api.ListRules(ctx, protocol.ListRulesRequest{SessionID: session.ID})
+	rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 	if err != nil || len(rules.Data) != 2 {
 		t.Fatalf("remembered approvals = %+v, %v", rules, err)
 	}
@@ -277,28 +269,25 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	script := &approvalResultScript{reason: reason}
 	host, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
 	ctx := t.Context()
-	discovery, err := api.Discover(ctx)
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := connectRunObserver(t, host, discovery.ServerInfo)
 	options := protocol.CommandOptions{
 		IdempotencyNamespace: discovery.Scope,
-		RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval},
-		}},
-		IdempotencyKey: "approval-mode",
+		IdempotencyKey:       fixtureCommandKey("approval-mode"),
 	}
 	if _, err := client.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}, options); err != nil {
 		t.Fatal(err)
 	}
-	options.IdempotencyKey = "approval-session"
+	options.IdempotencyKey = fixtureCommandKey("approval-session")
 	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	options.IdempotencyKey = "approval-start"
-	events := observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), api, session.ID)
+	options.IdempotencyKey = fixtureCommandKey("approval-start")
+	events := observeBefore(t, ctx, api, session.ID)
 	started, err := client.StartRun(ctx, protocol.StartRunRequest{
 		Target: existingTarget(session),
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run the tool after approval."}},
@@ -309,20 +298,20 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	events.rootID = started.RunID
 	awaitBoundary(t, events, "approval boundary")
 	query := protocol.ListRequestsRequest{RootRunID: started.RunID}
-	callOptions := protocol.CallOptions{RequestMeta: options.RequestMeta}
-	pending, err := client.ListRequests(ctx, query, callOptions)
+
+	pending, err := client.ListRequests(ctx, query)
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("approval boundary = %+v, %v", pending, err)
 	}
 
-	options.IdempotencyKey = "approval-resume"
+	options.IdempotencyKey = fixtureCommandKey("approval-resume")
 	prompt := pending.Data[0]
 	edit := previewApprovalRequest(t, prompt, protocol.DecisionDeny, map[string]any{"command": "printf revised", "description": "Print revised"}, false)
-	if _, err := client.PreviewApproval(ctx, edit, callOptions); !errors.Is(err, protocol.ErrEditForbidden) {
+	if _, err := client.PreviewApproval(ctx, edit); !errors.Is(err, protocol.ErrEditForbidden) {
 		t.Fatalf("denial with edited arguments returned %v, want edit_forbidden", err)
 	}
 	edit.Decision = protocol.ApprovalRuleDecisionAllow
-	preview, err := client.PreviewApproval(ctx, edit, callOptions)
+	preview, err := client.PreviewApproval(ctx, edit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,20 +321,20 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	if _, err := client.RespondRun(ctx, request, options); !errors.Is(err, protocol.ErrPreviewChanged) {
 		t.Fatalf("denial reused the approval preview: %v", err)
 	}
-	stillPending, err := client.ListRequests(ctx, query, callOptions)
+	stillPending, err := client.ListRequests(ctx, query)
 	if err != nil || !reflect.DeepEqual(stillPending, pending) || script.calls.Load() != 1 {
 		t.Fatalf("invalid denial changed the original interrupt: %+v, %v", stillPending, err)
 	}
 
 	request.Answers[0].Preview = nil
-	events = observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), api, session.ID)
+	events = observeBefore(t, ctx, api, session.ID)
 	events.rootID = started.RunID
 	_, err = client.RespondRun(ctx, request, options)
 	if err != nil {
 		t.Fatalf("corrected denial under the original key: %v", err)
 	}
 	awaitBoundary(t, events, "corrected denial")
-	finished, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}, callOptions)
+	finished, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run after corrected denial = %+v, %v", finished, err)
 	}
@@ -377,10 +366,8 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			cfg := protocolRuntimeConfig(t, stores, model)
 			cfg.approvalMode = approval.ModeSafe
 			host, api := buildProtocolRuntime(t, cfg, home)
-			ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-				ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
-			})
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+			ctx := t.Context()
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 				WorkspaceID: testWorkspaceID(t, api, home), Title: "edited approval",
 			})
 			if err != nil {
@@ -391,7 +378,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				t.Fatal(err)
 			}
 			awaitBoundary(t, events, "approval boundary")
-			pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+			pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 			if err != nil || len(pending.Data) != 1 {
 				t.Fatalf("approval boundary = %+v, %v", pending, err)
 			}
@@ -408,18 +395,18 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if err != nil || !found {
 					t.Fatalf("paused head=%t,%v", found, err)
 				}
-				before, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+				before, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 				if err != nil {
 					t.Fatal(err)
 				}
-				expected := protocol.ErrAnswerInvalid
+				expected := protocol.ErrInvalidParams
 				if len(test.args) == 0 {
 					expected = protocol.ErrEditForbidden
 				}
-				if _, err := api.PreviewApproval(ctx, previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, test.args, test.remember)); !errors.Is(err, expected) {
+				if _, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, test.args, test.remember)); !errors.Is(err, expected) {
 					t.Fatalf("invalid edited approval was accepted: %v", err)
 				}
-				after, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+				after, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 				if err != nil || !reflect.DeepEqual(before, after) || script.calls.Load() != 1 {
 					t.Fatalf("invalid edited approval changed the prompt or executed work: %v", err)
 				}
@@ -433,11 +420,11 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				t.Fatal(err)
 			}
 			awaitBoundary(t, events, "deny after validation")
-			rules, err := api.ListRules(ctx, protocol.ListRulesRequest{SessionID: session.ID})
+			rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 			if err != nil || len(rules.Data) != 0 {
 				t.Fatalf("unsuccessful approval saved a standing rule: %+v, %v", rules, err)
 			}
-			snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+			snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -449,9 +436,9 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if item.ID != itemID {
 					continue
 				}
-				if item.State != protocol.ItemFailed || len(item.Body.Decisions) != 1 || item.Body.Decisions[0].Decision != string(protocol.DecisionDeny) || item.Body.Decisions[0].Reason != test.reason || item.Body.Problem == nil {
+				if item.State != protocol.ItemCanceled || len(item.Body.Decisions) != 1 || item.Body.Decisions[0].Decision != string(protocol.DecisionDeny) || item.Body.Decisions[0].Reason != test.reason || item.Body.Problem == nil {
 					diagnostic, _ := json.Marshal(item)
-					t.Fatalf("accepted approval lost its failed Tool result: %s", diagnostic)
+					t.Fatalf("denied approval lost its canceled Tool result: %s", diagnostic)
 				}
 				if item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Problem.Message == "" || test.reason != "" && item.Body.Problem.Message != test.reason {
 					t.Fatalf("Tool rejection changed the approval: decision=%q error=%+v", item.Body.Decisions[0].Decision, item.Body.Problem)
@@ -502,15 +489,13 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 			}))
 			finish = chat.FinishReasonToolCalls
 		}
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
+		return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 		})
 	})}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
-	})
+	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "remember edited approval",
 	})
 	if err != nil {
@@ -525,7 +510,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted, api, _ := openProtocolRuntime(t, model)
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)
 	}
@@ -551,7 +536,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	rules, err := api.ListRules(ctx, protocol.ListRulesRequest{SessionID: session.ID})
+	rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})
 	if err != nil || len(rules.Data) != 1 {
 		t.Fatalf("durable rules = %+v, %v", rules, err)
 	}
@@ -587,7 +572,7 @@ func (s *approvalResultScript) Call(_ context.Context, request *chat.Request) (*
 		}))
 		finish = chat.FinishReasonToolCalls
 	}
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
+	return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 		Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 	})
 }

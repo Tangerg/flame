@@ -17,14 +17,14 @@ import (
 
 func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "tool-results"), "install-tools")
+	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "tool-results"), fixtureCommandKey("install-tools"))
 	var component protocol.PluginClientComponent
 	shaped := false
-	for _, value := range installed.Selected.Components {
+	for _, value := range installed.Details.Components {
 		if value.InlineResult {
 			t.Fatalf("supporting tool result %q declared inline", value.ID)
 		}
-		if value.Selector != nil && value.Selector.Type == extension.RendererResultShape {
+		if value.Selector != nil && value.Selector.Kind == extension.RendererResultShape {
 			if value.Selector.Name != "" || !value.Selector.Shape.Valid() {
 				t.Fatalf("published result selector: %+v", value.Selector)
 			}
@@ -37,15 +37,15 @@ func TestInstalledRenderersPublishToolAndFileSelectors(t *testing.T) {
 	if !shaped {
 		t.Fatal("installed package has no structural result selector")
 	}
-	if component.Selector == nil || component.Selector.Type != extension.RendererBuiltInTool || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
+	if component.Selector == nil || component.Selector.Kind != extension.RendererBuiltInTool || component.Selector.Name != "grep" || component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 		t.Fatalf("selector: %+v", component)
 	}
-	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), "install-files")
-	if len(files.Selected.Diagnostics) != 0 || len(files.Selected.Components) != 3 || len(installed.Selected.Diagnostics) != 0 {
-		t.Fatalf("renderer admission: tools=%v files=%v", installed.Selected.Diagnostics, files.Selected.Diagnostics)
+	files := r.installAndInspect(filepath.Join(firstPartyPackages, "file-renderers"), fixtureCommandKey("install-files"))
+	if len(files.Details.Diagnostics) != 0 || len(files.Details.Components) != 3 || len(installed.Details.Diagnostics) != 0 {
+		t.Fatalf("renderer admission: tools=%v files=%v", installed.Details.Diagnostics, files.Details.Diagnostics)
 	}
-	for _, entry := range files.Selected.Components {
-		if entry.Scope != extension.ComponentScopeFile || entry.Placement != extension.ComponentPlacementFileRenderer || entry.Selector == nil || entry.Selector.Type != extension.RendererFileExtension {
+	for _, entry := range files.Details.Components {
+		if entry.Scope != extension.ComponentScopeFile || entry.Placement != extension.ComponentPlacementFileRenderer || entry.Selector == nil || entry.Selector.Kind != extension.RendererFileExtension {
 			t.Fatalf("file selector: %+v", entry)
 		}
 	}
@@ -80,25 +80,25 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "genui"))
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "genui"}
+	server := installedServerKey(installed.ID, "genui")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 2 })
 
-	assertPresentation := func(release protocol.PluginRelease) {
+	assertPresentation := func(release *protocol.Release) {
 		t.Helper()
 		if len(release.Diagnostics) != 0 || len(release.Components) != 1 {
 			t.Fatalf("GenUI admission: %+v", release)
 		}
 		component := release.Components[0]
 		if !component.InlineResult || component.Selector == nil ||
-			component.Selector.Type != extension.RendererMCPTool || component.Selector.Server != "genui" || component.Selector.Name != "present" ||
+			component.Selector.Kind != extension.RendererMCPTool || component.Selector.ServerID != server || component.Selector.Name != "present" ||
 			component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 			t.Fatalf("GenUI presentation: %+v", component)
 		}
 	}
-	assertPresentation(installed.Selected)
+	assertPresentation(installed.Details)
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, "summary").(*protocol.SessionInfo)
-	run, events, err := r.api.startObserved(protocolLifecycleContext(t.Context()), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a summary without any actions."}}, nil)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, fixtureCommandKey("summary")).(*protocol.SessionInfo)
+	run, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a summary without any actions."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,5 +124,5 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	if result.Title != "Summary" || len(result.Messages) != 1 || result.Operations == nil || len(result.Operations) != 0 {
 		t.Fatalf("restored interface without actions: %+v", result)
 	}
-	assertPresentation(r.pluginInstallation(installed.ID).Selected)
+	assertPresentation(r.pluginInstallation(installed.ID).Details)
 }

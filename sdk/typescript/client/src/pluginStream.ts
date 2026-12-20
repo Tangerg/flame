@@ -1,170 +1,179 @@
-import { observeNotifications } from "./client";
-import { isErrorType, OperationFailure } from "./errors";
-import { MutationLookupError, mutationSettlementIsUnknown } from "./mutation";
-import { MutationJournalError } from "./mutationJournalErrors";
+import { verifyCommandReceipt } from "./commandResult";
+import { canonicalJSON } from "@frame/sdk/json";
+import { observeNotifications, type StreamObservation } from "./client";
+import {
+  OperationFailure,
+  RpcProtocolError,
+  RpcConnectionError,
+  RpcCancellationError,
+} from "./errors";
+import { MutationLookupError } from "./mutation";
 import type {
   MutationReservation,
   PluginCommandInput,
   PluginCommandBinding,
 } from "./mutationJournal";
 import type { WireCallPath } from "./wireCallPath";
-import { pluginMethod } from "./request";
-import { parseJSON } from "@frame/sdk/json";
-import { NOTIFICATIONS_PLUGIN_STREAM, type CallPluginRequest } from "@flame/runtime-client/wire";
+import { lookupPluginCommand, pluginDecision, pluginError, pluginRefusal } from "./pluginResult";
+import {
+  PLUGIN_CHUNK,
+  PLUGIN_RESULT,
+  type CallPluginRequest,
+  type PluginStart,
+  type PluginOutput,
+} from "@flame/runtime-client/wire";
 
-function observePluginStream(
-  consume: (chunk: unknown, signal: AbortSignal) => void | Promise<void>,
+type Consumer = (chunk: unknown, signal: AbortSignal) => void | Promise<void>;
+
+function mismatch(path: string): never {
+  throw new RpcProtocolError("plugin stream", [
+    { path, detail: "does not match the original invocation or stream" },
+  ]);
+}
+
+async function receiveStream(
+  wire: WireCallPath,
+  request: CallPluginRequest,
+  consume: Consumer,
   parent?: AbortSignal,
-  failure: (cause: unknown) => unknown = (cause) => cause,
-) {
+  reservation?: MutationReservation,
+): Promise<PluginOutput> {
   const controller = new AbortController();
   const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
-  const done = Promise.withResolvers<unknown>();
-  let consuming = false;
-  const abort = () => done.reject(failure(signal.reason));
-  const cleanup = () => {
-    signal.removeEventListener("abort", abort);
+  const done = Promise.withResolvers<PluginOutput>();
+  // Cancellation may precede acknowledgement. Observe both failures from the outset.
+  const outcome = done.promise.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+  const fail = (error: unknown) => {
+    if (signal.aborted) return;
+    done.reject(reservation ? new MutationLookupError(error) : error);
     controller.abort();
   };
-  const fail = (cause: unknown) => {
-    if (signal.aborted) return;
-    done.reject(failure(cause));
-    cleanup();
-  };
-
-  if (signal.aborted) abort();
-  else signal.addEventListener("abort", abort, { once: true });
-  return {
-    result: done.promise,
-    signal,
-    cleanup,
-    observe: () =>
-      observeNotifications(NOTIFICATIONS_PLUGIN_STREAM, {
-        async next(event) {
-          if (consuming) {
-            fail(new Error("concurrent plugin stream delivery"));
-            return;
-          }
-          if (event.kind === "chunk") {
-            consuming = true;
-            try {
-              await consume(parseJSON(event.value!), signal);
-            } catch (error) {
-              fail(error);
-            } finally {
-              consuming = false;
-            }
-            return;
-          }
-          if (event.kind === "failure") {
-            done.reject(new OperationFailure(event.failure!.code, event.failure!.message));
+  const abort = () => done.reject(new RpcCancellationError(signal.reason));
+  signal.addEventListener("abort", abort, { once: true });
+  const observe = (start: PluginStart): StreamObservation => {
+    if (
+      start.operation !== request.operation ||
+      canonicalJSON(start.source) !== canonicalJSON(request.source) ||
+      canonicalJSON(start.target) !== canonicalJSON(request.target)
+    )
+      mismatch("invocation");
+    const { receipt } = start;
+    if (reservation) {
+      if (!receipt) mismatch("receipt");
+      verifyCommandReceipt(
+        receipt,
+        "plugins.stream",
+        reservation.idempotencyKey,
+        reservation.lookup().namespace,
+        request,
+      );
+    } else if (receipt) mismatch("receipt");
+    let next = 0n;
+    const end = (error?: Error) =>
+      fail(error ?? new RpcConnectionError("plugin stream ended without a result"));
+    const chunks = observeNotifications(PLUGIN_CHUNK, {
+      async next({ seq, data }) {
+        try {
+          if (seq !== String(next)) mismatch("seq");
+          await consume(data, signal);
+          next++;
+        } catch (error) {
+          fail(error);
+        }
+      },
+      fail,
+      end,
+    });
+    const results = observeNotifications(PLUGIN_RESULT, {
+      next(result) {
+        try {
+          if (receipt) {
+            if (
+              result.kind !== "command" ||
+              !result.decision ||
+              canonicalJSON(result.decision.receipt) !== canonicalJSON(receipt)
+            )
+              mismatch("decision");
+            done.resolve(pluginDecision(result.decision, request));
           } else {
-            try {
-              done.resolve(parseJSON(event.value!));
-            } catch (error) {
-              fail(error);
-            }
+            if (result.kind !== "query") mismatch("kind");
+            const { failure, value } = result;
+            if (failure)
+              throw failure.plugin
+                ? pluginRefusal(failure.plugin, request)
+                : new OperationFailure(failure.code, failure.message);
+            if (!value) mismatch("value");
+            done.resolve(value);
           }
-          cleanup();
-        },
-        fail,
-        end: (error) => fail(error ?? new Error("plugin stream ended without final evidence")),
-      }),
+        } catch (error) {
+          done.reject(error);
+        }
+        controller.abort();
+      },
+      fail,
+      end,
+    });
+    return {
+      deliver(...args: Parameters<typeof chunks.deliver>) {
+        return args[0].method === PLUGIN_RESULT
+          ? results.deliver(...args)
+          : chunks.deliver(...args);
+      },
+      end,
+    };
   };
+  try {
+    if (reservation)
+      await wire.dispatchCommand("plugins.stream", request, reservation, { signal, observe });
+    else await wire.callDirect("plugins.stream", request, { signal, observe });
+    const result = await outcome;
+    if ("error" in result) throw result.error;
+    return result.value;
+  } catch (error) {
+    throw pluginError(error, request);
+  } finally {
+    signal.removeEventListener("abort", abort);
+    controller.abort();
+  }
 }
 
 export async function callPluginStream<T>(
-  wire: Pick<WireCallPath, "dispatchCommand" | "openMutation" | "capturePluginCommand">,
+  wire: WireCallPath,
   intent: string,
   input: PluginCommandInput,
   prepare: () => Promise<PluginCommandBinding>,
-  consume: (chunk: unknown, signal: AbortSignal) => void | Promise<void>,
+  consume: Consumer,
   decode: (output: unknown) => T,
   signal?: AbortSignal,
 ): Promise<T> {
-  const method = pluginMethod(input);
-  if (method.delivery !== "plugins.stream" || method.kind !== "command")
-    throw new TypeError("Plugin stream requires a streaming command method");
-  parseJSON(input.input);
-  const { request, reservation } = await wire.capturePluginCommand(intent, input, prepare, signal);
-  return wire.openMutation(
+  const { request, reservation } = await wire.capturePluginCommand(
+    "plugins.stream",
+    intent,
+    input,
+    prepare,
+    signal,
+  );
+  const result = await wire.openMutation(
     "plugins.stream",
     request,
     (prepared, original, attemptSignal) =>
-      deliverPluginStream(wire, prepared, original, consume, decode, attemptSignal),
-    {
-      signal,
-      original: { reserve: () => reservation },
-    },
+      original.lookup().delivery === "reserved"
+        ? receiveStream(wire, prepared, consume, attemptSignal, original)
+        : lookupPluginCommand(wire, "plugins.stream", prepared, original, attemptSignal),
+    { signal, original: { reserve: () => reservation } },
   );
-}
-
-export async function deliverPluginStream<T>(
-  wire: Pick<WireCallPath, "dispatchCommand">,
-  request: CallPluginRequest,
-  reservation: MutationReservation,
-  consume: (chunk: unknown, signal: AbortSignal) => void | Promise<void>,
-  decode: (output: unknown) => T,
-  signal?: AbortSignal,
-): Promise<T> {
-  const stream = observePluginStream(consume, signal, (cause) => new MutationLookupError(cause));
-  // The response can fail before a notification arrives; retain the same
-  // observation rejection without allowing an orphan unhandled promise.
-  const outcome = stream.result.then(
-    (value) => ({ value }),
-    (error: unknown) => ({ error }),
-  );
-  try {
-    await wire.dispatchCommand("plugins.stream", request, reservation, {
-      signal: stream.signal,
-      observe: stream.observe,
-    });
-    const final = await outcome;
-    if ("error" in final) throw final.error;
-    try {
-      return decode(final.value);
-    } catch (error) {
-      throw new MutationLookupError(error);
-    }
-  } catch (error) {
-    if (
-      isErrorType(error, "command_retired") ||
-      error instanceof MutationJournalError ||
-      error instanceof OperationFailure ||
-      mutationSettlementIsUnknown(error)
-    )
-      throw error;
-    throw new MutationLookupError(error);
-  } finally {
-    stream.cleanup();
-  }
+  return decode(result.output);
 }
 
 export async function queryPluginStream<T>(
-  wire: Pick<WireCallPath, "callUnkeyed">,
+  wire: WireCallPath,
   request: CallPluginRequest,
-  consume: (chunk: unknown, signal: AbortSignal) => void | Promise<void>,
+  consume: Consumer,
   decode: (output: unknown) => T,
   signal?: AbortSignal,
 ): Promise<T> {
-  const method = pluginMethod(request.route);
-  if (method.delivery !== "plugins.stream" || method.kind !== "query")
-    throw new TypeError("Plugin query stream requires a streaming query method");
-  parseJSON(request.input);
-  const stream = observePluginStream(consume, signal);
-  const outcome = stream.result.then(
-    (value) => ({ value }),
-    (error: unknown) => ({ error }),
-  );
-  try {
-    await wire.callUnkeyed("plugins.stream", structuredClone(request), {
-      signal: stream.signal,
-      observe: stream.observe,
-    });
-    const final = await outcome;
-    if ("error" in final) throw final.error;
-    return decode(final.value);
-  } finally {
-    stream.cleanup();
-  }
+  return decode((await receiveStream(wire, request, consume, signal)).output);
 }

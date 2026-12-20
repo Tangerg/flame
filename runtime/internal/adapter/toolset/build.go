@@ -33,7 +33,7 @@ type BuildConfig struct {
 	GoalReader       builtin.GoalReader
 	GoalReporter     builtin.GoalOutcomeReporter
 
-	ListMCPExposure     func(context.Context) ([]tool.Ref, error)
+	ListMCPExposure     func(context.Context) (tool.ExposurePolicy, error)
 	RestoreInstalledMCP func(context.Context, []tool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 
 	SandboxShell         bool

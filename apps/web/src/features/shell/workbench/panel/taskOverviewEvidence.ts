@@ -6,7 +6,7 @@ import { tupleKey } from "@/lib/tupleKey";
 
 export type TaskSource = {
   id: string;
-  block: Extract<ContentBlock, { kind: "image" | "reference" }>;
+  block: Extract<ContentBlock, { kind: "image" | "reference" | "attachment" }>;
   imageNumber?: number;
 };
 
@@ -19,7 +19,8 @@ export function taskOverviewEvidence(rows: readonly TranscriptRow[]) {
   for (const { message, facts } of rows) {
     if (message.role === "user") {
       message.blocks.forEach((block, index) => {
-        if (block.kind !== "reference" && block.kind !== "image") return;
+        if (block.kind !== "reference" && block.kind !== "image" && block.kind !== "attachment")
+          return;
         sources.push({
           id: tupleKey(message.id, String(index)),
           block,

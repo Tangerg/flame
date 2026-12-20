@@ -33,12 +33,15 @@ Shadow DOM readers need composed selection ranges for accurate clipboard text.
 [Bridge declarations](internal/bridge) own wire types and notifications.
 [bridgegen](cmd/bridgegen) generates the [Web projection](../web/src/platform/desktop.generated.ts)
 on macOS or Linux. `make check-generated` checks for drift.
+[Desktop calls](../web/src/platform/desktopCall.ts) validate arguments, replies
+and Wails failures against that projection. Rejections carry a local `code` and
+`message`. Runtime error handling and command retries never apply to native actions.
 
 - A connection reads the current native token and discards late results
   after retirement. Resetting an explicit endpoint credential resumes native
   lookup. Desktop can reconnect when a local Runtime starts later.
 - Notification requests prompt only for an undecided OS setting. Desktop
-  reads the setting again after the request.
+  reads the setting again after the request. Sending requires a current grant.
 - The latest installed-view link waits for workbench navigation. Connect to
   the Runtime that owns the linked Project and installation.
 - Each local HTTP(S) preview gets an isolated, nonpersistent WKWebView
@@ -49,7 +52,8 @@ on macOS or Linux. `make check-generated` checks for drift.
 ## File exports
 
 The native save panel starts one [exclusive transfer](export_transfer.go).
-Each chunk must start at the staged file's current length. A rejected chunk
+Each chunk carries up to 1 MiB of raw bytes and must start at the staged
+file's current length. A rejected chunk
 revokes that transfer. A late message from a previous transfer cannot cancel
 its successor. Finish requires the actual file length to equal the declared
 byte count, including zero for an empty file. Creation is exclusive. A

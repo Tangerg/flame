@@ -11,54 +11,59 @@ const (
 	SkillScopeInstallation SkillScope = SkillScope(skill.Installation)
 )
 
-type SkillInstallation struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
-}
-
 type Skill struct {
-	Installation *SkillInstallation `json:"installation,omitzero"`
-	Name         string             `json:"name"`
-	Description  string             `json:"description,omitempty"`
-	Scope        SkillScope         `json:"scope"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Scope       SkillScope `json:"scope"`
+	RootID      string     `json:"rootId,omitempty"`
+	Release     *ReleaseID `json:"release,omitzero"`
+	Version     string     `json:"version"`
 }
 
 //flame:enum
-type SkillLifecycle string
+type SkillState string
 
 const (
-	SkillLifecycleActive   SkillLifecycle = "active"
-	SkillLifecycleArchived SkillLifecycle = "archived"
+	SkillActive   SkillState = "active"
+	SkillArchived SkillState = "archived"
 )
 
 type ManagedSkill struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description,omitempty"`
-	Lifecycle   SkillLifecycle `json:"lifecycle"`
+	Skill
+	State    SkillState `json:"state"`
+	Provider Source     `json:"provider"`
 }
-
-type SkillNameRequest struct {
-	Name string `json:"name"`
-}
-
-type SkillDiscovery struct {
-	Skills      []Skill           `json:"skills"`
-	Diagnostics []SkillDiagnostic `json:"diagnostics"`
-}
-
-type SkillDiagnostic struct {
+type SkillIssue struct {
 	Name   string `json:"name"`
 	Detail string `json:"detail"`
 }
-
-type SkillDetailRequest struct {
-	Workspace WorkspaceRef `json:"workspace"`
-	Name      string       `json:"name"`
+type Discovered struct {
+	Page[Skill]
+	Diagnostics []SkillIssue `json:"diagnostics"`
 }
-
 type SkillDetail struct {
 	Skill
 	Path         string `json:"path"`
-	Revision     string `json:"revision"`
 	Instructions string `json:"instructions"`
+	Digest       string `json:"digest"`
+}
+type DiscoverSkillsRequest struct {
+	PageQuery
+	WorkspaceID string `json:"workspaceId"`
+}
+type SkillDetailRequest struct {
+	WorkspaceID string `json:"workspaceId"`
+	SkillID     string `json:"skillId"`
+	Version     string `json:"version"`
+}
+type ListManagedSkillsRequest struct {
+	PageQuery
+	State SkillState `json:"state,omitzero"`
+}
+type SetSkillStateRequest struct {
+	SkillID  string     `json:"skillId"`
+	Version  string     `json:"version"`
+	Provider Source     `json:"provider"`
+	State    SkillState `json:"state"`
 }

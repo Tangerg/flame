@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -62,8 +63,9 @@ func (w Workspace) IgnoredChildren(ctx context.Context, dir string, names []stri
 				return process.Result{}, err
 			}
 			for entry := range bytes.SplitSeq(output, []byte{0}) {
-				child, _, _ := bytes.Cut(entry, []byte{'/'})
-				delete(ignored, string(child))
+				for name := string(entry); name != "" && name != "."; name = path.Dir(name) {
+					delete(ignored, name)
+				}
 			}
 		}
 		return process.Result{}, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
@@ -92,7 +94,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery)
 }
 
-func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry) (*framebrowser.Bridge, *browseradapter.Service, error) {
+func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.Bundle, packages *pluginpackage.Releases, registry *plugins.Registry, publish invalidation.Publish) (*framebrowser.Bridge, *browseradapter.Service, error) {
 	source, err := browseradapter.NewSource(stores.Installations, packages)
 	if err != nil {
 		return nil, nil, err
@@ -104,7 +106,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	if err := host.RegisterDriver(bridge); err != nil {
 		return nil, nil, err
 	}
-	browser, err := browseradapter.New(browseradapter.Config{Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, ProofCapacity: browserProofCapacity, PreparationCapacity: browserPendingCapacity})
+	browser, err := browseradapter.New(browseradapter.Config{Publish: publish, Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, ProofCapacity: browserProofCapacity, PreparationCapacity: browserPendingCapacity})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -168,7 +170,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	bridge, browser, err := buildBrowser(ctx, host, cfg.stores, packages, registry)
+	bridge, browser, err := buildBrowser(ctx, host, cfg.stores, packages, registry, publish)
 	if err != nil {
 		return nil, err
 	}
@@ -208,8 +210,12 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	}
 	framework.registry = registry
 	framework.browser = browser
+	control := bridge.Handler()
 	framework.control = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		bridge.Handler().ServeHTTP(writer, request)
+		control.ServeHTTP(writer, request)
+		if err := browser.ObserveControl(context.WithoutCancel(request.Context())); err != nil {
+			slog.ErrorContext(request.Context(), "observe browser retention", telemetry.Error(err))
+		}
 		_ = recovery.restore(request.Context())
 	})
 	framework.commands = commands

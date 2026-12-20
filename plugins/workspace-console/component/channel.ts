@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { useCallback, useEffect, useRef } from "react";
 import {
   bindOperations,
@@ -12,37 +13,63 @@ import {
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
 export type Surface = "terminal" | "browser";
-type Size = { width: number; height: number; scale?: number };
-export type Frame = Size & {
-  type: "frame";
-  document: number;
-  data: string;
-  url?: string;
-  title?: string;
-  back?: boolean;
-  forward?: boolean;
-};
+type Size = { width: number; height: number };
 
-type ConsoleEvent =
-  | { type: "ready"; resume?: string }
-  | { type: "output"; data: string; seq: number }
-  | { type: "exit" | "error"; message?: string }
-  | { type: "shared"; reference?: string; document?: number }
-  | {
-      type: "snapshot";
-      scope: "inspect" | "selection" | "diagnostics";
-      document: number;
-      url: string;
-      title?: string;
-      data?: string;
-    }
-  | Frame;
+const sequence = z.int().positive();
+const token = z.string().min(1);
+const frame = z.strictObject({
+  type: z.literal("frame"),
+  document: sequence,
+  data: token,
+  width: sequence,
+  height: sequence,
+  scale: z.number().positive().optional(),
+  url: z.string().optional(),
+  title: z.string().optional(),
+  back: z.boolean().optional(),
+  forward: z.boolean().optional(),
+});
+export type Frame = z.infer<typeof frame>;
+
+const channelEvent = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("ready"), resume: token.optional() }),
+  z.strictObject({ type: z.literal("output"), seq: sequence, data: token }),
+  z.strictObject({ type: z.literal("exit"), message: z.string().optional() }),
+  z.strictObject({
+    type: z.literal("error"),
+    code: z.enum([
+      "invalid_packet",
+      "surface_unavailable",
+      "stale_document",
+      "resume_denied",
+      "input_denied",
+      "surface_failed",
+    ]),
+    message: z.string().min(1),
+  }),
+  z.strictObject({
+    type: z.literal("shared"),
+    reference: token.optional(),
+    document: sequence.optional(),
+  }),
+  z.strictObject({
+    type: z.literal("snapshot"),
+    scope: z.enum(["inspect", "selection", "diagnostics"]),
+    document: sequence,
+    url: z.string(),
+    title: z.string().optional(),
+    data: z.string().optional(),
+  }),
+  frame,
+]);
+type ConsoleEvent = z.infer<typeof channelEvent>;
 
 export type Input =
-  | { type: "open" | "resize"; width: number; height: number; resume?: string }
+  | ({ type: "resize" } & Size)
   | { type: "ack"; seq: number }
   | { type: "detach" }
-  | { type: "input" | "text"; data: string; document?: number }
+  | { type: "input"; data: string }
+  | { type: "text"; data: string; document: number }
   | { type: "navigate"; url: string }
   | {
       type: "key";
@@ -95,14 +122,15 @@ type ChannelState = {
 function localChannel(value: string): URL {
   const url = new URL(value);
   if (
+    value !== url.href ||
+    value.includes("?") ||
+    value.includes("#") ||
     url.protocol !== "ws:" ||
     url.hostname !== "127.0.0.1" ||
     !url.port ||
     !/^\/workspace\/[A-Z2-7]+$/.test(url.pathname) ||
     url.username ||
-    url.password ||
-    url.search ||
-    url.hash
+    url.password
   ) {
     throw new Error("Invalid local workspace channel");
   }
@@ -180,7 +208,7 @@ export function useConsoleChannel(
           "flame.workspace-console/channel.v1",
           {
             sessionId,
-            directory: workspace.ref.path,
+            directory: workspace.hostPath,
             project: project?.id ?? "",
             surface,
             origin: origin(),
@@ -189,10 +217,10 @@ export function useConsoleChannel(
         );
         if (signal.aborted) return;
         const socket = new WebSocket(localChannel(address.url));
-        connection.current = socket;
         await new Promise<void>((resolve) => {
           let ready = false;
           let sharedDocument: number | undefined;
+          let displayedDocument: number | undefined;
           const timer = setTimeout(() => {
             if (!signal.aborted)
               setState({ phase: "closed", error: labels.unavailable });
@@ -206,20 +234,42 @@ export function useConsoleChannel(
           signal.addEventListener("abort", closer, { once: true });
           socket.onopen = () => {
             if (!signal.aborted)
-              send({ type: "open", ...size, resume: token.current });
+              socket.send(
+                JSON.stringify({
+                  type: "open",
+                  ...size,
+                  resume: token.current,
+                }),
+              );
           };
           socket.onmessage = (e) => {
             if (signal.aborted) return;
             try {
-              const value = JSON.parse(String(e.data)) as ConsoleEvent;
+              if (typeof e.data !== "string")
+                throw new Error(
+                  "expected a text event from the workspace console",
+                );
+              const value = channelEvent.parse(JSON.parse(e.data));
+              if (!ready && value.type !== "ready" && value.type !== "error")
+                throw new Error("workspace console has not opened");
               switch (value.type) {
                 case "ready":
+                  if (
+                    ready ||
+                    Boolean(value.resume) !== (surface === "terminal")
+                  )
+                    throw new Error("unexpected workspace console readiness");
                   ready = true;
+                  connection.current = socket;
                   token.current = value.resume;
                   clearTimeout(timer);
                   setState({ phase: "ready" });
                   break;
+                case "snapshot":
+                  if (value.document !== displayedDocument) return;
+                  break;
                 case "frame":
+                  displayedDocument = value.document;
                   if (sharedDocument && sharedDocument !== value.document) {
                     sharedDocument = undefined;
                     setState((previous) => ({
@@ -230,6 +280,14 @@ export function useConsoleChannel(
                   }
                   break;
                 case "shared":
+                  if (
+                    value.reference &&
+                    surface === "browser" &&
+                    (!value.document || value.document !== displayedDocument)
+                  ) {
+                    send({ type: "share", enabled: false });
+                    return;
+                  }
                   sharedDocument = value.reference ? value.document : undefined;
                   if (value.reference) {
                     const tool =
@@ -269,7 +327,7 @@ export function useConsoleChannel(
                   setState((previous) => ({
                     ...previous,
                     phase: ready ? "ready" : "closed",
-                    error: value.message ?? labels.unavailable,
+                    error: value.message,
                   }));
                   break;
                 case "exit":

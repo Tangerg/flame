@@ -22,13 +22,10 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(&protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
-	}, scheduleToolsReady)
+	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
-	}), "create-schedule")
+	}), fixtureCommandKey("create-schedule"))
 	requireReplayablePluginRefusal(t, r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Inspect progress", TimeZone: "UTC",
 	}), "invalid_cron")
@@ -39,18 +36,16 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Title: new(updatedTitle),
 	})
-	if reply := r.must(delivery.PluginsCall, update, "edit-schedule").(*protocol.CallPluginResponse); reply.Failure != nil {
-		t.Fatal(reply.Failure)
-	}
+	r.mustPluginCall(update, fixtureCommandKey("edit-schedule"))
 	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: new(filepath.Join(t.TempDir(), "removed-workspace")),
 	})
-	if reply := r.must(delivery.PluginsCall, staleEdit, "edit-old-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
-		t.Errorf("stale edit evaluated fields against a newer definition: %+v", reply.Failure)
+	if reply := r.pluginRefusal(staleEdit, fixtureCommandKey("edit-old-definition")); reply.Code != "revision" {
+		t.Errorf("stale edit evaluated fields against a newer definition: %+v", reply)
 	}
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
-	refused := r.must(delivery.PluginsCall, deletion, "delete-reviewed-schedule").(*protocol.CallPluginResponse)
-	if refused.Failure == nil || refused.Failure.Code != "revision" {
+	refused := r.pluginRefusal(deletion, "delete-reviewed-schedule")
+	if refused.Code != "revision" {
 		t.Fatalf("stale confirmation deleted the newer schedule: %+v", refused)
 	}
 	page := readSchedulePage(r)
@@ -65,8 +60,8 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("confirmed deletion retained schedule: %+v", page)
 	}
-	if reply := r.must(delivery.PluginsCall, update, "edit-deleted-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
-		t.Errorf("edit of a deleted definition did not retire the stale draft: %+v", reply.Failure)
+	if reply := r.pluginRefusal(update, "edit-deleted-definition"); reply.Code != "revision" {
+		t.Errorf("edit of a deleted definition did not retire the stale draft: %+v", reply)
 	}
 }
 
@@ -75,17 +70,14 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	server := &protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
-	}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Retain my deletion receipt", Cron: "0 0 1 1 *", TimeZone: "UTC",
-	}), "create-schedule")
+	}), fixtureCommandKey("create-schedule"))
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
-	const key = "lost-deletion"
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CallMetadata{
+	const key = "test-command-lost-deletion"
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, deletion, protocol.CommandOptions{
 		IdempotencyKey: key})
 	if lost.Failure == nil {
 		t.Fatal("withheld deletion reply appeared successful")
@@ -102,8 +94,8 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	if page := readSchedulePage(r); len(page.Rows) != 0 {
 		t.Fatalf("replayed deletion recreated schedule: %+v", page)
 	}
-	fresh := r.must(delivery.PluginsCall, deletion, "another-deletion").(*protocol.CallPluginResponse)
-	if fresh.Failure == nil || fresh.Failure.Code != "revision" {
+	fresh := r.pluginRefusal(deletion, fixtureCommandKey("another-deletion"))
+	if fresh.Code != "revision" {
 		t.Fatalf("fresh deletion settled against a removed schedule: %+v", fresh)
 	}
 }
@@ -145,7 +137,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -156,17 +148,14 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	r.poMCPTools(&protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
-	}, scheduleToolsReady)
+	r.poMCPTools(new(installedServerKey(installed.ID, "schedules")), scheduleToolsReady)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
-	}), "create-schedule")
+	}), fixtureCommandKey("create-schedule"))
 	revision := generatedInteger(t, saved.Revision)
 	arguments <- fmt.Sprintf(`{"id":%q,"expected_revision":%d}`, saved.Id, revision)
 	close(arguments)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	r.runText(session.ID, "Remove the inspected schedule.", "delete-schedule-with-tool")
 	select {
 	case result := <-observed:
@@ -183,7 +172,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 
 func scheduleDeleteRequest(r *poMCPRuntime, id string, revision framevalue.Number) protocol.CallPluginRequest {
 	r.t.Helper()
-	return r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesDeleteV3Method, testsupport.SchedulesDeleteV3Input{Id: id, ExpectedRevision: revision})
+	return r.selectedRequest("schedules", testsupport.SchedulesDeleteV3Method, testsupport.SchedulesDeleteV3Input{Id: id, ExpectedRevision: revision})
 }
 
 func readScheduleDeletion(r *poMCPRuntime, request protocol.CallPluginRequest, key string) testsupport.SchedulesDeleteV3Output {

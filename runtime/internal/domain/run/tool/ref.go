@@ -105,11 +105,7 @@ func (r Ref) String() string {
 	case BuiltInKind:
 		return string(r.kind) + ":" + r.name
 	case MCPKind:
-		fields := []string{string(MCPKind), string(r.server.Origin().Kind())}
-		if installation, ok := r.server.Origin().Installation(); ok {
-			fields = append(fields, installation.String())
-		}
-		return strings.Join(append(fields, r.server.Name().String(), r.remote.String()), ":")
+		return string(MCPKind) + ":" + r.server.Key() + ":" + r.remote.String()
 	default:
 		return ""
 	}
@@ -137,31 +133,11 @@ func ParseRef(text string) (Ref, error) {
 }
 
 func parseMCPRef(parts []string) (Ref, error) {
-	var origin mcpserver.Origin
-	switch {
-	case len(parts) == 3 && mcpserver.OriginKind(parts[0]) == mcpserver.OriginUser:
-		origin = mcpserver.UserOrigin()
-	case len(parts) == 4 && mcpserver.OriginKind(parts[0]) == mcpserver.OriginInstallation:
-		installation, err := identity.ParseInstallation(parts[1])
-		if err != nil {
-			return Ref{}, fmt.Errorf("%w: server origin: %w", errInvalidRef, err)
-		}
-		if origin, err = mcpserver.InstallationOrigin(installation); err != nil {
-			return Ref{}, fmt.Errorf("%w: %w", errInvalidRef, err)
-		}
-		parts = parts[1:]
-	default:
-		return Ref{}, fmt.Errorf("%w: server origin", errInvalidRef)
-	}
-	name, err := mcpserver.ParseServerName(parts[1])
+	server, err := mcpserver.ParseKey(strings.Join(parts[:len(parts)-1], ":"))
 	if err != nil {
 		return Ref{}, fmt.Errorf("%w: server: %w", errInvalidRef, err)
 	}
-	server, err := mcpserver.NewID(origin, name)
-	if err != nil {
-		return Ref{}, fmt.Errorf("%w: server: %w", errInvalidRef, err)
-	}
-	remote, err := mcpserver.ParseRemoteToolName(parts[2])
+	remote, err := mcpserver.ParseRemoteToolName(parts[len(parts)-1])
 	if err != nil {
 		return Ref{}, fmt.Errorf("%w: tool name: %w", errInvalidRef, err)
 	}

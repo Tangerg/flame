@@ -18,7 +18,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	instance := poMCPOpen(t, cfg)
 	ctx := t.Context()
-	session, err := instance.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Run conflict"})
+	session, err := instance.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Run conflict"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,11 +54,11 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	result := instance.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session),
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start new root work"}},
-	}, protocol.CallMetadata{IdempotencyKey: "competing-root-start"})
+	}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("competing-root-start")})
 	if !errors.Is(result.Failure, protocol.ErrSessionBusy) {
 		t.Fatalf("opening did not report a conflicting Run: %+v", result)
 	}
-	current, err := instance.api.GetSession(ctx, session.ID)
+	current, err := instance.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

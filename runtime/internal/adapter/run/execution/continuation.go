@@ -140,7 +140,8 @@ func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspect
 					return nil, fmt.Errorf("%w: approval differs from its captured Tool invocation", runs.ErrExecutorStateLost)
 				}
 			}
-			if err := wait.Admits(payload); err != nil {
+			payload, err = wait.AdmitAnswer(payload)
+			if err != nil {
 				return nil, fmt.Errorf("%w: %w", runs.ErrInvalidInterruptResponse, err)
 			}
 		}

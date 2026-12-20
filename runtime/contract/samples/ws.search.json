@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "path": "src/main.go",
+      "version": "file_1",
+      "excerpt": "func main() {",
+      "span": {
+        "startLine": 42,
+        "startColumn": 1,
+        "endLine": 42,
+        "endColumn": 5
+      }
+    }
+  ],
+  "revision": "dir_1",
+  "scannedPaths": 2,
+  "skippedFiles": 0,
+  "remainingPaths": 0,
+  "sourceBytes": "2048",
+  "partial": false
+}

@@ -1,0 +1,65 @@
+{
+  "revision": "flame.rpc.2",
+  "build": "0.1.0",
+  "instanceId": "runtime_019c765b-2f8f-7e36-a2b4-31cb11f48d10",
+  "scope": "idp_0123456789abcdef0123456789abcdef",
+  "features": [
+    "checkpoints",
+    "compaction",
+    "fileWatch",
+    "git",
+    "mcp",
+    "multimodal",
+    "plan",
+    "plugins",
+    "reasoning",
+    "relocate",
+    "sessionExport",
+    "skills"
+  ],
+  "limits": {
+    "waitMs": 30000,
+    "requestBytes": 4194304,
+    "uploadBytes": {
+      "attachment": "67108864",
+      "restore": "67108864",
+      "package": "67108864"
+    },
+    "stagingMs": 3600000,
+    "archiveBytes": "67108864",
+    "receiptMs": 86400000,
+    "responseBytes": 134217728,
+    "frameBytes": 134217728,
+    "pageSize": 500,
+    "windowBytes": 1048576,
+    "batchSize": 64,
+    "maxStreams": 128,
+    "heartbeatMs": 15000,
+    "draftMs": 3600000
+  },
+  "methods": [
+    "runtime.describe",
+    "workspaces.resolve",
+    "runs.start",
+    "runs.respond",
+    "runs.steer",
+    "sessions.watch",
+    "runtime.watch",
+    "shells.watch",
+    "plugins.stream"
+  ],
+  "serverTime": "2026-12-18T00:00:00Z",
+  "actor": {
+    "kind": "owner",
+    "id": "local"
+  },
+  "store": {
+    "id": "22222222222222222222222222222222",
+    "generation": "33333333333333333333333333333333"
+  },
+  "workspaceAccess": {
+    "mode": "hostOwner",
+    "roots": [],
+    "defaultWorkspaceId": "workspace_project"
+  }
+}

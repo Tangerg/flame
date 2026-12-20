@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -15,11 +16,21 @@ func directoryReplay[Params any](invoke func(*Handler, context.Context, Params, 
 				return s.mcp.RecoverDirectoryChange(ctx, receipt)
 			}
 			return invoke(s, ctx, in, receipt)
-		}, EncodeMCPDirectoryReceipt)
+		}, func(cause error) ([]byte, error) { return encodeAcknowledgement(wireMCPError(cause)) })
 		return call.result(ctx, payload, err)
 	}
 }
 
-func EncodeMCPDirectoryReceipt(cause error) ([]byte, error) {
-	return encodeAcknowledgement(wireMCPError(cause))
+func EncodeMCPDirectoryReceipt(result mcpapp.DirectoryResult, cause error) ([]byte, error) {
+	if cause != nil {
+		return encodeAcknowledgement(wireMCPError(cause))
+	}
+	if result.Saved != nil {
+		server, err := presentMCPServer(*result.Saved)
+		if err != nil {
+			return nil, err
+		}
+		return encodeStoredOutcome(protocol.OperationResult{Value: &server})
+	}
+	return encodeStoredOutcome(protocol.OperationResult{Value: &protocol.Removed{ID: result.ID.Key(), RemovedAt: result.RemovedAt}})
 }

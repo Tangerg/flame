@@ -45,7 +45,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *p
 	pkg := poMCPPackage(t, echoPackage(t, relayBackend(name, address)))
 	authorPluginPackage(t, pkg)
 	installed := poMCPActivate(r, pkg)
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: name}
+	server := installedServerKey(installed.ID, name)
 	r.poMCPTools(&server, continuationMCPToolReady)
 	return host, api, stores
 }
@@ -77,17 +77,17 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	}
 	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
 	host, api := buildProtocolRuntime(t, cfg, home)
-	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
-	parent, err := api.GetRun(ctx, getRunRequest(t, api, marker.RootID))
+	ctx := t.Context()
+	parent, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, marker.RootID))
 	if err != nil || parent.Run.Outcome == nil || parent.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("parent without its original deployment: %+v, %v", parent, err)
 	}
-	canceled, err := api.GetRun(ctx, getRunRequest(t, api, marker.ChildID))
+	canceled, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, marker.ChildID))
 	if err != nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Kind != runoutcome.Canceled || canceled.Run.Outcome.Detail != waitingChildRecoveryReason {
 		t.Fatalf("the committed child cancellation changed: %+v, %v", canceled, err)
 	}
 	request := loadCancelRequest(t, path)
-	options := protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta(), IdempotencyKey: waitingChildRecoveryKey}
+	options := protocol.CommandOptions{IdempotencyKey: waitingChildRecoveryKey}
 	replayed, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
 	if err != nil || replayed.State != protocol.CancellationAlreadyEnded || canceled.Run.RootRunID != marker.RootID ||
 		replayed.RunID != marker.ChildID || replayed.Outcome == nil || replayed.Outcome.Kind != runoutcome.Canceled {

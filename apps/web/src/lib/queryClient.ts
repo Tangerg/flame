@@ -1,9 +1,15 @@
-import { isErrorType } from "@flame/runtime-client";
+import { runtimeFailure } from "@/lib/rpcErrors";
 import { QueryClient, type QueryFilters } from "@tanstack/react-query";
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (failureCount, error) => failureCount < 1 && !isErrorType(error, "invalid_params"),
+      retry: (failureCount, error) => {
+        const failure = runtimeFailure(error);
+        return (
+          failureCount === 0 && failure?.recovery === "wait" && (failure.retryAfterMs ?? 0) > 0
+        );
+      },
+      retryDelay: (_, error) => runtimeFailure(error)?.retryAfterMs ?? 0,
       refetchOnWindowFocus: false,
       staleTime: 60_000,
     },

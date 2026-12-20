@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var ErrReplayGuaranteeUnavailable = errors.New("mutation replay guarantee is unavailable")
@@ -70,10 +71,39 @@ func OutcomeUnknown(err error) bool {
 		errors.Is(err, ErrReplayGuaranteeUnavailable)
 }
 
-func Submit[T any](ctx context.Context, policy ReplayPolicy, guard authoring.ReplayGuard, dispatch func(context.Context) (T, error)) (T, error) {
-	if err := policy.Admit(guard); err != nil {
-		var zero T
-		return zero, err
+// A saved intent may only be resubmitted after a matching scope and
+// explicit absence. A receipt can be read after the replay guarantee ends.
+type Delivery uint8
+
+const (
+	Initial Delivery = iota + 1
+	Resume
+	ObserveOnly
+	RetireIfAbsent
+)
+
+func (p ReplayPolicy) Delivery(guard authoring.ReplayGuard, retained bool) (Delivery, error) {
+	if !p.SameStore(guard) {
+		return 0, ErrReplayGuaranteeUnavailable
 	}
-	return dispatch(ctx)
+	if retained {
+		if !p.Replayable(guard) {
+			return ObserveOnly, nil
+		}
+		return Resume, nil
+	}
+	if err := p.Admit(guard); err != nil {
+		return 0, err
+	}
+	return Initial, nil
+}
+
+func DefinitelyRejected(err error) bool {
+	if errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+		return false
+	}
+	if failure, ok := errors.AsType[protocol.Failure](err); ok {
+		return failure.Problem().Recorded != nil
+	}
+	return false
 }

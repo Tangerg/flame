@@ -9,7 +9,6 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/bootstrap"
 	"github.com/Tangerg/flame/runtime/internal/config"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -53,12 +52,11 @@ func bootstrapRuntime(ctx context.Context) (_ *bootstrap.Instance, _ config.Sett
 		DefaultWorkspacePath: paths.userHome,
 		DataDirectory:        paths.dataDirectory.Path(),
 		ConfigDirectories: []string{
-			filepath.Join(paths.launchDirectory, "config"),
 			paths.dataDirectory.Path(),
+			filepath.Join(paths.launchDirectory, "config"),
 		},
 		ServerInfo: protocol.ServerInfo{
-			Name:    identity.ProductName,
-			Version: resolvedVersion(),
+			Build: resolvedVersion(),
 		},
 	})
 	return instance, settings, paths, err

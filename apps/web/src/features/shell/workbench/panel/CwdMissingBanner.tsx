@@ -34,11 +34,9 @@ export function CwdMissingBanner() {
     if (!submitted?.path.trim() || submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    const ok = await submitted.target.relocate(
-      submitted.target.id,
-      submitted.target.version,
-      submitted.path,
-    );
+    const ok = await submitted.target.relocate(submitted.target.id, submitted.target.version, {
+      cwd: submitted.path,
+    });
     submitting.current = false;
     setBusy(false);
     if (ok) {

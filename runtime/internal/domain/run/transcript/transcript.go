@@ -41,28 +41,10 @@ func TimelineFromRuns(runs []run.Run) Timeline {
 	return nodes
 }
 
-func OpeningUserMessagesByRun(items []Item) map[identity.RunID][]ContentBlock {
-	out := make(map[identity.RunID][]ContentBlock)
-	for _, item := range items {
-		if !item.OpensRun() {
-			continue
-		}
-		message := item.body.(UserMessageBody)
-		out[item.RunID()] = CloneContent(message.Content)
-	}
-	return out
-}
-
 type Boundary struct {
 	KeepMessageMark run.MessageMark
 	KeepRunID       identity.RunID
 	Dropped         []RunNode
-}
-
-type PortableBoundary struct {
-	KeepMessageMark run.MessageMark
-	KeepRunID       identity.RunID
-	RunIDs          []identity.RunID
 }
 
 func (b Boundary) DroppedRunIDs() []identity.RunID {
@@ -84,63 +66,33 @@ func (t Timeline) BoundaryAt(runID identity.RunID) (Boundary, error) {
 	return boundaryAtOrdered(nodes, runID)
 }
 
-func runTrees(nodes []RunNode) ([][]RunNode, error) {
-	var trees [][]RunNode
-	for start := 0; start < len(nodes); {
-		if !nodes[start].IsRoot() {
-			return nil, fmt.Errorf("timeline starts a Run tree with child %q", nodes[start].ID)
-		}
-		end := start + 1
-		for end < len(nodes) && !nodes[end].IsRoot() {
-			end++
-		}
-		trees = append(trees, nodes[start:end])
-		start = end
-	}
-	return trees, nil
-}
-
-func (t Timeline) PortableBoundaryAt(runID identity.RunID) (PortableBoundary, error) {
+// ResolveRoot reduces a movable or exclusive selection to a concrete
+// inclusive boundary. The zero ID always means the empty prefix after review.
+func (t Timeline) ResolveRoot(id identity.RunID, before, latest bool) (identity.RunID, error) {
 	nodes, err := t.ordered()
 	if err != nil {
-		return PortableBoundary{}, err
+		return identity.RunID{}, err
 	}
-
-	trees, err := runTrees(nodes)
-	if err != nil {
-		return PortableBoundary{}, err
-	}
-	portable := make([]RunNode, 0, len(nodes))
-	targetPortable := runID.IsZero()
-	for _, tree := range trees {
-		if !slices.ContainsFunc(tree, func(node RunNode) bool { return !node.Terminal }) {
-			portable = append(portable, tree...)
-			targetPortable = targetPortable || slices.ContainsFunc(tree, func(node RunNode) bool { return node.ID == runID })
+	var last identity.RunID
+	for _, node := range nodes {
+		if !node.IsRoot() {
+			continue
 		}
+		if node.ID == id {
+			if before {
+				return last, nil
+			}
+			return id, nil
+		}
+		last = node.ID
 	}
-	if !targetPortable {
-		return PortableBoundary{}, ErrRunNotFound
+	if latest {
+		return last, nil
 	}
-	if len(portable) == 0 {
-		return PortableBoundary{KeepMessageMark: run.MessageMarkAt(0)}, nil
+	if id.IsZero() {
+		return id, nil
 	}
-	if runID.IsZero() {
-		runID = portable[len(portable)-1].ID
-	}
-	boundary, err := boundaryAtOrdered(portable, runID)
-	if err != nil {
-		return PortableBoundary{}, err
-	}
-	kept := portable[:len(portable)-len(boundary.Dropped)]
-	runIDs := make([]identity.RunID, len(kept))
-	for index, node := range kept {
-		runIDs[index] = node.ID
-	}
-	return PortableBoundary{
-		KeepMessageMark: boundary.KeepMessageMark,
-		KeepRunID:       boundary.KeepRunID,
-		RunIDs:          runIDs,
-	}, nil
+	return identity.RunID{}, ErrRunNotFound
 }
 
 // Ordering by time alone would let a child whose clock ties another root's land in
@@ -206,4 +158,21 @@ func keptTreeRoot(nodes []RunNode) RunNode {
 		}
 	}
 	return nodes[len(nodes)-1]
+}
+
+func (t Timeline) KeptRuns(id identity.RunID) ([]identity.RunID, error) {
+	nodes, err := t.ordered()
+	if err != nil {
+		return nil, err
+	}
+	boundary, err := boundaryAtOrdered(nodes, id)
+	if err != nil {
+		return nil, err
+	}
+	kept := nodes[:len(nodes)-len(boundary.Dropped)]
+	ids := make([]identity.RunID, 0, len(kept))
+	for _, node := range kept {
+		ids = append(ids, node.ID)
+	}
+	return ids, nil
 }

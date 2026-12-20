@@ -2,8 +2,11 @@ package pluginbrowser
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
@@ -29,6 +32,7 @@ type OpenRequest struct {
 }
 
 type ComponentRequest struct {
+	Context      ComponentContext
 	OperationID  string
 	ParentUseID  string
 	Realm        framehost.RealmID
@@ -38,8 +42,62 @@ type ComponentRequest struct {
 }
 
 type Service interface {
-	Retained(context.Context) ([]framebrowser.Retention, error)
+	Retained(context.Context) ([]Retention, error)
+	Authenticate(context.Context, framehost.RealmID) error
+	Use(context.Context, string) (Binding, error)
+	AuthorizeModule(context.Context, Asset) error
 	Open(context.Context, OpenRequest) (Session, error)
 	Acquire(context.Context, ComponentRequest) (framebrowser.UseGrant, error)
-	Close(context.Context, string) error
+	Seal(context.Context, framehost.RealmID) (int, error)
+}
+
+var (
+	ErrRealm     = errors.New("browser: invalid realm credential")
+	ErrComponent = errors.New("browser: invalid component context")
+	ErrRecovery  = errors.New("browser: control operation requires recovery")
+)
+
+type Credentials struct {
+	Realm string
+	Use   string
+}
+
+type credentialsKey struct{}
+
+func WithCredentials(ctx context.Context, credentials Credentials) context.Context {
+	return context.WithValue(ctx, credentialsKey{}, credentials)
+}
+func FromContext(ctx context.Context) Credentials {
+	value, _ := ctx.Value(credentialsKey{}).(Credentials)
+	return value
+}
+func (c Credentials) Preparation() (string, bool) { return strings.CutPrefix(c.Use, "plan.") }
+
+type ComponentContext struct {
+	Scope                                                                              extension.ComponentScope
+	ClientID, WorkspaceID, SessionID, HistoryID, Path, Version, ItemID, InstallationID string
+}
+
+func (parent ComponentContext) Allows(child ComponentContext) bool {
+	// An installation-scoped export of another provider runs only as that
+	// provider, without inheriting a workspace, file or transcript.
+	return child.Scope == extension.ComponentScopeInstallation || parent == child
+}
+
+type Binding struct {
+	ComponentRequest
+	Contribution plugin.ContributionID
+	Grant        framebrowser.UseGrant
+}
+
+type Retention struct {
+	framebrowser.Retention
+	Closing, Unconfirmed bool
+}
+
+type Asset struct {
+	Installation identity.InstallationID
+	Digest       framevalue.Digest
+	Component    plugin.ContributionID
+	Path         string
 }

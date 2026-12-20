@@ -16,6 +16,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.model-provider/stream.v1` | command | installation | Stream the original provider deltas and bind their complete response to the final receipt. Stream chunks: schema.json#/$defs/StreamV1Chunk; final result: schema.json#/$defs/StreamV1Output. |
 | `flame.model-provider/verify.v1` | query | installation | Prove the exact configured connection authenticates with its provider. |
 
-Capability `flame.model-provider.v1` exposes the declared methods. The published contract digest is `c8c72bb2feca7b22afa345048366cc5bb755d9bf70e1c0f02698c91932c89e3a`.
+Capability `flame.model-provider.v1` exposes the declared methods. The published contract digest is `349814b5ae26aad8e22fc5c86f4a0e8d8bc35d7172e34a72a19e0342a8c6d443`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

@@ -1,16 +1,17 @@
 import { type MutationPromise } from "@flame/runtime-client";
 import {
   type ManagedSkill,
-  type List,
+  type Page,
   type Skill,
   type SkillDetail,
-  type SkillDiscovery,
+  type Discovered,
+  type Publication,
   type SkillProposal,
 } from "@flame/runtime-client/wire";
 export type SkillSnapshot =
-  | { type: "available"; data: SkillDiscovery }
-  | { type: "library"; data: List<ManagedSkill> }
-  | { type: "review"; data: List<SkillProposal> };
+  | { type: "available"; data: Discovered & { workspaceId: string } }
+  | { type: "library"; data: Page<ManagedSkill> }
+  | { type: "review"; data: Page<SkillProposal> };
 export type SkillRecord = Skill | ManagedSkill | SkillProposal;
 export type Target = SkillSnapshot["type"];
 export type Read = {
@@ -19,7 +20,8 @@ export type Read = {
   error?: { kind: "unavailable" | "failed"; detail: string };
 };
 export type OpenedDocument = {
-  name: string;
+  skill: Pick<Skill, "id" | "name" | "version">;
+  workspaceId: string;
   loading: boolean;
   accepted?: SkillDetail;
   error?: string;
@@ -30,7 +32,7 @@ export type CommandIntent = {
   name: string;
 };
 export type Command = {
-  promise: MutationPromise<void>;
+  promise: MutationPromise<ManagedSkill | Publication>;
   intent: CommandIntent;
 };
 // One command at a time. An uncertain settlement keeps its original command

@@ -107,7 +107,7 @@ export function formatTaskHandoff(
   );
   if (hasEarlier && !opening) lines.push(t("taskOverview.handoff.loadedRun"));
   const reply = turn.findLast(
-    ({ message }) => message.role === "assistant" && message.phase === "finalAnswer",
+    ({ message }) => message.role === "assistant" && message.phase === "final",
   );
   const request = opening?.message.blocks.find(
     (block) => block.kind === "text" && block.text.trim(),

@@ -52,8 +52,8 @@ The [generated reference](../contract/API_REFERENCE.md) lists methods.
    request under a retained key is a conflict. A new key can authorize new work.
 2. Follow the method's replay owner. [Operation](../internal/application/operation)
    coordinates general replay. [Run acceptance](../internal/application/agent/runs/command_acceptance.go)
-   records the opening independently of subsequent progress. An acceptance
-   query can recover the original IDs even after the Run has finished.
+   records the opening independently of subsequent progress. `commands.get`
+   can recover the original IDs even after the Run has finished.
 3. For an [installed backend](../../docs/decisions/installed-backends-on-frame.md),
    query its receipt through the captured installation and release. Frame
    transports the call. The backend owns its business transaction. Missing
@@ -72,10 +72,12 @@ a tree. A logical invocation identifies the model or Tool operation in Runtime.
 A physical provider attempt records one actual call. Keep those identities
 separate when tracing a retry or computing [usage](../internal/domain/run/accounting).
 
-Each execution fact produces ordered events and at most one durable write.
+An execution fact produces a transient preview or at most one durable write.
 When a write carries a Run, its state selects the operation. A running Run
 advances progress with its receipt, a waiting Run belongs to the tree barrier,
-and a finished Run closes its segment. Publication follows the commit.
+and a finished Run closes its segment. Catalog and view invalidations follow
+the commit. A Goal driver waits on the original execution owner through
+admission release, so a later resumption cannot change its observed boundary.
 Validate the entire write before retrying a terminal transaction. A newer
 execution writer or a different predecessor permanently rejects the batch.
 Return that conflict to Scope so it can stop the displaced writer.
@@ -85,7 +87,9 @@ one claim on a Session through opening, execution and settlement. A root
 completion or pause can become visible while the Segment still holds its
 workspace. Foreground commands arriving during settlement wait for that
 claim to be released or their context to end. A competing active Run still
-reports a conflict. The closing stream event follows admission release.
+reports a conflict. Clients observe committed state through `sessions.watch`.
+The public boundary exposes the Session history and Run. Segment identities
+stay within the execution lifecycle.
 
 An execution tree's durable head identifies the exact committed batch. Two
 writers can propose different records at the same position in one epoch.

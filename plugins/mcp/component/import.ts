@@ -2,11 +2,23 @@ import { z } from "zod";
 import { parseJSON } from "@frame/sdk/json";
 import { validateWire } from "@flame/runtime-client/validation";
 import {
-  MAXIMUM_MCP_HANDSHAKE_SECONDS,
+  MAXIMUM_MCP_HANDSHAKE_MS,
   type MCPTransport,
 } from "@flame/runtime-client/wire";
-import { type MCPServerInput } from "./input";
-import { positiveHandshakeSeconds } from "./timeout";
+import type { MCPServerDraft, Executable } from "@flame/runtime-client/wire";
+import { executableRef, setSlots } from "./model";
+
+export interface LaunchSelection {
+  executable?: Executable;
+  workspaceId?: string;
+}
+interface ImportEntry {
+  name: string;
+  process?: { command: string; directory?: string };
+  draft(selection?: LaunchSelection): MCPServerDraft;
+}
+
+import { defaultHandshakeMs, positiveHandshakeMs } from "./timeout";
 const envSchema = z
   .union([z.record(z.string(), z.string()), z.array(z.string())])
   .optional()
@@ -16,6 +28,8 @@ const envSchema = z
     const out = new Map<string, string>();
     for (const kv of env) {
       const i = kv.indexOf("=");
+      if (out.has(i === -1 ? kv : kv.slice(0, i)))
+        throw new McpImportError({ kind: "shape" });
       if (i === -1) out.set(kv, "");
       else out.set(kv.slice(0, i), kv.slice(i + 1));
     }
@@ -75,6 +89,7 @@ export type McpImportIssue =
   | { readonly kind: "unsupportedTransport"; readonly server: string }
   | { readonly kind: "transport"; readonly server: string }
   | { readonly kind: "command"; readonly server: string }
+  | { readonly kind: "launch"; readonly server: string }
   | { readonly kind: "url"; readonly server: string }
   | {
       readonly kind: "timeout";
@@ -106,12 +121,11 @@ function transportOf(server: string, source: ParsedServer): MCPTransport {
     throw new McpImportError({ kind: "transport", server });
   }
   return (
-    (source.type as MCPTransport | undefined) ??
-    (hasCommand ? "stdio" : "streamableHttp")
+    (source.type as MCPTransport | undefined) ?? (hasCommand ? "stdio" : "http")
   );
 }
 
-export function parseMcpImport(text: string): MCPServerInput[] {
+export function parseMcpImport(text: string): ImportEntry[] {
   let raw: unknown;
   try {
     raw = parseJSON(text);
@@ -124,50 +138,80 @@ export function parseMcpImport(text: string): MCPServerInput[] {
     .object({ mcpServers: z.record(z.string(), serverSchema) })
     .safeParse(raw);
   if (!parsed.success) throw new McpImportError({ kind: "shape" });
-  const servers: MCPServerInput[] = [];
+  const servers: ImportEntry[] = [];
   for (const [name, s] of Object.entries(parsed.data.mcpServers)) {
-    if (
-      validateWire("MCPServerID", { origin: { type: "user" }, name }).length
-    ) {
-      throw new McpImportError({ kind: "name", server: name });
-    }
     const type = transportOf(name, s);
-    const handshakeSeconds =
-      s.timeout === undefined ? 0 : positiveHandshakeSeconds(s.timeout);
-    if (handshakeSeconds === undefined) {
+    const handshakeMs =
+      s.timeout === undefined
+        ? defaultHandshakeMs
+        : positiveHandshakeMs(s.timeout);
+    if (handshakeMs === undefined) {
       throw new McpImportError({
         kind: "timeout",
         server: name,
-        maximum: MAXIMUM_MCP_HANDSHAKE_SECONDS,
+        maximum: MAXIMUM_MCP_HANDSHAKE_MS,
       });
     }
+    const base = { name, enabled: true, handshakeMs };
+    const checked = (
+      connection: MCPServerDraft["connection"],
+    ): MCPServerDraft => {
+      const draft = { ...base, connection };
+      if (validateWire("MCPServerDraft", draft).length)
+        throw new McpImportError({ kind: "name", server: name });
+      return draft;
+    };
     if (type === "stdio") {
-      if (s.command === undefined || s.command === "") {
+      if (!s.command?.trim())
         throw new McpImportError({ kind: "command", server: name });
-      }
+      if (
+        s.url !== undefined ||
+        s.headers !== undefined ||
+        s.authorization !== undefined ||
+        (s.cwd !== undefined && s.dir !== undefined)
+      )
+        throw new McpImportError({ kind: "transport", server: name });
+      const directory = s.dir ?? s.cwd;
       servers.push({
         name,
-        transport: type,
-        enabled: true,
-        command: s.command,
-        args: s.args,
-        env: s.env,
-        dir: s.dir ?? s.cwd,
-        handshakeSeconds,
-      });
-    } else if (type === "streamableHttp") {
-      if (!s.url?.trim())
-        throw new McpImportError({ kind: "url", server: name });
-      servers.push({
-        name,
-        transport: type,
-        enabled: true,
-        url: s.url,
-        ...credentialsOf(name, s),
-        handshakeSeconds,
+        process: { command: s.command, directory },
+        draft(selection) {
+          if (
+            !selection?.executable?.enabled ||
+            (directory && !selection.workspaceId)
+          )
+            throw new McpImportError({ kind: "launch", server: name });
+          return checked({
+            transport: type,
+            executable: executableRef(selection.executable),
+            args: s.args ?? [],
+            workspaceId: selection.workspaceId,
+            env: setSlots(s.env),
+          });
+        },
       });
     } else {
-      throw new McpImportError({ kind: "unsupportedTransport", server: name });
+      if (!s.url?.trim())
+        throw new McpImportError({ kind: "url", server: name });
+      if (
+        s.command !== undefined ||
+        s.args !== undefined ||
+        s.env !== undefined ||
+        s.dir !== undefined ||
+        s.cwd !== undefined
+      )
+        throw new McpImportError({ kind: "transport", server: name });
+      const { authorization, headers } = credentialsOf(name, s);
+      const draft = checked({
+        transport: type,
+        url: s.url,
+        headers: setSlots(headers),
+        authorization:
+          authorization === undefined
+            ? undefined
+            : { op: "set", value: authorization },
+      });
+      servers.push({ name, draft: () => draft });
     }
   }
   if (servers.length === 0) throw new McpImportError({ kind: "empty" });

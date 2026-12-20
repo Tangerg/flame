@@ -31,7 +31,7 @@ const lifetime = new AbortController();
 const runtime = createFlameClient(createMemoryTransport());
 const component = {
   installationId: "fixture-genui",
-  digest: "a".repeat(64),
+  release: "a".repeat(64),
   componentId: "report",
 };
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
@@ -53,9 +53,12 @@ function Document() {
     () => ({
       component,
       runtime,
+      runtimeIdentity: runtime,
       signal: owner.signal,
       telemetry: { read: () => ({ spans: [], metrics: [], logs: [] }), clear() {} },
       toolResult: {
+        sessionId: "original-session",
+        historyId: "original-history",
         runId: "original-run",
         id: "original-item",
         name: "genui_present",

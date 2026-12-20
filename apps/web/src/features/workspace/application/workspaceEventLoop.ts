@@ -1,3 +1,5 @@
+import { RpcError, RpcStreamError } from "@flame/runtime-client";
+
 import {
   ASYNC_OWNERSHIP_RETIRED as ABORTED,
   disposeAsyncIterable,
@@ -6,10 +8,7 @@ import {
 } from "@/lib/asyncOwnership";
 import { delayUntilAborted } from "@/lib/abortableDelay";
 import { cappedExponentialBackoffMs } from "@/lib/backoff";
-import {
-  type WorkspaceInvalidationEvent,
-  type WorkspaceWatchScope,
-} from "@/features/workspace/domain/eventInvalidation";
+import { type WorkspaceInvalidationEvent } from "@/features/workspace/domain/eventInvalidation";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 const EVENT_OPENING_TIMEOUT_MS = 10_000;
 const WATCH_RETRY_BASE_MS = 1_000;
@@ -25,55 +24,37 @@ class WorkspaceEventOpeningTimeoutError extends Error {
 
 interface WorkspaceEventLoopDeps {
   subscribeRuntime(signal: AbortSignal): Promise<AsyncIterable<WorkspaceInvalidationEvent>>;
-  resolveWatch(
-    target: WorkspaceWatchTarget,
+  subscribeReads(
+    target: readonly WorkspaceReadTarget[],
     signal: AbortSignal,
-  ): Promise<WorkspaceFileWatch | undefined>;
+  ): Promise<AsyncIterable<WorkspaceInvalidationEvent> | undefined>;
   handleEvent(ev: WorkspaceInvalidationEvent): void;
   invalidateAll(): void;
   reportDisconnect(connectionGeneration: RuntimeConnectionGeneration, error?: unknown): void;
   reportWatchFailure(error: unknown): void;
 }
 
-export interface WorkspaceFileWatch {
-  scopes: readonly WorkspaceWatchScope[];
-  subscribe(signal: AbortSignal): Promise<AsyncIterable<WorkspaceInvalidationEvent>>;
-}
-
 export interface WorkspaceEventLoop {
   start(signal: AbortSignal, connectionGeneration: RuntimeConnectionGeneration): Promise<void>;
-  retarget(target: WorkspaceWatchTarget): void;
+  retarget(target: readonly WorkspaceReadTarget[]): void;
 }
 
 export interface WorkspaceReadTarget {
-  cwd?: string;
+  workspaceId: string;
   paths: readonly string[];
 }
 
-export type WorkspaceWatchTarget = ({ type: "none" } | { type: "workspace"; cwd?: string }) & {
-  reads?: readonly WorkspaceReadTarget[];
-};
-
-function sameTarget(left: WorkspaceWatchTarget, right: WorkspaceWatchTarget): boolean {
-  return (
-    left.type === right.type &&
-    JSON.stringify(left.reads ?? []) === JSON.stringify(right.reads ?? []) &&
-    (left.type === "none" || right.type === "none" || left.cwd === right.cwd)
-  );
-}
-
 export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): WorkspaceEventLoop {
-  let watchTarget: WorkspaceWatchTarget = { type: "none" };
+  let watchTarget: readonly WorkspaceReadTarget[] = [];
   let retireWatch: (() => void) | null = null;
   let generationLease: object = {};
 
   return {
     start(signal, connectionGeneration) {
       const ownGeneration = (generationLease = {});
-      let scopes: readonly WorkspaceWatchScope[] = [];
       const receive = (event: WorkspaceInvalidationEvent) => {
         if (signal.aborted) return false;
-        deps.handleEvent(scopes.length ? { ...event, watchScopes: scopes } : event);
+        deps.handleEvent(event);
         return true;
       };
       return Promise.all([
@@ -83,9 +64,6 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
           onRetarget(retire) {
             if (generationLease === ownGeneration) retireWatch = retire;
           },
-          publishScopes(next) {
-            scopes = next;
-          },
           receive,
         }),
       ]).then(() => {
@@ -93,7 +71,7 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
       });
     },
     retarget(target) {
-      if (sameTarget(target, watchTarget)) return;
+      if (JSON.stringify(target) === JSON.stringify(watchTarget)) return;
       watchTarget = target;
       retireWatch?.();
     },
@@ -120,9 +98,8 @@ async function observeRuntime(
 }
 
 interface WatchTargetPorts {
-  target(): WorkspaceWatchTarget;
+  target(): readonly WorkspaceReadTarget[];
   onRetarget(retire: () => void): void;
-  publishScopes(scopes: readonly WorkspaceWatchScope[]): void;
   receive(event: WorkspaceInvalidationEvent): boolean;
 }
 
@@ -134,7 +111,6 @@ async function observeWatchTargets(
   while (!signal.aborted) {
     const scope = new AbortController();
     ports.onRetarget(() => {
-      ports.publishScopes([]);
       scope.abort();
     });
     const scopeSignal = AbortSignal.any([signal, scope.signal]);
@@ -150,43 +126,35 @@ async function observeWatchTargets(
 
 async function observeFileWatch(
   deps: WorkspaceEventLoopDeps,
-  target: WorkspaceWatchTarget,
+  target: readonly WorkspaceReadTarget[],
   signal: AbortSignal,
-  { publishScopes, receive }: Pick<WatchTargetPorts, "publishScopes" | "receive">,
+  { receive }: Pick<WatchTargetPorts, "receive">,
 ): Promise<void> {
   for (let failureIndex = 0; !signal.aborted; failureIndex += 1) {
+    let delay = cappedExponentialBackoffMs(failureIndex, WATCH_RETRY_BASE_MS, WATCH_RETRY_CAP_MS);
     try {
-      let scopes: readonly WorkspaceWatchScope[] = [];
-      const events = await settleOpening(async (attemptSignal) => {
-        const watch = await deps.resolveWatch(target, attemptSignal);
-        attemptSignal.throwIfAborted();
-        scopes = watch?.scopes ?? [];
-        publishScopes(scopes);
-        return watch?.subscribe(attemptSignal);
-      }, signal);
+      const events = await settleOpening(
+        (attemptSignal) => deps.subscribeReads(target, attemptSignal),
+        signal,
+      );
       if (events === ABORTED || events === undefined) return;
       if (!signal.aborted)
         receive({
-          type: "resync",
-          topics: ["files.changed"],
-          watchIds: scopes.map((scope) => scope.watchId),
+          topics: ["workspace"],
+          workspaceIds: target.map((read) => read.workspaceId),
         });
-      await drainUntilAbort(events, signal, (event) => {
-        if (signal.aborted) return false;
-        // The no-watch stream already delivers direct file changes. A resync may
-        // also cover missed watch updates even when it does not name watch IDs.
-        if (event.type === "resync" || (event.type === "files.changed" && event.watchId))
-          return receive(event);
-        return true;
-      });
+      await drainUntilAbort(events, signal, receive);
       if (!signal.aborted) deps.reportWatchFailure(new Error("workspace file observation ended"));
     } catch (error) {
-      if (!signal.aborted) deps.reportWatchFailure(error);
+      if (signal.aborted) return;
+      deps.reportWatchFailure(error);
+      if (error instanceof RpcStreamError && !error.reconnect) return;
+      if (error instanceof RpcError) {
+        if (error.data.recovery !== "wait") return;
+        delay = Math.max(delay, error.data.retryAfterMs ?? 0);
+      }
     }
-    await delayUntilAborted(
-      cappedExponentialBackoffMs(failureIndex, WATCH_RETRY_BASE_MS, WATCH_RETRY_CAP_MS),
-      signal,
-    );
+    await delayUntilAborted(delay, signal);
   }
 }
 

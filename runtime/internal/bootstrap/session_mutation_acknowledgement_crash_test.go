@@ -57,7 +57,7 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 		questionCrashDatabase(t, os.Getenv("FLAME_HOME"), `CREATE TRIGGER session_mutation_ack_crash
 			BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_session_mutation_ack(); END`)
 	case sessionAckCommitted:
-		endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+		endpoint, err = delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 			Lifetime:         t.Context(),
 			IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 			ValidateStorage:  stores.ValidateDirectory,
@@ -68,7 +68,7 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 	default:
 		t.Fatalf("unknown mutation cut %q", cut)
 	}
-	result := endpoint.Invoke(t.Context(), input.Method, request, protocol.CallMetadata{IdempotencyKey: sessionMutationKey})
+	result := endpoint.Invoke(t.Context(), input.Method, request, protocol.CommandOptions{IdempotencyKey: sessionMutationKey})
 	t.Fatalf("session mutation did not reach the acknowledgement cut: %+v", result.Failure)
 }
 
@@ -79,8 +79,8 @@ func decodeSessionMutationCrashInput(t *testing.T, input sessionMutationCrashInp
 		return decodeCrashRequest[protocol.UpdateSessionRequest](t, input.Request)
 	case delivery.SessionsDelete:
 		return decodeCrashRequest[protocol.DeleteSessionRequest](t, input.Request)
-	case delivery.SessionsImport:
-		return decodeCrashRequest[protocol.ImportSessionRequest](t, input.Request)
+	case "history.restore":
+		return decodeCrashRequest[protocol.Confirmation](t, input.Request)
 	default:
 		t.Fatalf("unknown mutation %q", input.Method)
 		return nil
@@ -97,7 +97,7 @@ func decodeCrashRequest[T any](t *testing.T, data jsontext.Value) T {
 }
 
 func TestSessionMutationAcknowledgementsSurviveProcessCrash(t *testing.T) {
-	for _, method := range []delivery.Name{delivery.SessionsUpdate, delivery.SessionsDelete, delivery.SessionsImport} {
+	for _, method := range []delivery.Name{delivery.SessionsUpdate, delivery.SessionsDelete, "history.restore"} {
 		t.Run(string(method), func(t *testing.T) {
 			for _, cut := range []string{sessionAckWrite, sessionAckCommitted} {
 				t.Run(cut, func(t *testing.T) { testSessionMutationAcknowledgementCrash(t, method, cut) })
@@ -111,22 +111,22 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	first, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	ctx := protocolLifecycleContext(t.Context())
-	original, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Before command"})
+	ctx := t.Context()
+	original, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Before command"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: original.ID})
-	if err != nil || archive == nil || archive.Artifact == nil {
+	archive, err := api.exportArchive(ctx, original.ID)
+	if err != nil || archive == nil {
 		t.Fatalf("export original Session: %+v, %v", archive, err)
 	}
-	if _, err := api.PutRule(ctx, protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: original.ID},
 		Tool:      reviewedBuiltin(t, api, builtin.Shell), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchCommand, WorkspaceID: original.WorkspaceID, Value: "printf original"}, Decision: protocol.ApprovalRuleDecisionAllow,
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	request := sessionMutationCrashRequest(method, original, *archive.Artifact)
+	request := sessionMutationCrashRequest(t, first.Endpoint(), method, original, *archive)
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -150,17 +150,17 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 
 	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := restarted.Endpoint()
-	meta := protocol.CallMetadata{IdempotencyKey: sessionMutationKey}
+	meta := protocol.CommandOptions{IdempotencyKey: sessionMutationKey}
 	checkGrants := func(want int) {
 		t.Helper()
-		rules, err := api.ListRules(ctx, protocol.ListRulesRequest{SessionID: original.ID})
+		rules, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{SessionID: original.ID})
 		if err != nil || len(rules.Data) != want {
 			t.Fatalf("Session grants after %s: %+v, %v, want %d", method, rules, err, want)
 		}
 	}
 	if cut == sessionAckWrite {
 		checkGrants(1)
-		current, err := api.GetSession(ctx, original.ID)
+		current, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: original.ID})
 		if err != nil || current.Title != original.Title || current.Version != original.Version {
 			t.Fatalf("mutation moved the Session before its receipt committed: %+v, %v", current, err)
 		}
@@ -168,23 +168,23 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	}
 
 	var later *protocol.Session
-	current, err := api.GetSession(ctx, original.ID)
+	current, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: original.ID})
 	if method == delivery.SessionsDelete {
-		if !errors.Is(err, protocol.ErrSessionNotFound) {
+		if !errors.Is(err, protocol.ErrNotFound) {
 			t.Fatalf("committed deletion left its original Session: %+v, %v", current, err)
 		}
-		artifact := *archive.Artifact
+		artifact := *archive
 		artifact.Session.Title = laterSessionTitle
-		restored, err := callSessionImport(ctx, endpoint, artifact)
+		restored, err := restoreArchive(ctx, endpoint, artifact)
 		if err != nil {
 			t.Fatal(err)
 		}
-		later = restored.Session
+		later = &restored.Session
 	} else {
 		if err != nil || current.Title != mutatedSessionTitle || current.Version == "" || current.Version == original.Version {
 			t.Fatalf("the committed mutation lost its title or revision: %+v, %v", current, err)
 		}
-		later, err = api.UpdateSession(ctx, protocol.UpdateSessionRequest{
+		later, err = api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 			SessionID: original.ID, Version: current.Version, Title: new(laterSessionTitle),
 		})
 		if err != nil {
@@ -199,23 +199,23 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	for range 2 {
 		expectSessionMutationReceipt(t, method, endpoint.Invoke(ctx, method, request, meta), original)
 	}
-	other, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Different Session"})
+	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Different Session"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	different := *archive.Artifact
+	different := *archive
 	different.Session.ID = other.ID
-	changed := sessionMutationCrashRequest(method, other, different)
-	if result := endpoint.Invoke(ctx, method, changed, meta); !errors.Is(result.Failure, protocol.ErrIdempotencyConflict) {
+	changed := sessionMutationCrashRequest(t, endpoint, method, other, different)
+	if result := endpoint.Invoke(ctx, method, changed, meta); !errors.Is(result.Failure, protocol.ErrKeyConflict) {
 		t.Fatalf("changed request reused the original key: %+v", result)
 	}
-	current, err = api.GetSession(ctx, original.ID)
+	current, err = api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: original.ID})
 	if err != nil || current.Title != later.Title || current.Version != later.Version {
 		t.Fatalf("replayed receipt changed a later Session version: %+v, %v", current, err)
 	}
 }
 
-func sessionMutationCrashRequest(method delivery.Name, session *protocol.SessionInfo, archive protocol.SessionArtifact) any {
+func sessionMutationCrashRequest(t *testing.T, endpoint *delivery.Endpoint, method delivery.Name, session *protocol.SessionInfo, archive protocol.Archive) any {
 	switch method {
 	case delivery.SessionsUpdate:
 		return protocol.UpdateSessionRequest{
@@ -223,9 +223,9 @@ func sessionMutationCrashRequest(method delivery.Name, session *protocol.Session
 		}
 	case delivery.SessionsDelete:
 		return deletionFrom(session.SessionCard)
-	case delivery.SessionsImport:
+	case "history.restore":
 		archive.Session.Title = mutatedSessionTitle
-		return protocol.ImportSessionRequest{Artifact: archive}
+		return reviewArchive(t, endpoint, archive, session.WorkspaceID)
 	default:
 		panic("unknown fixture Session mutation")
 	}
@@ -246,8 +246,8 @@ func expectSessionMutationReceipt(t *testing.T, method delivery.Name, result pro
 	switch value := result.Value.(type) {
 	case *protocol.Session:
 		session = value
-	case *protocol.ImportSessionResponse:
-		session = value.Session
+	case *protocol.Restored:
+		session = &value.Session
 	default:
 		t.Fatalf("unexpected Session receipt type: %T", result.Value)
 	}

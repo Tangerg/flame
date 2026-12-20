@@ -10,10 +10,12 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type LifecycleMove struct {
+	Result           []byte
 	Name             string
 	Destination      skills.Lifecycle
 	DirectoryID      string
@@ -22,14 +24,15 @@ type LifecycleMove struct {
 }
 
 type MoveJournal interface {
-	Prepare(context.Context, LifecycleMove) error
+	Prepare(context.Context, LifecycleMove, func(context.Context) error) error
 	Pending(context.Context) (LifecycleMove, bool, error)
 	Complete(context.Context, LifecycleMove, error) error
 }
 
 var errUserLifecycleRequired = errors.New("skillauthoring: lifecycle commands require the personal library")
 
-func (s *Store) Move(ctx context.Context, name string, to skills.Lifecycle, receipt operation.ReplayClaim) error {
+func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, receipt operation.ReplayClaim, result []byte, validateProvider func(context.Context) error) error {
+	name := entry.Name
 	if s.moves == nil {
 		return errUserLifecycleRequired
 	}
@@ -51,6 +54,13 @@ func (s *Store) Move(ctx context.Context, name string, to skills.Lifecycle, rece
 	if err != nil {
 		return err
 	}
+	rootID, err := repository.DirectoryID(root.Name())
+	if err != nil {
+		return err
+	}
+	if rootID != entry.RootID || revision != entry.Revision || directory != entry.DirectoryID {
+		return skills.ErrConflict
+	}
 	if err := requireVacantDirectory(root, destination); err != nil {
 		return err
 	}
@@ -58,8 +68,8 @@ func (s *Store) Move(ctx context.Context, name string, to skills.Lifecycle, rece
 	if err != nil {
 		return err
 	}
-	move := LifecycleMove{Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: receipt}
-	if err := s.moves.Prepare(ctx, move); err != nil {
+	move := LifecycleMove{Result: result, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: receipt}
+	if err := s.moves.Prepare(ctx, move, validateProvider); err != nil {
 		return err
 	}
 	refusal, err := s.completeMove(ctx, root, move, usage)

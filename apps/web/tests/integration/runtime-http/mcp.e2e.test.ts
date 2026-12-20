@@ -1,33 +1,32 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
-import {
-  candidate as mcpCandidate,
-  directoryTarget,
-  serverKey,
-  serverSettings,
-} from "../../../../../plugins/mcp/component/model";
+import { directoryTarget } from "../../../../../plugins/mcp/component/model";
 import { IMPORT, MCPSettings, editorKey } from "../../../../../plugins/mcp/component/settings";
 import { CLEAR, MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
 import { createServer as createHttpServer } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { liveMCPToolName } from "./fakeProvider";
+
 import {
-  collectRunEvents,
+  awaitRun,
   deleteUserMCPServers,
   nextUserMCPChange,
-  readMCPDirectoryTarget,
-  originalOpeningEvents,
+  readMCPServerTarget,
   waitForUserMCPConnection,
-  watchRuntimeEvents,
+  watchCatalog,
   within,
+  runKey,
 } from "./observation";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 function settingsContext(runtime: FlameClient, signal: AbortSignal) {
   return {
+    runtimeIdentity: runtime,
     runtime,
-    component: { installationId: "mcp", digest: "settings-test", componentId: "mcp" },
+    component: { installationId: "mcp", release: "settings-test", componentId: "mcp" },
     signal,
     track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P {
       signal.throwIfAborted();
@@ -45,25 +44,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       name,
       enabled: false,
       description: "Original MCP configuration",
-      connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
-      handshakeSeconds: 7,
+      connection: await fixture.stdio(),
+      handshakeMs: 7350,
     } as const;
     const client = fixture.client;
-    const other = fixture.createSharedClient();
+    const other = fixture.createRuntimeClient();
     const lifetime = new AbortController();
     const context = settingsContext(client, lifetime.signal);
     const settings = new MCPSettings({ ...context, runtimeIdentity: client });
     const readServer = async () => {
-      const { items } = await client.mcp.list();
-      const server = items.find(({ id }) => id.origin.type === "user" && id.name === name);
+      const { items } = await client.mcp.servers();
+      const server = items.find((entry) => entry.origin === "user" && entry.name === name);
       if (!server) throw new Error(`Missing MCP server ${name}`);
-      return serverSettings(server);
+      return server;
     };
     try {
       await client.mcp.create(original);
       const selected = await readServer();
       const target = directoryTarget(selected);
-      if (!target) throw new Error(`Missing directory revision for MCP server ${name}`);
       const key = editorKey(selected.id);
       const staleDraft = MCPServerEdit.of(selected).with("description", "Earlier MCP edit");
       settings.edit(context, key, staleDraft);
@@ -71,18 +69,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const latestDescription = "MCP configuration saved by another client";
       await other.mcp.update({ ...target, description: latestDescription });
       await expect(client.mcp.update({ ...target, enabled: true })).rejects.toMatchObject({
-        data: { type: "version_conflict" },
+        data: { code: "version_conflict" },
       });
       await expect(settings.save(context, staleDraft)).resolves.toBe(false);
       expect(settings.getSnapshot().drafts.get(key)).toBe(staleDraft);
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error",
-        error: { data: { type: "version_conflict" } },
+        error: { data: { code: "version_conflict" } },
       });
       await expect(readServer()).resolves.toMatchObject({
         description: latestDescription,
         enabled: false,
-        handshakeSeconds: 7,
+        handshakeMs: 7350,
       });
 
       settings.discardDraft(context, key);
@@ -90,25 +88,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const savedDescription = "Edit after reopening";
       const refreshedDraft = MCPServerEdit.of(await readServer())
         .with("description", savedDescription)
-        .with("timeoutSec", "");
+        .with("timeoutMs", "30000");
       await expect(settings.save(context, refreshedDraft)).resolves.toBe(true);
       await expect(readServer()).resolves.toMatchObject({
         description: savedDescription,
-        handshakeSeconds: 0,
+        handshakeMs: 30000,
       });
 
-      const confirmedDelete = await readMCPDirectoryTarget(client, name);
+      const confirmedDelete = await readMCPServerTarget(client, name);
       await other.mcp.delete(confirmedDelete);
       await other.mcp.create({ ...original, description: savedDescription });
-      const replacement = await readMCPDirectoryTarget(other, name);
-      expect(replacement.server).toEqual(confirmedDelete.server);
-      expect(replacement.expectedRevision).not.toBe(confirmedDelete.expectedRevision);
+      const replacement = await readMCPServerTarget(other, name);
+      expect(replacement.serverId).toEqual(confirmedDelete.serverId);
+      expect(replacement.version).not.toBe(confirmedDelete.version);
       await expect(settings.remove(context, confirmedDelete)).resolves.toBe(false);
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error",
-        error: { data: { type: "version_conflict" } },
+        error: { data: { code: "version_conflict" } },
       });
-      await expect(readMCPDirectoryTarget(client, name)).resolves.toEqual(replacement);
+      await expect(readMCPServerTarget(client, name)).resolves.toEqual(replacement);
     } finally {
       lifetime.abort();
       try {
@@ -119,6 +117,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     }
   }, 30_000);
 
+  it("binds MCP launch permissions and secrets to the exact destination", async () => {
+    const { client } = fixture;
+    const connection = await fixture.stdio();
+    const draft = { name: "destination-guard", enabled: false, handshakeMs: 8001 };
+    await expect(
+      client.mcp.create({
+        ...draft,
+        connection: { ...connection, executable: { ...connection.executable, version: "changed" } },
+      }),
+    ).rejects.toMatchObject({ data: { code: "launch_forbidden" } });
+    const headers = { "X-Example": { op: "set", value: "header-only" } } as const;
+    const endpoint = { transport: "http", url: "https://example.invalid/mcp" } as const;
+    await expect(
+      client.mcp.create({
+        ...draft,
+        connection: {
+          ...endpoint,
+          headers: { ...headers, "x-example": { op: "set", value: "second" } },
+        },
+      }),
+    ).rejects.toMatchObject({ data: { code: "secret_invalid" } });
+    const created = await client.mcp.create({ ...draft, connection: { ...endpoint, headers } });
+    try {
+      const changed = { transport: "http", url: "https://example.invalid/other" } as const;
+      const target = directoryTarget(created);
+      await expect(client.mcp.update({ ...target, connection: changed })).rejects.toMatchObject({
+        data: { code: "secret_invalid" },
+      });
+      await expect(client.mcp.update({ ...target, connection })).rejects.toMatchObject({
+        data: { code: "secret_invalid" },
+      });
+      await expect(client.mcp.servers({ serverId: created.id })).resolves.toEqual({
+        items: [created],
+      });
+      const saved = await client.mcp.update({
+        ...target,
+        connection: { ...changed, headers: { "x-example": { op: "clear" } } },
+      });
+      expect(saved.connection).toMatchObject(changed);
+      expect(saved.connection).not.toHaveProperty("headers");
+      expect(JSON.stringify(created)).not.toContain("header-only");
+    } finally {
+      await deleteUserMCPServers(client, draft.name);
+    }
+  });
+
   it("keeps argument boundaries and changes saved environment values explicitly", async () => {
     const name = "http-e2e-configuration-rows";
     const client = fixture.client;
@@ -126,30 +170,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const context = settingsContext(client, lifetime.signal);
     const settings = new MCPSettings({ ...context, runtimeIdentity: client });
     const readServer = async () => {
-      const { items } = await client.mcp.list();
-      const server = items.find(({ id }) => id.origin.type === "user" && id.name === name);
+      const { items } = await client.mcp.servers();
+      const server = items.find((entry) => entry.origin === "user" && entry.name === name);
       if (!server) throw new Error(`Missing MCP server ${name}`);
-      return serverSettings(server);
+      return server;
     };
 
     try {
       await client.mcp.create({
         name,
         enabled: false,
-        handshakeSeconds: 0,
+        handshakeMs: 30000,
         connection: {
-          type: "stdio",
-          command: "runtime-http-e2e-mcp",
-          args: ["first value"],
-          env: { type: "set", value: { OLD_NAME: "saved value" } },
+          ...(await fixture.stdio(["first value"])),
+          env: { OLD_NAME: { op: "set", value: "saved value" } },
         },
       });
 
       const descriptionOnly = MCPServerEdit.of(await readServer()).with("description", "Updated");
       await expect(settings.save(context, descriptionOnly)).resolves.toBe(true);
-      expect(Object.keys((await readServer()).envMasked ?? {})).toEqual(["OLD_NAME"]);
+      expect((await readServer()).connection).toMatchObject({
+        env: { OLD_NAME: { configured: true } },
+      });
 
-      const argv = ["with spaces", "", "--flag"];
+      const evidence = join(fixture.root, "launch-arguments.json");
+      const values = ["with spaces", "", "  ", "--flag"];
+      const argv = [fixture.mcpFixturePath, `--record-launch=${evidence}`, ...values];
       const changed = MCPServerEdit.of(await readServer()).with(
         "args",
         argv.map((value, id) => ({ id, value })),
@@ -157,73 +203,104 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       expect(changed.isValid).toBe(false);
       const replacement = changed.with("environment", {
         disposition: "replace",
-        value: [{ id: 0, name: "NEW_NAME", value: "new value" }],
+        value: [
+          { id: 0, name: "NEW_NAME", value: "new value" },
+          { id: 1, name: "EMPTY_NAME", value: "" },
+          { id: 2, name: "SPACE_NAME", value: "  " },
+        ],
       });
       await expect(settings.save(context, replacement)).resolves.toBe(true);
       const saved = await readServer();
-      expect(saved.args).toEqual(argv);
-      expect(Object.keys(saved.envMasked ?? {})).toEqual(["NEW_NAME"]);
+      if (saved.connection.transport !== "stdio") throw new Error("lost stdio transport");
+      expect(saved.connection.args).toBeUndefined();
+      expect(JSON.stringify(saved)).not.toContain("with spaces");
+      expect(JSON.stringify(saved)).not.toContain("new value");
+      expect(Object.keys(saved.connection.env ?? {}).sort()).toEqual([
+        "EMPTY_NAME",
+        "NEW_NAME",
+        "SPACE_NAME",
+      ]);
+      await expect(client.mcp.test(directoryTarget(saved))).resolves.toMatchObject({
+        state: "reachable",
+      });
+      expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({
+        args: values,
+        value: "new value",
+        empty: "",
+        space: "  ",
+      });
 
-      const cleared = MCPServerEdit.of(saved).with("environment", CLEAR);
+      const clearing = MCPServerEdit.of(saved).with("environment", CLEAR);
+      expect(clearing.isValid).toBe(false);
+      const cleared = clearing.with(
+        "args",
+        argv.map((value, id) => ({ id, value })),
+      );
       await expect(settings.save(context, cleared)).resolves.toBe(true);
-      expect(Object.keys((await readServer()).envMasked ?? {})).toEqual([]);
+      const updated = await readServer();
+      expect(updated.connection).not.toHaveProperty("env");
+      await expect(client.mcp.test(directoryTarget(updated))).resolves.toMatchObject({
+        state: "reachable",
+      });
+      expect(JSON.parse(await readFile(evidence, "utf8"))).toEqual({ args: values });
     } finally {
       lifetime.abort();
       await deleteUserMCPServers(client, name);
     }
   }, 30_000);
 
-  it("reconciles disabled MCP configuration through mcp.changed", async () => {
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["mcp.changed"],
+  it("reconciles disabled MCP configuration through the mcp topic", async () => {
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "mcp" }],
     });
     const server = "http-e2e-disabled";
-    const serverId = { origin: { type: "user" as const }, name: server };
 
-    await expect(
-      fixture.client.mcp.create({
-        connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
-        description: "Disabled MCP E2E fixture",
-        enabled: false,
-        handshakeSeconds: 0,
-        name: server,
-      }),
-    ).resolves.toBeUndefined();
-    await expect(nextUserMCPChange(runtimeEvents, server)).resolves.toMatchObject({
-      servers: expect.arrayContaining([serverId]),
+    const { id: serverId } = await fixture.client.mcp.create({
+      connection: await fixture.stdio(),
+      description: "Disabled MCP E2E fixture",
+      enabled: false,
+      handshakeMs: 30000,
+      name: server,
+    });
+    await expect(nextUserMCPChange(runtimeEvents, serverId)).resolves.toMatchObject({
+      ref: { type: "Server", id: serverId },
     });
     expect(
-      (await fixture.client.mcp.list()).items.filter((entry) => entry.id.origin.type === "user"),
-    ).toEqual([expect.objectContaining({ id: serverId, status: { type: "disabled" } })]);
+      (await fixture.client.mcp.servers()).items.filter((entry) => entry.origin === "user"),
+    ).toEqual([expect.objectContaining({ id: serverId, state: "disabled" })]);
 
     const updated = fixture.client.mcp.update({
-      ...(await readMCPDirectoryTarget(fixture.client, server)),
+      ...(await readMCPServerTarget(fixture.client, server)),
       description: "Updated disabled MCP E2E fixture",
     });
-    await expect(updated).resolves.toBeUndefined();
-    await expect(nextUserMCPChange(runtimeEvents, server)).resolves.toMatchObject({
-      servers: expect.arrayContaining([serverId]),
+    const original = await updated;
+    expect(original).toMatchObject({
+      id: serverId,
+      description: "Updated disabled MCP E2E fixture",
+    });
+    await expect(nextUserMCPChange(runtimeEvents, serverId)).resolves.toMatchObject({
+      ref: { type: "Server", id: serverId },
     });
 
     const latestDescription = "Newer disabled MCP E2E fixture";
     await fixture.client.mcp.update({
-      ...(await readMCPDirectoryTarget(fixture.client, server)),
+      ...(await readMCPServerTarget(fixture.client, server)),
       description: latestDescription,
     });
-    await expect(nextUserMCPChange(runtimeEvents, server)).resolves.toMatchObject({
-      servers: expect.arrayContaining([serverId]),
+    await expect(nextUserMCPChange(runtimeEvents, serverId)).resolves.toMatchObject({
+      ref: { type: "Server", id: serverId },
     });
-    await expect(updated.retry()).resolves.toBeUndefined();
+    await expect(updated.retry()).resolves.toEqual(original);
     expect(
-      (await fixture.client.mcp.list()).items.find((entry) => entry.id.name === server),
-    ).toMatchObject({ id: serverId, description: latestDescription, status: { type: "disabled" } });
+      (await fixture.client.mcp.servers()).items.find((entry) => entry.name === server),
+    ).toMatchObject({ id: serverId, description: latestDescription, state: "disabled" });
 
-    await fixture.client.mcp.delete(await readMCPDirectoryTarget(fixture.client, server));
-    await expect(nextUserMCPChange(runtimeEvents, server)).resolves.toMatchObject({
-      servers: expect.arrayContaining([serverId]),
+    await fixture.client.mcp.delete(await readMCPServerTarget(fixture.client, server));
+    await expect(nextUserMCPChange(runtimeEvents, serverId)).resolves.toMatchObject({
+      ref: { type: "Server", id: serverId },
     });
     expect(
-      (await fixture.client.mcp.list()).items.filter((entry) => entry.id.origin.type === "user"),
+      (await fixture.client.mcp.servers()).items.filter((entry) => entry.origin === "user"),
     ).toEqual([]);
   }, 30_000);
 
@@ -253,15 +330,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       await fixture.client.mcp.create({
         name,
         enabled: false,
-        connection: { type: "stdio", command: "runtime-http-e2e-mcp" },
-        handshakeSeconds: 0,
+        connection: await fixture.stdio(),
+        handshakeMs: 30000,
       });
       release.resolve();
       await within(settled.promise, "the directory snapshot and observation failure");
       const { servers, observationFailure } = settings.getSnapshot();
       expect(observationFailure).toBeDefined();
       expect(servers.phase).toBe("ready");
-      expect(servers.data?.find((entry) => entry.id.name === name)).toMatchObject({
+      expect(servers.data?.find((entry) => entry.name === name)).toMatchObject({
         enabled: false,
       });
     } finally {
@@ -327,16 +404,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
               args: [fixture.mcpFixturePath],
             },
             "import-http": {
-              type: "streamableHttp",
+              type: "http",
               url: `http://127.0.0.1:${address.port}/mcp`,
               headers: { AuThOrIzAtIoN: "Bearer import-fixture", "X-Import": "exact" },
             },
           },
         }),
       );
-      for (const input of imported) {
-        await expect(fixture.client!.mcp.test(mcpCandidate(input))).resolves.toEqual({
-          outcome: "reachable",
+      const executable = await fixture.program();
+      const drafts = imported.map((entry) => entry.draft({ executable }));
+      for (const draft of drafts) {
+        await expect(fixture.client.mcp.test({ draft })).resolves.toMatchObject({
+          state: "reachable",
         });
       }
       expect(requests).toContain("initialize");
@@ -344,48 +423,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       expect(new Set(authorization)).toEqual(new Set(["Bearer import-fixture"]));
       expect(new Set(headers)).toEqual(new Set(["exact"]));
 
-      const withStaticAuth = imported
-        .map(mcpCandidate)
-        .find((input) => input.name === "import-http");
+      const withStaticAuth = drafts.find((input) => input.name === "import-http");
       if (!withStaticAuth) throw new Error("missing imported Streamable HTTP server");
-      const staticServer = { origin: { type: "user" as const }, name: withStaticAuth.name };
-      await fixture.client.mcp.create(withStaticAuth);
+      const staticServer = await fixture.client.mcp.create(withStaticAuth);
       const staticStatus = async () =>
-        (await fixture.client.mcp.list()).items.find(
-          (entry) => entry.id.name === staticServer.name,
+        (await fixture.client.mcp.servers()).items.find(
+          (entry) => entry.name === staticServer.name,
         );
-      await expect.poll(staticStatus).toMatchObject({ status: { type: "connected" } });
-      await expect(fixture.client.mcp.authorizationAttempts.create(staticServer)).rejects.toSatisfy(
-        (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
+      await expect.poll(staticStatus).toMatchObject({ state: "ready" });
+      await expect(fixture.client.mcp.authorize(directoryTarget(staticServer))).rejects.toSatisfy(
+        (error: unknown) => error instanceof RpcError && error.data.code === "auth_unsupported",
       );
-      await expect(staticStatus()).resolves.toMatchObject({ status: { type: "connected" } });
+      await expect(staticStatus()).resolves.toMatchObject({ state: "ready" });
 
-      const serverId = { origin: { type: "user" as const }, name: "http-e2e-authorization" };
-      await fixture.client.mcp.create({
-        name: serverId.name,
+      const server = await fixture.client.mcp.create({
+        name: "http-e2e-authorization",
         enabled: true,
-        connection: { type: "streamableHttp", url: `http://127.0.0.1:${address.port}/mcp` },
-        handshakeSeconds: 0,
+        connection: { transport: "http", url: `http://127.0.0.1:${address.port}/mcp` },
+        handshakeMs: 30000,
       });
-      const changes = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
-      const start = fixture.client.mcp.authorizationAttempts.create(serverId);
+      const serverId = server.id;
+      const changes = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
+      const start = fixture.client.mcp.authorize(directoryTarget(server));
       const reference = await start;
-      expect(reference).toEqual({ attemptId: expect.any(String) });
-      const read = () => fixture.client.mcp.authorizationAttempts.get(reference.attemptId);
+      expect(reference).toMatchObject({ id: expect.any(String), serverId, state: "pending" });
+      expect(reference).not.toHaveProperty("authorizationUrl");
+      const read = () => fixture.client.mcp.authorization({ attemptId: reference.id });
       let settled = await read();
-      while (settled.status.type === "pending") {
-        await nextUserMCPChange(changes.events, serverId.name);
+      while (!settled.attempt.finishedAt) {
+        await nextUserMCPChange(changes.events, serverId);
         settled = await read();
       }
-      expect(settled).toMatchObject({
-        id: reference.attemptId,
-        server: serverId,
-        status: { type: "succeeded" },
-      });
+      expect(settled.attempt).toMatchObject({ id: reference.id, serverId, state: "connected" });
+      expect(settled).not.toHaveProperty("authorizationUrl");
       await changes.close();
       await expect(start.retry()).resolves.toEqual(reference);
       await expect(read()).resolves.toEqual(settled);
-
       const release = Promise.withResolvers<void>();
       handshake = release.promise;
       const lifetime = new AbortController();
@@ -407,14 +480,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const failedRead = Promise.withResolvers<void>();
       const succeeded = Promise.withResolvers<void>();
       const unsubscribe = settings.subscribe(() => {
-        const observation = settings.getSnapshot().authorizations.get(serverKey(serverId));
+        const observation = settings.getSnapshot().authorizations.get(serverId);
         if (observation?.read.phase === "failed") failedRead.resolve();
-        if (observation?.read.data?.status.type === "pending") pending.resolve();
-        if (observation?.read.data?.status.type === "succeeded") succeeded.resolve();
+        if (observation?.read.data?.attempt.state === "pending") pending.resolve();
+        if (observation?.read.data?.attempt.state === "connected") succeeded.resolve();
       });
       const stop = settings.observe(context);
       try {
-        await settings.authorize(context, serverId);
+        await settings.authorize(context, directoryTarget(server));
         await within(pending.promise, "settings observed the pending authorization");
         loseStatus = true;
         settings.refresh(context);
@@ -502,7 +575,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         const baseUrl = `http://127.0.0.1:${address.port}`;
         const draft = MCPServerEdit.of()
           .with("name", "http-e2e-draft-probe")
-          .with("transport", "streamableHttp")
+          .with("transport", "http")
           .with("url", `${baseUrl}/slow`);
         settings.edit(context, key, draft);
         probe = settings.test(context, key, draft);
@@ -553,29 +626,28 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
 
   it("probes, connects, lists and reconnects a real stdio MCP server", async () => {
     const server = "http-e2e-stdio";
-    const serverId = { origin: { type: "user" as const }, name: server };
     const candidate = {
-      connection: {
-        type: "stdio" as const,
-        command: process.execPath,
-        args: [fixture.mcpFixturePath],
-      },
+      connection: await fixture.stdio([fixture.mcpFixturePath]),
       description: "Live MCP E2E fixture",
       enabled: true,
-      handshakeSeconds: 0,
+      handshakeMs: 30000,
       name: server,
     };
 
-    await expect(fixture.client.mcp.test(candidate)).resolves.toEqual({ outcome: "reachable" });
+    await expect(fixture.client.mcp.test({ draft: candidate })).resolves.toMatchObject({
+      state: "reachable",
+    });
 
-    const connection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
-    await expect(fixture.client.mcp.create(candidate)).resolves.toBeUndefined();
+    const connection = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
+    const created = await fixture.client.mcp.create(candidate);
+    const serverId = created.id;
 
     await expect(
-      waitForUserMCPConnection(fixture.client, connection.events, server),
+      waitForUserMCPConnection(fixture.client, connection.events, serverId),
     ).resolves.toMatchObject({
       id: serverId,
-      status: { type: "connected", toolCount: 1 },
+      state: "ready",
+      toolCount: 1,
     });
     await connection.close();
 
@@ -583,14 +655,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       tools.some((tool) => tool.name === "ping"),
     );
     const ping = pingTools.find((tool) => tool.name === "ping")!;
+    const identity = await fixture.mcpToolID(serverId, ping.name);
     await fixture.client.rules.put({
       rulesVersion: (await fixture.client.rules.list()).version,
-      spec: { tool: ping.identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
+      spec: { tool: identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
     await expect(fixture.client.rules.list()).resolves.toMatchObject({
       items: expect.arrayContaining([
         expect.objectContaining({
-          tool: ping.identity,
+          tool: identity,
           scope: "global",
           subject: { kind: "all" },
           decision: "allow",
@@ -598,28 +671,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         }),
       ]),
     });
-    await fixture.client.mcp.setToolExposure({ server: serverId, name: "ping", disabled: true });
-    await expect(fixture.client.mcp.toolExposure(serverId)).resolves.toEqual({
-      server: serverId,
-      disabledTools: ["ping"],
+    const disable = { serverId, toolId: ping.id, version: ping.exposure.version, enabled: false };
+    const hidden = await fixture.client.mcp.setExposure(disable);
+    expect(hidden).toMatchObject({ serverId, toolId: ping.id, enabled: false, effective: false });
+    await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [hidden] });
+    await expect(fixture.client.mcp.setExposure(disable)).rejects.toMatchObject({
+      data: { code: "source_changed" },
     });
-    await fixture.client.mcp.setToolExposure({ server: serverId, name: "ping", disabled: false });
-    await expect(fixture.client.mcp.toolExposure(serverId)).resolves.toEqual({
-      server: serverId,
-      disabledTools: [],
+    const visible = await fixture.client.mcp.setExposure({
+      ...disable,
+      version: hidden.version,
+      enabled: true,
     });
-
-    const allTools = await fixture.client.mcp.listTools();
-    expect(allTools.items.filter((entry) => entry.server.origin.type === "user")).toMatchObject([
+    expect(visible).toMatchObject({ enabled: true, effective: true });
+    await expect(fixture.client.mcp.exposure({ serverId })).resolves.toEqual({ items: [visible] });
+    const allTools = await fixture.client.mcp.tools().autoPagingToArray();
+    expect(allTools.filter((entry) => entry.serverId === serverId)).toMatchObject([
       {
-        server: serverId,
+        serverId,
         name: "ping",
         description: "Returns pong for Runtime HTTP E2E.",
-        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        input: { type: "object", properties: {}, additionalProperties: false },
       },
     ]);
-    await expect(fixture.client.mcp.listTools(serverId)).resolves.toMatchObject({
-      items: [expect.objectContaining({ server: serverId, name: "ping" })],
+    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({
+      items: [expect.objectContaining({ serverId, name: "ping" })],
     });
 
     const runSession = await fixture.client.sessions.create({
@@ -627,69 +703,66 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       title: "HTTP live MCP tool",
     });
     const mcpRun = await fixture.client.runs.start({
-      sessionId: asSessionId(runSession.card.session.id),
-      input: [{ type: "text", text: "E2E_MCP_TOOL invoke the live ping capability." }],
+      target: await fixture.startTarget(asSessionId(runSession.card.session.id)),
+      input: [{ kind: "text", text: "E2E_MCP_TOOL invoke the live ping capability." }],
     });
-    const mcpRunEvents = await collectRunEvents(originalOpeningEvents(mcpRun));
-    expect(mcpRunEvents).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          event: expect.objectContaining({
-            type: "item.completed",
-            item: expect.objectContaining({
-              type: "toolCall",
-              tool: expect.objectContaining({ name: liveMCPToolName }),
-            }),
-          }),
+    await awaitRun(fixture.client, mcpRun);
+    const { items: committed } = await fixture.client.items.list(runKey(mcpRun));
+    expect(committed).toContainEqual(
+      expect.objectContaining({
+        kind: "tool",
+        state: "settled",
+        body: expect.objectContaining({
+          type: "tool",
+          tool: identity,
         }),
-      ]),
+      }),
+    );
+    expect(committed).toContainEqual(
+      expect.objectContaining({
+        kind: "assistant",
+        body: expect.objectContaining({
+          type: "message",
+          blocks: [{ kind: "text", text: "MCP pong observed." }],
+        }),
+      }),
+    );
+    await expect(fixture.client.mcp.authorize(directoryTarget(created))).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.code === "auth_unsupported",
     );
     await expect(
-      fixture.client.items.list({ scope: { type: "run", runId: mcpRun.result.runId } }),
-    ).resolves.toMatchObject({
-      items: expect.arrayContaining([
-        expect.objectContaining({
-          type: "agentMessage",
-          content: [{ type: "text", text: "MCP pong observed." }],
-        }),
-      ]),
-    });
-
-    await expect(fixture.client.mcp.authorizationAttempts.create(serverId)).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
-    );
-    await expect(
-      fixture.client.mcp.authorizationAttempts.get("mcpauth_ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+      fixture.client.mcp.authorization({ attemptId: "mcpauth_ABCDEFGHIJKLMNOPQRSTUVWXYZ" }),
     ).rejects.toSatisfy(
-      (error: unknown) =>
-        error instanceof RpcError && error.data.type === "mcp_authorization_attempt_not_found",
+      (error: unknown) => error instanceof RpcError && error.data.code === "auth_expired",
     );
 
-    const reconnection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
-    await fixture.client.mcp.reconnect(serverId);
-    await waitForUserMCPConnection(fixture.client, reconnection.events, server);
+    const reconnection = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
+    await fixture.client.mcp.reconnect(directoryTarget(created));
+    await waitForUserMCPConnection(fixture.client, reconnection.events, serverId);
     await reconnection.close();
-    await expect(fixture.client.mcp.listTools(serverId)).resolves.toMatchObject({
-      items: [expect.objectContaining({ server: serverId, name: "ping" })],
+    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({
+      items: [expect.objectContaining({ serverId, name: "ping" })],
     });
 
-    const deletion = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
-    await fixture.client.mcp.delete(await readMCPDirectoryTarget(fixture.client, server));
-    await expect(nextUserMCPChange(deletion.events, server)).resolves.toMatchObject({
-      servers: expect.arrayContaining([serverId]),
+    const deletion = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
+    await fixture.client.mcp.delete(await readMCPServerTarget(fixture.client, server));
+    await expect(nextUserMCPChange(deletion.events, serverId)).resolves.toMatchObject({
+      ref: { type: "Server", id: serverId },
     });
-    await expect(fixture.client.mcp.listTools(serverId)).resolves.toMatchObject({ items: [] });
+    await expect(fixture.client.mcp.tools({ serverId })).resolves.toMatchObject({ items: [] });
   }, 30_000);
 
   it("keeps the current tool visibility when an older acknowledgement arrives", async () => {
-    const server = { origin: { type: "user" as const }, name: "http-e2e-mcp-settings" };
-    await fixture.client.mcp.create({
-      name: server.name,
-      connection: { type: "stdio", command: process.execPath, args: [fixture.mcpFixturePath] },
+    const serverName = "http-e2e-mcp-settings";
+    const { id: server } = await fixture.client.mcp.create({
+      name: serverName,
+      connection: await fixture.stdio([fixture.mcpFixturePath]),
       enabled: true,
-      handshakeSeconds: 0,
+      handshakeMs: 30000,
     });
-    await fixture.awaitMCPTools(server, (tools) => tools.some((tool) => tool.name === "ping"));
+    const [tool] = await fixture.awaitMCPTools(server, (tools) =>
+      tools.some((tool) => tool.name === "ping"),
+    );
 
     const committed = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -704,32 +777,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const lifetime = new AbortController();
     const context = settingsContext(client, lifetime.signal);
     const settings = new MCPSettings({ ...context, runtimeIdentity: client });
-    const visibility = () => settings.getSnapshot().exposure.get(serverKey(server));
-    const hiding = settings.setExposure(context, server, "ping", true);
-    const observed: string[][] = [];
+    const visibility = () => settings.getSnapshot().tools.get(server);
+    const hiding = settings.setExposure(context, tool!, false);
+    const observed: boolean[] = [];
     const stopObserving = settings.subscribe(() => {
       const view = visibility();
-      if (view?.phase === "ready") observed.push(view.data);
+      if (view?.phase === "ready") observed.push(view.data[0]!.exposure.enabled);
     });
     try {
       await within(committed.promise, "tool visibility acknowledgement");
-      await expect(fixture.client.mcp.toolExposure(server)).resolves.toMatchObject({
-        disabledTools: ["ping"],
+      const {
+        items: [hidden],
+      } = await fixture.client.mcp.exposure({ serverId: server });
+      expect(hidden).toMatchObject({ enabled: false });
+      await fixture.client.mcp.setExposure({
+        serverId: server,
+        toolId: tool!.id,
+        version: hidden!.version,
+        enabled: true,
       });
-      await fixture.client.mcp.setToolExposure({ server, name: "ping", disabled: false });
       settings.readTools(context, server);
-      await expect.poll(visibility).toEqual({ phase: "ready", data: [] });
-
+      await expect
+        .poll(visibility)
+        .toMatchObject({ phase: "ready", data: [{ exposure: { enabled: true } }] });
       release.resolve();
       await expect(hiding).resolves.toBe(true);
-      expect(observed).not.toContainEqual(["ping"]);
+      await expect
+        .poll(visibility)
+        .toMatchObject({ phase: "ready", data: [{ exposure: { enabled: true } }] });
+      expect(new Set(observed)).toEqual(new Set([true]));
     } finally {
       release.resolve();
       await hiding;
       stopObserving();
       lifetime.abort();
       await client.close();
-      await deleteUserMCPServers(fixture.client, server.name);
+      await deleteUserMCPServers(fixture.client, serverName);
     }
   }, 30_000);
 
@@ -771,7 +854,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       context,
       JSON.stringify({ mcpServers: { [first]: connection, [second]: connection } }),
     );
-    const importing = settings.importServers(context);
+    const executable = await fixture.program();
+    const importing = settings.importServers(
+      context,
+      new Map([
+        [first, { executable }],
+        [second, { executable }],
+      ]),
+    );
     try {
       await within(firstAccepted.promise, "first import acknowledgement");
       firstView.abort();
@@ -795,10 +885,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const resumedKeys = attempts.filter(({ name }) => name === second).map(({ key }) => key);
       expect(new Set(resumedKeys)).toEqual(new Set([original]));
       await expect(settings.importServers(reopened)).resolves.toBe(false);
-      const directory = await fixture.client.mcp.list();
+      const directory = await fixture.client.mcp.servers();
       const imported = directory.items
-        .filter(({ id }) => id.name === first || id.name === second)
-        .map(({ id }) => id.name)
+        .filter(({ name }) => name === first || name === second)
+        .map(({ name }) => name)
         .sort();
       expect(imported).toEqual([first, second]);
     } finally {
@@ -811,22 +901,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
   }, 30_000);
 
   it("revokes auto-approval without deleting a newer denial", async () => {
-    const server = { origin: { type: "user" as const }, name: "http-e2e-mcp-rule" };
-    await fixture.client.mcp.create({
-      name: server.name,
-      connection: { type: "stdio", command: process.execPath, args: [fixture.mcpFixturePath] },
+    const serverName = "http-e2e-mcp-rule";
+    const { id: server } = await fixture.client.mcp.create({
+      name: serverName,
+      connection: await fixture.stdio([fixture.mcpFixturePath]),
       enabled: true,
-      handshakeSeconds: 0,
+      handshakeMs: 30000,
     });
     await fixture.awaitMCPTools(server, (tools) => tools.some((tool) => tool.name === "ping"));
-    const tool = (await fixture.client.mcp.listTools(server)).items.find(
-      (tool) => tool.name === "ping",
-    )!;
+    const tool = await fixture.mcpToolID(server, "ping");
     const setRule = async (decision: "allow" | "deny", ruleId?: string) =>
       fixture.client.rules.put({
         ruleId,
         rulesVersion: (await fixture.client.rules.list()).version,
-        spec: { tool: tool.identity, scope: "global", subject: { kind: "all" }, decision },
+        spec: { tool, scope: "global", subject: { kind: "all" }, decision },
       });
     await setRule("allow");
     const requested = Promise.withResolvers<void>();
@@ -872,7 +960,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       await revoking;
       lifetime.abort();
       await client.close();
-      await deleteUserMCPServers(fixture.client, server.name);
+      await deleteUserMCPServers(fixture.client, serverName);
     }
   }, 30_000);
 });

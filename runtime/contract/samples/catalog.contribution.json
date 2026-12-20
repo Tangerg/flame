@@ -1,0 +1,13 @@
+{
+  "topic": {
+    "name": "contribution",
+    "source": {
+      "installationId": "1a149fe6-54cd-493a-ac96-0c37ee3df137",
+      "release": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "contributionId": "tools",
+      "contract": "example/compute/v1",
+      "contractDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  },
+  "at": "2026-06-02T10:03:23Z"
+}

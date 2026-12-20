@@ -15,6 +15,7 @@ import (
 var ErrAuthorizationStartRetired = errors.New("mcp: sign-in did not start before the connection ended")
 
 type AuthorizationIntent struct {
+	Owner      string                       `json:"owner"`
 	Source     extension.ContributionSource `json:"source"`
 	Invocation framecall.Invocation         `json:"invocation"`
 	Start      wire.Start                   `json:"start"`
@@ -31,7 +32,7 @@ func (i AuthorizationIntent) Validate() error {
 	if i.Invocation.Target != (framecall.Target{Scope: extension.ScopeInstallation, Reference: i.Source.InstallationID}) {
 		return errors.New("mcp: authorization invocation target differs from its connector")
 	}
-	if i.Start.Grant == "" || i.Start.Epoch == "" || i.Recipient.IsZero() {
+	if i.Owner == "" || i.Start.Grant == "" || i.Start.Epoch == "" || i.Recipient.IsZero() {
 		return errors.New("mcp: authorization start requires its grant, connection epoch and recipient")
 	}
 	if _, err := mcpserver.ParseServerName(i.Start.Name); err != nil {
@@ -47,16 +48,15 @@ type PendingAuthorizationStart struct {
 }
 
 type AuthorizationStartSettlement struct {
-	AttemptID AuthorizationAttemptID
-	Server    mcpserver.ID
+	Attempt   AuthorizationAttempt
 	Refusal   error
 	Transport *AuthorizationTransport
 	Complete  func(context.Context) error
 }
 
 type AuthorizationTransport struct {
-	Recipient framevalue.Digest
-	Report    func(context.Context, AuthorizationAttemptStatus) error
+	Grant  AuthorizationGrant
+	Report func(context.Context, AuthorizationAttemptStatus) error
 }
 
 type AuthorizationRoute struct {

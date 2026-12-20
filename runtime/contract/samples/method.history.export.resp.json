@@ -1,0 +1,15 @@
+{
+  "sessionId": "ses_01",
+  "historyId": "c01787dca6454293ad66685816a4d379",
+  "format": "archive",
+  "file": {
+    "ref": "archive01",
+    "purpose": "archive",
+    "name": "ses_01.flame.json",
+    "mediaType": "application/json",
+    "bytes": "417",
+    "sha256": "ad92e64e99467eebff3a412a1fc5357e6b2b412a56b7c5ec02baec9a44e20166",
+    "expiresAt": "2026-07-07T10:10:00Z"
+  },
+  "createdAt": "2026-07-07T10:05:00Z"
+}

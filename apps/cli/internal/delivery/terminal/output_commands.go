@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (a *app) copyLastAssistant(sessionID string, notify func(string)) error {
+func (a *app) copyLastAssistant(key protocol.SessionKey, notify func(string)) error {
 	started := a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (string, error) {
-			for reply, err := range a.runtime.RecentAssistantReplies(ctx, sessionID) {
+			for reply, err := range a.runtime.RecentAssistantReplies(ctx, key) {
 				if err != nil {
 					return "", err
 				}

@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"slices"
 	"strconv"
@@ -36,22 +37,25 @@ func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTree
 	if err := sessionID.Validate(); err != nil {
 		return ExecutionTreeUpdate{}, err
 	}
-	if previous.Sequence != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root.String()) {
+	if !batch.Valid() {
+		return ExecutionTreeUpdate{}, scoperun.ErrInvalidLog
+	}
+	if previous.Sequence != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root().String()) {
 		return ExecutionTreeUpdate{}, errors.New("runs: execution batch belongs to a different tree")
 	}
-	if uint64(batch.After) != previous.Sequence {
+	if uint64(batch.After()) != previous.Sequence {
 		return ExecutionTreeUpdate{}, ErrExecutionTreeCommitConflict
 	}
-	data, err := batch.MarshalJSON()
+	entries := batch.EncodedEntries()
+	data, err := json.Marshal(StoredExecutionBatch{Root: batch.Root(), Entries: entries})
 	if err != nil {
 		return ExecutionTreeUpdate{}, err
 	}
-	entries := batch.Entries()
 	last := entries[len(entries)-1]
 	return ExecutionTreeUpdate{
 		previous: previous,
 		head: ExecutionTreeHead{
-			SessionID: sessionID, RootID: batch.Root.String(),
+			SessionID: sessionID, RootID: batch.Root().String(),
 			Writer: strconv.FormatUint(uint64(last.Epoch), 10), Sequence: uint64(last.LSN),
 			CommitID: scoperun.ComputeDigest(data).String(),
 		},
@@ -81,10 +85,31 @@ func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead, recorded bool) (re
 	return false, nil
 }
 
+// Persist the bytes admitted by Scope. Append retries compare against the
+// stored record bodies, even if an encoder would now format them differently.
+type StoredExecutionBatch struct {
+	Root    scoperun.ProcessID `json:"root"`
+	Entries ExecutionEntries   `json:"entries"`
+}
+
+type ExecutionEntries []scoperun.EncodedEntry
+
+func (entries ExecutionEntries) Decode() ([]scoperun.Entry, error) {
+	result := make([]scoperun.Entry, len(entries))
+	for index, encoded := range entries {
+		entry, err := encoded.Decode()
+		if err != nil {
+			return nil, err
+		}
+		result[index] = entry
+	}
+	return result, nil
+}
+
 type ExecutionTreeStore interface {
 	ExecutionResultCommitted(context.Context, identity.SessionID, ResultReceipt) (bool, error)
 	LoadExecutionTree(context.Context, identity.SessionID, string) (ExecutionTreeHead, bool, error)
-	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) ([]scoperun.Entry, error)
+	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) (ExecutionEntries, error)
 	SaveExecutionTree(context.Context, ExecutionTreeUpdate) error
 }
 

@@ -1,10 +1,7 @@
 import { stringifyJSON } from "@frame/sdk/json";
-import type { FlameClient, MutationPromise } from "@flame/runtime-client";
-import type {
-  PluginBrowserSession,
-  PluginClientComponent,
-  PluginInstallation,
-} from "@flame/runtime-client/wire";
+import { createFlameClient, type FlameClient } from "@flame/runtime-client";
+import { createMemoryTransport } from "@flame/runtime-client/testing";
+import type { Realm, PluginClientComponent, PluginInstallation } from "@flame/runtime-client/wire";
 import { type ComponentReference } from "@flame/component-sdk";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import {
@@ -14,16 +11,6 @@ import {
   type ReadyReport,
   type UseGrant,
 } from "@frame/sdk/protocol";
-
-function mutation<T>(
-  create: () => Promise<T>,
-  key: string = crypto.randomUUID(),
-): MutationPromise<T> {
-  return Object.assign(Promise.resolve().then(create), {
-    idempotencyKey: key,
-    retry: () => mutation(create, key),
-  });
-}
 
 export async function createCompositionTransport(
   installation: PluginInstallation,
@@ -42,24 +29,24 @@ export async function createCompositionTransport(
   const digest = Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  const body = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
   const source: ComponentReference = {
     installationId: installation.id,
-    digest: installation.selected.digest,
+    release: installation.selected.digest,
     componentId: entry.id,
   };
   function requireSource(request: ComponentReference) {
     if (
       request.installationId !== source.installationId ||
-      request.digest !== source.digest ||
+      request.release !== source.release ||
       request.componentId !== source.componentId
     )
       throw new Error("composition fixture cannot admit an unrecorded component");
   }
-  const session: PluginBrowserSession = {
+  const credential = "recorded-lab-credential";
+  const session: Realm = {
     authority: { id: "lab-composition", epoch: "1" },
-    realm: "lab-document",
-    credential: "recorded-lab-credential",
+    id: "lab-document",
+    protocol: PROTOCOL,
     controlEndpoint: new URL("/lab/composition-control", location.origin).href,
     maximumMessageBytes: 1 << 20,
     proofCapacity: 128,
@@ -76,7 +63,7 @@ export async function createCompositionTransport(
     protocol: PROTOCOL,
     approvalToken: "recorded-composition-plan",
     authority: session.authority,
-    realm: session.realm,
+    realm: session.id,
     execution: { id: "composition", generation: "1" },
     scopeId: "composition",
     scopeGeneration: "1",
@@ -104,64 +91,94 @@ export async function createCompositionTransport(
     status: "idle",
   };
   let sealed = false;
-  const client = {
-    async close() {},
-    plugins: {
-      openBrowserRealm: () => mutation(async () => session),
-      acquireComponent: (request) =>
-        mutation(async () => {
-          if (sealed) throw new Error("composition fixture realm is closed");
-          requireSource(request);
-          if (preparation.status === "retired")
-            throw new Error("composition fixture execution is retired");
-          if (preparation.status === "idle") preparation = { status: "pending" };
-          const report = await prepared.promise;
-          if (sealed) throw new Error("composition fixture realm is closed");
-          const grant: UseGrant = {
-            id: request.operationId,
-            operationId: request.operationId,
-            ...(request.parentUseId ? { parentUseId: request.parentUseId } : {}),
-            approvalToken: `use:${request.operationId}`,
-            authority: plan.authority,
-            realm: plan.realm,
-            execution: plan.execution,
-            scopeId: plan.scopeId,
-            scopeGeneration: plan.scopeGeneration,
-            objects: report.objects.map(({ object }) => object),
-          };
-          grants.set(grant.id, grant);
-          return { ...structuredClone(grant), objects: [...grant.objects] };
-        }, request.operationId),
-      closeBrowserRealm: () => mutation(async () => void (sealed = true)),
-      readResource: async (request) => {
+
+  const base = createFlameClient(createMemoryTransport());
+  const client: FlameClient = {
+    ...base,
+    host: {
+      ...base.host,
+      openRealm: async () => ({ realm: session, credential }),
+      acquire: async (request, options) => {
+        if (request.realmId !== session.id || options.credential !== credential)
+          throw new Error("composition fixture authority differs");
+        const operationId = options.idempotencyKey;
+        if (sealed) throw new Error("composition fixture realm is closed");
         requireSource(request);
-        if (request.path !== entry.entry)
-          throw new Error("composition fixture cannot read an unrecorded resource");
-        return { body, mediaType: "text/javascript" };
+        if (preparation.status === "retired")
+          throw new Error("composition fixture execution is retired");
+        if (preparation.status === "idle") preparation = { status: "pending" };
+        const report = await prepared.promise;
+        if (sealed) throw new Error("composition fixture realm is closed");
+        const grant: UseGrant = {
+          id: operationId,
+          operationId: operationId,
+          ...(request.parentUseId ? { parentUseId: request.parentUseId } : {}),
+          approvalToken: `use:${operationId}`,
+          authority: plan.authority,
+          realm: plan.realm,
+          execution: plan.execution,
+          scopeId: plan.scopeId,
+          scopeGeneration: plan.scopeGeneration,
+          objects: report.objects.map(({ object }) => object),
+        };
+        grants.set(grant.id, grant);
+        return {
+          ...source,
+          realmId: session.id,
+          context: request.context,
+          grant: { ...structuredClone(grant), objects: [...grant.objects] },
+        };
       },
-      resolvePoint: async (request) => ({
-        items: (request.order ?? []).map((member, index) => ({
-          ...member,
-          digest: installation.selected.digest,
-          value: JSON.stringify({ component: entry.id, props: { label: `Frame ${index + 1}` } }),
+      seal: async ({ realmId }, options) => {
+        if (realmId !== session.id || options.credential !== credential)
+          throw new Error("composition fixture authority differs");
+        sealed = true;
+        return { realmId, sealed, outstanding: grants.size };
+      },
+    },
+    plugins: {
+      ...base.plugins,
+      asset: async (request) => {
+        requireSource(request);
+        if (request.path !== entry.entry || sealed)
+          throw new Error("composition fixture cannot read an unrecorded resource");
+        return {
+          ref: digest,
+          sha256: digest,
+          bytes: String(bytes.length),
+          purpose: "module",
+          mediaType: "text/javascript",
+        };
+      },
+    },
+    content: {
+      ...base.content,
+      read: async ({ ref }) => {
+        if (ref !== digest || sealed)
+          throw new Error("composition fixture cannot read an unrecorded resource");
+        return bytes;
+      },
+    },
+    bindings: {
+      ...base.bindings,
+      point: async (request) => ({
+        version: "1",
+        matches: (request.order ?? []).map((source, index) => ({
+          source,
+          id: source.contributionId,
+          contract: source.contract,
+          value: { component: entry.id, props: { label: `Frame ${index + 1}` } },
         })),
       }),
-    } satisfies Pick<
-      FlameClient["plugins"],
-      | "openBrowserRealm"
-      | "acquireComponent"
-      | "closeBrowserRealm"
-      | "readResource"
-      | "resolvePoint"
-    >,
-  } as unknown as FlameClient;
+    },
+  };
   const originalFetch = window.fetch;
   // Only the recorded control endpoint is intercepted. Production Frame admission,
   // module evaluation, component composition and close proofs still execute.
   const fetchControl: typeof fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== session.controlEndpoint) return originalFetch.call(window, input, init);
-    if (new Headers(init?.headers).get("authorization") !== `Bearer ${session.credential}`)
+    if (new Headers(init?.headers).get("authorization") !== `Bearer ${credential}`)
       throw new Error("composition fixture control credential differs");
     const message = JSON.parse(String(init?.body)) as { method: string; input: unknown };
     let result: unknown = null;
@@ -169,7 +186,8 @@ export async function createCompositionTransport(
       case "poll":
         result = {
           authority: session.authority,
-          realm: session.realm,
+          realm: session.id,
+          revision: "1",
           plans: preparation.status === "pending" && !sealed ? [plan] : [],
           fences: sealed ? [{ scopeId: plan.scopeId, scopeGeneration: plan.scopeGeneration }] : [],
         };

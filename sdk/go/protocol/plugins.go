@@ -2,36 +2,28 @@ package protocol
 
 import (
 	"encoding/json/jsontext"
+
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-type PluginCommandRequest struct {
-	Namespace string `json:"namespace"`
-	Key       string `json:"key"`
+type InvocationTarget struct {
+	Source    Source           `json:"source"`
+	Operation string           `json:"operation"`
+	Target    framecall.Target `json:"target"`
 }
-
-// Contracts and inputs cross Core as JSON text to preserve feature-owned
-// numeric ranges and receipt lexemes.
-type PluginCallRoute struct {
-	InstallationID string           `json:"installationId"`
-	Digest         string           `json:"digest"`
-	Contribution   string           `json:"contribution"`
-	Contract       string           `json:"contract"`
-	Method         string           `json:"method"`
-	Target         framecall.Target `json:"target"`
-}
-
 type CallPluginRequest struct {
-	Route PluginCallRoute `json:"route"`
-	Input string          `json:"input"`
+	InvocationTarget
+	Input jsontext.Value `json:"input"`
 }
-
-type CallPluginResponse struct {
-	Output  string             `json:"output,omitzero"`
-	Failure *PluginCallFailure `json:"failure,omitzero"`
+type PluginOutput struct {
+	Output jsontext.Value `json:"output"`
+}
+type PluginStart struct {
+	InvocationTarget
+	Receipt *Receipt `json:"receipt,omitzero"`
 }
 
 const MaximumPluginFailureCodeCharacters = 256
@@ -41,60 +33,99 @@ type PluginCallFailure struct {
 	Message string `json:"message"`
 }
 
+type PluginChunk struct {
+	Seq  string         `json:"seq"`
+	Data jsontext.Value `json:"data"`
+}
+type PluginReply struct {
+	Kind     string           `json:"kind"`
+	Value    *PluginOutput    `json:"value,omitzero"`
+	Failure  *FailureData     `json:"failure,omitzero"`
+	Decision *CommandDecision `json:"decision,omitzero"`
+}
+type PluginStreamEvent struct {
+	Chunk  *PluginChunk `json:"chunk,omitzero"`
+	Result *PluginReply `json:"result,omitzero"`
+}
+
+type ListRolesRequest struct {
+	PageQuery
+	Role string `json:"role,omitempty"`
+}
+type Role struct {
+	Role       string   `json:"role"`
+	Version    string   `json:"version"`
+	Selected   *Source  `json:"selected" wire:"nullable"`
+	Candidates []Source `json:"candidates"`
+}
+type ChooseRoleRequest struct {
+	Role     string  `json:"role"`
+	Version  string  `json:"version"`
+	Selected *Source `json:"selected" wire:"nullable"`
+}
+type ListCompositionsRequest struct {
+	PageQuery
+	Contract string `json:"contract,omitempty"`
+}
+type Composition struct {
+	Contract   string   `json:"contract"`
+	Version    string   `json:"version"`
+	Members    []Source `json:"members"`
+	Candidates []Source `json:"candidates"`
+}
+type ComposeRequest struct {
+	Contract string   `json:"contract"`
+	Version  string   `json:"version"`
+	Members  []Source `json:"members"`
+}
+
 //flame:enum
-type PluginStreamKind string
+type PackageSourceKind string
 
 const (
-	PluginStreamChunk   PluginStreamKind = "chunk"
-	PluginStreamResult  PluginStreamKind = "result"
-	PluginStreamFailure PluginStreamKind = "failure"
+	PackageCatalog PackageSourceKind = "catalog"
+	PackageUpload  PackageSourceKind = "upload"
 )
 
-type PluginStreamEvent struct {
-	Kind    PluginStreamKind   `json:"kind"`
-	Value   string             `json:"value,omitzero"`
-	Failure *PluginCallFailure `json:"failure,omitzero"`
+type PackageSource struct {
+	Kind      PackageSourceKind `json:"kind"`
+	CatalogID string            `json:"catalogId,omitempty"`
+	EntryID   string            `json:"entryId,omitempty"`
+	Ref       string            `json:"ref,omitempty"`
+	SHA256    string            `json:"sha256"`
 }
-
-type PluginProviderSelection struct {
-	Role           string `json:"role"`
-	InstallationID string `json:"installationId"`
-	Contribution   string `json:"contribution"`
+type CatalogEntry struct {
+	CatalogID string `json:"catalogId"`
+	EntryID   string `json:"entryId"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	SHA256    string `json:"sha256"`
+	Trusted   bool   `json:"trusted"`
 }
-
-type PluginComposition struct {
-	Contract string                    `json:"contract"`
-	Members  []PluginCompositionMember `json:"members"`
+type ListPluginCatalogRequest struct {
+	PageQuery
+	CatalogID string `json:"catalogId,omitempty"`
+	Search    string `json:"search,omitempty"`
 }
-
-type PluginCompositionMember struct {
-	InstallationID string `json:"installationId"`
-	Contribution   string `json:"contribution"`
+type ListPluginsRequest struct {
+	PageQuery
+	InstallationID string `json:"installationId,omitempty"`
+	Enabled        *bool  `json:"enabled,omitzero"`
 }
-
-type SetPluginCompositionRequest struct {
-	Contract string                    `json:"contract"`
-	Members  []PluginCompositionMember `json:"members"`
-}
-
-type SelectPluginProviderRequest struct {
-	Role           string `json:"role"`
-	InstallationID string `json:"installationId"`
-	Contribution   string `json:"contribution"`
-}
-
 type PluginInstallation struct {
-	Realization     PluginRealization           `json:"realization"`
-	Presentation    PluginPresentation          `json:"presentation"`
-	ID              string                      `json:"id"`
-	Source          string                      `json:"source"`
-	Selected        PluginRelease               `json:"selected"`
-	Staged          *PluginRelease              `json:"staged,omitzero"`
-	FollowCatalog   string                      `json:"followCatalog,omitzero"`
-	Enabled         bool                        `json:"enabled"`
-	InputStates     map[string]PluginInputState `json:"inputStates"`
-	DisabledServers []string                    `json:"disabledServers"`
-	DisabledSkills  []string                    `json:"disabledSkills"`
+	ID                  string                      `json:"id"`
+	Version             string                      `json:"version"`
+	Source              PackageSource               `json:"source"`
+	Selected            ReleaseSummary              `json:"selected"`
+	Staged              *ReleaseSummary             `json:"staged,omitzero"`
+	FollowCatalogID     string                      `json:"followCatalogId,omitempty"`
+	Enabled             bool                        `json:"enabled"`
+	Presentation        PluginPresentation          `json:"presentation"`
+	Realization         PluginRealization           `json:"realization"`
+	UnavailableBackends []string                    `json:"unavailableBackends"`
+	Inputs              map[string]PluginInputState `json:"inputs"`
+	DisabledServers     []string                    `json:"disabledServers"`
+	DisabledSkills      []string                    `json:"disabledSkills"`
 }
 
 //flame:enum
@@ -106,17 +137,12 @@ const (
 )
 
 //flame:enum
-type PluginRealizationType string
+type PluginRealization string
 
 const (
-	PluginRealizationAvailable          PluginRealizationType = "available"
-	PluginRealizationReleaseUnavailable PluginRealizationType = "releaseUnavailable"
+	PluginRealizationAvailable   PluginRealization = "available"
+	PluginRealizationUnavailable PluginRealization = "unavailable"
 )
-
-type PluginRealization struct {
-	Type                PluginRealizationType `json:"type"`
-	UnavailableBackends []string              `json:"unavailableBackends,omitzero"`
-}
 
 //flame:enum
 type PluginInputStateType string
@@ -128,7 +154,7 @@ const (
 )
 
 type PluginInputState struct {
-	Type  PluginInputStateType `json:"type"`
+	State PluginInputStateType `json:"state"`
 	Value *string              `json:"value,omitzero"`
 }
 
@@ -137,8 +163,9 @@ type GetPluginContractRequest struct {
 }
 
 type ContractDoc struct {
+	Content    *Content    `json:"content,omitzero"`
 	Source     Source      `json:"source"`
-	Signatures []Signature `json:"signatures"`
+	Signatures []Signature `json:"signatures,omitzero"`
 }
 
 type Signature struct {
@@ -150,15 +177,16 @@ type Signature struct {
 }
 
 type PluginOperation struct {
-	Name     string          `json:"name"`
-	Kind     string          `json:"kind"`
-	Target   string          `json:"target"`
-	Delivery string          `json:"delivery"`
-	Audience string          `json:"audience"`
-	Callable bool            `json:"callable"`
-	Resume   string          `json:"resume"`
-	Budget   OperationBudget `json:"budget"`
-	Errors   []string        `json:"errors"`
+	PositionField string          `json:"positionField,omitempty"`
+	Name          string          `json:"name"`
+	Kind          string          `json:"kind"`
+	Target        string          `json:"target"`
+	Delivery      string          `json:"delivery"`
+	Audience      string          `json:"audience"`
+	Callable      bool            `json:"callable"`
+	Resume        string          `json:"resume"`
+	Budget        OperationBudget `json:"budget"`
+	Errors        []string        `json:"errors"`
 }
 
 type OperationBudget struct {
@@ -182,21 +210,35 @@ type ReleaseSummary struct {
 	Isolated       bool   `json:"isolated"`
 }
 
-type PluginRelease struct {
-	ReleaseSummary
-	ReleaseDeclarations
-}
-
 type Release struct {
 	ReleaseID
 	Summary ReleaseSummary `json:"summary"`
 	ReleaseDeclarations
 }
 
+//flame:enum
+type AssetPurpose string
+
+const (
+	AssetModule AssetPurpose = "module"
+	AssetAsset  AssetPurpose = "asset"
+	AssetLocale AssetPurpose = "locale"
+)
+
+type Asset struct {
+	Path        string       `json:"path"`
+	Purpose     AssetPurpose `json:"purpose"`
+	ComponentID string       `json:"componentId,omitempty"`
+	Bytes       string       `json:"bytes"`
+	MediaType   string       `json:"mediaType"`
+	SHA256      string       `json:"sha256"`
+}
+
 type ReleaseDeclarations struct {
+	Assets        []Asset                   `json:"assets"`
 	Contributions []PluginContribution      `json:"contributions"`
 	Points        []PluginPoint             `json:"points"`
-	PointValues   []PluginPointValue        `json:"pointValues"`
+	Values        []PluginPointValue        `json:"values"`
 	Components    []PluginClientComponent   `json:"components"`
 	TerminalViews []PluginTerminalView      `json:"terminalViews"`
 	Servers       []PluginServerDeclaration `json:"servers"`
@@ -208,10 +250,10 @@ type ReleaseDeclarations struct {
 }
 
 type PluginRendererSelector struct {
-	Server string                         `json:"server,omitempty"`
-	Type   extension.RendererSelectorKind `json:"type"`
-	Name   string                         `json:"name,omitempty"`
-	Shape  extension.ResultShape          `json:"shape,omitempty"`
+	Kind     extension.RendererSelectorKind `json:"kind"`
+	Name     string                         `json:"name,omitempty"`
+	ServerID string                         `json:"serverId,omitempty"`
+	Shape    extension.ResultShape          `json:"shape,omitzero"`
 }
 
 //flame:enum
@@ -223,17 +265,17 @@ const (
 )
 
 type PluginServerDeclaration struct {
-	Name    string               `json:"name"`
-	Runtime PluginBackendRuntime `json:"runtime"`
-	Entry   string               `json:"entry"`
-	Args    []string             `json:"args,omitempty"`
+	ID       string               `json:"id"`
+	Runtime  PluginBackendRuntime `json:"runtime"`
+	Entry    string               `json:"entry"`
+	Args     []string             `json:"args"`
+	OnDemand bool                 `json:"onDemand"`
 }
-
 type PluginInput struct {
 	ID       string `json:"id"`
 	Secret   bool   `json:"secret"`
 	Required bool   `json:"required"`
-	Server   string `json:"server"`
+	ServerID string `json:"serverId"`
 	Key      string `json:"key"`
 }
 
@@ -250,11 +292,12 @@ type PluginLocale struct {
 }
 
 type ReadPluginLocaleRequest struct {
-	PluginReleaseRef
+	ReleaseID
 	Tag string `json:"tag"`
 }
 
 type PluginLocaleCatalog struct {
+	Tag      string            `json:"tag"`
 	Messages map[string]string `json:"messages"`
 }
 
@@ -275,13 +318,15 @@ const (
 )
 
 type PluginSkill struct {
+	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
-
 type PluginDiagnostic struct {
-	Component PluginComponent      `json:"component"`
-	Code      PluginDiagnosticCode `json:"code"`
+	Kind        PluginComponentType  `json:"kind"`
+	ComponentID string               `json:"componentId,omitempty"`
+	Code        PluginDiagnosticCode `json:"code"`
+	Detail      string               `json:"detail,omitempty"`
 }
 
 //flame:enum
@@ -308,81 +353,52 @@ const (
 	PluginComponentSkill          PluginComponentType = "skill"
 )
 
-type PluginComponent struct {
-	Type PluginComponentType `json:"type"`
-	Name *string             `json:"name,omitzero"`
-}
 type InstallPluginRequest struct {
-	Isolated bool   `json:"isolated,omitzero"`
-	Source   string `json:"source"`
+	Source   PackageSource `json:"source"`
+	Isolated bool          `json:"isolated,omitzero"`
 }
 type StagePluginRequest struct {
-	InstallationID string `json:"installationId"`
-	Source         string `json:"source"`
+	InstallationID string        `json:"installationId"`
+	Version        string        `json:"version"`
+	Source         PackageSource `json:"source"`
 }
-type PluginRequest struct {
+type UninstallPluginRequest struct {
 	InstallationID string `json:"installationId"`
+	Version        string `json:"version"`
 }
-type PluginReleaseRef struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
+type SelectPluginRequest struct {
+	ReleaseID
+	Version string `json:"version"`
 }
 type SetPluginReleaseTrackingRequest struct {
-	InstallationID string  `json:"installationId"`
-	Digest         string  `json:"digest"`
-	Catalog        *string `json:"catalog,omitzero"`
-}
-type PluginReleaseTracking struct {
-	InstallationID string `json:"installationId"`
-	Catalog        string `json:"catalog,omitzero"`
+	ReleaseID
+	Version   string  `json:"version"`
+	CatalogID *string `json:"catalogId" wire:"nullable"`
 }
 type SetPluginEnablementRequest struct {
-	InstallationID string `json:"installationId"`
-	Enabled        bool   `json:"enabled"`
+	ReleaseID
+	Version string `json:"version"`
+	Enabled bool   `json:"enabled"`
 }
-
-type PluginEnablement struct {
-	InstallationID string `json:"installationId"`
-	Enabled        bool   `json:"enabled"`
-}
-
 type ConfigurePluginRequest struct {
-	InstallationID string                           `json:"installationId"`
-	Digest         string                           `json:"digest"`
-	ValueChanges   map[string]PluginValueChange     `json:"valueChanges"`
-	ServerChanges  map[string]PluginComponentChange `json:"serverChanges"`
-	SkillChanges   map[string]PluginComponentChange `json:"skillChanges"`
-}
-
-//flame:enum
-type PluginComponentChange string
-
-const (
-	PluginComponentEnable  PluginComponentChange = "enable"
-	PluginComponentDisable PluginComponentChange = "disable"
-)
-
-//flame:enum
-type PluginValueChangeType string
-
-const (
-	PluginValueSet   PluginValueChangeType = "set"
-	PluginValueClear PluginValueChangeType = "clear"
-)
-
-type PluginValueChange struct {
-	Type  PluginValueChangeType `json:"type"`
-	Value *string               `json:"value,omitzero"`
+	ReleaseID
+	Version string                `json:"version"`
+	Inputs  map[string]SecretEdit `json:"inputs,omitzero"`
+	Servers map[string]bool       `json:"servers,omitzero"`
+	Skills  map[string]bool       `json:"skills,omitzero"`
 }
 
 type PluginContribution struct {
-	SelectionRoles []string            `json:"selectionRoles,omitzero"`
-	Background     bool                `json:"background,omitzero"`
-	AfterRun       bool                `json:"afterRun,omitzero"`
-	ID             string              `json:"id"`
-	Server         string              `json:"server"`
-	Contract       string              `json:"contract"`
-	Requires       []PluginRequirement `json:"requires"`
+	ID           string              `json:"id"`
+	ServerID     string              `json:"serverId"`
+	Source       Source              `json:"source"`
+	Composition  string              `json:"composition"`
+	Scope        string              `json:"scope"`
+	Roles        []string            `json:"roles"`
+	Requirements []PluginRequirement `json:"requirements"`
+	Background   bool                `json:"background"`
+	AfterRun     bool                `json:"afterRun"`
+	Operations   []PluginOperation   `json:"operations"`
 }
 
 type PluginRequirement struct {
@@ -428,33 +444,34 @@ type Resolved struct {
 }
 
 type PluginPoint struct {
-	ID       string `json:"id"`
-	Contract string `json:"contract"`
+	Scope       string         `json:"scope"`
+	Composition string         `json:"composition"`
+	Ordering    string         `json:"ordering"`
+	Optional    bool           `json:"optional"`
+	ID          string         `json:"id"`
+	Contract    string         `json:"contract"`
+	Attributes  jsontext.Value `json:"attributes"`
+	Value       jsontext.Value `json:"value"`
 }
-
 type PluginPointValue struct {
-	ID       string `json:"id"`
-	Contract string `json:"contract"`
-	Value    string `json:"value"`
-}
-
-type PluginPointReference struct {
-	InstallationID string `json:"installationId"`
-	Contribution   string `json:"contribution"`
+	ID       string         `json:"id"`
+	Contract string         `json:"contract"`
+	Source   Source         `json:"source"`
+	Value    jsontext.Value `json:"value"`
 }
 
 type ResolvePluginPointRequest struct {
-	Contract   string                 `json:"contract"`
-	Target     framecall.Target       `json:"target"`
-	Attributes string                 `json:"attributes"`
-	Order      []PluginPointReference `json:"order"`
+	Owner      ReleaseID        `json:"owner"`
+	PointID    string           `json:"pointId"`
+	Target     framecall.Target `json:"target"`
+	Attributes jsontext.Value   `json:"attributes"`
+	// Nil inspects eligible sources. A non-nil list names the exact ordered
+	// sources, including the empty choice for an optional selection.
+	Order []Source `json:"order,omitzero"`
 }
-
-type PluginPointBinding struct {
-	InstallationID string `json:"installationId"`
-	Digest         string `json:"digest"`
-	Contribution   string `json:"contribution"`
-	Value          string `json:"value"`
+type PointResult struct {
+	Version string             `json:"version"`
+	Matches []PluginPointValue `json:"matches"`
 }
 
 type PluginClientComponent struct {
@@ -464,24 +481,24 @@ type PluginClientComponent struct {
 	Selector        *PluginRendererSelector      `json:"selector,omitzero"`
 	ID              string                       `json:"id"`
 	Title           string                       `json:"title"`
-	LocalizedTitles map[string]string            `json:"localizedTitles,omitzero"`
+	LocalizedTitles map[string]string            `json:"localizedTitles"`
 	Scope           extension.ComponentScope     `json:"scope"`
 	Placement       extension.ComponentPlacement `json:"placement"`
 	Entry           string                       `json:"entry"`
 	Export          string                       `json:"export"`
-	Contribution    string                       `json:"contribution,omitzero"`
+	ContributionID  string                       `json:"contributionId,omitzero"`
 	Material        string                       `json:"material,omitzero"`
 	SettingsIntent  string                       `json:"settingsIntent,omitzero"`
-	InlineResult    bool                         `json:"inlineResult,omitzero"`
+	InlineResult    bool                         `json:"inlineResult"`
 }
 
 type PluginTerminalView struct {
-	ID           string                       `json:"id"`
-	Title        string                       `json:"title"`
-	Contribution string                       `json:"contribution,omitempty"`
-	HostAction   extension.TerminalHostAction `json:"hostAction,omitzero"`
-	List         *PluginTerminalList          `json:"list,omitzero"`
-	Actions      []PluginTerminalAction       `json:"actions,omitzero"`
+	ID             string                       `json:"id"`
+	Title          string                       `json:"title"`
+	ContributionID string                       `json:"contributionId,omitempty"`
+	HostAction     extension.TerminalHostAction `json:"hostAction,omitzero"`
+	List           *PluginTerminalList          `json:"list,omitzero"`
+	Actions        []PluginTerminalAction       `json:"actions"`
 }
 
 type PluginTerminalList struct {
@@ -489,8 +506,8 @@ type PluginTerminalList struct {
 	Input   []PluginTerminalInput  `json:"input"`
 	Rows    string                 `json:"rows"`
 	Key     string                 `json:"key"`
-	Refresh RuntimeTopic           `json:"refresh,omitempty"`
-	Summary []PluginTerminalColumn `json:"summary,omitempty"`
+	Refresh TopicName              `json:"refresh,omitempty"`
+	Summary []PluginTerminalColumn `json:"summary"`
 	Paging  *PluginTerminalPaging  `json:"paging,omitzero"`
 	Columns []PluginTerminalColumn `json:"columns"`
 }
@@ -521,7 +538,7 @@ type PluginTerminalInput struct {
 
 type PluginTerminalBinding struct {
 	Source  extension.TerminalBindingSource `json:"source"`
-	Value   string                          `json:"value,omitempty"`
+	Value   jsontext.Value                  `json:"value,omitzero"`
 	Field   string                          `json:"field,omitempty"`
 	Context extension.TerminalContext       `json:"context,omitempty"`
 	Form    *PluginTerminalFormField        `json:"form,omitzero"`
@@ -534,17 +551,12 @@ type PluginTerminalFormField struct {
 	Default *PluginTerminalBinding     `json:"default,omitzero"`
 }
 
-type ReadPluginResourceRequest struct {
-	PluginReleaseRef
+type PluginAssetRequest struct {
+	ReleaseID
 	ComponentID string `json:"componentId"`
 	Path        string `json:"path"`
 }
 
-type PluginResource struct {
-	Body      string `json:"body"`
-	MediaType string `json:"mediaType"`
-}
-
-type PluginChangeNotice struct {
-	Contribution string `json:"contribution"`
+type InvalidateContributionRequest struct {
+	Source Source `json:"source"`
 }

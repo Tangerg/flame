@@ -1,11 +1,10 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -23,34 +22,38 @@ func (g *goalScreens) ShowGoal() {
 }
 
 func (g *goalScreens) goalReaderQuery() *readerQuery {
-	sessionID := g.session.current.ID
+	key := g.session.current.Key()
 	return &readerQuery{
 		status:  "loading session goal",
-		follows: func(event changefeed.Event) bool { return goalInvalidationAffectsSession(event, sessionID) },
+		follows: func(event protocol.CatalogEvent) bool { return goalInvalidationAffectsSession(event, key.SessionID) },
 		read: func(ctx context.Context) (readerDocument, error) {
-			current, exists, err := g.service.GetGoal(ctx, sessionID)
+			slot, err := g.service.GetGoal(ctx, key)
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return goalDocument(current, exists), nil
+			return goalDocument(slot), nil
 		},
 	}
 }
 
-func goalDocument(current protocol.Goal, exists bool) readerDocument {
-	if !exists {
+func goalDocument(slot protocol.GoalSlot) readerDocument {
+	current := slot.Current
+	if current == nil {
+		if last := slot.Last; last != nil {
+			return paragraphDocument("Session goal", noneLabel, []string{"Last goal · " + string(last.Cause), goalUsageLabel(last.Used)})
+		}
 		return paragraphDocument("Session goal", noneLabel, []string{"No autonomous goal is active or paused for this session."})
 	}
 	lines := []string{
 		"objective  " + current.Objective,
 		"status     " + string(current.Status),
-		fmt.Sprintf("used       %d runs · %d steps · %s", current.Used.Runs, current.Used.Steps, goalCostLabel(current.Used)),
+		"used       " + cmp.Or(goalUsageLabel(current.Used), "no cost yet"),
 	}
 	model := "runtime default"
-	if current.Provider != "" {
-		model = current.Provider + "/" + current.Model
-		if current.ReasoningEffort != "" {
-			model += " · reasoning " + current.ReasoningEffort
+	if selection := current.Model; selection != nil {
+		model = selection.Provider + "/" + selection.Model
+		if selection.ReasoningEffort != "" {
+			model += " · reasoning " + selection.ReasoningEffort
 		}
 	}
 	lines = append(lines, "model      "+model)
@@ -67,25 +70,23 @@ func goalDocument(current protocol.Goal, exists bool) readerDocument {
 	return paragraphDocument("Session goal", string(current.Status), lines)
 }
 
-func goalCostLabel(used protocol.GoalUsage) string {
-	if used.CostUSD != nil {
-		return format.USD(*used.CostUSD)
-	}
-	if used.Runs == 0 {
-		return "no cost yet"
-	}
-	return costUnavailable
-}
-
 func (g *goalScreens) StartGoal(objective string) error {
-	start := protocol.StartGoalRequest{
-		SessionID: g.session.current.ID, Objective: objective,
-		Provider: g.options.Provider, Model: g.options.Model, ReasoningEffort: g.options.ReasoningEffort,
+	start := protocol.StartGoalRequest{SessionKey: g.session.current.Key(), Objective: objective}
+	if g.options.Model != "" {
+		start.Model = &protocol.SessionModel{Provider: g.options.Provider, Model: g.options.Model, ReasoningEffort: g.options.ReasoningEffort}
+	}
+	if g.options.MaxModelCalls > 0 {
+		start.MaxModelCalls = new(g.options.MaxModelCalls)
 	}
 	if selected, ok := g.selectedGoal(); ok {
-		start.ReplaceIncarnationID = selected.IncarnationID
+		start.Replace = &selected
 	}
-	return g.changeGoal("starting session goal", "goal · start accepted", func(ctx context.Context) (protocol.Goal, error) {
+	return g.changeGoal("starting session goal", "goal · start accepted", func(ctx context.Context) error {
+		slot, err := g.service.GetGoal(ctx, start.SessionKey)
+		if err != nil {
+			return err
+		}
+		start.SlotVersion = slot.Version
 		return g.service.StartGoal(ctx, start)
 	})
 }
@@ -95,9 +96,9 @@ func (g *goalScreens) UpdateGoal(objective string) error {
 	if !ok {
 		return errNoDisplayedGoal
 	}
-	update := protocol.UpdateGoalRequest{GoalTarget: target, Objective: objective}
-	return g.changeGoal("updating session goal", "goal · update accepted", func(ctx context.Context) (protocol.Goal, error) {
-		return g.service.UpdateGoal(ctx, update)
+	update := protocol.ReviseGoalRequest{GoalTarget: target, Objective: objective}
+	return g.changeGoal("updating session goal", "goal · update accepted", func(ctx context.Context) error {
+		return g.service.ReviseGoal(ctx, update)
 	})
 }
 
@@ -113,7 +114,7 @@ var errNoDisplayedGoal = errors.New("no Goal is displayed for the current sessio
 
 func (g *goalScreens) selectedGoal() (protocol.GoalTarget, bool) {
 	current := g.header.goal
-	if current == nil || current.SessionID != g.session.current.ID {
+	if current == nil || current.SessionKey != g.session.current.Key() {
 		return protocol.GoalTarget{}, false
 	}
 	return current.GoalTarget, true
@@ -124,43 +125,19 @@ func (g *goalScreens) acknowledgeGoalChange(label, accepted string, change func(
 	if !ok {
 		return errNoDisplayedGoal
 	}
-	presentation := g.session.context
-	g.status.note(label)
-	started := g.tasks.admissionMutation(goalOperation,
-		func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, change(ctx, target)
-		},
-		func(_ struct{}, err error) {
-			if err != nil {
-				g.message(label + " failed: " + err.Error())
-				return
-			}
-			if g.session.context.current(presentation) {
-				g.ShowGoal()
-			}
-			g.status.note(accepted)
-		},
-	)
-	if !started {
-		return goalOperation.busy()
-	}
-	return nil
+	return g.changeGoal(label, accepted, func(ctx context.Context) error { return change(ctx, target) })
 }
 
 func (g *goalScreens) ResumeGoal() error {
-	target, ok := g.selectedGoal()
-	if !ok {
-		return errNoDisplayedGoal
-	}
-	return g.changeGoal("resuming session goal", "goal · resume accepted", func(ctx context.Context) (protocol.Goal, error) {
-		return g.service.ResumeGoal(ctx, target)
-	})
+	return g.acknowledgeGoalChange("resuming session goal", "goal · resume accepted", g.service.ResumeGoal)
 }
 
-func (g *goalScreens) changeGoal(label, accepted string, change func(context.Context) (protocol.Goal, error)) error {
+func (g *goalScreens) changeGoal(label, accepted string, change func(context.Context) error) error {
 	presentation := g.session.context
 	g.status.note(label)
-	started := g.tasks.admissionMutation(goalOperation, change, func(_ protocol.Goal, err error) {
+	started := g.tasks.admissionMutation(goalOperation, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, change(ctx)
+	}, func(_ struct{}, err error) {
 		if err != nil {
 			g.message(label + " failed: " + err.Error())
 			return

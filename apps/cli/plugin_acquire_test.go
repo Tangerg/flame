@@ -16,11 +16,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/sdk/go/distribution"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 
+const pluginCLIProcess = "FLAME_TEST_PLUGIN_CLI"
 const archiveTestCA = "FLAME_TEST_PLUGIN_ARCHIVE_CA"
 
 func TestPluginArchiveAcquisition(t *testing.T) {
@@ -34,7 +35,7 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
-	release, err := distribution.Build(t.Context(), source, distribution.Manifest{
+	_, err = distribution.Build(t.Context(), source, distribution.Manifest{
 		Package: "external.review", Version: "1.0.0",
 		Artifacts: []distribution.Artifact{{Path: "plugin.json"}},
 	}, &archive)
@@ -48,12 +49,6 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	asset.HandleFunc("GET /review.zip", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(archive.Bytes())
 	})
-	asset.HandleFunc("GET /catalog.json", func(w http.ResponseWriter, r *http.Request) {
-		entry := releasecatalog.Entry{Package: release.Manifest.Package, Version: release.Manifest.Version,
-			Description: "Review reports", Digest: release.Digest, ArchiveSHA256: value.Hash(archive.Bytes()),
-			ArchiveURL: "https://" + r.Host + "/release"}
-		_ = json.MarshalWrite(w, map[string]any{"releases": []releasecatalog.Entry{entry}})
-	})
 	server := httptest.NewTLSServer(asset)
 	t.Cleanup(server.Close)
 	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
@@ -66,17 +61,8 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 		command.Env = environment
 		return command.CombinedOutput()
 	}
-	discovered, err := invoke("search", "report", "--catalog", server.URL+"/catalog.json")
-	var listing struct {
-		Items []releasecatalog.Entry `json:"items"`
-	}
-	if err != nil || json.Unmarshal(discovered, &listing) != nil || len(listing.Items) != 1 ||
-		listing.Items[0].Digest != release.Digest || listing.Items[0].ArchiveSHA256 != value.Hash(archive.Bytes()) {
-		t.Fatalf("catalog discovery lost the exact release or archive checksum: %v\n%s", err, discovered)
-	}
-	entry := listing.Items[0]
 	acquire := func(checksum, output string) ([]byte, error) {
-		return invoke("acquire", entry.ArchiveURL, "--sha256", checksum, "--output", output)
+		return invoke("acquire", server.URL+"/release", "--sha256", checksum, "--output", output)
 	}
 	checksum := value.Hash(archive.Bytes()).String()
 	destination := filepath.Join(local, "review.zip")
@@ -110,16 +96,38 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 
 func TestPluginArchiveProcess(t *testing.T) {
 	certificate := os.Getenv(archiveTestCA)
-	if certificate == "" {
+	if certificate == "" && os.Getenv(pluginCLIProcess) == "" {
 		return
 	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM([]byte(certificate)) {
-		t.Fatal("invalid test certificate")
+	if certificate != "" {
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM([]byte(certificate)) {
+			t.Fatal("invalid test certificate")
+		}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = &tls.Config{RootCAs: roots}
+		http.DefaultTransport = transport
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{RootCAs: roots}
-	http.DefaultTransport = transport
 	os.Args = append([]string{os.Args[0]}, flag.Args()...)
 	main()
+}
+
+func TestPluginCatalogDiscoveryUsesTheRuntime(t *testing.T) {
+	runtime := startTestRuntime(t, "http://127.0.0.1:1")
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-test.run=^TestPluginArchiveProcess$", "--", "--runtime-url", runtime.remote.Endpoint, "plugins", "search", "providers", "--catalog", "distribution"}
+	command := exec.CommandContext(t.Context(), binary, args...)
+	command.Env = terminalTestEnvironment(t, map[string]string{pluginCLIProcess: "1", "FLAME_RUNTIME_TOKEN": runtime.remote.Token})
+	discovered, err := command.CombinedOutput()
+	var listing protocol.Page[protocol.CatalogEntry]
+	if err != nil || json.Unmarshal(discovered, &listing) != nil || len(listing.Data) != 1 {
+		t.Fatalf("trusted catalog lookup: %v\n%s", err, discovered)
+	}
+	entry := listing.Data[0]
+	if !entry.Trusted || entry.CatalogID != "distribution" || entry.EntryID != "flame.providers" || entry.Name != entry.EntryID || entry.SHA256 == "" {
+		t.Fatalf("catalog lost the release identity or digest: %+v", entry)
+	}
 }

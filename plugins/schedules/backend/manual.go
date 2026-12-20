@@ -49,7 +49,7 @@ func (t toolCommands) captureManual(ctx context.Context, invocation framecall.In
 	if err != nil {
 		return result, err
 	}
-	admission := manualAdmission{store: t.store, command: command, scheduleID: input.ID, invocation: invocation}
+	admission := manualAdmission{store: t.store, command: command, scheduleID: input.ID, invocation: invocation, scope: runs.scope}
 	if err := t.db.RunInTx(ctx, func(ctx context.Context) error { return admission.admit(ctx, t.db) }); err != nil {
 		return result, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
@@ -85,6 +85,7 @@ type manualAdmission struct {
 	command    frame.Invocation
 	scheduleID string
 	invocation framecall.Invocation
+	scope      string
 
 	captured schedule.ManualRun
 	prepared *pluginstorage.Admission[schedule.RunReference]
@@ -110,7 +111,7 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 	}
 	definition, err := m.store.Get(ctx, m.scheduleID)
 	if err == nil {
-		m.captured, err = definition.ManualRun(m.command.CommandID(), time.Now(), m.invocation)
+		m.captured, err = definition.ManualRun(m.command.CommandID(), time.Now(), m.invocation, m.scope)
 	}
 	if err == nil {
 		return m.store.QueueManual(ctx, m.captured)

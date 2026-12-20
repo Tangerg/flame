@@ -16,6 +16,7 @@ type executionScope struct {
 	target       runs.ExecutionScope
 	capabilities run.Capabilities
 	model        modelCallScope
+	toolBinding  runs.ToolBinding
 	toolOutput   func(string) bool
 }
 
@@ -36,11 +37,14 @@ func currentScope(ctx context.Context) executionScope {
 	return scope
 }
 
-func WithToolOutput(ctx context.Context, publish func(string) bool) context.Context {
+func WithToolOutput(ctx context.Context, binding runs.ToolBinding, publish func(string) bool) context.Context {
 	scope := currentScope(ctx)
+	scope.toolBinding = binding
 	scope.toolOutput = publish
 	return context.WithValue(ctx, scopeKey{}, scope)
 }
+
+func ToolBinding(ctx context.Context) runs.ToolBinding { return currentScope(ctx).toolBinding }
 
 func ToolOutput(ctx context.Context) func(string) bool {
 	return currentScope(ctx).toolOutput

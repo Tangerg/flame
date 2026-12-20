@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -70,8 +71,8 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		}), nil
 	})
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, "research-session").(*protocol.SessionInfo)
+	ctx := t.Context()
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, fixtureCommandKey("research-session")).(*protocol.SessionInfo)
 	start := func(prompt string) string {
 		t.Helper()
 		started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}}, nil)
@@ -82,7 +83,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		return started.RunID
 	}
 	original := start("Review the evidence and ask before continuing.")
-	pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: original})
+	pending, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: original})
 	if err != nil || len(pending.Data) != 1 {
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, original), "").(*protocol.RunDetail).Run
 		t.Fatalf("original Run did not wait for its question: interrupts=%+v, error=%v, Run=%s", pending, err, generatedJSON(t, run))
@@ -118,11 +119,11 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		return completedTextResponse("Reviewed using the available workspace tools."), nil
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
-	discovery, err := r.api.Discover(ctx)
+	discovery, err := r.api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if feature := discovery.ServerCapabilities.Features[protocol.FeatureGit]; feature.Enabled {
+	if slices.Contains(discovery.Features, protocol.FeatureGit) {
 		t.Fatal("distribution without a Git backend advertised Git")
 	}
 	id := start("Review using the configured file tools.")

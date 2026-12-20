@@ -241,7 +241,7 @@ func (o observer) mark(ctx context.Context, id, phase, method string) error {
 }
 
 func (o observer) implement() ([]frame.Implementation, error) {
-	if o.host == nil {
+	if !o.host.Valid() {
 		return nil, errors.New("observer: the model continuation requires host services")
 	}
 	call, err := pluginsdk.ModelObserverCallMethod()

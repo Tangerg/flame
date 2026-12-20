@@ -3,6 +3,7 @@ import {
   bindOperations,
   failureText,
   useContextState,
+  contributionTopic,
   watchRuntimeTopics,
   type ComponentContext,
   type SessionSummaryInput,
@@ -111,7 +112,7 @@ function MatchedReview({
       .track((signal) =>
         watchRuntimeTopics(
           context.runtime,
-          { topics: ["plugins.dataChanged"] },
+          { topics: [contributionTopic(context)] },
           AbortSignal.any([signal, watching.signal]),
           refresh,
         ),

@@ -14,6 +14,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	sqlite3 "modernc.org/sqlite"
@@ -74,12 +76,12 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
 	activateSessionTitles(runtime)
-	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-		Provider: provider,
-		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
-		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
+	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, provider).Version,
+		Provider:   provider,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
+		BaseURL:    protocol.Set(upstream.URL),
 	}, "configure-title-provider")
-	if _, err := selectModelRole(t.Context(), runtime.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: provider, Model: model}, "utility-title-selection"); err != nil {
+	if _, err := selectModelRole(t.Context(), runtime.Endpoint(), protocol.RoleUtility, protocol.SessionModel{Provider: provider, Model: model}, "utility-title-selection"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,42 +95,37 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		name        string
 		refuseWrite bool
 		want        error
-		mutate      func(context.Context, protocol.SessionArtifact) error
+		mutate      func(context.Context, protocol.Archive) error
 	}{
 		{
-			name: "Plan author refused restore", want: protocol.ErrPluginUnavailable,
-			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				artifact.Plan = []protocol.PlanStep{{ID: "step-1", Description: "Review restored checklist", Status: protocol.PlanStatusPending}}
-				_, err := callSessionImport(ctx, runtime.Endpoint(), artifact)
+			name: "Plan author refused restore", want: protocol.ErrUnavailable,
+			mutate: func(ctx context.Context, artifact protocol.Archive) error {
+				id := identity.DigestStrings("plan", artifact.Session.ID).String()
+				contract := testsupport.Must(planworkflow.Contract())
+				author := protocol.Source{InstallationID: "f630f241-28b4-4fba-89bb-ddac2710a683", Release: identity.DigestStrings("withdrawn").String(), ContributionID: "plan", Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
+				artifact.Plan = &protocol.Plan{SessionID: artifact.Session.ID, UpdatedAt: artifact.Session.UpdatedAt, PlanRef: protocol.PlanRef{ID: id, Version: id + ".1", Author: author}, Steps: []protocol.PlanStep{{ID: "step-1", Description: "Review restored checklist", Status: protocol.PlanStatusPending}}}
+				_, err := restoreArchive(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},
 		{
 			name: "restore transaction failed", refuseWrite: true,
-			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				_, err := callSessionImport(ctx, runtime.Endpoint(), artifact)
+			mutate: func(ctx context.Context, artifact protocol.Archive) error {
+				_, err := restoreArchive(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},
 		{
 			name: "delete transaction failed", refuseWrite: true,
-			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				_, err := runtime.api.DeleteSession(ctx, deletionRequest(t, runtime.api, artifact.Session.ID))
+			mutate: func(ctx context.Context, artifact protocol.Archive) error {
+				_, err := runtime.api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, runtime.api, artifact.Session.ID))
 				return err
 			},
 		},
 		{
 			name: "rollback transaction failed", refuseWrite: true,
-			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				snapshot, err := runtime.api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: artifact.Session.ID})
-				if err != nil {
-					return err
-				}
-				_, err = callSessionRollback(ctx, runtime.Endpoint(), protocol.RollbackSessionRequest{
-					SessionID: artifact.Session.ID, RestoreType: protocol.RestoreHistory,
-					ExpectedLastRootRunID: snapshot.Info.Current.Latest.ID,
-					ExpectedWorkspacePath: testWorkspace(t, runtime.api, snapshot.Info.WorkspaceID).Root.HostPath,
-				}, "discard-stale-title-history")
+			mutate: func(ctx context.Context, artifact protocol.Archive) error {
+				_, err := callSessionRollback(ctx, runtime.Endpoint(), reviewRollback(t, runtime.Endpoint(), artifact.Session.ID, "", protocol.RollbackHistory), "discard-stale-title-history")
 				return err
 			},
 		},
@@ -138,13 +135,13 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			active.Store(attempt)
 			releaseTitle := sync.OnceFunc(func() { close(attempt.proceed) })
 			t.Cleanup(releaseTitle)
-			ctx := protocolLifecycleContext(t.Context())
-			session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{})
+			ctx := t.Context()
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			empty, err := runtime.api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-			if err != nil || empty.Artifact == nil {
+			empty, err := runtime.api.exportArchive(ctx, session.ID)
+			if err != nil || empty == nil {
 				t.Fatalf("export empty Session: %v", err)
 			}
 			run, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect the original history."}}, nil)
@@ -168,7 +165,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 					}
 				}()
 			}
-			err = test.mutate(ctx, *empty.Artifact)
+			err = test.mutate(ctx, *empty)
 			if test.refuseWrite {
 				refusal, ok := errors.AsType[*sqlite3.Error](err)
 				if !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
@@ -177,14 +174,14 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			} else if !errors.Is(err, test.want) {
 				t.Fatalf("history mutation = %v, want %v", err, test.want)
 			}
-			if _, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, run.RunID)); err != nil {
+			if _, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, run.RunID)); err != nil {
 				t.Fatalf("refused mutation changed the original Run: %v", err)
 			}
 			releaseTitle()
 			if err := runtime.lifetime.runEffectTasks.Drain(ctx); err != nil {
 				t.Fatal(err)
 			}
-			titled, err := runtime.api.GetSession(ctx, session.ID)
+			titled, err := runtime.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
 			if err != nil || titled.Title != wantTitle || attempt.exchanges.Load() != 2 {
 				t.Fatalf("Session = %+v, %v, generations = %d, want original title %q", titled, err, attempt.exchanges.Load(), wantTitle)
 			}

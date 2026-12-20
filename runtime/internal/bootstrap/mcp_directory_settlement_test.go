@@ -14,56 +14,57 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	connector := installExternalConnector(host)
-	candidate := protocol.MCPServerCandidate{
+	candidate := protocol.MCPServerDraft{
 		Name: "managed-transport", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
+		HandshakeMS: 5000,
 	}
 	server := host.createUserServer(candidate, "create-managed-transport")
 	host.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	withoutKey := func(method delivery.Name, request any) {
 		t.Helper()
-		result := host.Endpoint().Invoke(t.Context(), method, request, protocol.CallMetadata{})
+		result := host.Endpoint().Invoke(t.Context(), method, request, protocol.CommandOptions{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
 	}
 	exists := func(name string) bool {
 		t.Helper()
-		page := host.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
+		page := host.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
 		for _, entry := range page.Data {
-			if entry.ID.Origin.Type == protocol.MCPOriginUser && entry.ID.Name == name {
+			if entry.Origin == protocol.MCPOriginUser && entry.Name == name {
 				return true
 			}
 		}
 		return false
 	}
 
+	originalName := candidate.Name
 	candidate.Name = "unkeyed-server"
 	withoutKey(delivery.MCPServersCreate, candidate)
 	if exists(candidate.Name) {
 		t.Error("creation without a key changed the connector directory")
 	}
-	target := host.userServerTarget(server)
+	target := host.serverTarget(server)
 	withoutKey(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{
-		MCPDirectoryTarget: target, Description: new("unkeyed description"),
+		MCPServerTarget: target, Description: new("unkeyed description"),
 	})
-	if updated := host.userServerTarget(server); updated.ExpectedRevision != target.ExpectedRevision {
+	if updated := host.serverTarget(server); updated.Version != target.Version {
 		t.Error("update without a key changed the directory revision")
 	}
 
-	withoutKey(delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: server})
+	withoutKey(delivery.MCPAuthorizationAttemptsCreate, host.serverTarget(server))
 	store := authorizationCrashStore(t, filepath.Join(cfg.stores.DataDirectory, "plugins", "data", connector.ID, "external-servers.db"))
 	var attempts int
-	if err := store.QueryRowContext(t.Context(), `SELECT count(*) FROM attempts WHERE name=?`, server.Name).Scan(&attempts); err != nil {
+	if err := store.QueryRowContext(t.Context(), `SELECT count(*) FROM attempts WHERE name=?`, originalName).Scan(&attempts); err != nil {
 		t.Fatal(err)
 	}
 	if attempts != 0 {
 		t.Errorf("authorization without a key recorded %d connector attempts", attempts)
 	}
 
-	withoutKey(delivery.MCPServersDelete, host.userServerTarget(server))
-	if !exists(server.Name) {
+	withoutKey(delivery.MCPServersDelete, host.serverTarget(server))
+	if !exists(originalName) {
 		t.Error("deletion without a key withdrew the server")
 	}
 }
@@ -74,17 +75,17 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 		triggerName string
 		trigger     string
 		method      delivery.Name
-		request     func(protocol.MCPDirectoryTarget) any
+		request     func(protocol.MCPServerTarget) any
 		removed     bool
 	}{
 		{
 			name: "disable", triggerName: "withhold_directory_receipt",
 			trigger: `CREATE TRIGGER withhold_directory_receipt BEFORE UPDATE OF payload ON idempotency_records
-				WHEN OLD.key = 'withdraw-server'
+				WHEN OLD.key = '` + fixtureCommandKey("withdraw-server") + `'
 				BEGIN SELECT RAISE(ABORT, 'withheld directory receipt'); END`,
 			method: delivery.MCPServersUpdate,
-			request: func(target protocol.MCPDirectoryTarget) any {
-				return protocol.UpdateMCPServerRequest{MCPDirectoryTarget: target, Enabled: new(false)}
+			request: func(target protocol.MCPServerTarget) any {
+				return protocol.UpdateMCPServerRequest{MCPServerTarget: target, Enabled: new(false)}
 			},
 		},
 		{
@@ -92,7 +93,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			trigger: `CREATE TRIGGER withhold_grant_removal BEFORE DELETE ON mcp_launch_grants
 				BEGIN SELECT RAISE(ABORT, 'withheld grant removal'); END`,
 			method: delivery.MCPServersDelete,
-			request: func(target protocol.MCPDirectoryTarget) any {
+			request: func(target protocol.MCPServerTarget) any {
 				return target
 			},
 			removed: true,
@@ -104,27 +105,27 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			cfg := testRuntimeConfig(t)
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)
-			serverID := runtime.createUserServer(protocol.MCPServerCandidate{
+			serverID := runtime.createUserServer(protocol.MCPServerDraft{
 				Name: "grant-cleanup-failure", Enabled: true,
-				Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-				HandshakeSeconds: 0,
+				Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
+				HandshakeMS: 5000,
 			}, "create-before-withdrawal")
 			runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-			request := scenario.request(runtime.userServerTarget(serverID))
+			request := scenario.request(runtime.serverTarget(serverID))
 			questionCrashDatabase(t, cfg.stores.DataDirectory, scenario.trigger)
 
-			options := protocol.CallMetadata{
-				IdempotencyKey: "withdraw-server"}
+			options := protocol.CommandOptions{
+				IdempotencyKey: fixtureCommandKey("withdraw-server")}
 			result := runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
-			if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+			if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 				t.Fatalf("withdrawal hid the local storage failure: %+v", result)
 			}
-			catalog := runtime.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
+			catalog := runtime.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
 			found := false
 			for _, stored := range catalog.Data {
 				if stored.ID == serverID {
 					found = true
-					if stored.Status.Type != protocol.MCPServerDisabled {
+					if stored.State != protocol.MCPServerDisabled {
 						t.Fatalf("the connector did not commit the disable: %+v", stored)
 					}
 				}
@@ -132,14 +133,22 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			if found == scenario.removed {
 				t.Fatalf("stored server present = %t after %s", found, scenario.method)
 			}
-			tools := runtime.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool])
+			tools := runtime.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: serverID}, "").(*protocol.Page[protocol.MCPTool])
 			if len(tools.Data) != 0 {
 				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools.Data))
 			}
 
 			questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER "+scenario.triggerName)
 			result = runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
-			if result.Failure != nil || result.Value != (struct{}{}) {
+			if result.Failure != nil {
+				t.Fatalf("recovery failed: %v", result.Failure)
+			}
+			if scenario.removed {
+				removed, ok := result.Value.(*protocol.Removed)
+				if !ok || removed.ID != serverID || removed.RemovedAt.IsZero() {
+					t.Fatalf("invalid removal receipt: %+v", result.Value)
+				}
+			} else if server, ok := result.Value.(*protocol.MCPServer); !ok || server.ID != serverID || server.Enabled || server.State != protocol.MCPServerDisabled || server.Version != runtime.serverTarget(serverID).Version {
 				t.Fatalf("original withdrawal after settlement resumed = %+v, %v", result.Value, result.Failure)
 			}
 		})
@@ -152,10 +161,10 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
-	id := host.createUserServer(protocol.MCPServerCandidate{
+	id := host.createUserServer(protocol.MCPServerDraft{
 		Name: "replace-transport", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: original},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: original},
+		HandshakeMS: 5000,
 	}, "create-original-transport")
 	expectTool := func(name string) {
 		t.Helper()
@@ -167,11 +176,11 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	change := protocol.UpdateMCPServerRequest{
-		MCPDirectoryTarget: host.userServerTarget(id), Connection: &protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: replacement},
+		MCPServerTarget: host.serverTarget(id), Connection: &protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: replacement},
 	}
 	const key = "replace-original-transport"
-	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, change, protocol.CallMetadata{IdempotencyKey: key})
-	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, change, protocol.CommandOptions{IdempotencyKey: key})
+	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		t.Fatalf("the unconfirmed public acknowledgement = %+v", result)
 	}
 	expectTool("replacement")

@@ -40,12 +40,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		childEntered: childEntered, releaseChild: releaseChild,
 		dispatched: dispatched, releaseDispatch: releaseDispatch,
 	}.Call)}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-		},
-	})
+	ctx := t.Context()
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +62,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "Consecutive questions",
 	})
 	if err != nil {
@@ -78,7 +73,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForSignal(t, childEntered, "the child model call")
-	options := runCommandOptions(host.Endpoint(), "pending-root-steer", protocol.InterruptApproval)
+	options := runCommandOptions(host.Endpoint(), fixtureCommandKey("pending-root-steer"))
 	steerCommand := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}})
 	steered := host.Endpoint().Invoke(ctx, delivery.RunsSteer, steerCommand, options)
 	if steered.Failure != nil {
@@ -90,7 +85,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 
 	for index := range questions {
 		if index == questions-1 {
-			pendingSnapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
+			pendingSnapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{
 				SessionID: session.ID, ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(32)},
 			})
 			if err != nil || len(pendingSnapshot.Inputs.Data) != 1 || pendingSnapshot.Inputs.Data[0].UserItemID != steerItemID || pendingSnapshot.Inputs.Data[0].Disposition != protocol.InputPending {
@@ -108,7 +103,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			}
 			host, api = open()
 		}
-		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+		pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 		if err != nil || len(pending.Data) != 1 {
 			t.Fatalf("question %d: %+v, %v", index+1, pending, err)
 		}
@@ -125,10 +120,10 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			late := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: lateSteer}})
 			stale := late
 			stale.Condition = steerCommand.Condition
-			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, stale, runCommandOptions(host.Endpoint(), "previous-window-steering", protocol.InterruptApproval)).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
+			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, stale, runCommandOptions(host.Endpoint(), "previous-window-steering")).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
 				t.Fatalf("previous steer condition crossed a response: %v", failure)
 			}
-			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, late, runCommandOptions(host.Endpoint(), "late-steer-after-response", protocol.InterruptApproval)).Failure; failure != nil {
+			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, late, runCommandOptions(host.Endpoint(), "late-steer-after-response")).Failure; failure != nil {
 				t.Fatal(failure)
 			}
 			close(releaseDispatch)
@@ -136,7 +131,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		awaitBoundary(t, resumed, "answered question")
 	}
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		var outcome []byte
 		if finished != nil {
@@ -148,21 +143,21 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	if receipt.UserItemID != steerItemID || receipt.RootRunID != started.RunID {
 		t.Fatalf("steer receipt=%+v, want original input %q", receipt, steerItemID)
 	}
-	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 	if err != nil || len(snapshot.Inputs.Data) != 0 || !slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool {
 		return item.ID == steerItemID && item.RunID == started.RunID && item.Body.Delivery != nil && item.Body.Delivery.Origin == protocol.DeliverySteer
 	}) {
 		t.Fatalf("the original steer has no committed user Item in the Session: %v", err)
 	}
 
-	exported, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-	if err != nil || exported.Artifact == nil {
+	exported, err := api.exportArchive(ctx, session.ID)
+	if err != nil || exported == nil {
 		t.Fatalf("expected Session artifact: %v", err)
 	}
 	var applied []string
-	for _, encoded := range exported.Artifact.Messages {
+	for _, encoded := range exported.Messages {
 		var message chat.Message
-		if err := json.Unmarshal(encoded, &message); err != nil {
+		if err := json.Unmarshal(encoded.Payload, &message); err != nil {
 			t.Fatal(err)
 		}
 		if message.Role == chat.RoleUser && slices.Contains(expectedInputs, message.Text()) {
@@ -268,7 +263,7 @@ func (s queuedInputsScript) Call(ctx context.Context, request *chat.Request) (*c
 			Arguments: fmt.Sprintf(`{"summary":"Three questions","instructions":%q}`, s.task)}
 	}
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls},
+	return chat.NewResponse(&message, chat.FinishReasonToolCalls,
 		&chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 }
 

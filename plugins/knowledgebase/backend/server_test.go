@@ -85,7 +85,7 @@ func callKnowledgeTool(t *testing.T, tools frame.Service, id, name string, input
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Context: pluginsdk.ToolContext{CWD: t.TempDir()}})
+	result, err := methods.Call.Command(ctx, tools, command, pluginsdk.ToolCall{Name: name, Arguments: arguments.Bytes(), Context: pluginsdk.ToolContext{SessionID: "ses_tools", CWD: t.TempDir()}})
 	if err != nil {
 		t.Fatal(err)
 	}

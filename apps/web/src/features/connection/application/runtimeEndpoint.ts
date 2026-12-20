@@ -5,7 +5,7 @@ import { endpointAcceptsBearer, normalizeRuntimeEndpoint } from "@flame/runtime-
 export interface RuntimeEndpointTarget {
   endpoint: string;
   localToken?: string;
-  expectedRuntimeStore?: string;
+  expectedScope?: string;
 }
 
 export function sameRuntimeTarget(
@@ -15,7 +15,7 @@ export function sameRuntimeTarget(
   return (
     left.endpoint === right.endpoint &&
     left.localToken === right.localToken &&
-    left.expectedRuntimeStore === right.expectedRuntimeStore
+    left.expectedScope === right.expectedScope
   );
 }
 
@@ -89,7 +89,7 @@ export function createRuntimeEndpoint(
     return {
       endpoint,
       localToken: token,
-      expectedRuntimeStore: saved?.endpoint === endpoint ? saved.store : undefined,
+      expectedScope: saved?.endpoint === endpoint ? saved.store : undefined,
     };
   }
 
@@ -118,12 +118,12 @@ export function createRuntimeEndpoint(
     if (!trusted || !name || name.length > 80) {
       return { kind: "rejected", input, reason: "trust_failed" };
     }
-    const expected = target.expectedRuntimeStore || id;
+    const expected = target.expectedScope || id;
     const authority = configuration.read();
     let store: string;
     try {
       store = await trusted.probe(
-        { ...target, expectedRuntimeStore: expected || undefined },
+        { ...target, expectedScope: expected || undefined },
         AbortSignal.timeout(10000),
       );
     } catch {

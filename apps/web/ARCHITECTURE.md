@@ -49,21 +49,21 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    references, requires confirmation.
 2. The [Runtime client](../../sdk/typescript/client/README.md) owns request
    identity, receipt lookup and retry. Web supplies [journal storage](src/features/connection/adapters/runtimeMutationJournalStorage.ts).
-   Start, Resume and Steer may retain sensitive input, images and approvals.
-   Read unresolved commands on reconnect. Only explicit retry may resubmit
-   the frozen request within its original scope and deadline.
-3. Acceptance and observation can arrive in either order. Attach to the
-   returned stream or resume from a coherent Session snapshot and its Run
-   tail. A retired receipt ends the submission without attaching to a reused
-   Run ID. Report a failed refresh separately from the command result.
-4. Match a Steer receipt to the committed user Item by ID. Only that Item proves
-   the input reached context. Only a coherent terminal Session read can prove
-   its absence. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
-   applies the same rule after reopening.
-5. Keep an approval at its tool Item. The open interrupt supplies the reason
-   and options. Submit answers against that interrupt and render the committed
-   decision and effective arguments in place. Stop sends a cancellation request.
-   The recorded outcome determines whether the Run actually stopped.
+   Start, Respond and Steer may retain sensitive input, images and approvals.
+   Check unresolved commands on reconnect. Retry only the original request
+   within its scope and deadline.
+3. A Session change can arrive before the admission. Read a coherent view
+   and follow `sessions.watch`. Apply changes against the previous cursor.
+   A retired receipt never authorizes attachment to a reused Run ID.
+   Report a failed refresh separately from the command result.
+4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
+   joins each input to its committed user Item by ID. Delivery and model
+   observation come from Runtime. A pending input can be visible before an
+   Item exists.
+5. Keep an approval at its tool Item. Review the Request proposal. Preview
+   changes to arguments or remembered rules and send the full answer set
+   with its condition to `runs.respond`. Stop requests cancellation. Only
+   the recorded outcome establishes how the Run ended.
 
 The [HTTP suite](tests/integration/runtime-http/) exercises lost responses,
 rewrites, interruption and recovery against disposable Runtime processes.

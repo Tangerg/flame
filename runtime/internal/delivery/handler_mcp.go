@@ -3,191 +3,274 @@ package delivery
 import (
 	"context"
 	"errors"
-	"fmt"
+	"strings"
+	"time"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListMCPServers(ctx context.Context) (*protocol.List[protocol.MCPServer], error) {
-	servers, err := s.mcp.Servers(ctx)
+func (s *Handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
+
+	size, err := pagination.PageSize(in.Limit)
 	if err != nil {
-		return nil, err
+		return nil, wirePageError(err)
 	}
-	out := make([]protocol.MCPServer, 0, len(servers))
-	for _, server := range servers {
-		wire, err := presentMCPServer(server)
+	return frozenPage(ctx, s, hostExecutables, nil, in.Cursor, size, func() ([]protocol.Executable, error) {
+		programs, err := s.mcp.Programs(ctx)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, wire)
-	}
-	return protocol.NewList(out), nil
+		out := make([]protocol.Executable, 0, len(programs))
+		for _, program := range programs {
+			out = append(out, presentProgram(program.Program, program.Enabled))
+		}
+		return out, nil
+	})
 }
 
-func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerCandidate, receipt operation.ReplayClaim) error {
-	input, err := mcpServerInputFromCandidate(in)
+func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
+	size, err := pagination.PageSize(in.Limit)
+	if err != nil {
+		return nil, wirePageError(err)
+	}
+	return frozenPage(ctx, s, MCPServersList, []string{in.ServerID, string(in.Origin)}, in.Cursor, size, func() ([]protocol.MCPServer, error) {
+		servers, err := s.mcp.Servers(ctx)
+		if err != nil {
+			return nil, wireMCPError(err)
+		}
+		out := make([]protocol.MCPServer, 0, len(servers))
+		for _, server := range servers {
+			if in.ServerID != "" && in.ServerID != server.ID.Key() || in.Origin != "" && string(in.Origin) != string(server.ID.Origin().Kind()) {
+				continue
+			}
+			value, err := presentMCPServer(server)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, value)
+		}
+		return out, nil
+	})
+}
+
+func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, claim operation.ReplayClaim) error {
+	input, err := s.mcpDraft(ctx, in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.CreateServer(ctx, input, receipt)
+	return s.mcp.CreateServer(ctx, input, claim)
 }
 
-func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, receipt operation.ReplayClaim) error {
-	target, err := mcpDirectoryTargetFromWire(in.MCPDirectoryTarget)
+func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, claim operation.ReplayClaim) error {
+	target, err := mcpTarget(in.MCPServerTarget)
 	if err != nil {
 		return err
 	}
-	patch, err := mcpServerPatchFromRequest(in)
+	patch := mcpapp.ServerPatch{Enabled: in.Enabled, Description: in.Description, HandshakeMS: in.HandshakeMS}
+	if in.Connection != nil {
+		change, err := s.mcpConnection(ctx, *in.Connection)
+		if err != nil {
+			return err
+		}
+		patch.Connection = &change
+	}
+	return s.mcp.UpdateServer(ctx, target, patch, claim)
+}
+
+func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarget, claim operation.ReplayClaim) error {
+	target, err := mcpTarget(in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.UpdateServer(ctx, target, patch, receipt)
+	return s.mcp.DeleteServer(ctx, target, claim)
 }
 
-func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPDirectoryTarget, receipt operation.ReplayClaim) error {
-	target, err := mcpDirectoryTargetFromWire(in)
-	if err != nil {
-		return err
-	}
-	return s.mcp.DeleteServer(ctx, target, receipt)
-}
+func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.Probe, error) {
 
-func (s *Handler) TestMCPServer(ctx context.Context, in protocol.MCPServerCandidate) (*protocol.MCPTestResult, error) {
-	input, err := mcpServerInputFromCandidate(in)
-	if err != nil {
-		return nil, err
+	var target mcpapp.DirectoryTarget
+	var draft *mcpapp.ServerInput
+	ref := protocol.Ref{Type: "MCPServer", ID: in.ServerID}
+	var err error
+	if in.Draft != nil {
+		input, err := s.mcpDraft(ctx, *in.Draft)
+		if err != nil {
+			return nil, probeFailure(err)
+		}
+		draft = &input
+		ref = protocol.Ref{Type: "MCPServerDraft", ID: in.Draft.Name}
+	} else {
+		target, err = mcpTarget(protocol.MCPServerTarget{ServerID: in.ServerID, Version: in.Version})
+		if err != nil {
+			return nil, err
+		}
 	}
-	result, err := s.mcp.TestServer(ctx, input)
+	start := time.Now()
+	result, err := s.mcp.TestServer(ctx, target, draft)
 	if err != nil {
-		return nil, wireMCPError(err)
+		return nil, probeFailure(err)
 	}
+	state := protocol.ProbeFailed
 	switch result {
 	case mcpapp.TestSucceeded:
-		return &protocol.MCPTestResult{Outcome: protocol.MCPTestReachable}, nil
+		state = protocol.ProbeReachable
 	case mcpapp.TestAuthorizationRequired:
-		return &protocol.MCPTestResult{Outcome: protocol.MCPTestAuthorizationRequired}, nil
+		state = protocol.ProbeInvalidCredentials
 	case mcpapp.TestTimedOut:
-		return &protocol.MCPTestResult{Outcome: protocol.MCPTestTimedOut}, nil
-	case mcpapp.TestFailed:
-		return &protocol.MCPTestResult{Outcome: protocol.MCPTestFailed}, nil
-	default:
-		return nil, fmt.Errorf("delivery: unknown MCP test outcome %q", result)
+		state = protocol.ProbeTimedOut
 	}
+	return newProbe(ref, state, start), nil
 }
 
-func (s *Handler) ListMCPTools(ctx context.Context, in protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error) {
-	var name *mcpserver.ID
-	if in.Server != nil {
-		parsed, err := mcpServerIDFromWire(*in.Server)
-		if err != nil {
-			return nil, err
-		}
-		name = &parsed
-	}
-	found, err := s.mcp.Tools(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]protocol.MCPTool, 0, len(found))
-	for _, tool := range found {
-		projected, err := presentMCPTool(tool)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, projected)
-	}
-	return protocol.NewList(out), nil
-}
-
-func (s *Handler) ReconnectMCPServer(ctx context.Context, server protocol.MCPServerID) error {
-	return s.reconnectMCPServer(ctx, server, operation.DirectReply(new(struct{})))
-}
-
-func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.reconnectMCPServer(ctx, in.Server, outcome.acknowledgement()))
-}
-
-func (s *Handler) reconnectMCPServer(ctx context.Context, server protocol.MCPServerID, complete operation.Reply[struct{}]) error {
-	name, err := mcpServerIDFromWire(server)
-	if err != nil {
-		return err
-	}
-	return wireMCPError(s.mcp.ReconnectServer(ctx, name, complete))
-}
-
-func (s *Handler) GetMCPAuthorizationAttempt(ctx context.Context, attemptID string) (*protocol.MCPAuthorizationAttempt, error) {
-	attempt, err := s.mcp.AuthorizationAttempt(ctx, attemptID)
-	if err != nil {
-		return nil, wireMCPError(err)
-	}
-	out, err := presentMCPAuthorizationAttempt(attempt)
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-func wireMCPError(err error) error {
-	switch {
-	case errors.Is(err, mcpapp.ErrAuthorizationOwnerUnavailable):
-		return protocol.NewFailure(protocol.ErrPluginUnavailable, mcpapp.ErrAuthorizationOwnerUnavailable.Error(), err)
-	case errors.Is(err, plugin.ErrUnavailable):
-		return protocol.NewFailure(protocol.ErrPluginUnavailable, "select an enabled external MCP connector", err)
-	case errors.Is(err, mcpapp.ErrOwnedByInstallation):
-		return protocol.NewFailure(protocol.ErrMCPOwnedByInstallation, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrDirectoryRevisionConflict):
-		return protocol.NewFailure(protocol.ErrRevisionConflict, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrUnknownServer):
-		return protocol.NewFailure(protocol.ErrMCPServerNotFound, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrServerAlreadyExists):
-		return protocol.NewFailure(protocol.ErrMCPServerAlreadyExists, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrServerDisabled):
-		return protocol.NewFailure(protocol.ErrMCPServerDisabled, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrAuthorizationStartRetired):
-		return protocol.NewFailure(protocol.ErrPluginCommandRetired, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrAuthorizationAttemptNotFound):
-		return protocol.NewFailure(protocol.ErrMCPAuthorizationAttemptNotFound, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrAuthorizationUnsupported):
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	case errors.Is(err, mcpapp.ErrInvalidServerConfiguration):
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+func probeFailure(err error) error {
+	err = wireMCPError(err)
+	if errors.Is(err, protocol.ErrLaunchForbidden) || errors.Is(err, protocol.ErrServerManaged) || errors.Is(err, protocol.ErrEndpointForbidden) || errors.Is(err, protocol.ErrSecretInvalid) {
+		return protocol.ErrTestForbidden
 	}
 	return err
 }
 
-func (s *Handler) GetMCPToolExposure(ctx context.Context, in protocol.MCPServerRequest) (*protocol.MCPToolExposure, error) {
-	server, err := mcpServerIDFromWire(in.Server)
+func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerTarget, outcome atomicOutcome) error {
+	target, err := mcpTarget(in)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	refs, err := s.mcp.ToolExposure(ctx, server)
+	reply := atomicReply(outcome.complete, func(server mcpapp.Server) ([]byte, error) {
+		value, err := presentMCPServer(server)
+		if err != nil {
+			return nil, err
+		}
+		return encodeAtomicResult(outcome.method, &value)
+	})
+	err = wireMCPError(s.mcp.ReconnectServer(ctx, target, reply))
+	if errors.Is(err, protocol.ErrLaunchForbidden) || errors.Is(err, protocol.ErrEndpointForbidden) || errors.Is(err, protocol.ErrSecretInvalid) {
+		err = protocol.ErrConnectorUnavailable
+	}
+	return err
+}
+
+func (s *Handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
+	attempt, err := s.mcp.AuthorizationAttempt(ctx, in.AttemptID)
 	if err != nil {
 		return nil, wireMCPError(err)
 	}
-	out := &protocol.MCPToolExposure{Server: presentMCPServerID(server), DisabledTools: make([]string, 0, len(refs))}
-	for _, ref := range refs {
-		_, remote, _ := ref.MCP()
-		out.DisabledTools = append(out.DisabledTools, remote.String())
+	out, err := presentMCPAuthorization(attempt)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return &protocol.MCPAuthDetail{Attempt: out, AuthorizationURL: attempt.URL}, nil
 }
 
-func (s *Handler) SetMCPToolExposure(ctx context.Context, in protocol.SetMCPToolExposureRequest) error {
-	return s.setMCPToolExposure(ctx, in, operation.DirectReply(new(struct{})))
+func (s *Handler) ListMCPTools(ctx context.Context, in protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
+	size, err := pagination.PageSize(in.Limit)
+	if err != nil {
+		return nil, wirePageError(err)
+	}
+	return frozenPage(ctx, s, MCPToolsList, []string{in.ServerID, in.Search}, in.Cursor, size, func() ([]protocol.MCPTool, error) {
+		var filter *mcpserver.ID
+		if in.ServerID != "" {
+			id, err := parseMCPServerID(in.ServerID)
+			if err != nil {
+				return nil, err
+			}
+			filter = &id
+		}
+		views, err := s.mcp.Tools(ctx, filter)
+		if err != nil {
+			return nil, wireMCPError(err)
+		}
+		out := make([]protocol.MCPTool, 0, len(views))
+		search := strings.ToLower(in.Search)
+		for _, view := range views {
+			if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{view.Reference.String(), view.ModelName, view.Definition.Title, view.Definition.Description}, " ")), search) {
+				continue
+			}
+			item, err := presentMCPTool(view)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, item)
+		}
+		return out, nil
+	})
+}
+
+func (s *Handler) ListMCPExposures(ctx context.Context, in protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
+	size, err := pagination.PageSize(in.Limit)
+	if err != nil {
+		return nil, wirePageError(err)
+	}
+	return frozenPage(ctx, s, mcpToolsExposure, in.ServerID, in.Cursor, size, func() ([]protocol.MCPExposure, error) {
+		server, err := parseMCPServerID(in.ServerID)
+		if err != nil {
+			return nil, err
+		}
+		views, err := s.mcp.Tools(ctx, &server)
+		if err != nil {
+			return nil, wireMCPError(err)
+		}
+		out := make([]protocol.MCPExposure, 0, len(views))
+		for _, view := range views {
+			out = append(out, presentExposure(view.Exposure))
+		}
+		return out, nil
+	})
 }
 
 func (s *Handler) commitMCPToolExposure(ctx context.Context, in protocol.SetMCPToolExposureRequest, outcome atomicOutcome) error {
-	return outcome.settleRefusal(ctx, s.setMCPToolExposure(ctx, in, outcome.acknowledgement()))
+	ref, err := tool.ParseRef(in.ToolID)
+	server, _, ok := ref.MCP()
+	if err != nil || !ok || server.Key() != in.ServerID {
+		return protocol.ErrInvalidParams
+	}
+	reply := atomicReply(outcome.complete, func(exposure mcpapp.Exposure) ([]byte, error) {
+		return encodeAtomicResult(outcome.method, new(presentExposure(exposure)))
+	})
+	err = s.mcp.SetToolExposure(ctx, ref, in.Version, in.Enabled, reply)
+	if errors.Is(err, mcpapp.ErrDirectoryRevisionConflict) {
+		err = protocol.ErrSourceChanged
+	}
+	return wireMCPError(err)
 }
 
-func (s *Handler) setMCPToolExposure(ctx context.Context, in protocol.SetMCPToolExposureRequest, complete operation.Reply[struct{}]) error {
-	ref, err := toolRefFromWire(protocol.ToolRef{Type: protocol.ToolRefMCP, Server: &in.Server, Name: in.Name})
-	if err != nil {
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+func wireMCPError(err error) error {
+	if active, ok := errors.AsType[mcpapp.AuthorizationConflict](err); ok {
+		return protocol.ReferencedFailure(protocol.ErrAuthInProgress, protocol.Ref{Type: "Authorization", ID: active.ID.String()}, active.Error(), err)
 	}
-	return wireMCPError(s.mcp.SetToolExposure(ctx, ref, in.Disabled, complete))
+	switch {
+	case errors.Is(err, mcpapp.ErrAuthorizationOwnerUnavailable), errors.Is(err, plugin.ErrUnavailable):
+		return protocol.ErrConnectorUnavailable
+	case errors.Is(err, mcpapp.ErrOwnedByInstallation):
+		return protocol.ErrServerManaged
+	case errors.Is(err, mcpapp.ErrDirectoryRevisionConflict), errors.Is(err, plugin.ErrStale):
+		return protocol.ErrVersionConflict
+	case errors.Is(err, mcpapp.ErrUnknownServer):
+		return protocol.ErrNotFound
+	case errors.Is(err, mcpapp.ErrServerAlreadyExists):
+		return protocol.ErrServerExists
+	case errors.Is(err, mcpapp.ErrServerDisabled):
+		return protocol.ErrServerDisabled
+	case errors.Is(err, mcpapp.ErrServerBusy):
+		return protocol.ErrServerBusy
+	case errors.Is(err, mcpapp.ErrAuthorizationStartRetired):
+		return protocol.ErrCommandRetired
+	case errors.Is(err, mcpapp.ErrAuthorizationAttemptNotFound):
+		return protocol.ErrAuthExpired
+	case errors.Is(err, mcpapp.ErrAuthorizationUnsupported):
+		return protocol.ErrAuthUnsupported
+	case errors.Is(err, mcpserver.ErrInvalidSecret):
+		return protocol.ErrSecretInvalid
+	case errors.Is(err, mcpserver.ErrLaunchForbidden):
+		return protocol.ErrLaunchForbidden
+	case errors.Is(err, mcpserver.ErrEndpointForbidden):
+		return protocol.ErrEndpointForbidden
+	case errors.Is(err, mcpapp.ErrInvalidServerConfiguration):
+		return protocol.ErrInvalidParams
+	}
+	return err
 }

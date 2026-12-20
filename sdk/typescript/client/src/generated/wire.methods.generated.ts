@@ -7,39 +7,46 @@
 // fact in this file is read from the Contract Registry.
 
 import type {
-  AcquirePluginComponentRequest,
+  AcquireComponentRequest,
+  Annotation,
   AnswerSet,
-  ApplyWorktreeHandoffRequest,
   ApprovalPreview,
+  Background,
+  BackgroundPolicy,
   CallPluginRequest,
-  CallPluginResponse,
   CancelRunRequest,
   Cancellation,
-  ClosePluginBrowserRealmRequest,
+  CatalogStart,
+  Changes,
+  Checkout,
+  ChooseRoleRequest,
   CommandLookup,
+  ComposeRequest,
+  Composition,
   ConfigurePluginRequest,
+  Confirmation,
+  Content,
   ContractDoc,
-  CreateMCPAuthorizationAttemptRequest,
   CreateProjectRequest,
   CreateSessionRequest,
-  CreateTaskWorktreeRequest,
+  CreateTaskRequest,
   DeleteSessionRequest,
   Delivery,
   Diagnostic,
   Diff,
   DiscoverResponse,
+  DiscoverSkillsRequest,
+  Discovered,
   EffectiveMode,
-  ExportSessionRequest,
-  ExportSessionResponse,
-  ExportTrajectoryRequest,
-  ExportTrajectoryResponse,
+  ExportHistoryRequest,
+  Exported,
   FeedbackRequest,
-  FileContent,
-  FileListPage,
-  ForkSessionRequest,
+  FileRead,
+  Files,
+  Forked,
+  GetBackgroundRequest,
   GetCommandRequest,
   GetDiffRequest,
-  GetGoalRequest,
   GetInputRequest,
   GetItemRequest,
   GetModelRoleRequest,
@@ -51,97 +58,111 @@ import type {
   GetSessionRequest,
   GetSessionSnapshotRequest,
   Goal,
+  GoalSlot,
   GoalTarget,
-  GrepRequest,
-  GrepResult,
-  HooksListResult,
-  ImportSessionRequest,
-  ImportSessionResponse,
+  Handoff,
+  HandoffRequest,
+  HistoryOperationRequest,
+  HistoryPreview,
+  HistoryProposal,
+  Hooks,
   InputRecord,
   InspectToolRequest,
   InstallPluginRequest,
+  InvalidateContributionRequest,
   Item,
+  ListAttemptsRequest,
+  ListChangesRequest,
+  ListCompositionsRequest,
   ListFilesRequest,
-  ListHooksRequest,
+  ListGuidanceRequest,
   ListInputsRequest,
+  ListInvocationsRequest,
   ListItemsRequest,
-  ListModelEndpointsRequest,
-  ListModelInvocationsRequest,
+  ListMCPExposureRequest,
+  ListMCPServersRequest,
+  ListMCPToolsRequest,
+  ListManagedSkillsRequest,
   ListModelsRequest,
-  ListOfAgentDoc,
-  ListOfMCPServer,
-  ListOfMCPTool,
-  ListOfManagedSkill,
-  ListOfModel,
-  ListOfPluginBrowserRetention,
-  ListOfPluginComposition,
-  ListOfPluginInstallation,
-  ListOfPluginPointBinding,
-  ListOfPluginProviderSelection,
-  ListOfProvider,
-  ListOfSessionShell,
-  ListOfSkillProposal,
-  ListOfWorkspaceFileChange,
+  ListPluginCatalogRequest,
+  ListPluginsRequest,
   ListProjectsRequest,
+  ListProvidersRequest,
   ListRequestsRequest,
   ListResultsRequest,
+  ListRetentionRequest,
+  ListRolesRequest,
   ListRulesRequest,
   ListRunsRequest,
-  ListSessionTrajectoryRequest,
   ListSessionsRequest,
+  ListShellsRequest,
+  ListSkillProposalsRequest,
+  ListTasksRequest,
   ListToolsRequest,
+  ListTrajectoryRequest,
   ListWorkspacesRequest,
-  MCPAuthorizationAttempt,
-  MCPAuthorizationAttemptRef,
-  MCPDirectoryTarget,
-  MCPListToolsRequest,
-  MCPServerCandidate,
-  MCPServerRequest,
-  MCPTestResult,
-  MCPToolExposure,
-  OpenPluginBrowserRealmRequest,
+  MCPAuthDetail,
+  MCPAuthorization,
+  MCPAuthorizationRequest,
+  MCPExposure,
+  MCPServer,
+  MCPServerDraft,
+  MCPServerTarget,
+  Maintenance,
+  ManagedSkill,
+  OpenRealmRequest,
   OpenSetRequest,
+  PageOfAttempt,
+  PageOfCatalogEntry,
+  PageOfComposition,
   PageOfDelivery,
+  PageOfExecutable,
+  PageOfGuidance,
+  PageOfInvocation,
   PageOfItem,
-  PageOfModelEndpointInvocation,
-  PageOfModelInvocation,
+  PageOfMCPExposure,
+  PageOfMCPServer,
+  PageOfMCPTool,
+  PageOfManagedSkill,
+  PageOfModelInfo,
+  PageOfPluginInstallation,
   PageOfProject,
+  PageOfProvider,
   PageOfRequest,
   PageOfResultRecord,
+  PageOfRetention,
+  PageOfRole,
   PageOfRun,
   PageOfSessionCard,
+  PageOfShell,
+  PageOfSkillProposal,
   PageOfTool,
-  PageOfTrajectoryEntry,
+  PageOfTrace,
   PageOfWorkspace,
+  PageQuery,
   Plan,
-  PluginBrowserSession,
-  PluginBrowserUseGrant,
-  PluginChangeNotice,
-  PluginCommandRequest,
-  PluginComposition,
-  PluginEnablement,
+  PluginAssetRequest,
+  PluginInstallation,
   PluginLocaleCatalog,
-  PluginProviderSelection,
-  PluginReleaseRef,
-  PluginReleaseTracking,
-  PluginRequest,
-  PluginResource,
+  PluginOutput,
+  PluginStart,
+  PointResult,
   Policy,
   Preferences,
   PreviewRequest,
-  PreviewSessionForkRequest,
+  PreviewRestoreRequest,
+  Probe,
   Project,
-  ProjectBackgroundActivity,
-  ProjectBackgroundPolicy,
   Provider,
-  ProviderTestResult,
+  Publication,
   PutRuleRequest,
   ReadFileRequest,
   ReadPluginLocaleRequest,
-  ReadPluginResourceRequest,
-  ReadSessionShellRequest,
+  RealmClosure,
+  RealmOpened,
   Release,
   ReleaseID,
+  ReleaseShellRequest,
   RemoveRuleRequest,
   Removed,
   Request,
@@ -151,67 +172,74 @@ import type {
   Resolved,
   RespondRunRequest,
   Responded,
+  RestorePreview,
+  Restored,
   ResultRecord,
   RetireCommandRequest,
   Retirement,
+  ReviewSkillRequest,
+  ReviseGoalRequest,
+  Role,
   RoleModel,
-  RollbackSessionRequest,
-  RollbackSessionResponse,
+  RollbackResult,
   Rule,
   RuleSet,
   RunDetail,
-  RuntimeSubscribeRequest,
-  RuntimeSubscribeResponse,
-  SelectPluginProviderRequest,
+  SealRealmRequest,
+  Search,
+  SearchFilesRequest,
+  SelectPluginRequest,
   Session,
   SessionDefaults,
-  SessionForkPreview,
   SessionInfo,
-  SessionShellRequest,
+  SessionKey,
   SessionView,
   SetApprovalModeRequest,
+  SetBackgroundPolicyRequest,
   SetFavoriteRequest,
   SetHookTrustRequest,
   SetMCPToolExposureRequest,
   SetPlanModeRequest,
-  SetPluginCompositionRequest,
   SetPluginEnablementRequest,
   SetPluginReleaseTrackingRequest,
-  SetProjectBackgroundPolicyRequest,
   SetSessionDefaultsRequest,
+  SetSkillStateRequest,
+  Shell,
+  ShellStart,
   SkillDetail,
   SkillDetailRequest,
-  SkillDiscovery,
-  SkillNameRequest,
-  SkillProposalRef,
   StagePluginRequest,
   StartGoalRequest,
   StartRunRequest,
   Started,
   SteerRunRequest,
-  TaskWorktree,
-  TaskWorktreeCatalog,
-  TaskWorktreeCatalogRequest,
-  TaskWorktreeRequest,
+  StopShellRequest,
+  TaskKey,
+  TaskTree,
+  TestMCPServerRequest,
   TestProviderRequest,
-  UpdateGoalRequest,
+  TreeCatalog,
+  UninstallPluginRequest,
   UpdateMCPServerRequest,
   UpdateProjectRequest,
   UpdateProviderRequest,
   UpdateSessionRequest,
   UsageReport,
   UsageReportRequest,
+  Use,
+  WatchRuntimeRequest,
   WatchSessionRequest,
+  WatchShellRequest,
   WatchStart,
   Workspace,
-  WorkspaceCheckoutResult,
-  WorkspaceQuery,
-  WorktreeHandoff,
+  WorkspaceRequest,
 } from "./wire.generated";
 
 // Every capability key discovery may advertise. Private: it exists to
 // derive the union, and a published array with no reader would be a second table.
 const FEATURES = [
+  "approval",
+  "question",
   "reasoning",
   "multimodal",
   "compaction",
@@ -245,7 +273,6 @@ const METHOD_NAMES = [
   "trajectory.list",
   "sessions.setDefaults",
   "sessions.setFavorite",
-  "sessions.exportTrajectory",
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
@@ -254,9 +281,11 @@ const METHOD_NAMES = [
   "sessions.update",
   "sessions.delete",
   "history.preview",
+  "history.operation",
   "history.fork",
   "history.rollback",
   "history.export",
+  "history.previewRestore",
   "history.restore",
   "projects.background",
   "projects.setBackground",
@@ -300,27 +329,25 @@ const METHOD_NAMES = [
   "skills.discover",
   "skills.get",
   "skills.library",
-  "skills.library.archive",
-  "skills.library.restore",
   "skills.proposals",
-  "skills.proposals.approve",
-  "skills.proposals.reject",
+  "skills.setState",
+  "skills.review",
   "guidance.list",
-  "mcp.exposure",
-  "mcp.setExposure",
+  "host.executables",
   "mcp.servers",
   "mcp.create",
   "mcp.update",
   "mcp.delete",
   "mcp.test",
-  "mcp.tools",
   "mcp.reconnect",
+  "mcp.tools",
+  "mcp.exposure",
+  "mcp.setExposure",
   "mcp.authorize",
   "mcp.authorization",
   "host.openRealm",
   "host.acquire",
   "host.seal",
-  "plugins.getCommand",
   "plugins.stream",
   "host.invalidate",
   "plugins.asset",
@@ -335,6 +362,7 @@ const METHOD_NAMES = [
   "plugins.retention",
   "plugins.contract",
   "plugins.release",
+  "plugins.catalog",
   "plugins.list",
   "plugins.install",
   "plugins.stage",
@@ -352,10 +380,10 @@ const METHOD_NAMES = [
   "policy.setMode",
   "rules.list",
   "rules.remove",
+  "goals.get",
   "goals.start",
   "goals.revise",
   "goals.clear",
-  "goals.get",
   "goals.stop",
   "goals.resume",
   "providers.list",
@@ -396,10 +424,11 @@ const VALUE_METHOD_NAMES = [
   "commands.retire",
   "shells.list",
   "shells.watch",
+  "shells.stop",
+  "shells.release",
   "trajectory.list",
   "sessions.setDefaults",
   "sessions.setFavorite",
-  "sessions.exportTrajectory",
   "sessions.list",
   "sessions.get",
   "sessions.snapshot",
@@ -408,9 +437,11 @@ const VALUE_METHOD_NAMES = [
   "sessions.update",
   "sessions.delete",
   "history.preview",
+  "history.operation",
   "history.fork",
   "history.rollback",
   "history.export",
+  "history.previewRestore",
   "history.restore",
   "projects.background",
   "projects.setBackground",
@@ -441,6 +472,7 @@ const VALUE_METHOD_NAMES = [
   "tasks.list",
   "tasks.previewHandoff",
   "tasks.handoff",
+  "tasks.release",
   "workspaces.resolve",
   "workspaces.list",
   "workspaces.checkout",
@@ -454,16 +486,24 @@ const VALUE_METHOD_NAMES = [
   "skills.get",
   "skills.library",
   "skills.proposals",
+  "skills.setState",
+  "skills.review",
   "guidance.list",
-  "mcp.exposure",
+  "host.executables",
   "mcp.servers",
+  "mcp.create",
+  "mcp.update",
+  "mcp.delete",
   "mcp.test",
+  "mcp.reconnect",
   "mcp.tools",
+  "mcp.exposure",
+  "mcp.setExposure",
   "mcp.authorize",
   "mcp.authorization",
   "host.openRealm",
   "host.acquire",
-  "plugins.getCommand",
+  "host.seal",
   "plugins.stream",
   "plugins.asset",
   "plugins.locale",
@@ -477,6 +517,7 @@ const VALUE_METHOD_NAMES = [
   "plugins.retention",
   "plugins.contract",
   "plugins.release",
+  "plugins.catalog",
   "plugins.list",
   "plugins.install",
   "plugins.stage",
@@ -484,7 +525,9 @@ const VALUE_METHOD_NAMES = [
   "plugins.track",
   "plugins.configure",
   "plugins.setEnabled",
+  "plugins.uninstall",
   "hooks.list",
+  "hooks.setTrust",
   "rules.put",
   "policy.get",
   "policy.effective",
@@ -492,9 +535,11 @@ const VALUE_METHOD_NAMES = [
   "policy.setMode",
   "rules.list",
   "rules.remove",
+  "goals.get",
   "goals.start",
   "goals.revise",
-  "goals.get",
+  "goals.clear",
+  "goals.stop",
   "goals.resume",
   "providers.list",
   "providers.update",
@@ -505,6 +550,7 @@ const VALUE_METHOD_NAMES = [
   "tools.list",
   "tools.inspect",
   "usage.report",
+  "feedback.record",
 ] as const;
 
 type WireValueMethodName = (typeof VALUE_METHOD_NAMES)[number];
@@ -515,10 +561,10 @@ export function wireMethodReturnsValue(
   return (VALUE_METHOD_NAMES as readonly string[]).includes(method);
 }
 
-export type WireOperationKind = "command" | "extension" | "notice" | "query" | "subscription";
+export type WireOperationKind = "command" | "extension" | "query" | "subscription";
 export type WireResponseKind = "stream" | "unary";
-export type WireIdempotencyPolicy = "none" | "ownerPlugin" | "ownerRun" | "replayResponse" | "requiredReplayResponse";
-export type WirePaginationKind = "cursor" | "none";
+export type WireIdempotencyPolicy = "none" | "ownerPlugin" | "ownerRun" | "ownerRuntime";
+export type WirePaginationKind = "cursor" | "nestedCursor" | "none";
 
 export interface WireMethodPolicy {
   operation: WireOperationKind;
@@ -546,7 +592,7 @@ export const WIRE_METHOD_POLICY = {
   "commands.retire": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -555,7 +601,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "shells.watch": {
     operation: "subscription",
@@ -567,15 +613,15 @@ export const WIRE_METHOD_POLICY = {
   "shells.stop": {
     operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "shells.release": {
     operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "trajectory.list": {
@@ -588,22 +634,15 @@ export const WIRE_METHOD_POLICY = {
   "sessions.setDefaults": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "sessions.setFavorite": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
-    pagination: "none",
-  },
-  "sessions.exportTrajectory": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
     pagination: "none",
   },
   "sessions.list": {
@@ -637,21 +676,21 @@ export const WIRE_METHOD_POLICY = {
   "sessions.create": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "sessions.update": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "sessions.delete": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -662,21 +701,35 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "history.operation": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "none",
+  },
   "history.fork": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "history.rollback": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "history.export": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "history.previewRestore": {
     operation: "query",
     response: "unary",
     idempotency: "none",
@@ -686,7 +739,7 @@ export const WIRE_METHOD_POLICY = {
   "history.restore": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -695,12 +748,12 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "nestedCursor",
   },
   "projects.setBackground": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -721,14 +774,14 @@ export const WIRE_METHOD_POLICY = {
   "projects.create": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "projects.update": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -763,7 +816,7 @@ export const WIRE_METHOD_POLICY = {
   "runs.cancel": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -868,7 +921,7 @@ export const WIRE_METHOD_POLICY = {
   "tasks.create": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -877,7 +930,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "tasks.previewHandoff": {
     operation: "query",
@@ -889,14 +942,14 @@ export const WIRE_METHOD_POLICY = {
   "tasks.handoff": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "tasks.release": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -926,7 +979,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "changes.diff": {
     operation: "query",
@@ -940,7 +993,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "files.list": {
     operation: "query",
@@ -968,7 +1021,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "skills.get": {
     operation: "query",
@@ -982,40 +1035,26 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
-  },
-  "skills.library.archive": {
-    operation: "command",
-    response: "unary",
-    idempotency: "requiredReplayResponse",
-    returnsDecision: true,
-    pagination: "none",
-  },
-  "skills.library.restore": {
-    operation: "command",
-    response: "unary",
-    idempotency: "requiredReplayResponse",
-    returnsDecision: true,
-    pagination: "none",
+    pagination: "cursor",
   },
   "skills.proposals": {
     operation: "query",
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
-  "skills.proposals.approve": {
+  "skills.setState": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
-  "skills.proposals.reject": {
+  "skills.review": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1024,55 +1063,55 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
-  "mcp.exposure": {
+  "host.executables": {
     operation: "query",
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
-  },
-  "mcp.setExposure": {
-    operation: "command",
-    response: "unary",
-    idempotency: "replayResponse",
-    returnsDecision: true,
-    pagination: "none",
+    pagination: "cursor",
   },
   "mcp.servers": {
     operation: "query",
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "mcp.create": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "mcp.update": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "mcp.delete": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "mcp.test": {
-    operation: "query",
+    operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "mcp.reconnect": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "mcp.tools": {
@@ -1080,19 +1119,26 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
-  "mcp.reconnect": {
+  "mcp.exposure": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "cursor",
+  },
+  "mcp.setExposure": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "mcp.authorize": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1106,29 +1152,22 @@ export const WIRE_METHOD_POLICY = {
   "host.openRealm": {
     operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "host.acquire": {
     operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "host.seal": {
     operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
-    pagination: "none",
-  },
-  "plugins.getCommand": {
-    operation: "query",
-    response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "plugins.stream": {
@@ -1139,10 +1178,10 @@ export const WIRE_METHOD_POLICY = {
     pagination: "none",
   },
   "host.invalidate": {
-    operation: "notice",
+    operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "plugins.asset": {
@@ -1185,12 +1224,12 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "bindings.choose": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1199,12 +1238,12 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "bindings.compose": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1213,7 +1252,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "plugins.contract": {
     operation: "query",
@@ -1229,59 +1268,66 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "plugins.catalog": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    returnsDecision: false,
+    pagination: "cursor",
+  },
   "plugins.list": {
     operation: "query",
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "plugins.install": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.stage": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.select": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.track": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.configure": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.setEnabled": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "plugins.uninstall": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1295,14 +1341,14 @@ export const WIRE_METHOD_POLICY = {
   "hooks.setTrust": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "rules.put": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1323,14 +1369,14 @@ export const WIRE_METHOD_POLICY = {
   "policy.setPlanMode": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "policy.setMode": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1344,28 +1390,7 @@ export const WIRE_METHOD_POLICY = {
   "rules.remove": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
-    returnsDecision: true,
-    pagination: "none",
-  },
-  "goals.start": {
-    operation: "command",
-    response: "unary",
-    idempotency: "replayResponse",
-    returnsDecision: true,
-    pagination: "none",
-  },
-  "goals.revise": {
-    operation: "command",
-    response: "unary",
-    idempotency: "replayResponse",
-    returnsDecision: true,
-    pagination: "none",
-  },
-  "goals.clear": {
-    operation: "command",
-    response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1376,17 +1401,38 @@ export const WIRE_METHOD_POLICY = {
     returnsDecision: false,
     pagination: "none",
   },
+  "goals.start": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "goals.revise": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
+  "goals.clear": {
+    operation: "command",
+    response: "unary",
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
+    pagination: "none",
+  },
   "goals.stop": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "goals.resume": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1395,20 +1441,20 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "providers.update": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
   "providers.test": {
-    operation: "query",
+    operation: "command",
     response: "unary",
-    idempotency: "none",
-    returnsDecision: false,
+    idempotency: "ownerRuntime",
+    returnsDecision: true,
     pagination: "none",
   },
   "models.list": {
@@ -1416,7 +1462,7 @@ export const WIRE_METHOD_POLICY = {
     response: "unary",
     idempotency: "none",
     returnsDecision: false,
-    pagination: "none",
+    pagination: "cursor",
   },
   "models.role": {
     operation: "query",
@@ -1428,7 +1474,7 @@ export const WIRE_METHOD_POLICY = {
   "models.setRole": {
     operation: "command",
     response: "unary",
-    idempotency: "requiredReplayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
@@ -1456,13 +1502,13 @@ export const WIRE_METHOD_POLICY = {
   "feedback.record": {
     operation: "command",
     response: "unary",
-    idempotency: "replayResponse",
+    idempotency: "ownerRuntime",
     returnsDecision: true,
     pagination: "none",
   },
 } as const satisfies { readonly [M in WireMethodName]: WireMethodPolicy };
 
-const RESPONSE_REPLAY_POLICIES: readonly WireIdempotencyPolicy[] = ["replayResponse", "requiredReplayResponse"];
+const RESPONSE_REPLAY_POLICIES: readonly WireIdempotencyPolicy[] = ["ownerRuntime"];
 
 export function wireMethodReplaysResponse(method: WireMethodName): boolean {
   return RESPONSE_REPLAY_POLICIES.includes(WIRE_METHOD_POLICY[method].idempotency);
@@ -1471,13 +1517,12 @@ export function wireMethodReplaysResponse(method: WireMethodName): boolean {
 /** Commands whose request identity includes an idempotency key. */
 export type WireMutationMethodName = {
   [M in WireMethodName]: (typeof WIRE_METHOD_POLICY)[M]["operation"] extends "command"
-    ? (typeof WIRE_METHOD_POLICY)[M]["idempotency"] extends "none" ? never : M
+    ? M
     : never;
 }[WireMethodName];
 
 export function wireMethodRequiresIdempotency(method: WireMethodName): method is WireMutationMethodName {
-  const policy = WIRE_METHOD_POLICY[method];
-  return policy.operation === "command" && policy.idempotency !== "none";
+  return WIRE_METHOD_POLICY[method].operation === "command";
 }
 
 /** Every cursor-paginated method, derived from the method policy above. */
@@ -1499,19 +1544,6 @@ export function wireAcknowledgementCheck(
   params: unknown,
 ): ((result: unknown) => string | undefined) | undefined {
   switch (method) {
-    case "shells.watch": {
-      const request = params as WireParams<"shells.watch">;
-      const expected = {
-        "sessionId": request["sessionId"],
-        "shellId": request["shellId"],
-      };
-      return (value) => {
-        const result = value as WireResult<"shells.watch">;
-        if (result["sessionId"] !== expected["sessionId"]) return "sessionId";
-        if (result["shellId"] !== expected["shellId"]) return "shellId";
-        return undefined;
-      };
-    }
     case "runs.respond": {
       const request = params as WireParams<"runs.respond">;
       const expected = {
@@ -1570,10 +1602,7 @@ export const WIRE_CAPABILITY_POLICY: {
   readonly [M in WireMethodName]?: readonly WireCapabilityRule[];
 } = {
   "trajectory.list": [
-    { when: [{ field: "includeDescendants", operator: "true" }], requires: ["childRuns"] },
-  ],
-  "sessions.exportTrajectory": [
-    { requires: ["sessionExport"] },
+    { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
   ],
   "sessions.snapshot": [
     { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
@@ -1585,16 +1614,15 @@ export const WIRE_CAPABILITY_POLICY: {
     { when: [{ field: "workspaceId", operator: "present" }], requires: ["relocate"] },
   ],
   "history.preview": [
-    { requires: ["git"] },
-  ],
-  "history.fork": [
-    { when: [{ field: "worktree", operator: "present" }], requires: ["git"] },
-  ],
-  "history.rollback": [
-    { when: [{ field: "restoreType", operator: "equals", value: "files" }], requires: ["checkpoints"] },
-    { when: [{ field: "restoreType", operator: "equals", value: "both" }], requires: ["checkpoints"] },
+    { when: [{ field: "scope", operator: "equals", value: "files" }], requires: ["checkpoints"] },
+    { when: [{ field: "scope", operator: "equals", value: "historyAndFiles" }], requires: ["checkpoints"] },
+    { when: [{ field: "newTask", operator: "true" }], requires: ["git"] },
   ],
   "history.export": [
+    { requires: ["sessionExport"] },
+    { when: [{ field: "includeChildren", operator: "true" }], requires: ["childRuns"] },
+  ],
+  "history.previewRestore": [
     { requires: ["sessionExport"] },
   ],
   "history.restore": [
@@ -1637,9 +1665,6 @@ export const WIRE_CAPABILITY_POLICY: {
   "changes.diff": [
     { requires: ["git"] },
   ],
-  "runtime.watch": [
-    { when: [{ field: "watches", operator: "present" }], requires: ["fileWatch"] },
-  ],
   "skills.discover": [
     { requires: ["skills"] },
   ],
@@ -1649,25 +1674,16 @@ export const WIRE_CAPABILITY_POLICY: {
   "skills.library": [
     { requires: ["skills"] },
   ],
-  "skills.library.archive": [
-    { requires: ["skills"] },
-  ],
-  "skills.library.restore": [
-    { requires: ["skills"] },
-  ],
   "skills.proposals": [
     { requires: ["skills"] },
   ],
-  "skills.proposals.approve": [
+  "skills.setState": [
     { requires: ["skills"] },
   ],
-  "skills.proposals.reject": [
+  "skills.review": [
     { requires: ["skills"] },
   ],
-  "mcp.exposure": [
-    { requires: ["mcp"] },
-  ],
-  "mcp.setExposure": [
+  "host.executables": [
     { requires: ["mcp"] },
   ],
   "mcp.servers": [
@@ -1685,10 +1701,16 @@ export const WIRE_CAPABILITY_POLICY: {
   "mcp.test": [
     { requires: ["mcp"] },
   ],
+  "mcp.reconnect": [
+    { requires: ["mcp"] },
+  ],
   "mcp.tools": [
     { requires: ["mcp"] },
   ],
-  "mcp.reconnect": [
+  "mcp.exposure": [
+    { requires: ["mcp"] },
+  ],
+  "mcp.setExposure": [
     { requires: ["mcp"] },
   ],
   "mcp.authorize": [
@@ -1704,9 +1726,6 @@ export const WIRE_CAPABILITY_POLICY: {
     { requires: ["plugins"] },
   ],
   "host.seal": [
-    { requires: ["plugins"] },
-  ],
-  "plugins.getCommand": [
     { requires: ["plugins"] },
   ],
   "plugins.stream": [
@@ -1751,6 +1770,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "plugins.release": [
     { requires: ["plugins"] },
   ],
+  "plugins.catalog": [
+    { requires: ["plugins"] },
+  ],
   "plugins.list": [
     { requires: ["plugins"] },
   ],
@@ -1778,6 +1800,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "policy.setPlanMode": [
     { requires: ["plan"] },
   ],
+  "goals.get": [
+    { requires: ["goals"] },
+  ],
   "goals.start": [
     { requires: ["goals"] },
   ],
@@ -1785,9 +1810,6 @@ export const WIRE_CAPABILITY_POLICY: {
     { requires: ["goals"] },
   ],
   "goals.clear": [
-    { requires: ["goals"] },
-  ],
-  "goals.get": [
     { requires: ["goals"] },
   ],
   "goals.stop": [
@@ -1803,14 +1825,13 @@ export interface WireShapes {
   "runtime.describe": { params: Record<string, never>; result: DiscoverResponse };
   "commands.get": { params: GetCommandRequest; result: CommandLookup };
   "commands.retire": { params: RetireCommandRequest; result: Retirement };
-  "shells.list": { params: GetSessionRequest; result: ListOfSessionShell };
-  "shells.watch": { params: ReadSessionShellRequest; result: SessionShellRequest };
-  "shells.stop": { params: SessionShellRequest };
-  "shells.release": { params: SessionShellRequest };
-  "trajectory.list": { params: ListSessionTrajectoryRequest; result: PageOfTrajectoryEntry };
+  "shells.list": { params: ListShellsRequest; result: PageOfShell };
+  "shells.watch": { params: WatchShellRequest; result: ShellStart };
+  "shells.stop": { params: StopShellRequest; result: Shell };
+  "shells.release": { params: ReleaseShellRequest; result: Removed };
+  "trajectory.list": { params: ListTrajectoryRequest; result: PageOfTrace };
   "sessions.setDefaults": { params: SetSessionDefaultsRequest; result: SessionDefaults };
   "sessions.setFavorite": { params: SetFavoriteRequest; result: Preferences };
-  "sessions.exportTrajectory": { params: ExportTrajectoryRequest; result: ExportTrajectoryResponse };
   "sessions.list": { params: ListSessionsRequest; result: PageOfSessionCard };
   "sessions.get": { params: GetSessionRequest; result: SessionInfo };
   "sessions.snapshot": { params: GetSessionSnapshotRequest; result: SessionView };
@@ -1818,19 +1839,21 @@ export interface WireShapes {
   "sessions.create": { params: CreateSessionRequest; result: SessionInfo };
   "sessions.update": { params: UpdateSessionRequest; result: Session };
   "sessions.delete": { params: DeleteSessionRequest; result: Removed };
-  "history.preview": { params: PreviewSessionForkRequest; result: SessionForkPreview };
-  "history.fork": { params: ForkSessionRequest; result: Session };
-  "history.rollback": { params: RollbackSessionRequest; result: RollbackSessionResponse };
-  "history.export": { params: ExportSessionRequest; result: ExportSessionResponse };
-  "history.restore": { params: ImportSessionRequest; result: ImportSessionResponse };
-  "projects.background": { params: GetProjectRequest; result: ProjectBackgroundActivity };
-  "projects.setBackground": { params: SetProjectBackgroundPolicyRequest; result: ProjectBackgroundPolicy };
+  "history.preview": { params: HistoryProposal; result: HistoryPreview };
+  "history.operation": { params: HistoryOperationRequest; result: Maintenance };
+  "history.fork": { params: Confirmation; result: Forked };
+  "history.rollback": { params: Confirmation; result: RollbackResult };
+  "history.export": { params: ExportHistoryRequest; result: Exported };
+  "history.previewRestore": { params: PreviewRestoreRequest; result: RestorePreview };
+  "history.restore": { params: Confirmation; result: Restored };
+  "projects.background": { params: GetBackgroundRequest; result: Background };
+  "projects.setBackground": { params: SetBackgroundPolicyRequest; result: BackgroundPolicy };
   "projects.list": { params: ListProjectsRequest; result: PageOfProject };
   "projects.get": { params: GetProjectRequest; result: Project };
   "projects.create": { params: CreateProjectRequest; result: Project };
   "projects.update": { params: UpdateProjectRequest; result: Project };
-  "invocations.attempts": { params: ListModelEndpointsRequest; result: PageOfModelEndpointInvocation };
-  "invocations.list": { params: ListModelInvocationsRequest; result: PageOfModelInvocation };
+  "invocations.attempts": { params: ListAttemptsRequest; result: PageOfAttempt };
+  "invocations.list": { params: ListInvocationsRequest; result: PageOfInvocation };
   "runs.start": { params: StartRunRequest; result: Started };
   "runs.respond": { params: RespondRunRequest; result: Responded };
   "runs.cancel": { params: CancelRunRequest; result: Cancellation };
@@ -1848,68 +1871,67 @@ export interface WireShapes {
   "items.results": { params: ListResultsRequest; result: PageOfResultRecord };
   "inputs.get": { params: GetInputRequest; result: InputRecord };
   "inputs.list": { params: ListInputsRequest; result: PageOfDelivery };
-  "tasks.create": { params: CreateTaskWorktreeRequest; result: TaskWorktree };
-  "tasks.list": { params: TaskWorktreeCatalogRequest; result: TaskWorktreeCatalog };
-  "tasks.previewHandoff": { params: TaskWorktreeRequest; result: WorktreeHandoff };
-  "tasks.handoff": { params: ApplyWorktreeHandoffRequest; result: WorktreeHandoff };
-  "tasks.release": { params: TaskWorktreeRequest };
+  "tasks.create": { params: CreateTaskRequest; result: TaskTree };
+  "tasks.list": { params: ListTasksRequest; result: TreeCatalog };
+  "tasks.previewHandoff": { params: TaskKey; result: Handoff };
+  "tasks.handoff": { params: HandoffRequest; result: TaskTree };
+  "tasks.release": { params: TaskKey; result: TaskTree };
   "workspaces.resolve": { params: ResolveWorkspaceRequest; result: Workspace };
   "workspaces.list": { params: ListWorkspacesRequest; result: PageOfWorkspace };
-  "workspaces.checkout": { params: WorkspaceQuery; result: WorkspaceCheckoutResult };
-  "changes.list": { params: WorkspaceQuery; result: ListOfWorkspaceFileChange };
+  "workspaces.checkout": { params: WorkspaceRequest; result: Checkout | null };
+  "changes.list": { params: ListChangesRequest; result: Changes };
   "changes.diff": { params: GetDiffRequest; result: Diff };
-  "files.search": { params: GrepRequest; result: GrepResult };
-  "files.list": { params: ListFilesRequest; result: FileListPage };
-  "files.read": { params: ReadFileRequest; result: FileContent };
-  "runtime.watch": { params: RuntimeSubscribeRequest; result: RuntimeSubscribeResponse };
-  "skills.discover": { params: WorkspaceQuery; result: SkillDiscovery };
+  "files.search": { params: SearchFilesRequest; result: Search };
+  "files.list": { params: ListFilesRequest; result: Files };
+  "files.read": { params: ReadFileRequest; result: FileRead };
+  "runtime.watch": { params: WatchRuntimeRequest; result: CatalogStart };
+  "skills.discover": { params: DiscoverSkillsRequest; result: Discovered };
   "skills.get": { params: SkillDetailRequest; result: SkillDetail };
-  "skills.library": { params: Record<string, never>; result: ListOfManagedSkill };
-  "skills.library.archive": { params: SkillNameRequest };
-  "skills.library.restore": { params: SkillNameRequest };
-  "skills.proposals": { params: WorkspaceQuery; result: ListOfSkillProposal };
-  "skills.proposals.approve": { params: SkillProposalRef };
-  "skills.proposals.reject": { params: SkillProposalRef };
-  "guidance.list": { params: WorkspaceQuery; result: ListOfAgentDoc };
-  "mcp.exposure": { params: MCPServerRequest; result: MCPToolExposure };
-  "mcp.setExposure": { params: SetMCPToolExposureRequest };
-  "mcp.servers": { params: Record<string, never>; result: ListOfMCPServer };
-  "mcp.create": { params: MCPServerCandidate };
-  "mcp.update": { params: UpdateMCPServerRequest };
-  "mcp.delete": { params: MCPDirectoryTarget };
-  "mcp.test": { params: MCPServerCandidate; result: MCPTestResult };
-  "mcp.tools": { params: MCPListToolsRequest; result: ListOfMCPTool };
-  "mcp.reconnect": { params: MCPServerRequest };
-  "mcp.authorize": { params: CreateMCPAuthorizationAttemptRequest; result: MCPAuthorizationAttemptRef };
-  "mcp.authorization": { params: MCPAuthorizationAttemptRef; result: MCPAuthorizationAttempt };
-  "host.openRealm": { params: OpenPluginBrowserRealmRequest; result: PluginBrowserSession };
-  "host.acquire": { params: AcquirePluginComponentRequest; result: PluginBrowserUseGrant };
-  "host.seal": { params: ClosePluginBrowserRealmRequest };
-  "plugins.getCommand": { params: PluginCommandRequest; result: CallPluginRequest };
-  "plugins.stream": { params: CallPluginRequest; result: Record<string, never> };
-  "host.invalidate": { params: PluginChangeNotice };
-  "plugins.asset": { params: ReadPluginResourceRequest; result: PluginResource };
+  "skills.library": { params: ListManagedSkillsRequest; result: PageOfManagedSkill };
+  "skills.proposals": { params: ListSkillProposalsRequest; result: PageOfSkillProposal };
+  "skills.setState": { params: SetSkillStateRequest; result: ManagedSkill };
+  "skills.review": { params: ReviewSkillRequest; result: Publication };
+  "guidance.list": { params: ListGuidanceRequest; result: PageOfGuidance };
+  "host.executables": { params: PageQuery; result: PageOfExecutable };
+  "mcp.servers": { params: ListMCPServersRequest; result: PageOfMCPServer };
+  "mcp.create": { params: MCPServerDraft; result: MCPServer };
+  "mcp.update": { params: UpdateMCPServerRequest; result: MCPServer };
+  "mcp.delete": { params: MCPServerTarget; result: Removed };
+  "mcp.test": { params: TestMCPServerRequest; result: Probe };
+  "mcp.reconnect": { params: MCPServerTarget; result: MCPServer };
+  "mcp.tools": { params: ListMCPToolsRequest; result: PageOfMCPTool };
+  "mcp.exposure": { params: ListMCPExposureRequest; result: PageOfMCPExposure };
+  "mcp.setExposure": { params: SetMCPToolExposureRequest; result: MCPExposure };
+  "mcp.authorize": { params: MCPServerTarget; result: MCPAuthorization };
+  "mcp.authorization": { params: MCPAuthorizationRequest; result: MCPAuthDetail };
+  "host.openRealm": { params: OpenRealmRequest; result: RealmOpened };
+  "host.acquire": { params: AcquireComponentRequest; result: Use };
+  "host.seal": { params: SealRealmRequest; result: RealmClosure };
+  "plugins.stream": { params: CallPluginRequest; result: PluginStart };
+  "host.invalidate": { params: InvalidateContributionRequest };
+  "plugins.asset": { params: PluginAssetRequest; result: Content };
   "plugins.locale": { params: ReadPluginLocaleRequest; result: PluginLocaleCatalog };
-  "bindings.point": { params: ResolvePluginPointRequest; result: ListOfPluginPointBinding };
+  "bindings.point": { params: ResolvePluginPointRequest; result: PointResult };
   "bindings.resolve": { params: ResolveBindingsRequest; result: Resolved };
-  "plugins.call": { params: CallPluginRequest; result: CallPluginResponse };
-  "bindings.roles": { params: Record<string, never>; result: ListOfPluginProviderSelection };
-  "bindings.choose": { params: SelectPluginProviderRequest; result: PluginProviderSelection };
-  "bindings.compositions": { params: Record<string, never>; result: ListOfPluginComposition };
-  "bindings.compose": { params: SetPluginCompositionRequest; result: PluginComposition };
-  "plugins.retention": { params: Record<string, never>; result: ListOfPluginBrowserRetention };
+  "plugins.call": { params: CallPluginRequest; result: PluginOutput };
+  "bindings.roles": { params: ListRolesRequest; result: PageOfRole };
+  "bindings.choose": { params: ChooseRoleRequest; result: Role };
+  "bindings.compositions": { params: ListCompositionsRequest; result: PageOfComposition };
+  "bindings.compose": { params: ComposeRequest; result: Composition };
+  "plugins.retention": { params: ListRetentionRequest; result: PageOfRetention };
   "plugins.contract": { params: GetPluginContractRequest; result: ContractDoc };
   "plugins.release": { params: ReleaseID; result: Release };
-  "plugins.list": { params: Record<string, never>; result: ListOfPluginInstallation };
-  "plugins.install": { params: InstallPluginRequest; result: PluginReleaseRef };
-  "plugins.stage": { params: StagePluginRequest; result: PluginReleaseRef };
-  "plugins.select": { params: PluginReleaseRef; result: PluginReleaseRef };
-  "plugins.track": { params: SetPluginReleaseTrackingRequest; result: PluginReleaseTracking };
-  "plugins.configure": { params: ConfigurePluginRequest; result: PluginReleaseRef };
-  "plugins.setEnabled": { params: SetPluginEnablementRequest; result: PluginEnablement };
-  "plugins.uninstall": { params: PluginRequest };
-  "hooks.list": { params: ListHooksRequest; result: HooksListResult };
-  "hooks.setTrust": { params: SetHookTrustRequest };
+  "plugins.catalog": { params: ListPluginCatalogRequest; result: PageOfCatalogEntry };
+  "plugins.list": { params: ListPluginsRequest; result: PageOfPluginInstallation };
+  "plugins.install": { params: InstallPluginRequest; result: PluginInstallation };
+  "plugins.stage": { params: StagePluginRequest; result: PluginInstallation };
+  "plugins.select": { params: SelectPluginRequest; result: PluginInstallation };
+  "plugins.track": { params: SetPluginReleaseTrackingRequest; result: PluginInstallation };
+  "plugins.configure": { params: ConfigurePluginRequest; result: PluginInstallation };
+  "plugins.setEnabled": { params: SetPluginEnablementRequest; result: PluginInstallation };
+  "plugins.uninstall": { params: UninstallPluginRequest; result: Removed };
+  "hooks.list": { params: WorkspaceRequest; result: Hooks };
+  "hooks.setTrust": { params: SetHookTrustRequest; result: Hooks };
   "rules.put": { params: PutRuleRequest; result: Rule };
   "policy.get": { params: Record<string, never>; result: Policy };
   "policy.effective": { params: GetSessionRequest; result: EffectiveMode };
@@ -1917,22 +1939,22 @@ export interface WireShapes {
   "policy.setMode": { params: SetApprovalModeRequest; result: Policy };
   "rules.list": { params: ListRulesRequest; result: RuleSet };
   "rules.remove": { params: RemoveRuleRequest; result: Removed };
+  "goals.get": { params: SessionKey; result: GoalSlot };
   "goals.start": { params: StartGoalRequest; result: Goal };
-  "goals.revise": { params: UpdateGoalRequest; result: Goal };
-  "goals.clear": { params: GoalTarget };
-  "goals.get": { params: GetGoalRequest; result: Goal | null };
-  "goals.stop": { params: GoalTarget };
+  "goals.revise": { params: ReviseGoalRequest; result: Goal };
+  "goals.clear": { params: GoalTarget; result: GoalSlot };
+  "goals.stop": { params: GoalTarget; result: Goal };
   "goals.resume": { params: GoalTarget; result: Goal };
-  "providers.list": { params: Record<string, never>; result: ListOfProvider };
+  "providers.list": { params: ListProvidersRequest; result: PageOfProvider };
   "providers.update": { params: UpdateProviderRequest; result: Provider };
-  "providers.test": { params: TestProviderRequest; result: ProviderTestResult };
-  "models.list": { params: ListModelsRequest; result: ListOfModel };
+  "providers.test": { params: TestProviderRequest; result: Probe };
+  "models.list": { params: ListModelsRequest; result: PageOfModelInfo };
   "models.role": { params: GetModelRoleRequest; result: RoleModel };
   "models.setRole": { params: RoleModel; result: RoleModel };
   "tools.list": { params: ListToolsRequest; result: PageOfTool };
   "tools.inspect": { params: InspectToolRequest; result: Diagnostic };
   "usage.report": { params: UsageReportRequest; result: UsageReport };
-  "feedback.record": { params: FeedbackRequest };
+  "feedback.record": { params: FeedbackRequest; result: Annotation };
 }
 
 export type WireParams<M extends WireMethodName> = WireShapes[M]["params"];

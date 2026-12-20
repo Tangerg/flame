@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -23,21 +24,44 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-type endpointJournal interface {
+type endpointStore interface {
 	StartEndpointInvocation(context.Context, modelref.EndpointInvocation, string) error
 	SettleEndpointInvocation(context.Context, modelref.EndpointInvocation, modelref.EndpointOutcome) error
 	DiscardUnexecutedEndpoint(context.Context, modelref.EndpointInvocation) error
 }
 
+type EndpointJournal struct {
+	store   endpointStore
+	publish invalidation.Publish
+}
+
+func NewEndpointJournal(store endpointStore, publish invalidation.Publish) (*EndpointJournal, error) {
+	if lo.IsNil(store) || publish == nil {
+		return nil, errors.New("model: endpoint store and invalidations are required")
+	}
+	return &EndpointJournal{store: store, publish: publish}, nil
+}
+
+func (j *EndpointJournal) start(ctx context.Context, invocation modelref.EndpointInvocation) error {
+	return j.committed(invocation, j.store.StartEndpointInvocation(ctx, invocation, executionctx.EndpointOwner(ctx)))
+}
+
+func (j *EndpointJournal) committed(invocation modelref.EndpointInvocation, err error) error {
+	if err == nil {
+		j.publish.Notify(invalidation.InSession(invalidation.Usage, invocation.SessionID))
+	}
+	return err
+}
+
 type ObservedResolver struct {
 	resolver ChatModelResolver
-	journal  endpointJournal
+	journal  *EndpointJournal
 }
 
 var errCallerRequired = errors.New("model: the calling owner's invocation is required")
 
-func NewObservedResolver(resolver ChatModelResolver, journal endpointJournal) (*ObservedResolver, error) {
-	if lo.IsNil(resolver) || lo.IsNil(journal) {
+func NewObservedResolver(resolver ChatModelResolver, journal *EndpointJournal) (*ObservedResolver, error) {
+	if lo.IsNil(resolver) || journal == nil {
 		return nil, errors.New("model: resolver and endpoint journal are required")
 	}
 	return &ObservedResolver{resolver: resolver, journal: journal}, nil
@@ -71,13 +95,13 @@ func (r *ObservedResolver) observe(selection flamemodel.Selection, resolved Reso
 	return resolved.WithModel(bound)
 }
 
-func (r *ObservedResolver) ValidateChatModel(ctx context.Context, providerID, model string) error {
-	return validateByOpening(ctx, providerID, model, r.ResolveChat)
+func (r *ObservedResolver) ValidateChatModel(ctx context.Context, selection flamemodel.Selection) error {
+	return validateByOpening(ctx, selection, r.ResolveChat)
 }
 
 type observedEndpoint struct {
 	inner     chat.Model
-	journal   endpointJournal
+	journal   *EndpointJournal
 	selection flamemodel.Selection
 	pricing   accounting.Pricing
 }
@@ -98,7 +122,7 @@ func (m *observedEndpoint) start(ctx context.Context, request *chat.Request) (mo
 	if err := invocation.Validate(); err != nil {
 		return modelref.EndpointInvocation{}, err
 	}
-	if err := m.journal.StartEndpointInvocation(ctx, invocation, executionctx.EndpointOwner(ctx)); err != nil {
+	if err := m.journal.start(ctx, invocation); err != nil {
 		return modelref.EndpointInvocation{}, err
 	}
 	logRequestDiagnostics(ctx, invocation, request)
@@ -123,16 +147,18 @@ func (m *observedEndpoint) finish(ctx context.Context, invocation modelref.Endpo
 	return recordEndpointOutcome(ctx, m.journal, invocation, outcome, cause, pricingErr)
 }
 
-func recordEndpointOutcome(ctx context.Context, journal endpointJournal, invocation modelref.EndpointInvocation, outcome modelref.EndpointOutcome, cause, pricingErr error) error {
+func recordEndpointOutcome(ctx context.Context, journal *EndpointJournal, invocation modelref.EndpointInvocation, outcome modelref.EndpointOutcome, cause, pricingErr error) error {
 	commitCtx := context.WithoutCancel(ctx)
-	if outcome.Response == nil && coreinvocation.ClassifyFailure(cause) == coreinvocation.FailureNotExecuted {
-		return journal.DiscardUnexecutedEndpoint(commitCtx, invocation)
+	execution := coreinvocation.ClassifyFailure(cause)
+	outcome.ConfirmedFailure = execution == coreinvocation.FailureFailed
+	if outcome.Response == nil && execution == coreinvocation.FailureNotExecuted {
+		return journal.committed(invocation, journal.store.DiscardUnexecutedEndpoint(commitCtx, invocation))
 	}
 	outcome.FinishedAt = time.Now().UTC()
 	if err := errors.Join(cause, pricingErr); err != nil {
 		outcome.Failure = err.Error()
 	}
-	return errors.Join(pricingErr, journal.SettleEndpointInvocation(commitCtx, invocation, outcome))
+	return errors.Join(pricingErr, journal.committed(invocation, journal.store.SettleEndpointInvocation(commitCtx, invocation, outcome)))
 }
 
 func (m *observedEndpoint) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {

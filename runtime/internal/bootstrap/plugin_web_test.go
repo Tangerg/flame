@@ -66,20 +66,20 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "web"))
-	if len(installed.Selected.Inputs) != 3 {
+	if len(installed.Details.Inputs) != 3 {
 		t.Fatal("web credential inputs are missing")
 	}
-	for _, input := range installed.Selected.Inputs {
+	for _, input := range installed.Details.Inputs {
 		if (input.ID != "http-allowed-hosts" && !input.Secret) || input.Required {
 			t.Fatal("web credentials do not use optional private inputs")
 		}
 	}
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "web"}
+	server := new(installedServerKey(installed.ID, "web"))
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	for _, tool := range tools {
 		matches := 0
-		for _, c := range installed.Selected.Components {
-			if s := c.Selector; s != nil && s.Type == extension.RendererMCPTool && s.Server == server.Name && s.Name == tool.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
+		for _, c := range installed.Details.Components {
+			if s := c.Selector; s != nil && s.Kind == extension.RendererMCPTool && s.ServerID == *server && s.Name == tool.Name && !c.InlineResult && c.Placement == extension.ComponentPlacementToolResultRenderer {
 				matches++
 			}
 		}
@@ -96,7 +96,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if name.Load().(string) == "" {
 		t.Fatal("installed search tool is missing")
 	}
-	makeRequest := installedCapabilityRequests(t, installed, "web-operations", testsupport.WebCapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "web-operations")
 	for _, request := range []protocol.CallPluginRequest{
 		makeRequest(testsupport.WebSearchV1Method, testsupport.WebSearchV1Input{Query: "   "}),
 		makeRequest(testsupport.WebFetchV1Method, testsupport.WebFetchV1Input{Url: "abc"}),
@@ -112,8 +112,8 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if lookup.State != "absent" {
 		t.Fatalf("unauthorized HTTP request was admitted: %+v", lookup)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, "web-session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Search for the fixture query.", "web-run")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, fixtureCommandKey("web-session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Search for the fixture query.", fixtureCommandKey("web-run"))
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	const missingCredential = "web: Tavily credentials are not configured"
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || failureText.Load().(string) != missingCredential {

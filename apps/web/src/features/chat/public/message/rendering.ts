@@ -1,3 +1,4 @@
+export { AttachmentBlock } from "@/features/chat/message/ui/cards/AttachmentBlock";
 export { TranscriptReadingSurface } from "@/features/chat/message/ui/TranscriptReadingSurface";
 export { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
 export { QuestionCard } from "@/features/chat/message/ui/cards/QuestionCard";

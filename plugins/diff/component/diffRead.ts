@@ -1,4 +1,3 @@
-import { parseVisualDiff } from "./visualDiff";
 import {
   useCallback,
   useEffect,
@@ -10,9 +9,8 @@ import {
   type ComponentContext,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
-import type { DiffBaseline, DiffMode } from "@flame/runtime-client/wire";
-
-export type Query = { mode: DiffMode; path?: string };
+import type { Comparison, FileChange } from "@flame/runtime-client/wire";
+import { parseVisualDiff, readVisualDiff, type Query } from "./visualDiff";
 
 export type Read = {
   loading: boolean;
@@ -24,13 +22,9 @@ export type Selection =
   | { view: "files"; path: string | null }
   | { view: "file"; path: string; returnTo: "files" | "source" };
 
-export type DiffFile = NonNullable<
-  Read["accepted"]
->["diff"]["visual"]["manifest"][number];
-
-export type FileVersion = { baseline: DiffBaseline; patch: string };
+export type FileVersion = { comparison: Comparison; patch: string };
 export type ViewedFiles = Partial<
-  Record<DiffMode, ReadonlyMap<string, FileVersion>>
+  Record<Query["mode"], ReadonlyMap<string, FileVersion>>
 >;
 type ReviewState = "pending" | "viewed" | "changed";
 
@@ -39,12 +33,14 @@ export function matchesFileVersion(
   path: string,
   version: FileVersion,
 ): boolean {
-  const current = comparison.diff.baseline;
-  const saved = version.baseline;
+  const current = comparison.comparison;
+  const saved = version.comparison;
   const sameBaseline =
-    current.type === "emptyTree" || saved.type === "emptyTree"
-      ? current.type === saved.type
-      : current.type === saved.type && current.commit === saved.commit;
+    current.workspaceId === saved.workspaceId &&
+    current.repositoryId === saved.repositoryId &&
+    current.mode === saved.mode &&
+    current.before === saved.before &&
+    (current.baseCommit ?? current.head) === (saved.baseCommit ?? saved.head);
   return (
     sameBaseline && comparison.rendered.get(path)?.source === version.patch
   );
@@ -56,7 +52,7 @@ export function reviewProgress(
 ) {
   const states = new Map<string, ReviewState>();
   let remaining = 0;
-  for (const file of accepted.diff.visual.manifest) {
+  for (const file of accepted.files) {
     if (file.binary || !accepted.rendered.has(file.path)) continue;
     const saved = viewed?.get(file.path);
     const state = !saved
@@ -79,9 +75,8 @@ export function worktreeReviewProgress(
     read.loading ||
     read.error ||
     !accepted ||
-    accepted.query.mode !== "worktree" ||
-    accepted.query.path !== undefined ||
-    accepted.diff.visual.truncated
+    accepted.query.mode !== "all" ||
+    accepted.query.path !== undefined
   )
     return undefined;
   const { states, remaining } = reviewProgress(accepted, viewed);
@@ -90,14 +85,15 @@ export function worktreeReviewProgress(
 
 // Paths are addressed relative to the workspace root the diff reads.
 export function diffWorkspace(captured: ComponentContext["workspace"]) {
-  if (!captured || !captured.focus)
+  if (!captured?.workspaceId || !captured.focus)
     throw new Error("Workspace diff requires a workspace context");
-  const prefix = captured.ref.path.endsWith("/")
-    ? captured.ref.path
-    : `${captured.ref.path}/`;
+  const prefix = captured.hostPath.endsWith("/")
+    ? captured.hostPath
+    : `${captured.hostPath}/`;
   const path = captured.focus.path;
   return {
-    ref: captured.ref,
+    workspaceId: captured.workspaceId,
+    hostPath: captured.hostPath,
     focusPath: path.startsWith(prefix) ? path.slice(prefix.length) : path,
     focusRevision: captured.focus.revision,
   };
@@ -106,7 +102,7 @@ export function diffWorkspace(captured: ComponentContext["workspace"]) {
 // What the accepted read presents for the current selection and query.
 export function presentDiff(read: Read, selection: Selection, query: Query) {
   const accepted = read.accepted;
-  const files = accepted?.diff.visual.manifest ?? [];
+  const files = accepted?.files ?? [];
   const selected = files.find((file) => file.path === selection.path);
   const file = selection.view === "file" ? selected : undefined;
   const rendered = file ? accepted?.rendered.get(file.path) : undefined;
@@ -115,7 +111,6 @@ export function presentDiff(read: Read, selection: Selection, query: Query) {
     accepted,
     files,
     hasFiles: files.length > 0,
-    truncated: accepted?.diff.visual.truncated === true,
     selected,
     file,
     readableRendering: readable ? rendered : undefined,
@@ -131,23 +126,21 @@ export function presentDiff(read: Read, selection: Selection, query: Query) {
 }
 
 export function fileNavigation(
-  files: DiffFile[],
+  files: FileChange[],
   filter: string,
   openPath: string | undefined,
   pendingReview?: ReadonlyMap<string, ReviewState>,
 ) {
   const needle = filter.toLocaleLowerCase();
-  const matches = (item: DiffFile) => {
+  const matches = (item: FileChange) => {
     const state = pendingReview?.get(item.path);
     return (
       (!pendingReview || state === "pending" || state === "changed") &&
-      `${item.path} ${item.previousPath ?? ""}`
-        .toLocaleLowerCase()
-        .includes(needle)
+      `${item.path} ${item.oldPath ?? ""}`.toLocaleLowerCase().includes(needle)
     );
   };
   const matching = files.filter(matches);
-  const isOpen = (item: DiffFile) => item.path === openPath;
+  const isOpen = (item: FileChange) => item.path === openPath;
   // A newly viewed file still anchors navigation between the remaining files.
   const navigationFiles = matching.some(isOpen)
     ? matching
@@ -176,10 +169,10 @@ export function useDiffRead({
   runtime: ComponentContext["runtime"];
   signal: AbortSignal;
   track: ComponentContext["track"];
-  workspace: Pick<ReturnType<typeof diffWorkspace>, "ref">;
+  workspace: Pick<ReturnType<typeof diffWorkspace>, "workspaceId">;
   query: Query;
   visible: boolean;
-  onAccepted?(manifest: DiffFile[]): void;
+  onAccepted?(manifest: FileChange[]): void;
   onFailed?(): void;
 }) {
   const [read, setRead] = useState<Read>({ loading: true });
@@ -197,14 +190,12 @@ export function useDiffRead({
     setRead((previous) => ({ ...previous, loading: true, error: undefined }));
     try {
       const diff = await track(() =>
-        runtime
-          .workspace(workspace.ref)
-          .diff.get({ ...query, format: "visual" }, signal),
+        readVisualDiff(runtime, workspace.workspaceId, query, signal),
       );
       if (!signal.aborted) {
         const projected = parseVisualDiff(diff);
         const at = new Date().toISOString();
-        callbacks.current.onAccepted?.(projected.diff.visual.manifest);
+        callbacks.current.onAccepted?.(projected.files);
         setRead({ loading: false, accepted: { ...projected, query, at } });
         return true;
       }
@@ -225,15 +216,16 @@ export function useDiffRead({
     setObservationFailed(false);
     const stop = observeRuntimeSnapshot(
       { runtime, track, signal: componentSignal },
-      { topics: ["files.changed"] },
-      (_, event) => {
-        if (
-          event?.type === "files.changed" &&
-          event.workspace?.path !== workspace.ref.path
-        )
-          return;
-        void refresh();
+      {
+        topics: [
+          {
+            name: "workspace",
+            workspaceId: workspace.workspaceId,
+            watchId: "diff",
+          },
+        ],
       },
+      () => void refresh(),
       () => setObservationFailed(true),
     );
     return () => {

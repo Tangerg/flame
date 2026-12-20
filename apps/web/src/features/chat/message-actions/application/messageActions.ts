@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n/index";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { describeRpcError } from "@/lib/rpcErrors";
 
-import { type RestoreType } from "@/features/agent/public/session";
+import { type RollbackScope } from "@/features/agent/public/session";
 import { type RequestDraftReplacementConfirmation } from "@/features/composer/public/draft";
 import {
   messageDraftContent,
@@ -17,7 +17,7 @@ import {
   canRollbackMessage,
   canRegenerateMessage,
 } from "@/features/chat/message-actions/application/messageActionAvailability";
-export type { RestoreType };
+export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {
   const copy = describeRpcError(err);
@@ -43,11 +43,11 @@ export function regenerateMessage(
     .regenerateSessionRun(
       conversation.sessionId,
       msg.runId,
-      opts?.restoreFiles ? "both" : "history",
+      opts?.restoreFiles ? "historyAndFiles" : "history",
     )
     .then((result) => {
       if (result.status === "notReady") {
-        recoverDraft(result.userInput);
+        recoverDraft(result.userInput, result.draftId);
         const copy = result.refusal && describeRpcError(result.refusal.error);
         notifications.notify(
           result.refusal ? "error" : "info",
@@ -74,7 +74,7 @@ export function editMessageInComposer(
   composerAccess.replaceDraft(messageDraftContent(msg), requestConfirmation);
 }
 
-export type HistoryEditScope = Exclude<RestoreType, "files">;
+export type HistoryEditScope = Exclude<RollbackScope, "files">;
 
 export function editAndRerunMessage(
   notifications: NotificationFeed,
@@ -105,7 +105,7 @@ export function editAndRerunMessage(
             notifications.notify("info", t("session.regenerate.noInput"), { source: "session" });
             return;
           }
-          if (!recoverDraft(rollback.userInput)) {
+          if (!recoverDraft(rollback.userInput, rollback.draftId)) {
             notifications.notify("info", t("session.editRerun.draftRetained"), {
               source: "session",
             });
@@ -121,7 +121,7 @@ export function restoreCheckpoint(
   notifications: NotificationFeed,
   agentAccess: AgentAccess,
   msg: Message,
-  restoreType: RestoreType,
+  restoreType: RollbackScope,
 ): void {
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
@@ -135,11 +135,11 @@ export function restoreCheckpoint(
     .catch((error) => reportRollbackError(notifications, error));
 }
 
-function restoreCopy(restoreType: RestoreType): string {
+function restoreCopy(restoreType: RollbackScope): string {
   switch (restoreType) {
     case "files":
       return t("session.restore.files");
-    case "both":
+    case "historyAndFiles":
       return t("session.restore.both");
     default:
       return t("session.restore.history");

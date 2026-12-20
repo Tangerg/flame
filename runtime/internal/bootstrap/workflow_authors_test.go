@@ -24,23 +24,23 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func activateWorkflow(r *poMCPRuntime, source, key, role, id string) *protocol.PluginInstallation {
+func activateWorkflow(r *poMCPRuntime, source, key, role, id string) *installedFixture {
 	r.t.Helper()
-	p := r.installAndInspect(source, key+"-install")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: p.ID, Enabled: true}, key+"-enable")
+	p := r.installAndInspect(source, fixtureCommandKey(key+"-install"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(p.ID, true), fixtureCommandKey(key+"-enable"))
 	p = r.pluginInstallation(p.ID)
-	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: role, InstallationID: p.ID, Contribution: id}, key+"-select")
+	r.must(delivery.BindingsChoose, r.choose(role, p.ID, id), fixtureCommandKey(key+"-select"))
 	return p
 }
 
-func installWorkflowAuthors(t *testing.T, r *poMCPRuntime, name, role, id string) (*protocol.PluginInstallation, func() *protocol.PluginInstallation) {
+func installWorkflowAuthors(t *testing.T, r *poMCPRuntime, name, role, id string) (*installedFixture, func() *installedFixture) {
 	t.Helper()
-	install := func(source, key string) *protocol.PluginInstallation {
+	install := func(source, key string) *installedFixture {
 		return activateWorkflow(r, source, key, role, id)
 	}
 	source := filepath.Join(firstPartyPackages, name)
 	first := install(source, name+"-a")
-	return first, func() *protocol.PluginInstallation {
+	return first, func() *installedFixture {
 		second := filepath.Join(t.TempDir(), name)
 		if err := os.CopyFS(second, os.DirFS(source)); err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	calls := r.application.delivery.PluginCalls.(*pluginservices.CommandCalls)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	var unbound extension.ContributionSource
 	t.Run("plan", func(t *testing.T) {
 		first, chooseSecond := installWorkflowAuthors(t, r, "plans", planworkflow.Reference, "plan-workflow")
@@ -70,7 +70,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if _, err := calls.ReviewPlan(ctx, issued.Source, issued.Document); err != nil {
 			t.Fatalf("selection change withdrew the still-admitted original: %v", err)
 		}
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: false}, "withdraw-original-plan")
+		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "withdraw-original-plan")
 		if _, err := calls.ReviewPlan(ctx, issued.Source, issued.Document); !errors.Is(err, plugin.ErrUnavailable) {
 			t.Fatalf("replacement reviewed original: %v", err)
 		}
@@ -92,11 +92,11 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if err != nil || round.Source != issued.Source || round.Instructions == "" {
 			t.Fatalf("existing goal used %v, %v", round.Source, err)
 		}
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: false}, "withdraw-original-goal")
+		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, false), "withdraw-original-goal")
 		if _, err := calls.DecideGoal(ctx, issued.Source, next); !errors.Is(err, plugin.ErrUnavailable) {
 			t.Fatalf("replacement advanced original goal: %v", err)
 		}
-		session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, t.TempDir())})
+		session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, t.TempDir())})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,9 +123,9 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		}
 		draft := run.Draft{
 			SessionID: original.SessionID(), RunID: testsupport.MustRunID("run_original_receipt"),
-			SegmentID:         testsupport.MustSegmentID("seg_original_receipt"),
-			ModelSelection:    testsupport.MustModelSelection("anthropic", "claude-test"),
-			GoalIncarnationID: original.IncarnationID(), CreatedAt: now,
+			SegmentID:      testsupport.MustSegmentID("seg_original_receipt"),
+			ModelSelection: testsupport.MustModelSelection("anthropic", "claude-test"),
+			GoalRevision:   1, GoalIncarnationID: original.IncarnationID(), CreatedAt: now,
 		}
 		started, err := run.Admit(draft)
 		if err != nil {
@@ -157,7 +157,7 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		if err != nil || created.Source.InstallationID != second.ID {
 			t.Fatalf("new goal attributed to %v, %v", created.Source, err)
 		}
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: true}, "restore-original-goal")
+		r.must(delivery.PluginsSetEnablement, r.enablement(first.ID, true), fixtureCommandKey("restore-original-goal"))
 		if err := settler.Drain(ctx, store, calls, testsupport.MustSessionID(session.ID)); err != nil {
 			t.Fatal(err)
 		}

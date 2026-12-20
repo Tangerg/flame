@@ -33,10 +33,10 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	git("commit", "--quiet", "-m", "before edit")
 	script := &readEvidenceScript{}
 	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
-	if _, err := runtime.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, runtime.api).Version, Mode: protocol.ApprovalModeBalanced}); err != nil {
+	if _, err := runtime.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, runtime.api).Version, Mode: protocol.ApprovalModeBalanced}); err != nil {
 		t.Fatal(err)
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}, "session").(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
 	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
@@ -49,7 +49,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 		{call: chat.ToolCall{ID: "stale_patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: stalePatch}).String()}, refusal: "no file was changed"},
 		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: patch}).String()}},
 	}
-	run := runtime.runText(session.ID, "update notes", "update")
+	run := runtime.runText(session.ID, "update notes", fixtureCommandKey("update"))
 	items := script.finishedItems(t, runtime, run)
 	if content, err := os.ReadFile(path); err != nil || string(content) != "finished\n" {
 		t.Fatalf("workspace content = %q, %v", content, err)
@@ -109,17 +109,17 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 		patch("from", "diff --git a/.git/config b/moved.txt\nsimilarity index 100%\nrename from .git/config\nrename to moved.txt\n"),
 	}}
 	_, r, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
-	if _, err := r.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, r.api).Version, Mode: protocol.ApprovalModeYolo}); err != nil {
+	if _, err := r.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, r.api).Version, Mode: protocol.ApprovalModeYolo}); err != nil {
 		t.Fatal(err)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, work), Title: "File boundaries"}, "session").(*protocol.SessionInfo)
-	run := r.runText(session.ID, "Try the file changes", "mutations", protocol.InterruptApproval)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, work), Title: "File boundaries"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	run := r.runText(session.ID, "Try the file changes", fixtureCommandKey("mutations"))
 	for _, key := range []string{"external", "traversal"} {
-		pending := r.pendingRequest(run, protocol.InterruptApproval)
+		pending := r.pendingRequest(run, protocol.RequestApproval)
 		if pending.Options.Proposal == nil || !slices.Contains(pending.Options.Proposal.Risk.Reasons, "outsideWorkspace") {
 			t.Fatalf("%s approval: %+v", key, pending.Options.Proposal)
 		}
-		r.respond(decision(pending, protocol.DecisionAllow), "approve-"+key, protocol.InterruptApproval)
+		r.respond(decision(pending, protocol.DecisionAllow), fixtureCommandKey("approve-"+key))
 	}
 	rejected := 0
 	for _, item := range script.finishedItems(t, r, run) {

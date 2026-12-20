@@ -222,17 +222,17 @@ func (r *runTreeOwner) recordTerminalRun(run rundomain.Run, cancellation Cancell
 }
 
 type interruptBoundary struct {
-	committed bool
-	active    chan struct{}
+	parked *rundomain.Run
+	active chan struct{}
 }
 
-func (r *runTreeOwner) commitInterrupt(ctx context.Context, commit func(context.Context) error) (committed bool, err error) {
+func (r *runTreeOwner) commitInterrupt(ctx context.Context, commit func(context.Context) (*rundomain.Run, error)) (committed bool, err error) {
 	r.mu.Lock()
 	if r.rootCancel != nil {
 		r.mu.Unlock()
 		return false, nil
 	}
-	if r.interrupt.committed || r.interrupt.active != nil {
+	if r.interrupt.parked != nil || r.interrupt.active != nil {
 		r.mu.Unlock()
 		return false, errors.New("runs: interrupt boundary already resolved")
 	}
@@ -240,10 +240,10 @@ func (r *runTreeOwner) commitInterrupt(ctx context.Context, commit func(context.
 	r.interrupt.active = inflight
 	r.mu.Unlock()
 
-	err = commit(ctx)
+	parked, err := commit(ctx)
 	r.mu.Lock()
 	if err == nil {
-		r.interrupt.committed = true
+		r.interrupt.parked = parked
 	}
 	close(inflight)
 	r.interrupt.active = nil

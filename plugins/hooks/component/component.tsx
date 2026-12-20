@@ -1,9 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   failureText,
   mutationSettlementIsUnknown,
@@ -14,10 +9,9 @@ import {
 } from "@flame/component-sdk";
 import { type MutationPromise } from "@flame/runtime-client";
 import {
-  type HookInfo,
+  type Hook,
   type HookScope,
-  type HooksListResult,
-  type WorkspaceRef,
+  type Hooks as HookCatalog,
 } from "@flame/runtime-client/wire";
 import { Refresh } from "@flame/icons/react";
 import {
@@ -48,19 +42,19 @@ import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 type Read = {
   loading: boolean;
-  accepted?: { result: HooksListResult; workspace: WorkspaceRef };
+  accepted?: { result: HookCatalog; workspaceId: string };
   error?: string;
 };
 // One trust command at a time; an unknown settlement keeps its original
 // command until a check through the same idempotency key settles it.
 type Command =
-  | { phase: "running"; original: MutationPromise<void> }
-  | { phase: "unknown"; original: MutationPromise<void>; error: string };
+  | { phase: "running"; original: MutationPromise<HookCatalog> }
+  | { phase: "unknown"; original: MutationPromise<HookCatalog>; error: string };
 const literal = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
 export function Hooks({ context, locale }: PluginComponentProps) {
   const { runtime, track, signal: componentSignal, sessionId } = context;
-  const workspaceRef = context.workspace?.ref;
+  const capturedId = context.workspace?.workspaceId;
   const t = useTranslator(CATALOGS, locale);
   const [read, setRead] = useState<Read>({ loading: true });
   const reading = useRef<AbortController>(undefined);
@@ -68,40 +62,49 @@ export function Hooks({ context, locale }: PluginComponentProps) {
   const [attempt, setAttempt] = useState(0);
   const [command, setCommand] = useState<Command>();
   const [commandError, setCommandError] = useState<string>();
-  const refresh = useCallback(async (workspace: WorkspaceRef) => {
-    if (componentSignal.aborted) return;
-    reading.current?.abort();
-    const controller = new AbortController();
-    reading.current = controller;
-    const signal = AbortSignal.any([controller.signal, componentSignal]);
-    setRead((previous) => ({ ...previous, loading: true, error: undefined }));
-    try {
-      const result = await track(() => runtime.workspace(workspace).hooks.list(signal));
-      if (!signal.aborted) setRead({ loading: false, accepted: { result, workspace } });
-    } catch (error) {
-      if (!signal.aborted)
-        setRead((previous) => ({
-          ...previous,
-          loading: false,
-          error: failureText(error),
-        }));
-    }
-  }, [runtime, track, componentSignal]);
+  const refresh = useCallback(
+    async (workspaceId: string) => {
+      if (componentSignal.aborted) return;
+      reading.current?.abort();
+      const controller = new AbortController();
+      reading.current = controller;
+      const signal = AbortSignal.any([controller.signal, componentSignal]);
+      setRead((previous) => ({ ...previous, loading: true, error: undefined }));
+      try {
+        const result = await track(() =>
+          runtime.hooks.list({ workspaceId }, signal),
+        );
+        if (!signal.aborted)
+          setRead({ loading: false, accepted: { result, workspaceId } });
+      } catch (error) {
+        if (!signal.aborted)
+          setRead((previous) => ({
+            ...previous,
+            loading: false,
+            error: failureText(error),
+          }));
+      }
+    },
+    [runtime, track, componentSignal],
+  );
   useEffect(() => {
-    if (sessionId && !workspaceRef) return;
+    if (sessionId && !capturedId) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([componentSignal, controller.signal]);
     setObservationError(undefined);
-    void track(() => runtime.workspaces.open(workspaceRef, signal)).then(
-      ({ ref }) => {
+    void track(
+      async () =>
+        capturedId ??
+        (await runtime.workspaces.resolve({ kind: "default" }, signal)).id,
+    ).then(
+      (id) => {
         if (signal.aborted) return;
         observeRuntimeSnapshot(
           { runtime, track, signal },
           {
-            topics: ["hooks.changed", "plugins.changed", "files.changed"],
-            watches: [{ watchId: "hook-settings", workspace: ref }],
+            topics: [{ name: "hooks", workspaceId: id }, { name: "plugins" }],
           },
-          () => void refresh(ref),
+          () => void refresh(id),
           (error) => setObservationError(failureText(error)),
         );
       },
@@ -118,23 +121,31 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       controller.abort();
       reading.current?.abort();
     };
-  }, [runtime, track, componentSignal, workspaceRef, sessionId, attempt, refresh]);
+  }, [
+    runtime,
+    track,
+    componentSignal,
+    capturedId,
+    sessionId,
+    attempt,
+    refresh,
+  ]);
 
   function retry() {
     if (observationError || !read.accepted) setAttempt((value) => value + 1);
-    else void refresh(read.accepted.workspace);
+    else void refresh(read.accepted.workspaceId);
   }
 
   async function observe(
-    original: MutationPromise<void>,
-    settlement: () => Promise<void>,
+    original: MutationPromise<HookCatalog>,
+    settlement: () => Promise<HookCatalog>,
   ) {
     setCommand({ phase: "running", original });
     try {
       await settlement();
       if (context.signal.aborted) return;
       setCommand(undefined);
-      if (read.accepted) await refresh(read.accepted.workspace);
+      if (read.accepted) await refresh(read.accepted.workspaceId);
     } catch (error) {
       if (context.signal.aborted) return;
       if (mutationSettlementIsUnknown(error))
@@ -146,12 +157,16 @@ export function Hooks({ context, locale }: PluginComponentProps) {
     }
   }
   function trust(trusted: boolean) {
-    const root = read.accepted?.result.repositoryRoot;
-    if (!root || command || context.signal.aborted) return;
+    const accepted = read.accepted;
+    if (!accepted?.result.root || command || context.signal.aborted) return;
     setCommandError(undefined);
     try {
       const original = context.track(() =>
-        context.runtime.hooks.setTrust(root, trusted),
+        context.runtime.hooks.setTrust({
+          workspaceId: accepted.workspaceId,
+          version: accepted.result.version,
+          trusted,
+        }),
       );
       void observe(original, () => original);
     } catch (error) {
@@ -194,10 +209,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       {observationError && (
         <div role="alert">
           <RecordBody>{observationError}</RecordBody>
-          <Button
-            onClick={retry}
-            variant="ghost"
-          >
+          <Button onClick={retry} variant="ghost">
             {t("retry")}
           </Button>
         </div>
@@ -226,8 +238,8 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         </div>
       )}
       {snapshot &&
-        (snapshot.hooks.length ? (
-          sourceGroups(snapshot.hooks).map((group, index, groups) => (
+        (snapshot.items.length ? (
+          sourceGroups(snapshot.items).map((group, index, groups) => (
             <PanelSection
               key={`${index}:${group.source}`}
               title={t(`scope.${group.scope}`)}
@@ -241,7 +253,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                     : undefined
                 }
               >
-                {snapshot.repositoryRoot &&
+                {snapshot.root &&
                   groups.findIndex(({ scope }) => scope === "repository") ===
                     index && (
                     <ListRow data-focus-unit="">
@@ -250,7 +262,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                         description={t("trust.sub")}
                         actions={
                           <Switch
-                            checked={snapshot.repositoryTrusted}
+                            checked={snapshot.trusted}
                             disabled={Boolean(command) || read.loading}
                             onCheckedChange={trust}
                           >
@@ -264,8 +276,8 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                       />
                     </ListRow>
                   )}
-                {group.hooks.map((value, row) => (
-                  <HookRow key={`${value.event}:${row}`} value={value} t={t} />
+                {group.hooks.map((value) => (
+                  <HookRow key={value.id} value={value} t={t} />
                 ))}
               </RecordGroup>
             </PanelSection>
@@ -278,8 +290,8 @@ export function Hooks({ context, locale }: PluginComponentProps) {
 }
 
 // Runtime lists rules in their captured order, so consecutive rules share a file.
-function sourceGroups(hooks: readonly HookInfo[]) {
-  const groups: { source: string; scope: HookScope; hooks: HookInfo[] }[] = [];
+function sourceGroups(hooks: readonly Hook[]) {
+  const groups: { source: string; scope: HookScope; hooks: Hook[] }[] = [];
   for (const hook of hooks) {
     const last = groups.at(-1);
     if (last?.source === hook.source) last.hooks.push(hook);
@@ -288,7 +300,7 @@ function sourceGroups(hooks: readonly HookInfo[]) {
   return groups;
 }
 
-function HookRow({ value, t }: { value: HookInfo; t: Translate }) {
+function HookRow({ value, t }: { value: Hook; t: Translate }) {
   return (
     <ListRow>
       <RecordHeading

@@ -2,7 +2,6 @@ package git
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -15,34 +14,12 @@ const (
 	numstatFields   = 3
 )
 
-func (w Workspace) Changes(ctx context.Context, dir string, maxChanges int) ([]diff.Change, error) {
-	comparison, _, err := w.resolveComparison(ctx, dir, "", diff.Worktree)
-	if err != nil {
-		return nil, err
-	}
-	output, err := comparison.read(ctx, w.Command, dir, changeSummaryFlags()...)
-	if err != nil {
-		return nil, err
-	}
-	summary, err := output.summarize(maxChanges)
-	if err != nil {
-		return nil, err
-	}
-	if summary.truncated {
-		return nil, fmt.Errorf("%w: more than %d workspace changes", ErrResultTooLarge, maxChanges)
-	}
-	files := make([]diff.Change, 0, len(summary.files))
-	for _, file := range summary.files {
-		files = append(files, file.Change)
-	}
-	return files, nil
-}
-
 func changeSummaryFlags() []string { return []string{"--raw", "--numstat", "-z"} }
 
 type comparisonFile struct {
 	diff.Change
 	typeChanged bool
+	left, right string
 }
 
 type comparisonSummary struct {
@@ -93,7 +70,13 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 	if len(header) != rawChangeFields {
 		return comparisonFile{}, fmt.Errorf("git: malformed raw change header %q", header)
 	}
-	file := comparisonFile{Change: diff.Change{Path: r.field()}}
+	file := comparisonFile{Change: diff.Change{Path: r.field()}, left: header[2], right: header[3]}
+	if header[0] == ":160000" {
+		file.left = ""
+	}
+	if header[1] == "160000" {
+		file.right = ""
+	}
 	status := header[rawChangeFields-1]
 	switch status[0] {
 	case 'A':

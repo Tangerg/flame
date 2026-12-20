@@ -53,7 +53,8 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 }
 
 func (i *interactionSession) retainedToolReceipt(tree scoperun.Log, request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
-	_, toolEffect, err := interaction.ToolCallFromEffect(request.Effect())
+	dispatch, err := interaction.DecodeDispatchIntent(request.Effect())
+	_, toolEffect := dispatch.(interaction.ToolCallIntent)
 	if err != nil || !toolEffect {
 		return toolCallCapture{}, nil, err
 	}

@@ -22,9 +22,12 @@ func (s *segmentPump) finish() {
 	s.owner.observation.Lock()
 	defer s.owner.observation.Unlock()
 	// Deferred so a terminal projection that cannot complete still ends the Segment
-	// for waiting clients.
+	// for callers waiting on the owner.
 	defer s.finishBoundary()
 	defer s.releaseExecutorTree()
+	for _, route := range s.routes.byMember {
+		s.segments.publications.previews.discard(s.spec.SessionID, route.runID)
+	}
 	for memberID, managed := range s.childStarts {
 		if !managed.outcome.Valid() {
 			s.abortPreparedChildStart(managed.prepared)
@@ -102,19 +105,10 @@ func (s *segmentPump) tearDownExecutor() {
 }
 
 func (s *segmentPump) finishBoundary() {
-	// Retire the old Segment before admitting its successor, and make the
-	// Session available before delivering the closing event.
-	defer s.closeJournal()
+	// Goal driving and cancellation wait for both retirement and admission release.
 	defer s.spec.admission.Finish()
 	defer s.segments.registry.RemoveSegment(s.spec.RunID, s.spec.SegmentID)
 	s.settleMaintenanceFence()
-}
-
-func (s *segmentPump) closeJournal() {
-	if err := s.owner.hub.close(); err != nil {
-		s.owner.completionErr = fmt.Errorf("runs: close replay journal: %w", err)
-		recordRunCleanupError(s.ownerCtx, s.owner.completionErr)
-	}
 }
 
 // Maintenance runs while admission still holds the Session and working tree so a

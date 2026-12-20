@@ -58,26 +58,24 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			cfg.defaultWorkspacePath = source
 			armGit := prepareTaskGitBoundary(t, &cfg)
 			r := poMCPOpen(t, cfg)
-			task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-				Source: protocol.WorkspaceRef{Path: source}, Base: "target",
-			}, "receipt-task").(*protocol.TaskWorktree)
+			task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", ""), fixtureCommandKey("receipt-task")).(*protocol.TaskTree)
 
 			var method delivery.Name
 			var request any
-			var preview *protocol.WorktreeHandoff
+			var preview *protocol.Handoff
 			releasing := boundary == beforeCheckoutReleasePreflight || boundary == afterCheckoutRemoval
 			if releasing {
-				method, request = delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: task.ID}
+				method, request = delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: task.ID, Version: task.Version}
 			} else {
-				if err := os.WriteFile(filepath.Join(task.Workspace.Path, name), []byte(proposed), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, name), []byte(proposed), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				preview = r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}, "").(*protocol.WorktreeHandoff)
-				method, request = delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: preview.Digest}
+				preview = r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
+				method, request = delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest}
 			}
 
 			entered, proceed := armGit(boundary)
-			ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			var caller sync.WaitGroup
 			defer func() {
 				cancel()
@@ -87,11 +85,11 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 				caller.Wait()
 			}()
 			first := make(chan protocol.OperationResult, 1)
-			options := protocol.CallMetadata{IdempotencyKey: "cancelled-git-command"}
+			options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("cancelled-git-command")}
 			caller.Go(func() { first <- r.Endpoint().Invoke(ctx, method, request, options) })
 			awaitTaskGitBoundary(t, ctx, entered, first)
 			if boundary == afterCheckoutRemoval {
-				if _, err := os.Stat(task.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
+				if _, err := os.Stat(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("Git had not removed the checkout at cancellation: %v", err)
 				}
 			} else if boundary == afterHandoffApply {
@@ -107,7 +105,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			case beforeHandoffPreview:
 				requireStaged(original)
 			case beforeCheckoutReleasePreflight:
-				if _, err := os.Stat(task.Workspace.Path); err != nil {
+				if _, err := os.Stat(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath); err != nil {
 					t.Fatalf("release changed the checkout during cancelled preflight: %v", err)
 				}
 			}
@@ -121,7 +119,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 
 			r = reopenPluginRuntime(t, r, &cfg)
 
-			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+			retry, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			defer stop()
 			result := r.Endpoint().Invoke(retry, method, request, options)
 			if result.Failure != nil {
@@ -131,14 +129,14 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 				t.Fatalf("restart changed the accepted receipt: %+v; want %+v", result.Value, initial.Value)
 			}
 			if releasing {
-				tasks := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-				if len(tasks.Tasks) != 0 {
-					t.Fatalf("release receipt left registered worktrees: %+v", tasks.Tasks)
+				tasks := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+				if len(tasks.Data) != 0 {
+					t.Fatalf("release receipt left registered worktrees: %+v", tasks.Data)
 				}
 				return
 			}
-			handoff := result.Value.(*protocol.WorktreeHandoff)
-			if handoff.Digest != preview.Digest || handoff.Patch != preview.Patch {
+			handoff := result.Value.(*protocol.TaskTree)
+			if handoff.ID != preview.Task.ID || handoff.Version == preview.Task.Version || handoff.State != protocol.TreeReady {
 				t.Fatalf("retry returned a different handoff: %+v, want %+v", handoff, preview)
 			}
 			requireStaged(proposed)
@@ -170,10 +168,10 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 				}
 				return paths
 			}
-			request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "target"}
-			options := protocol.CallMetadata{IdempotencyKey: "cancelled-worktree-creation"}
+			request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", "")
+			options := protocol.CommandOptions{IdempotencyKey: "cancelled-worktree-creation"}
 			entered, proceed := armGit(boundary)
-			ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			var caller sync.WaitGroup
 			defer func() {
 				cancel()
@@ -208,19 +206,19 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 			}
 
 			r = reopenPluginRuntime(t, r, &cfg)
-			retry, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+			retry, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 			defer stop()
 			result := r.Endpoint().Invoke(retry, delivery.TaskWorktreesCreate, request, options)
 			if result.Failure != nil {
 				t.Fatalf("retry with the original creation key after %s = %v", boundary, result.Failure)
 			}
-			task := result.Value.(*protocol.TaskWorktree)
-			published := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-			if paths := registered(); !task.Available || len(paths) != 2 || paths[1] != task.Workspace.Path ||
-				len(published.Tasks) != 1 || !reflect.DeepEqual(published.Tasks[0], *task) {
-				t.Fatalf("creation receipt = %+v; registrations = %q; catalog = %+v", task, paths, published.Tasks)
+			task := result.Value.(*protocol.TaskTree)
+			published := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+			if paths := registered(); !task.Available || len(paths) != 2 || paths[1] != testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath ||
+				len(published.Data) != 1 || !reflect.DeepEqual(published.Data[0], *task) {
+				t.Fatalf("creation receipt = %+v; registrations = %q; catalog = %+v", task, paths, published.Data)
 			}
-			if boundary == afterCheckoutRegistration && (paths[1] != task.Workspace.Path || !reflect.DeepEqual(initial.Value, result.Value)) {
+			if boundary == afterCheckoutRegistration && (paths[1] != testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath || !reflect.DeepEqual(initial.Value, result.Value)) {
 				t.Fatalf("restart changed the registered checkout: before = %+v (%q), after = %+v", initial.Value, paths[1], task)
 			}
 		})
@@ -237,13 +235,11 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	cfg.defaultWorkspacePath = source
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
-	parent := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
-	}, "create-parent-before-release").(*protocol.TaskWorktree)
+	parent := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), "create-parent-before-release").(*protocol.TaskTree)
 	git("commit", "--quiet", "--allow-empty", "-m", "advance the primary checkout")
 
 	entered, proceed := armGit(beforeCheckoutRegistration)
-	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	var caller sync.WaitGroup
 	defer func() {
 		cancel()
@@ -252,14 +248,14 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 		}
 		caller.Wait()
 	}()
-	request := protocol.CreateTaskWorktreeRequest{Source: parent.Workspace, Base: "HEAD"}
-	options := protocol.CallMetadata{IdempotencyKey: "create-child-from-captured-head"}
+	request := taskCreation(t, r, parent.WorkspaceID, "HEAD", "")
+	options := protocol.CommandOptions{IdempotencyKey: "create-child-from-captured-head"}
 	first := make(chan protocol.OperationResult, 1)
 	caller.Go(func() { first <- r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options) })
 	awaitTaskGitBoundary(t, ctx, entered, first)
 
-	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: parent.ID}, "release-parent-during-creation")
-	if _, err := os.Stat(parent.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
+	r.must(delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: parent.ID, Version: parent.Version}, "release-parent-during-creation")
+	if _, err := os.Stat(testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("source checkout survived its release: %v", err)
 	}
 	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
@@ -270,19 +266,19 @@ func TestTaskWorktreeCreationSurvivesSourceRelease(t *testing.T) {
 	if initial.Failure != nil {
 		t.Fatalf("accepted child registration failed after releasing its source: %v", initial.Failure)
 	}
-	child := initial.Value.(*protocol.TaskWorktree)
-	if !child.Available || child.Source != parent.Workspace ||
-		child.Base != parent.Base || git("-C", child.Workspace.Path, "rev-parse", "HEAD") != parent.Base {
+	child := initial.Value.(*protocol.TaskTree)
+	if !child.Available || child.SourceID != parent.WorkspaceID ||
+		child.BaseCommit != parent.BaseCommit || git("-C", testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath, "rev-parse", "HEAD") != parent.BaseCommit {
 		t.Fatalf("child registration lost its captured source and commit: %+v; parent = %+v", child, parent)
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	replayed := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), delivery.TaskWorktreesCreate, request, options)
+	replayed := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesCreate, request, options)
 	if replayed.Failure != nil || !reflect.DeepEqual(replayed.Value, initial.Value) {
 		t.Fatalf("replay after source release = %+v, %v; want %+v", replayed.Value, replayed.Failure, initial.Value)
 	}
 	if registrations := git("worktree", "list", "--porcelain"); strings.Count(registrations, "worktree ") != 2 ||
-		!strings.Contains(registrations, "worktree "+child.Workspace.Path+"\n") {
+		!strings.Contains(registrations, "worktree "+testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath+"\n") {
 		t.Fatalf("the original command did not leave exactly one child registration: %s", registrations)
 	}
 }

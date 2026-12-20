@@ -30,15 +30,14 @@ export const ko: Record<string, string> = {
   "mcp.signingIn.aria": "{{server}}에 로그인 중…",
   "mcp.reconnect": "다시 연결",
   "mcp.reconnect.aria": "{{server}} 다시 연결",
-  "mcp.status.connected": "연결됨",
+  "mcp.status.ready": "연결됨",
   "mcp.status.disabled": "사용 안 함",
   "mcp.status.disconnected": "연결 안 됨",
   "mcp.status.connecting": "연결 중…",
   "mcp.status.failed": "연결 실패",
-  "mcp.status.needsAuth": "로그인 필요",
+  "mcp.status.authorizationRequired": "로그인 필요",
   "mcp.form.name.aria": "서버 이름",
   "mcp.form.transport.aria": "전송 방식",
-  "mcp.form.command.aria": "명령",
   "mcp.form.args": "인수",
   "mcp.form.args.add": "인수 추가",
   "mcp.form.args.value": "인수",
@@ -48,7 +47,6 @@ export const ko: Record<string, string> = {
   "mcp.form.env.clear": "저장된 환경 변수 제거",
   "mcp.form.env.targetChanged":
     "프로세스 대상이 변경되었습니다. 새 환경 변수를 입력하거나 저장된 값을 제거하세요.",
-  "mcp.form.dir.aria": "작업 디렉터리",
   "mcp.form.url.aria": "서버 URL",
   "mcp.form.auth.placeholder": "인증 토큰(선택)",
   "mcp.form.auth.keep": "비워 두면 저장된 토큰을 유지합니다",
@@ -66,10 +64,6 @@ export const ko: Record<string, string> = {
   "mcp.form.rows.value": "값",
   "mcp.form.rows.remove": "행 삭제",
   "mcp.form.rows.replace": "저장된 값 교체",
-  "mcp.form.timeout": "핸드셰이크 타임아웃(초)",
-  "mcp.form.timeout.none": "제한 없음",
-  "mcp.form.timeout.invalid":
-    "1~{{maximum}} 사이의 정수로 초 단위를 입력하세요. 시간 제한을 두지 않으려면 비워 두세요.",
   "mcp.form.description.aria": "설명",
   "mcp.import": "JSON에서 가져오기",
   "mcp.import.confirm": "가져오기",
@@ -85,7 +79,6 @@ export const ko: Record<string, string> = {
   "mcp.tools.enable.aria": "{{tool}} 사용",
   "mcp.tools.autoApprove.aria": "{{tool}} 자동 승인",
   "mcp.error.loadTools": "도구를 불러올 수 없습니다",
-  "mcp.error.loadToolVisibility": "도구 표시 설정을 불러올 수 없습니다",
   "mcp.error.loadAutoApproveRules": "자동 승인 규칙을 불러올 수 없습니다",
   "mcp.testOutcome.timedOut":
     "연결 테스트 시간이 초과되었습니다. 서버와 핸드셰이크 타임아웃 설정을 확인하세요.",
@@ -114,7 +107,7 @@ export const ko: Record<string, string> = {
   "mcp.import.missingTransport":
     "서버 “{{server}}”에 명령 또는 URL 중 하나만 지정하세요.",
   "mcp.import.unsupportedTransport":
-    "서버 “{{server}}”의 “type”은 지원되지 않습니다. “stdio” 또는 “streamableHttp”를 사용하세요.",
+    "서버 “{{server}}”의 “type”은 지원되지 않습니다. “stdio” 또는 “http”를 사용하세요.",
   "mcp.import.headerConflict":
     "서버 “{{server}}”에 “{{header}}”이(가) 중복 선언되어 있습니다. 하나만 남겨 두세요.",
   title: "MCP 서버",
@@ -126,6 +119,21 @@ export const ko: Record<string, string> = {
   "mcp.import.empty": "“mcpServers” 아래에 서버를 하나 이상 추가하세요.",
   "mcp.import.missingCommand": "서버 “{{server}}”에 명령을 추가하세요.",
   "mcp.import.missingUrl": "서버 “{{server}}”에 URL을 추가하세요.",
+  "mcp.form.program": "허용된 프로그램",
+  "mcp.form.program.none": "Runtime 설정에서 활성화된 프로그램이 없습니다.",
+  "mcp.form.program.choose": "프로그램 선택",
+  "mcp.form.workspace": "작업 공간",
+  "mcp.form.workspace.default": "지정 안 함",
+  "mcp.form.args.replace": "저장된 인수 교체",
+  "mcp.form.args.required":
+    "실행 설정을 변경하려면 숨겨진 인수를 다시 입력하세요.",
+  "mcp.form.clearFirst":
+    "전송 방식을 바꾸기 전에 저장된 인증 정보를 삭제하세요.",
+  "mcp.form.timeout": "핸드셰이크 제한 시간(밀리초)",
+  "mcp.form.timeout.invalid": "1~{{maximum}}밀리초 사이의 정수를 입력하세요.",
+  "mcp.import.launch":
+    "{{server}}에 허용된 프로그램을 선택하고 디렉터리가 지정된 경우 작업 공간도 선택하세요.",
+  "mcp.tools.unavailable": "현재 사용할 수 없음",
   "mcp.import.invalidTimeout":
-    "서버 “{{server}}”의 핸드셰이크 제한 시간은 1~{{maximum}} 사이의 정수로 초 단위를 입력하거나 생략하세요.",
+    "{{server}} · 1~{{maximum}}밀리초 사이의 정수를 입력하세요.",
 };

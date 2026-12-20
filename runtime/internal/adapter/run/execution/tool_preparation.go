@@ -51,7 +51,7 @@ func (o *observedInteractionTool) prepare(
 	if continued, ok := bound.Continuation(); ok {
 		return o.resumePreparedTool(ctx, callID, continued, admission)
 	}
-	arguments, err := tool.TakeArguments(bound.Arguments())
+	arguments, err := tool.ParseArguments(bound.Arguments())
 	if err != nil {
 		return preparedCall{}, err
 	}

@@ -8,11 +8,9 @@ the host. Public `plugins.call` clients may query `limits`. The model Tool runs
 through the Runtime's approval and Run lifecycle.
 
 `limits` publishes actual platform availability and bounds. Today the native
-backend is macOS Seatbelt; other platforms refuse explicitly. Writes are confined
-to the scratch directory, the core-configured home is hidden, networking is denied
-and inherited credentials are removed from the child environment. Reads outside
-the hidden home follow the existing native policy; this is not a hermetic guest
-filesystem. No CPU, memory or process-count quota is promised. Docker is not a
+backend is macOS Seatbelt; other platforms refuse explicitly. Reads are confined to the private scratch directory and the native runner's
+system paths. Only the scratch directory is writable. Networking is denied
+and inherited credentials are removed from the child environment. No CPU, memory or process-count quota is promised. Docker is not a
 dependency, and core Run execution, model construction and accounting are unchanged.
 
 Scripts are nonblank UTF-8 without NUL, at most 64 KiB, with an explicit timeout
@@ -24,9 +22,8 @@ completed execution fact. A native execution that observes its time limit report
 Normal cleanup joins execution before removing the scratch workspace.
 
 The plugin owns original input and outcomes in `PLUGIN_DATA/sandbox.db`. It
-commits command admission before acquiring the call-scoped core discovery callback
-or starting a process. Discovery supplies the actual configured home; neither
-model arguments nor the backend's scrubbed parent environment invent that path.
+commits command admission before allocating a scratch workspace or starting
+a process. The read policy requires no host home directory disclosure.
 Only a newly admitted command may execute. Result/refusal settlement is atomic;
 replay returns the original result, including its original duration. Missing
 settlement remains unknown after interruption/restart and never authorizes a

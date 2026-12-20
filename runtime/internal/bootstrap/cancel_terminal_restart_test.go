@@ -42,8 +42,8 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				}
 			})}
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
-			ctx := protocolLifecycleContext(t.Context())
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			ctx := t.Context()
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +58,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				t.Fatal("model did not begin")
 			}
 			endpoint := host.Endpoint()
-			options := runCommandOptions(endpoint, "cancel-original", protocol.InterruptQuestion)
+			options := runCommandOptions(endpoint, fixtureCommandKey("cancel-original"))
 
 			type result struct {
 				response *protocol.Cancellation
@@ -100,7 +100,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				}
 				awaitBoundary(t, events, "canceled terminal")
 			}
-			before, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			before, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || before.Run.Status != protocol.RunStatusFinished || before.Run.Outcome.Kind != outcome {
 				t.Fatalf("terminal=%+v,%v", before, err)
 			}
@@ -114,7 +114,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, cold, _ := openProtocolRuntime(t, newReplyStub("must not run"))
-			snapshot, err := cold.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			snapshot, err := cold.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || !reflect.DeepEqual(snapshot, before) {
 				t.Fatalf("cold terminal changed: %+v,%v; original=%+v", snapshot, err, before)
 			}

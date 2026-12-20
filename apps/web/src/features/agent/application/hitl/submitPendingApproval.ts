@@ -1,25 +1,25 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type ApprovalDecision } from "@/features/agent/domain/hitl";
-import { selectAwaitingInterrupts } from "@/features/agent/application/view/awaitingInterrupts";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { ApprovalDecision } from "@/features/agent/domain/hitl";
+import { selectOpenRequests } from "@/features/agent/application/view/openRequests";
+
 export function submitPendingApproval(
-  agentAccess: AgentDependencies,
+  agent: AgentDependencies,
   decision: ApprovalDecision,
 ): boolean {
-  const sessionId = agentAccess.state.getActiveSessionId();
-  const entry = agentAccess.view.getSession(sessionId);
+  const sessionId = agent.state.getActiveSessionId();
+  const entry = agent.view.getSession(sessionId);
   if (!entry) return false;
-
-  let hasApproval = false;
-  for (const [itemId, { rootRunId, interrupt }] of selectAwaitingInterrupts(entry.view)) {
-    if (interrupt.type !== "approval") continue;
-    hasApproval = true;
-    if (agentAccess.interrupts.responseState(sessionId, itemId) !== "unsubmitted") continue;
-    const ref = { sessionId, rootRunId, itemId };
-    const actions = agentAccess.approvalActions.find(ref);
-    if (!actions) agentAccess.interrupts.stage(ref, { type: "approval", decision });
-    else if (decision === "approve") actions.approve();
+  let found = false;
+  for (const request of selectOpenRequests(entry.view).values()) {
+    if (request.kind !== "approval") continue;
+    found = true;
+    if (agent.answers.state(sessionId, request.id) !== "unsubmitted") continue;
+    if (!request.options.allowed.includes(decision)) return false;
+    const actions = agent.approvalActions.find(request.id);
+    if (!actions) return agent.answers.stage(request, { requestId: request.id, decision });
+    if (decision === "allow") actions.approve();
     else actions.decline();
     return true;
   }
-  return hasApproval;
+  return found;
 }

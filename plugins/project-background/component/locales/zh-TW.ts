@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const zhTW = {
+  previousPage: "上一頁",
+  nextPage: "下一頁",
   title: "背景工作",
   loading: "正在載入…",
   settings: "背景設定",

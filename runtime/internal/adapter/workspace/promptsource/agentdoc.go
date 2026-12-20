@@ -18,9 +18,9 @@ const agentDocName = "AGENTS.md"
 
 type AgentDocs struct{}
 
-func (AgentDocs) Find(ctx context.Context, cwd, home string) ([]workspaceapp.AgentDocFile, error) {
+func (AgentDocs) Find(ctx context.Context, cwd, home string) (workspaceapp.Guidance, error) {
 	if err := validateAgentDocPaths(cwd, home); err != nil {
-		return nil, err
+		return workspaceapp.Guidance{}, err
 	}
 	cwd = filepath.Clean(cwd)
 	if home != "" {
@@ -29,12 +29,12 @@ func (AgentDocs) Find(ctx context.Context, cwd, home string) ([]workspaceapp.Age
 
 	d := &agentDocScan{seen: make(map[string]struct{})}
 	if err := d.discoverHome(ctx, home); err != nil {
-		return nil, err
+		return workspaceapp.Guidance{}, err
 	}
 	if err := d.discoverRepositoryTree(ctx, cwd); err != nil {
-		return nil, err
+		return workspaceapp.Guidance{}, err
 	}
-	return d.files, nil
+	return workspaceapp.RenderGuidance(d.files)
 }
 
 func validateAgentDocPaths(cwd, home string) error {
@@ -136,7 +136,7 @@ func (a *agentDocScan) try(ctx context.Context, root *os.Root, path string, scop
 	if !ok {
 		return false, nil
 	}
-	if err := a.admit(abs, content, size, scope); err != nil {
+	if err := a.admit(root.Name(), abs, content, size, scope); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -163,7 +163,7 @@ func resolveAgentDocCandidate(ctx context.Context, path string) (string, bool, e
 	return abs, true, nil
 }
 
-func (a *agentDocScan) admit(path, content string, size int, scope workspaceapp.AgentDocScope) error {
+func (a *agentDocScan) admit(root, path, content string, size int, scope workspaceapp.AgentDocScope) error {
 	if len(a.files) >= workspaceapp.MaxAgentDocumentsPerCascade {
 		return fmt.Errorf(
 			"%w: agent document cascade has more than %d documents",
@@ -180,7 +180,11 @@ func (a *agentDocScan) admit(path, content string, size int, scope workspaceapp.
 	}
 	a.seen[path] = struct{}{}
 	a.rawBytes += size
-	a.files = append(a.files, workspaceapp.AgentDocFile{Path: path, Content: content, Scope: scope})
+	id, err := repository.DirectoryID(root)
+	if err != nil {
+		return err
+	}
+	a.files = append(a.files, workspaceapp.AgentDocFile{RootID: id, Path: path, Content: content, Scope: scope})
 	return nil
 }
 

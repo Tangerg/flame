@@ -73,7 +73,8 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   );
   const available = useRuntimeCommandsAvailable() && generation !== null;
   const active = useActiveSession();
-  const cwd = active?.workspace.availability === "available" ? active.workspace.path : undefined;
+  const workspaceId =
+    active?.workspace.availability === "available" ? active.workspace.id : undefined;
   const sessions = useAgentSessions();
   const hiddenSessions = useHiddenSessions();
   const projects = useProjects();
@@ -89,9 +90,11 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     return workbenchSessionCatalog(matches, projects.data ?? [], t);
   }, [searchSessions, sessions.data, projects.data, hiddenSessions, showRecents, t]);
   const [settledQuery] = useDebouncedValue(term, { wait: 160 });
-  const fileScope = open && available && cwd && term;
+  const fileScope = open && available && workspaceId && term;
   const fileQuery =
-    fileScope && term === settledQuery ? { cwd, nameQuery: term, limit: FILE_LIMIT } : undefined;
+    fileScope && term === settledQuery
+      ? { workspaceId, recursive: true, nameQuery: term, limit: FILE_LIMIT }
+      : undefined;
   const files = useWorkspaceListFiles(fileQuery);
   const filePage = fileQuery ? files.data : undefined;
   const searchingFiles = Boolean(fileScope && (!fileQuery || files.isPending));
@@ -134,7 +137,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
         !currentRuntime() ||
         agent.getActiveSessionId() !== active.id ||
         current?.workspace.availability !== "available" ||
-        current.workspace.path !== cwd
+        current.workspace.id !== workspaceId
       ) {
         warn(t("workbenchSearch.scopeChanged"));
         return;
@@ -195,7 +198,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       ? t("workbenchSearch.sessionsFailed")
       : fileQuery && files.isError
         ? t("workbenchSearch.filesFailed")
-        : filePage?.next || filePage?.coverage.budgetExhausted
+        : filePage?.next || filePage?.budgetExhausted
           ? t("workbenchSearch.partialFiles")
           : undefined;
 
@@ -211,7 +214,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     files: { key: "files", label: t("workbenchSearch.files"), items: fileItems },
     notice: (
       <div {...stylex.props(styles.notice, type.uiXs)}>
-        {!cwd && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}
+        {!workspaceId && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}
         <div role="status">{outcomes ?? (pending ? t("common.loading") : null)}</div>
       </div>
     ),

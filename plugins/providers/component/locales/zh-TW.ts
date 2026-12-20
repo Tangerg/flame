@@ -1,7 +1,8 @@
 export const zhTW: Record<string, string> = {
   "providers.connection.remove": "清除已儲存的連線",
   "providers.connection.remove.title": "清除已儲存的連線？",
-  "providers.connection.remove.body": "Flame 會清除 {{provider}} 已儲存的基礎 URL 和 API 金鑰。",
+  "providers.connection.remove.body":
+    "Flame 會清除 {{provider}} 已儲存的基礎 URL 和 API 金鑰。",
   "providers.connection.removed": "已清除儲存的連線設定。",
   "providers.apiKey.replace": "替換 API 金鑰…",
   "providers.apiKey.clear": "移除已儲存金鑰",
@@ -17,7 +18,8 @@ export const zhTW: Record<string, string> = {
   "providers.baseUrl.invalid":
     "請輸入不含憑證、查詢參數或片段的 HTTP(S) 網址。",
   "providers.baseUrl.aria": "{{provider}} 基礎 URL",
-  "providers.key": "金鑰 {{masked}}",
+  "providers.key": "已設定 API 金鑰",
+  "providers.testOutcome.unknown": "連線測試結果未知。",
   "providers.save": "儲存",
   "providers.saving": "正在儲存…",
   "providers.test": "測試",

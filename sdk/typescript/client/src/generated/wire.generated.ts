@@ -9,16 +9,16 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.1";
+export const PROTOCOL_VERSION = "flame.rpc.2";
 
-// The only Session Artifact version this runtime imports or exports.
-export const SESSION_ARTIFACT_VERSION = 35;
+export const ARCHIVE_REVISION = "flame.archive.1";
+export const TRAJECTORY_REVISION = "flame.trajectory.1";
 
 export const GOAL_WORKFLOW = "flame.goal-workflow.v2";
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
 
-export const MAXIMUM_MCP_HANDSHAKE_SECONDS = 9223372036;
+export const MAXIMUM_MCP_HANDSHAKE_MS = 9223372036854;
 
 // Public Unicode code-point ceilings for model-selection identities.
 export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = 64;
@@ -29,10 +29,10 @@ export const MAXIMUM_RESOURCE_IDENTITY_CHARACTERS = 256;
 // Public framing of one opaque Schedule resource identity.
 
 // Public framing and maximum length of one opaque Run event identity.
-export const RUN_EVENT_ID_PREFIX = "evt_";
 
-export const IDEMPOTENCY_KEY_PATTERN = "^[!-~]+$";
-export const MAXIMUM_IDEMPOTENCY_KEY_CHARACTERS = 255;
+export const IDEMPOTENCY_KEY_PATTERN = "^[A-Za-z0-9_-]+$";
+export const MINIMUM_IDEMPOTENCY_KEY_CHARACTERS = 22;
+export const MAXIMUM_IDEMPOTENCY_KEY_CHARACTERS = 128;
 
 // Largest integer identity represented exactly by every supported JSON consumer.
 export const MAXIMUM_EXACT_JSON_INTEGER = 9007199254740991;
@@ -46,6 +46,29 @@ export const RPC_HTTP = {
   streamMediaType: "text/event-stream",
   problemMediaType: "application/problem+json",
 } as const;
+
+export const HTTP_FAILURES = {
+  "content_gone": { status: 410, recovery: "refresh" },
+  "content_invalid": { status: 422, recovery: "fix" },
+  "delivery_mismatch": { status: 406, recovery: "fix" },
+  "digest_mismatch": { status: 422, recovery: "fix" },
+  "forbidden": { status: 403, recovery: "none" },
+  "internal": { status: 500, recovery: "lookup" },
+  "invalid_request": { status: 400, recovery: "fix" },
+  "key_conflict": { status: 409, recovery: "review" },
+  "method_not_allowed": { status: 405, recovery: "fix" },
+  "not_found": { status: 404, recovery: "refresh" },
+  "purpose_forbidden": { status: 403, recovery: "none" },
+  "quota_exceeded": { status: 429, recovery: "wait" },
+  "range_invalid": { status: 416, recovery: "fix" },
+  "rate_limited": { status: 429, recovery: "wait" },
+  "revision_mismatch": { status: 409, recovery: "upgrade" },
+  "scope_mismatch": { status: 409, recovery: "refresh" },
+  "too_large": { status: 413, recovery: "fix" },
+  "unauthenticated": { status: 401, recovery: "reauthorize" },
+  "unavailable": { status: 503, recovery: "wait" },
+  "unsupported_media": { status: 415, recovery: "fix" },
+} as const satisfies Record<string, { status:number; recovery: Recovery }>;
 
 // HTTP entrypoints implemented by this runtime build.
 export const HTTP_ENDPOINTS = {
@@ -120,224 +143,305 @@ export const HTTP_HEADERS = {
   filename: "Flame-Filename",
   purpose: "Flame-Purpose",
   sha256: "Flame-SHA256",
+  realmCredential: "Flame-Realm-Credential",
+  use: "Flame-Use",
 } as const;
 
 // RPC error codes and problem types describe one operation failure.
 export const PROBLEM_CODES = {
+  "access_changed": -32005,
   "answer_invalid": -32010,
   "answers_incomplete": -32010,
+  "archive_invalid": -32010,
+  "archive_revision": -32010,
+  "asset_forbidden": -32010,
   "audience_forbidden": -32001,
+  "auth_expired": -32010,
+  "auth_in_progress": -32010,
+  "auth_unsupported": -32010,
   "binding_invalid": -32010,
   "binding_locked": -32010,
-  "budget_exceeded": -32006,
+  "binding_stale": -32010,
+  "boundary_invalid": -32010,
+  "budget_exceeded": -32010,
   "capability_unavailable": -32002,
-  "checkpoint_conflict": -32010,
-  "checkpoint_unavailable": -32010,
+  "catalog_unavailable": -32010,
+  "change_invalid": -32010,
   "command_processing": -32003,
   "command_retired": -32003,
+  "component_invalid": -32010,
+  "composition_invalid": -32010,
   "condition_stale": -32004,
+  "config_invalid": -32010,
+  "connector_unavailable": -32010,
+  "content_gone": -32010,
   "contract_invalid": -32010,
   "cursor_expired": -32005,
   "cursor_invalid": -32005,
-  "diagnostic_forbidden": -32001,
+  "deadline": -32007,
+  "delivery_mismatch": -32002,
+  "dependency_in_use": -32010,
+  "dependency_missing": -32010,
+  "diagnostic_forbidden": -32010,
   "dispatch_unconfirmed": -32003,
   "edit_forbidden": -32010,
+  "effect_unresolved": -32010,
+  "embedding_incompatible": -32010,
+  "endpoint_forbidden": -32010,
   "export_too_large": -32010,
+  "forbidden": -32001,
+  "goal_exists": -32010,
+  "goal_locked": -32010,
+  "goal_stale": -32010,
+  "grant_required": -32010,
   "history_changed": -32005,
+  "identity_conflict": -32010,
   "input_invalid": -32010,
   "input_unavailable": -32010,
-  "internal_error": -32603,
-  "interrupt_not_open": -32010,
+  "internal": -32603,
+  "interrupted": -32007,
   "invalid_params": -32602,
   "invalid_request": -32600,
   "isolation_unavailable": -32010,
   "item_not_committed": -32010,
-  "item_not_found": -32001,
   "key_conflict": -32003,
+  "launch_forbidden": -32010,
+  "locale_missing": -32010,
+  "location_invalid": -32010,
+  "lookup_forbidden": -32001,
   "maintenance_pending": -32010,
-  "mcp_authorization_attempt_not_found": -32001,
-  "mcp_owned_by_installation": -32010,
-  "mcp_server_already_exists": -32010,
-  "mcp_server_disabled": -32010,
-  "mcp_server_not_found": -32001,
+  "media_unsupported": -32010,
   "method_not_found": -32601,
   "mode_forbidden": -32010,
   "model_unavailable": -32010,
+  "not_found": -32001,
   "not_resumable": -32010,
-  "path_forbidden": -32001,
+  "offset_invalid": -32010,
+  "operation_limited": -32006,
+  "operation_unknown": -32010,
+  "outcome_unknown": -32007,
+  "output_released": -32010,
+  "package_invalid": -32010,
+  "parse_error": -32700,
+  "path_forbidden": -32010,
   "plan_unavailable": -32010,
-  "plugin_changed": -32010,
-  "plugin_disabled": -32010,
   "plugin_in_use": -32010,
-  "plugin_not_found": -32001,
+  "plugin_refused": -32010,
   "plugin_unavailable": -32010,
+  "policy_invalid": -32010,
   "preview_changed": -32004,
   "preview_expired": -32004,
-  "project_not_found": -32001,
-  "prompt_rejected": -32010,
-  "prompt_source_too_large": -32006,
+  "prompt_source_too_large": -32010,
   "proposal_changed": -32010,
-  "provider_error": -32010,
+  "quota_exceeded": -32006,
   "range_invalid": -32010,
-  "release_unavailable": -32001,
+  "rate_limited": -32006,
+  "realm_invalid": -32010,
+  "recovery_required": -32010,
+  "release_unavailable": -32010,
   "remember_forbidden": -32010,
+  "renderer_unavailable": -32010,
   "request_closed": -32010,
   "result_unavailable": -32010,
   "revision_mismatch": -32002,
+  "role_invalid": -32010,
   "rule_conflict": -32010,
   "rule_invalid": -32010,
   "run_finished": -32010,
   "run_not_cancellable": -32010,
-  "run_not_found": -32001,
-  "run_not_root": -32010,
   "run_stopping": -32010,
   "run_waiting": -32010,
   "scope_mismatch": -32002,
+  "secret_invalid": -32010,
+  "server_busy": -32010,
+  "server_disabled": -32010,
+  "server_exists": -32010,
+  "server_managed": -32010,
   "session_busy": -32010,
-  "session_not_found": -32001,
-  "shell_not_found": -32001,
-  "skill_not_found": -32001,
-  "skill_unavailable": -32010,
+  "shell_running": -32010,
+  "slow_consumer": -32006,
   "source_changed": -32010,
-  "stale_segment": -32004,
+  "source_unsettled": -32010,
+  "source_untrusted": -32010,
+  "target_invalid": -32010,
+  "task_conflict": -32010,
+  "task_in_use": -32010,
+  "task_not_ready": -32010,
+  "test_forbidden": -32010,
+  "too_large": -32006,
+  "topic_invalid": -32010,
   "trigger_blocked": -32010,
-  "unsupported_mime": -32010,
+  "unauthenticated": -32001,
+  "unavailable": -32007,
   "vcs_unavailable": -32010,
   "version_conflict": -32004,
-  "workspace_file_not_found": -32001,
+  "workflow_refused": -32010,
+  "workflow_unavailable": -32010,
+  "workspace_changed": -32010,
   "workspace_unavailable": -32010,
-} as const satisfies Partial<Record<ProblemData['type'], number>>;
+} as const;
 
-// The default next move a client offers for a problem, by where it arrived.
-export type RecoveryAction = "refetch" | "coldRecover" | "resubscribe" | "reauthenticate" | "waitRetryAfter" | "promptUser" | "stop";
-
-// A failed request's problem.
 export const PROBLEM_RECOVERY = {
-  "answer_invalid": "promptUser",
-  "answers_incomplete": "promptUser",
-  "audience_forbidden": "stop",
-  "binding_invalid": "promptUser",
-  "binding_locked": "promptUser",
-  "budget_exceeded": "promptUser",
-  "capability_unavailable": "promptUser",
-  "checkpoint_conflict": "promptUser",
-  "checkpoint_unavailable": "promptUser",
-  "command_processing": "waitRetryAfter",
-  "command_retired": "stop",
-  "condition_stale": "refetch",
-  "contract_invalid": "promptUser",
-  "cursor_expired": "coldRecover",
-  "cursor_invalid": "resubscribe",
-  "diagnostic_forbidden": "stop",
-  "dispatch_unconfirmed": "stop",
-  "edit_forbidden": "promptUser",
-  "export_too_large": "promptUser",
-  "history_changed": "refetch",
-  "input_invalid": "promptUser",
-  "input_unavailable": "refetch",
-  "internal_error": "stop",
-  "interrupt_not_open": "coldRecover",
-  "invalid_params": "stop",
-  "invalid_request": "stop",
-  "isolation_unavailable": "promptUser",
-  "item_not_committed": "refetch",
-  "item_not_found": "refetch",
-  "key_conflict": "promptUser",
-  "maintenance_pending": "coldRecover",
-  "mcp_authorization_attempt_not_found": "stop",
-  "mcp_owned_by_installation": "promptUser",
-  "mcp_server_already_exists": "refetch",
-  "mcp_server_disabled": "refetch",
-  "mcp_server_not_found": "refetch",
-  "method_not_found": "stop",
-  "mode_forbidden": "reauthenticate",
-  "model_unavailable": "promptUser",
-  "not_resumable": "refetch",
-  "path_forbidden": "promptUser",
-  "plan_unavailable": "refetch",
-  "plugin_changed": "promptUser",
-  "plugin_disabled": "promptUser",
-  "plugin_in_use": "promptUser",
-  "plugin_not_found": "promptUser",
-  "plugin_unavailable": "promptUser",
-  "preview_changed": "refetch",
-  "preview_expired": "refetch",
-  "project_not_found": "refetch",
-  "prompt_rejected": "stop",
-  "prompt_source_too_large": "promptUser",
-  "proposal_changed": "refetch",
-  "provider_error": "promptUser",
-  "range_invalid": "stop",
-  "release_unavailable": "refetch",
-  "remember_forbidden": "promptUser",
-  "request_closed": "refetch",
-  "result_unavailable": "refetch",
-  "revision_mismatch": "promptUser",
-  "rule_conflict": "refetch",
-  "rule_invalid": "promptUser",
-  "run_finished": "coldRecover",
-  "run_not_cancellable": "refetch",
-  "run_not_found": "refetch",
-  "run_not_root": "refetch",
-  "run_stopping": "refetch",
-  "run_waiting": "coldRecover",
-  "scope_mismatch": "coldRecover",
-  "session_busy": "refetch",
-  "session_not_found": "refetch",
-  "shell_not_found": "refetch",
-  "skill_not_found": "refetch",
-  "skill_unavailable": "promptUser",
-  "source_changed": "refetch",
-  "stale_segment": "refetch",
-  "trigger_blocked": "refetch",
-  "unsupported_mime": "promptUser",
-  "vcs_unavailable": "promptUser",
-  "version_conflict": "refetch",
-  "workspace_file_not_found": "refetch",
-  "workspace_unavailable": "promptUser",
-} as const satisfies Partial<Record<ProblemData['type'], RecoveryAction>>;
-
-// A problem that ended a Run, tool call or Item.
-export const RUN_PROBLEM_RECOVERY = {
-  "agent_stuck": "promptUser",
-  "child_run_canceled": "stop",
-  "internal_error": "promptUser",
-  "invalid_credentials": "reauthenticate",
-  "model_call_limit": "stop",
-  "provider_rejected": "stop",
-  "provider_unavailable": "waitRetryAfter",
-  "rate_limited": "waitRetryAfter",
-  "timeout": "promptUser",
-  "tool_canceled": "stop",
-  "tool_failed": "promptUser",
-  "tool_rejected": "stop",
-} as const satisfies Partial<Record<ProblemData['type'], RecoveryAction>>;
+  "access_changed": "reauthorize",
+  "answer_invalid": "fix",
+  "answers_incomplete": "refresh",
+  "archive_invalid": "review",
+  "archive_revision": "upgrade",
+  "asset_forbidden": "reauthorize",
+  "audience_forbidden": "none",
+  "auth_expired": "review",
+  "auth_in_progress": "lookup",
+  "auth_unsupported": "fix",
+  "binding_invalid": "fix",
+  "binding_locked": "review",
+  "binding_stale": "refresh",
+  "boundary_invalid": "refresh",
+  "budget_exceeded": "review",
+  "capability_unavailable": "review",
+  "catalog_unavailable": "wait",
+  "change_invalid": "refresh",
+  "command_processing": "lookup",
+  "command_retired": "none",
+  "component_invalid": "fix",
+  "composition_invalid": "fix",
+  "condition_stale": "refresh",
+  "config_invalid": "fix",
+  "connector_unavailable": "wait",
+  "content_gone": "refresh",
+  "contract_invalid": "review",
+  "cursor_expired": "refresh",
+  "cursor_invalid": "fix",
+  "deadline": "lookup",
+  "delivery_mismatch": "fix",
+  "dependency_in_use": "review",
+  "dependency_missing": "review",
+  "diagnostic_forbidden": "none",
+  "dispatch_unconfirmed": "lookup",
+  "edit_forbidden": "fix",
+  "effect_unresolved": "lookup",
+  "embedding_incompatible": "review",
+  "endpoint_forbidden": "fix",
+  "export_too_large": "review",
+  "forbidden": "none",
+  "goal_exists": "refresh",
+  "goal_locked": "review",
+  "goal_stale": "refresh",
+  "grant_required": "reauthorize",
+  "history_changed": "refresh",
+  "identity_conflict": "review",
+  "input_invalid": "fix",
+  "input_unavailable": "refresh",
+  "internal": "lookup",
+  "interrupted": "lookup",
+  "invalid_params": "fix",
+  "invalid_request": "fix",
+  "isolation_unavailable": "review",
+  "item_not_committed": "lookup",
+  "key_conflict": "review",
+  "launch_forbidden": "reauthorize",
+  "locale_missing": "refresh",
+  "location_invalid": "refresh",
+  "lookup_forbidden": "none",
+  "maintenance_pending": "lookup",
+  "media_unsupported": "fix",
+  "method_not_found": "fix",
+  "mode_forbidden": "reauthorize",
+  "model_unavailable": "review",
+  "not_found": "refresh",
+  "not_resumable": "refresh",
+  "offset_invalid": "fix",
+  "operation_limited": "fix",
+  "operation_unknown": "refresh",
+  "outcome_unknown": "lookup",
+  "output_released": "none",
+  "package_invalid": "review",
+  "parse_error": "fix",
+  "path_forbidden": "reauthorize",
+  "plan_unavailable": "refresh",
+  "plugin_in_use": "lookup",
+  "plugin_refused": "review",
+  "plugin_unavailable": "wait",
+  "policy_invalid": "fix",
+  "preview_changed": "refresh",
+  "preview_expired": "refresh",
+  "prompt_source_too_large": "fix",
+  "proposal_changed": "refresh",
+  "quota_exceeded": "wait",
+  "range_invalid": "fix",
+  "rate_limited": "wait",
+  "realm_invalid": "reauthorize",
+  "recovery_required": "lookup",
+  "release_unavailable": "refresh",
+  "remember_forbidden": "reauthorize",
+  "renderer_unavailable": "review",
+  "request_closed": "refresh",
+  "result_unavailable": "review",
+  "revision_mismatch": "upgrade",
+  "role_invalid": "fix",
+  "rule_conflict": "refresh",
+  "rule_invalid": "fix",
+  "run_finished": "refresh",
+  "run_not_cancellable": "review",
+  "run_stopping": "wait",
+  "run_waiting": "refresh",
+  "scope_mismatch": "refresh",
+  "secret_invalid": "reauthorize",
+  "server_busy": "lookup",
+  "server_disabled": "review",
+  "server_exists": "fix",
+  "server_managed": "review",
+  "session_busy": "wait",
+  "shell_running": "wait",
+  "slow_consumer": "refresh",
+  "source_changed": "refresh",
+  "source_unsettled": "wait",
+  "source_untrusted": "reauthorize",
+  "target_invalid": "fix",
+  "task_conflict": "review",
+  "task_in_use": "review",
+  "task_not_ready": "wait",
+  "test_forbidden": "reauthorize",
+  "too_large": "fix",
+  "topic_invalid": "fix",
+  "trigger_blocked": "review",
+  "unauthenticated": "reauthorize",
+  "unavailable": "wait",
+  "vcs_unavailable": "review",
+  "version_conflict": "refresh",
+  "workflow_refused": "review",
+  "workflow_unavailable": "wait",
+  "workspace_changed": "refresh",
+  "workspace_unavailable": "review",
+} as const satisfies Record<keyof typeof PROBLEM_CODES, Recovery>;
 
 // The methods the runtime sends downstream. A client only ever subscribes.
+export const STREAM_ERROR = "stream.error";
 export const SESSION_PREVIEW = "session.preview";
 export const SESSION_PREVIEW_END = "session.previewEnd";
 export const SESSION_CHANGE = "session.change";
 export const SESSION_RESET = "session.reset";
-export const NOTIFICATIONS_SHELL_OUTPUT = "notifications.shell.output";
-export const NOTIFICATIONS_PLUGIN_STREAM = "notifications.plugin.stream";
-export const NOTIFICATIONS_RUNTIME_EVENT = "notifications.runtime.event";
-
-export interface List<T> {
-  items: T[];
-}
+export const SHELL_DATA = "shell.data";
+export const SHELL_EXIT = "shell.exit";
+export const SHELL_GAP = "shell.gap";
+export const PLUGIN_CHUNK = "plugin.chunk";
+export const PLUGIN_RESULT = "plugin.result";
+export const CATALOG_INVALIDATE = "catalog.invalidate";
+export const CATALOG_RESYNC = "catalog.resync";
 
 export interface Page<T> {
   items: T[];
   next?: string;
 }
 
-export interface AcquirePluginComponentRequest {
+export type AccessMode = "hostOwner" | "roots";
+
+export interface AcquireComponentRequest {
   componentId: string;
-  digest: string;
+  context: ComponentContext;
   installationId: string;
-  operationId: string;
   parentUseId?: string;
-  realm: string;
+  realmId: string;
+  release: string;
 }
 
 export interface Action {
@@ -346,18 +450,27 @@ export interface Action {
   reason?: string;
 }
 
-export interface AgentDoc {
-  path: string;
-  scope: AgentDocScope;
+export interface Actor {
+  id: string;
+  kind: ActorKind;
+  source?: Source;
 }
 
-export type AgentDocScope = "cwd" | "repositoryRoot" | "home";
+export type ActorKind = "owner" | "component" | "backend" | "runtime";
 
-export interface AnnotationSource {
-  contractRef: string;
-  contribution: string;
-  installationId: string;
-  release: string;
+export interface Annotation {
+  author: Actor;
+  block?: number;
+  createdAt: string;
+  digest: string;
+  id: string;
+  location?: ReviewLocation;
+  payload: unknown;
+  sessionId: string;
+  source: Source;
+  span?: Span;
+  supersedesId?: string;
+  target: Ref;
 }
 
 export type Answer =
@@ -387,11 +500,6 @@ export interface AppliedChange {
   status: ChangeStatus;
 }
 
-export interface ApplyWorktreeHandoffRequest {
-  digest: string;
-  id: string;
-}
-
 export type ApprovalMode = "safe" | "balanced" | "auto" | "yolo";
 
 export interface ApprovalPreview {
@@ -408,110 +516,144 @@ export type ApprovalRuleScope = "session" | "workspace" | "global";
 
 export type ApprovalSubjectType = "all" | "exact" | "glob";
 
-export interface ArtifactDecision {
-  at: string;
-  by: ResolvedBy;
-  proposalDigest?: string;
-  reason?: string;
-  ruleId?: string;
-  verdict?: AnswerDecision;
+export interface Archive {
+  blobs: ArchiveBlob[];
+  exportedAt: string;
+  format: string;
+  inputs: InputRecord[];
+  items: ArchiveItem[];
+  messages: ModelMessage[];
+  plan?: Plan;
+  revision: string;
+  runs: ArchiveRun[];
+  session: ArchiveSession;
+  toolResults: ArchiveResult[];
 }
 
-export type ArtifactInput =
-  | { type: "text"; text: string }
-  | { type: "image"; data: string; label?: string; mime: string; name?: string }
-  | { type: "attachment"; data: string; mime: string; name?: string }
-  | { type: "reference"; label: string; text: string };
-
-export type ArtifactItem =
-  | { type: "userMessage"; createdAt: string; id: string; input: ArtifactInput[]; inputOrigin: UserInputOrigin; runId: string; status: "completed" }
-  | { type: "agentMessage"; content: ContentBlock[]; createdAt: string; id: string; phase: MessagePhase; runId: string; status: "completed" | "incomplete" }
-  | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "completed" | "incomplete"; text: string }
-  | { type: "question"; createdAt: string; decision?: ArtifactDecision; id: string; question: Question; runId: string; status: "completed" }
-  | { type: "toolCall"; decision?: ArtifactDecision; durationMillis?: number; error?: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "tool_rejected" | "tool_failed" | "child_run_canceled" | "tool_canceled" }; finishedAt?: string; id: string; runId: string; safetyClass?: SafetyClass; startedAt: string; status: "completed" | "incomplete"; tool: RecordedToolInvocation }
-  | { type: "compaction"; createdAt: string; droppedMessages?: number; id: string; runId: string; status: "completed"; summary: string };
-
-export type ArtifactOutcome =
-  | { type: "completed"; unresolvedEffects?: UnresolvedEffect[] }
-  | { type: "timedOut"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "timeout" }; unresolvedEffects?: UnresolvedEffect[] }
-  | { type: "failed"; error: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" }; unresolvedEffects?: UnresolvedEffect[] }
-  | { type: "canceled"; detail?: string; unresolvedEffects?: UnresolvedEffect[] }
-  | { type: "lost"; loss: RunLoss; unresolvedEffects?: UnresolvedEffect[] };
-
-export interface ArtifactPlanReview {
-  prompt: string;
-  revision: number;
-  source: ContributionSource;
-  steps: PlanStep[];
-  updatedAt: string;
+export interface ArchiveBlob {
+  bytes: string;
+  data: string;
+  mediaType: string;
+  sha256: string;
 }
 
-export interface ArtifactProblem {
-  detail?: string;
-  docUrl?: string;
-  retryAfterSeconds?: number;
-  type: ArtifactProblemType;
+export interface ArchiveCitations {
+  block: number;
+  values: Citation[];
 }
 
-export type ArtifactProblemType = "internal_error" | "agent_stuck" | "rate_limited" | "invalid_credentials" | "timeout" | "provider_unavailable" | "provider_rejected" | "model_call_limit" | "tool_rejected" | "tool_failed" | "child_run_canceled" | "tool_canceled";
-
-export interface ArtifactRun {
-  capabilities?: RunCapabilities;
-  contextTokens?: number;
+export interface ArchiveItem {
+  body: ItemBody;
+  citations?: ArchiveCitations[];
   createdAt: string;
+  droppedMessages?: number;
+  fields?: QuestionField[];
   finishedAt: string;
-  generation?: GenerationParams;
   id: string;
-  maxModelCalls?: number;
-  messageMark?: number;
-  metrics: RunMetrics;
-  model: string;
-  outcome: ArtifactOutcome;
-  parentRunId?: string;
-  provider: string;
-  reasoningEffort?: string;
-  rootRunId?: string;
-  sessionId: string;
-  spawnedByItemId?: string;
-  updatedAt: string;
+  kind: ItemKind;
+  ordinal: string;
+  proposal?: Plan;
+  revision: string;
+  runId: string;
+  state: ItemState;
 }
 
-export interface ArtifactSession {
-  createdAt: string;
-  id: string;
-  model?: string;
-  provider?: string;
-  reasoningEffort?: string;
-  title: string;
-  updatedAt: string;
-  workspace: WorkspaceRef;
-}
-
-export interface ArtifactToolResult {
-  body: string;
-  createdAt: string;
-  id: string;
+export interface ArchiveResult {
+  bodySha?: string;
+  invocation: unknown;
   itemId: string;
-  modelOnly: boolean;
+  modelOnlySha?: string;
+  result: unknown;
+  tool: ToolID;
 }
 
-export interface BackgroundEvent {
+export interface ArchiveRun {
+  activeMs?: string;
+  contextTokens?: string;
+  effects: Effect[];
+  endedAt: string;
   id: string;
-  name: string;
-  projectId: string;
+  messageMark?: string;
+  model: SessionModel;
+  openingItemId?: string;
+  options: RunSettings;
+  outcome: Outcome;
+  parentRunId?: string;
+  requiredFeatures: string[];
+  rootRunId: string;
+  spawnedByItemId?: string;
+  startedAt: string;
+  steps?: number;
+  usage: TokenUsage;
+}
+
+export interface ArchiveSession {
+  createdAt: string;
+  favorite: boolean;
+  id: string;
+  isolated: boolean;
+  model?: SessionModel;
+  projectLabel?: string;
   title: string;
+  updatedAt: string;
+  workspaceLabel?: string;
+}
+
+export interface Asset {
+  bytes: string;
+  componentId?: string;
+  mediaType: string;
+  path: string;
+  purpose: AssetPurpose;
+  sha256: string;
+}
+
+export type AssetPurpose = "module" | "asset" | "locale";
+
+export interface Attempt {
+  actual: SessionModel;
+  callId: string;
+  caller: Actor;
+  endedAt?: string;
+  endpoint: string;
+  firstOutputMs?: number;
+  id: string;
+  index: number;
+  kind: ModelEndpointKind;
+  pricing?: Pricing;
+  problem?: FailureData;
+  request?: Content;
+  response?: Content;
+  sentAt?: string;
+  startedAt: string;
+  state: AttemptState;
+  usage?: TokenUsage;
+}
+
+export type AttemptState = "reserved" | "sent" | "succeeded" | "failed" | "unknown" | "notSent";
+
+export interface Background {
+  active: number;
+  admittedToday: number;
+  dailyResetAt: string;
+  policy: BackgroundPolicy;
+  recent: PageOfBackgroundRun;
+}
+
+export interface BackgroundPolicy {
+  maxActive: number;
+  maxDailyRuns: number;
+  paused: boolean;
   version: string;
 }
 
-export interface BackgroundSource {
-  contribution: string;
-  id: string;
-  installationId: string;
-  name: string;
-  projectId: string;
-  release: string;
-  title: string;
-  version: string;
+export interface BackgroundRun {
+  admittedAt: string;
+  outcome?: Outcome;
+  runId: string;
+  sessionId: string;
+  status: RunStatus;
+  trigger: TriggerRef;
 }
 
 export type BindingKind = "requirements" | "composition";
@@ -526,14 +668,20 @@ export type Block =
 
 export type BlockKind = "text" | "image" | "attachment" | "link" | "excerpt" | "restricted";
 
-export interface CallPluginRequest {
-  input: string;
-  route: PluginCallRoute;
+export type BodyState = "included" | "pending" | "redacted" | "expired" | "notRequested" | "secret";
+
+export interface Boundary {
+  position: BoundaryPosition;
+  runId?: string;
 }
 
-export interface CallPluginResponse {
-  failure?: PluginCallFailure;
-  output?: string;
+export type BoundaryPosition = "beginning" | "before" | "through" | "latest";
+
+export interface CallPluginRequest {
+  input: unknown;
+  operation: string;
+  source: Source;
+  target: Target;
 }
 
 export interface CancelRunRequest {
@@ -551,19 +699,64 @@ export type Cancellation =
 
 export type CancellationState = "requested" | "alreadyStopping" | "alreadyEnded";
 
-export type CapabilityRequirement =
-  | { type: "feature"; name: string }
-  | { type: "interruptType"; name: string }
-  | { type: "runtimeTopic"; name: string };
+export interface CatalogEntry {
+  catalogId: string;
+  entryId: string;
+  name: string;
+  sha256: string;
+  trusted: boolean;
+  version: string;
+}
 
-export type CapabilityRequirementType = "feature" | "interruptType" | "runtimeTopic";
+export interface CatalogEvent {
+  invalidate?: Invalidation;
+  resync?: CatalogResync;
+}
+
+export interface CatalogResync {
+  reason: ResyncReason;
+  topics: Topic[];
+}
+
+export interface CatalogStart {
+  readyAt: string;
+  topics: Topic[];
+}
+
+export type ChangeKind = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflict";
 
 export type ChangeStatus = "added" | "deleted" | "modified" | "moved";
+
+export interface Changes {
+  comparison: Comparison;
+  items: FileChange[];
+  next?: string;
+}
+
+export interface Checkout {
+  branch?: string;
+  detached: boolean;
+  dirty: boolean;
+  head?: string;
+  linked: boolean;
+  observedAt: string;
+  repositoryId: string;
+  revision: string;
+  upstreamBranch?: string;
+  upstreamUrl?: string;
+  workspaceId: string;
+}
 
 export interface Choice {
   description?: string;
   id: string;
   label: string;
+}
+
+export interface ChooseRoleRequest {
+  role: string;
+  selected: Source | null;
+  version: string;
 }
 
 export interface Citation {
@@ -577,45 +770,35 @@ export interface CitationSource {
   value: string;
 }
 
-export interface ClientCapabilities {
-  features?: Record<string, FeaturePreference>;
-  interruptTypes?: InterruptType[];
-}
-
-export interface ClientInfo {
-  name: string;
-  version: string;
-}
-
-export interface ClosePluginBrowserRealmRequest {
-  credential: string;
-}
-
 export interface CommandBody {
   refs: Ref[];
-  state: string;
+  state: BodyState;
 }
 
 export interface CommandDecision {
+  effects?: Effect[];
   failure?: FailureData;
   receipt: Receipt;
-  state: string;
+  retryAfterMs?: number;
+  state: DecisionState;
   value?: unknown;
 }
 
 export interface CommandIn {
   key: string;
+  waitMs?: number;
 }
 
 export interface CommandLookup {
   body?: CommandBody;
   decision?: CommandDecision;
   key: string;
-  outcome?: string;
+  outcome?: DecisionState;
   receipt?: Receipt;
-  rejection?: ProblemData;
+  rejection?: FailureData;
   retirement?: Retirement;
-  state: string;
+  retryAfterMs?: number;
+  state: LookupState;
 }
 
 export interface CommandOutputPage {
@@ -633,9 +816,50 @@ export interface CommandResult {
   page?: CommandOutputPage;
 }
 
+export interface Comparison {
+  after: ComparisonAfter;
+  baseCommit?: string;
+  before: ComparisonBefore;
+  branch?: string;
+  head?: string;
+  indexDigest: string;
+  mode: ComparisonMode;
+  repositoryId: string;
+  revision: string;
+  treeDigest?: string;
+  workspaceId: string;
+}
+
+export type ComparisonAfter = "index" | "worktree";
+
+export type ComparisonBefore = "empty" | "head" | "index" | "mergeBase";
+
+export type ComparisonMode = "all" | "staged" | "unstaged" | "base";
+
+export type ComponentContext =
+  | { scope: "client"; clientId: string }
+  | { scope: "installation"; installationId: string }
+  | { scope: "workspace"; workspaceId: string }
+  | { scope: "file"; path: string; version: string; workspaceId: string }
+  | { scope: "session"; historyId: string; sessionId: string }
+  | { scope: "toolResult"; historyId: string; itemId: string; sessionId: string };
+
 export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
 
 export type ComponentScope = "installation" | "workspace" | "session" | "client" | "file" | "toolResult";
+
+export interface ComposeRequest {
+  contract: string;
+  members: Source[];
+  version: string;
+}
+
+export interface Composition {
+  candidates: Source[];
+  contract: string;
+  members: Source[];
+  version: string;
+}
 
 export interface Condition {
   expiresAt?: string;
@@ -643,11 +867,16 @@ export interface Condition {
 }
 
 export interface ConfigurePluginRequest {
-  digest: string;
+  inputs?: Record<string, SecretEdit>;
   installationId: string;
-  serverChanges: Record<string, PluginComponentChange>;
-  skillChanges: Record<string, PluginComponentChange>;
-  valueChanges: Record<string, PluginValueChange>;
+  release: string;
+  servers?: Record<string, boolean>;
+  skills?: Record<string, boolean>;
+  version: string;
+}
+
+export interface Confirmation {
+  preview: Preview;
 }
 
 export interface Content {
@@ -655,39 +884,24 @@ export interface Content {
   expiresAt?: string;
   mediaType: string;
   name?: string;
-  purpose: string;
+  purpose: ContentPurpose;
   ref: string;
   sha256: string;
   source?: Source;
 }
 
-export type ContentBlock =
-  | { type: "text"; citations?: Citation[]; text: string }
-  | { type: "image"; data: string; label?: string; mime: string; name?: string }
-  | { type: "attachment"; data: string; mime: string; name?: string }
-  | { type: "reference"; label: string; text: string };
-
-export type ContentBlockType = "text" | "image" | "attachment" | "reference";
-
 export interface ContentDecision {
   receipt: Receipt;
-  state: string;
+  state: DecisionState;
   value: Content;
 }
 
+export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "asset" | "module" | "file" | "result" | "draft" | "contract";
+
 export interface ContractDoc {
-  signatures: Signature[];
+  content?: Content;
+  signatures?: Signature[];
   source: Source;
-}
-
-export interface ContributionSource {
-  contribution: string;
-  installationId: string;
-  release: string;
-}
-
-export interface CreateMCPAuthorizationAttemptRequest {
-  server: MCPServerID;
 }
 
 export interface CreateProjectRequest {
@@ -702,10 +916,11 @@ export interface CreateSessionRequest {
   workspaceId?: string;
 }
 
-export interface CreateTaskWorktreeRequest {
+export interface CreateTaskRequest {
   base: string;
+  revision: string;
   setup?: string;
-  source: WorkspaceRef;
+  sourceId: string;
 }
 
 export interface Current {
@@ -717,6 +932,8 @@ export interface Current {
   policy: EffectiveMode;
   start: Action;
 }
+
+export type DecisionState = "done" | "pending" | "failed" | "unconfirmed" | "retired";
 
 export interface DeleteSessionRequest {
   expectedLatestRootId: string | null;
@@ -753,62 +970,59 @@ export interface Diagnostic {
   tool: ToolID;
 }
 
-export type Diff =
-  | { type: "rows"; baseline: DiffBaseline; rows: DiffRows }
-  | { type: "raw"; baseline: DiffBaseline; patch: string }
-  | { type: "visual"; baseline: DiffBaseline; visual: VisualDiff };
-
-export type DiffBaseline =
-  | { type: "head"; commit: string }
-  | { type: "mergeBase"; commit: string }
-  | { type: "emptyTree" };
-
-export type DiffBaselineType = "head" | "mergeBase" | "emptyTree";
-
-export interface DiffBudget {
-  bytes: number;
-  files: number;
-  rows: number;
+export interface Diff {
+  comparison: Comparison;
+  files?: DiffFile[];
+  format: DiffFormat;
+  manifest?: Content;
 }
 
-export type DiffFormat = "rows" | "raw" | "visual";
+export interface DiffFile {
+  change: FileChange;
+  reason?: DiffReason;
+  rows?: DiffRow[];
+  text?: string;
+}
 
-export type DiffMode = "worktree" | "base";
+export type DiffFormat = "unified" | "rows" | "summary";
+
+export type DiffReason = "binary" | "conflict" | "empty" | "summary" | "nonUtf8";
 
 export type DiffRow =
-  | { type: "hunk"; text: string }
-  | { type: "context"; code: string; leftLine: number; noNewline?: boolean; rightLine: number }
-  | { type: "added"; code: string; noNewline?: boolean; rightLine: number }
-  | { type: "deleted"; code: string; leftLine: number; noNewline?: boolean };
+  | { kind: "hunk"; noNewline: boolean; text: string }
+  | { kind: "context"; leftLine: number; noNewline: boolean; rightLine: number; text: string }
+  | { kind: "added"; noNewline: boolean; rightLine: number; text: string }
+  | { kind: "deleted"; leftLine: number; noNewline: boolean; text: string };
 
-export type DiffRowType = "hunk" | "context" | "added" | "deleted";
-
-export interface DiffRows {
-  budget: DiffBudget;
-  files: FileDiff[];
-  truncated: boolean;
-}
+export type DiffRowKind = "hunk" | "context" | "added" | "deleted";
 
 export interface DiscoverResponse {
+  actor: Actor;
   build: string;
-  defaultWorkspace: WorkspaceRef;
-  features: Record<string, FeatureCapability>;
-  home: string;
+  features: string[];
   instanceId: string;
   limits: RuntimeLimits;
   methods: string[];
-  name: string;
   revision: string;
-  runtimeTopics: RuntimeTopic[];
   scope: string;
   serverTime: string;
-  streamingMethods: string[];
+  store: Store;
+  workspaceAccess: WorkspaceAccess;
 }
 
-export interface DroppedRun {
-  run: RunSummary;
-  userInput?: ArtifactInput[];
+export interface DiscoverSkillsRequest {
+  cursor?: string;
+  limit?: number;
+  workspaceId: string;
 }
+
+export interface Discovered {
+  diagnostics: SkillIssue[];
+  items: Skill[];
+  next?: string;
+}
+
+export type DraftUnavailable = "expired" | "revoked" | "removed" | "noOpening";
 
 export interface Effect {
   id: string;
@@ -837,25 +1051,30 @@ export interface EndpointPolicy {
   requiredSuffix?: string;
 }
 
-export type ExportFormat = "md" | "json";
-
-export interface ExportSessionRequest {
-  format?: ExportFormat;
-  sessionId: string;
+export interface Executable {
+  enabled: boolean;
+  id: string;
+  label: string;
+  source?: ReleaseID;
+  version: string;
 }
 
-export interface ExportSessionResponse {
-  artifact?: SessionArtifact;
+export type ExportFormat = "archive" | "trajectory" | "markdown";
+
+export interface ExportHistoryRequest {
   format: ExportFormat;
-  markdown?: string;
-}
-
-export interface ExportTrajectoryRequest {
+  historyId: string;
+  includeChildren?: boolean;
   sessionId: string;
 }
 
-export interface ExportTrajectoryResponse {
-  trajectory: SessionTrajectory;
+export interface Exported {
+  createdAt: string;
+  file: Content;
+  format: ExportFormat;
+  historyId: string;
+  sessionId: string;
+  throughRunId?: string;
 }
 
 export interface FailureData {
@@ -874,22 +1093,17 @@ export interface FailureData {
 
 export type FailurePolicy = "advisory" | "required";
 
-export interface FeatureCapability {
-  clientOptIn: boolean;
-  enabled: boolean;
-  requiredByRun: boolean;
-}
-
-export interface FeaturePreference {
-  enabled: boolean;
-}
-
 export interface FeedbackRequest {
-  itemId?: string;
-  payload: string;
-  runId?: string;
-  sessionId?: string;
-  source?: ContributionSource;
+  block?: number;
+  digest: string;
+  historyId: string;
+  location?: ReviewLocation;
+  payload: unknown;
+  sessionId: string;
+  source: Source;
+  span?: Span;
+  supersedesId?: string;
+  target: Ref;
 }
 
 export interface FeedbackTarget {
@@ -912,73 +1126,64 @@ export interface Field {
   sensitive: boolean;
 }
 
-export interface FieldError {
-  detail: string;
-  field: string;
-}
-
 export type FieldKind = "text" | "integer" | "boolean" | "single" | "multi";
 
-export interface FileContent {
-  content: string;
-  endLine?: number;
-  startLine?: number;
-  totalLines: number;
-  truncated?: boolean;
-  version: FileVersion;
-}
-
-export interface FileDiff {
-  added?: number;
-  binary?: boolean;
-  nonUtf8Patch?: boolean;
+export interface FileChange {
+  addedLines?: number;
+  afterDigest?: string;
+  beforeDigest?: string;
+  binary: boolean;
+  deletedLines?: number;
+  id: string;
+  kind: ChangeKind;
+  nonUtf8: boolean;
+  oldPath?: string;
   path: string;
-  previousPath?: string;
-  removed?: number;
-  rows: DiffRow[];
-  status: FileStatus;
+  staged: boolean;
+  unstaged: boolean;
 }
 
 export interface FileEntry {
-  modifiedAt: string;
-  name: string;
+  bytes?: string;
+  ignored: boolean;
+  kind: FileKind;
+  mediaType?: string;
+  modifiedAt?: string;
   path: string;
-  sizeBytes?: number;
-  type: FileEntryType;
+  version: string;
 }
 
-export type FileEntryType = "file" | "dir" | "symlink";
+export type FileKind = "file" | "directory" | "symlink";
 
-export interface FileListCoverage {
+export interface FileRead {
+  bytes: string;
+  file?: Content;
+  firstLine?: number;
+  lastLine?: number;
+  mediaType: string;
+  path: string;
+  range: Range;
+  sha256: string;
+  text?: string;
+  truncated: boolean;
+  version: string;
+}
+
+export interface Files {
   budgetExhausted: boolean;
-  excludedEntries: number;
-  scannedEntries: number;
-}
-
-export interface FileListPage {
-  coverage: FileListCoverage;
+  directory: string;
+  excluded: number;
   items: FileEntry[];
   next?: string;
+  revision: string;
+  scanned: number;
 }
 
-export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "untracked";
-
-export interface FileVersion {
-  path: string;
-  sha256: string;
-}
-
-export interface ForkSessionRequest {
-  expectedWorkspacePath?: string;
-  fromRunId?: string;
-  sessionId: string;
-  title?: string;
-  worktree?: ForkWorktreeConfirmation;
-}
-
-export interface ForkWorktreeConfirmation {
-  digest: string;
-  id: string;
+export interface Forked {
+  remap: Content;
+  session: Session;
+  source: SessionKey;
+  throughRunId?: string;
 }
 
 export interface Gate {
@@ -999,6 +1204,12 @@ export interface GenerationParams {
   topP?: number;
 }
 
+export interface GetBackgroundRequest {
+  cursor?: string;
+  limit?: number;
+  projectId: string;
+}
+
 export interface GetCommandRequest {
   includeResult?: boolean;
   key: string;
@@ -1006,15 +1217,9 @@ export interface GetCommandRequest {
 }
 
 export interface GetDiffRequest {
-  format?: DiffFormat;
-  limit?: number;
-  mode?: DiffMode;
-  path?: string;
-  workspace: WorkspaceRef;
-}
-
-export interface GetGoalRequest {
-  sessionId: string;
+  changeIds?: string[];
+  comparison: Comparison;
+  format: DiffFormat;
 }
 
 export interface GetInputRequest {
@@ -1071,19 +1276,31 @@ export interface GetSessionSnapshotRequest {
 }
 
 export interface Goal {
-  author?: ContributionSource;
+  author: Source;
   createdAt: string;
-  incarnationId: string;
-  model?: string;
+  currentRunId?: string;
+  goalId: string;
+  historyId: string;
+  maxModelCalls?: number;
+  model?: SessionModel;
   objective: string;
-  provider?: string;
   reason?: GoalReason;
-  reasoningEffort?: string;
   sessionId: string;
   status: GoalStatus;
   updatedAt: string;
   used: GoalUsage;
+  version: string;
 }
+
+export interface GoalEnd {
+  author: Source;
+  cause: GoalEndCause;
+  endedAt: string;
+  goalId: string;
+  used: GoalUsage;
+}
+
+export type GoalEndCause = "fulfilled" | "revised" | "cleared";
 
 export interface GoalReason {
   code: GoalReasonCode;
@@ -1093,82 +1310,119 @@ export interface GoalReason {
 
 export type GoalReasonCode = "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
 
+export interface GoalSlot {
+  current: Goal | null;
+  last?: GoalEnd;
+  version: string;
+}
+
 export type GoalStatus = "active" | "paused" | "blocked" | "completing";
 
 export interface GoalTarget {
-  incarnationId: string;
+  goalId: string;
+  historyId: string;
   sessionId: string;
+  version: string;
 }
 
 export interface GoalUsage {
-  costUsd?: number;
-  runs: number;
-  steps: number;
+  calls: string;
+  runs: string;
+  usage: TokenUsage;
 }
 
-export interface GrepCoverage {
-  remainingPaths: number;
-  scannedFiles: number;
-  skippedFiles: number;
-  sourceBytes: number;
-}
-
-export interface GrepMatch {
-  lineNumber: number;
+export interface Guidance {
+  active: boolean;
   path: string;
-  text: string;
+  rootId: string;
+  scope: GuidanceScope;
+  version: string;
 }
 
-export interface GrepRequest {
-  limit?: number;
-  path?: string;
-  query: string;
-  scanAll?: boolean;
-  workspace: WorkspaceRef;
-}
-
-export interface GrepResult {
-  complete: boolean;
-  coverage: GrepCoverage;
-  matches: GrepMatch[];
-  total: number;
-}
+export type GuidanceScope = "cwd" | "repositoryRoot" | "home";
 
 export interface HTTPProblem {
-  detail: string;
-  status: number;
-  title: string;
-  type: string;
+  failure: FailureData;
+  requestId: string;
+  supportedRevision?: string;
 }
 
-export type HookEvent = "PreToolUse" | "PostToolUse" | "UserPromptSubmit" | "SessionStart" | "PreCompact" | "Stop" | "Notification";
+export interface Handoff {
+  conflicts: string[];
+  digest: string;
+  patch: Content;
+  plannedRoot?: Root;
+  preview: Preview;
+  target: Checkout;
+  task: TaskTree;
+}
 
-export interface HookInfo {
+export interface HandoffRequest {
+  digest: string;
+  preview: Preview;
+}
+
+export type HistoryKind = "fork" | "rollback";
+
+export interface HistoryOperationRequest {
+  operationId: string;
+  sessionId: string;
+}
+
+export interface HistoryPreview {
+  affectedRoots: string[];
+  attachments: number;
+  effects: Effect[];
+  files?: Comparison;
+  manifest?: Content;
+  openingItemId?: string;
+  preview: Preview;
+  proposal: HistoryProposal;
+  removed: number;
+  retained: number;
+  worktree?: Handoff;
+}
+
+export interface HistoryProposal {
+  boundary: Boundary;
+  destination?: CreateSessionRequest;
+  historyId: string;
+  kind: HistoryKind;
+  newTask?: boolean;
+  scope?: RollbackScope;
+  sessionId: string;
+}
+
+export interface Hook {
   active: boolean;
   command?: string;
   event: HookEvent;
-  failurePolicy?: FailurePolicy;
+  failurePolicy: FailurePolicy;
+  id: string;
   inject?: string;
   matcher?: string;
   scope: HookScope;
   source: string;
-  timeoutMillis?: number;
+  timeoutMs: number;
 }
+
+export type HookEvent = "PreToolUse" | "PostToolUse" | "UserPromptSubmit" | "SessionStart" | "PreCompact" | "Stop" | "Notification";
 
 export type HookScope = "global" | "repository";
 
-export interface HooksListResult {
-  hooks: HookInfo[];
-  repositoryRoot?: string;
-  repositoryTrusted: boolean;
+export interface Hooks {
+  items: Hook[];
+  root?: Root;
+  trusted: boolean;
+  version: string;
 }
 
-export interface ImportSessionRequest {
-  artifact: SessionArtifact;
-}
+export type IdentityKind = "session" | "run" | "item" | "request" | "plan";
 
-export interface ImportSessionResponse {
-  session: Session;
+export interface IdentityMap {
+  copy: string;
+  kind: IdentityKind;
+  original: string;
 }
 
 export type InputBlock =
@@ -1195,15 +1449,40 @@ export interface InspectToolRequest {
 
 export interface InstallPluginRequest {
   isolated?: boolean;
-  source: string;
+  source: PackageSource;
 }
 
-export type InterruptType = "approval" | "question";
+export interface InvalidateContributionRequest {
+  source: Source;
+}
+
+export interface Invalidation {
+  at: string;
+  changedPaths?: string[];
+  ref?: Ref;
+  topic: Topic;
+}
 
 export interface Invocation {
+  endedAt?: string;
+  firstOutputMs?: number;
+  historyId: string;
   id: string;
+  itemId?: string;
+  observedText?: string;
   origin: string;
-  parent?: string;
+  problem?: FailureData;
+  requested: SessionModel;
+  runId: string;
+  sessionId: string;
+  startedAt: string;
+  state: ModelInvocationState;
+  usage?: TokenUsage;
+}
+
+export interface InvocationTarget {
+  operation: string;
+  source: Source;
   target: Target;
 }
 
@@ -1233,28 +1512,6 @@ export type ItemBody =
 
 export type ItemBodyType = "message" | "tool" | "prompt" | "notice" | "compaction" | "deferred" | "restricted";
 
-export interface ItemFields {
-  content?: ContentBlock[];
-  createdAt?: string;
-  decision?: ArtifactDecision;
-  droppedMessages?: number;
-  durationMillis?: number;
-  finishedAt?: string;
-  id: string;
-  input?: ArtifactInput[];
-  inputOrigin?: UserInputOrigin;
-  phase?: MessagePhase;
-  question?: Question;
-  redacted?: boolean;
-  runId: string;
-  safetyClass?: SafetyClass;
-  startedAt?: string;
-  status: ItemStatus;
-  summary?: string;
-  text?: string;
-  type: ItemType;
-}
-
 export type ItemKind = "user" | "assistant" | "tool" | "question" | "planReview" | "notice" | "compaction";
 
 export type ItemOrder = "asc" | "desc";
@@ -1265,23 +1522,42 @@ export interface ItemReadWindow {
 
 export type ItemState = "open" | "settled" | "failed" | "canceled";
 
-export type ItemStatus = "running" | "completed" | "incomplete";
+export interface ListAttemptsRequest {
+  callId: string;
+  cursor?: string;
+  limit?: number;
+}
 
-export type ItemType = "userMessage" | "agentMessage" | "reasoning" | "question" | "toolCall" | "compaction";
+export interface ListChangesRequest {
+  cursor?: string;
+  limit?: number;
+  mode: ComparisonMode;
+  revision?: string;
+  workspaceId: string;
+}
+
+export interface ListCompositionsRequest {
+  contract?: string;
+  cursor?: string;
+  limit?: number;
+}
 
 export interface ListFilesRequest {
   cursor?: string;
+  directory: string;
   glob?: string;
   includeIgnored?: boolean;
   limit?: number;
   nameQuery?: string;
-  path?: string;
   recursive?: boolean;
-  workspace: WorkspaceRef;
+  revision?: string;
+  workspaceId: string;
 }
 
-export interface ListHooksRequest {
-  workspace: WorkspaceRef;
+export interface ListGuidanceRequest {
+  cursor?: string;
+  limit?: number;
+  workspaceId: string;
 }
 
 export interface ListInputsRequest {
@@ -1290,6 +1566,14 @@ export interface ListInputsRequest {
   historyId: string;
   limit?: number;
   rootRunId?: string;
+  sessionId: string;
+}
+
+export interface ListInvocationsRequest {
+  cursor?: string;
+  historyId: string;
+  limit?: number;
+  runId: string;
   sessionId: string;
 }
 
@@ -1305,54 +1589,66 @@ export interface ListItemsRequest {
   sessionId: string;
 }
 
-export interface ListModelEndpointsRequest {
+export interface ListMCPExposureRequest {
   cursor?: string;
   limit?: number;
-  parentCallId: string;
+  serverId: string;
 }
 
-export interface ListModelInvocationsRequest {
+export interface ListMCPServersRequest {
   cursor?: string;
   limit?: number;
-  runId: string;
+  origin?: MCPOrigin;
+  serverId?: string;
+}
+
+export interface ListMCPToolsRequest {
+  cursor?: string;
+  limit?: number;
+  search?: string;
+  serverId?: string;
+}
+
+export interface ListManagedSkillsRequest {
+  cursor?: string;
+  limit?: number;
+  state?: SkillState;
 }
 
 export interface ListModelsRequest {
+  capability?: string;
+  cursor?: string;
+  limit?: number;
   provider: string;
+  search?: string;
 }
 
-export type ListOfAgentDoc = List<AgentDoc>;
+export interface ListPluginCatalogRequest {
+  catalogId?: string;
+  cursor?: string;
+  limit?: number;
+  search?: string;
+}
 
-export type ListOfMCPServer = List<MCPServer>;
-
-export type ListOfMCPTool = List<MCPTool>;
-
-export type ListOfManagedSkill = List<ManagedSkill>;
-
-export type ListOfModel = List<Model>;
-
-export type ListOfPluginBrowserRetention = List<PluginBrowserRetention>;
-
-export type ListOfPluginComposition = List<PluginComposition>;
-
-export type ListOfPluginInstallation = List<PluginInstallation>;
-
-export type ListOfPluginPointBinding = List<PluginPointBinding>;
-
-export type ListOfPluginProviderSelection = List<PluginProviderSelection>;
-
-export type ListOfProvider = List<Provider>;
-
-export type ListOfSessionShell = List<SessionShell>;
-
-export type ListOfSkillProposal = List<SkillProposal>;
-
-export type ListOfWorkspaceFileChange = List<WorkspaceFileChange>;
+export interface ListPluginsRequest {
+  cursor?: string;
+  enabled?: boolean;
+  installationId?: string;
+  limit?: number;
+}
 
 export interface ListProjectsRequest {
   archived?: boolean;
   cursor?: string;
   limit?: number;
+  search?: string;
+}
+
+export interface ListProvidersRequest {
+  cursor?: string;
+  enabled?: boolean;
+  limit?: number;
+  provider?: string;
 }
 
 export interface ListRequestsRequest {
@@ -1375,6 +1671,19 @@ export interface ListResultsRequest {
   tool: ToolID;
 }
 
+export interface ListRetentionRequest {
+  cursor?: string;
+  installationId?: string;
+  limit?: number;
+  realmId?: string;
+}
+
+export interface ListRolesRequest {
+  cursor?: string;
+  limit?: number;
+  role?: string;
+}
+
 export interface ListRulesRequest {
   cursor?: string;
   limit?: number;
@@ -1395,13 +1704,6 @@ export interface ListRunsRequest {
   status?: RunStatus[];
 }
 
-export interface ListSessionTrajectoryRequest {
-  cursor?: string;
-  includeDescendants?: boolean;
-  limit?: number;
-  sessionId: string;
-}
-
 export interface ListSessionsRequest {
   activity?: SessionStatus;
   cursor?: string;
@@ -1414,12 +1716,47 @@ export interface ListSessionsRequest {
   workspaceId?: string;
 }
 
+export interface ListShellsRequest {
+  cursor?: string;
+  limit?: number;
+  runId?: string;
+  sessionId: string;
+  shellId?: string;
+  state?: ShellState;
+}
+
+export interface ListSkillProposalsRequest {
+  cursor?: string;
+  limit?: number;
+  status?: ProposalStatus;
+  workspaceId: string;
+}
+
+export interface ListTasksRequest {
+  cursor?: string;
+  limit?: number;
+  sourceId?: string;
+  taskId?: string;
+  workspaceId?: string;
+}
+
 export interface ListToolsRequest {
   cursor?: string;
   diagnosticOnly?: boolean;
   limit?: number;
   sessionId?: string;
   workspaceId?: string;
+}
+
+export interface ListTrajectoryRequest {
+  cursor?: string;
+  historyId: string;
+  includeChildren?: boolean;
+  itemId?: string;
+  kind?: string;
+  limit?: number;
+  runId?: string;
+  sessionId: string;
 }
 
 export interface ListWorkspacesRequest {
@@ -1440,142 +1777,104 @@ export type Locator =
 
 export type LocatorKind = "default" | "hostPath" | "root";
 
+export type LookupState = "absent" | "processing" | "rejected" | "accepted" | "retired" | "expired";
+
 export type LossReason = "restart" | "isolatedWorkspace" | "workspaceUnavailable" | "otherBuild" | "waitingStateUnavailable" | "configurationChanged" | "unresolvedEffects" | "unresolvedModelCall";
 
-export interface MCPAuthorizationAttempt {
+export interface MCPAuthDetail {
+  attempt: MCPAuthorization;
+  authorizationUrl?: string;
+}
+
+export interface MCPAuthorization {
   createdAt: string;
+  expiresAt: string;
   finishedAt?: string;
   id: string;
-  server: MCPServerID;
-  status: MCPAuthorizationAttemptStatus;
+  problem?: FailureData;
+  serverId: string;
+  state: MCPAuthorizationState;
+  version: string;
 }
 
-export interface MCPAuthorizationAttemptLimits {
-  retentionSeconds: number;
-}
-
-export interface MCPAuthorizationAttemptRef {
+export interface MCPAuthorizationRequest {
   attemptId: string;
 }
 
-export type MCPAuthorizationAttemptStatus =
-  | { type: "pending" }
-  | { type: "succeeded" }
-  | { type: "failed"; error: { type: "mcp_authorization_failed" } }
-  | { type: "canceled" }
-  | { type: "unconfirmed" };
-
-export type MCPAuthorizationAttemptStatusType = "unconfirmed" | "pending" | "succeeded" | "failed" | "canceled";
-
-export type MCPAuthorizationChange =
-  | { type: "set"; value: string }
-  | { type: "clear" };
+export type MCPAuthorizationState = "pending" | "authorizing" | "connected" | "denied" | "expired" | "failed" | "canceled";
 
 export type MCPConnection =
-  | { type: "streamableHttp"; authorizationMasked?: string; headersMasked?: Record<string, string>; url: string }
-  | { type: "stdio"; args?: string[]; command: string; dir?: string; envMasked?: Record<string, string> };
+  | { transport: "http"; authorization?: SecretState; headers?: Record<string, SecretState>; url: string }
+  | { transport: "stdio"; args?: string[]; env?: Record<string, SecretState>; executable: Executable; workspaceId?: string };
 
-export type MCPConnectionInput =
-  | { type: "streamableHttp"; authorization?: MCPAuthorizationChange; headers?: MCPHeadersChange; url: string }
-  | { type: "stdio"; args?: string[]; command: string; dir?: string; env?: MCPEnvironmentChange };
+export type MCPConnectionWrite =
+  | { transport: "http"; authorization?: SecretEdit; headers?: Record<string, SecretEdit>; url: string }
+  | { transport: "stdio"; args: string[]; env?: Record<string, SecretEdit>; executable: WriteRef; workspaceId?: string };
 
-export interface MCPDirectoryTarget {
-  expectedRevision?: string;
-  server: MCPServerID;
+export interface MCPExposure {
+  effective: boolean;
+  enabled: boolean;
+  reason?: string;
+  serverId: string;
+  toolId: string;
+  version: string;
 }
 
-export type MCPEnvironmentChange =
-  | { type: "set"; value: Record<string, string> }
-  | { type: "clear" };
-
-export type MCPHeadersChange =
-  | { type: "set"; value: Record<string, string> }
-  | { type: "clear" };
-
-export interface MCPListToolsRequest {
-  server?: MCPServerID;
-}
-
-export type MCPOrigin =
-  | { type: "user" }
-  | { type: "installation"; installationId: string };
-
-export type MCPOriginType = "user" | "installation";
-
-export type MCPSecretChangeType = "set" | "clear";
+export type MCPOrigin = "user" | "installation";
 
 export interface MCPServer {
   connection: MCPConnection;
-  description?: string;
-  handshakeSeconds: number;
-  id: MCPServerID;
-  revision?: string;
-  status: MCPServerState;
-}
-
-export interface MCPServerCandidate {
-  connection: MCPConnectionInput;
-  description?: string;
+  currentAttemptId?: string;
+  description: string;
+  editable: boolean;
   enabled: boolean;
-  handshakeSeconds: number;
-  name: string;
-}
-
-export interface MCPServerID {
+  handshakeMs: number;
+  id: string;
   name: string;
   origin: MCPOrigin;
+  problem?: FailureData;
+  release?: ReleaseID;
+  state: MCPServerState;
+  toolCount?: number;
+  version: string;
 }
 
-export interface MCPServerRequest {
-  server: MCPServerID;
+export interface MCPServerDraft {
+  connection: MCPConnectionWrite;
+  description?: string;
+  enabled: boolean;
+  handshakeMs: number;
+  name: string;
 }
 
-export type MCPServerState =
-  | { type: "disabled" }
-  | { type: "disconnected" }
-  | { type: "connecting" }
-  | { type: "connected"; toolCount: number }
-  | { type: "failed"; error: { type: "mcp_configuration_failed" | "mcp_dial_failed" | "mcp_tool_discovery_failed" | "mcp_authorization_failed" } }
-  | { type: "needsAuth"; error: { type: "mcp_authorization_required" } };
+export type MCPServerState = "disabled" | "disconnected" | "connecting" | "authorizationRequired" | "ready" | "failed";
 
-export type MCPServerStateType = "disabled" | "disconnected" | "connecting" | "connected" | "failed" | "needsAuth";
-
-export interface MCPStatusProblem {
-  type: MCPStatusProblemType;
-}
-
-export type MCPStatusProblemType = "mcp_authorization_required" | "mcp_authorization_failed" | "mcp_dial_failed" | "mcp_tool_discovery_failed" | "mcp_configuration_failed";
-
-export type MCPTestOutcome = "reachable" | "authorizationRequired" | "timedOut" | "failed";
-
-export interface MCPTestResult {
-  outcome: MCPTestOutcome;
+export interface MCPServerTarget {
+  serverId: string;
+  version: string;
 }
 
 export interface MCPTool {
+  available: boolean;
+  conflicts: ToolID[];
   description?: string;
-  identity: ToolID;
-  inputSchema?: Record<string, unknown>;
+  exposure: MCPExposure;
+  id: string;
+  input?: Record<string, unknown>;
   modelName: string;
   name: string;
-  nameConflicts: ToolRef[];
-  server: MCPServerID;
+  serverId: string;
   title?: string;
 }
 
-export interface MCPToolExposure {
-  disabledTools: string[];
-  server: MCPServerID;
-}
-
-export type MCPTransport = "stdio" | "streamableHttp";
+export type MCPTransport = "stdio" | "http";
 
 export interface Maintenance {
   effects: Effect[];
   historyId?: string;
   id: string;
   priorHistoryId: string;
-  problem?: ProblemData;
+  problem?: FailureData;
   sessionId: string;
   state: MaintenanceState;
 }
@@ -1583,9 +1882,22 @@ export interface Maintenance {
 export type MaintenanceState = "prepared" | "restoring" | "committed" | "failed" | "needsReconciliation";
 
 export interface ManagedSkill {
-  description?: string;
-  lifecycle: SkillLifecycle;
+  description: string;
+  id: string;
   name: string;
+  provider: Source;
+  release?: ReleaseID;
+  rootId?: string;
+  scope: SkillScope;
+  state: SkillState;
+  version: string;
+}
+
+export interface Match {
+  excerpt: string;
+  path: string;
+  span?: Span;
+  version: string;
 }
 
 export type MatchField = "path" | "command" | "tools" | "arguments";
@@ -1599,109 +1911,63 @@ export type MessagePhase = "commentary" | "final";
 
 export type Modality = "text" | "image" | "audio" | "video" | "pdf";
 
-export interface Model {
-  capabilities?: ModelCapabilities;
-  default?: boolean;
-  deprecated?: boolean;
-  displayName?: string;
-  id: string;
-  knowledgeCutoff?: string;
-  pricing?: ModelPriceBand[];
-  provider: string;
-  tokenLimits?: ModelTokenLimits;
-}
-
 export interface ModelCapabilities {
-  inputModalities?: Modality[];
-  multimodal?: boolean;
-  outputModalities?: Modality[];
-  reasoning?: boolean;
-  reasoningDefaultLevel?: string;
-  reasoningLevels?: string[];
-  structuredOutput?: boolean;
-  toolUse?: boolean;
-}
-
-export interface ModelChoice {
-  model: string;
-  provider: string;
-}
-
-export interface ModelEndpointInvocation {
-  caller: Invocation;
-  costUsd?: number;
-  failure?: string;
-  id: string;
-  kind: ModelEndpointKind;
-  model: string;
-  provider: string;
-  request: string;
-  response?: string;
-  runId?: string;
-  segmentId?: string;
-  sessionId?: string;
-  settledAt?: string;
-  startedAt: string;
-  state: ModelInvocationState;
+  defaultEffort?: string;
+  efforts: string[];
+  input: Modality[];
+  output: Modality[];
+  reasoning: boolean;
+  structured: boolean;
+  tools: boolean;
 }
 
 export type ModelEndpointKind = "chat" | "embedding";
 
-export interface ModelInvocation {
-  callId: string;
-  firstOutputLatencyMillis?: number;
-  knownResponse?: string;
-  runId: string;
-  segmentId: string;
-  settledAt?: string;
-  startedAt: string;
-  state: ModelInvocationState;
-  usage?: ModelInvocationUsage;
+export interface ModelInfo {
+  capabilities: ModelCapabilities;
+  default: boolean;
+  deprecated: boolean;
+  enabled: boolean;
+  knowledgeCutoff?: string;
+  limits: TokenLimits;
+  model: string;
+  name: string;
+  options: Record<string, unknown>;
+  pricing: PriceBand[];
+  provider: string;
+  unavailableReason?: string;
 }
 
 export type ModelInvocationState = "started" | "completed" | "failed" | "unknown";
 
-export interface ModelInvocationUsage {
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-  inputTokens: number;
-  outputTokens: number;
-  reasoningTokens?: number;
-}
-
-export interface ModelPriceBand {
-  aboveInputTokens?: number;
-  cacheReadUsdPerMillionTokens?: number;
-  cacheWriteUsdPerMillionTokens?: number;
-  inputUsdPerMillionTokens?: number;
-  outputUsdPerMillionTokens?: number;
+export interface ModelMessage {
+  index: string;
+  itemId?: string;
+  payload: unknown;
+  role: string;
+  rootRunId: string;
 }
 
 export type ModelRole = "utility" | "embedding";
-
-export interface ModelTokenLimits {
-  contextWindow?: number;
-  maxInputTokens?: number;
-  maxOutputTokens?: number;
-}
-
-export interface ModelUsage {
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-  costUsd?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  reasoningTokens?: number;
-}
 
 export interface Money {
   amount: string;
   currency: string;
 }
 
-export interface OpenPluginBrowserRealmRequest {
-  operationId: string;
-  resume?: string;
+export interface Observation {
+  block?: number;
+  digest: string;
+  location?: ReviewLocation;
+  payload: unknown;
+  source: Source;
+  span?: Span;
+  supersedesId?: string;
+  target: Ref;
+}
+
+export interface OpenRealmRequest {
+  resumeRealmId?: string;
   resumeToken: string;
 }
 
@@ -1726,23 +1992,63 @@ export type Outcome =
   | { kind: "canceled"; detail?: string; unresolved: Effect[] }
   | { kind: "lost"; detail?: string; lossReason: LossReason; unresolved: Effect[] };
 
+export type PackageSource =
+  | { kind: "catalog"; catalogId: string; entryId: string; sha256: string }
+  | { kind: "upload"; ref: string; sha256: string };
+
+export type PackageSourceKind = "catalog" | "upload";
+
 export interface PageContinuation {
   next?: string;
 }
 
+export type PageOfAttempt = Page<Attempt>;
+
+export type PageOfBackgroundRun = Page<BackgroundRun>;
+
+export type PageOfCatalogEntry = Page<CatalogEntry>;
+
+export type PageOfComposition = Page<Composition>;
+
 export type PageOfDelivery = Page<Delivery>;
+
+export type PageOfExecutable = Page<Executable>;
+
+export type PageOfFileChange = Page<FileChange>;
+
+export type PageOfFileEntry = Page<FileEntry>;
+
+export type PageOfGuidance = Page<Guidance>;
+
+export type PageOfInvocation = Page<Invocation>;
 
 export type PageOfItem = Page<Item>;
 
-export type PageOfModelEndpointInvocation = Page<ModelEndpointInvocation>;
+export type PageOfMCPExposure = Page<MCPExposure>;
 
-export type PageOfModelInvocation = Page<ModelInvocation>;
+export type PageOfMCPServer = Page<MCPServer>;
+
+export type PageOfMCPTool = Page<MCPTool>;
+
+export type PageOfManagedSkill = Page<ManagedSkill>;
+
+export type PageOfMatch = Page<Match>;
+
+export type PageOfModelInfo = Page<ModelInfo>;
+
+export type PageOfPluginInstallation = Page<PluginInstallation>;
 
 export type PageOfProject = Page<Project>;
+
+export type PageOfProvider = Page<Provider>;
 
 export type PageOfRequest = Page<Request>;
 
 export type PageOfResultRecord = Page<ResultRecord>;
+
+export type PageOfRetention = Page<Retention>;
+
+export type PageOfRole = Page<Role>;
 
 export type PageOfRule = Page<Rule>;
 
@@ -1750,9 +2056,17 @@ export type PageOfRun = Page<Run>;
 
 export type PageOfSessionCard = Page<SessionCard>;
 
+export type PageOfShell = Page<Shell>;
+
+export type PageOfSkill = Page<Skill>;
+
+export type PageOfSkillProposal = Page<SkillProposal>;
+
+export type PageOfTaskTree = Page<TaskTree>;
+
 export type PageOfTool = Page<Tool>;
 
-export type PageOfTrajectoryEntry = Page<TrajectoryEntry>;
+export type PageOfTrace = Page<Trace>;
 
 export type PageOfUsageBucket = Page<UsageBucket>;
 
@@ -1762,6 +2076,8 @@ export interface PageQuery {
   cursor?: string;
   limit?: number;
 }
+
+export type PartialReason = "budget" | "skipped" | "changed";
 
 export interface PatchResult {
   changes: AppliedChange[];
@@ -1790,6 +2106,13 @@ export interface PlanStep {
   status: PlanStatus;
 }
 
+export interface PluginAssetRequest {
+  componentId: string;
+  installationId: string;
+  path: string;
+  release: string;
+}
+
 export type PluginBackendRuntime = "native" | "node";
 
 export interface PluginBrowserAuthority {
@@ -1814,6 +2137,11 @@ export interface PluginBrowserExecution {
   id: string;
 }
 
+export interface PluginBrowserExportDeclaration {
+  contract: PluginBrowserContractRef;
+  name: string;
+}
+
 export interface PluginBrowserLocalExport {
   contract: PluginBrowserContractRef;
   instanceId: string;
@@ -1825,27 +2153,9 @@ export interface PluginBrowserObjectRef {
   objectId: string;
 }
 
-export interface PluginBrowserRetention {
-  executionId: string;
-  realm: string;
-  releases: PluginReleaseRef[];
-  useId?: string;
-}
-
 export interface PluginBrowserScopeRef {
   scopeGeneration: string;
   scopeId: string;
-}
-
-export interface PluginBrowserSession {
-  authority: PluginBrowserAuthority;
-  componentContract: PluginBrowserContractRef;
-  controlEndpoint: string;
-  credential: string;
-  maximumMessageBytes: number;
-  preparationCapacity: number;
-  proofCapacity: number;
-  realm: string;
 }
 
 export interface PluginBrowserUseGrant {
@@ -1866,26 +2176,18 @@ export interface PluginCallFailure {
   message: string;
 }
 
-export interface PluginCallRoute {
-  contract: string;
-  contribution: string;
-  digest: string;
-  installationId: string;
-  method: string;
-  target: Target;
-}
-
-export interface PluginChangeNotice {
-  contribution: string;
+export interface PluginChunk {
+  data: unknown;
+  seq: string;
 }
 
 export interface PluginClientComponent {
-  contribution?: string;
+  contributionId?: string;
   entry: string;
   export: string;
   id: string;
-  inlineResult?: boolean;
-  localizedTitles?: Record<string, string>;
+  inlineResult: boolean;
+  localizedTitles: Record<string, string>;
   material?: string;
   placement: ComponentPlacement;
   scope: ComponentScope;
@@ -1896,54 +2198,29 @@ export interface PluginClientComponent {
   toolCategory?: ToolCategory;
 }
 
-export interface PluginCommandRequest {
-  key: string;
-  namespace: string;
-}
-
-export type PluginComponent =
-  | { type: "manifestField"; name: string }
-  | { type: "flameExtension" }
-  | { type: "extensionField"; name: string }
-  | { type: "contribution"; name: string }
-  | { type: "skills" }
-  | { type: "skill"; name: string };
-
-export type PluginComponentChange = "enable" | "disable";
-
 export type PluginComponentType = "manifestField" | "flameExtension" | "extensionField" | "contribution" | "skills" | "skill";
 
-export interface PluginComposition {
-  contract: string;
-  members: PluginCompositionMember[];
-}
-
-export interface PluginCompositionMember {
-  contribution: string;
-  installationId: string;
-}
-
 export interface PluginContribution {
-  afterRun?: boolean;
-  background?: boolean;
-  contract: string;
+  afterRun: boolean;
+  background: boolean;
+  composition: string;
   id: string;
-  requires: PluginRequirement[];
-  selectionRoles?: string[];
-  server: string;
+  operations: PluginOperation[];
+  requirements: PluginRequirement[];
+  roles: string[];
+  scope: string;
+  serverId: string;
+  source: Source;
 }
 
 export interface PluginDiagnostic {
   code: PluginDiagnosticCode;
-  component: PluginComponent;
+  componentId?: string;
+  detail?: string;
+  kind: PluginComponentType;
 }
 
 export type PluginDiagnosticCode = "unknownField" | "invalidDeclaration" | "unsupportedContribution" | "componentLimit" | "invalidDependencies" | "unavailableComponent";
-
-export interface PluginEnablement {
-  enabled: boolean;
-  installationId: string;
-}
 
 export interface PluginFailure {
   code: string;
@@ -1957,13 +2234,13 @@ export interface PluginInput {
   key: string;
   required: boolean;
   secret: boolean;
-  server: string;
+  serverId: string;
 }
 
 export type PluginInputState =
-  | { type: "unset" }
-  | { type: "configured" }
-  | { type: "value"; value: string };
+  | { state: "unset" }
+  | { state: "configured" }
+  | { state: "value"; value: string };
 
 export type PluginInputStateType = "unset" | "configured" | "value";
 
@@ -1971,14 +2248,16 @@ export interface PluginInstallation {
   disabledServers: string[];
   disabledSkills: string[];
   enabled: boolean;
-  followCatalog?: string;
+  followCatalogId?: string;
   id: string;
-  inputStates: Record<string, PluginInputState>;
+  inputs: Record<string, PluginInputState>;
   presentation: PluginPresentation;
   realization: PluginRealization;
-  selected: PluginRelease;
-  source: string;
-  staged?: PluginRelease;
+  selected: ReleaseSummary;
+  source: PackageSource;
+  staged?: ReleaseSummary;
+  unavailableBackends: string[];
+  version: string;
 }
 
 export interface PluginLocale {
@@ -1988,6 +2267,7 @@ export interface PluginLocale {
 
 export interface PluginLocaleCatalog {
   messages: Record<string, string>;
+  tag: string;
 }
 
 export interface PluginOperation {
@@ -1998,84 +2278,48 @@ export interface PluginOperation {
   errors: string[];
   kind: string;
   name: string;
+  positionField?: string;
   resume: string;
   target: string;
 }
 
+export interface PluginOutput {
+  output: unknown;
+}
+
 export interface PluginPoint {
+  attributes: unknown;
+  composition: string;
   contract: string;
   id: string;
-}
-
-export interface PluginPointBinding {
-  contribution: string;
-  digest: string;
-  installationId: string;
-  value: string;
-}
-
-export interface PluginPointReference {
-  contribution: string;
-  installationId: string;
+  optional: boolean;
+  ordering: string;
+  scope: string;
+  value: unknown;
 }
 
 export interface PluginPointValue {
   contract: string;
   id: string;
-  value: string;
+  source: Source;
+  value: unknown;
 }
 
 export type PluginPresentation = "admitted" | "withheld";
 
-export interface PluginProviderSelection {
-  contribution: string;
-  installationId: string;
-  role: string;
-}
-
-export type PluginRealization =
-  | { type: "available"; unavailableBackends?: string[] }
-  | { type: "releaseUnavailable" };
-
-export type PluginRealizationType = "available" | "releaseUnavailable";
-
-export interface PluginRelease {
-  components: PluginClientComponent[];
-  contributions: PluginContribution[];
-  description: string;
-  diagnostics: PluginDiagnostic[];
-  digest: string;
-  inputs: PluginInput[];
-  isolated: boolean;
-  locales: PluginLocale[];
-  name: string;
-  packageVersion: string;
-  pointValues: PluginPointValue[];
-  points: PluginPoint[];
-  servers: PluginServerDeclaration[];
-  skills: PluginSkill[];
-  terminalViews: PluginTerminalView[];
-  themes: PluginTheme[];
-}
-
-export interface PluginReleaseRef {
-  digest: string;
-  installationId: string;
-}
-
-export interface PluginReleaseTracking {
-  catalog?: string;
-  installationId: string;
-}
+export type PluginRealization = "available" | "unavailable";
 
 export type PluginRendererSelector =
-  | { type: "builtInTool"; name: string }
-  | { type: "mcpTool"; name: string; server: string }
-  | { type: "resultShape"; shape: ResultShape }
-  | { type: "fileExtension"; name: string };
+  | { kind: "builtInTool"; name: string }
+  | { kind: "mcpTool"; name: string; serverId: string }
+  | { kind: "resultShape"; shape: ResultShape }
+  | { kind: "fileExtension"; name: string };
 
-export interface PluginRequest {
-  installationId: string;
+export interface PluginReply {
+  decision?: CommandDecision;
+  failure?: FailureData;
+  kind: string;
+  value?: PluginOutput;
 }
 
 export interface PluginRequirement {
@@ -2084,30 +2328,31 @@ export interface PluginRequirement {
   optional: boolean;
 }
 
-export interface PluginResource {
-  body: string;
-  mediaType: string;
-}
-
 export interface PluginServerDeclaration {
-  args?: string[];
+  args: string[];
   entry: string;
-  name: string;
+  id: string;
+  onDemand: boolean;
   runtime: PluginBackendRuntime;
 }
 
 export interface PluginSkill {
   description: string;
+  id: string;
   name: string;
 }
 
-export interface PluginStreamEvent {
-  failure?: PluginCallFailure;
-  kind: PluginStreamKind;
-  value?: string;
+export interface PluginStart {
+  operation: string;
+  receipt?: Receipt;
+  source: Source;
+  target: Target;
 }
 
-export type PluginStreamKind = "chunk" | "result" | "failure";
+export interface PluginStreamEvent {
+  chunk?: PluginChunk;
+  result?: PluginReply;
+}
 
 export interface PluginTerminalAction {
   confirm: boolean;
@@ -2123,7 +2368,7 @@ export interface PluginTerminalBinding {
   field?: string;
   form?: PluginTerminalFormField;
   source: TerminalBindingSource;
-  value?: string;
+  value?: unknown;
 }
 
 export interface PluginTerminalColumn {
@@ -2149,9 +2394,9 @@ export interface PluginTerminalList {
   key: string;
   method: string;
   paging?: PluginTerminalPaging;
-  refresh?: RuntimeTopic;
+  refresh?: TopicName;
   rows: string;
-  summary?: PluginTerminalColumn[];
+  summary: PluginTerminalColumn[];
 }
 
 export interface PluginTerminalPaging {
@@ -2160,8 +2405,8 @@ export interface PluginTerminalPaging {
 }
 
 export interface PluginTerminalView {
-  actions?: PluginTerminalAction[];
-  contribution?: string;
+  actions: PluginTerminalAction[];
+  contributionId?: string;
   hostAction?: TerminalHostAction;
   id: string;
   list?: PluginTerminalList;
@@ -2185,11 +2430,10 @@ export interface PluginThemeColors {
 
 export type PluginThemeScheme = "dark" | "light";
 
-export type PluginValueChange =
-  | { type: "set"; value: string }
-  | { type: "clear" };
-
-export type PluginValueChangeType = "set" | "clear";
+export interface PointResult {
+  matches: PluginPointValue[];
+  version: string;
+}
 
 export interface Policy {
   allowed: ApprovalMode[];
@@ -2210,9 +2454,11 @@ export interface Preview {
   id: string;
 }
 
+export type PreviewChannel = "text" | "summary" | "stdout" | "stderr";
+
 export interface PreviewDelta {
   block: number;
-  channel: string;
+  channel: PreviewChannel;
   itemId: string;
   offset: string;
   previewId: string;
@@ -2223,8 +2469,10 @@ export interface PreviewDelta {
 export interface PreviewEnd {
   itemId: string;
   previewId: string;
-  reason: string;
+  reason: PreviewEndReason;
 }
+
+export type PreviewEndReason = "settled" | "discarded" | "replaced";
 
 export interface PreviewRequest {
   arguments?: unknown;
@@ -2236,139 +2484,44 @@ export interface PreviewRequest {
   sessionId: string;
 }
 
-export interface PreviewSessionForkRequest {
-  fromRunId?: string;
-  sessionId: string;
+export interface PreviewRestoreRequest {
+  existing?: SessionKey;
+  mode: RestoreMode;
+  ref: string;
+  sha256: string;
+  workspaceId: string;
 }
 
-export type ProblemData =
-  | { type: "agent_stuck"; detail?: string; docUrl?: string }
-  | { type: "answer_invalid"; detail?: string; docUrl?: string }
-  | { type: "answers_incomplete"; detail?: string; docUrl?: string }
-  | { type: "audience_forbidden"; detail?: string; docUrl?: string }
-  | { type: "binding_invalid"; detail?: string; docUrl?: string }
-  | { type: "binding_locked"; detail?: string; docUrl?: string }
-  | { type: "budget_exceeded"; detail?: string; docUrl?: string }
-  | { type: "capability_unavailable"; detail?: string; docUrl?: string; requiredCapabilities: CapabilityRequirement[] }
-  | { type: "checkpoint_conflict"; detail?: string; docUrl?: string }
-  | { type: "checkpoint_unavailable"; detail?: string; docUrl?: string }
-  | { type: "child_run_canceled"; detail?: string; docUrl?: string }
-  | { type: "command_processing"; detail?: string; docUrl?: string; retryAfterSeconds: number }
-  | { type: "command_retired"; detail?: string; docUrl?: string }
-  | { type: "condition_stale"; detail?: string; docUrl?: string }
-  | { type: "contract_invalid"; detail?: string; docUrl?: string }
-  | { type: "cursor_expired"; detail?: string; docUrl?: string }
-  | { type: "cursor_invalid"; detail?: string; docUrl?: string }
-  | { type: "diagnostic_forbidden"; detail?: string; docUrl?: string }
-  | { type: "dispatch_unconfirmed"; detail?: string; docUrl?: string }
-  | { type: "edit_forbidden"; detail?: string; docUrl?: string }
-  | { type: "export_too_large"; detail?: string; docUrl?: string }
-  | { type: "history_changed"; detail?: string; docUrl?: string }
-  | { type: "input_invalid"; detail?: string; docUrl?: string }
-  | { type: "input_unavailable"; detail?: string; docUrl?: string }
-  | { type: "internal_error"; detail?: string; docUrl?: string }
-  | { type: "interrupt_not_open"; detail?: string; docUrl?: string }
-  | { type: "invalid_credentials"; detail?: string; docUrl?: string }
-  | { type: "invalid_params"; detail?: string; docUrl?: string; errors?: FieldError[] }
-  | { type: "invalid_request"; detail?: string; docUrl?: string }
-  | { type: "isolation_unavailable"; detail?: string; docUrl?: string }
-  | { type: "item_not_committed"; detail?: string; docUrl?: string }
-  | { type: "item_not_found"; detail?: string; docUrl?: string }
-  | { type: "key_conflict"; detail?: string; docUrl?: string }
-  | { type: "maintenance_pending"; detail?: string; docUrl?: string }
-  | { type: "mcp_authorization_attempt_not_found"; detail?: string; docUrl?: string }
-  | { type: "mcp_owned_by_installation"; detail?: string; docUrl?: string }
-  | { type: "mcp_server_already_exists"; detail?: string; docUrl?: string }
-  | { type: "mcp_server_disabled"; detail?: string; docUrl?: string }
-  | { type: "mcp_server_not_found"; detail?: string; docUrl?: string }
-  | { type: "method_not_found"; detail?: string; docUrl?: string }
-  | { type: "mode_forbidden"; detail?: string; docUrl?: string }
-  | { type: "model_call_limit"; detail?: string; docUrl?: string }
-  | { type: "model_unavailable"; detail?: string; docUrl?: string }
-  | { type: "not_resumable"; detail?: string; docUrl?: string }
-  | { type: "path_forbidden"; detail?: string; docUrl?: string }
-  | { type: "plan_unavailable"; detail?: string; docUrl?: string }
-  | { type: "plugin_changed"; detail?: string; docUrl?: string }
-  | { type: "plugin_disabled"; detail?: string; docUrl?: string }
-  | { type: "plugin_in_use"; detail?: string; docUrl?: string }
-  | { type: "plugin_not_found"; detail?: string; docUrl?: string }
-  | { type: "plugin_unavailable"; detail?: string; docUrl?: string }
-  | { type: "preview_changed"; detail?: string; docUrl?: string }
-  | { type: "preview_expired"; detail?: string; docUrl?: string }
-  | { type: "project_not_found"; detail?: string; docUrl?: string }
-  | { type: "prompt_rejected"; detail?: string; docUrl?: string }
-  | { type: "prompt_source_too_large"; detail?: string; docUrl?: string }
-  | { type: "proposal_changed"; detail?: string; docUrl?: string }
-  | { type: "provider_error"; detail?: string; docUrl?: string }
-  | { type: "provider_rejected"; detail?: string; docUrl?: string }
-  | { type: "provider_unavailable"; detail?: string; docUrl?: string; retryAfterSeconds?: number }
-  | { type: "range_invalid"; detail?: string; docUrl?: string }
-  | { type: "rate_limited"; detail?: string; docUrl?: string; retryAfterSeconds?: number }
-  | { type: "release_unavailable"; detail?: string; docUrl?: string }
-  | { type: "remember_forbidden"; detail?: string; docUrl?: string }
-  | { type: "request_closed"; detail?: string; docUrl?: string }
-  | { type: "result_unavailable"; detail?: string; docUrl?: string }
-  | { type: "revision_mismatch"; detail?: string; docUrl?: string }
-  | { type: "rule_conflict"; detail?: string; docUrl?: string }
-  | { type: "rule_invalid"; detail?: string; docUrl?: string }
-  | { type: "run_finished"; detail?: string; docUrl?: string }
-  | { type: "run_not_cancellable"; detail?: string; docUrl?: string }
-  | { type: "run_not_found"; detail?: string; docUrl?: string }
-  | { type: "run_not_root"; detail?: string; docUrl?: string }
-  | { type: "run_stopping"; detail?: string; docUrl?: string }
-  | { type: "run_waiting"; detail?: string; docUrl?: string }
-  | { type: "scope_mismatch"; detail?: string; docUrl?: string }
-  | { type: "session_busy"; detail?: string; docUrl?: string }
-  | { type: "session_not_found"; detail?: string; docUrl?: string }
-  | { type: "shell_not_found"; detail?: string; docUrl?: string }
-  | { type: "skill_not_found"; detail?: string; docUrl?: string }
-  | { type: "skill_unavailable"; detail?: string; docUrl?: string }
-  | { type: "source_changed"; detail?: string; docUrl?: string }
-  | { type: "stale_segment"; detail?: string; docUrl?: string }
-  | { type: "timeout"; detail?: string; docUrl?: string; retryAfterSeconds?: number }
-  | { type: "tool_canceled"; detail?: string; docUrl?: string }
-  | { type: "tool_failed"; detail?: string; docUrl?: string }
-  | { type: "tool_rejected"; detail?: string; docUrl?: string }
-  | { type: "trigger_blocked"; detail?: string; docUrl?: string }
-  | { type: "unsupported_mime"; detail?: string; docUrl?: string }
-  | { type: "vcs_unavailable"; detail?: string; docUrl?: string }
-  | { type: "version_conflict"; detail?: string; docUrl?: string }
-  | { type: "workspace_file_not_found"; detail?: string; docUrl?: string }
-  | { type: "workspace_unavailable"; detail?: string; docUrl?: string }
-  | { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: `plugin:${string}/${string}` };
+export interface PriceBand {
+  aboveInput: string;
+  cacheRead?: string;
+  cacheWrite?: string;
+  currency: string;
+  input?: string;
+  output?: string;
+}
+
+export type Pricing = "reported" | "billed" | "estimated";
+
+export interface Probe {
+  capabilities: string[];
+  checkedAt: string;
+  latencyMs?: number;
+  problem?: FailureData;
+  state: ProbeState;
+  target: Ref;
+}
+
+export type ProbeState = "reachable" | "notConfigured" | "invalidCredentials" | "timedOut" | "failed" | "unknown";
 
 export interface Project {
-  archived?: boolean;
+  archived: boolean;
   createdAt: string;
   id: string;
-  instructions?: string;
+  instructions: string;
   name: string;
-  revision: number;
   updatedAt: string;
-}
-
-export interface ProjectBackgroundActivity {
-  active: number;
-  admitted: number;
-  dailyResetAt: string;
-  policy: ProjectBackgroundPolicy;
-  recent: ProjectBackgroundRun[];
-}
-
-export interface ProjectBackgroundPolicy {
-  maxActive: number;
-  maxDailyRuns: number;
-  paused: boolean;
-  revision: number;
-}
-
-export interface ProjectBackgroundRun {
-  admittedAt: string;
-  outcome?: string;
-  runId: string;
-  sessionId: string;
-  source: BackgroundSource;
-  status: string;
+  version: string;
 }
 
 export interface Proposal {
@@ -2382,49 +2535,47 @@ export interface Proposal {
   tool: ToolID;
 }
 
+export type ProposalStatus = "open" | "approved" | "rejected";
+
 export interface Provider {
   baseUrl?: string;
   configured: boolean;
-  credential?: ProviderCredential;
-  credentialRequirement: ProviderCredentialRequirement;
+  credential: SecretState;
+  credentialRequired: boolean;
+  credentialSource?: ProviderKeySource;
   defaultEmbeddingModel?: string;
-  embeddingCapable?: boolean;
-  endpoint?: EndpointPolicy;
+  embeddingCapable: boolean;
+  enabled: boolean;
+  endpoint: ProviderEndpoint;
+  endpointPolicy?: EndpointPolicy;
   id: string;
-  requiresBaseUrl?: boolean;
+  name: string;
+  source: Source;
+  version: string;
 }
 
-export type ProviderConfigChange =
-  | { type: "set"; value: string }
-  | { type: "clear" };
+export type ProviderEndpoint = "fixed" | "configurable" | "required";
 
-export type ProviderConfigChangeType = "set" | "clear";
+export type ProviderKeySource = "stored" | "env" | "managed";
 
-export interface ProviderCredential {
-  masked: string;
-  source: ProviderKeySource;
+export interface Publication {
+  decision: PublicationDecision;
+  effects: Effect[];
+  problem?: FailureData;
+  proposalId: string;
+  skill?: Skill;
+  state: PublicationState;
+  version: string;
 }
 
-export type ProviderCredentialRequirement = "apiKeyRequired" | "apiKeyOptional";
+export type PublicationDecision = "approved" | "rejected";
 
-export type ProviderKeySource = "stored" | "env";
-
-export type ProviderTestOutcome = "reachable" | "notConfigured" | "invalidCredentials" | "timedOut" | "failed";
-
-export interface ProviderTestResult {
-  outcome: ProviderTestOutcome;
-}
+export type PublicationState = "notRequired" | "prepared" | "published" | "failed" | "unknown";
 
 export interface PutRuleRequest {
   ruleId?: string;
   rulesVersion: string;
   spec: RuleSpec;
-}
-
-export interface Question {
-  answers?: string[][];
-  fields?: QuestionField[];
-  review?: ArtifactPlanReview;
 }
 
 export type QuestionField =
@@ -2439,44 +2590,58 @@ export interface QuestionOption {
   preview?: string;
 }
 
-export interface RPCFailureData {
-  problem: ProblemData;
-  recordedOutcome?: boolean;
+export interface Range {
+  end: string;
+  start: string;
 }
 
 export interface ReadFileRequest {
-  endLine?: number;
+  byteLimit?: number;
+  firstLine?: number;
   fromEnd?: boolean;
-  maxBytes?: number;
+  lineCount?: number;
+  mode: ReadMode;
   path: string;
-  startLine?: number;
-  workspace: WorkspaceRef;
+  version?: string;
+  workspaceId: string;
 }
 
+export type ReadMode = "text" | "raw";
+
 export interface ReadPluginLocaleRequest {
-  digest: string;
   installationId: string;
+  release: string;
   tag: string;
 }
 
-export interface ReadPluginResourceRequest {
-  componentId: string;
-  digest: string;
-  installationId: string;
-  path: string;
-}
-
-export interface ReadSessionShellRequest {
-  offset?: number;
-  sessionId: string;
-  shellId: string;
-}
-
-export type ReadinessState = "ready" | "blocked";
+export type ReadinessState = "starting" | "ready" | "draining" | "blocked";
 
 export interface ReadinessStatus {
   ready: boolean;
+  retryAfterMs?: number;
   state: ReadinessState;
+}
+
+export interface Realm {
+  authority: PluginBrowserAuthority;
+  componentContract: PluginBrowserContractRef;
+  controlEndpoint: string;
+  id: string;
+  maximumMessageBytes: number;
+  preparationCapacity: number;
+  proofCapacity: number;
+  protocol: string;
+}
+
+export interface RealmClosure {
+  outstanding: number;
+  realmId: string;
+  sealed: boolean;
+}
+
+export interface RealmOpened {
+  credential: string;
+  realm: Realm;
 }
 
 export interface Receipt {
@@ -2491,15 +2656,6 @@ export interface Receipt {
   source?: Source;
 }
 
-export interface RecordedToolInvocation {
-  arguments: Record<string, unknown>;
-  argumentsText?: string;
-  name: string;
-  result?: unknown;
-  source?: ToolID;
-  title?: string;
-}
-
 export type Recovery = "fix" | "refresh" | "lookup" | "wait" | "reauthorize" | "upgrade" | "review" | "none";
 
 export interface Ref {
@@ -2508,13 +2664,13 @@ export interface Ref {
 }
 
 export interface Release {
+  assets: Asset[];
   components: PluginClientComponent[];
   contributions: PluginContribution[];
   diagnostics: PluginDiagnostic[];
   inputs: PluginInput[];
   installationId: string;
   locales: PluginLocale[];
-  pointValues: PluginPointValue[];
   points: PluginPoint[];
   release: string;
   servers: PluginServerDeclaration[];
@@ -2522,25 +2678,33 @@ export interface Release {
   summary: ReleaseSummary;
   terminalViews: PluginTerminalView[];
   themes: PluginTheme[];
+  values: PluginPointValue[];
 }
 
 export interface ReleaseDeclarations {
+  assets: Asset[];
   components: PluginClientComponent[];
   contributions: PluginContribution[];
   diagnostics: PluginDiagnostic[];
   inputs: PluginInput[];
   locales: PluginLocale[];
-  pointValues: PluginPointValue[];
   points: PluginPoint[];
   servers: PluginServerDeclaration[];
   skills: PluginSkill[];
   terminalViews: PluginTerminalView[];
   themes: PluginTheme[];
+  values: PluginPointValue[];
 }
 
 export interface ReleaseID {
   installationId: string;
   release: string;
+}
+
+export interface ReleaseShellRequest {
+  sessionId: string;
+  shellId: string;
+  version: string;
 }
 
 export interface ReleaseSummary {
@@ -2580,11 +2744,6 @@ export type Request =
 
 export type RequestKind = "approval" | "question" | "planReview" | "unavailable";
 
-export interface RequestMeta {
-  clientCapabilities?: ClientCapabilities;
-  clientInfo?: ClientInfo;
-}
-
 export interface RequestOptions {
   allowed?: AnswerDecision[];
   canDecline?: boolean;
@@ -2597,6 +2756,8 @@ export interface RequestOptions {
   reason?: string;
   remember?: RememberChoice[];
 }
+
+export type ResetReason = "gap" | "expired" | "restarted" | "historyChanged" | "accessChanged" | "deleted" | "tooLarge";
 
 export interface Resolution {
   at: string;
@@ -2617,9 +2778,10 @@ export interface ResolveBindingsRequest {
 }
 
 export interface ResolvePluginPointRequest {
-  attributes: string;
-  contract: string;
-  order: PluginPointReference[];
+  attributes: unknown;
+  order?: Source[];
+  owner: ReleaseID;
+  pointId: string;
   target: Target;
 }
 
@@ -2654,7 +2816,37 @@ export interface Responded {
 
 export type ResponseNext = "resuming" | "stopping" | "finished";
 
-export type RestoreType = "history" | "files" | "both";
+export type RestoreMode = "create" | "replace";
+
+export interface RestorePreview {
+  blockedBy: string[];
+  existing?: SessionKey;
+  items: number;
+  mode: RestoreMode;
+  preview: Preview;
+  ref: string;
+  roots: number;
+  sessionId: string;
+  sha256: string;
+  unresolved: Effect[];
+  workspaceId: string;
+}
+
+export interface Restored {
+  items: number;
+  plan?: PlanRef;
+  roots: number;
+  session: Session;
+  unresolved: Effect[];
+}
+
+export interface RestoredDraft {
+  blocks: Block[];
+  expiresAt: string;
+  id: string;
+  openingItemId: string;
+  runId: string;
+}
 
 export interface Restrictions {
   maxModelCalls?: number;
@@ -2676,14 +2868,56 @@ export interface ResultRecord {
 
 export type ResultShape = "search" | "patch" | "command";
 
+export type ResyncReason = "gap" | "accessChanged" | "overload";
+
+export interface Retention {
+  executionId: string;
+  realmId: string;
+  releases: ReleaseID[];
+  status: RetentionStatus;
+  useId?: string;
+}
+
+export type RetentionStatus = "active" | "closing" | "unconfirmed";
+
 export interface RetireCommandRequest {
   key: string;
 }
 
 export interface Retirement {
   key: string;
-  prior: string;
+  prior: RetirementPrior;
   retiredAt: string;
+}
+
+export type RetirementPrior = "absent" | "prepared" | "alreadyRetired";
+
+export interface ReviewLocation {
+  changeId: string;
+  comparison: Comparison;
+  firstLine: number;
+  lastLine: number;
+  path: string;
+  side: ReviewSide;
+}
+
+export type ReviewSide = "before" | "after";
+
+export interface ReviewSkillRequest {
+  author: Source;
+  decision: SkillDecision;
+  digest: string;
+  proposalId: string;
+  version: string;
+  workspaceId: string;
+}
+
+export interface ReviseGoalRequest {
+  goalId: string;
+  historyId: string;
+  objective: string;
+  sessionId: string;
+  version: string;
 }
 
 export interface Risk {
@@ -2694,24 +2928,26 @@ export interface Risk {
 
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "unknown";
 
+export interface Role {
+  candidates: Source[];
+  role: string;
+  selected: Source | null;
+  version: string;
+}
+
 export interface RoleModel {
-  model: ModelChoice | null;
+  model: SessionModel | null;
   role: ModelRole;
   version: string;
 }
 
-export interface RollbackSessionRequest {
-  expectedLastRootRunId: string;
-  expectedWorkspacePath: string;
-  restoreType?: RestoreType;
-  sessionId: string;
-  toRunId?: string;
+export interface RollbackResult {
+  draft?: RestoredDraft;
+  maintenance: Maintenance;
+  unavailable?: DraftUnavailable;
 }
 
-export interface RollbackSessionResponse {
-  droppedRuns: DroppedRun[];
-  session: Session;
-}
+export type RollbackScope = "history" | "files" | "historyAndFiles";
 
 export interface Root {
   hostPath?: string;
@@ -2779,36 +3015,17 @@ export interface RunActions {
   steer: Action;
 }
 
-export interface RunCapabilities {
-  interruptTypes: InterruptType[];
-  requiredFeatures: RunCapabilityFeature[];
-}
-
-export type RunCapabilityFeature = "childRuns";
-
 export interface RunDetail {
   activeMs: string;
   callsUsed: number;
   contextTokens?: string;
   effects: Effect[];
-  options: RunOptions;
+  options: RunSettings;
   requiredCount: number;
   requiredFeatures: string[];
   run: Run;
   steps: number;
   usage: TokenUsage;
-}
-
-export interface RunLoss {
-  detail?: string;
-  reason: LossReason;
-}
-
-export interface RunMetrics {
-  activeDurationMillis: number;
-  partial?: boolean;
-  steps: number;
-  usage?: Usage;
 }
 
 export interface RunOptions {
@@ -2822,70 +3039,15 @@ export interface RunOptions {
 
 export type RunOutcomeType = "completed" | "timedOut" | "failed" | "canceled" | "lost";
 
-export interface RunRef {
-  activeSegmentId?: string;
-  capabilities?: RunCapabilities;
-  contextTokens?: number;
-  createdAt: string;
-  finishedAt?: string;
-  historyId?: string;
-  id: string;
+export interface RunSettings {
   maxModelCalls?: number;
-  metrics: RunMetrics;
-  model: string;
-  openingItemId?: string;
-  outcome?: Outcome;
-  parentRunId?: string;
-  provider: string;
-  reasoningEffort?: string;
-  rootRunId?: string;
-  sessionId: string;
-  spawnedByItemId?: string;
-  status: RunStatus;
-  taskLabel?: string;
+  maxOutputTokens?: number;
+  stop?: string[];
+  temperature?: number;
+  topP?: number;
 }
 
 export type RunStatus = "running" | "waiting" | "finished";
-
-export interface RunSummary {
-  createdAt: string;
-  finishedAt?: string;
-  id: string;
-  model: string;
-  outcome?: Outcome;
-  parentRunId?: string;
-  provider: string;
-  reasoningEffort?: string;
-  rootRunId?: string;
-  sessionId: string;
-  spawnedByItemId?: string;
-  status: RunStatus;
-}
-
-export type RuntimeEvent =
-  | { type: "files.changed"; paths: string[]; sequence: number; watchId?: string; workspace?: WorkspaceRef }
-  | { type: "skills.changed"; names?: string[]; sequence: number }
-  | { type: "plugins.changed"; sequence: number }
-  | { type: "mcp.changed"; sequence: number; servers?: MCPServerID[] }
-  | { type: "plugins.dataChanged"; sequence: number }
-  | { type: "sessions.changed"; sequence: number; sessionIds?: string[] }
-  | { type: "shells.changed"; sequence: number; sessionIds: string[] }
-  | { type: "runs.changed"; runIds?: string[]; sequence: number; sessionIds?: string[] }
-  | { type: "plan.changed"; sequence: number; sessionIds?: string[] }
-  | { type: "goals.changed"; sequence: number; sessionIds?: string[] }
-  | { type: "interrupts.changed"; runIds?: string[]; sequence: number; sessionIds?: string[] }
-  | { type: "hooks.changed"; sequence: number }
-  | { type: "models.changed"; sequence: number }
-  | { type: "approvals.changed"; sequence: number }
-  | { type: "projects.changed"; sequence: number }
-  | { type: "taskWorktrees.changed"; sequence: number }
-  | { type: "resync"; sequence: number; topics: RuntimeTopic[]; watchIds?: string[] };
-
-export interface RuntimeEventNotification {
-  event: RuntimeEvent;
-}
-
-export type RuntimeEventType = "files.changed" | "skills.changed" | "mcp.changed" | "plugins.changed" | "plugins.dataChanged" | "sessions.changed" | "shells.changed" | "runs.changed" | "plan.changed" | "goals.changed" | "interrupts.changed" | "hooks.changed" | "models.changed" | "approvals.changed" | "projects.changed" | "taskWorktrees.changed" | "resync";
 
 export interface RuntimeInfo {
   build: string;
@@ -2895,27 +3057,20 @@ export interface RuntimeInfo {
 
 export interface RuntimeLimits {
   archiveBytes: string;
-  maxConcurrentRuns?: number;
-  mcpAuthorizationAttempts: MCPAuthorizationAttemptLimits;
+  batchSize: number;
+  draftMs: number;
+  frameBytes: number;
+  heartbeatMs: number;
+  maxStreams: number;
+  pageSize: number;
   receiptMs: number;
   requestBytes: number;
-  runtimeSubscription: SubscriptionLimits;
+  responseBytes: number;
   stagingMs: number;
   uploadBytes: Record<string, string>;
   waitMs: number;
+  windowBytes: number;
 }
-
-export interface RuntimeSubscribeRequest {
-  topics: RuntimeTopic[];
-  watches?: WatchSpec[];
-}
-
-export interface RuntimeSubscribeResponse {
-}
-
-export type RuntimeTopic = "files.changed" | "skills.changed" | "mcp.changed" | "plugins.changed" | "plugins.dataChanged" | "sessions.changed" | "shells.changed" | "runs.changed" | "plan.changed" | "goals.changed" | "interrupts.changed" | "hooks.changed" | "models.changed" | "approvals.changed" | "projects.changed" | "taskWorktrees.changed";
-
-export type SafetyClass = "safe" | "write" | "exec" | "network";
 
 export interface ScriptCall {
   arguments?: Record<string, unknown>;
@@ -2938,11 +3093,42 @@ export interface ScriptResult {
 
 export type ScriptStatus = "completed" | "failed" | "timedOut" | "callLimitExceeded" | "outputLimitExceeded" | "resultLimitExceeded" | "canceled";
 
+export interface SealRealmRequest {
+  realmId: string;
+}
+
+export interface Search {
+  items: Match[];
+  next?: string;
+  partial: boolean;
+  reason?: PartialReason;
+  remainingPaths: number;
+  revision: string;
+  scannedPaths: number;
+  skippedFiles: number;
+  sourceBytes: string;
+}
+
 export interface SearchCoverage {
   remainingPaths: number;
   scannedFiles: number;
   skippedFiles: number;
   sourceBytes: number;
+}
+
+export type SearchField = "name" | "content";
+
+export interface SearchFilesRequest {
+  caseSensitive?: boolean;
+  cursor?: string;
+  directory?: string;
+  in: SearchField;
+  includeIgnored?: boolean;
+  limit?: number;
+  query: string;
+  revision?: string;
+  scanAll?: boolean;
+  workspaceId: string;
 }
 
 export interface SearchHit {
@@ -2959,26 +3145,36 @@ export interface SearchResult {
   truncated?: boolean;
 }
 
-export interface SelectPluginProviderRequest {
-  contribution: string;
+export type SecretEdit =
+  | { op: "set"; value: string }
+  | { op: "clear" }
+  | { op: "reference"; secretId: string };
+
+export type SecretOperation = "set" | "reference" | "clear";
+
+export interface SecretState {
+  changedAt?: string;
+  configured: boolean;
+  version?: string;
+}
+
+export interface SelectPluginRequest {
   installationId: string;
-  role: string;
+  release: string;
+  version: string;
 }
 
 export interface ServerCapabilities {
-  features: Record<string, FeatureCapability>;
+  features: string[];
   limits: RuntimeLimits;
-  runtimeTopics: RuntimeTopic[];
+  methods: string[];
   scope: string;
-  streamingMethods: string[];
+  store: Store;
 }
 
 export interface ServerInfo {
   build: string;
-  defaultWorkspace: WorkspaceRef;
-  home: string;
   instanceId: string;
-  name: string;
 }
 
 export interface Session {
@@ -2992,27 +3188,6 @@ export interface Session {
   updatedAt: string;
   version: string;
   workspaceId?: string;
-}
-
-export interface SessionAnnotation {
-  commandId: string;
-  content: unknown;
-  createdAt: string;
-  itemId?: string;
-  runId?: string;
-  sessionId?: string;
-  source: AnnotationSource;
-}
-
-export interface SessionArtifact {
-  items: ArtifactItem[];
-  messages: unknown[];
-  plan?: PlanStep[];
-  planSource?: ContributionSource;
-  runs: ArtifactRun[];
-  session: ArtifactSession;
-  toolResults: ArtifactToolResult[];
-  version: number;
 }
 
 export interface SessionCard {
@@ -3039,17 +3214,6 @@ export interface SessionEvent {
   reset?: SessionReset;
 }
 
-export interface SessionForkPreview {
-  destination: WorkspaceRef;
-  fromRunId?: string;
-  head: string;
-  messages: number;
-  patch: string;
-  runs: number;
-  source: WorkspaceRef;
-  worktree: ForkWorktreeConfirmation;
-}
-
 export interface SessionInfo {
   card: SessionCard;
   current: Current;
@@ -3064,56 +3228,17 @@ export interface SessionKey {
 
 export interface SessionModel {
   model: string;
+  options?: unknown;
   provider: string;
   reasoningEffort?: string;
 }
 
 export interface SessionReset {
   canReload: boolean;
-  reason: string;
-}
-
-export interface SessionShell {
-  command: string;
-  directory: string;
-  exit?: ShellExit;
-  id: string;
-  startedAt: string;
-}
-
-export interface SessionShellOutput {
-  base64: string;
-  dropped: boolean;
-  exit?: ShellExit;
-  hasMore: boolean;
-  issue?: string;
-  nextOffset: number;
-  offset: number;
-  shellId: string;
-}
-
-export interface SessionShellRequest {
-  sessionId: string;
-  shellId: string;
+  reason: ResetReason;
 }
 
 export type SessionStatus = "running" | "waiting" | "idle" | "stopping" | "recovering";
-
-export interface SessionTrajectory {
-  annotations: SessionAnnotation[];
-  collectedAt: string;
-  items: ArtifactItem[];
-  limitations: string[];
-  messages: unknown[];
-  modelEndpoints: ModelEndpointInvocation[];
-  modelInvocations: ModelInvocation[];
-  plan: PlanStep[];
-  runs: RunRef[];
-  schemaVersion: number;
-  session: Session;
-  toolAttempts: ToolAttempt[];
-  toolResults: ArtifactToolResult[];
-}
 
 export interface SessionView {
   cursor: string;
@@ -3128,6 +3253,11 @@ export interface SetApprovalModeRequest {
   version: string;
 }
 
+export interface SetBackgroundPolicyRequest {
+  policy: BackgroundPolicy;
+  projectId: string;
+}
+
 export interface SetFavoriteRequest {
   favorite: boolean;
   sessionId: string;
@@ -3135,14 +3265,16 @@ export interface SetFavoriteRequest {
 }
 
 export interface SetHookTrustRequest {
-  repositoryRoot: string;
   trusted: boolean;
+  version: string;
+  workspaceId: string;
 }
 
 export interface SetMCPToolExposureRequest {
-  disabled: boolean;
-  name: string;
-  server: MCPServerID;
+  enabled: boolean;
+  serverId: string;
+  toolId: string;
+  version: string;
 }
 
 export interface SetPlanModeRequest {
@@ -3151,25 +3283,18 @@ export interface SetPlanModeRequest {
   version: string;
 }
 
-export interface SetPluginCompositionRequest {
-  contract: string;
-  members: PluginCompositionMember[];
-}
-
 export interface SetPluginEnablementRequest {
   enabled: boolean;
   installationId: string;
+  release: string;
+  version: string;
 }
 
 export interface SetPluginReleaseTrackingRequest {
-  catalog?: string;
-  digest: string;
+  catalogId: string | null;
   installationId: string;
-}
-
-export interface SetProjectBackgroundPolicyRequest {
-  policy: ProjectBackgroundPolicy;
-  projectId: string;
+  release: string;
+  version: string;
 }
 
 export interface SetSessionDefaultsRequest {
@@ -3179,12 +3304,79 @@ export interface SetSessionDefaultsRequest {
   version: string;
 }
 
-export interface ShellExit {
-  code: number;
-  durationMillis: number;
-  info: string;
-  killed: boolean;
+export interface SetSkillStateRequest {
+  provider: Source;
+  skillId: string;
+  state: SkillState;
+  version: string;
 }
+
+export interface Setup {
+  command: string;
+  exitCode?: number;
+  output?: Block[];
+  problem?: FailureData;
+}
+
+export interface Shell {
+  endedAt?: string;
+  exitCode?: number;
+  first: string;
+  id: string;
+  itemId: string;
+  next: string;
+  runId: string;
+  sessionId: string;
+  signal?: string;
+  state: ShellState;
+  title: string;
+  version: string;
+}
+
+export type ShellChannel = "stdout" | "stderr" | "combined";
+
+export interface ShellData {
+  bytes: string;
+  channel: ShellChannel;
+  hasMore: boolean;
+  next: string;
+  offset: string;
+  shellId: string;
+}
+
+export interface ShellEvent {
+  data?: ShellData;
+  exit?: ShellExit;
+  gap?: ShellGap;
+}
+
+export interface ShellExit {
+  endedAt: string;
+  exitCode?: number;
+  next: string;
+  problem?: FailureData;
+  shellId: string;
+  signal?: string;
+  state: ShellState;
+}
+
+export interface ShellGap {
+  first: string;
+  next: string;
+  requested: string;
+}
+
+export interface ShellKey {
+  sessionId: string;
+  shellId: string;
+}
+
+export interface ShellStart {
+  from: string;
+  shell: Shell;
+}
+
+export type ShellState = "running" | "stopping" | "exited" | "lost" | "released";
 
 export interface Signature {
   chunk?: unknown;
@@ -3195,71 +3387,64 @@ export interface Signature {
 }
 
 export interface Skill {
-  description?: string;
-  installation?: SkillInstallation;
+  description: string;
+  id: string;
   name: string;
+  release?: ReleaseID;
+  rootId?: string;
   scope: SkillScope;
+  version: string;
 }
 
+export type SkillDecision = "approve" | "reject";
+
 export interface SkillDetail {
-  description?: string;
-  installation?: SkillInstallation;
+  description: string;
+  digest: string;
+  id: string;
   instructions: string;
   name: string;
   path: string;
-  revision: string;
+  release?: ReleaseID;
+  rootId?: string;
   scope: SkillScope;
+  version: string;
 }
 
 export interface SkillDetailRequest {
-  name: string;
-  workspace: WorkspaceRef;
+  skillId: string;
+  version: string;
+  workspaceId: string;
 }
 
-export interface SkillDiagnostic {
+export interface SkillIssue {
   detail: string;
   name: string;
 }
 
-export interface SkillDiscovery {
-  diagnostics: SkillDiagnostic[];
-  skills: Skill[];
-}
-
-export interface SkillInstallation {
-  digest: string;
-  installationId: string;
-}
-
-export type SkillLifecycle = "active" | "archived";
-
-export interface SkillNameRequest {
-  name: string;
-}
-
 export interface SkillProposal {
+  author: Source;
   description: string;
+  digest: string;
+  id: string;
   instructions: string;
   name: string;
   origin: SkillProposalOrigin;
-  revises?: boolean;
-  revision: string;
+  revises: boolean;
   scope: SkillProposalScope;
-  sourceSession?: string;
+  sourceSessionId?: string;
+  status: ProposalStatus;
+  version: string;
+  workspaceId: string;
 }
 
 export type SkillProposalOrigin = "requested" | "mined";
 
-export interface SkillProposalRef {
-  name: string;
-  revision: string;
-  scope: SkillProposalScope;
-  workspace: WorkspaceRef;
-}
-
 export type SkillProposalScope = "repository" | "user";
 
 export type SkillScope = "repository" | "user" | "installation";
+
+export type SkillState = "active" | "archived";
 
 export interface Source {
   contract: string;
@@ -3269,18 +3454,27 @@ export interface Source {
   release: string;
 }
 
+export interface Span {
+  endColumn: number;
+  endLine: number;
+  startColumn: number;
+  startLine: number;
+}
+
 export interface StagePluginRequest {
   installationId: string;
-  source: string;
+  source: PackageSource;
+  version: string;
 }
 
 export interface StartGoalRequest {
-  model?: string;
+  historyId: string;
+  maxModelCalls?: number;
+  model?: SessionModel;
   objective: string;
-  provider?: string;
-  reasoningEffort?: string;
-  replaceIncarnationId?: string;
+  replace?: GoalTarget;
   sessionId: string;
+  slotVersion: string;
 }
 
 export interface StartRunRequest {
@@ -3312,12 +3506,20 @@ export interface SteerRunRequest {
   sessionId: string;
 }
 
-export interface SubscriptionLimits {
-  maxDirectoryEntries: number;
-  maxFileBytes: number;
-  maxPaths: number;
-  maxTopics: number;
-  maxWatches: number;
+export interface StopShellRequest {
+  reason?: string;
+  sessionId: string;
+  shellId: string;
+}
+
+export interface Store {
+  generation: string;
+  id: string;
+}
+
+export interface StreamError {
+  failure: FailureData;
+  reconnect: boolean;
 }
 
 export interface Target {
@@ -3325,42 +3527,52 @@ export interface Target {
   scope: string;
 }
 
-export interface TaskWorktree {
+export interface TaskKey {
+  taskId: string;
+  version: string;
+}
+
+export interface TaskTree {
   available: boolean;
-  base: string;
+  baseCommit: string;
+  effects: Effect[];
   id: string;
-  setup?: WorktreeSetup;
-  source: WorkspaceRef;
-  workspace: WorkspaceRef;
-}
-
-export interface TaskWorktreeCatalog {
-  source?: WorkspaceRef;
-  sources: WorkspaceRef[];
-  tasks: TaskWorktree[];
-}
-
-export interface TaskWorktreeCatalogRequest {
-  source?: WorkspaceRef;
-  workspace?: WorkspaceRef;
-}
-
-export interface TaskWorktreeRequest {
-  id: string;
+  problem?: FailureData;
+  setup?: Setup;
+  sourceId: string;
+  state: TreeState;
+  version: string;
+  workspaceId?: string;
 }
 
 export type TerminalActionTarget = "view" | "row";
 
 export type TerminalBindingSource = "value" | "row" | "context" | "form";
 
-export type TerminalContext = "workspace" | "timeZone";
+export type TerminalContext = "workspace" | "workspaceId" | "timeZone";
 
 export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice";
 
 export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession";
 
+export interface TestMCPServerRequest {
+  draft?: MCPServerDraft;
+  serverId?: string;
+  version?: string;
+}
+
 export interface TestProviderRequest {
+  model?: string;
   provider: string;
+  version: string;
+}
+
+export interface TokenLimits {
+  context?: string;
+  maxInput?: string;
+  maxOutput?: string;
+  temperatureMax?: number;
+  temperatureMin?: number;
 }
 
 export interface TokenUsage {
@@ -3385,18 +3597,6 @@ export interface Tool {
   safety: ToolSafety;
 }
 
-export interface ToolAttempt {
-  callId: string;
-  itemId: string;
-  runId: string;
-  segmentId: string;
-  settledAt?: string;
-  startedAt: string;
-  state: ToolAttemptState;
-}
-
-export type ToolAttemptState = "started" | "completed" | "incomplete";
-
 export type ToolCategory = "shell" | "edit" | "read" | "search" | "task";
 
 export type ToolID =
@@ -3406,21 +3606,57 @@ export type ToolID =
 
 export type ToolOrigin = "builtin" | "plugin" | "mcp";
 
-export type ToolRef =
-  | { type: "builtIn"; name: "apply_patch" | "ask_user" | "create_goal" | "delegate_task" | "edit" | "enter_plan_mode" | "exit_plan_mode" | "get_goal" | "glob" | "grep" | "list_skills" | "load_skill" | "propose_skill" | "read" | "read_shell_output" | "read_skill_resource" | "read_tool_result" | "release_shell" | "report_goal_outcome" | "run_script" | "search_tools" | "set_plan" | "shell" | "stop_shell" }
-  | { type: "mcp"; name: string; server: MCPServerID };
-
-export type ToolRefType = "builtIn" | "mcp";
-
 export type ToolSafety = "read" | "edit" | "exec" | "network" | "external";
 
-export type TrajectoryEntry =
-  | { type: "run"; occurredAt: string; run: RunRef }
-  | { type: "model"; model: ModelInvocation; occurredAt: string }
-  | { type: "endpoint"; endpoint: ModelEndpointInvocation; occurredAt: string }
-  | { type: "item"; item: Item; occurredAt: string };
+export interface Topic {
+  name: TopicName;
+  paths?: string[];
+  projectId?: string;
+  sessionId?: string;
+  source?: Source;
+  watchId?: string;
+  workspaceId?: string;
+}
 
-export type TrajectoryEntryType = "run" | "model" | "endpoint" | "item";
+export type TopicName = "sessions" | "runs" | "requests" | "settings" | "goals" | "plan" | "projects" | "background" | "workspaces" | "workspace" | "tasks" | "shells" | "models" | "usage" | "trajectory" | "feedback" | "policy" | "tools" | "hooks" | "skills" | "mcp" | "plugins" | "components" | "bindings" | "contribution";
+
+export interface Trace {
+  annotations: Annotation[];
+  attemptId?: string;
+  callId?: string;
+  effects: Effect[];
+  evidence: Ref[];
+  feedback?: FeedbackTarget;
+  id: string;
+  itemId?: string;
+  kind: string;
+  occurredAt: string;
+  runId?: string;
+  sessionId: string;
+  summary: string;
+}
+
+export interface Trajectory {
+  attempts: Attempt[];
+  blobs: ArchiveBlob[];
+  calls: Invocation[];
+  entries: Trace[];
+  format: string;
+  historyId: string;
+  items: Item[];
+  observedAt: string;
+  revision: string;
+  runs: Run[];
+  sessionId: string;
+}
+
+export interface TreeCatalog {
+  items: TaskTree[];
+  next?: string;
+  sources: Workspace[];
+}
+
+export type TreeState = "preparing" | "ready" | "handingOff" | "releasing" | "released" | "failed" | "needsReconciliation";
 
 export interface Trigger {
   event: string;
@@ -3440,44 +3676,34 @@ export interface TriggerRef {
   source: Source;
 }
 
-export interface UnresolvedEffect {
-  cause: UnresolvedEffectCause;
-  detail?: string;
-  effectId: string;
-  output?: string;
-  processId: string;
-  reason?: string;
-}
-
-export type UnresolvedEffectCause = "termination" | "runtimeFailure";
-
-export interface UpdateGoalRequest {
-  incarnationId: string;
-  objective: string;
-  sessionId: string;
+export interface UninstallPluginRequest {
+  installationId: string;
+  version: string;
 }
 
 export interface UpdateMCPServerRequest {
-  connection?: MCPConnectionInput;
+  connection?: MCPConnectionWrite;
   description?: string;
   enabled?: boolean;
-  expectedRevision?: string;
-  handshakeSeconds?: number;
-  server: MCPServerID;
+  handshakeMs?: number;
+  serverId: string;
+  version: string;
 }
 
 export interface UpdateProjectRequest {
   archived?: boolean;
-  expectedRevision: number;
   instructions?: string;
   name?: string;
   projectId: string;
+  version: string;
 }
 
 export interface UpdateProviderRequest {
-  apiKey?: ProviderConfigChange;
-  baseUrl?: ProviderConfigChange;
+  baseUrl?: string | null;
+  credential?: SecretEdit;
+  enabled?: boolean;
   provider: string;
+  version: string;
 }
 
 export interface UpdateSessionRequest {
@@ -3487,16 +3713,6 @@ export interface UpdateSessionRequest {
   title?: string;
   version: string;
   workspaceId?: string | null;
-}
-
-export interface Usage {
-  byModel?: Record<string, ModelUsage>;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-  costUsd?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  reasoningTokens?: number;
 }
 
 export interface UsageBucket {
@@ -3555,7 +3771,14 @@ export interface UsageReportRequest {
   zone?: string;
 }
 
-export type UserInputOrigin = "opening" | "resume" | "steer";
+export interface Use {
+  componentId: string;
+  context: ComponentContext;
+  grant: PluginBrowserUseGrant;
+  installationId: string;
+  realmId: string;
+  release: string;
+}
 
 export interface Value {
   boolean?: boolean;
@@ -3572,20 +3795,19 @@ export interface ViewChange {
   info?: SessionInfo;
   inputs?: PageOfDelivery;
   invalidItems?: string[];
-  invalidate?: string[];
+  invalidate?: ViewSection[];
   items?: Item[];
   previous: string;
   requests?: PageOfRequest;
 }
 
-export interface VisualDiff {
-  budget: DiffBudget;
-  manifest: WorkspaceFileChange[];
-  patch: string;
-  truncated: boolean;
-}
+export type ViewSection = "history" | "inputs" | "requests" | "children" | "goal" | "plan" | "actions";
 
 export type WatchKind = "snapshot" | "replay";
+
+export interface WatchRuntimeRequest {
+  topics: Topic[];
+}
 
 export interface WatchSessionRequest {
   after?: string;
@@ -3596,17 +3818,15 @@ export interface WatchSessionRequest {
   sessionId: string;
 }
 
-export interface WatchSpec {
-  paths?: string[];
-  watchId: string;
-  workspace: WorkspaceRef;
+export interface WatchShellRequest {
+  offset?: string;
+  sessionId: string;
+  shellId: string;
 }
 
-export interface WatchStart {
-  after?: string;
-  kind: WatchKind;
-  view?: SessionView;
-}
+export type WatchStart =
+  | { kind: "snapshot"; view: SessionView }
+  | { kind: "replay"; after: string };
 
 export interface Workspace {
   id: string;
@@ -3621,109 +3841,85 @@ export interface Workspace {
   version: string;
 }
 
-export interface WorkspaceCheckout {
-  branch?: string;
-  head?: string;
-  linked: boolean;
-  root: string;
-  upstreamBranch?: string;
-  upstreamUrl?: string;
-}
-
-export interface WorkspaceCheckoutResult {
-  checkout?: WorkspaceCheckout;
-}
-
-export interface WorkspaceFileChange {
-  added?: number;
-  binary?: boolean;
-  nonUtf8Patch?: boolean;
-  path: string;
-  previousPath?: string;
-  removed?: number;
-  status: FileStatus;
+export interface WorkspaceAccess {
+  defaultWorkspaceId?: string;
+  mode: AccessMode;
+  roots: Root[];
 }
 
 export type WorkspaceKind = "local" | "task";
 
-export interface WorkspaceQuery {
-  workspace: WorkspaceRef;
-}
-
-export interface WorkspaceRef {
-  path: string;
+export interface WorkspaceRequest {
+  workspaceId: string;
 }
 
 export type WorkspaceState = "ready" | "missing" | "unavailable" | "released";
 
-export interface WorktreeHandoff {
-  branch?: string;
-  digest: string;
-  head: string;
-  patch: string;
-  worktree: TaskWorktree;
-}
-
-export interface WorktreeSetup {
-  command: string;
-  exitCode?: number;
-  output: string;
+export interface WriteRef {
+  id: string;
+  version: string;
 }
 
 // The closed value sets, as data: a union type does not exist at runtime.
 export const WIRE_ENUMS = {
-  AgentDocScope: ["cwd", "repositoryRoot", "home"],
+  AccessMode: ["hostOwner", "roots"],
+  ActorKind: ["owner", "component", "backend", "runtime"],
   AnswerDecision: ["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"],
   ApprovalMode: ["safe", "balanced", "auto", "yolo"],
   ApprovalRuleDecision: ["allow", "deny"],
   ApprovalRuleScope: ["session", "workspace", "global"],
   ApprovalSubjectType: ["all", "exact", "glob"],
-  ArtifactProblemType: ["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"],
+  AssetPurpose: ["module", "asset", "locale"],
+  AttemptState: ["reserved", "sent", "succeeded", "failed", "unknown", "notSent"],
   BindingKind: ["requirements", "composition"],
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
+  BodyState: ["included", "pending", "redacted", "expired", "notRequested", "secret"],
+  BoundaryPosition: ["beginning", "before", "through", "latest"],
   CancellationState: ["requested", "alreadyStopping", "alreadyEnded"],
-  CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],
+  ChangeKind: ["added", "modified", "deleted", "renamed", "untracked", "conflict"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
+  ComparisonAfter: ["index", "worktree"],
+  ComparisonBefore: ["empty", "head", "index", "mergeBase"],
+  ComparisonMode: ["all", "staged", "unstaged", "base"],
   ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
-  ContentBlockType: ["text", "image", "attachment", "reference"],
+  ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "asset", "module", "file", "result", "draft", "contract"],
+  DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],
-  DiffBaselineType: ["head", "mergeBase", "emptyTree"],
-  DiffFormat: ["rows", "raw", "visual"],
-  DiffMode: ["worktree", "base"],
-  DiffRowType: ["hunk", "context", "added", "deleted"],
+  DiffFormat: ["unified", "rows", "summary"],
+  DiffReason: ["binary", "conflict", "empty", "summary", "nonUtf8"],
+  DiffRowKind: ["hunk", "context", "added", "deleted"],
+  DraftUnavailable: ["expired", "revoked", "removed", "noOpening"],
   EffectState: ["prepared", "dispatched", "confirmed", "failed", "unknown"],
-  ExportFormat: ["md", "json"],
+  ExportFormat: ["archive", "trajectory", "markdown"],
   FailurePolicy: ["advisory", "required"],
   FieldKind: ["text", "integer", "boolean", "single", "multi"],
-  FileEntryType: ["file", "dir", "symlink"],
-  FileStatus: ["added", "modified", "deleted", "renamed", "untracked"],
+  FileKind: ["file", "directory", "symlink"],
   GateOperation: ["read", "edit", "shell", "network", "external"],
   GateVerdict: ["allow", "ask", "deny", "review"],
+  GoalEndCause: ["fulfilled", "revised", "cleared"],
   GoalReasonCode: ["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"],
   GoalStatus: ["active", "paused", "blocked", "completing"],
+  GuidanceScope: ["cwd", "repositoryRoot", "home"],
+  HistoryKind: ["fork", "rollback"],
   HookEvent: ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"],
   HookScope: ["global", "repository"],
+  IdentityKind: ["session", "run", "item", "request", "plan"],
   InputDisposition: ["pending", "applied", "notApplied"],
   InputKind: ["text", "image", "attachment"],
   InputObservation: ["included", "pending", "unknown", "notIncluded"],
-  InterruptType: ["approval", "question"],
   ItemBodyType: ["message", "tool", "prompt", "notice", "compaction", "deferred", "restricted"],
   ItemKind: ["user", "assistant", "tool", "question", "planReview", "notice", "compaction"],
   ItemOrder: ["asc", "desc"],
   ItemState: ["open", "settled", "failed", "canceled"],
-  ItemStatus: ["running", "completed", "incomplete"],
-  ItemType: ["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"],
   LocatorKind: ["default", "hostPath", "root"],
+  LookupState: ["absent", "processing", "rejected", "accepted", "retired", "expired"],
   LossReason: ["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"],
-  MCPAuthorizationAttemptStatusType: ["unconfirmed", "pending", "succeeded", "failed", "canceled"],
-  MCPOriginType: ["user", "installation"],
-  MCPSecretChangeType: ["set", "clear"],
-  MCPServerStateType: ["disabled", "disconnected", "connecting", "connected", "failed", "needsAuth"],
-  MCPStatusProblemType: ["mcp_authorization_required", "mcp_authorization_failed", "mcp_dial_failed", "mcp_tool_discovery_failed", "mcp_configuration_failed"],
-  MCPTestOutcome: ["reachable", "authorizationRequired", "timedOut", "failed"],
-  MCPTransport: ["stdio", "streamableHttp"],
+  MCPAuthorizationState: ["pending", "authorizing", "connected", "denied", "expired", "failed", "canceled"],
+  MCPOrigin: ["user", "installation"],
+  MCPServerState: ["disabled", "disconnected", "connecting", "authorizationRequired", "ready", "failed"],
+  MCPTransport: ["stdio", "http"],
   MaintenanceState: ["prepared", "restoring", "committed", "failed", "needsReconciliation"],
   MatchField: ["path", "command", "tools", "arguments"],
   MessagePhase: ["commentary", "final"],
@@ -3731,62 +3927,72 @@ export const WIRE_ENUMS = {
   ModelEndpointKind: ["chat", "embedding"],
   ModelInvocationState: ["started", "completed", "failed", "unknown"],
   ModelRole: ["utility", "embedding"],
+  PackageSourceKind: ["catalog", "upload"],
+  PartialReason: ["budget", "skipped", "changed"],
   PlanStatus: ["pending", "in_progress", "completed"],
   PluginBackendRuntime: ["native", "node"],
   PluginBrowserContractKind: ["service", "point", "event"],
   PluginBrowserContractMode: ["native", "portable"],
-  PluginComponentChange: ["enable", "disable"],
   PluginComponentType: ["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"],
   PluginDiagnosticCode: ["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"],
   PluginInputStateType: ["unset", "configured", "value"],
   PluginPresentation: ["admitted", "withheld"],
-  PluginRealizationType: ["available", "releaseUnavailable"],
-  PluginStreamKind: ["chunk", "result", "failure"],
+  PluginRealization: ["available", "unavailable"],
   PluginThemeScheme: ["dark", "light"],
-  PluginValueChangeType: ["set", "clear"],
-  ProviderConfigChangeType: ["set", "clear"],
-  ProviderCredentialRequirement: ["apiKeyRequired", "apiKeyOptional"],
-  ProviderKeySource: ["stored", "env"],
-  ProviderTestOutcome: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"],
+  PreviewChannel: ["text", "summary", "stdout", "stderr"],
+  PreviewEndReason: ["settled", "discarded", "replaced"],
+  Pricing: ["reported", "billed", "estimated"],
+  ProbeState: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed", "unknown"],
+  ProposalStatus: ["open", "approved", "rejected"],
+  ProviderEndpoint: ["fixed", "configurable", "required"],
+  ProviderKeySource: ["stored", "env", "managed"],
+  PublicationDecision: ["approved", "rejected"],
+  PublicationState: ["notRequired", "prepared", "published", "failed", "unknown"],
   QuestionFieldType: ["text", "choice"],
-  ReadinessState: ["ready", "blocked"],
+  ReadMode: ["text", "raw"],
+  ReadinessState: ["starting", "ready", "draining", "blocked"],
   Recovery: ["fix", "refresh", "lookup", "wait", "reauthorize", "upgrade", "review", "none"],
   RendererSelectorKind: ["builtInTool", "mcpTool", "resultShape", "fileExtension"],
   RequestKind: ["approval", "question", "planReview", "unavailable"],
+  ResetReason: ["gap", "expired", "restarted", "historyChanged", "accessChanged", "deleted", "tooLarge"],
   ResolvedBy: ["owner", "policy", "timeout", "cancel", "superseded"],
   ResponseNext: ["resuming", "stopping", "finished"],
-  RestoreType: ["history", "files", "both"],
+  RestoreMode: ["create", "replace"],
   ResultShape: ["search", "patch", "command"],
+  ResyncReason: ["gap", "accessChanged", "overload"],
+  RetentionStatus: ["active", "closing", "unconfirmed"],
+  RetirementPrior: ["absent", "prepared", "alreadyRetired"],
+  ReviewSide: ["before", "after"],
   RiskLevel: ["low", "medium", "high", "critical", "unknown"],
-  RunCapabilityFeature: ["childRuns"],
+  RollbackScope: ["history", "files", "historyAndFiles"],
   RunOutcomeType: ["completed", "timedOut", "failed", "canceled", "lost"],
   RunStatus: ["running", "waiting", "finished"],
-  RuntimeEventType: ["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed", "resync"],
-  RuntimeTopic: ["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed"],
-  SafetyClass: ["safe", "write", "exec", "network"],
   ScriptCallStatus: ["succeeded", "failed", "rejected", "unconfirmed", "notDispatched"],
   ScriptStatus: ["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"],
+  SearchField: ["name", "content"],
+  SecretOperation: ["set", "reference", "clear"],
   SessionStatus: ["running", "waiting", "idle", "stopping", "recovering"],
-  SkillLifecycle: ["active", "archived"],
+  ShellChannel: ["stdout", "stderr", "combined"],
+  ShellState: ["running", "stopping", "exited", "lost", "released"],
+  SkillDecision: ["approve", "reject"],
   SkillProposalOrigin: ["requested", "mined"],
   SkillProposalScope: ["repository", "user"],
   SkillScope: ["repository", "user", "installation"],
+  SkillState: ["active", "archived"],
   StartTargetKind: ["existing", "new"],
   TerminalActionTarget: ["view", "row"],
   TerminalBindingSource: ["value", "row", "context", "form"],
-  TerminalContext: ["workspace", "timeZone"],
+  TerminalContext: ["workspace", "workspaceId", "timeZone"],
   TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
   TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
-  ToolAttemptState: ["started", "completed", "incomplete"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
   ToolOrigin: ["builtin", "plugin", "mcp"],
-  ToolRefType: ["builtIn", "mcp"],
   ToolSafety: ["read", "edit", "exec", "network", "external"],
-  TrajectoryEntryType: ["run", "model", "endpoint", "item"],
-  UnresolvedEffectCause: ["termination", "runtimeFailure"],
+  TopicName: ["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"],
+  TreeState: ["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"],
   UsageCompleteness: ["complete", "partial", "unknown"],
   UsageDimension: ["day", "provider", "model", "origin", "session", "project"],
-  UserInputOrigin: ["opening", "resume", "steer"],
+  ViewSection: ["history", "inputs", "requests", "children", "goal", "plan", "actions"],
   WatchKind: ["snapshot", "replay"],
   WorkspaceKind: ["local", "task"],
   WorkspaceState: ["ready", "missing", "unavailable", "released"],

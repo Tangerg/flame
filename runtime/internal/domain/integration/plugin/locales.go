@@ -50,7 +50,7 @@ func (i Installation) AuthorizeLocale(release Release, digest framevalue.Digest,
 			return value, nil
 		}
 	}
-	return Locale{}, fmt.Errorf("%w: locale %q", ErrNotFound, tag)
+	return Locale{}, fmt.Errorf("%w: locale %q", ErrLocaleMissing, tag)
 }
 
 var undeterminedBase, _, _ = language.Und.Raw()

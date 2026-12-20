@@ -1,3 +1,4 @@
+import { installationTarget } from "@/features/plugins/adapters/packages";
 import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
@@ -8,7 +9,7 @@ import {
 import {
   HTTP_HEADERS,
   type CallPluginRequest,
-  type CallPluginResponse,
+  type PluginOutput,
 } from "@flame/runtime-client/wire";
 import { METHODS } from "../../../../../plugins/memory/component/methods";
 import { bindMemoryOperations } from "../../../../../plugins/memory/component/memoryOperations";
@@ -19,18 +20,21 @@ import type {
 import { operationBinding } from "@/features/plugins/adapters/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { nextRuntimeEvent, watchRuntimeEvents, within } from "./observation";
+import { nextInvalidation, watchCatalog, within } from "./observation";
 import { faultUnaryResponse } from "./transportFaults";
 
 describe("Memory commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("memory", { packages: ["memory", "providers"] });
 
-  function bindView(runtime: FlameClient, signal: AbortSignal) {
+  function memorySource() {
     const installation = fixture.initialManagedInstallation("memory");
-    const component = installation.selected.components.find(({ id }) => id === "memory")!;
+    const component = installation.release.components.find(({ id }) => id === "memory")!;
     expect(component.scope).toBe("client");
+    return operationBinding(installation, component);
+  }
+  function bindView(runtime: FlameClient, signal: AbortSignal) {
     return bindMemoryOperations({
-      binding: operationBinding(installation, component),
+      binding: memorySource(),
       runtime,
       signal,
       track: (operation) => operation(signal),
@@ -48,17 +52,18 @@ describe("Memory commands over Runtime HTTP", () => {
       const runtime = createFlameClient(
         createHttpTransport({
           baseUrl: fixture.baseUrl,
+          localToken: fixture.localToken,
           fetch: async (url, init) => {
             const headers = new Headers(init?.headers);
             if (headers.get(HTTP_HEADERS.method) !== "plugins.call") return fetch(url, init);
             const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
-            if (params.route.method !== METHODS.add) return fetch(url, init);
+            if (params.operation !== METHODS.add) return fetch(url, init);
             const key = rpcCommandKey(init?.body)!;
             delivered.push(key);
             const response = await fetch(url, init);
             if (delivered.length !== 1) return response;
             const reply = (await response.clone().json()) as {
-              result?: { value: CallPluginResponse };
+              result?: { value: PluginOutput };
             };
             if (!reply.result?.value?.output) {
               committed.reject(
@@ -68,13 +73,13 @@ describe("Memory commands over Runtime HTTP", () => {
             }
             committed.resolve({
               key,
-              result: JSON.parse(reply.result.value.output) as AddV3Output,
+              result: reply.result.value.output as AddV3Output,
             });
             await withdrawReply.promise;
             throw new TypeError("injected loss of the original Memory response");
           },
         }),
-        { capabilities: () => fixture.negotiated, mutationStorage: storage },
+        { capabilities: () => fixture.discovery, mutationStorage: storage },
       );
       return { runtime, memory: bindView(runtime, signal) };
     };
@@ -101,18 +106,24 @@ describe("Memory commands over Runtime HTTP", () => {
       if (pending?.state !== "recoverable")
         throw new Error("the replacement client lost the original command");
       expect(pending).toMatchObject({ method: METHODS.add, idempotencyKey: original.key });
-      const retained = await second.runtime.plugins.getCommand({
-        namespace: fixture.negotiated.scope,
-        key: original.key,
+      const retained = await second.runtime.commands.get({ key: original.key });
+      const binding = second.runtime.plugins.commands()[0]!.binding;
+      expect(retained).toMatchObject({
+        state: "accepted",
+        receipt: {
+          scope: fixture.discovery.scope,
+          key: original.key,
+          source: binding.source,
+          operation: binding.operation,
+        },
       });
-      expect(second.runtime.plugins.commands()[0]?.binding).toEqual(retained.route);
-      expect(retained.route).not.toHaveProperty("input");
+      expect(retained.receipt).not.toHaveProperty("input");
       expect(second.memory.submit(METHODS.add, input)).toBeUndefined();
       expect(delivered).toEqual([original.key]);
       await expect(pending.recover()).resolves.toEqual(original.result);
       expect(second.memory.originalCommand()).toBeUndefined();
       expect(storage.size).toBe(0);
-      expect(delivered).toEqual([original.key, original.key]);
+      expect(delivered).toEqual([original.key]);
 
       const saved = await second.memory.query(METHODS.list, {
         scope: input.scope,
@@ -148,10 +159,12 @@ describe("Memory commands over Runtime HTTP", () => {
       expect(page.nextCursor).toBe("");
       return page.rows;
     };
-    const { events } = await watchRuntimeEvents(fixture.client, {
-      topics: ["plugins.dataChanged", "sessions.changed"],
-    });
-    const changed = () => nextRuntimeEvent(events, "plugins.dataChanged");
+    const observe = () =>
+      watchCatalog(fixture.client, {
+        topics: [{ name: "contribution", source: memorySource() }, { name: "sessions" }],
+      });
+    let { events } = await observe();
+    const changed = () => nextInvalidation(events, "contribution");
     async function recover<M extends typeof METHODS.update | typeof METHODS.delete>(
       method: M,
       input: MethodInputs[M],
@@ -166,7 +179,7 @@ describe("Memory commands over Runtime HTTP", () => {
         if (pending?.state !== "recoverable" || pending.method !== method)
           throw new Error("Memory lost the original command");
         const receipt = await pending.recover();
-        expect(fault.attempts()).toBe(2);
+        expect(fault.attempts()).toBe(1);
         expect(memory.originalCommand()).toBeUndefined();
         await changed();
         return receipt;
@@ -195,8 +208,10 @@ describe("Memory commands over Runtime HTTP", () => {
       expect(await within(events.next(), "change after duplicate save")).toMatchObject({
         done: false,
         value: {
-          type: "sessions.changed",
-          sessionIds: expect.arrayContaining([marker.card.session.id]),
+          invalidate: {
+            topic: { name: "sessions" },
+            ref: { type: "Session", id: marker.card.session.id },
+          },
         },
       });
 
@@ -222,14 +237,28 @@ describe("Memory commands over Runtime HTTP", () => {
       await expect(
         view.submit(METHODS.review, { ...target, decision: "approve" }),
       ).rejects.toMatchObject({ code: "not_pending" });
+      // The plugin decided this command. Its invalidation carries no success
+      // claim and precedes the loss of observation rights below.
+      await changed();
+      expect(await read("project")).toEqual([updated]);
 
       const installationId = fixture.initialManagedInstallation("memory").id;
-      await fixture.client.plugins.setEnablement({ installationId, enabled: false });
+      const disabled = await fixture.client.plugins.setEnabled({
+        ...installationTarget(await fixture.getInstallation(installationId)),
+        enabled: false,
+      });
       try {
-        await expect(read("project")).rejects.toMatchObject({ data: { type: "plugin_disabled" } });
+        await expect(read("project")).rejects.toMatchObject({
+          data: { code: "plugin_unavailable" },
+        });
+        await expect(within(events.next(), "withdrawn memory source")).rejects.toMatchObject({
+          data: { code: "forbidden" },
+          reconnect: false,
+        });
       } finally {
-        await fixture.client.plugins.setEnablement({ installationId, enabled: true });
+        await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
       }
+      ({ events } = await observe());
       expect(await read("project")).toEqual([updated]);
       await expect(recover(METHODS.delete, target)).resolves.toEqual({});
       await expect(

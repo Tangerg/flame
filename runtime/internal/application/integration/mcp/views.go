@@ -2,73 +2,59 @@ package mcp
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/secrets"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/duration"
 )
 
-type SecretChangeKind string
-
-const (
-	SecretSet   SecretChangeKind = "set"
-	SecretClear SecretChangeKind = "clear"
-)
-
-type SecretChange[T any] struct {
-	Kind  SecretChangeKind
-	Value T
-}
-
-type ConnectionInput struct {
-	Transport     mcpserver.Transport
-	URL           string
-	Authorization *SecretChange[string]
-	Headers       *SecretChange[map[string]string]
-	Command       string
-	Args          []string
-	Environment   *SecretChange[map[string]string]
-	Dir           string
+type Program struct {
+	mcpserver.Program
+	Path    string
+	Enabled bool
 }
 
 type ServerInput struct {
-	Name             mcpserver.ServerName
-	Enabled          bool
-	Description      string
-	Connection       ConnectionInput
-	HandshakeSeconds mcpconnector.HandshakeSeconds
+	Name        mcpserver.ServerName
+	Enabled     bool
+	Description string
+	Connection  mcpserver.ConnectionChange
+	HandshakeMS duration.PositiveMilliseconds
 }
 
 type ServerPatch struct {
-	Enabled          *bool
-	Description      *string
-	Connection       *ConnectionInput
-	HandshakeSeconds *mcpconnector.HandshakeSeconds
+	Enabled     *bool
+	Description *string
+	Connection  *mcpserver.ConnectionChange
+	HandshakeMS *duration.PositiveMilliseconds
 }
 
 func (s ServerPatch) Empty() bool {
-	return s.Enabled == nil && s.Description == nil && s.Connection == nil && s.HandshakeSeconds == nil
+	return s.Enabled == nil && s.Description == nil && s.Connection == nil && s.HandshakeMS == nil
 }
 
 type Connection struct {
-	Transport           mcpserver.Transport
-	URL                 string
-	AuthorizationMasked string
-	HeadersMasked       map[string]string
-	Command             string
-	Args                []string
-	EnvironmentMasked   map[string]string
-	Dir                 string
+	ProgramEnabled bool
+	Transport      mcpserver.Transport
+	URL            string
+	Authorized     bool
+	Headers        []string
+	Program        mcpserver.Program
+	Environment    []string
+	WorkspaceID    string
 }
 
 type Server struct {
-	Revision         string
+	Version          string
 	ID               mcpserver.ID
+	Source           mcpserver.Source
 	Description      string
 	Connection       Connection
-	HandshakeSeconds mcpconnector.HandshakeSeconds
+	HandshakeMS      duration.PositiveMilliseconds
+	Enabled          bool
 	State            ServerState
+	CurrentAttemptID string
 }
 
 type ServerState struct {
@@ -102,39 +88,31 @@ func connectionView(server mcpserver.Server) Connection {
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
 		view.URL = connection.URL
-		view.AuthorizationMasked = secrets.Mask(connection.Authorization)
-		view.HeadersMasked = maskedValues(connection.Headers)
+		view.Authorized = connection.Authorization != ""
+		view.Headers = slices.Sorted(maps.Keys(connection.Headers))
 	case mcpserver.StdioConnection:
-		view.Command = connection.Command
-		view.Args = slices.Clone(connection.Args)
-		view.EnvironmentMasked = maskedValues(connection.Env)
-		view.Dir = connection.Dir
+		view.Program = connection.Program
+		view.ProgramEnabled = true
+		view.Environment = slices.Sorted(maps.Keys(connection.Env))
+		view.WorkspaceID = connection.WorkspaceID
 	}
 	return view
 }
 
-func maskedValues(values map[string]string) map[string]string {
-	if len(values) == 0 {
-		return nil
+func AcceptedServer(server mcpserver.Server) Server {
+	state := ServerDisconnected
+	if !server.Enabled {
+		state = ServerDisabled
 	}
-	masked := make(map[string]string, len(values))
-	for key, value := range values {
-		masked[key] = secrets.Mask(value)
+	return Server{
+		Version: server.Version(), ID: server.ID(), Source: server.Source, Description: server.Description,
+		Enabled: server.Enabled, Connection: connectionView(server), HandshakeMS: server.HandshakeMS, State: ServerState{Type: state},
 	}
-	return masked
 }
 
 func serverView(server mcpserver.Server, status *mcpserver.ConnectionStatus) (Server, error) {
-	view := Server{
-		Revision:         server.DirectoryRevision,
-		ID:               server.ID(),
-		Description:      server.Description,
-		Connection:       connectionView(server),
-		HandshakeSeconds: server.HandshakeSeconds,
-		State:            ServerState{Type: ServerDisconnected},
-	}
+	view := AcceptedServer(server)
 	if !server.Enabled {
-		view.State.Type = ServerDisabled
 		return view, nil
 	}
 	if status == nil {

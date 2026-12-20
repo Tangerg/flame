@@ -32,15 +32,14 @@ export const fr: Record<string, string> = {
   "mcp.signingIn.aria": "Connexion à {{server}}…",
   "mcp.reconnect": "Reconnecter",
   "mcp.reconnect.aria": "Reconnecter {{server}}",
-  "mcp.status.connected": "Connecté",
+  "mcp.status.ready": "Connecté",
   "mcp.status.disabled": "Désactivé",
   "mcp.status.disconnected": "Déconnecté",
   "mcp.status.connecting": "Connexion en cours…",
   "mcp.status.failed": "Échec de la connexion",
-  "mcp.status.needsAuth": "Connexion requise",
+  "mcp.status.authorizationRequired": "Connexion requise",
   "mcp.form.name.aria": "Nom du serveur",
   "mcp.form.transport.aria": "Transport",
-  "mcp.form.command.aria": "Commande",
   "mcp.form.args": "Arguments",
   "mcp.form.args.add": "Ajouter un argument",
   "mcp.form.args.value": "Argument",
@@ -50,7 +49,6 @@ export const fr: Record<string, string> = {
   "mcp.form.env.clear": "Supprimer l’environnement enregistré",
   "mcp.form.env.targetChanged":
     "La cible du processus a changé. Saisissez un nouvel environnement ou supprimez les valeurs enregistrées.",
-  "mcp.form.dir.aria": "Répertoire de travail",
   "mcp.form.url.aria": "URL du serveur",
   "mcp.form.auth.placeholder": "Jeton d’autorisation (facultatif)",
   "mcp.form.auth.keep": "Laissez vide pour conserver le jeton enregistré",
@@ -69,10 +67,6 @@ export const fr: Record<string, string> = {
   "mcp.form.rows.value": "Valeur",
   "mcp.form.rows.remove": "Retirer la ligne",
   "mcp.form.rows.replace": "Remplacer les valeurs enregistrées",
-  "mcp.form.timeout": "Délai de négociation (secondes)",
-  "mcp.form.timeout.none": "Aucune limite",
-  "mcp.form.timeout.invalid":
-    "Saisissez un nombre entier de secondes entre 1 et {{maximum}}, ou laissez ce champ vide pour une durée illimitée.",
   "mcp.form.description.aria": "Description",
   "mcp.import": "Importer depuis JSON",
   "mcp.import.confirm": "Importer",
@@ -93,8 +87,6 @@ export const fr: Record<string, string> = {
   "mcp.import.missingCommand":
     "Ajoutez une commande pour le serveur « {{server}} ».",
   "mcp.import.missingUrl": "Ajoutez une URL pour le serveur « {{server}} ».",
-  "mcp.import.invalidTimeout":
-    "Pour le serveur « {{server}} », indiquez un nombre entier de secondes entre 1 et {{maximum}} ou omettez le délai de négociation.",
   "mcp.import.empty": "Ajoutez au moins un serveur sous « mcpServers ».",
   "mcp.tools.enabled": "Activé",
   "mcp.tools.autoApprove": "Approbation automatique",
@@ -103,8 +95,6 @@ export const fr: Record<string, string> = {
   "mcp.tools.enable.aria": "Activer {{tool}}",
   "mcp.tools.autoApprove.aria": "Approuver automatiquement {{tool}}",
   "mcp.error.loadTools": "Impossible de charger les outils",
-  "mcp.error.loadToolVisibility":
-    "Impossible de charger la visibilité des outils",
   "mcp.error.loadAutoApproveRules":
     "Impossible de charger les règles d’approbation automatique",
   "mcp.testOutcome.timedOut":
@@ -130,11 +120,29 @@ export const fr: Record<string, string> = {
   "command.confirmed": "Résultat d’origine confirmé",
   "read.retained": "La dernière lecture acceptée est conservée.",
   "mcp.import.unsupportedTransport":
-    "Le « type » du serveur « {{server}} » n’est pas pris en charge. Utilisez « stdio » ou « streamableHttp ».",
+    "Le « type » du serveur « {{server}} » n’est pas pris en charge. Utilisez « stdio » ou « http ».",
   "mcp.import.headerConflict":
     "Le serveur « {{server}} » déclare « {{header}} » plusieurs fois. Gardez une seule déclaration.",
   title: "Serveurs MCP",
   retry: "Réessayer",
   refresh: "Actualiser",
   reading: "Chargement…",
+  "mcp.form.program": "Programme autorisé",
+  "mcp.form.program.none":
+    "Aucun programme n’est activé dans la configuration du Runtime.",
+  "mcp.form.program.choose": "Choisir un programme",
+  "mcp.form.workspace": "Espace de travail",
+  "mcp.form.workspace.default": "Aucun espace de travail",
+  "mcp.form.args.replace": "Remplacer les arguments enregistrés",
+  "mcp.form.args.required":
+    "Saisissez à nouveau les arguments masqués pour modifier le démarrage.",
+  "mcp.form.clearFirst":
+    "Supprimez les identifiants enregistrés avant de changer de transport.",
+  "mcp.form.timeout": "Délai de négociation (ms)",
+  "mcp.form.timeout.invalid": "Saisissez un entier de 1 à {{maximum}} ms.",
+  "mcp.import.launch":
+    "Choisissez un programme autorisé pour {{server}} et un espace de travail si un dossier est indiqué.",
+  "mcp.tools.unavailable": "Actuellement indisponible",
+  "mcp.import.invalidTimeout":
+    "{{server}} · Saisissez un entier de 1 à {{maximum}} ms.",
 };

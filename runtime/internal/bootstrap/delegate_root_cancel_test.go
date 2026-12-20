@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -19,13 +18,9 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	childEntered := make(chan string, 2)
 	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)}
 
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-		},
-	})
+	ctx := t.Context()
 	_, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "root cancel mid delegation",
 	})
 	if err != nil {
@@ -49,13 +44,18 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 
 	request := cancelRequest(t, api, started.RunID, "stop the whole tree")
 	cancelAt := time.Now()
-	canceled, err := api.CancelRun(ctx, request)
+	canceled, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", request)
 	if err != nil || canceled == nil || canceled.Outcome == nil || canceled.Outcome.Detail != request.Reason {
-		t.Fatalf("the canceled delegation did not settle after %s: %+v, %v (%v)", time.Since(cancelAt), canceled, err, errors.Unwrap(err))
+		elapsed := time.Since(cancelAt)
+		actual, readErr := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+		if readErr != nil {
+			t.Fatalf("cancel failed after %s: %+v, %v; cannot read the original Run: %v", elapsed, canceled, err, readErr)
+		}
+		t.Fatalf("the canceled delegation did not settle after %s: %+v, %v (%v); committed root: %s %+v", elapsed, canceled, err, errors.Unwrap(err), actual.Run.Status, actual.Run.Outcome)
 	}
 	observed := awaitBoundary(t, events, "canceled delegation tree")
 
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 		t.Fatalf("child Runs in the stream = %d, want both", len(childRunIDs))
 	}
 	for childRunID := range childRunIDs {
-		child, childErr := api.GetRun(ctx, getRunRequest(t, api, childRunID))
+		child, childErr := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, childRunID))
 		if childErr != nil {
 			t.Fatal(childErr)
 		}
@@ -86,7 +86,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 		}
 	}
 
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc,
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc,
 		IncludeChildren: new(true),
 	})
 	if err != nil {
@@ -130,7 +130,7 @@ func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*cha
 		return nil, ctx.Err()
 	case hasResult:
 		stop := chat.NewAssistantMessage(chat.NewTextPart("parent done"))
-		return chat.NewResponse(&chat.Output{Message: &stop, FinishReason: chat.FinishReasonStop}, meta)
+		return chat.NewResponse(&stop, chat.FinishReasonStop, meta)
 	default:
 		call := chat.NewAssistantMessage(
 			chat.NewToolCallPart(chat.ToolCall{
@@ -142,7 +142,7 @@ func (s cancelTreeScript) Call(ctx context.Context, request *chat.Request) (*cha
 				Arguments: `{"summary":"B","instructions":"child work B"}`,
 			}),
 		)
-		return chat.NewResponse(&chat.Output{Message: &call, FinishReason: chat.FinishReasonToolCalls}, meta)
+		return chat.NewResponse(&call, chat.FinishReasonToolCalls, meta)
 	}
 }
 

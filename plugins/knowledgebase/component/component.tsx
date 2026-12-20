@@ -10,6 +10,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
+  contributionTopic,
   watchRuntimeTopics,
   type ComponentContext,
   type PluginComponentProps,
@@ -379,7 +380,7 @@ function Research({
       .track(() =>
         watchRuntimeTopics(
           context.runtime,
-          { topics: ["plugins.dataChanged", "projects.changed"] },
+          { topics: [contributionTopic(context), { name: "projects" }] },
           signal,
           () => {
             setSources([]);

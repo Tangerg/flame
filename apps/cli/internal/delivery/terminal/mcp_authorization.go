@@ -17,6 +17,7 @@ import (
 const mcpAuthorizationCommand = "mcp-auth"
 
 type mcpAuthorizationStart struct {
+	target    protocol.MCPServerTarget
 	commandID authoring.CommandID
 	replay    authoring.ReplayGuard
 }
@@ -25,11 +26,8 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	if strings.TrimSpace(argument) == "" {
 		return errors.New("usage: /" + mcpAuthorizationCommand + " <server>")
 	}
-	server, err := mcp.ParseServerReference(argument)
-	if err != nil {
-		return err
-	}
-	original, recovering := m.pendingAuthorizationStarts[server]
+	label := strings.TrimSpace(argument)
+	original, recovering := m.pendingAuthorizationStarts[label]
 	if !recovering {
 		guard, err := m.replayPolicy.NewGuard()
 		if err != nil {
@@ -37,23 +35,33 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 		}
 		original = mcpAuthorizationStart{commandID: mutation.NewCommandID(), replay: guard}
 	}
-	label := mcp.ServerLabel(server)
 	presentation := m.session.context
 	started := m.tasks.admissionMutation(mcpAuthorizationOperation,
 		func(ctx context.Context) (mcp.AuthorizationReference, error) {
-			if err := m.replayPolicy.Admit(original.replay); err != nil {
+			mode, err := m.replayPolicy.Delivery(original.replay, recovering)
+			if err != nil {
 				return mcp.AuthorizationReference{}, err
 			}
-			return m.service.StartAuthorization(ctx, original.commandID, server)
+			if !recovering {
+				server, err := m.server(ctx, label)
+				if err != nil {
+					return mcp.AuthorizationReference{}, err
+				}
+				if server.CurrentAttemptID != "" {
+					return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.ID}, nil
+				}
+				original.target = mcp.Target(server)
+			}
+			return m.service.StartAuthorization(ctx, original.commandID, original.target, mode)
 		},
 		func(reference mcp.AuthorizationReference, err error) {
-			if mutation.AcknowledgementUncertain(err) ||
+			if original.target.Version != "" && mutation.AcknowledgementUncertain(err) ||
 				(recovering && errors.Is(err, authoring.ErrCommandNotDispatched)) {
-				m.pendingAuthorizationStarts[server] = original
+				m.pendingAuthorizationStarts[label] = original
 				m.message("MCP authorization outcome unknown · repeat /" + mcpAuthorizationCommand + " " + label + ": " + err.Error())
 				return
 			}
-			delete(m.pendingAuthorizationStarts, server)
+			delete(m.pendingAuthorizationStarts, label)
 			if err != nil {
 				if mutation.OutcomeUnknown(err) {
 					m.message("MCP authorization outcome unknown · could not recover " + label + ": " + err.Error())
@@ -66,10 +74,10 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 			if m.session.context.current(presentation) {
 				m.reader.open(view, paragraphDocument("MCP authorization", "reading authorization status", []string{
 					"attempt  " + reference.ID,
-					"server   " + mcp.ServerLabel(reference.Server),
+					"server   " + reference.Server,
 				}))
 			}
-			m.observeMCPAuthorization(reference, view)
+			m.observeMCPAuthorization(reference, view, "")
 		},
 	)
 	if !started {
@@ -83,26 +91,30 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 	return nil
 }
 
-func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReference, view *readerQuery) {
+func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReference, view *readerQuery, observed string) {
 	started := m.tasks.application(mcpAuthorizationOperation,
-		func(ctx context.Context) (protocol.MCPAuthorizationAttempt, error) {
+		func(ctx context.Context) (protocol.MCPAuthDetail, error) {
 			for failures := 1; ; failures++ {
-				attempt, err := m.service.WaitForAuthorization(ctx, reference)
+				attempt, err := m.service.WaitForAuthorization(ctx, reference, observed)
 				if err == nil || !retry.IsReconnectable(err) {
 					return attempt, err
 				}
 				if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-					return protocol.MCPAuthorizationAttempt{}, err
+					return protocol.MCPAuthDetail{}, err
 				}
 			}
 		},
-		func(attempt protocol.MCPAuthorizationAttempt, err error) {
+		func(attempt protocol.MCPAuthDetail, err error) {
 			if err != nil {
 				m.message("observe MCP authorization failed: " + err.Error())
 				return
 			}
 			m.reader.update(view, mcpAuthorizationDocument(attempt))
-			m.message("MCP authorization " + string(attempt.Status.Type) + format.Separator + mcp.ServerLabel(attempt.Server))
+			if attempt.Attempt.FinishedAt == nil {
+				m.observeMCPAuthorization(reference, view, attempt.Attempt.Version)
+				return
+			}
+			m.message("MCP authorization " + string(attempt.Attempt.State) + format.Separator + attempt.Attempt.ServerID)
 		},
 	)
 	if !started {
@@ -110,26 +122,22 @@ func (m *mcpScreens) observeMCPAuthorization(reference mcp.AuthorizationReferenc
 	}
 }
 
-func mcpAuthorizationDocument(attempt protocol.MCPAuthorizationAttempt) readerDocument {
+func mcpAuthorizationDocument(detail protocol.MCPAuthDetail) readerDocument {
+	attempt := detail.Attempt
 	lines := []string{
 		"attempt  " + attempt.ID,
-		"server   " + mcp.ServerLabel(attempt.Server),
-		"status   " + string(attempt.Status.Type),
+		"server   " + attempt.ServerID,
+		"status   " + string(attempt.State),
 		"started  " + attempt.CreatedAt.Format(time.RFC3339),
 	}
 	if attempt.FinishedAt != nil {
 		lines = append(lines, "finished "+attempt.FinishedAt.Format(time.RFC3339))
 	}
-	problem, err := mcpStatusProblem(attempt.Status.Error)
-	if err != nil {
-		problem = err.Error()
+	if attempt.Problem != nil {
+		lines = append(lines, "problem  "+attempt.Problem.Message)
 	}
-	if problem != "" {
-		lines = append(lines, "problem  "+problem)
+	if detail.AuthorizationURL != "" {
+		lines = append(lines, "Open this address to sign in", detail.AuthorizationURL)
 	}
-	detail := "complete the sign-in in your browser"
-	if attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
-		detail = string(attempt.Status.Type)
-	}
-	return paragraphDocument("MCP authorization", detail, lines)
+	return paragraphDocument("MCP authorization", string(attempt.State), lines)
 }

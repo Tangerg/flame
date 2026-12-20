@@ -2,55 +2,58 @@ package delivery
 
 import (
 	"context"
-	json "encoding/json/v2"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
+	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	"github.com/Tangerg/scope/core/chat"
 )
 
-func (s *Handler) ListModelInvocations(ctx context.Context, in protocol.ListModelInvocationsRequest) (*protocol.Page[protocol.ModelInvocation], error) {
-	limit, err := pagination.ParseLimit(in.Limit)
+func (s *Handler) ListInvocations(ctx context.Context, in protocol.ListInvocationsRequest) (*protocol.Page[protocol.Invocation], error) {
+	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
+	}
+	if in.HistoryID == "" {
+		return nil, protocol.ErrInvalidParams
+	}
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	if err != nil {
+		return nil, err
 	}
 	runID, err := runParameter(in.RunID)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.ListModelInvocationPage(ctx, s.runQuery(ctx, runID), in.Cursor, limit)
+	page, err := s.queries.ListModelInvocationPage(ctx, runID, sessionID, in.HistoryID, position, limit)
 	if err != nil {
-		return nil, wireRunAccessError(wirePageError(err))
+		return nil, wireItemScopeError(wirePageError(err))
 	}
-	rows := make([]protocol.ModelInvocation, len(page.Rows))
+	rows := make([]protocol.Invocation, len(page.Rows))
 	for index, row := range page.Rows {
-		var err error
-		rows[index], err = presentModelInvocation(runID, row)
-		if err != nil {
-			return nil, err
-		}
+		rows[index] = presentInvocation(ctx, in.SessionKey, runID, row)
 	}
-	return protocol.NewPageWithCursor(rows, page.NextCursor), nil
+	return protocol.NewPageWithCursor(rows, s.pageCursor(ctx, page.NextCursor)), nil
 }
-
-func presentModelInvocation(runID identity.RunID, row runs.ModelInvocationCommit) (protocol.ModelInvocation, error) {
-	out := protocol.ModelInvocation{FirstOutputLatencyMillis: row.FirstOutputLatencyMillis, CallID: row.CallID, RunID: runID.String(), SegmentID: row.SegmentID.String(), State: modelInvocationStates.mustWire(row.State), StartedAt: row.StartedAt, SettledAt: row.FinishedAt}
-	if row.KnownResponse != nil {
-		encoded, err := json.Marshal(row.KnownResponse)
-		if err != nil {
-			return protocol.ModelInvocation{}, err
-		}
-		out.KnownResponse = string(encoded)
+func presentInvocation(ctx context.Context, key protocol.SessionKey, runID identity.RunID, row runs.ModelInvocationCommit) protocol.Invocation {
+	out := protocol.Invocation{SessionKey: key, ID: row.CallID, RunID: runID.String(), Origin: row.Purpose.String(), Requested: presentSessionModel(row.Requested), StartedAt: row.StartedAt, EndedAt: row.FinishedAt, State: modelInvocationStates.mustWire(row.State), FirstOutputMS: row.FirstOutputLatencyMillis, Usage: reportedUsage(row.ReportedUsage())}
+	if _, delegated := operation.ActorFrom(ctx); !delegated && row.KnownResponse != nil {
+		out.ObservedText = row.KnownResponse.Text()
 	}
-	if usage := row.ReportedUsage(); usage != nil {
-		owned := usage.Clone()
-		out.Usage = &protocol.ModelInvocationUsage{
-			InputTokens: owned.InputTokens, OutputTokens: owned.OutputTokens,
-			CacheReadTokens: owned.CacheReadInputTokens, CacheWriteTokens: owned.CacheWriteInputTokens,
-			ReasoningTokens: owned.ReasoningTokens,
-		}
+	return out
+}
+func reportedUsage(usage *chat.Usage) *protocol.TokenUsage {
+	if usage == nil {
+		return nil
 	}
-	return out, nil
+	count := func(n *int64) string {
+		if n == nil {
+			return ""
+		}
+		return strconv.FormatInt(*n, 10)
+	}
+	return &protocol.TokenUsage{Input: count(&usage.InputTokens), Output: count(&usage.OutputTokens), CacheRead: count(usage.CacheReadInputTokens), CacheWrite: count(usage.CacheWriteInputTokens), Reasoning: count(usage.ReasoningTokens), Completeness: protocol.UsageComplete}
 }

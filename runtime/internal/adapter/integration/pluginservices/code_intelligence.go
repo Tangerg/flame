@@ -17,8 +17,8 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 	if err != nil {
 		return nil, false, err
 	}
-	_, selected, err := c.selections.Get(ctx, contract.Config().Reference)
-	if err != nil || !selected {
+	choice, selected, err := c.selections.Get(ctx, contract.Config().Reference)
+	if err != nil || !selected || !choice.Snapshot().Selected() {
 		return nil, false, err
 	}
 	binding, borrowed, err := contributionSession(ctx, c.framework, c.installations, c.selections, c.backends, contract)

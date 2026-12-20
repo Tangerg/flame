@@ -41,45 +41,24 @@ func (n *ndjsonRenderer) Begin(run conversation.Run, _ authoring.RunOptions) err
 type recordType string
 
 const (
-	recordResult             recordType = "result"
-	recordRunSnapshot        recordType = "run.snapshot"
-	recordSegmentStarted     recordType = "segment.started"
-	recordBlockStarted       recordType = "block.started"
-	recordBlockDelta         recordType = "block.delta"
-	recordToolArgumentsDelta recordType = "tool.arguments.delta"
-	recordRunProgress        recordType = "run.progress"
-	recordBlockCompleted     recordType = "block.completed"
-	recordPlanChanged        recordType = "plan.changed"
-	recordSegmentFinished    recordType = "segment.finished"
+	recordResult      recordType = "result"
+	recordRunSnapshot recordType = "run.snapshot"
 )
 
 type eventRecord struct {
-	Type             recordType         `json:"type"`
-	EventID          string             `json:"eventId,omitzero"`
-	SegmentID        string             `json:"segmentId,omitzero"`
-	StreamSegmentID  string             `json:"streamSegmentId,omitzero"`
-	Status           string             `json:"status,omitzero"`
-	PlanVersion      string             `json:"planVersion,omitzero"`
-	At               time.Time          `json:"at,omitzero"`
-	RunID            string             `json:"runId,omitzero"`
-	SpawnedByBlockID string             `json:"spawnedByBlockId,omitzero"`
-	ParentRunID      string             `json:"parentRunId,omitzero"`
-	RootRunID        string             `json:"rootRunId,omitzero"`
-	SessionID        string             `json:"sessionId,omitzero"`
-	ItemID           string             `json:"itemId,omitzero"`
-	BlockID          string             `json:"blockId,omitzero"`
-	Text             string             `json:"text,omitzero"`
-	Step             *int               `json:"step,omitzero"`
-	ContextTokens    *int64             `json:"contextTokens,omitzero"`
-	Activity         *protocol.Activity `json:"activity,omitzero"`
-	Block            *blockFrame        `json:"block,omitzero"`
-	Transcript       []blockFrame       `json:"transcript,omitzero"`
-	Run              *runJSONFrame      `json:"run,omitzero"`
-	Runs             []runJSONFrame     `json:"runs,omitzero"`
-	Plan             []planFrame        `json:"plan,omitzero"`
-	Interrupts       []interruptJSON    `json:"interrupts,omitzero"`
-	Outcome          *outcomeJSON       `json:"outcome,omitzero"`
-	Usage            *usageJSON         `json:"usage,omitzero"`
+	Type        recordType             `json:"type"`
+	Status      string                 `json:"status,omitzero"`
+	PlanVersion string                 `json:"planVersion,omitzero"`
+	RunID       string                 `json:"runId,omitzero"`
+	SessionID   string                 `json:"sessionId,omitzero"`
+	Transcript  []blockFrame           `json:"transcript,omitzero"`
+	Runs        []runJSONFrame         `json:"runs,omitzero"`
+	Plan        []planFrame            `json:"plan,omitzero"`
+	Interrupts  []interruptJSON        `json:"requests,omitzero"`
+	Outcome     *outcomeJSON           `json:"outcome,omitzero"`
+	Usage       *usageJSON             `json:"usage,omitzero"`
+	Preview     *protocol.PreviewDelta `json:"preview,omitzero"`
+	End         *protocol.PreviewEnd   `json:"previewEnd,omitzero"`
 }
 
 type runOptionsJSON struct {
@@ -143,7 +122,7 @@ type toolFrame struct {
 	ArgumentsText string                `json:"argumentsText,omitzero"`
 	Arguments     jsontext.Value        `json:"arguments,omitzero"`
 	Result        jsontext.Value        `json:"result,omitzero"`
-	Problem       *protocol.ProblemData `json:"problem,omitzero"`
+	Problem       *protocol.FailureData `json:"problem,omitzero"`
 	ExitCode      *int                  `json:"exitCode,omitzero"`
 	DurationMS    float64               `json:"durationMs,omitzero"`
 }
@@ -155,18 +134,21 @@ type planFrame struct {
 }
 
 type interruptJSON struct {
-	Kind    string                 `json:"kind"`
-	RunID   string                 `json:"runId"`
-	ItemID  string                 `json:"itemId"`
-	Title   string                 `json:"title"`
-	Cause   protocol.ApprovalCause `json:"cause,omitzero"`
-	Tool    *toolFrame             `json:"tool,omitzero"`
-	Risk    protocol.ApprovalRisk  `json:"risk,omitzero"`
-	Fields  []questionFieldJSON    `json:"fields,omitzero"`
-	Answers [][]string             `json:"answers,omitempty"`
+	Kind   string `json:"kind"`
+	RunID  string `json:"runId"`
+	ItemID string `json:"itemId"`
+	Title  string `json:"title"`
+
+	RequestID string              `json:"requestId"`
+	Reasons   []string            `json:"reasons,omitzero"`
+	Tool      *toolFrame          `json:"tool,omitzero"`
+	Risk      protocol.RiskLevel  `json:"risk,omitzero"`
+	Fields    []questionFieldJSON `json:"fields,omitzero"`
+	Answers   [][]string          `json:"answers,omitempty"`
 }
 
 type questionFieldJSON struct {
+	ID          string               `json:"id,omitzero"`
 	Prompt      string               `json:"prompt"`
 	Header      string               `json:"header,omitzero"`
 	Kind        string               `json:"kind"`
@@ -177,58 +159,25 @@ type questionFieldJSON struct {
 type questionOptionJSON struct {
 	Label       string `json:"label"`
 	Description string `json:"description,omitzero"`
-	Preview     string `json:"preview,omitzero"`
+	ID          string `json:"id"`
 }
 
 type outcomeJSON struct {
 	Status  string                `json:"status"`
 	Error   string                `json:"error,omitzero"`
-	Problem *protocol.ProblemData `json:"problem,omitzero"`
+	Problem *protocol.FailureData `json:"problem,omitzero"`
 	Detail  string                `json:"detail,omitzero"`
 }
 
 type usageJSON struct {
-	InputTokens      int64                     `json:"inputTokens"`
-	OutputTokens     int64                     `json:"outputTokens"`
-	CacheReadTokens  int64                     `json:"cacheReadTokens,omitzero"`
-	CacheWriteTokens int64                     `json:"cacheWriteTokens,omitzero"`
-	ReasoningTokens  int64                     `json:"reasoningTokens,omitzero"`
-	CostUSD          *float64                  `json:"costUsd,omitzero"`
-	ByModel          map[string]modelUsageJSON `json:"byModel,omitempty"`
-	Steps            int                       `json:"steps,omitzero"`
-	DurationMS       float64                   `json:"durationMs,omitzero"`
-}
-
-type modelUsageJSON struct {
 	InputTokens      int64    `json:"inputTokens"`
 	OutputTokens     int64    `json:"outputTokens"`
 	CacheReadTokens  int64    `json:"cacheReadTokens,omitzero"`
 	CacheWriteTokens int64    `json:"cacheWriteTokens,omitzero"`
 	ReasoningTokens  int64    `json:"reasoningTokens,omitzero"`
 	CostUSD          *float64 `json:"costUsd,omitzero"`
-}
-
-func (n *ndjsonRenderer) Render(envelope conversation.RunEvent) error {
-	if n.err != nil {
-		return n.err
-	}
-	if err := conversation.ValidateEvent(envelope.Event); err != nil {
-		n.err = fmt.Errorf("render NDJSON event: %w", err)
-		return n.err
-	}
-	if err := n.scope.accept(envelope); err != nil {
-		n.err = fmt.Errorf("render NDJSON event: %w", err)
-		return n.err
-	}
-	f, err := encodeEventFrame(envelope)
-	if err != nil {
-		n.err = err
-		return n.err
-	}
-	f.RunID, f.EventID, f.SegmentID = envelope.RunID, envelope.EventID, envelope.SegmentID
-	f.StreamSegmentID, f.At = envelope.StreamSegment(), envelope.At
-	n.err = writeJSONLine(n.out, f)
-	return n.err
+	Steps            int      `json:"steps,omitzero"`
+	DurationMS       float64  `json:"durationMs,omitzero"`
 }
 
 func (n *ndjsonRenderer) restoreScope(snapshot conversation.SessionSnapshot) (conversation.Run, error) {
@@ -242,7 +191,20 @@ func (n *ndjsonRenderer) restoreScope(snapshot conversation.SessionSnapshot) (co
 	return target, n.scope.restore(snapshot, target.ID)
 }
 
-func (n *ndjsonRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
+func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
+
+	if update.Preview != nil && n.scope.contains(update.Preview.RunID) {
+		n.err = writeJSONLine(n.out, eventRecord{Type: "session.preview", Preview: update.Preview})
+		return n.err
+	}
+	if update.PreviewEnd != nil {
+		n.err = writeJSONLine(n.out, eventRecord{Type: "session.previewEnd", End: update.PreviewEnd})
+		return n.err
+	}
+	if update.Snapshot == nil {
+		return nil
+	}
+	snapshot := *update.Snapshot
 	if n.err != nil {
 		return n.err
 	}
@@ -281,46 +243,6 @@ func (n *ndjsonRenderer) Reconcile(snapshot conversation.SessionSnapshot) error 
 	return n.err
 }
 
-func encodeEventFrame(envelope conversation.RunEvent) (eventRecord, error) {
-	switch event := envelope.Event.(type) {
-	case conversation.SegmentStarted:
-		return eventRecord{
-			Type: recordSegmentStarted, SessionID: event.Run.SessionID,
-			SpawnedByBlockID: event.Run.Lineage.SpawnedByBlockID(),
-			ParentRunID:      event.Run.Lineage.ParentRunID(), RootRunID: event.Run.Lineage.RootRunID(),
-		}, nil
-	case conversation.BlockStarted:
-		return eventRecord{Type: recordBlockStarted, Block: encodeBlock(event.Block)}, nil
-	case conversation.BlockDelta:
-		return eventRecord{
-			Type: recordBlockDelta, BlockID: event.BlockID, Text: event.Text,
-		}, nil
-	case conversation.ToolArgumentsDelta:
-		return eventRecord{Type: recordToolArgumentsDelta, BlockID: event.BlockID, Text: event.Text}, nil
-	case conversation.RunProgress:
-		frame := eventRecord{
-			Type: recordRunProgress, Step: event.Step, ContextTokens: event.ContextTokens, Activity: event.Activity,
-		}
-		if event.Usage != nil {
-			frame.Usage = encodeUsage(*event.Usage)
-		}
-		return frame, nil
-	case conversation.BlockCompleted:
-		return eventRecord{Type: recordBlockCompleted, Block: encodeBlock(event.Block)}, nil
-	case conversation.PlanChanged:
-		return eventRecord{Type: recordPlanChanged, PlanVersion: event.Plan.Version, Plan: encodePlan(event.Plan.Steps)}, nil
-	case conversation.SegmentFinished:
-		run := encodeRun(event.Run)
-		frame := eventRecord{Type: recordSegmentFinished, Run: &run}
-		if len(event.Interrupts) != 0 {
-			frame.Interrupts = encodeInterrupts(event.Interrupts)
-		}
-		return frame, nil
-	default:
-		return eventRecord{}, fmt.Errorf("render NDJSON event: unsupported event %T", envelope.Event)
-	}
-}
-
 func encodeOutcome(outcome conversation.Outcome) *outcomeJSON {
 	errorText := ""
 	if outcome.Problem != nil {
@@ -328,7 +250,7 @@ func encodeOutcome(outcome conversation.Outcome) *outcomeJSON {
 	}
 	return &outcomeJSON{
 		Status: string(outcome.Status), Error: errorText,
-		Problem: failure.Clone(outcome.Problem), Detail: outcome.Detail,
+		Problem: outcome.Problem.Clone(), Detail: outcome.Detail,
 	}
 }
 
@@ -342,16 +264,6 @@ func encodeUsage(usage conversation.Usage) *usageJSON {
 		CostUSD:          cloneFloat64(usage.CostUSD),
 		Steps:            usage.Steps,
 		DurationMS:       float64(usage.Duration.Milliseconds()),
-	}
-	if usage.ByModel != nil {
-		encoded.ByModel = make(map[string]modelUsageJSON, len(usage.ByModel))
-		for model, value := range usage.ByModel {
-			encoded.ByModel[model] = modelUsageJSON{
-				InputTokens: value.InputTokens, OutputTokens: value.OutputTokens,
-				CacheReadTokens: value.CacheReadTokens, CacheWriteTokens: value.CacheWriteTokens,
-				ReasoningTokens: value.ReasoningTokens, CostUSD: cloneFloat64(value.CostUSD),
-			}
-		}
 	}
 	return encoded
 }
@@ -396,21 +308,24 @@ func encodeInterrupt(interrupt conversation.Interrupt) *interruptJSON {
 	case conversation.Approval:
 		return &interruptJSON{
 			Kind: "approval", RunID: item.RunID, ItemID: item.ItemID, Title: item.Title,
-			Cause: item.Cause, Tool: encodeTool(item.Tool), Risk: item.Risk,
+			RequestID: item.RequestID, Reasons: item.Reasons, Tool: encodeTool(item.Tool), Risk: item.Risk,
 		}
 	case conversation.Question:
 		out := &interruptJSON{
-			Kind: "question", RunID: item.RunID, ItemID: item.ItemID,
+			Kind: "question", RequestID: item.RequestID, RunID: item.RunID, ItemID: item.ItemID,
 			Title: item.Title, Answers: conversation.CloneAnswers(item.Answers),
+		}
+		if item.Plan != nil {
+			out.Kind = "planReview"
 		}
 		for _, field := range item.Fields {
 			encoded := questionFieldJSON{
-				Prompt: field.Prompt, Header: field.Header,
+				ID: field.ID, Prompt: field.Prompt, Header: field.Header,
 				Kind: string(field.Kind), AllowCustom: field.AllowCustom,
 			}
 			for _, option := range field.Options {
 				encoded.Options = append(encoded.Options, questionOptionJSON{
-					Label: option.Label, Description: option.Description, Preview: option.Preview,
+					Label: option.Label, Description: option.Description, ID: option.ID,
 				})
 			}
 			out.Fields = append(out.Fields, encoded)
@@ -468,7 +383,7 @@ func encodeTool(tool *conversation.ToolCall) *toolFrame {
 		Arguments:     jsontext.Value(tool.ArgumentsJSON),
 		ArgumentsText: tool.ArgumentsText,
 		Result:        jsontext.Value(tool.ResultJSON),
-		Problem:       failure.Clone(tool.Problem),
+		Problem:       tool.Problem.Clone(),
 		ExitCode:      tool.ExitCode,
 		DurationMS:    float64(tool.Duration.Milliseconds()),
 	}

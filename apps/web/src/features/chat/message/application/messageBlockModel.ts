@@ -1,5 +1,6 @@
+import type { Request } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type AwaitingInterrupt, type Message, type ToolCall } from "@/features/agent/public/sessionView";
+import { type Message, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 import {
@@ -26,7 +27,7 @@ export function narratedBlocks(
 export function messageBlockRenderUnits(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
+  awaiting: ReadonlyMap<string, Request>,
   answerFollows = false,
   delegating?: ReadonlySet<string>,
   toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
@@ -55,7 +56,7 @@ export function finalAnswerFollows(message: Message, next?: Message): boolean {
     message.phase === "commentary" &&
     message.runId !== null &&
     next?.role === "assistant" &&
-    next.phase === "finalAnswer" &&
+    next.phase === "final" &&
     next.runId === message.runId
   );
 }
@@ -83,7 +84,7 @@ export function messageActionMaterialization(row: TranscriptRow): MessageActionM
 
 function blockOwnsActiveMaterial(
   block: ContentBlock,
-  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
+  awaiting: ReadonlyMap<string, Request>,
 ): boolean {
   switch (block.kind) {
     case "text":

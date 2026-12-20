@@ -27,11 +27,11 @@ func (study *researchFixture) renderPDF(source []byte, title, key string) map[st
 	var upload struct {
 		ID string `json:"id"`
 	}
-	study.nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, key+"-upload", &upload)
+	study.nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, fixtureCommandKey(key+"-upload"), &upload)
 	offset := 0
 	for chunk := range slices.Chunk(source, 128<<10) {
 		var appended any
-		study.nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": offset, "base64": base64.StdEncoding.EncodeToString(chunk)}, key+"-append-"+strconv.Itoa(offset), &appended)
+		study.nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": offset, "base64": base64.StdEncoding.EncodeToString(chunk)}, fixtureCommandKey(key+"-append-"+strconv.Itoa(offset)), &appended)
 		offset += len(chunk)
 	}
 	var pdf struct {
@@ -41,11 +41,11 @@ func (study *researchFixture) renderPDF(source []byte, title, key string) map[st
 	study.nativeCall("import", map[string]any{
 		"title": title, "format": "pdf", "project": study.project, "uploadId": upload.ID,
 		"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
-	}, key+"-native-import", &pdf)
+	}, fixtureCommandKey(key+"-native-import"), &pdf)
 	var render struct {
 		ID string `json:"id"`
 	}
-	study.nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, key+"-render", &render)
+	study.nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, fixtureCommandKey(key+"-render"), &render)
 	return map[string]string{"installationId": study.deliverablesID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
 }
 
@@ -63,15 +63,13 @@ func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
 	basis := study.renderPDF(source, "PDF without embedded text", "image-only-pdf")
 	const material = "manually-indexed-pdf"
 	input := map[string]any{"project": study.project, "id": material, "expectedRevision": 0, "source": basis}
-	refused := study.call(testsupport.KnowledgebaseImportPdfV1Method, input, "refuse-empty-pdf")
-	if refused.Failure == nil || refused.Failure.Code != "pdf_text_required" {
+	refused := study.refusal(testsupport.KnowledgebaseImportPdfV1Method, input, fixtureCommandKey("refuse-empty-pdf"))
+	if refused.Code != "pdf_text_required" {
 		t.Fatalf("importing without readable text = %+v, want pdf_text_required", refused)
 	}
 	const firstPage = "Supply quote A-108\nA7    120    420.00"
 	input["firstPageText"] = firstPage
-	if result := study.call(testsupport.KnowledgebaseImportPdfV1Method, input, "index-first-page"); result.Failure != nil {
-		t.Fatal(result.Failure)
-	}
+	study.call(testsupport.KnowledgebaseImportPdfV1Method, input, fixtureCommandKey("index-first-page"))
 
 	type header struct {
 		ID              string `json:"id"`
@@ -86,7 +84,7 @@ func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
 		t.Helper()
 		list := study.call(testsupport.KnowledgebaseListV1Method, map[string]string{"project": study.project}, "")
 		var documents []header
-		if list.Failure != nil || json.Unmarshal([]byte(list.Output), &documents) != nil || len(documents) != 1 {
+		if json.Unmarshal(list.Output, &documents) != nil || len(documents) != 1 {
 			t.Fatalf("cannot reopen the indexed PDF: %+v", list)
 		}
 		current := documents[0]
@@ -103,24 +101,18 @@ func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
 		"project": study.project, "id": material, "revision": 1, "page": 1,
 	}, "")
 	var read testsupport.KnowledgebaseReadV2Output
-	if page.Failure != nil || json.Unmarshal([]byte(page.Output), &read) != nil || read.Text != firstPage || read.Pages.String() != "2" {
+	if json.Unmarshal(page.Output, &read) != nil || read.Text != firstPage || read.Pages.String() != "2" {
 		t.Fatalf("the first page or original page count did not survive import: %+v", page)
 	}
-	claim := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 		"project": study.project, "id": "manual-quote", "expectedRevision": 0,
 		"statement": "The quote lists 120 units", "reason": "The first page was transcribed",
 		"citations": []map[string]any{{"documentId": material, "revision": 1, "page": 1, "firstLine": 2, "lastLine": 2}},
-	}, "cite-manual-page")
-	if claim.Failure != nil {
-		t.Fatal(claim.Failure)
-	}
+	}, fixtureCommandKey("cite-manual-page"))
 
-	corrected := study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
 		"project": study.project, "id": material, "expectedRevision": 1, "page": 2, "text": "No additional terms.",
-	}, "correct-second-page")
-	if corrected.Failure != nil {
-		t.Fatal(corrected.Failure)
-	}
+	}, fixtureCommandKey("correct-second-page"))
 	assertCurrent(2, nil)
 }
 
@@ -136,17 +128,14 @@ func TestResearchIndexesLongPDFThroughItsLastPage(t *testing.T) {
 	}
 	basis := study.renderPDF(source, "Repository reaudit", "long-native")
 	const material = "long-native-pdf"
-	imported := study.call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
 		"project": study.project, "id": material, "expectedRevision": 0, "source": basis,
-	}, "index-long-native")
-	if imported.Failure != nil {
-		t.Fatal(imported.Failure)
-	}
+	}, fixtureCommandKey("index-long-native"))
 	reply := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 		"project": study.project, "id": material, "revision": 1, "page": 39,
 	}, "")
 	var page testsupport.KnowledgebaseReadV2Output
-	if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &page) != nil {
+	if json.Unmarshal(reply.Output, &page) != nil {
 		t.Fatalf("cannot read the last page: %+v", reply)
 	}
 	if page.Pages.String() != "39" || page.Document == nil || page.Document.Pdf == nil || page.Document.Pdf.Render != basis["render"] ||
@@ -165,19 +154,16 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	basis := study.renderPDF(source, "Supplier quote", "quote")
-	importPDF := func(project, key string) *protocol.CallPluginResponse {
-		return study.call(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
+	importPDF := func(project string) protocol.CallPluginRequest {
+		return study.knowledgeRequest(testsupport.KnowledgebaseImportPdfV1Method, map[string]any{
 			"project": project, "id": "quote", "expectedRevision": 0, "source": basis,
-		}, key)
+		})
 	}
-	if denied := importPDF(study.otherProject, "other-project-quote"); denied.Failure == nil || denied.Failure.Code != "not_found" {
+	if denied := study.runtime.pluginRefusal(importPDF(study.otherProject), fixtureCommandKey("other-project-quote")); denied.Code != "not_found" {
 		t.Fatalf("another Project imported the native quote: %+v", denied)
 	}
-	accepted := importPDF(study.project, "exact-quote")
-	if accepted.Failure != nil {
-		t.Fatal(accepted.Failure)
-	}
-	if replay := importPDF(study.project, "exact-quote"); replay.Failure != nil || replay.Output != accepted.Output {
+	accepted := study.runtime.mustPluginCall(importPDF(study.project), fixtureCommandKey("exact-quote"))
+	if replay := study.runtime.mustPluginCall(importPDF(study.project), fixtureCommandKey("exact-quote")); replay != accepted {
 		t.Fatalf("recovery did not return the original import receipt: %+v", replay)
 	}
 	readPage := func(revision, page int) testsupport.KnowledgebaseReadV2Output {
@@ -186,7 +172,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 			"project": study.project, "id": "quote", "revision": revision, "page": page,
 		}, "")
 		var output testsupport.KnowledgebaseReadV2Output
-		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &output) != nil {
+		if json.Unmarshal(reply.Output, &output) != nil {
 			t.Fatalf("cannot inspect original page: %+v", reply)
 		}
 		return output
@@ -200,12 +186,12 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	if blank := readPage(1, 3); blank.Text != "" {
 		t.Fatalf("blank original page was not preserved: %+v", blank)
 	}
-	blankCitation := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+	blankCitation := study.refusal(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 		"project": study.project, "id": "empty-quote", "expectedRevision": 0,
 		"statement": "Unsubstantiated observation", "reason": "The selected page was blank",
 		"citations": []map[string]any{{"documentId": "quote", "revision": 1, "page": 3, "firstLine": 1, "lastLine": 1}},
-	}, "blank-page-citation")
-	if blankCitation.Failure == nil || blankCitation.Failure.Code != "invalid_claim" {
+	}, fixtureCommandKey("blank-page-citation"))
+	if blankCitation.Code != "invalid_claim" {
 		t.Fatalf("a blank OCR page became accepted evidence: %+v", blankCitation)
 	}
 	tableLine := func(text, value string) int {
@@ -237,7 +223,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		t.Helper()
 		reply := study.call(testsupport.KnowledgebaseReadTableV1Method, tableInput(study.project, revision), "")
 		var result testsupport.KnowledgebaseReadTableV1Output
-		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &result) != nil {
+		if json.Unmarshal(reply.Output, &result) != nil {
 			t.Fatalf("cannot inspect the selected table: %+v", reply)
 		}
 		return result
@@ -249,7 +235,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		len(table.Gaps) != 2 || table.Gaps[0].Kind != "columns_unaligned" || table.Gaps[1].Kind != "empty_range" {
 		t.Fatalf("mixed-source table lost values, boundaries, or gaps: %+v", table)
 	}
-	if denied := study.call(testsupport.KnowledgebaseReadTableV1Method, tableInput(study.otherProject, 1), ""); denied.Failure == nil || denied.Failure.Code != "not_found" {
+	if denied := study.refusal(testsupport.KnowledgebaseReadTableV1Method, tableInput(study.otherProject, 1), ""); denied.Code != "not_found" {
 		t.Fatalf("another Project read the original table: %+v", denied)
 	}
 	price := table.Rows[1].Cells[2]
@@ -258,7 +244,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	if len([]rune(part)) != 2 || part == "A1" {
 		t.Fatalf("original part needs an equal-width correction: %q", part)
 	}
-	acceptedPrice := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 		"project": study.project, "id": "quote-price", "expectedRevision": 0,
 		"statement": "The scanned quote has a USD 420.00 unit price.", "reason": "Price inspected on the original page",
 		"citations": []map[string]any{{
@@ -266,15 +252,12 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 			"firstColumn": price.FirstColumn, "lastColumn": price.LastColumn,
 		}},
 	}, "scanned-price-citation")
-	if acceptedPrice.Failure != nil {
-		t.Fatalf("cannot cite the original price cell: %+v", acceptedPrice)
-	}
 	lines := strings.Split(original.Text, "\n")
 	line := scanLine - 1
 	excerpt := lines[line]
 	acceptQuote := func(materialRevision, expectedClaim int, statement, key string) {
 		t.Helper()
-		claim := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+		study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 			"project": study.project, "id": "quote-check", "expectedRevision": expectedClaim,
 			"statement": statement, "reason": "Page checked against the original",
 			"citations": []map[string]any{{
@@ -282,9 +265,6 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 				"firstColumn": partCell.FirstColumn, "lastColumn": partCell.LastColumn,
 			}},
 		}, key)
-		if claim.Failure != nil {
-			t.Fatal(claim.Failure)
-		}
 	}
 	const note = "Buyer note: confirm delivery before ordering."
 	const originalStatement = "The supplier quote requires a part number check."
@@ -305,7 +285,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		return link.String()
 	}
 	originalLink, correctedLink := sourceLink(1), sourceLink(2)
-	acceptQuote(1, 0, originalStatement, "quote-claim")
+	acceptQuote(1, 0, originalStatement, fixtureCommandKey("quote-claim"))
 	var report struct {
 		ID         string `json:"id"`
 		DocumentID string `json:"documentId"`
@@ -321,28 +301,22 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	study.nativeCall("create", map[string]any{
 		"title": "Supplier comparison", "format": "docx", "project": study.project, "contentJSON": string(content),
 		"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
-	}, "quote-report", &report)
+	}, fixtureCommandKey("quote-report"), &report)
 	method := map[string]string{"name": "Supplier quote review", "instructions": "Check the cited field against the original PDF and retain the reviewed report."}
 	acceptReport := func(claimRevision, expectedWork int, key string) {
 		t.Helper()
-		receipt := study.call(testsupport.KnowledgebaseAcceptWorkV1Method, map[string]any{
+		study.call(testsupport.KnowledgebaseAcceptWorkV1Method, map[string]any{
 			"project": study.project, "id": "quote-report", "expectedRevision": expectedWork, "title": "Supplier comparison", "method": method,
 			"claims":   []map[string]any{{"id": "quote-check", "revision": claimRevision}},
 			"artifact": map[string]string{"installationId": study.deliverablesID, "id": report.DocumentID, "revision": report.ID},
 		}, key)
-		if receipt.Failure != nil {
-			t.Fatal(receipt.Failure)
-		}
 	}
-	acceptReport(1, 0, "accept-quote-report")
+	acceptReport(1, 0, fixtureCommandKey("accept-quote-report"))
 	lines[line] = strings.Replace(excerpt, part, "A1", 1)
 	corrected := strings.Join(lines, "\n")
-	fixed := study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
 		"project": study.project, "id": "quote", "expectedRevision": 1, "page": 2, "text": corrected,
-	}, "quote-correction")
-	if fixed.Failure != nil {
-		t.Fatal(fixed.Failure)
-	}
+	}, fixtureCommandKey("quote-correction"))
 	if next := readPage(2, 2); next.Text != corrected || next.Document.Pdf == nil || next.Document.Pdf.Render != basis["render"] {
 		t.Fatalf("correction did not retain its exact original: %+v", next)
 	}
@@ -351,7 +325,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	}
 	var state testsupport.KnowledgebaseReadClaimV1Output
 	recheck := study.call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-check", "project": study.project}, "")
-	if recheck.Failure != nil || json.Unmarshal([]byte(recheck.Output), &state) != nil || state.State != "recheck" ||
+	if json.Unmarshal(recheck.Output, &state) != nil || state.State != "recheck" ||
 		len(state.Evidence) != 1 || state.Evidence[0].Excerpt != part {
 		t.Fatalf("accepted claim did not retain its original excerpt with recheck: %+v", recheck)
 	}
@@ -361,7 +335,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	}
 	priceReply := study.call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-price", "project": study.project}, "")
 	var priceState testsupport.KnowledgebaseReadClaimV1Output
-	if priceReply.Failure != nil || json.Unmarshal([]byte(priceReply.Output), &priceState) != nil ||
+	if json.Unmarshal(priceReply.Output, &priceState) != nil ||
 		priceState.State != "current" || len(priceState.Evidence) != 1 || priceState.Evidence[0].Excerpt != "420.00" {
 		t.Fatalf("a correction outside the cited span invalidated the price: %+v", priceReply)
 	}
@@ -395,7 +369,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	priorReport := report.ID
-	study.nativeCall("edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, "update-quote-report", &report)
+	study.nativeCall("edit", map[string]string{"id": report.DocumentID, "expectedRevision": priorReport, "operationsJSON": string(change)}, fixtureCommandKey("update-quote-report"), &report)
 	acceptReport(2, 1, "accept-updated-quote-report")
 	study.nativeCall("read", map[string]string{"id": report.DocumentID, "revision": report.ID}, "", &inspection)
 	if err := json.Unmarshal([]byte(inspection.InspectionJSON), &blocks); err != nil || report.ID == priorReport || len(blocks.Items) != 4 ||
@@ -454,7 +428,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	assertReportLinks(report.ID, "export-corrected-quote-report", originalLink, correctedLink)
 	var final testsupport.KnowledgebaseReadWorkV1Output
 	output := study.call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"id": "quote-report", "project": study.project}, "")
-	if output.Failure != nil || json.Unmarshal([]byte(output.Output), &final) != nil || final.State != "current" ||
+	if json.Unmarshal(output.Output, &final) != nil || final.State != "current" ||
 		final.Artifact == nil || final.Artifact.Revision != report.ID || len(final.Claims) != 1 || len(final.Claims[0].Evidence) != 1 ||
 		final.Claims[0].Evidence[0].Excerpt != "A1" {
 		t.Fatalf("the updated report lost its accepted evidence: %+v", output)
@@ -463,7 +437,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		"id": "quote-report", "project": study.project, "revision": 1,
 	}, "")
 	var archived testsupport.KnowledgebaseReadWorkV1Output
-	if historical.Failure != nil || json.Unmarshal([]byte(historical.Output), &archived) != nil ||
+	if json.Unmarshal(historical.Output, &archived) != nil ||
 		archived.State != "recheck" || archived.Artifact == nil || archived.Artifact.Revision != priorReport ||
 		len(archived.Claims) != 1 || len(archived.Claims[0].Evidence) != 1 || archived.Claims[0].Evidence[0].Excerpt != part {
 		t.Fatalf("the exact prior review did not retain its report and evidence: %+v", historical)

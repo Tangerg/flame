@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { useRuntime } from "@/features/connection/public/runtime";
 import {
   installedWorkspaceViewTitle,
+  installationTarget,
   PACKAGE_ID_PREFIX,
   packageId,
   packageScopedId,
@@ -34,7 +35,7 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
       id.startsWith(packageScopedId(item.id, "")),
     );
     if (!installation) return { kind: "uninstalled" };
-    const entry = installation.selected.components.find(
+    const entry = installation.release.components.find(
       (entry) =>
         (entry.placement === "workspaceView" || entry.placement === "projectView") &&
         packageScopedId(installation.id, entry.id) === id,
@@ -43,7 +44,7 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
       title: entry && installedWorkspaceViewTitle(installation, entry),
       settingsTarget: packageId(installation.id),
     };
-    if (installation.realization.type === "releaseUnavailable") return { kind: "unverified", ...source };
+    if (installation.realization === "unavailable") return { kind: "unverified", ...source };
     if (!entry) return { kind: "removed", ...source };
     if (!installation.enabled)
       return { kind: "disabled", ...source, installationId: installation.id };
@@ -52,17 +53,23 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
 }
 
 export function useEnableViewPlugin(installationId: string | undefined) {
-  const operations = useInstalledPlugins().useOperations();
+  const packages = useInstalledPlugins();
+  const operations = packages.useOperations();
+  const installation = packages
+    .useSettlement()
+    ?.installations?.find((item) => item.id === installationId);
   const t = useT();
   const { feedback, run } = useAsyncFeedback(operations?.signal);
   const pending = feedback.state === "busy" || feedback.state === "ok";
   const error = feedback.state === "error" ? feedback.reason : undefined;
   const enable =
-    installationId && operations && !operations.signal.aborted
+    installation && operations && !operations.signal.aborted
       ? () => {
           if (pending || operations.signal.aborted) return;
           void run(async () => {
-            await operations.track(() => operations.setEnablement({ installationId, enabled: true }));
+            await operations.track(() =>
+              operations.plugins.setEnabled({ ...installationTarget(installation), enabled: true }),
+            );
             return { ok: true };
           }, t("workspace.view.enableFailed"));
         }

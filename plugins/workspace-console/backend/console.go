@@ -15,12 +15,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/plugins/workspace-console/internal/contract"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -117,32 +118,37 @@ func localOrigin(raw string) (string, bool) {
 	return "", false
 }
 
-func (c *console) prepare(in contract.ChannelRequest) (contract.ChannelAddress, error) {
+func (c *console) prepare(ctx context.Context, runtime *runtimeclient.Client, in contract.ChannelRequest) (contract.ChannelAddress, error) {
 	var empty contract.ChannelAddress
 	if _, valid := localOrigin(in.Origin); !valid {
 		return empty, refused("open the console from the desktop app or the local Flame web app")
 	}
-	if err := identity.ValidateSession(in.SessionID); err != nil {
-		return empty, refused("select a Flame session before opening the console")
-	}
-	if _, err := identity.ParseOptionalProject(in.Project); err != nil {
-		return empty, refused("the project is invalid")
+	if runtime == nil {
+		return empty, refused("connect the workspace console to runtime first")
 	}
 	if in.Surface != "terminal" && in.Surface != "browser" {
 		return empty, refused("the requested workspace surface is unavailable")
 	}
-	if !filepath.IsAbs(in.Directory) {
-		return empty, refused("the current workspace has no local directory")
-	}
-	directory, err := filepath.EvalSymlinks(in.Directory)
+	session, err := runtime.GetSession(ctx, protocol.GetSessionRequest{SessionID: in.SessionID})
 	if err != nil {
-		return empty, refused("the current workspace directory is unavailable on the Runtime host")
+		return empty, err
+	}
+	if session.ProjectID != in.Project || session.WorkspaceID == "" {
+		return empty, refused("the session no longer belongs to the selected project and workspace")
+	}
+	workspace, err := runtime.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: session.WorkspaceID}})
+	if err != nil {
+		return empty, err
+	}
+	directory := workspace.Root.HostPath
+	if workspace.State != protocol.WorkspaceReady || !filepath.IsAbs(directory) || directory != in.Directory {
+		return empty, refused("the selected directory is not the session workspace")
 	}
 	folder, err := os.Stat(directory)
 	if err != nil || !folder.IsDir() {
-		return empty, refused("the current workspace directory is unavailable on the Runtime host")
+		return empty, refused("the current workspace directory is unavailable on the runtime host")
 	}
-	scope := target{session: in.SessionID, kind: in.Surface, project: in.Project, directory: directory, folder: folder}
+	scope := target{session: session.ID, kind: in.Surface, project: session.ProjectID, directory: directory, folder: folder}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -204,7 +210,7 @@ func (c *console) close() error {
 func (c *console) claim(request *http.Request) (*view, string) {
 	origin := request.Header.Get("Origin")
 	host, valid := localOrigin(origin)
-	if !valid || request.URL.RawQuery != "" || !strings.HasPrefix(request.URL.Path, channelPath) {
+	if !valid || request.Method != http.MethodGet || len(request.Header.Values("Origin")) != 1 || request.RequestURI != request.URL.Path || !strings.HasPrefix(request.URL.Path, channelPath) {
 		return nil, ""
 	}
 	id := strings.TrimPrefix(request.URL.Path, channelPath)
@@ -226,20 +232,20 @@ func (c *console) admit(v *view, first packet) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
-		return errors.New("workspace console is shutting down")
+		return reject(surfaceUnavailable, "workspace console is shutting down")
 	}
 	if first.Resume != "" {
 		previous := c.views[first.Resume]
 		if previous == nil || previous.detached == nil || v.kind != "terminal" || previous.session != v.session ||
-			previous.project != v.project || previous.origin != v.origin || !os.SameFile(previous.folder, v.folder) || !terminalSize(first) {
-			return errors.New("the terminal cannot be reconnected in this workspace")
+			previous.project != v.project || previous.origin != v.origin || !os.SameFile(previous.folder, v.folder) {
+			return reject(resumeDenied, "the terminal cannot be reconnected in this workspace")
 		}
 		close(previous.detached)
 		v.surface = previous.surface
 		v.id = previous.id
 	} else {
 		if len(c.views) >= maxViews {
-			return errors.New("close a workspace surface before opening another")
+			return reject(surfaceUnavailable, "close a workspace surface before opening another")
 		}
 		v.id = rand.Text()
 	}
@@ -316,19 +322,21 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	opening, finishOpening := context.WithTimeout(ctx, 10*time.Second)
-	var first packet
-	err = wsjson.Read(opening, conn, &first)
+	first, err := readPacket(opening, conn)
 	finishOpening()
 	if err != nil {
+		if errors.Is(err, errInvalidPacket) {
+			_ = emit(problem(err))
+		}
 		return
 	}
-	if first.Type != "open" {
-		_ = emit(problem(errors.New("missing workspace surface opening")))
+	if first.Type != "open" || first.Width == 0 || first.Height == 0 || v.kind == "terminal" && !terminalSize(first) {
+		_ = emit(problem(errInvalidPacket))
 		return
 	}
 	folder, err := os.Stat(v.directory)
 	if err != nil || !os.SameFile(v.folder, folder) {
-		_ = emit(problem(errors.New("the workspace directory changed before opening")))
+		_ = emit(problem(reject(surfaceUnavailable, "the workspace directory changed before opening")))
 		return
 	}
 	if err := c.admit(v, first); err != nil {
@@ -355,9 +363,10 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	// Closing the surface ends its stream, so it precedes the join.
 	var streaming sync.WaitGroup
+	var stopped bool
 	defer func() {
 		cancel()
-		if v.kind == "terminal" && c.ctx.Err() == nil && writeFailed.Load() {
+		if v.kind == "terminal" && c.ctx.Err() == nil && !stopped && writeFailed.Load() {
 			keep = true
 		}
 		if !keep {
@@ -379,12 +388,20 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		cancel()
 	})
 	for ctx.Err() == nil {
-		var message packet
-		if err := wsjson.Read(ctx, conn, &message); err != nil {
-			keep = v.kind == "terminal" && c.ctx.Err() == nil && websocket.CloseStatus(err) != websocket.StatusNormalClosure && ctx.Err() == nil
+		message, err := readPacket(ctx, conn)
+		if errors.Is(err, errInvalidPacket) || err == nil && message.Type == "open" {
+			if emit(problem(errInvalidPacket)) != nil {
+				return
+			}
+			continue
+		}
+		if err != nil {
+			stopped = websocket.CloseStatus(err) == websocket.StatusNormalClosure
+			keep = v.kind == "terminal" && c.ctx.Err() == nil && !stopped && ctx.Err() == nil
 			return
 		}
 		if message.Type == "stop" {
+			stopped = true
 			return
 		}
 		if message.Type == "detach" && v.kind == "terminal" {
@@ -422,7 +439,7 @@ func (c *console) share(v *view, request packet) event {
 	defer c.mu.Unlock()
 	document := v.currentDocument()
 	if request.Enabled && v.kind == "browser" && (document == 0 || request.Document != document) {
-		return problem(errors.New("select the current page to share it"))
+		return problem(reject(staleDocument, "select the current page to share it"))
 	}
 	if !request.Enabled || document != v.sharedDocument {
 		delete(c.shares, v.share)
@@ -456,7 +473,7 @@ func (c *console) inspect(ctx context.Context, kind, reference string) (observat
 		v = nil
 	}
 	c.mu.Unlock()
-	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.project != captured.Project || !os.SameFile(v.folder, folder) {
+	if v == nil || v.lifetime.Err() != nil || v.kind != kind || v.session != captured.SessionID || v.project != captured.Project || !os.SameFile(v.folder, folder) {
 		return observation{}, unavailable
 	}
 	result, err := v.surface.observe(ctx)

@@ -126,7 +126,7 @@ func summarizeInterrupt(item conversation.Interrupt, answer conversation.Answer)
 	case conversation.Approval:
 		provided, _ := answer.(conversation.ApprovalAnswer)
 		decision := "allow once"
-		if provided.Decision == protocol.ApprovalDeny {
+		if provided.Decision == protocol.DecisionDeny {
 			decision = "deny once"
 			if provided.Remember != "" {
 				decision = "deny for " + string(provided.Remember)

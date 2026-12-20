@@ -24,10 +24,10 @@ go build -trimpath -ldflags='-s -w' -o out/plugins/review-analyzer/bin/review-an
 go run ./runtime/cmd/pluginpack --source "$PWD/out/plugins/review-analyzer" --os "$(go env GOOS)" --arch "$(go env GOARCH)"
 ```
 
-Install the absolute `out/plugins/review-analyzer` directory through
-`plugins install`, then enable it through `plugins set-enablement`. Enable it
-before activating Reviews; Reviews' optional named analyzer collection is
-captured at setup. Deliberate changes require reloading that consumer entry.
+Set `release="$PWD/out/plugins/review-analyzer"` and
+[upload and enable the release](../../../../apps/cli/README.md#upload-and-enable-a-release)
+before activating Reviews. Reviews captures its optional named analyzer
+collection at setup. To change it, reload that consumer entry.
 
 `pluginpack` writes Frame's neutral manifest and lock through the same Flame
 declaration projection used during installation. These files and the listed

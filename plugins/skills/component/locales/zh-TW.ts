@@ -57,6 +57,7 @@ export const zhTW: Record<string, string> = {
   "command.reject": "拒絕 {{name}}",
   "command.restore": "還原 {{name}}",
   "command.archive": "封存 {{name}}",
+  "notice.unpublished": "已核准，發佈尚未完成。 {{detail}}",
   "notice.completed": "{{label}}已完成。",
   "notice.revisionConflict": "提議已變更。請先讀取最新修訂，再重新決定。",
   "review.label": "確認提議決定",

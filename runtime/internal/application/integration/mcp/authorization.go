@@ -2,18 +2,18 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
-
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-)
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 
-const AuthorizationAttemptRetention = mcpconnector.AttemptRetentionSeconds * time.Second
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+)
 
 type AuthorizationAttemptStatus string
 
@@ -23,14 +23,34 @@ const (
 	AuthorizationAttemptSucceeded   AuthorizationAttemptStatus = AuthorizationAttemptStatus(mcpconnector.Succeeded)
 	AuthorizationAttemptFailed      AuthorizationAttemptStatus = AuthorizationAttemptStatus(mcpconnector.Failed)
 	AuthorizationAttemptCanceled    AuthorizationAttemptStatus = AuthorizationAttemptStatus(mcpconnector.Canceled)
+	AuthorizationAttemptDenied      AuthorizationAttemptStatus = AuthorizationAttemptStatus(mcpconnector.Denied)
+	AuthorizationAttemptExpired     AuthorizationAttemptStatus = AuthorizationAttemptStatus(mcpconnector.Expired)
 )
 
 func (a AuthorizationAttemptStatus) Valid() bool {
-	return a == AuthorizationAttemptPending || a == AuthorizationAttemptSucceeded ||
+	return a == AuthorizationAttemptDenied || a == AuthorizationAttemptExpired || a == AuthorizationAttemptPending || a == AuthorizationAttemptSucceeded ||
 		a == AuthorizationAttemptFailed || a == AuthorizationAttemptCanceled || a == AuthorizationAttemptUnconfirmed
 }
 
+type AuthorizationConflict struct{ ID AuthorizationAttemptID }
+
+func (AuthorizationConflict) Error() string { return "mcp: authorization is in progress" }
+
+var ErrAuthorizationDenied = errors.New("mcp: authorization denied")
+
+type AuthorizationGrant struct {
+	ID        AuthorizationAttemptID
+	Recipient framevalue.Digest
+	Owner     string
+	ExpiresAt time.Time
+}
+
+func (a AuthorizationAttempt) ExpiresAt() time.Time {
+	return a.CreatedAt.Add(mcpconnector.AuthorizationLifetime)
+}
+
 type AuthorizationAttempt struct {
+	URL        string
 	ID         AuthorizationAttemptID
 	Server     mcpserver.ID
 	Status     AuthorizationAttemptStatus
@@ -38,11 +58,7 @@ type AuthorizationAttempt struct {
 	FinishedAt *time.Time
 }
 
-func (c *Coordinator) AuthorizationAttemptRetention() time.Duration {
-	return AuthorizationAttemptRetention
-}
-
-func (c *Coordinator) StartAuthorization(ctx context.Context, server mcpserver.ID, receipt operation.ReplayClaim) error {
+func (c *Coordinator) StartAuthorization(ctx context.Context, server DirectoryTarget, receipt operation.ReplayClaim) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
@@ -86,26 +102,26 @@ func (c *Coordinator) completeAuthorizationStart(write *mutationScope, settlemen
 	return settlement.Refusal
 }
 
-func (c *Coordinator) authorizationTarget(ctx context.Context, server mcpserver.ID) (mcpserver.Server, error) {
+func (c *Coordinator) authorizationTarget(ctx context.Context, server DirectoryTarget) (mcpserver.Server, error) {
 	target, err := c.connectionTarget(ctx, server)
 	if err != nil {
 		return mcpserver.Server{}, err
 	}
-	if _, eligible := target.OAuthTarget(); server.Origin().Kind() != mcpserver.OriginUser || !eligible {
+	if _, eligible := target.OAuthTarget(); server.Server.Origin().Kind() != mcpserver.OriginUser || !eligible {
 		return mcpserver.Server{}, ErrAuthorizationUnsupported
 	}
 	return target, nil
 }
 
 func (c *Coordinator) launchAuthorization(write *mutationScope, settlement *AuthorizationStartSettlement) {
-	server, attempt, transport := settlement.Server, settlement.AttemptID, settlement.Transport
+	server, attempt, transport := settlement.Attempt.Server, settlement.Attempt.ID, settlement.Transport
 	finish := func(status AuthorizationAttemptStatus) {
 		if err := transport.Report(context.WithoutCancel(write.ownerCtx), status); err != nil {
 			slog.ErrorContext(write.ownerCtx, "mcp: record authorization outcome", slog.String("attempt", attempt.String()), telemetry.Error(err))
 		}
 	}
 	begin := func(ctx context.Context) (Attempt, error) {
-		return c.connections.BeginAuthorize(ctx, server, transport.Recipient)
+		return c.connections.BeginAuthorize(ctx, server, transport.Grant)
 	}
 	start := make(chan struct{})
 	defer close(start)
@@ -126,11 +142,19 @@ func (c *Coordinator) AuthorizationAttempt(ctx context.Context, id string) (Auth
 	if err != nil {
 		return AuthorizationAttempt{}, ErrAuthorizationAttemptNotFound
 	}
-	return c.external.ReadAuthorization(ctx, parsed)
+	attempt, err := c.external.ReadAuthorization(ctx, parsed)
+	if err == nil && attempt.Status == AuthorizationAttemptPending {
+		attempt.URL = c.connections.AuthorizationURL(ctx, attempt.Server, attempt.ID)
+	}
+	return attempt, err
 }
 
 func authorizationAttemptStatus(outcome connectionOutcome) AuthorizationAttemptStatus {
 	switch outcome {
+	case connectionDenied:
+		return AuthorizationAttemptDenied
+	case connectionExpired:
+		return AuthorizationAttemptExpired
 	case connectionSucceeded:
 		return AuthorizationAttemptSucceeded
 	case connectionFailed:

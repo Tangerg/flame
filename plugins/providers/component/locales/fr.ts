@@ -1,7 +1,8 @@
 export const fr: Record<string, string> = {
   "providers.connection.remove": "Supprimer la connexion enregistrée",
   "providers.connection.remove.title": "Supprimer la connexion enregistrée ?",
-  "providers.connection.remove.body": "Flame supprimera l’URL de base et la clé API enregistrées pour {{provider}}.",
+  "providers.connection.remove.body":
+    "Flame supprimera l’URL de base et la clé API enregistrées pour {{provider}}.",
   "providers.connection.removed": "Connexion enregistrée supprimée.",
   "providers.apiKey.replace": "Remplacer la clé API…",
   "providers.apiKey.clear": "Supprimer la clé enregistrée",
@@ -19,7 +20,9 @@ export const fr: Record<string, string> = {
   "providers.baseUrl.invalid":
     "Saisissez une URL HTTP(S) sans identifiants, paramètres ni fragment.",
   "providers.baseUrl.aria": "URL de base {{provider}}",
-  "providers.key": "Clé {{masked}}",
+  "providers.key": "Clé API configurée",
+  "providers.testOutcome.unknown":
+    "Le résultat du test de connexion est inconnu.",
   "providers.save": "Enregistrer",
   "providers.saving": "Enregistrement…",
   "providers.test": "Tester",
@@ -61,7 +64,8 @@ export const fr: Record<string, string> = {
   "providers.role.stale":
     "Dernière valeur connue affichée — l’actualisation a échoué.",
   "providers.notConfigured": "Non configuré",
-  "providers.role.unlisted": "Le modèle actuel ne figure pas dans le catalogue.",
+  "providers.role.unlisted":
+    "Le modèle actuel ne figure pas dans le catalogue.",
   "providers.setup.done":
     "Un fournisseur est prêt. Fermez les paramètres pour revenir : votre brouillon est toujours là.",
   "providers.roles.heading": "Rôles des modèles",

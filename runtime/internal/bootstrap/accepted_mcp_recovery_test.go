@@ -70,14 +70,14 @@ func newHeldMCPReconnect(t *testing.T, restoredTool string) *heldMCPReconnect {
 	return fixture
 }
 
-func (r *poMCPRuntime) registerContinuationMCP(url string) protocol.MCPServerID {
+func (r *poMCPRuntime) registerContinuationMCP(url string) string {
 	r.t.Helper()
 	installExternalConnector(r)
-	server := r.createUserServer(protocol.MCPServerCandidate{
-		Name:             "accepted-continuation-source",
-		Enabled:          true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeSeconds: 0,
+	server := r.createUserServer(protocol.MCPServerDraft{
+		Name:        "accepted-continuation-source",
+		Enabled:     true,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
+		HandshakeMS: 5000,
 	}, "register-continuation-source")
 	r.poMCPTools(&server, continuationMCPToolReady)
 	return server
@@ -133,9 +133,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	})
 	info := protocol.ServerInfo{
-		Name: "accepted-mcp-test", Version: "0.0.0-test",
-		InstanceID:       testsupport.RuntimeInstanceID,
-		DefaultWorkspace: protocol.WorkspaceRef{Path: home}, Home: home,
+		Build:      "0.0.0-test",
+		InstanceID: testsupport.RuntimeInstanceID,
 	}
 	startup, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
@@ -157,7 +156,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	lookup := func(id string) protocol.GetRunRequest {
 		t.Helper()
 		request, found := findRun(t, func(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
-			return endpoint.Call[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.RunsList, in, protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta()})
+			return endpoint.Call[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.RunsList, in, protocol.CommandOptions{})
 		}, id)
 		if !found {
 			t.Fatalf("missing run %s in catalog", id)
@@ -166,7 +165,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	get := lookup(id)
 	readRun := func(ctx context.Context) (*protocol.RunDetail, error) {
-		return endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, get, protocol.CallMetadata{})
+		return endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, get, protocol.CommandOptions{})
 	}
 	held, err := readRun(ctx)
 	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed {
@@ -174,17 +173,17 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	client := connectRunObserver(t, host, info)
 	target := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: get.SessionID}, Previews: new(false)}
-	options := protocol.SubscriptionOptions{RequestMeta: interruptClientMeta(protocol.InterruptApproval)}
+
 	steer := protocol.SteerRunRequest{
 		SessionKey: get.SessionKey, RootRunID: id, Condition: "unissued",
 		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect the finished effect."}},
 	}
-	steerKey := protocol.CommandOptions{IdempotencyKey: "steer-recovering-segment", RequestMeta: options.RequestMeta}
+	steerKey := protocol.CommandOptions{IdempotencyKey: "steer-recovering-segment"}
 	stopRun := protocol.CancelRunRequest{SessionKey: get.SessionKey, RunID: id, Condition: "unissued", Reason: "Stop after the approved effect."}
-	stopKey := protocol.CommandOptions{IdempotencyKey: "cancel-recovering-segment", RequestMeta: options.RequestMeta}
+	stopKey := protocol.CommandOptions{IdempotencyKey: "cancel-recovering-segment"}
 	if outcome == runoutcome.Canceled {
-		if _, err := client.SteerRun(ctx, steer, steerKey); !errors.Is(err, protocol.ErrSessionBusy) {
-			t.Errorf("steer while the exact Segment was recovering = %v, want session_busy", err)
+		if _, err := client.SteerRun(ctx, steer, steerKey); !errors.Is(err, protocol.ErrConditionStale) {
+			t.Errorf("steer while the exact Segment was recovering = %v, want condition_stale", err)
 		}
 		if _, err := client.CancelRun(ctx, stopRun, stopKey); !errors.Is(err, protocol.ErrConditionStale) {
 			t.Errorf("cancel without an issued condition while recovering = %v, want condition_stale", err)
@@ -192,7 +191,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	detaching, detach := context.WithCancel(ctx)
 	defer detach()
-	first, detached, err := client.WatchSession(detaching, target, options)
+	first, detached, err := client.WatchSession(detaching, target)
 	if err != nil || first.View == nil || first.View.Info.Current.Active == nil || first.View.Info.Current.Active.ID != id || !first.View.Info.Current.Active.Recovering {
 		t.Fatalf("inspect recovering run: %+v, %v", first, err)
 	}
@@ -203,21 +202,21 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	}
 	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet,
-		lookup(string(unrelatedID)), protocol.CallMetadata{})
+		lookup(string(unrelatedID)), protocol.CommandOptions{})
 	if err != nil || unrelated.Run.Outcome == nil || unrelated.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the connecting source blocked recovery of an unrelated Run: %+v, %v", unrelated, err)
 	}
 	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWatching()
 	target.After = first.View.Cursor
-	resumed, changes, err := client.WatchSession(watching, target, options)
+	resumed, changes, err := client.WatchSession(watching, target)
 	if err != nil || resumed.Kind != protocol.WatchReplay || resumed.After != target.After {
 		t.Fatalf("resume session observation: %+v, %v", resumed, err)
 	}
 	upstream.release()
 	if outcome == runoutcome.Canceled {
 		waitForSignal(t, enteredModel, "the restored model call after the approved effect")
-		live, err := client.GetRun(ctx, get, protocol.CallOptions{RequestMeta: options.RequestMeta})
+		live, err := client.GetRun(ctx, get)
 		if err != nil || live.Run.Actions.Steer.Condition == nil || live.Run.Actions.Cancel.Condition == nil {
 			t.Fatalf("read steerable run: %+v %v", live, err)
 		}
@@ -280,7 +279,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	}
 	request := originalResponse(t, home)
-	replay := endpoint.Invoke(ctx, delivery.RunsRespond, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
+	replay := endpoint.Invoke(ctx, delivery.RunsRespond, request, runCommandOptions(endpoint, acceptedCommandKey))
 	if replay.Failure != nil {
 		t.Fatalf("replay the original acceptance: %v", replay.Failure)
 	}
@@ -313,7 +312,7 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *protocolFixture, home, probe
 		t.Fatal(err)
 	}
 	ctx := acceptedCrashContext(t)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "Unrelated model call",
 	})
 	if err != nil {
@@ -352,7 +351,7 @@ func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.Server
 	const token = "recovery-observer-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: serverInfo, Authentication: mustLocalToken(t, token),
+		Addr: "127.0.0.1:0", ServerInfo: serverInfo, LocalToken: token,
 	})
 	if err != nil {
 		t.Fatal(err)

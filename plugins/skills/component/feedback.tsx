@@ -101,17 +101,21 @@ export function SkillReadStatus({
         </p>
       ) : null}
       {opened?.loading && (
-        <p role="status">{t("document.reading", { name: opened.name })}</p>
+        <p role="status">
+          {t("document.reading", { name: opened.skill.name })}
+        </p>
       )}
       {opened?.error && (
         <p role="alert">
           {t(skillDocument ? "document.error.refresh" : "document.error.read", {
-            name: opened.name,
+            name: opened.skill.name,
           })}
         </p>
       )}
       {opened?.error && skillDocument && (
-        <Metadata>{t("document.retained", { name: opened.name })}</Metadata>
+        <Metadata>
+          {t("document.retained", { name: opened.skill.name })}
+        </Metadata>
       )}
       {manualUpdates && (
         <Metadata role="status">{t("observation.error")}</Metadata>

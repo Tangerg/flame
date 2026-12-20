@@ -19,13 +19,13 @@ import { space } from "@flame/ui/tokens.stylex";
 function FolderGroupNode({
   group,
   actions,
-  activeCwd,
+  activeWorkspaceId,
   activeSessionId,
   onNewSession,
 }: {
   group: WorkGroup;
   actions: WorkIndexActions;
-  activeCwd: string | undefined;
+  activeWorkspaceId: string | undefined;
   activeSessionId: string;
   onNewSession: (folder: WorkFolder) => void;
 }) {
@@ -39,7 +39,7 @@ function FolderGroupNode({
     <Disclosure open={open} {...stylex.props(vocab.column)}>
       <FolderRow
         folder={group.folder}
-        active={group.folder.id === activeCwd && !open}
+        active={group.folder.id === activeWorkspaceId && !open}
         open={open}
         count={group.sessions.length}
         pending={pending}
@@ -102,7 +102,7 @@ function FoldersSection() {
                   key={group.folder.id}
                   group={group}
                   actions={actions}
-                  activeCwd={workIndex.activeCwd}
+                  activeWorkspaceId={workIndex.activeWorkspaceId}
                   activeSessionId={workIndex.activeSessionId}
                   onNewSession={(folder) => actions.startSessionInFolder(folder.id)}
                 />

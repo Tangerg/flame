@@ -11,12 +11,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+
 	"github.com/samber/lo"
 )
 
 type toolCatalog interface {
-	MCPTools(ctx context.Context, server *mcpserver.ID) ([]ToolView, error)
+	MCPTools() []ToolView
 }
 
 type Attempt interface {
@@ -39,7 +39,11 @@ type Realizer interface {
 type Connections interface {
 	Realizer
 	ConfirmExternalDirectory()
-	BeginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest) (Attempt, error)
+	ReserveDeletion(mcpserver.ID) (func(), error)
+	Programs(context.Context) ([]Program, error)
+	CheckLaunch(context.Context, mcpserver.Server) error
+	BeginAuthorize(ctx context.Context, name mcpserver.ID, grant AuthorizationGrant) (Attempt, error)
+	AuthorizationURL(context.Context, mcpserver.ID, AuthorizationAttemptID) string
 	Probe(ctx context.Context, server mcpserver.Server) error
 }
 
@@ -66,19 +70,20 @@ type directoryStore interface {
 }
 
 type exposureStore interface {
-	ListExposure(ctx context.Context) ([]tool.Ref, error)
-	SetToolExposure(ctx context.Context, ref tool.Ref, disabled bool) error
+	ListExposure(ctx context.Context) (tool.ExposurePolicy, error)
+	SetToolExposure(ctx context.Context, ref tool.Ref, previous string, choice tool.ExposureChoice) error
 }
 
 type ExternalWorkflow interface {
 	Invalidate()
 	Affected(context.Context, []mcpserver.ID) (bool, error)
 	List(context.Context) ([]mcpserver.Server, error)
-	AdmitProbe(context.Context) (func() error, error)
+	AdmitProbe(context.Context) (mcpserver.Source, func() error, error)
 	StartAuthorization(context.Context, mcpserver.Server, AuthorizationAttemptID, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
 	RecoverAuthorizationStart(context.Context, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
 	RestoreCommands(context.Context) error
 	RunAuthorizationDelivery(context.Context)
+	CurrentAuthorizations(context.Context) (map[mcpserver.ServerName]AuthorizationAttemptID, error)
 	ReadAuthorization(context.Context, AuthorizationAttemptID) (AuthorizationAttempt, error)
 }
 

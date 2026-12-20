@@ -1,39 +1,12 @@
-import {
-  WIRE_METHOD_POLICY,
-  wireMethodRequiresIdempotency,
-  type WireMethodName,
-  type WireParams,
-} from "@flame/runtime-client/methods";
-import { validateMethodParams, validateWire } from "@flame/runtime-client/validation";
-import type { PluginCallRoute, RequestMeta, Source } from "@flame/runtime-client/wire";
+import { type WireMethodName, type WireParams } from "@flame/runtime-client/methods";
+import { validateMethodParams } from "@flame/runtime-client/validation";
 import { RpcProtocolError } from "./errors";
-import { cloneJSON, parseJSON } from "@frame/sdk/json";
-
-export function captureRequestMeta(value: unknown): RequestMeta | null {
-  const captured = cloneJSON(value);
-  if (captured === undefined || captured === null) return null;
-  const violations = validateWire("RequestMeta", captured);
-  if (violations.length > 0) throw new RpcProtocolError("request metadata", violations);
-  return captured as RequestMeta;
-}
+import { parseJSON } from "@frame/sdk/json";
 
 export function checkRequest<M extends WireMethodName>(method: M, value: unknown): WireParams<M> {
   const violations = validateMethodParams(method, value);
   if (violations.length > 0) throw new RpcProtocolError(`${method} params`, violations);
   return value as WireParams<M>;
-}
-
-// The consumer contract determines the envelope's semantics. Runtime still
-// requires exact equality with the installed contribution before dispatch.
-export function requestRequiresIdempotency<M extends WireMethodName>(
-  method: M,
-  params: WireParams<M>,
-): boolean {
-  if (WIRE_METHOD_POLICY[method].operation !== "extension") {
-    return wireMethodRequiresIdempotency(method);
-  }
-  const request = checkRequest("plugins.call", params);
-  return pluginMethod(request.route).kind === "command";
 }
 
 // This projection reads routing metadata without re-encoding the feature's
@@ -73,23 +46,10 @@ export async function contentDigest(data: Uint8Array<ArrayBuffer>): Promise<stri
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export type PluginOperationBinding = Pick<
-  PluginCallRoute,
-  "installationId" | "digest" | "contribution" | "contract"
->;
-
-export async function pluginSource(binding: PluginOperationBinding): Promise<Source> {
-  const { installationId, digest, contribution, contract } = binding;
-  return {
-    installationId,
-    release: digest,
-    contributionId: contribution,
-    contract: pluginContract(contract).reference,
-    contractDigest: await contentDigest(new TextEncoder().encode(contract)),
-  };
+export interface PluginMethodReference {
+  contract: string;
+  method: string;
 }
-
-export type PluginMethodReference = Pick<PluginCallRoute, "contract" | "method">;
 
 export function pluginMethod(request: PluginMethodReference) {
   const contract = pluginContract(request.contract);

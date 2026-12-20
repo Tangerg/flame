@@ -3,23 +3,22 @@ package protocol
 import (
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Goal struct {
 	GoalTarget
-	Author          *extension.ContributionSource `json:"author,omitzero"`
-	Objective       string                        `json:"objective"`
-	Status          GoalStatus                    `json:"status"`
-	Reason          *GoalReason                   `json:"reason,omitzero"`
-	Provider        string                        `json:"provider,omitempty"`
-	Model           string                        `json:"model,omitempty"`
-	ReasoningEffort string                        `json:"reasoningEffort,omitempty"`
-	Used            GoalUsage                     `json:"used"`
-	CreatedAt       time.Time                     `json:"createdAt,omitzero"`
-	UpdatedAt       time.Time                     `json:"updatedAt,omitzero"`
+	Author        Source        `json:"author"`
+	Objective     string        `json:"objective"`
+	Status        GoalStatus    `json:"status"`
+	Reason        *GoalReason   `json:"reason,omitzero"`
+	Used          GoalUsage     `json:"used"`
+	Model         *SessionModel `json:"model,omitzero"`
+	MaxModelCalls int64         `json:"maxModelCalls,omitzero"`
+	CurrentRunID  string        `json:"currentRunId,omitempty"`
+	CreatedAt     time.Time     `json:"createdAt"`
+	UpdatedAt     time.Time     `json:"updatedAt"`
 }
 
 //flame:enum
@@ -39,30 +38,45 @@ type GoalReason struct {
 }
 
 type GoalUsage struct {
-	Runs    int      `json:"runs"`
-	CostUSD *float64 `json:"costUsd,omitzero"`
-	Steps   int      `json:"steps"`
+	Runs  string     `json:"runs"`
+	Calls string     `json:"calls"`
+	Usage TokenUsage `json:"usage"`
 }
-
 type StartGoalRequest struct {
-	ReplaceIncarnationID string `json:"replaceIncarnationId,omitempty"`
-	SessionID            string `json:"sessionId"`
-	Objective            string `json:"objective"`
-	Provider             string `json:"provider,omitempty"`
-	Model                string `json:"model,omitempty"`
-	ReasoningEffort      string `json:"reasoningEffort,omitempty"`
+	SessionKey
+	SlotVersion   string        `json:"slotVersion"`
+	Replace       *GoalTarget   `json:"replace,omitzero"`
+	Objective     string        `json:"objective"`
+	Model         *SessionModel `json:"model,omitzero"`
+	MaxModelCalls *int64        `json:"maxModelCalls,omitzero"`
 }
-
-type UpdateGoalRequest struct {
+type ReviseGoalRequest struct {
 	GoalTarget
 	Objective string `json:"objective"`
 }
-
 type GoalTarget struct {
-	SessionID     string `json:"sessionId"`
-	IncarnationID string `json:"incarnationId"`
+	SessionKey
+	GoalID  string `json:"goalId"`
+	Version string `json:"version"`
+}
+type GoalSlot struct {
+	Current *Goal    `json:"current" wire:"nullable"`
+	Version string   `json:"version"`
+	Last    *GoalEnd `json:"last,omitzero"`
+}
+type GoalEnd struct {
+	GoalID  string       `json:"goalId"`
+	Author  Source       `json:"author"`
+	EndedAt time.Time    `json:"endedAt"`
+	Cause   GoalEndCause `json:"cause"`
+	Used    GoalUsage    `json:"used"`
 }
 
-type GetGoalRequest struct {
-	SessionID string `json:"sessionId"`
-}
+//flame:enum
+type GoalEndCause string
+
+const (
+	GoalEndFulfilled GoalEndCause = "fulfilled"
+	GoalEndRevised   GoalEndCause = "revised"
+	GoalEndCleared   GoalEndCause = "cleared"
+)

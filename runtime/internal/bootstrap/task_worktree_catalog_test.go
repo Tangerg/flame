@@ -36,30 +36,30 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
-	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD"}
-	options := protocol.CallMetadata{IdempotencyKey: "task-refused-by-checkout-filter"}
+	ctx := t.Context()
+	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", "")
+	options := protocol.CommandOptions{IdempotencyKey: "task-refused-by-checkout-filter"}
 	refused := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
-	if !errors.Is(refused.Failure, protocol.ErrVcsUnavailable) || !refused.Failure.RPCData().RecordedOutcome {
+	if !errors.Is(refused.Failure, protocol.ErrVcsUnavailable) || !refused.Failure.Recorded() {
 		t.Errorf("native checkout refusal = %+v, %v; want a recorded Git failure", refused.Value, refused.Failure)
 	}
 	if after := git("worktree", "list", "--porcelain"); after != before {
 		t.Fatalf("failed checkout left a Git registration: %s", after)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(catalog.Tasks) != 0 {
-		t.Errorf("catalog published a task Git refused to register: %+v", catalog.Tasks)
+	catalog := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(catalog.Data) != 0 {
+		t.Errorf("catalog published a task Git refused to register: %+v", catalog.Data)
 	}
 
 	git("config", "--remove-section", section)
 	replayed := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesCreate, request, options)
-	if replayed.Failure == nil || refused.Failure == nil || !reflect.DeepEqual(replayed.Failure.RPCData(), refused.Failure.RPCData()) {
+	if replayed.Failure == nil || refused.Failure == nil || !reflect.DeepEqual(replayed.Failure.Problem(), refused.Failure.Problem()) {
 		t.Errorf("original key after repairing the filter = %+v, %v; want the original refusal", replayed.Value, replayed.Failure)
 	}
-	created := r.must(delivery.TaskWorktreesCreate, request, "task-after-checkout-filter-repair").(*protocol.TaskWorktree)
-	catalog = r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(catalog.Tasks) != 1 || !reflect.DeepEqual(catalog.Tasks[0], *created) {
-		t.Fatalf("catalog after successful registration = %+v; want only %+v", catalog.Tasks, created)
+	created := r.must(delivery.TaskWorktreesCreate, request, "task-after-checkout-filter-repair").(*protocol.TaskTree)
+	catalog = r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(catalog.Data) != 1 || !reflect.DeepEqual(catalog.Data[0], *created) {
+		t.Fatalf("catalog after successful registration = %+v; want only %+v", catalog.Data, created)
 	}
 }
 
@@ -74,27 +74,27 @@ func TestTaskWorktreeCatalogPersistsEscapedSetupOutput(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	const outputBytes = 3000
 	command := fmt.Sprintf(`i=0; while [ "$i" -lt %d ]; do printf '\001'; i=$((i + 1)); done`, outputBytes)
-	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD", Setup: command}
+	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", command)
 	const key = "task-with-escaped-setup"
-	created := r.must(delivery.TaskWorktreesCreate, request, key).(*protocol.TaskWorktree)
+	created := r.must(delivery.TaskWorktreesCreate, request, key).(*protocol.TaskTree)
 	if created.Setup == nil {
 		t.Fatal("the creation receipt omitted setup")
 	}
-	if created.Setup.ExitCode == nil || *created.Setup.ExitCode != 0 || !strings.HasPrefix(created.Setup.Output, strings.Repeat("\x01", outputBytes)) {
-		prefix := created.Setup.Output[:min(80, len(created.Setup.Output))]
-		t.Fatalf("native setup returned %d bytes starting with %q; want %d control bytes", len(created.Setup.Output), prefix, outputBytes)
+	if created.Setup.ExitCode == nil || *created.Setup.ExitCode != 0 || !strings.HasPrefix(created.Setup.Output[0].Text, strings.Repeat("\x01", outputBytes)) {
+		prefix := created.Setup.Output[0].Text[:min(80, len(created.Setup.Output[0].Text))]
+		t.Fatalf("native setup returned %d bytes starting with %q; want %d control bytes", len(created.Setup.Output[0].Text), prefix, outputBytes)
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(catalog.Tasks) != 1 || !reflect.DeepEqual(catalog.Tasks[0], *created) {
+	catalog := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(catalog.Data) != 1 || !reflect.DeepEqual(catalog.Data[0], *created) {
 		t.Fatal("cold catalog did not preserve the original setup result")
 	}
-	replayed := r.must(delivery.TaskWorktreesCreate, request, key).(*protocol.TaskWorktree)
+	replayed := r.must(delivery.TaskWorktreesCreate, request, key).(*protocol.TaskTree)
 	if !reflect.DeepEqual(replayed, created) {
 		t.Fatal("cold replay changed the original setup result")
 	}
-	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: created.ID}, "release-task-with-escaped-setup")
+	r.must(delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: created.ID, Version: created.Version}, "release-task-with-escaped-setup")
 }
 
 func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
@@ -103,20 +103,20 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	ctx, cancel := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
-	_, changes, err := r.api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicTaskWorktreesChanged, protocol.TopicSessionsChanged},
+	_, changes, err := r.api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](ctx, "runtime.watch", protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicTasks}, {Name: protocol.TopicSessions}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	next, stop := iter.Pull2(changes)
 	defer stop()
-	expect := func(want protocol.RuntimeEventType) protocol.RuntimeEvent {
+	expect := func(want protocol.TopicName) protocol.CatalogEvent {
 		t.Helper()
 		event, err, ok := next()
-		if !ok || err != nil || event.Type != want {
+		if !ok || err != nil || event.Invalidate == nil || event.Invalidate.Topic.Name != want {
 			t.Fatalf("next notification = %+v, %v, observed=%t; want %s", event, err, ok, want)
 		}
 		return event
@@ -124,25 +124,23 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	expectSessionBarrier := func(key string) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: key}, key).(*protocol.SessionInfo)
-		event := expect(protocol.RuntimeSessionsChanged)
-		if len(event.SessionIDs) != 1 || event.SessionIDs[0] != session.ID {
+		event := expect(protocol.TopicSessions)
+		if event.Invalidate.Ref == nil || *event.Invalidate.Ref != (protocol.Ref{Type: "Session", ID: session.ID}) {
 			t.Fatalf("session notification = %+v; want %s", event, session.ID)
 		}
 	}
 
-	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD",
-	}, "create-observed-worktree").(*protocol.TaskWorktree)
-	expect(protocol.RuntimeTaskWorktreesChanged)
-	draft := filepath.Join(task.Workspace.Path, "draft.txt")
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", ""), "create-observed-worktree").(*protocol.TaskTree)
+	expect(protocol.TopicTasks)
+	draft := filepath.Join(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, "draft.txt")
 	if err := os.WriteFile(draft, []byte("unfinished work\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.TaskWorktreeRequest{ID: task.ID}
-	refusal := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, protocol.CallMetadata{
+	request := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	refusal := r.Endpoint().Invoke(ctx, delivery.TaskWorktreesRelease, request, protocol.CommandOptions{
 		IdempotencyKey: "release-dirty-observed-worktree",
 	})
-	if !errors.Is(refusal.Failure, protocol.ErrRevisionConflict) {
+	if !errors.Is(refusal.Failure, protocol.ErrTaskInUse) {
 		t.Fatalf("dirty release = %+v, %v; want revision conflict", refusal.Value, refusal.Failure)
 	}
 	expectSessionBarrier("after-refused-worktree-release")
@@ -152,7 +150,7 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	}
 	const key = "release-clean-observed-worktree"
 	r.must(delivery.TaskWorktreesRelease, request, key)
-	expect(protocol.RuntimeTaskWorktreesChanged)
+	expect(protocol.TopicTasks)
 	r.must(delivery.TaskWorktreesRelease, request, key)
 	expectSessionBarrier("after-replayed-worktree-release")
 }

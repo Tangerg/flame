@@ -14,12 +14,14 @@ export interface WorkSession extends SessionListEntry {
   favorite: boolean;
   projectId?: string;
   projectName?: string;
+  workspaceId?: string;
   workspacePath: string;
   time: string;
 }
 
 export interface WorkFolder {
   id: string;
+  path?: string;
   name: string;
   cwdMissing?: boolean;
 }
@@ -73,7 +75,7 @@ export interface WorkIndexContent {
 
 export interface WorkIndex extends WorkIndexContent {
   activeSessionId: string;
-  activeCwd: string | undefined;
+  activeWorkspaceId: string | undefined;
   isLoading: boolean;
   error: unknown;
   retry: () => void;

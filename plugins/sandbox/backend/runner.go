@@ -8,10 +8,8 @@ import (
 
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -19,33 +17,16 @@ import (
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
-type homeRead func(context.Context) (string, error)
-
-// coreHome reads the home Runtime confines the sandbox away from.
-func coreHome(runtime *runtimeclient.Client) homeRead {
-	return func(ctx context.Context) (string, error) {
-		if runtime == nil {
-			return "", errors.New("sandbox: the Runtime connection is required")
-		}
-		discovery, err := runtime.Discover(ctx, protocol.CallOptions{})
-		if err != nil {
-			return "", err
-		}
-		return discovery.ServerInfo.Home, nil
-	}
-}
-
 type runner struct {
 	db      sqlite.Database
 	scratch string
-	home    homeRead
 }
 
-func newRunner(db sqlite.Database, scratch string, home homeRead) (*runner, error) {
-	if !db.Valid() || !filepath.IsAbs(scratch) || home == nil {
-		return nil, errors.New("sandbox: private database, absolute scratch directory and core home read are required")
+func newRunner(db sqlite.Database, scratch string) (*runner, error) {
+	if !db.Valid() || !filepath.IsAbs(scratch) {
+		return nil, errors.New("sandbox: private database and absolute scratch directory are required")
 	}
-	return &runner{db: db, scratch: scratch, home: home}, nil
+	return &runner{db: db, scratch: scratch}, nil
 }
 
 func (r *runner) limits() wire.Limits {
@@ -73,11 +54,7 @@ func (r *runner) run(ctx context.Context, program sandbox.Program) (result sandb
 	if !processsandbox.Available() {
 		return sandbox.Result{}, processsandbox.ErrUnavailable
 	}
-	home, err := r.home(ctx)
-	if err != nil {
-		return sandbox.Result{}, err
-	}
-	workspace, err := processsandbox.New(ctx, processsandbox.Config{BaseDir: r.scratch, UserHome: home}, "")
+	workspace, err := processsandbox.New(ctx, processsandbox.Config{BaseDir: r.scratch, RestrictReads: true}, "")
 	if err != nil {
 		return sandbox.Result{}, err
 	}

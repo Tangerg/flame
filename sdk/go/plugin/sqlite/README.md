@@ -98,6 +98,12 @@ policy. Both operations require the `plugin.EncodedReply[R]` returned by
 is refused before any evidence write. Repeated settlement must match the
 original reply byte for byte and never repeats the evidence callback.
 
+A private database that dispatches durable work to Runtime includes
+`RuntimeTargetSchema`. Bind the authenticated `Discovery.store` with
+`BindRuntimeTarget`. Record `Discovery.scope` with each captured request.
+A release change may grant a new command scope within the same store.
+Only reconcile a pending request under its original scope.
+
 Private schemas include `CommandsSchema` and use Frame's `OpenSchema` for admission.
 The package does not own a raw SQL pool, transaction or savepoint. Incompatible
 private formats are refused without conversion; development builds use a fresh

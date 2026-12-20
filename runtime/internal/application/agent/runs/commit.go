@@ -9,15 +9,18 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
 // StartedAt repeats on terminal transitions so persistence compares the exact
 // attempt rather than any row sharing CallID.
 type ModelInvocationCommit struct {
+	Requested                flamemodel.Selection
+	Inputs                   InputDispatch
 	Purpose                  run.ModelCallPurpose
 	KnownResponse            *corechat.Response
 	FirstOutputLatencyMillis *int64
@@ -124,6 +127,9 @@ func validateAttemptTiming(subject string, settled bool, startedAt, finishedAt t
 }
 
 func (m ModelInvocationCommit) Validate() error {
+	if (m.Inputs.Opening || len(m.Inputs.Items) > 0) && (m.State != modelref.InvocationStarted || m.Purpose != run.ModelConversation) {
+		return errors.New("runs: inputs must belong to a conversation dispatch")
+	}
 	if err := m.Purpose.Validate(); err != nil {
 		return err
 	}
@@ -143,7 +149,7 @@ func (m ModelInvocationCommit) Validate() error {
 }
 
 func (m ModelInvocationCommit) validateEvidence() error {
-	if m.FirstOutputLatencyMillis != nil && (*m.FirstOutputLatencyMillis < 0 || !m.State.HasResponse()) {
+	if m.FirstOutputLatencyMillis != nil && (*m.FirstOutputLatencyMillis < 0 || !m.State.CanHaveResponse()) {
 		return errors.New("runs: first output latency requires a nonnegative measurement and a definite model outcome")
 	}
 	if m.CompletedUsage != nil {
@@ -206,6 +212,7 @@ func (e EventCommit) clone() EventCommit {
 	e.ConversationMessages = cloneCommitMessages(e.ConversationMessages)
 	e.ModelInvocations = slices.Clone(e.ModelInvocations)
 	for index := range e.ModelInvocations {
+		e.ModelInvocations[index].Inputs.Items = slices.Clone(e.ModelInvocations[index].Inputs.Items)
 		e.ModelInvocations[index].KnownResponse = e.ModelInvocations[index].KnownResponse.Clone()
 		if latency := e.ModelInvocations[index].FirstOutputLatencyMillis; latency != nil {
 			e.ModelInvocations[index].FirstOutputLatencyMillis = new(*latency)

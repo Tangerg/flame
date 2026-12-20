@@ -5,19 +5,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -36,14 +36,14 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	t.Setenv("FLAME_APIKEY", "integration-key")
 	t.Setenv("FLAME_BASEURL", provider.URL)
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
-	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
+	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		Connection:      connection,
 		starts:          make(chan authoring.CommandID, 8),
 		cancellations:   make(chan string, 8),
-		accepted:        make(chan protocol.RunAcceptance, 8),
+		accepted:        make(chan string, 8),
 		releaseProvider: releaseProvider,
 		waitingRead:     heldSessionRead{captured: waitingReads, release: releaseRead},
 		beforeResume: func() {
@@ -93,7 +93,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	}
 	acceptance, cancelAcceptance := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelAcceptance()
-	var accepted protocol.RunAcceptance
+	var accepted string
 	select {
 	case accepted = <-backend.accepted:
 	case id := <-backend.cancellations:
@@ -106,7 +106,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	waiting, cancelWaiting := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelWaiting()
 	waitingRefresh = awaitSessionRead(t, waiting, waitingReads, "waiting Run snapshot")
-	waitForApprovedOpeningRun(t, connection, session.Key(), accepted.RunID, func() {
+	waitForApprovedOpeningRun(t, connection, session.Key(), accepted, func() {
 		if !host.Press(input.Enter) {
 			t.Fatal("terminal refused the approval")
 		}
@@ -129,7 +129,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != accepted.RunID || root.Outcome.Status != runoutcome.Completed {
+	if !found || root.ID != accepted || root.Outcome.Status != runoutcome.Completed {
 		t.Fatalf("accepted root Run = %+v, receipt = %+v", root, accepted)
 	}
 }
@@ -138,7 +138,7 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	changes, err := connection.Subscribe(ctx, changefeed.Subscription{Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged}})
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicRuns}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 		if err != nil {
 			t.Fatalf("observing accepted Run %s: %v", runID, err)
 		}
-		if event.Type != protocol.RuntimeResync && !slices.Contains(event.RunIDs, runID) {
+		if event.Resync == nil && (event.Invalidate == nil || event.Invalidate.Ref == nil || *event.Invalidate.Ref != (protocol.Ref{Type: "Run", ID: runID})) {
 			continue
 		}
 		run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
@@ -168,14 +168,14 @@ type openingObservationFault struct {
 	*runtimebinding.Connection
 	starts          chan authoring.CommandID
 	cancellations   chan string
-	accepted        chan protocol.RunAcceptance
+	accepted        chan string
 	releaseProvider func()
 	waitingRead     heldSessionRead
 	beforeResume    func()
 }
 
-func (o *openingObservationFault) SubscribeRun(ctx context.Context, request conversation.SubscribeRun) (conversation.SegmentStream, error) {
-	stream, err := o.Connection.SubscribeRun(ctx, request)
+func (o *openingObservationFault) ObserveSession(ctx context.Context, request string) (conversation.Observation, error) {
+	stream, err := o.Connection.ObserveSession(ctx, request)
 	if err == nil {
 		o.releaseProvider()
 	}
@@ -190,29 +190,33 @@ func (o *openingObservationFault) GetSession(ctx context.Context, id string) (co
 	return snapshot, err
 }
 
-func (o *openingObservationFault) ResumeRun(ctx context.Context, request conversation.ResumeRun) (conversation.SegmentStream, error) {
+func (o *openingObservationFault) RespondRun(ctx context.Context, request conversation.RespondRun) (protocol.Responded, error) {
 	o.beforeResume()
-	return o.Connection.ResumeRun(ctx, request)
+	return o.Connection.RespondRun(ctx, request)
 }
 
-func (o *openingObservationFault) StartRun(ctx context.Context, request authoring.StartRun) (conversation.SegmentStream, error) {
+func (o *openingObservationFault) StartRun(ctx context.Context, request authoring.StartRun) (protocol.Started, error) {
 	o.starts <- request.CommandID
 	opened, err := o.Connection.StartRun(ctx, request)
 	if err == nil {
-		opened.SegmentID = ""
+		return protocol.Started{}, protocol.ErrInvalidResponse
 	}
 	return opened, err
 }
 
-func (o *openingObservationFault) GetRunAcceptance(ctx context.Context, request protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error) {
-	receipt, err := o.Connection.GetRunAcceptance(ctx, request)
-	if err == nil && receipt.Type == protocol.RunAcceptanceAccepted {
-		o.accepted <- receipt
+func (o *openingObservationFault) GetCommand(ctx context.Context, request protocol.GetCommandRequest) (protocol.CommandLookup, error) {
+	receipt, err := o.Connection.GetCommand(ctx, request)
+	if err == nil && receipt.State == "accepted" {
+		_, id, _, err := receipt.RunReferences(o.Discovery().Scope, "runs.start", request.Key)
+		if err != nil {
+			return protocol.CommandLookup{}, err
+		}
+		o.accepted <- id
 	}
 	return receipt, err
 }
 
-func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
+func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun, mode mutation.Delivery) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
-	return o.Connection.CancelRun(ctx, request)
+	return o.Connection.CancelRun(ctx, request, mode)
 }

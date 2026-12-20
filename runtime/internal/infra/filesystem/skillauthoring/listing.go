@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -43,11 +45,23 @@ func (s *Store) List(ctx context.Context) ([]skills.Entry, error) {
 
 func managedEntries(ctx context.Context, root *os.Root, directory string, names []string, lifecycle skills.Lifecycle) ([]skills.Entry, error) {
 	out := make([]skills.Entry, 0, len(names))
+	if len(names) == 0 {
+		return out, nil
+	}
+	rootID, err := repository.DirectoryID(root.Name())
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range names {
 		if err := contextError(ctx, "list managed skills"); err != nil {
 			return nil, err
 		}
-		content, found, err := readSkill(root, filepath.Join(directory, name))
+		source := filepath.Join(directory, name)
+		directoryID, err := moveDirectoryID(root, source)
+		if err != nil {
+			return nil, err
+		}
+		content, found, err := readSkill(root, source)
 		if err != nil {
 			return nil, fmt.Errorf("skillauthoring: list %s skill %q: %w", lifecycle, name, err)
 		}
@@ -61,7 +75,7 @@ func managedEntries(ctx context.Context, root *os.Root, directory string, names 
 		if err != nil {
 			return nil, fmt.Errorf("skillauthoring: load %s skill %q: %w", lifecycle, name, err)
 		}
-		out = append(out, skills.Entry{Name: name, Description: skill.Description, Lifecycle: lifecycle})
+		out = append(out, skills.Entry{RootID: rootID, DirectoryID: directoryID, Revision: digestDocument(content, true), Name: name, Description: skill.Description, Lifecycle: lifecycle})
 	}
 	return out, nil
 }

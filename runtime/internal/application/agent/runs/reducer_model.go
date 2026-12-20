@@ -17,6 +17,9 @@ type modelCall struct {
 }
 
 func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
+	if err := started.Requested.ValidateExact(); err != nil {
+		return reduction{}, fmt.Errorf("%w: model selection: %w", errExecutorContract, err)
+	}
 	if err := started.Purpose.Validate(); err != nil {
 		return reduction{}, fmt.Errorf("%w: %w", errExecutorContract, err)
 	}
@@ -33,10 +36,9 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 	}
 	out := r.durable()
 	out.commit.ModelInvocations = []ModelInvocationCommit{{
-		CallID: started.CallID, SegmentID: out.commit.SegmentID,
-		State: modelref.InvocationStarted, Purpose: started.Purpose, StartedAt: startedAt,
+		CallID: started.CallID, Requested: started.Requested, SegmentID: out.commit.SegmentID,
+		State: modelref.InvocationStarted, Inputs: started.Inputs, Purpose: started.Purpose, StartedAt: startedAt,
 	}}
-	out.events = []ProjectionEvent{SegmentProgressed{Progress: Progress{Activity: CallingModelActivity{}}}}
 	return out, nil
 }
 
@@ -78,8 +80,7 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, er
 			return reduction{}, fmt.Errorf("%w: retain unsettled model output: %w", errReducerInvariant, err)
 		}
 	}
-	progress, err := r.modelUsageProgress(completed.Endpoint, call.purpose)
-	if err != nil {
+	if err := r.accrueModelCall(completed.Endpoint, call.purpose); err != nil {
 		return reduction{}, fmt.Errorf("%w: model call usage: %w", errExecutorContract, err)
 	}
 	progressed, err := r.progressedRun(finishedAt)
@@ -92,7 +93,6 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, er
 		CompletedUsage: completed.Endpoint.ReportedUsage(), FirstOutputLatencyMillis: completed.FirstOutputLatencyMillis,
 	}}
 	out.commit.Run = &progressed
-	out.events = append(out.events, SegmentProgressed{Progress: progress})
 	return out, nil
 }
 
@@ -118,19 +118,17 @@ func (r *reducer) failModelCall(failed ModelCallFailed) (reduction, error) {
 	out := r.durable()
 	if call.purpose == run.ModelConversation {
 		observed := failed.Observation
-		if response != nil && response.Output.Message != nil {
-			observed = ObserveModelOutput(slices.Values(response.Output.Message.Parts))
+		if response != nil && response.Message != nil {
+			observed = ObserveModelOutput(slices.Values(response.Message.Parts))
 		}
 		if err := r.retainIncompleteModelOutput(&out, observed); err != nil {
 			return reduction{}, err
 		}
 	}
 	if failed.Endpoint != nil {
-		progress, err := r.modelUsageProgress(*failed.Endpoint, call.purpose)
-		if err != nil {
+		if err := r.accrueModelCall(*failed.Endpoint, call.purpose); err != nil {
 			return reduction{}, err
 		}
-		out.events = append(out.events, SegmentProgressed{Progress: progress})
 		value, err := r.progressedRun(finishedAt)
 		if err != nil {
 			return reduction{}, err
@@ -147,32 +145,19 @@ func (r *reducer) failModelCall(failed ModelCallFailed) (reduction, error) {
 		State: modelref.InvocationFailed, Purpose: call.purpose, StartedAt: call.startedAt, FinishedAt: finishedAt,
 		KnownResponse: response, FirstOutputLatencyMillis: failed.FirstOutputLatencyMillis,
 	}}
-	out.events = append(out.events, SegmentProgressed{Progress: Progress{Activity: FailedModelCallActivity{}}})
 	return out, nil
 }
 
-func (r *reducer) modelUsageProgress(endpoint modelref.EndpointObservation, purpose run.ModelCallPurpose) (Progress, error) {
+func (r *reducer) accrueModelCall(endpoint modelref.EndpointObservation, purpose run.ModelCallPurpose) error {
 	accrued, err := r.accrued.AccrueModelCall(endpoint)
 	if err != nil {
-		return Progress{}, err
+		return err
 	}
 	r.accrued = accrued
-	metrics, err := r.metrics()
-	if err != nil {
-		return Progress{}, err
-	}
-	usage, reported := metrics.Usage()
-	progress := Progress{}
-	if reported {
-		progress.Usage = &usage
-	}
 	if contextTokens := purpose.ContextTokens(endpoint); contextTokens > 0 {
 		r.contextTokens = contextTokens
-		progress.ContextTokens = &contextTokens
 	}
-	step := r.accrued.Steps()
-	progress.Step = &step
-	return progress, nil
+	return nil
 }
 
 func (r *reducer) closeLostModelCalls(ending run.Ending) ([]ModelInvocationCommit, error) {

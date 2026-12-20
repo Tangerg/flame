@@ -11,7 +11,7 @@ func (r *Connection) ReportUsage(ctx context.Context, request protocol.UsageRepo
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.UsageReport{}, fmt.Errorf("usage report: %w", err)
 	}
-	result, err := r.client.GetUsageReport(ctx, request, r.callOptions())
+	result, err := r.client.GetUsageReport(ctx, request)
 	if err != nil {
 		return protocol.UsageReport{}, classifyError(err)
 	}

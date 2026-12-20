@@ -38,6 +38,7 @@ import { type IconName } from "@/ui/icons/index";
 interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
   projectId?: string;
   favorite: boolean;
+  workspaceId?: string;
   workspacePath: string;
   historyId: string;
   lastRootId?: string;
@@ -118,7 +119,7 @@ export function SessionActionsMenu({
         setDialog({
           kind: "contributed",
           action,
-          session: Object.freeze({ id, version, title: rawTitle }),
+          session: Object.freeze({ id, historyId: session.historyId, version, title: rawTitle }),
         }),
     })),
   ];

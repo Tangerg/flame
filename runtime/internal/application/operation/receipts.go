@@ -3,11 +3,11 @@ package operation
 import (
 	"context"
 	"crypto/rand"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
 type requestIDKey struct{}
@@ -23,8 +23,13 @@ type CommandOrigin struct {
 	PluginKey, PluginID string
 }
 
-func Originate(ctx context.Context, method string) context.Context {
+func RequestID(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey{}).(string)
+	return id
+}
+
+func Originate(ctx context.Context, method string) context.Context {
+	id := RequestID(ctx)
 	if id == "" {
 		id = rand.Text()
 	}
@@ -62,16 +67,22 @@ type CommandEvidence struct {
 	RetiredAt                               time.Time
 }
 
+func (r CommandEvidence) Retired() bool {
+	return r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandRetired
+}
+
 type CommandReader interface {
 	NextCommandChange() <-chan struct{}
+	Dispatching(string) bool
 	InspectCommand(context.Context, string) (CommandEvidence, bool, error)
 }
 
 // Wakeups only invalidate reads. A subscriber must re-read the committed key
 // after every wakeup, including wakeups caused by other commands.
 type CommandChanges struct {
-	mu   sync.Mutex
-	next chan struct{}
+	mu     sync.Mutex
+	next   chan struct{}
+	active map[string]struct{}
 }
 
 func (c *CommandChanges) NextCommandChange() <-chan struct{} {
@@ -86,8 +97,37 @@ func (c *CommandChanges) NextCommandChange() <-chan struct{} {
 func (c *CommandChanges) CommandsChanged() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.signal()
+}
+
+func (c *CommandChanges) signal() {
 	if c.next != nil {
 		close(c.next)
 		c.next = nil
 	}
+}
+
+// A live delivery is evidence of progress only while its invocation owns
+// execution. On restart a dispatched route alone cannot prove that.
+func (c *CommandChanges) TrackDispatch(key string) func() {
+	c.mu.Lock()
+	if c.active == nil {
+		c.active = make(map[string]struct{})
+	}
+	c.active[key] = struct{}{}
+	c.signal()
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		delete(c.active, key)
+		c.signal()
+	}
+}
+
+func (c *CommandChanges) Dispatching(key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, active := c.active[key]
+	return active
 }

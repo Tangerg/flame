@@ -13,6 +13,3 @@ export function runtimeCapability(
 export function runtimeSupportsStreamingMethod(runtime: RuntimeAccess, method: string): boolean {
   return runtime.capabilities.supportsStreamingMethod(method);
 }
-export function runtimeSupportsTopic(runtime: RuntimeAccess, topic: string): boolean {
-  return runtime.capabilities.supportsRuntimeTopic(topic);
-}

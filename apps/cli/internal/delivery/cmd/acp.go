@@ -27,7 +27,7 @@ func newACPCommand(provider runtimeProvider, transport acp.Transport) *cobra.Com
 			if err != nil {
 				return err
 			}
-			replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
+			replayPolicy, err := mutation.NewReplayPolicy(runtime.Discovery().ServerCapabilities, time.Now)
 			if err != nil {
 				return err
 			}

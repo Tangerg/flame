@@ -19,8 +19,9 @@ func ValidateHTTPHeaders(authorization string, headers map[string]string) error 
 			return fmt.Errorf("headers name %q is invalid", name)
 		}
 		canonical := strings.ToLower(name)
-		if canonical == "authorization" {
-			return errors.New("headers must not duplicate authorization")
+		switch canonical {
+		case "authorization", "proxy-authorization", "proxy-authenticate", "www-authenticate", "host", "content-length", "content-type", "content-encoding", "connection", "keep-alive", "transfer-encoding", "trailer", "te", "upgrade", "expect", "accept", "accept-encoding", "mcp-session-id", "mcp-protocol-version", "last-event-id", "cookie", "set-cookie", "origin":
+			return errors.New("reserved HTTP header")
 		}
 		if previous, duplicate := seen[canonical]; duplicate {
 			return fmt.Errorf("headers names %q and %q differ only by case", previous, name)

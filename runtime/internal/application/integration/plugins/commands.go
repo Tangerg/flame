@@ -19,6 +19,7 @@ import (
 )
 
 type CommandStore interface {
+	SuccessfulIDs(context.Context, string) ([]string, error)
 	Get(context.Context, string) (*plugin.Command, bool, error)
 	Save(context.Context, *plugin.Command, operation.Reply[struct{}]) error
 }
@@ -210,4 +211,26 @@ func (c *Commands) Observe(ctx context.Context, id string, outcome plugin.Comman
 		}
 		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
 	})
+}
+
+func (c *Commands) Succeeded(ctx context.Context, method string) ([]plugin.CommandBinding, error) {
+	if _, managed := operation.ActorFrom(ctx); managed {
+		return nil, plugin.ErrInvalid
+	}
+	ids, err := c.store.SuccessfulIDs(ctx, method)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugin.CommandBinding, 0, len(ids))
+	for _, id := range ids {
+		record, err := c.Captured(ctx, id, method)
+		if err != nil {
+			return nil, err
+		}
+		if record.Phase != plugin.CommandSucceeded {
+			return nil, plugin.ErrInvalid
+		}
+		out = append(out, record)
+	}
+	return out, nil
 }

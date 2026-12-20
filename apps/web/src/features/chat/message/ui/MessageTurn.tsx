@@ -38,7 +38,7 @@ export function MessageTurn({
     message.runId === previous.runId;
   const continuation =
     previous &&
-    message.phase !== "finalAnswer" &&
+    message.phase !== "final" &&
     previous.role === message.role &&
     previous.runId === message.runId;
   const followsCommentary = previous && finalAnswerFollows(previous, message);

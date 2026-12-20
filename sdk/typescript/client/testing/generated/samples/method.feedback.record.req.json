@@ -1,0 +1,14 @@
+{
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
+  "target": { "type": "Item", "id": "item_02" },
+  "digest": "a58c149747b24019cde3a54bc1e0a43fe70bbfb660775b7f43ea70e9310f1c6a",
+  "source": {
+    "installationId": "f630f241-28b4-4fba-89bb-ddac2710a683",
+    "release": "7d3999b582e66565fedb775d0031dc017302b35f1784c68afb72801136247e68",
+    "contributionId": "feedback",
+    "contract": "flame.feedback.v2",
+    "contractDigest": "1072cfccccf5a5a51662342662b3b2a44adc043594a4833c59bbd3c25fe608b5"
+  },
+  "payload": { "rating": "positive", "text": "The refactor suggestion was spot on." }
+}

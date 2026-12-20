@@ -7,21 +7,27 @@ import {
   createMutationSettler,
   mutationSettlementIsUnknown,
   type MutationPromise,
-  type SessionArtifact,
+  type RestorePreview,
+  type Restored,
+  asSessionId,
+  isErrorType,
 } from "@flame/runtime-client";
-import { parseJSON } from "@frame/sdk/json";
+import { parseJSON, isJSONObject } from "@frame/sdk/json";
 
 type ImportContext = Pick<
   ComponentContext,
-  "runtime" | "track" | "openSession"
+  "runtime" | "track" | "openSession" | "workspace"
 >;
 type Translate = ReturnType<typeof useTranslator>;
 
-type ImportCommand = MutationPromise<
-  Awaited<ReturnType<ComponentContext["runtime"]["sessions"]["import"]>>
->;
+type ImportCommand = MutationPromise<Restored>;
+export type ReviewImport = (
+  review: RestorePreview,
+  workspace: string,
+  signal: AbortSignal,
+) => Promise<boolean>;
 
-export function createSessionImport() {
+export function createSessionImport(confirm: ReviewImport) {
   let active = false;
   let pending: { context: ImportContext; command: ImportCommand } | undefined;
 
@@ -45,14 +51,73 @@ export function createSessionImport() {
           },
         );
         if (text === null) return;
-        let artifact: unknown;
+        let id: string;
         try {
-          artifact = parseJSON(text);
+          const value = parseJSON(text);
+          if (
+            !isJSONObject(value) ||
+            !isJSONObject(value.session) ||
+            typeof value.session.id !== "string"
+          )
+            throw new TypeError("Expected a session archive");
+          id = value.session.id;
         } catch (cause) {
           throw new Error(t("import.notJson"), { cause });
         }
-        open = (attempt) =>
-          context.runtime.sessions.import(artifact as SessionArtifact, attempt);
+        const runtime = context.runtime;
+        let workspace = context.workspace;
+        if (!workspace) {
+          const { id, root } = await runtime.workspaces.resolve(
+            { kind: "default" },
+            signal,
+          );
+          workspace = {
+            workspaceId: id,
+            hostPath: root.hostPath ?? root.label,
+          };
+        }
+        const { value: file } = await runtime.content.stage(
+          {
+            key: crypto.randomUUID(),
+            purpose: "restore",
+            mediaType: "application/json",
+            data: new TextEncoder().encode(text),
+          },
+          signal,
+        );
+        const target = {
+          workspaceId: workspace.workspaceId,
+          sha256: file.sha256,
+        };
+        const recover = runtime.history.pendingRestore(target);
+        if (recover) {
+          open = recover;
+        } else {
+          const current = await runtime.sessions
+            .get(asSessionId(id), signal)
+            .catch((error: unknown) => {
+              if (isErrorType(error, "not_found")) return undefined;
+              throw error;
+            });
+          const existing = current
+            ? { sessionId: id, historyId: current.card.session.historyId }
+            : undefined;
+          const review = await runtime.history.previewRestore(
+            {
+              ...target,
+              ref: file.ref,
+              mode: existing ? "replace" : "create",
+              existing,
+            },
+            signal,
+          );
+          if (review.blockedBy.length)
+            throw new Error(
+              t("import.blocked", { reason: review.blockedBy.join(", ") }),
+            );
+          if (!(await confirm(review, workspace.hostPath, signal))) return;
+          open = (attempt) => runtime.history.restore(review, attempt);
+        }
       }
       signal.throwIfAborted();
       const settler = createMutationSettler();

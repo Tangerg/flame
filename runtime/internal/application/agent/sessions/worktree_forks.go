@@ -3,13 +3,16 @@ package sessions
 import (
 	"context"
 	"errors"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+
 	"github.com/google/uuid"
 )
+
+type ForkEncoder func(context.Context, ForkResult) ([]byte, error)
 
 type WorktreeForkIntent struct {
 	Checkout workspace.WorktreeFork
@@ -26,7 +29,7 @@ type worktreeForkJournal interface {
 	AdmitWorktreeFork(context.Context, WorktreeForkIntent, ForkPlan) error
 	PendingWorktreeFork(context.Context, operation.ReplayClaim) (WorktreeForkIntent, error)
 	PendingWorktreeForks(context.Context) ([]WorktreeForkIntent, error)
-	PublishWorktreeFork(context.Context, WorktreeForkIntent, session.Workspace, []byte, func(CatalogEntry) ([]byte, error)) (*ForkPublication, error)
+	PublishWorktreeFork(context.Context, WorktreeForkIntent, session.Workspace, []byte, ForkEncoder) (*ForkPublication, error)
 }
 
 type forkCheckoutWriter interface {
@@ -40,10 +43,10 @@ type WorktreeForks struct {
 	worktrees *workspace.TaskWorktrees
 	journal   worktreeForkJournal
 	writer    forkCheckoutWriter
-	encode    func(CatalogEntry) ([]byte, error)
+	encode    ForkEncoder
 }
 
-func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode func(CatalogEntry) ([]byte, error)) *WorktreeForks {
+func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode ForkEncoder) *WorktreeForks {
 	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode}
 }
 
@@ -72,7 +75,7 @@ func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval Worktr
 		return err
 	}
 	defer release()
-	plan, err := f.sessions.prepareFork(spec, basis, true)
+	plan, err := f.sessions.prepareFork(ctx, spec, basis)
 	if err != nil {
 		return err
 	}

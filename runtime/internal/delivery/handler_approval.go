@@ -3,16 +3,15 @@ package delivery
 import (
 	"context"
 	"errors"
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) GetApprovalMode(ctx context.Context) (*protocol.Policy, error) {
+func (s *Handler) GetApprovalMode(ctx context.Context, _ struct{}) (*protocol.Policy, error) {
 	policy, err := s.approvals.Policy(ctx, identity.SessionID{})
 	if err != nil {
 		return nil, err
@@ -32,22 +31,10 @@ func (s *Handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSes
 	return presentEffectiveMode(policy, in.SessionID), nil
 }
 
-func (s *Handler) SetPlanMode(ctx context.Context, in protocol.SetPlanModeRequest) (*protocol.EffectiveMode, error) {
-	var next approvals.Policy
-	if err := s.setPlanMode(ctx, in, operation.DirectReply(&next)); err != nil {
-		return nil, err
-	}
-	return presentEffectiveMode(next, in.SessionID), nil
-}
-
 func (s *Handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(next approvals.Policy) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentEffectiveMode(next, in.SessionID))
 	})
-	return outcome.settleRefusal(ctx, s.setPlanMode(ctx, in, reply))
-}
-
-func (s *Handler) setPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, complete operation.Reply[approvals.Policy]) error {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return err
@@ -55,36 +42,24 @@ func (s *Handler) setPlanMode(ctx context.Context, in protocol.SetPlanModeReques
 	if in.Version == "" {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "version is required")
 	}
-	err = s.approvals.SetPlanMode(ctx, id, in.Version, in.Enabled, s.sessions.ClaimIdleSession, complete)
+	err = s.approvals.SetPlanMode(ctx, id, in.Version, in.Enabled, s.sessions.ClaimIdleSession, reply)
 	return wireSessionMutationErr(wirePolicyErr(err), id)
-}
-
-func (s *Handler) SetApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest) (*protocol.Policy, error) {
-	var next approvals.Policy
-	if err := s.setApprovalMode(ctx, in, operation.DirectReply(&next)); err != nil {
-		return nil, err
-	}
-	return presentPolicy(next), nil
 }
 
 func (s *Handler) commitApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(next approvals.Policy) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentPolicy(next))
 	})
-	return outcome.settleRefusal(ctx, s.setApprovalMode(ctx, in, reply))
-}
-
-func (s *Handler) setApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, complete operation.Reply[approvals.Policy]) error {
 	mode, ok := approvalModes.domain(in.Mode)
 	if !ok || in.Version == "" {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "mode and version are required")
 	}
-	return wirePolicyErr(s.approvals.SetDefaultMode(ctx, in.Version, mode, complete))
+	return wirePolicyErr(s.approvals.SetDefaultMode(ctx, in.Version, mode, reply))
 }
 
 func wirePolicyErr(err error) error {
 	if errors.Is(err, approvals.ErrVersionConflict) {
-		return protocol.NewFailure(protocol.ErrRevisionConflict, "approval policy changed after review", err)
+		return protocol.NewFailure(protocol.ErrVersionConflict, "approval policy changed after review", err)
 	}
 	return err
 }

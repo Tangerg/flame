@@ -17,14 +17,19 @@ export function UsageReports({ context, locale }: PluginComponentProps) {
       throw new Error("Saved usage reports require their declared backend");
     return { ...context, binding: context.binding };
   }, [context]);
-  const identity = `${bound.binding.installationId}/${bound.binding.digest}/${bound.binding.contribution}`;
+  const identity = `${bound.binding.installationId}/${bound.binding.release}/${bound.binding.contributionId}`;
   return <Archive key={identity} context={bound} locale={locale} />;
 }
 
-function Archive({ context, locale }: { context: BoundContext; locale: string }) {
+function Archive({
+  context,
+  locale,
+}: {
+  context: BoundContext;
+  locale: string;
+}) {
   const archive = useReportArchive(context, locale);
-  const { t, fmt, locked, outcome, refs, catalog, report, removal } =
-    archive;
+  const { t, fmt, locked, outcome, refs, catalog, report, removal } = archive;
   const opened = report.opened;
   const titleFor = reportTitles(
     [

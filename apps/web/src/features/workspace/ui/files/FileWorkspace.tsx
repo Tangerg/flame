@@ -50,7 +50,9 @@ export function FileWorkspace() {
     inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
   const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
   const sessionWorkspace = useActiveSessionWorkspace();
-  const workspace = folder ? { status: "ready" as const, cwd: folder.cwd } : sessionWorkspace;
+  const workspace = folder
+    ? { status: "ready" as const, workspaceId: folder.workspaceId, cwd: folder.cwd }
+    : sessionWorkspace;
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const fileActions: LocalFileActions = {
@@ -88,7 +90,7 @@ export function FileWorkspace() {
       <FilePreview
         key={JSON.stringify([
           workspace.status,
-          workspace.status === "ready" ? workspace.cwd : workspace.sessionId,
+          workspace.status === "ready" ? workspace.workspaceId : workspace.sessionId,
         ])}
         workspace={workspace}
         viewer={viewer}

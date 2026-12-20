@@ -12,20 +12,29 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
+type itemProjection struct {
+	reference func(context.Context, protocol.SessionKey, string, int, []byte, string, string) (*protocol.Content, error)
+	children  bool
+}
+
+func (s *Handler) items() itemProjection {
+	return itemProjection{reference: s.itemReference, children: true}
+}
+func (s itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
 	blocks := make([]protocol.Block, 0, len(parts))
 	for index, part := range parts {
 		switch part.Kind {
 		case transcript.TextContent:
 			blocks = append(blocks, protocol.Block{Kind: protocol.BlockText, Text: part.Text})
 		case transcript.ImageContent, transcript.AttachmentContent:
-			ref, err := s.itemReference(ctx, key, id, index, part.Bytes, part.MediaType, part.Name)
+			ref, err := s.reference(ctx, key, id, index, part.Bytes, part.MediaType, part.Name)
 			if err != nil {
 				return nil, err
 			}
@@ -33,7 +42,7 @@ func (s *Handler) blocks(ctx context.Context, key protocol.SessionKey, id string
 			if part.Kind == transcript.ImageContent {
 				kind = protocol.BlockImage
 			}
-			blocks = append(blocks, protocol.Block{Kind: kind, Content: ref, Label: part.Label})
+			blocks = append(blocks, protocol.Block{Kind: kind, Content: ref, Label: part.DisplayLabel()})
 		case transcript.ReferenceContent:
 			blocks = append(blocks, referenceBlock(part.Text, part.Label))
 		default:
@@ -58,7 +67,7 @@ func itemKey(row sessions.ItemRecord) protocol.SessionKey {
 	return protocol.SessionKey{SessionID: row.SessionID().String(), HistoryID: row.HistoryID}
 }
 
-func (s *Handler) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
+func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
 	out := protocol.Item{
 		SessionKey: itemKey(row), ID: row.ID().String(), RunID: row.RunID().String(),
 		Ordinal: strconv.FormatInt(row.Position.Ordinal, 10), Revision: strconv.FormatInt(row.Revision, 10),
@@ -86,10 +95,11 @@ func (s *Handler) publicItem(ctx context.Context, row sessions.ItemRecord) (prot
 		out.FinishedAt = stored.FinishedAt
 		if failure := stored.Failure; failure != nil {
 			out.State = protocol.ItemFailed
-			if failure.Kind == tool.FailureCanceled || failure.Kind == tool.FailureChildRunCanceled {
+			if failure.Kind == tool.FailureCanceled || failure.Kind == tool.FailureChildRunCanceled || (stored.Approval != nil && stored.Approval.Decision() == approval.Deny) {
 				out.State = protocol.ItemCanceled
 			}
-			body.Problem = &protocol.FailureData{Code: string(failure.Kind), Message: cmp.Or(failure.Detail, string(failure.Kind)), Recovery: protocol.RecoverReview}
+			code := toolFailureKinds.mustWire(failure.Kind)
+			body.Problem = &protocol.FailureData{Code: code, Message: cmp.Or(failure.Detail, code), Recovery: protocol.RecoverReview}
 		}
 		inv := stored.Invocation
 		if inv.Source == (tool.Ref{}) {
@@ -99,12 +109,17 @@ func (s *Handler) publicItem(ctx context.Context, row sessions.ItemRecord) (prot
 		body.Type = protocol.BodyTool
 		body.Tool = new(presentToolID(inv.Source, inv.SourceFingerprint))
 		body.Title = cmp.Or(inv.Title, inv.Name)
-		body.Target = new(toolTarget(inv.Source, inv.Name, inv.Input.Arguments()))
+		// Keep the submitted arguments as evidence. The target identifies the reviewed operation.
+		effective := inv.Input.Arguments()
+		if stored.Approval != nil {
+			effective = stored.Approval.EffectiveArguments(effective)
+		}
+		body.Target = new(toolTarget(inv.Source, inv.Name, effective))
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
 		}
 		body.ChildIDs = []string{}
-		if s.requestCanUseFeature(ctx, protocol.FeatureChildRuns) {
+		if s.children {
 			for _, child := range row.Children {
 				body.ChildIDs = append(body.ChildIDs, child.String())
 			}
@@ -133,6 +148,12 @@ func (s *Handler) publicItem(ctx context.Context, row sessions.ItemRecord) (prot
 				prompts[i] = field.Prompt
 			}
 			body.Prompt = strings.Join(prompts, "\n")
+			for i, field := range questionFields(prompt) {
+				if field.Sensitive || len(prompt.Answers) <= i || len(prompt.Answers[i]) == 0 {
+					continue
+				}
+				body.Result = append(body.Result, protocol.Block{Kind: protocol.BlockText, Text: field.Label + " · " + strings.Join(prompt.Answers[i], ", ")})
+			}
 		}
 		switch stamp := row.Decision(); stamp.By {
 		case "":
@@ -184,7 +205,7 @@ func excerpt(data []byte, limit int) string {
 	return string(data[:end])
 }
 
-func (s *Handler) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
+func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
 	data, mediaType := toolResultBytes(result)
 	if len(data) <= 32<<10 {
 		if result.IsText() {
@@ -192,7 +213,7 @@ func (s *Handler) resultContent(ctx context.Context, key protocol.SessionKey, id
 		}
 		return []protocol.Block{}, jsontext.Value(data), nil, nil
 	}
-	ref, err := s.itemReference(ctx, key, id, toolResultPart, data, mediaType, "")
+	ref, err := s.reference(ctx, key, id, toolResultPart, data, mediaType, "")
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -210,6 +231,6 @@ func (s *Handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (pr
 	}
 	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Source, inv.SourceFingerprint), Effects: itemEffects(row.Effects, row.EffectsAt)}
 	var err error
-	record.Blocks, record.Structured, record.Content, err = s.resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
+	record.Blocks, record.Structured, record.Content, err = s.items().resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
 	return record, err
 }

@@ -49,31 +49,31 @@ func TestTaskWorktreeWritesRequireCallerIdentity(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	withoutKey := func(method delivery.Name, input any) {
 		t.Helper()
-		result := r.Endpoint().Invoke(protocolLifecycleContext(t.Context()), method, input, protocol.CallMetadata{})
+		result := r.Endpoint().Invoke(t.Context(), method, input, protocol.CommandOptions{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 		}
 	}
-	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "HEAD"}
+	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "HEAD", "")
 	registered := git("worktree", "list", "--porcelain")
 	withoutKey(delivery.TaskWorktreesCreate, request)
 	if after := git("worktree", "list", "--porcelain"); after != registered {
 		t.Error("creation without a caller key registered a Git worktree")
 	}
 
-	handoff := r.must(delivery.TaskWorktreesCreate, request, "create-task-for-keyed-handoff").(*protocol.TaskWorktree)
-	release := r.must(delivery.TaskWorktreesCreate, request, "create-task-for-keyed-release").(*protocol.TaskWorktree)
+	handoff := r.must(delivery.TaskWorktreesCreate, request, "create-task-for-keyed-handoff").(*protocol.TaskTree)
+	release := r.must(delivery.TaskWorktreesCreate, request, "create-task-for-keyed-release").(*protocol.TaskTree)
 	const file = "draft.txt"
-	if err := os.WriteFile(filepath.Join(handoff.Workspace.Path, file), []byte("approved draft\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, handoff.WorkspaceID).Root.HostPath, file), []byte("approved draft\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: handoff.ID}, "").(*protocol.WorktreeHandoff)
-	withoutKey(delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: handoff.ID, Digest: preview.Digest})
+	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: handoff.ID, Version: handoff.Version}, "").(*protocol.Handoff)
+	withoutKey(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest})
 	if status := git("status", "--porcelain"); status != "" {
 		t.Errorf("handoff without a caller key changed the destination: %s", status)
 	}
-	withoutKey(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: release.ID})
-	if _, err := os.Stat(release.Workspace.Path); err != nil {
+	withoutKey(delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: release.ID, Version: release.Version})
+	if _, err := os.Stat(testWorkspace(t, r.api, release.WorkspaceID).Root.HostPath); err != nil {
 		t.Errorf("release without a caller key removed the checkout: %v", err)
 	}
 }
@@ -131,41 +131,36 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	}
 	cfg.modelProviders = testChatResolver(chatClient)
 	r := poMCPOpen(t, cfg)
-	create := func(key, setup string) *protocol.TaskWorktree {
+	create := func(key, setup string) *protocol.TaskTree {
 		t.Helper()
-		return r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-			Source: protocol.WorkspaceRef{Path: source}, Base: "target", Setup: setup,
-		}, key).(*protocol.TaskWorktree)
+		return r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", setup), key).(*protocol.TaskTree)
 	}
-	a := create("worktree-create-a", "printf ready > setup.marker")
-	b := create("worktree-create-b", "")
+	a := create(fixtureCommandKey("worktree-create-a"), "printf ready > setup.marker")
+	b := create(fixtureCommandKey("worktree-create-b"), "")
 	unused := create("worktree-create-unused", "")
-	if !a.Available || !b.Available || a.Base != base || b.Base != base || a.Workspace == b.Workspace {
+	if !a.Available || !b.Available || a.BaseCommit != base || b.BaseCommit != base || a.WorkspaceID == b.WorkspaceID {
 		t.Fatalf("task worktrees did not reserve separate directories at %s: %+v %+v", base, a, b)
 	}
 	if sandbox.Available() {
 		if a.Setup == nil || a.Setup.ExitCode == nil || *a.Setup.ExitCode != 0 {
 			t.Fatalf("task setup did not finish in the managed workspace: %+v", a.Setup)
 		}
-		requireContents(a.Workspace.Path, "setup.marker", []byte("ready"))
+		requireContents(testWorkspace(t, r.api, a.WorkspaceID).Root.HostPath, "setup.marker", []byte("ready"))
 	}
-	open := func(task *protocol.TaskWorktree, key string) *protocol.SessionInfo {
+	open := func(task *protocol.TaskTree, key string) *protocol.SessionInfo {
 		t.Helper()
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-			Title: key, WorkspaceID: testWorkspaceID(t, r.api, task.Workspace.Path),
+			Title: key, WorkspaceID: task.WorkspaceID,
 		}, key).(*protocol.SessionInfo)
 	}
-	first, second := open(a, "worktree-session-a"), open(b, "worktree-session-b")
-	write(a.Workspace.Path, "shared.txt", []byte("first task\n"))
-	write(b.Workspace.Path, "shared.txt", []byte("second task\n"))
+	first, second := open(a, fixtureCommandKey("worktree-session-a")), open(b, fixtureCommandKey("worktree-session-b"))
+	write(testWorkspace(t, r.api, a.WorkspaceID).Root.HostPath, "shared.txt", []byte("first task\n"))
+	write(testWorkspace(t, r.api, b.WorkspaceID).Root.HostPath, "shared.txt", []byte("second task\n"))
 	binary := []byte{0, 15, 255, 89}
-	write(b.Workspace.Path, "attachment.bin", binary)
+	write(testWorkspace(t, r.api, b.WorkspaceID).Root.HostPath, "attachment.bin", binary)
 	requireContents(source, "shared.txt", []byte("base\n"))
 
-	meta := protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-	}}
-	ctx := delivery.WithRequestMeta(t.Context(), meta)
+	ctx := t.Context()
 	firstRun, firstEvents, err := r.api.startObserved(ctx, first.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Verify the first task"}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +173,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	awaitBoundary(t, secondEvents, "worktree verification")
 	question := func(runID string) protocol.Request {
 		t.Helper()
-		pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: runID})
+		pending, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: runID})
 		if err != nil || len(pending.Data) != 1 {
 			t.Fatalf("original worktree verification did not keep its interruption: %+v, %v", pending, err)
 		}
@@ -206,7 +201,7 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		}
 		watch := observeBefore(t, ctx, r.api, original.SessionID)
 		watch.rootID = runID
-		result := r.Endpoint().Invoke(ctx, delivery.RunsRespond, replyTo(original, "Continue"), protocol.CallMetadata{IdempotencyKey: "verify-" + runID, RequestMeta: meta})
+		result := r.Endpoint().Invoke(ctx, delivery.RunsRespond, replyTo(original, "Continue"), protocol.CommandOptions{IdempotencyKey: "verify-" + runID})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
@@ -216,43 +211,43 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 			t.Fatalf("the original verification did not complete: %+v", verified)
 		}
 	}
-	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(list.Tasks) != 3 {
-		t.Fatalf("restart lost worktree custody: %+v", list.Tasks)
+	list := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(list.Data) != 3 {
+		t.Fatalf("restart lost worktree custody: %+v", list.Data)
 	}
-	preview := func(task *protocol.TaskWorktree) *protocol.WorktreeHandoff {
+	preview := func(task *protocol.TaskTree) *protocol.Handoff {
 		t.Helper()
-		return r.must(delivery.TaskWorktreesPreview, protocol.TaskWorktreeRequest{ID: task.ID}, "").(*protocol.WorktreeHandoff)
+		return r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
 	}
-	if patch := preview(a).Patch; !strings.Contains(patch, "+first task") || strings.Contains(patch, "+second task") {
+	if patch := readTaskPatch(t, r, preview(a)); !strings.Contains(patch, "+first task") || strings.Contains(patch, "+second task") {
 		t.Fatalf("the first task preview mixed worktrees: %q", patch)
 	}
 	chosen := preview(b)
-	if chosen.Branch == nil || *chosen.Branch != "target" || chosen.Head != base || !strings.Contains(chosen.Patch, "+second task") || !strings.Contains(chosen.Patch, "attachment.bin") {
+	if chosen.Target.Branch != "target" || chosen.Target.Head != base || !strings.Contains(readTaskPatch(t, r, chosen), "+second task") || !strings.Contains(readTaskPatch(t, r, chosen), "attachment.bin") {
 		t.Fatalf("the handoff preview lacks its exact destination and changes: %+v", chosen)
 	}
-	write(b.Workspace.Path, "shared.txt", []byte("second task updated\n"))
-	stale := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: b.ID, Digest: chosen.Digest},
-		protocol.CallMetadata{IdempotencyKey: "stale-worktree-handoff"})
-	if !errors.Is(stale.Failure, protocol.ErrRevisionConflict) {
+	write(testWorkspace(t, r.api, b.WorkspaceID).Root.HostPath, "shared.txt", []byte("second task updated\n"))
+	stale := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest},
+		protocol.CommandOptions{IdempotencyKey: "stale-worktree-handoff"})
+	if !errors.Is(stale.Failure, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("stale worktree handoff was not fenced: %v", stale.Failure)
 	}
 	requireContents(source, "shared.txt", []byte("base\n"))
 	chosen = preview(b)
-	r.must(delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: b.ID, Digest: chosen.Digest}, "apply-worktree-handoff")
-	r.must(delivery.TaskWorktreesApply, protocol.ApplyWorktreeHandoffRequest{ID: b.ID, Digest: chosen.Digest}, "apply-worktree-handoff")
+	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")
+	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")
 	requireContents(source, "shared.txt", []byte("second task updated\n"))
 	requireContents(source, "attachment.bin", binary)
-	requireContents(a.Workspace.Path, "shared.txt", []byte("first task\n"))
-	requireContents(b.Workspace.Path, "shared.txt", []byte("second task updated\n"))
+	requireContents(testWorkspace(t, r.api, a.WorkspaceID).Root.HostPath, "shared.txt", []byte("first task\n"))
+	requireContents(testWorkspace(t, r.api, b.WorkspaceID).Root.HostPath, "shared.txt", []byte("second task updated\n"))
 
-	busy := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: a.ID},
-		protocol.CallMetadata{IdempotencyKey: "release-worktree-in-use"})
-	if !errors.Is(busy.Failure, protocol.ErrSessionBusy) {
+	busy := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: a.ID, Version: a.Version},
+		protocol.CommandOptions{IdempotencyKey: "release-worktree-in-use"})
+	if !errors.Is(busy.Failure, protocol.ErrTaskInUse) {
 		t.Fatalf("released a worktree with a bound session: %v", busy.Failure)
 	}
-	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: unused.ID}, "release-unused-worktree")
-	if _, err := os.Stat(unused.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
+	r.must(delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: unused.ID, Version: unused.Version}, "release-unused-worktree")
+	if _, err := os.Stat(testWorkspace(t, r.api, unused.WorkspaceID).Root.HostPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("released workspace still exists: %v", err)
 	}
 	requireContents(source, "shared.txt", []byte("second task updated\n"))
@@ -274,32 +269,32 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 
-	request := protocol.CreateTaskWorktreeRequest{Source: protocol.WorkspaceRef{Path: source}, Base: "target"}
-	moved := r.must(delivery.TaskWorktreesCreate, request, "move-task-worktree").(*protocol.TaskWorktree)
-	retained := r.must(delivery.TaskWorktreesCreate, request, "retain-task-worktree").(*protocol.TaskWorktree)
+	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", "")
+	moved := r.must(delivery.TaskWorktreesCreate, request, fixtureCommandKey("move-task-worktree")).(*protocol.TaskTree)
+	retained := r.must(delivery.TaskWorktreesCreate, request, fixtureCommandKey("retain-task-worktree")).(*protocol.TaskTree)
 	newPath := filepath.Join(t.TempDir(), "moved")
-	git("worktree", "move", "--", moved.Workspace.Path, newPath)
+	git("worktree", "move", "--", testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, newPath)
 
 	requireUnavailable := func(releaseKey string) {
 		t.Helper()
-		list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-		if len(list.Tasks) != 2 ||
-			!slices.ContainsFunc(list.Tasks, func(task protocol.TaskWorktree) bool { return task.ID == moved.ID && !task.Available }) ||
-			!slices.ContainsFunc(list.Tasks, func(task protocol.TaskWorktree) bool { return task.ID == retained.ID && task.Available }) {
-			t.Fatalf("worktree catalog lost the retained and moved entries: %+v", list.Tasks)
+		list := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+		if len(list.Data) != 2 ||
+			!slices.ContainsFunc(list.Data, func(task protocol.TaskTree) bool { return task.ID == moved.ID && !task.Available }) ||
+			!slices.ContainsFunc(list.Data, func(task protocol.TaskTree) bool { return task.ID == retained.ID && task.Available }) {
+			t.Fatalf("worktree catalog lost the retained and moved entries: %+v", list.Data)
 		}
-		release := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID},
-			protocol.CallMetadata{IdempotencyKey: releaseKey})
-		if !errors.Is(release.Failure, protocol.ErrRevisionConflict) {
+		release := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: moved.ID, Version: moved.Version},
+			protocol.CommandOptions{IdempotencyKey: releaseKey})
+		if !errors.Is(release.Failure, protocol.ErrWorkspaceChanged) {
 			t.Fatalf("release did not report the moved checkout (%s): %v", releaseKey, release.Failure)
 		}
 	}
 
 	requireUnavailable("release-moved-without-replacement")
-	if err := os.Mkdir(moved.Workspace.Path, 0o700); err != nil {
+	if err := os.Mkdir(testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	replacement := filepath.Join(moved.Workspace.Path, "notes.txt")
+	replacement := filepath.Join(testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, "notes.txt")
 	const notes = "keep these notes"
 	if err := os.WriteFile(replacement, []byte(notes), 0o600); err != nil {
 		t.Fatal(err)
@@ -309,23 +304,23 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 	if err != nil || string(contents) != notes {
 		t.Fatalf("replacement directory lost its contents: %q, %v", contents, err)
 	}
-	if err := os.Rename(moved.Workspace.Path, filepath.Join(t.TempDir(), "notes")); err != nil {
+	if err := os.Rename(testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, filepath.Join(t.TempDir(), "notes")); err != nil {
 		t.Fatal(err)
 	}
-	git("worktree", "add", "--quiet", "--detach", "--", moved.Workspace.Path, moved.Base)
+	git("worktree", "add", "--quiet", "--detach", "--", testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, moved.BaseCommit)
 	requireUnavailable("release-unowned-git-replacement")
-	if _, err := os.Stat(filepath.Join(moved.Workspace.Path, ".git")); err != nil {
+	if _, err := os.Stat(filepath.Join(testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath, ".git")); err != nil {
 		t.Fatalf("replacement worktree lost its Git checkout: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(newPath, ".git")); err != nil {
 		t.Fatalf("moved worktree lost its Git checkout: %v", err)
 	}
-	git("worktree", "remove", "--", moved.Workspace.Path)
+	git("worktree", "remove", "--", testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath)
 	git("worktree", "remove", "--", newPath)
-	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID}, "release-after-native-removal")
-	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(list.Tasks) != 1 || list.Tasks[0].ID != retained.ID || !list.Tasks[0].Available {
-		t.Fatalf("catalog after Git removed the moved checkout = %+v", list.Tasks)
+	r.must(delivery.TaskWorktreesRelease, protocol.TaskKey{TaskID: moved.ID, Version: moved.Version}, "release-after-native-removal")
+	list := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(list.Data) != 1 || list.Data[0].ID != retained.ID || !list.Data[0].Available {
+		t.Fatalf("catalog after Git removed the moved checkout = %+v", list.Data)
 	}
 }
 
@@ -340,18 +335,16 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	task := r.must(delivery.TaskWorktreesCreate, protocol.CreateTaskWorktreeRequest{
-		Source: protocol.WorkspaceRef{Path: source}, Base: "target",
-	}, "create-preview-task").(*protocol.TaskWorktree)
-	if err := os.WriteFile(filepath.Join(task.Workspace.Path, name), []byte("handoff\n"), 0o600); err != nil {
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", ""), fixtureCommandKey("create-preview-task")).(*protocol.TaskTree)
+	if err := os.WriteFile(filepath.Join(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, name), []byte("handoff\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	query := protocol.TaskWorktreeRequest{ID: task.ID}
-	expected := r.must(delivery.TaskWorktreesPreview, query, "").(*protocol.WorktreeHandoff)
-	apply := protocol.ApplyWorktreeHandoffRequest{ID: task.ID, Digest: expected.Digest}
+	query := protocol.TaskKey{TaskID: task.ID, Version: task.Version}
+	expected := r.must(delivery.TaskWorktreesPreview, query, "").(*protocol.Handoff)
+	apply := protocol.HandoffRequest{Preview: expected.Preview, Digest: expected.Digest}
 
 	for _, target := range []struct{ name, path string }{
-		{"source", task.Source.Path}, {"task", task.Workspace.Path},
+		{"source", testWorkspace(t, r.api, task.SourceID).Root.HostPath}, {"task", testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath},
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			release, acquired, err := r.application.admissions.AcquireWorkingTreeMutation(target.path)
@@ -359,18 +352,18 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 				t.Fatalf("reserve working tree %q: acquired=%t, %v", target.path, acquired, err)
 			}
 			defer release()
-			meta := protocol.CallMetadata{}
+			meta := protocol.CommandOptions{}
 			observed := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesPreview, query, meta)
 			if observed.Failure != nil {
 				t.Fatalf("read handoff while %s is reserved: %v", target.name, observed.Failure)
 			}
-			got := observed.Value.(*protocol.WorktreeHandoff)
-			if got.Digest != expected.Digest || got.Patch != expected.Patch {
+			got := observed.Value.(*protocol.Handoff)
+			if got.Digest != expected.Digest || got.Patch.SHA256 != expected.Patch.SHA256 {
 				t.Fatalf("reservation changed the handoff preview: %+v", got)
 			}
-			meta.IdempotencyKey = "apply-with-reserved-" + target.name
+			meta.IdempotencyKey = fixtureCommandKey("apply-with-reserved-") + target.name
 			blocked := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesApply, apply, meta)
-			if !errors.Is(blocked.Failure, protocol.ErrSessionBusy) {
+			if !errors.Is(blocked.Failure, protocol.ErrTaskNotReady) {
 				t.Fatalf("handoff could write while %s is reserved: %v", target.name, blocked.Failure)
 			}
 			if got := git("diff", "--cached", "--", name); got != "" {
@@ -382,4 +375,22 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 	if got := git("show", ":"+name); got != "handoff" {
 		t.Fatalf("confirmed handoff staged %q, want handoff", got)
 	}
+}
+
+func taskCreation(t *testing.T, r *poMCPRuntime, sourceID, base, setup string) protocol.CreateTaskRequest {
+	t.Helper()
+	checkout, err := r.api.query[*protocol.Checkout](t.Context(), "workspaces.checkout", protocol.WorkspaceRequest{WorkspaceID: sourceID})
+	if err != nil || checkout == nil {
+		t.Fatalf("task source %q: %+v, %v", sourceID, checkout, err)
+	}
+	return protocol.CreateTaskRequest{SourceID: sourceID, Base: base, Revision: checkout.Revision, Setup: setup}
+}
+
+func readTaskPatch(t *testing.T, r *poMCPRuntime, preview *protocol.Handoff) string {
+	t.Helper()
+	content, err := r.Endpoint().ReadContent(t.Context(), preview.Patch.Ref)
+	if err != nil || protocol.ContentDigest(content.Data) != preview.Patch.SHA256 {
+		t.Fatalf("reviewed patch: %v", err)
+	}
+	return string(content.Data)
 }

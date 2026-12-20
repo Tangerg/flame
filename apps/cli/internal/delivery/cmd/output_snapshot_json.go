@@ -14,7 +14,7 @@ type sessionSnapshotRecord struct {
 	Transcript []blockFrame       `json:"transcript"`
 	Runs       []runJSONFrame     `json:"runs"`
 	Plan       *planSnapshotFrame `json:"plan,omitzero"`
-	Interrupts []interruptJSON    `json:"interrupts,omitempty"`
+	Interrupts []interruptJSON    `json:"requests,omitempty"`
 }
 
 type sessionPageRecord struct {
@@ -57,19 +57,12 @@ type runJSONFrame struct {
 	Model            string    `json:"model,omitzero"`
 	ReasoningEffort  string    `json:"reasoningEffort,omitzero"`
 	Status           string    `json:"status"`
-	ActiveSegmentID  string    `json:"activeSegmentId,omitzero"`
 	CreatedAt        time.Time `json:"createdAt,omitzero"`
 	FinishedAt       time.Time `json:"finishedAt,omitzero"`
 
-	ContextTokens int64            `json:"contextTokens,omitzero"`
-	Outcome       *outcomeJSON     `json:"outcome,omitzero"`
-	Usage         usageJSON        `json:"usage"`
-	Capabilities  *runContractJSON `json:"capabilities,omitzero"`
-}
-
-type runContractJSON struct {
-	RequiredFeatures []string `json:"requiredFeatures"`
-	InterruptTypes   []string `json:"interruptTypes"`
+	ContextTokens int64        `json:"contextTokens,omitzero"`
+	Outcome       *outcomeJSON `json:"outcome,omitzero"`
+	Usage         usageJSON    `json:"usage"`
 }
 
 type planSnapshotFrame struct {
@@ -152,24 +145,12 @@ func encodeRun(run conversation.Run) runJSONFrame {
 		SpawnedByBlockID: run.Lineage.SpawnedByBlockID(),
 		ParentRunID:      run.Lineage.ParentRunID(), RootRunID: run.Lineage.RootRunID(),
 		Provider: run.Provider, Model: run.Model, ReasoningEffort: run.ReasoningEffort,
-		Status: string(run.Status), ActiveSegmentID: run.ActiveSegmentID,
+		Status:    string(run.Status),
 		CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
 		ContextTokens: run.ContextTokens, Usage: *encodeUsage(run.Usage),
 	}
 	if run.Status == protocol.RunStatusFinished {
 		encoded.Outcome = encodeOutcome(run.Outcome)
-	}
-	if run.Capabilities != nil {
-		encoded.Capabilities = &runContractJSON{
-			RequiredFeatures: make([]string, len(run.Capabilities.RequiredFeatures)),
-			InterruptTypes:   make([]string, len(run.Capabilities.InterruptTypes)),
-		}
-		for index, feature := range run.Capabilities.RequiredFeatures {
-			encoded.Capabilities.RequiredFeatures[index] = string(feature)
-		}
-		for index, kind := range run.Capabilities.InterruptTypes {
-			encoded.Capabilities.InterruptTypes[index] = string(kind)
-		}
 	}
 	return encoded
 }

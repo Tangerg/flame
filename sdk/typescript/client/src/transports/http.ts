@@ -1,8 +1,10 @@
+import { pluginDecision } from "../pluginResult";
+import { verifyCommandReceipt, decisionValue } from "../commandResult";
 import { contentDigest } from "../request";
 import { createSidecarClient } from "../sidecar";
 import { bodyCancellation, isExpectedAbort, isPrimaryFailure } from "./body";
 import {
-  readProblemDetail,
+  httpFailure,
   readResponseDocument,
   readResponseBytes,
   responseDocumentLimit,
@@ -25,6 +27,7 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import {
   type Transport,
+  type ContentUpload,
   type TransportEvent,
   type TransportRequest,
   type TransportResponseMetadata,
@@ -32,6 +35,7 @@ import {
 } from "../transport";
 import { isResponse, parseRpcMessage, type RpcResponse } from "../rpcMessage";
 import {
+  type Content,
   type ContentDecision,
   HTTP_ENDPOINTS,
   HTTP_HEADERS,
@@ -86,9 +90,15 @@ function readRPCDocument(text: string, requestId?: string): RpcResponse {
   return inbound;
 }
 
+export interface BrowserUse {
+  readonly credential: string;
+  readonly use: string;
+}
+
 export interface HttpTransportConfig {
+  browser?: BrowserUse;
   baseUrl: string;
-  expectedRuntimeStore?: string;
+  expectedScope?: string;
   localToken?: string;
   fetch?: typeof fetch;
   maximumResponseBytes?: number;
@@ -104,21 +114,8 @@ function requireExactHeaderValues(headers: Record<string, string>): void {
   }
 }
 
-export interface ContentUpload {
-  key: string;
-  purpose: "attachment" | "restore" | "package";
-  name?: string;
-  mediaType: string;
-  data: Uint8Array;
-}
-
-export interface HttpTransport extends Transport {
-  stageContent(upload: ContentUpload, signal?: AbortSignal): Promise<ContentDecision>;
-  readContent(ref: string, signal?: AbortSignal): Promise<Uint8Array>;
-}
-
-export function createHttpTransport(config: HttpTransportConfig): HttpTransport {
-  const { localToken, expectedRuntimeStore, maximumEventStreamFrameBytes } = config;
+export function createHttpTransport(config: HttpTransportConfig): Transport {
+  const { localToken, expectedScope, maximumEventStreamFrameBytes } = config;
   let scope: string | undefined;
   const info = createSidecarClient(config);
 
@@ -134,9 +131,19 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
   }
   const documentLimit = responseDocumentLimit(config.maximumResponseBytes);
   const baseUrl = requireRuntimeEndpoint(config.baseUrl);
-  if (localToken && !endpointAcceptsBearer(baseUrl))
+  if ((localToken || config.browser) && !endpointAcceptsBearer(baseUrl))
     throw new TypeError("Bearer credentials require HTTPS outside loopback");
   if (localToken) requireExactHeaderValues({ [HTTP_HEADERS.authorization]: localToken });
+  const browser = config.browser && Object.freeze({ ...config.browser });
+  if (
+    browser &&
+    (!browser.credential ||
+      !browser.use ||
+      browser.use.startsWith("plan.") !== Boolean(expectedScope))
+  )
+    throw new TypeError(
+      "Module plans require their host scope. A delegated use must negotiate its own scope",
+    );
   const fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
   const maximumEventStreamFrameCharacters =
     config.maximumEventStreamFrameCharacters ?? MAXIMUM_EVENT_STREAM_FRAME_CHARACTERS;
@@ -162,6 +169,10 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
   function requestHeaders(extra: Record<string, string>): Record<string, string> {
     const headers: Record<string, string> = { ...extra };
     if (localToken) headers[HTTP_HEADERS.authorization] = `Bearer ${localToken}`;
+    if (browser) {
+      headers[HTTP_HEADERS.realmCredential] = browser.credential;
+      headers[HTTP_HEADERS.use] = browser.use;
+    }
     return headers;
   }
 
@@ -278,7 +289,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
     // authenticated. Only a negotiated capability set supplies options.scope.
     if (!scope && !options.scope) await checkRevision(requestSignal);
     const headers = rpcHeaders(method, options);
-    const key = options.idempotencyKey;
+    const key = options.command?.key;
     if (key !== undefined && !isIdempotencyKey(key))
       throw new TypeError("runtime idempotency key is invalid");
     const params = msg.params ?? {};
@@ -286,7 +297,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
       throw new TypeError("Expected named business parameters");
     const body = stringifyJSON({
       ...msg,
-      params: key === undefined ? params : { ...params, _command: { key } },
+      params: key === undefined ? params : { ...params, _command: options.command },
     });
     const span = tracer.startSpan(`rpc ${method}`, {
       kind: SpanKind.CLIENT,
@@ -379,13 +390,22 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
         ? `${RPC_HTTP.streamMediaType}, ${RPC_HTTP.documentMediaType}`
         : RPC_HTTP.documentMediaType,
     });
-    const expected = scope ?? expectedRuntimeStore;
+    const expected = scope ?? expectedScope;
     if (options.scope !== undefined && expected !== undefined && options.scope !== expected)
       throw new TypeError("Connection belongs to a different runtime scope");
     scope ??= options.scope;
-    const bound = scope ?? expectedRuntimeStore;
+    const bound = scope ?? expectedScope;
     if (bound) headers[HTTP_HEADERS.scope] = bound;
+    if (options.realmCredential !== undefined) {
+      if (browser || !endpointAcceptsBearer(baseUrl) || !bound)
+        throw new TypeError("Realm control requires the original trusted connection");
+      headers[HTTP_HEADERS.realmCredential] = options.realmCredential;
+    }
     requireExactHeaderValues(headers);
+    if (browser) {
+      headers[HTTP_HEADERS.realmCredential] = browser.credential;
+      headers[HTTP_HEADERS.use] = browser.use;
+    }
     return headers;
   }
 
@@ -446,74 +466,15 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
     const violations = validateWire("CommandDecision", decision);
     if (violations.length)
       throw new RpcProtocolError("Command decision", violations, metadata.requestId);
-    const { receipt, state, value, failure } =
-      decision as import("@flame/runtime-client/wire").CommandDecision;
-    if (
-      (state !== "done" && !(state === "failed" && msg.method === "plugins.call")) ||
-      receipt.key !== key ||
-      receipt.method !== msg.method ||
-      receipt.scope !== (scope ?? expectedRuntimeStore) ||
-      !receipt.requestId
-    )
-      throw new RpcProtocolError(
-        "Command decision",
-        [{ path: "receipt", detail: "Receipt does not match the submitted command" }],
-        metadata.requestId,
-      );
+    const checked = decision as import("@flame/runtime-client/wire").CommandDecision;
+    const { receipt } = checked;
     if (msg.method === "plugins.call") {
-      const { route } = msg.params as import("@flame/runtime-client/wire").CallPluginRequest;
-      const source = receipt.source;
-      if (
-        !source ||
-        source.installationId !== route.installationId ||
-        source.release !== route.digest ||
-        source.contributionId !== route.contribution ||
-        receipt.operation !== route.method ||
-        !source.contract ||
-        !source.contractDigest
-      )
-        throw new RpcProtocolError(
-          "Command decision",
-          [{ path: "receipt.source", detail: "Receipt does not match the original provider" }],
-          metadata.requestId,
-        );
-      if (state === "failed") {
-        const refused = failure?.plugin;
-        if (
-          !refused ||
-          failure.code !== "plugin_refused" ||
-          failure.recovery !== "review" ||
-          refused.operation !== receipt.operation ||
-          refused.source.installationId !== source.installationId ||
-          refused.source.release !== source.release ||
-          refused.source.contributionId !== source.contributionId ||
-          refused.source.contract !== source.contract ||
-          refused.source.contractDigest !== source.contractDigest
-        )
-          throw new RpcProtocolError(
-            "Command decision",
-            [
-              {
-                path: "failure.plugin",
-                detail: "Refusal does not match the original provider",
-              },
-            ],
-            metadata.requestId,
-          );
-      } else if (value && typeof value === "object" && "failure" in value) {
-        throw new RpcProtocolError(
-          "Command decision",
-          [{ path: "value", detail: "A successful plugin command cannot carry a refusal" }],
-          metadata.requestId,
-        );
-      }
+      const request = msg.params as import("@flame/runtime-client/wire").CallPluginRequest;
+      verifyCommandReceipt(receipt, msg.method, key, scope ?? expectedScope, request);
+      return { ...inbound, result: pluginDecision(checked, request) };
     }
-    return {
-      ...inbound,
-      result: failure?.plugin
-        ? { failure: { code: failure.plugin.code, message: failure.plugin.message } }
-        : value,
-    };
+    verifyCommandReceipt(receipt, msg.method, key, scope ?? expectedScope);
+    return { ...inbound, result: decisionValue(checked) };
   }
 
   async function acceptDocument(
@@ -539,13 +500,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
       throw error;
     }
     if (!res.ok) {
-      const { requestId } = metadata;
-      const detail = readProblemDetail(text, res) || res.statusText || "transport request failed";
-      const err = new RpcTransportError(
-        `http ${res.status}: ${detail}${requestId ? ` (request ${requestId})` : ""}`,
-        res.status,
-        requestId,
-      );
+      const err = httpFailure(text, res);
       endSpan(span, err);
       throw err;
     }
@@ -642,7 +597,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
     signal: AbortSignal | undefined,
     run: (scope: string, requestSignal: AbortSignal) => Promise<T>,
   ): Promise<T> {
-    const bound = scope ?? expectedRuntimeStore;
+    const bound = scope ?? expectedScope;
     if (!bound) throw new TypeError("Content requires a negotiated Runtime scope");
     const requestSignal = signal
       ? AbortSignal.any([signal, closeController.signal])
@@ -688,11 +643,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
         id,
         signal,
       );
-      throw new RpcTransportError(
-        readProblemDetail(text, response) ?? "Content request failed",
-        response.status,
-        id,
-      );
+      throw httpFailure(text, response);
     }
     if (
       response.headers.get(HTTP_HEADERS.revision) !== PROTOCOL_VERSION ||
@@ -769,9 +720,10 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
     });
   }
 
-  function readContent(ref: string, signal?: AbortSignal) {
+  function readContent({ ref, sha256, bytes: size }: Content, signal?: AbortSignal) {
     return transfer(signal, async (boundScope, requestSignal) => {
-      if (!/^[A-Za-z0-9_-]+$/u.test(ref)) throw new TypeError("Invalid content reference");
+      if (ref === "." || ref === ".." || !/^[A-Za-z0-9._~-]+$/u.test(ref))
+        throw new TypeError("Invalid content reference");
       const { response, id } = await requestContent(
         HTTP_ENDPOINTS.readContent.path.replace("{ref}", ref),
         boundScope,
@@ -782,7 +734,9 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
       if (
         response.status !== 200 ||
         response.headers.get("Content-Length") !== String(bytes.length) ||
-        response.headers.get(HTTP_HEADERS.sha256) !== (await contentDigest(bytes))
+        size !== String(bytes.length) ||
+        response.headers.get(HTTP_HEADERS.sha256) !== sha256 ||
+        sha256 !== (await contentDigest(bytes))
       )
         throw new RpcProtocolError(
           "Content",
@@ -797,8 +751,7 @@ export function createHttpTransport(config: HttpTransportConfig): HttpTransport 
     send,
     recv,
     close,
-    stageContent,
-    readContent,
+    content: { stage: stageContent, read: readContent },
     get needsDiscovery() {
       return scope === undefined;
     },

@@ -7,7 +7,7 @@ import (
 )
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
-	if p.approval == nil {
+	if p.approval == nil || len(p.approval.EditablePaths) == 0 {
 		return
 	}
 	p.approvalEditor = p.editContext(contextEditorRequest{

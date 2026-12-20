@@ -5,20 +5,21 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (p *pluginScreens) ShowPlugins(local *localExtensions, runtimeAvailable bool) {
 	p.reader.show(&readerQuery{
-		status: "loading plugins", follows: followsTopic(protocol.TopicPluginsChanged),
+		status: "loading plugins", follows: followsTopic(protocol.TopicPlugins),
 		read: func(ctx context.Context) (readerDocument, error) {
 			sections := localPluginSections(local)
 			if !runtimeAvailable {
 				sections = append(sections, toolSection{Title: "Runtime packages", Text: "Plugin management is unavailable on this Runtime."})
 				return readerDocument{Title: "Plugins", Sections: sections}, nil
 			}
-			installations, err := p.service.ListPlugins(ctx)
+			installations, err := pluginview.Packages(ctx, p.service)
 			if err != nil {
 				sections = append(sections, toolSection{Title: "Runtime packages unavailable", Text: err.Error()})
 			} else {
@@ -54,7 +55,7 @@ func localPluginSections(local *localExtensions) []toolSection {
 	return []toolSection{{Title: "Local CLI packages", Style: toolSectionCode, Text: strings.Join(lines, "\n")}}
 }
 
-func runtimePluginSections(installations []protocol.PluginInstallation) []toolSection {
+func runtimePluginSections(installations []pluginview.Package) []toolSection {
 	if len(installations) == 0 {
 		return []toolSection{{Title: "Runtime packages", Text: "No packages installed on Runtime."}}
 	}
@@ -70,19 +71,19 @@ func runtimePluginSections(installations []protocol.PluginInstallation) []toolSe
 			"selected      " + selected.Digest,
 			fmt.Sprintf("enabled       %t", installation.Enabled),
 			"presentation  " + string(installation.Presentation),
-			"realization   " + string(installation.Realization.Type),
-			"source        " + installation.Source,
+			"realization   " + string(installation.Realization),
+			"source        " + string(installation.Source.Kind) + " " + installation.Source.SHA256,
 		}
 		if installation.Staged != nil {
 			lines = append(lines, "staged        "+installation.Staged.Digest)
 		}
-		for _, backend := range installation.Realization.UnavailableBackends {
+		for _, backend := range installation.UnavailableBackends {
 			lines = append(lines, "unavailable   "+backend)
 		}
-		for _, diagnostic := range selected.Diagnostics {
-			component := string(diagnostic.Component.Type)
-			if diagnostic.Component.Name != nil {
-				component += "/" + *diagnostic.Component.Name
+		for _, diagnostic := range installation.Release.Diagnostics {
+			component := string(diagnostic.Kind)
+			if diagnostic.ComponentID != "" {
+				component += "/" + diagnostic.ComponentID
 			}
 			lines = append(lines, fmt.Sprintf("diagnostic    %s · %s", component, diagnostic.Code))
 		}

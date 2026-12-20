@@ -1,26 +1,19 @@
 import { tupleKey } from "@/lib/tupleKey";
 
-export interface WorkflowAuthor {
-  readonly installationId: string;
-  readonly release: string;
-  readonly contribution: string;
-}
-
-interface AvailableAuthor {
-  readonly source: WorkflowAuthor;
-  readonly roles: readonly string[];
-}
-
-interface ProviderSelection {
-  readonly role: string;
-  readonly installationId: string;
-  readonly contribution: string;
-}
+import type { Source, Role } from "@flame/runtime-client/wire";
+export type WorkflowAuthor = Readonly<Source>;
+type WorkflowRole = Pick<Role, "role" | "candidates" | "selected">;
 
 export { GOAL_WORKFLOW } from "@flame/runtime-client/wire";
 
-function sourceKey(source: WorkflowAuthor) {
-  return tupleKey(source.installationId, source.release, source.contribution);
+export function sourceKey(source: WorkflowAuthor) {
+  return tupleKey(
+    source.installationId,
+    source.release,
+    source.contributionId,
+    source.contract,
+    source.contractDigest,
+  );
 }
 
 export class WorkflowProviders {
@@ -43,24 +36,15 @@ export class WorkflowProviders {
     return source !== undefined && this.#roles.get(role)?.has(sourceKey(source)) === true;
   }
 
-  publish(authors: readonly AvailableAuthor[], selections: readonly ProviderSelection[]) {
+  publish(choices: readonly WorkflowRole[]) {
     const roles = new Map<string, Set<string>>();
     const selected = new Map<string, string>();
-    for (const { source, roles: declared } of authors) {
-      const key = sourceKey(source);
-      for (const role of declared) {
-        const candidates = roles.get(role) ?? new Set<string>();
-        candidates.add(key);
-        roles.set(role, candidates);
-        if (
-          selections.some(
-            (choice) =>
-              choice.role === role &&
-              choice.installationId === source.installationId &&
-              choice.contribution === source.contribution,
-          )
-        )
-          selected.set(role, key);
+    for (const choice of choices) {
+      const candidates = new Set(choice.candidates.map(sourceKey));
+      roles.set(choice.role, candidates);
+      if (choice.selected) {
+        const key = sourceKey(choice.selected);
+        if (candidates.has(key)) selected.set(choice.role, key);
       }
     }
     this.#roles = roles;

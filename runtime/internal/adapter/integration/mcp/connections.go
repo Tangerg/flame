@@ -102,10 +102,11 @@ type ownedSession struct {
 }
 
 type connections struct {
-	lifetime context.Context
-	mu       sync.Mutex
-	servers  []*server
-	client   *sdk.Client
+	authorizationReady func(mcpserver.ID)
+	lifetime           context.Context
+	mu                 sync.Mutex
+	servers            []*server
+	client             *sdk.Client
 	// onTools runs while mu is held, so it must be an in-memory publication that never
 	// blocks or calls back into connections.
 	onTools       func([]Executable, []mcpserver.ID)

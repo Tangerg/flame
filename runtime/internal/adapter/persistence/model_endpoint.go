@@ -183,15 +183,7 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		if admitted > limit {
 			return &rundomain.FailureError{Kind: rundomain.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
 		}
-		// Index only Runtime-owned conversation calls. A plugin, a background
-		// query or a task inheriting context cannot attest to a root dispatch.
-		_, err = m.db.connection(ctx).ExecContext(ctx, `INSERT INTO endpoint_inputs(item_id,call_id)
-            SELECT DISTINCT i.item_id,m.call_id FROM model_invocations AS m
-            JOIN model_invocations AS parent ON parent.call_id=? AND parent.logical_purpose=? AND parent.run_id=m.run_id
-            JOIN json_each(m.endpoint_json,'$.request.messages') AS msg
-            JOIN session_inputs AS i ON i.item_id=json_extract(msg.value,'$.metadata."`+runs.InputItemMetadata+`"') AND i.run_id=m.run_id
-            WHERE m.call_id=? AND json_extract(msg.value,'$.role')='user'`, ownerCallID, rundomain.ModelConversation.String(), invocation.ID)
-		return err
+		return nil
 	})
 }
 
@@ -239,20 +231,6 @@ func (m *ModelInvocationStore) finishOpenEndpoint(ctx context.Context, invocatio
 		return errors.New("sqlite: endpoint observation is no longer open")
 	}
 	return nil
-}
-
-func (m *ModelInvocationStore) PageEndpointInvocations(ctx context.Context, parent string, before *modelref.InvocationPageAnchor, limit int) ([]modelref.EndpointObservation, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]modelref.EndpointObservation, error) {
-		query := `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE endpoint_json IS NOT NULL AND (json_extract(endpoint_json,'$.caller.id')=? OR json_extract(endpoint_json,'$.caller.parent')=?)`
-		args := []any{parent, parent}
-		if before != nil {
-			query += ` AND (started_at,call_id)<(?,?)`
-			args = append(args, before.StartedAt().UnixNano(), before.ID())
-		}
-		query += ` ORDER BY started_at DESC,call_id DESC LIMIT ?`
-		args = append(args, limit)
-		return m.collectEndpointObservations(ctx, query, args...)
-	})
 }
 
 func (m *ModelInvocationStore) collectEndpointObservations(ctx context.Context, query string, args ...any) ([]modelref.EndpointObservation, error) {
@@ -330,15 +308,6 @@ func (m *ModelInvocationStore) EndpointForCaller(ctx context.Context, caller str
 			return modelref.EndpointObservation{}, false, nil
 		}
 		return value, err == nil, err
-	})
-}
-
-func (m *ModelInvocationStore) ListSessionEndpoints(ctx context.Context, sessionID identity.SessionID) ([]modelref.EndpointObservation, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]modelref.EndpointObservation, error) {
-		if err := sessionID.Validate(); err != nil {
-			return nil, err
-		}
-		return m.collectEndpointObservations(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations WHERE endpoint_json IS NOT NULL AND session_id=? ORDER BY started_at,call_id`, sessionID)
 	})
 }
 

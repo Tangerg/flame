@@ -1,7 +1,8 @@
 export const zh: Record<string, string> = {
   "providers.connection.remove": "清除已保存连接",
   "providers.connection.remove.title": "清除已保存的连接？",
-  "providers.connection.remove.body": "Flame 会清除 {{provider}} 已保存的基础 URL 和 API 密钥。",
+  "providers.connection.remove.body":
+    "Flame 会清除 {{provider}} 已保存的基础 URL 和 API 密钥。",
   "providers.connection.removed": "已清除保存的连接设置。",
   "providers.apiKey.replace": "替换 API 密钥…",
   "providers.apiKey.clear": "移除已保存密钥",
@@ -17,7 +18,8 @@ export const zh: Record<string, string> = {
   "providers.baseUrl.invalid":
     "请输入不含凭据、查询参数或片段的 HTTP(S) 地址。",
   "providers.baseUrl.aria": "{{provider}} 基础 URL",
-  "providers.key": "密钥 {{masked}}",
+  "providers.key": "已配置 API 密钥",
+  "providers.testOutcome.unknown": "连接测试结果未知。",
   "providers.fromEnv": "来自环境变量",
   "providers.save": "保存",
   "providers.saving": "正在保存…",

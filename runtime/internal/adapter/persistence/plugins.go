@@ -2,7 +2,9 @@ package persistence
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	json "encoding/json/v2"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -24,12 +26,13 @@ func newInstallationStore(releases *ReleaseStore) *InstallationStore {
 const (
 	disabledServer   = "server"
 	disabledSkill    = "skill"
-	installationRows = `SELECT i.id,i.source,i.selected_digest,i.staged_digest,i.enabled,COALESCE(t.catalog,'')
-		FROM plugin_installations i LEFT JOIN plugin_release_tracking t ON t.installation_id=i.id`
+	installationRows = `SELECT i.id,i.version,i.source,i.selected_digest,i.staged_digest,i.staged_source,i.enabled,i.follow_catalog
+ FROM plugin_installations i`
 )
 
 type storedInstallation struct {
 	plugin.Record
+	version       string
 	followCatalog string
 }
 
@@ -85,8 +88,12 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 			var record storedInstallation
 			var id, selected string
 			var staged sql.NullString
-			if err := rows.Scan(&id, &record.Source, &selected, &staged, &record.Enabled, &record.followCatalog); err != nil {
+			var source, stage []byte
+			if err := rows.Scan(&id, &record.version, &source, &selected, &staged, &stage, &record.Enabled, &record.followCatalog); err != nil {
 				return nil, err
+			}
+			if err := json.Unmarshal(source, &record.Source, json.RejectUnknownMembers(true)); err != nil {
+				return nil, fmt.Errorf("sqlite: decode installation source: %w", err)
 			}
 			if record.ID, err = identity.ParseInstallation(id); err != nil {
 				return nil, fmt.Errorf("sqlite: decode installation identity: %w", err)
@@ -99,7 +106,10 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 				if err != nil {
 					return nil, fmt.Errorf("sqlite: decode staged release: %w", err)
 				}
-				record.Staged = &digest
+				record.Staged = &plugin.StagedPackage{Digest: digest}
+				if err := json.Unmarshal(stage, &record.Staged.Source, json.RejectUnknownMembers(true)); err != nil {
+					return nil, fmt.Errorf("sqlite: decode staged source: %w", err)
+				}
 			}
 			result = append(result, record)
 		}
@@ -169,7 +179,7 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 		}
 		var staged *plugin.Release
 		if record.Staged != nil {
-			candidate, err := s.releases.Get(ctx, *record.Staged)
+			candidate, err := s.releases.Get(ctx, record.Staged.Digest)
 			if err != nil {
 				return plugin.Snapshot{}, fmt.Errorf("sqlite: read installation %s staged release: %w", id, err)
 			}
@@ -179,28 +189,21 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 		if err != nil {
 			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore installation %s: %w", id, err)
 		}
-		return plugin.Snapshot{Installation: installation, Selected: selected, Staged: staged, FollowCatalog: stored.followCatalog}, nil
+		return plugin.Snapshot{Version: stored.version, Installation: installation, Selected: selected, Staged: staged, FollowCatalog: stored.followCatalog}, nil
 	})
 }
 
-func (s *InstallationStore) SaveReleaseTracking(ctx context.Context, id identity.InstallationID, catalog string) error {
-	return s.db.write(ctx, func(ctx context.Context) error {
-		db := s.db.connection(ctx)
-		if catalog == "" {
-			_, err := db.ExecContext(ctx, `DELETE FROM plugin_release_tracking WHERE installation_id=?`, id.String())
-			return err
-		}
-		_, err := db.ExecContext(ctx, `INSERT INTO plugin_release_tracking(installation_id,catalog) VALUES(?,?)
-			ON CONFLICT(installation_id) DO UPDATE SET catalog=excluded.catalog`, id.String(), catalog)
-		return err
+func (s *InstallationStore) SaveReleaseTracking(ctx context.Context, id identity.InstallationID, expected, catalog string) error {
+	return s.db.write(ctx, func(tx context.Context) error {
+		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET follow_catalog=?, version=? WHERE id=? AND version=?`, catalog, rand.Text(), id.String(), expected))
 	})
 }
 
-func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Record, selectedBefore *framevalue.Digest) error {
+func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Record, selectedBefore *framevalue.Digest, expected string) error {
 	id := record.ID.String()
 	return s.db.write(ctx, func(ctx context.Context) error {
 		db := s.db.connection(ctx)
-		if err := projectInstallationRow(ctx, db, record, selectedBefore); err != nil {
+		if err := projectInstallationRow(ctx, db, record, selectedBefore, expected); err != nil {
 			return err
 		}
 		for _, table := range []string{"plugin_installation_values", "plugin_installation_disabled"} {
@@ -233,26 +236,33 @@ func (s *InstallationStore) projectRecord(ctx context.Context, record plugin.Rec
 	})
 }
 
-func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record plugin.Record, selectedBefore *framevalue.Digest) error {
+func projectInstallationRow(ctx context.Context, db framesqlite.Executor, record plugin.Record, selectedBefore *framevalue.Digest, expected string) error {
 	id, selected := record.ID.String(), record.Selected.String()
-	var result sql.Result
-	var err error
+
+	source, err := json.Marshal(record.Source)
+	if err != nil {
+		return err
+	}
+	version := rand.Text()
 	switch {
 	case selectedBefore == nil:
-		_, err = db.ExecContext(ctx, `INSERT INTO plugin_installations(id,source,selected_digest,enabled) VALUES(?,?,?,?)`, id, record.Source, selected, record.Enabled)
+		_, err = db.ExecContext(ctx, `INSERT INTO plugin_installations(id,version,source,selected_digest,enabled) VALUES(?,?,?,?,?)`, id, version, source, selected, record.Enabled)
 		return err
 	case *selectedBefore == record.Selected:
-		result, err = db.ExecContext(ctx, `UPDATE plugin_installations SET source=?,enabled=? WHERE id=? AND selected_digest=?`, record.Source, record.Enabled, id, selected)
+		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,enabled=? WHERE id=? AND version=? AND selected_digest=?`, version, record.Enabled, id, expected, selected))
 	default:
-		result, err = db.ExecContext(ctx, `UPDATE plugin_installations SET source=?,selected_digest=?,staged_digest=NULL,enabled=?
-			WHERE id=? AND selected_digest=? AND staged_digest=?`, record.Source, selected, record.Enabled, id, selectedBefore.String(), selected)
+		return installationUpdated(db.ExecContext(ctx, `UPDATE plugin_installations SET version=?,source=?,selected_digest=?,staged_digest=NULL,staged_source=NULL,follow_catalog='',enabled=?
+            WHERE id=? AND version=? AND selected_digest=? AND staged_digest=?`, version, source, selected, record.Enabled, id, expected, selectedBefore.String(), selected))
 	}
+}
+
+func installationUpdated(result sql.Result, err error) error {
 	if err != nil {
 		return err
 	}
 	changed, err := result.RowsAffected()
 	if err == nil && changed != 1 {
-		return plugin.ErrStale
+		return plugin.ErrVersionConflict
 	}
 	return err
 }
@@ -272,19 +282,26 @@ func (s *InstallationStore) MarkInitialized(ctx context.Context) error {
 	})
 }
 
-func (s *InstallationStore) Stage(ctx context.Context, candidate plugin.StagedRelease) error {
-	return s.db.write(ctx, func(ctx context.Context) error {
-		if err := s.releases.record(ctx, candidate.Release()); err != nil {
-			return err
-		}
-		result, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_installations SET staged_digest=? WHERE id=?`, candidate.Digest().String(), candidate.InstallationID().String())
-		if err != nil {
-			return err
-		}
-		changed, err := result.RowsAffected()
-		if err == nil && changed != 1 {
-			return plugin.ErrNotFound
-		}
+func (s *InstallationStore) Stage(ctx context.Context, expected string, candidate plugin.StagedRelease) error {
+	source, err := json.Marshal(candidate.Source())
+	if err != nil {
 		return err
+	}
+	return s.db.write(ctx, func(tx context.Context) error {
+		if err := s.releases.record(tx, candidate.Release()); err != nil {
+			return err
+		}
+		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET version=?,staged_digest=?,staged_source=? WHERE id=? AND version=?`,
+			rand.Text(), candidate.Digest().String(), source, candidate.InstallationID().String(), expected))
+	})
+}
+
+func (s *InstallationStore) UnresolvedEffects(ctx context.Context, id identity.InstallationID) (bool, error) {
+	return scopedValue(ctx, s.db.read, func(tx context.Context) (bool, error) {
+		var pending bool
+		err := s.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM plugin_commands command
+ JOIN plugin_binding_units units USING(binding_digest)
+ WHERE units.installation_id=? AND command.phase=?)`, id.String(), plugin.CommandDispatched).Scan(&pending)
+		return pending, err
 	})
 }

@@ -39,7 +39,7 @@ type interactionSession struct {
 	lifetime               interactionLifetime
 	state                  interactionState
 	steerAdmissions        *keylock.Set
-	childProjection        interactionChildProjection
+	delegateSettlement     sync.Mutex
 	calibrations           contextCalibrations
 	maintenance            RunMaintenance
 	compactionHook         compactionHook
@@ -278,11 +278,15 @@ func (i *interactionSession) finish() {
 	})
 }
 
-func (i *interactionSession) commitFact(
+func (i *interactionSession) commitFact(ctx context.Context, member runs.ExecutorMember, fact runs.ExecutionFact) error {
+	_, err := i.publishFact(ctx, member, fact)
+	return err
+}
+func (i *interactionSession) publishFact(
 	ctx context.Context,
 	member runs.ExecutorMember,
 	fact runs.ExecutionFact,
-) error {
+) (runs.ToolBinding, error) {
 	owner := i.lifetime.execution
 	switch fact.(type) {
 	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
@@ -290,14 +294,14 @@ func (i *interactionSession) commitFact(
 		owner = i.lifetime.releasing
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return runs.ToolBinding{}, err
 	}
 	if err := owner.Err(); err != nil {
-		return err
+		return runs.ToolBinding{}, err
 	}
 	observer := i.state.observationContext()
 	if observer == nil {
-		return errInteractionReleased
+		return runs.ToolBinding{}, errInteractionReleased
 	}
 	bound, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(owner, cancel)
@@ -313,11 +317,11 @@ func (i *interactionSession) commitFact(
 	ctx = bound
 	commit, receipt, err := runs.NewExecutionFactCommit(fact)
 	if err != nil {
-		return err
+		return runs.ToolBinding{}, err
 	}
 	event := runs.ExecutorEvent{Member: member, Payload: commit}
 	if err := i.lifetime.sendAuthoritative(ctx, event); err != nil {
-		return err
+		return runs.ToolBinding{}, err
 	}
 	return receipt.Await(ctx)
 }

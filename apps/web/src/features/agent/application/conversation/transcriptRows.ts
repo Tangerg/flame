@@ -1,8 +1,8 @@
+import type { Request } from "@flame/runtime-client/wire";
 import {
   type AgentRunOutcome,
   type AgentRunStatus,
   type AgentSessionView,
-  type AwaitingInterrupt,
   type Message,
   type ToolCall,
 } from "@/features/agent/public/sessionView";
@@ -14,7 +14,7 @@ import {
   selectDelegatedRunNarratives,
   selectRootNarrativeMessages,
 } from "@/features/agent/application/view/runTree";
-import { selectAwaitingInterrupts } from "@/features/agent/application/view/awaitingInterrupts";
+import { selectOpenRequests } from "@/features/agent/application/view/openRequests";
 import { hasRunOutcomeDetails } from "@/features/agent/application/view/runOutcome";
 import {
   hasSettledSteerFeedback,
@@ -24,7 +24,7 @@ import {
 export interface TurnFacts {
   toolCalls: Record<string, ToolCall>;
   delegatedRuns: DelegatedRunNarrativesByItemId;
-  awaiting: ReadonlyMap<string, AwaitingInterrupt>;
+  awaiting: ReadonlyMap<string, Request>;
 }
 
 type TranscriptRunOwner =
@@ -42,7 +42,7 @@ const NO_TOOL_CALLS: Record<string, ToolCall> = {};
 
 const NO_DELEGATED_RUNS: DelegatedRunNarrativesByItemId = {};
 
-const NO_AWAITING: ReadonlyMap<string, AwaitingInterrupt> = new Map();
+const NO_AWAITING: ReadonlyMap<string, Request> = new Map();
 
 const NO_FACTS: TurnFacts = {
   toolCalls: NO_TOOL_CALLS,
@@ -74,7 +74,7 @@ export function buildTranscriptRows(
   if (messages.length === 0) return { rows: NO_ROWS, cache: EMPTY_TRANSCRIPT_ROW_CACHE };
 
   const delegated = selectDelegatedRunNarratives(view);
-  const awaiting = selectAwaitingInterrupts(view);
+  const awaiting = selectOpenRequests(view);
   const terminalRuns = terminalRunRows(messages, view);
   const rows: TranscriptRow[] = [];
   const cache = new Map<string, CachedRow>();
@@ -201,17 +201,17 @@ class TurnFactCollector {
   readonly pending: Message[];
   #toolCalls: Record<string, ToolCall> | undefined;
   #delegatedRuns: DelegatedRunNarrativesByItemId | undefined;
-  #awaiting: Map<string, AwaitingInterrupt> | undefined;
+  #awaiting: Map<string, Request> | undefined;
   readonly #visitedRuns = new Set<string>();
   readonly #sessionToolCalls: Record<string, ToolCall>;
   readonly #delegated: DelegatedRunNarrativesByItemId;
-  readonly #sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>;
+  readonly #sessionAwaiting: ReadonlyMap<string, Request>;
 
   constructor(
     message: Message,
     sessionToolCalls: Record<string, ToolCall>,
     delegated: DelegatedRunNarrativesByItemId,
-    sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>,
+    sessionAwaiting: ReadonlyMap<string, Request>,
   ) {
     this.identities = [message];
     this.pending = [message];
@@ -249,7 +249,7 @@ class TurnFactCollector {
     if (awaiting === undefined) return;
     this.#awaiting ??= new Map();
     this.#awaiting.set(itemId, awaiting);
-    this.identities.push(awaiting.rootRunId, awaiting.interrupt);
+    this.identities.push(awaiting);
   }
 
   #toolCall(toolCallId: string): void {
@@ -282,7 +282,7 @@ function readTurnFacts(
   message: Message,
   sessionToolCalls: Record<string, ToolCall>,
   delegated: DelegatedRunNarrativesByItemId,
-  sessionAwaiting: ReadonlyMap<string, AwaitingInterrupt>,
+  sessionAwaiting: ReadonlyMap<string, Request>,
 ): { facts: TurnFacts; identities: readonly unknown[] } {
   const collector = new TurnFactCollector(message, sessionToolCalls, delegated, sessionAwaiting);
   for (let cursor = 0; cursor < collector.pending.length; cursor += 1) {

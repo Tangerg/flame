@@ -1,11 +1,11 @@
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
-import { parseJSON } from "@frame/sdk/json";
-import { checkRequest } from "@flame/runtime-client";
+import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+import { checkRequest, INSTALLATION_SCOPE } from "@flame/runtime-client";
 import {
-  type PluginInstallation,
   type PluginPoint,
-  type PluginPointBinding,
+  type PluginPointValue,
   type ResolvePluginPointRequest,
 } from "@flame/runtime-client/wire";
 import {
@@ -23,11 +23,10 @@ import {
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
-import { type PackageOperations } from "@/features/plugins/adapters/packages";
-import { defaultPointReference, pointMetadata } from "@/features/plugins/adapters/pointContracts";
+import { type PackageOperations, releaseID } from "@/features/plugins/adapters/packages";
 type Read = {
   operations: PackageOperations;
-  accepted?: { request: ResolvePluginPointRequest; bindings: PluginPointBinding[] };
+  accepted?: { request: ResolvePluginPointRequest; bindings: PluginPointValue[] };
   pending: boolean;
   error?: string;
 };
@@ -36,10 +35,10 @@ export function PointInspection({
   installation,
   operations,
 }: {
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   operations: PackageOperations;
 }) {
-  return installation.selected.points.map((point) => (
+  return installation.release.points.map((point) => (
     <InspectPoint
       key={`${installation.selected.digest}/${point.id}`}
       installation={installation}
@@ -54,18 +53,17 @@ function InspectPoint({
   point,
   operations,
 }: {
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   point: PluginPoint;
   operations: PackageOperations;
 }) {
   const t = useT();
   const codeLabels = useCodeActionLabels();
-  const metadata = pointMetadata(point.contract);
   const [reference, setReference] = useState(() =>
-    defaultPointReference(metadata, installation.id),
+    point.scope === INSTALLATION_SCOPE ? installation.id : "",
   );
   const [attributes, setAttributes] = useState("{}");
-  const [order, setOrder] = useState("[]");
+  const [order, setOrder] = useState("");
   const [read, setRead] = useState<Read>();
   const controller = useRef<{ operations: PackageOperations; value: AbortController }>(undefined);
   useLayoutEffect(
@@ -88,16 +86,16 @@ function InspectPoint({
       pending: true,
     }));
     try {
-      parseJSON(attributes);
       const request = checkRequest("bindings.point", {
-        contract: point.contract,
-        target: { scope: metadata.scope, reference },
-        attributes,
-        order: parseJSON(order),
+        owner: releaseID(installation),
+        pointId: point.id,
+        target: { scope: point.scope, reference },
+        attributes: parseJSON(attributes),
+        ...(order.trim() ? { order: parseJSON(order) } : {}),
       });
-      const result = await operations.track(() => operations.resolvePoint(request, signal));
+      const result = await operations.track(() => operations.bindings.point(request, signal));
       if (!signal.aborted)
-        setRead({ operations, accepted: { request, bindings: result.items }, pending: false });
+        setRead({ operations, accepted: { request, bindings: result.matches }, pending: false });
     } catch (error) {
       if (!signal.aborted)
         setRead((previous) => ({
@@ -126,10 +124,10 @@ function InspectPoint({
       }
     >
       <Metadata>
-        {metadata.reference} · {metadata.composition} · {metadata.scope} · {metadata.ordering}
+        {point.contract} · {point.composition} · {point.scope} · {point.ordering}
       </Metadata>
       <Metadata>
-        {t(metadata.optional ? "packages.requirements.optional" : "packages.requirements.required")}
+        {t(point.optional ? "packages.requirements.optional" : "packages.requirements.required")}
       </Metadata>
       <FormField label={t("packages.points.target")}>
         <Input
@@ -152,18 +150,20 @@ function InspectPoint({
             {...stylex.props(vocab.mono)}
           />
         </FormField>
-        <FormField label={t("packages.points.order")}>
-          <TextArea
-            rows={3}
-            aria-label={t("packages.points.order")}
-            value={order}
-            onChange={(event) => setOrder(event.target.value)}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
-          />
-        </FormField>
+        {point.ordering === "explicitList" && (
+          <FormField label={t("packages.points.order")}>
+            <TextArea
+              rows={3}
+              aria-label={t("packages.points.order")}
+              value={order}
+              onChange={(event) => setOrder(event.target.value)}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              {...stylex.props(vocab.mono)}
+            />
+          </FormField>
+        )}
       </FormRow>
       {current?.error && (
         <Alert status="warning">
@@ -177,16 +177,7 @@ function InspectPoint({
         <>
           <Metadata>{t("packages.points.lastInspected")}</Metadata>
           <CodeBlock label={t("packages.points.lastInspected")} language="json" labels={codeLabels}>
-            {JSON.stringify(
-              {
-                target: current.accepted.request.target,
-                attributes: current.accepted.request.attributes,
-                order: current.accepted.request.order,
-                bindings: current.accepted.bindings,
-              },
-              null,
-              2,
-            )}
+            {stringifyJSON(current.accepted)}
           </CodeBlock>
         </>
       ) : (

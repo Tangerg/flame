@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -136,17 +137,17 @@ func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(
 }
 
 func (s *ReleaseStore) RetainsContent(ctx context.Context, digest framevalue.Digest) (bool, error) {
-	return s.retained(ctx, digest, nil)
+	return s.retained(ctx, digest, nil, true)
 }
 
 func (s *ReleaseStore) RetainsRelease(ctx context.Context, ref plugin.Dependency) (bool, error) {
 	id := ref.InstallationID.Host()
-	return s.retained(ctx, ref.Digest, &id)
+	return s.retained(ctx, ref.Digest, &id, true)
 }
 
 // Content reclamation is digest-wide. Discovery additionally requires
 // an association with this installation, even for byte-identical packages.
-func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *framehost.InstallationID) (bool, error) {
+func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *framehost.InstallationID, includeInstallation bool) (bool, error) {
 	var retained bool
 	err := s.db.read(ctx, func(tx context.Context) error {
 		var installation any
@@ -154,9 +155,9 @@ func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, o
 			installation = owner.String()
 		}
 		return s.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(
-            SELECT 1 FROM plugin_installations WHERE (?1 IS NULL OR id=?1) AND (selected_digest=?2 OR staged_digest=?2)
+            SELECT 1 FROM plugin_installations WHERE ?3 AND (?1 IS NULL OR id=?1) AND (selected_digest=?2 OR staged_digest=?2)
             UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE (?1 IS NULL OR installation_id=?1) AND digest=?2
-        )`, installation, digest.String()).Scan(&retained)
+        )`, installation, digest.String(), includeInstallation).Scan(&retained)
 	})
 	if err != nil || retained {
 		return retained, err
@@ -168,4 +169,17 @@ func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, o
 	return slices.ContainsFunc(executions, func(dependency framehost.ReleaseRef) bool {
 		return (owner == nil || dependency.InstallationID == *owner) && dependency.Release == digest
 	}), nil
+}
+
+func (s *ReleaseStore) InUse(ctx context.Context, ref plugin.Dependency) (bool, error) {
+	id := ref.InstallationID.Host()
+	return s.retained(ctx, ref.Digest, &id, false)
+}
+
+func (s *ReleaseStore) ProtectsInstallation(ctx context.Context, id identity.InstallationID) (bool, error) {
+	outstanding, err := s.frame.ExecutionDependencies(ctx)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(outstanding, func(ref framehost.ReleaseRef) bool { return ref.InstallationID == id.Host() }), nil
 }

@@ -2,161 +2,126 @@ package delivery
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
-	"fmt"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const toRunIDField = "toRunId"
+const draftLifetime = operation.StagingLifetime
 
-func (s *Handler) rollbackHistory(ctx context.Context, in protocol.RollbackSessionRequest, complete operation.Reply[sessions.RollbackResult]) error {
-	sessionID, parseErr := sessionParameter(in.SessionID)
-	if parseErr != nil {
-		return parseErr
-	}
-	toRunID, err := wireIdentity(toRunIDField, in.ToRunID, identity.ParseOptionalRun)
+func (s *Handler) HistoryOperation(ctx context.Context, in protocol.HistoryOperationRequest) (*protocol.Maintenance, error) {
+	id, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	basis, err := rollbackBasis(in)
+	m, err := s.sessions.HistoryOperation(ctx, id, in.OperationID)
+	if errors.Is(err, sessions.ErrOperationNotFound) {
+		return nil, protocol.ErrNotFound
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := s.sessions.RollbackHistory(ctx, sessionID, toRunID, basis, complete); err != nil {
-		return wireRollbackErr(err, sessionID)
-	}
-	return nil
+	return new(presentMaintenance(m)), nil
 }
 
-func (s *Handler) rollbackWorkspace(ctx context.Context, in protocol.RollbackSessionRequest, restoreType protocol.RestoreType, receipt sessions.WorkspaceRollbackReceipt) error {
-	sessionID, parseErr := sessionParameter(in.SessionID)
-	if parseErr != nil {
-		return parseErr
+func presentMaintenance(m sessions.Maintenance) protocol.Maintenance {
+	out := protocol.Maintenance{ID: m.ID, SessionID: m.SessionID.String(), PriorHistoryID: m.PriorHistoryID, HistoryID: m.HistoryID, State: protocol.MaintenanceState(m.State), Effects: []protocol.Effect{}}
+	if m.Files {
+		effect := protocol.Effect{ID: m.ID, Kind: "workspace.restore", State: protocol.EffectDispatched, UpdatedAt: m.UpdatedAt}
+		switch m.State {
+		case sessions.Committed:
+			effect.State = protocol.EffectConfirmed
+		case sessions.NeedsReconciliation:
+			effect.State = protocol.EffectUnknown
+			out.Problem = new(protocol.NewFailure(protocol.ErrEffectUnresolved, "the workspace restore needs reconciliation").Problem())
+		case sessions.Failed:
+			effect.State = protocol.EffectFailed
+		}
+		out.Effects = append(out.Effects, effect)
 	}
-	toRunID, err := wireIdentity(toRunIDField, in.ToRunID, identity.ParseRun)
-	if err != nil {
-		return err
-	}
-	basis, err := rollbackBasis(in)
-	if err != nil {
-		return err
-	}
-	err = s.sessions.RollbackWorkspace(ctx, sessions.WorkspaceRollbackSpec{
-		SessionID: sessionID, ToRunID: toRunID,
-		RestoreHistory: restoreType == protocol.RestoreBoth, Receipt: receipt,
-	}, basis)
-	if err != nil {
-		return wireRollbackErr(err, sessionID)
-	}
-	return nil
+	return out
 }
 
-func rollbackBasis(in protocol.RollbackSessionRequest) (sessions.RollbackBasis, error) {
-	lastRoot, err := wireIdentity("expectedLastRootRunId", in.ExpectedLastRootRunID, identity.ParseOptionalRun)
-	if err != nil {
-		return sessions.RollbackBasis{}, err
-	}
-	if in.ExpectedWorkspacePath == "" {
-		return sessions.RollbackBasis{}, protocol.NewFailure(protocol.ErrInvalidParams, "expectedWorkspacePath is required")
-	}
-	return sessions.RollbackBasis{LastRootRunID: lastRoot, WorkspacePath: in.ExpectedWorkspacePath}, nil
-}
-
-func (s *Handler) replayRollback(ctx context.Context, in protocol.RollbackSessionRequest, call keyedCall) protocol.OperationResult {
-	restoreType, refusal := rollbackTypeFromWire(in)
-	if refusal != nil || restoreType == protocol.RestoreHistory {
+func (s *Handler) replayRollback(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
+	var intent historyIntent
+	reviewErr := s.inspectPreview(ctx, sessionsRollback, in.Preview, &intent)
+	owner := operation.ContentOwner(ctx)
+	if reviewErr == nil && intent.Proposal.Scope == protocol.RollbackHistory {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
-			if refusal != nil {
-				return outcome.commitFailure(ctx, refusal)
+			id, err := sessionParameter(intent.Proposal.SessionID)
+			if err != nil {
+				return err
 			}
-			reply := atomicReply(outcome.complete, func(result sessions.RollbackResult) ([]byte, error) {
-				return encodeAtomicResult(outcome.method, presentRollbackResult(result))
+			reply := atomicWriteReply(outcome.complete, func(tx context.Context, result sessions.RollbackResult) ([]byte, error) {
+				return encodeRollback(tx, s.content, owner, result, call.method)
 			})
-			return outcome.settleRefusal(ctx, s.rollbackHistory(ctx, in, reply))
+			return historyError(s.sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
 		})
 	}
-	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(_ bool) error {
-		receipt := sessions.WorkspaceRollbackReceipt{Key: call.key, Fingerprint: call.fingerprint}
-		err := s.rollbackWorkspace(ctx, in, restoreType, receipt)
-		if errors.Is(err, sessions.ErrRollbackRecoveryPending) {
-			return errors.Join(operation.ErrOutcomePending, err)
+	receipt := sessions.WorkspaceRollbackReceipt{Owner: owner, Key: call.key, Fingerprint: call.fingerprint}
+	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
+		if retained {
+			return s.sessions.ResumeRollback(ctx, receipt)
 		}
-		return err
-	}, func(err error) ([]byte, error) {
-		return encodeStoredOutcome(failed(projectError(err)))
-	})
+		if reviewErr != nil {
+			return reviewErr
+		}
+		id, err := sessionParameter(intent.Proposal.SessionID)
+		if err != nil {
+			return err
+		}
+		current, err := s.sessions.Info(ctx, id)
+		if err != nil {
+			return historyError(err)
+		}
+		if current.Maintenance != nil {
+			return protocol.ErrSessionBusy
+		}
+		if err := s.checkReviewedWorkspace(ctx, intent); err != nil {
+			return err
+		}
+		spec := sessions.WorkspaceRollbackSpec{SessionID: id, ToRunID: intent.Through, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
+		return historyError(s.sessions.RollbackWorkspace(ctx, spec, intent.Source))
+	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }
 
-func EncodeWorkspaceRollbackReceipt(sessionID identity.SessionID, result sessions.RollbackResult, cause error) ([]byte, error) {
-	if cause != nil {
-		return encodeStoredOutcome(failed(projectError(wireRollbackErr(cause, sessionID))))
-	}
-	method, _ := contract.lookup(sessionsRollback)
-	return encodeAtomicResult(method, presentRollbackResult(result))
-}
-
-func rollbackTypeFromWire(in protocol.RollbackSessionRequest) (protocol.RestoreType, error) {
-	switch in.RestoreType {
-	case "", protocol.RestoreHistory:
-		return protocol.RestoreHistory, nil
-	case protocol.RestoreFiles, protocol.RestoreBoth:
-		if in.ToRunID == "" {
-			return "", protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("restoreType %q requires toRunId", in.RestoreType))
+func RollbackReceipt(content operation.ContentStore) sessions.RollbackReceiptEncoder {
+	return func(tx context.Context, owner string, result sessions.RollbackResult, cause error) ([]byte, error) {
+		if cause != nil {
+			return encodeAcknowledgement(historyError(cause))
 		}
-		return in.RestoreType, nil
-	default:
-		return "", protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown restoreType %q", in.RestoreType))
+		method, _ := contract.lookup(sessionsRollback)
+		return encodeRollback(tx, content, owner, result, method)
 	}
 }
 
-func presentRollbackResult(result sessions.RollbackResult) *protocol.RollbackSessionResponse {
-	droppedRuns := make([]protocol.DroppedRun, 0, len(result.Dropped))
-	for _, dropped := range result.Dropped {
-		droppedRuns = append(droppedRuns, protocol.DroppedRun{Run: presentRunSummary(dropped.Run), UserInput: artifactInput(dropped.UserInput)})
+func encodeRollback(tx context.Context, content operation.ContentStore, owner string, result sessions.RollbackResult, method *Method) ([]byte, error) {
+	out := &protocol.RollbackResult{Maintenance: presentMaintenance(result.Maintenance)}
+	if opening := result.Opening; opening != nil {
+		expires := time.Now().UTC().Truncate(time.Millisecond).Add(draftLifetime)
+		project := itemProjection{reference: func(ctx context.Context, _ protocol.SessionKey, _ string, _ int, data []byte, media, name string) (*protocol.Content, error) {
+			ref, err := publishFor(ctx, content, owner, "draft", name, media, data, expires)
+			return &ref, err
+		}}
+		blocks, err := project.blocks(tx, protocol.SessionKey{}, opening.ItemID.String(), opening.Blocks)
+		if err != nil {
+			return nil, err
+		}
+		out.Draft = &protocol.RestoredDraft{ID: rand.Text(), RunID: opening.RootRunID.String(), OpeningItemID: opening.ItemID.String(), Blocks: blocks, ExpiresAt: expires}
+	} else {
+		out.Unavailable = protocol.DraftNoOpening
 	}
-	sess := presentSession(result.Session)
-	return &protocol.RollbackSessionResponse{Session: &sess, DroppedRuns: droppedRuns}
+	return encodeAtomicResult(method, out)
 }
 
-func wireRollbackErr(err error, sessionID identity.SessionID) error {
-	switch {
-	case errors.Is(err, sessions.ErrRollbackRecoveryPending):
-		return protocol.NewFailure(protocol.ErrInternalError, "file rollback recovery is still pending; retain the original request for recovery", err)
-	case errors.Is(err, sessions.ErrCheckpointRestoreIncomplete):
-		return err
-	case errors.Is(err, rundomain.ErrSessionBusy):
-		return protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q has a run in flight", sessionID))
-	case errors.Is(err, sessions.ErrWorkspaceMutationPending):
-		return protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q has an unfinished file rollback that must be recovered first", sessionID))
-	case errors.Is(err, sessions.ErrCheckpointUnavailable):
-		return protocol.ErrCheckpointUnavailable
-	case errors.Is(err, sessions.ErrCheckpointConflict):
-		return protocol.NewFailure(protocol.ErrCheckpointConflict, "file restore was refused to preserve unarchived workspace material; move the conflicting files or directories before trying again", err)
-	case errors.Is(err, transcript.ErrRunNotFound):
-		return protocol.ErrRunNotFound
-	case errors.Is(err, transcript.ErrNotRoot):
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	default:
-		return wireSessionErr(err)
-	}
-}
-
-func wireBoundaryErr(err error) error {
-	switch {
-	case errors.Is(err, transcript.ErrRunNotFound):
-		return protocol.ErrRunNotFound
-	case errors.Is(err, transcript.ErrNotRoot):
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	default:
-		return err
+func expireDraft(result *protocol.RollbackResult) {
+	if result.Draft != nil && !time.Now().Before(result.Draft.ExpiresAt) {
+		result.Draft = nil
+		result.Unavailable = protocol.DraftExpired
 	}
 }

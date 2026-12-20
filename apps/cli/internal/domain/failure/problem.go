@@ -2,74 +2,32 @@ package failure
 
 import (
 	"fmt"
-	"slices"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func Clone(problem *protocol.ProblemData) *protocol.ProblemData {
-	if problem == nil {
-		return nil
-	}
-	cloned := *problem
-	cloned.RequiredCapabilities = slices.Clone(problem.RequiredCapabilities)
-	cloned.Errors = slices.Clone(problem.Errors)
-	return &cloned
-}
-
-func Equal(left, right *protocol.ProblemData) bool {
-	if left == nil || right == nil {
-		return left == right
-	}
-	if left.Type != right.Type || left.Detail != right.Detail || left.DocURL != right.DocURL ||
-		left.RetryAfterSeconds != right.RetryAfterSeconds || !slices.Equal(left.RequiredCapabilities, right.RequiredCapabilities) ||
-		!slices.Equal(left.Errors, right.Errors) {
-		return false
-	}
-	return true
-}
-
-func Message(problem *protocol.ProblemData, fallback string) string {
+func Message(problem *protocol.FailureData, fallback string) string {
 	if problem == nil {
 		return fallback
 	}
-	if detail := strings.TrimSpace(problem.Detail); detail != "" {
-		return detail
-	}
-	if problemType := strings.TrimSpace(problem.Type); problemType != "" {
-		return problemType
-	}
-	return fallback
+	return problem.Message
 }
 
-func String(problem *protocol.ProblemData) string {
+func String(problem *protocol.FailureData) string {
 	if problem == nil {
 		return ""
 	}
-	parts := []string{problem.Type}
-	if detail := strings.TrimSpace(problem.Detail); detail != "" {
-		parts[0] += ": " + detail
+	parts := []string{problem.Code}
+	if problem.Message != problem.Code {
+		parts[0] += ": " + problem.Message
 	}
-	if problem.RetryAfterSeconds > 0 {
-		parts = append(parts, fmt.Sprintf("retry after %ds", problem.RetryAfterSeconds))
+	if problem.Field != "" {
+		parts = append(parts, "field "+problem.Field)
 	}
-	if problem.DocURL != "" {
-		parts = append(parts, "docs "+problem.DocURL)
-	}
-	if len(problem.RequiredCapabilities) > 0 {
-		required := make([]string, 0, len(problem.RequiredCapabilities))
-		for _, capability := range problem.RequiredCapabilities {
-			required = append(required, string(capability.Type)+":"+capability.Name)
-		}
-		parts = append(parts, "requires "+strings.Join(required, ", "))
-	}
-	if len(problem.Errors) > 0 {
-		fields := make([]string, 0, len(problem.Errors))
-		for _, field := range problem.Errors {
-			fields = append(fields, field.Field+": "+field.Detail)
-		}
-		parts = append(parts, "fields "+strings.Join(fields, ", "))
+	if problem.RetryAfterMS > 0 {
+		parts = append(parts, fmt.Sprintf("retry after %s", time.Duration(problem.RetryAfterMS)*time.Millisecond))
 	}
 	return strings.Join(parts, "; ")
 }

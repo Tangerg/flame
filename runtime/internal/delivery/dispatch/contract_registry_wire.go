@@ -3,6 +3,7 @@ package dispatch
 import (
 	"reflect"
 
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -11,19 +12,15 @@ var shapes = buildShapes()
 func buildShapes() *Shapes {
 	s := &Shapes{}
 	registerNotifications(s)
-	registerProblemUnion(s)
+	registerShellConstraints(s)
 	registerRunUnions(s)
 	registerRequestUnions(s)
-	registerTrajectoryUnion(s)
 	registerTrajectoryObservationConstraints(s)
 	registerItemUnions(s)
 	registerProviderUnions(s)
 	registerMCPUnions(s)
 	registerPluginUnions(s)
-	registerToolRefUnion(s)
 	registerApprovalSubjectUnion(s)
-	registerEventUnions(s)
-	registerArtifactUnions(s)
 	registerDiffUnions(s)
 	registerObjectConstraints(s)
 	registerCarriedShapes(s)
@@ -31,78 +28,42 @@ func buildShapes() *Shapes {
 	return s
 }
 
-func registerProblemUnion(s *Shapes) {
-	contracts := ProblemContracts()
-	variants := make([]VariantSpec, 0, len(contracts))
-	for _, contract := range contracts {
-		variants = append(variants, VariantSpec{
-			Tag:      contract.Type,
-			Required: contract.Required,
-			Optional: contract.Optional,
-		})
-	}
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.ProblemData](), Variants: variants,
-		PatternVariant: &PatternVariantSpec{
-			TagPattern:     `^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`,
-			TypeScriptType: "`plugin:${string}/${string}`",
-			Optional:       []string{"detail", "docUrl", "retryAfterSeconds"},
-		},
-	})
-}
-
 func registerNotifications(s *Shapes) {
+	s.notification(NotificationSpec{Name: NotificationStreamError, ParamsType: typeOf[protocol.StreamError]()})
 	s.notification(NotificationSpec{Name: NotificationSessionPreview, ParamsType: typeOf[protocol.PreviewDelta]()})
 	s.notification(NotificationSpec{Name: NotificationSessionPreviewEnd, ParamsType: typeOf[protocol.PreviewEnd]()})
 	s.notification(NotificationSpec{Name: NotificationSessionChange, ParamsType: typeOf[protocol.ViewChange]()})
 	s.notification(NotificationSpec{Name: NotificationSessionReset, ParamsType: typeOf[protocol.SessionReset]()})
-	s.notification(NotificationSpec{
-		Name:       NotificationShellOutput,
-		ParamsType: typeOf[protocol.SessionShellOutput](),
-	})
-	s.notification(NotificationSpec{
-		Name:       NotificationPluginStream,
-		ParamsType: typeOf[protocol.PluginStreamEvent](),
-	})
-	s.notification(NotificationSpec{
-		Name:       NotificationRuntimeEvent,
-		ParamsType: typeOf[protocol.RuntimeEventNotification](),
-	})
+	s.notification(NotificationSpec{Name: NotificationShellData, ParamsType: typeOf[protocol.ShellData]()})
+	s.notification(NotificationSpec{Name: NotificationShellExit, ParamsType: typeOf[protocol.ShellExit]()})
+	s.notification(NotificationSpec{Name: NotificationShellGap, ParamsType: typeOf[protocol.ShellGap]()})
+	s.notification(NotificationSpec{Name: NotificationPluginChunk, ParamsType: typeOf[protocol.PluginChunk]()})
+	s.notification(NotificationSpec{Name: NotificationPluginResult, ParamsType: typeOf[protocol.PluginReply]()})
+	s.notification(NotificationSpec{Name: NotificationCatalogInvalidate, ParamsType: typeOf[protocol.Invalidation]()})
+	s.notification(NotificationSpec{Name: NotificationCatalogResync, ParamsType: typeOf[protocol.CatalogResync]()})
 }
 
 func typeOf[T any]() reflect.Type { return reflect.TypeFor[T]() }
 
-func allowedItemStatuses(statuses ...protocol.ItemStatus) []AllowedValueSet {
-	values := make([]string, len(statuses))
-	for index, status := range statuses {
-		values[index] = string(status)
-	}
-	return []AllowedValueSet{{Field: "status", Values: values}}
-}
-
-func allowedArtifactProblemTypes(kinds ...protocol.ArtifactProblemType) []AllowedValueSet {
-	values := make([]string, len(kinds))
-	for index, kind := range kinds {
-		values[index] = string(kind)
-	}
-	return []AllowedValueSet{{Field: "error.type", Values: values}}
-}
-
-func allowedMCPStatusProblems(kinds ...protocol.MCPStatusProblemType) []AllowedValueSet {
-	values := make([]string, len(kinds))
-	for index, kind := range kinds {
-		values[index] = string(kind)
-	}
-	return []AllowedValueSet{{Field: "error.type", Values: values}}
-}
-
 func registerObjectConstraints(s *Shapes) {
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandDecision](), Rules: []ConditionalRule{
-		{When: whenEquals("state", "done"), Required: []string{"value"}, Forbidden: []string{"failure"}},
-		{When: whenEquals("state", "failed"), Required: []string{"failure"}, Forbidden: []string{"value"}},
+		{When: whenEquals("state", string(protocol.DecisionDone)), Required: []string{"value"}, Forbidden: []string{"failure", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionFailed)), Required: []string{"failure"}, Forbidden: []string{"value", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.DecisionPending)), Forbidden: []string{"value", "failure"}},
+		{When: whenEquals("state", string(protocol.DecisionRetired)), Forbidden: []string{"value", "failure", "retryAfterMs", "effects"}},
+		{When: whenEquals("state", string(protocol.DecisionUnconfirmed)), RequiredAny: []string{"failure", "effects"}, Forbidden: []string{"value", "retryAfterMs"}},
 	}})
-	registerRequiredAnyConstraints(s)
-	registerRunConditions(s)
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandLookup](), Rules: []ConditionalRule{
+		{When: whenEquals("state", string(protocol.LookupAbsent)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupProcessing)), Forbidden: []string{"receipt", "decision", "rejection", "body", "outcome", "retirement"}},
+		{When: whenEquals("state", string(protocol.LookupRejected)), Required: []string{"receipt", "rejection"}, Forbidden: []string{"decision", "body", "outcome", "retirement", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupAccepted)), Required: []string{"receipt", "outcome", "body"}, Forbidden: []string{"rejection", "retirement"}},
+		{When: whenEquals("state", string(protocol.LookupRetired)), Required: []string{"retirement", "body"}, Forbidden: []string{"rejection", "decision", "retryAfterMs"}},
+		{When: whenEquals("state", string(protocol.LookupExpired)), Forbidden: []string{"decision", "rejection", "body", "outcome", "retirement", "retryAfterMs"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.FailureData](), Rules: []ConditionalRule{
+		{When: whenEquals("recovery", string(protocol.RecoverWait)), Required: []string{"retryAfterMs"}},
+	}})
 	registerSessionConditions(s)
 	registerHookConditions(s)
 	registerPluginTerminalConditions(s)
@@ -111,20 +72,15 @@ func registerObjectConstraints(s *Shapes) {
 	registerGoalConditions(s)
 	registerItemConditions(s)
 	registerMCPConditions(s)
-	registerArtifactConditions(s)
-}
-
-func registerRequiredAnyConstraints(s *Shapes) {
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.ModelTokenLimits](),
-		Rules:  []ConditionalRule{{RequiredAny: []string{"contextWindow", "maxInputTokens", "maxOutputTokens"}}},
-	})
+	registerArchiveConditions(s)
 }
 
 func registerCarriedShapes(s *Shapes) {
+	s.carriedShape(CarriedSpec{Carrier: "history.fork.remap", GoType: typeOf[[]protocol.IdentityMap]()})
+	s.carriedShape(CarriedSpec{Carrier: protocol.ArchiveRevision, GoType: typeOf[protocol.Archive]()})
+	s.carriedShape(CarriedSpec{Carrier: protocol.TrajectoryRevision, GoType: typeOf[protocol.Trajectory]()})
 	s.carriedShape(CarriedSpec{Carrier: "params." + protocol.CommandMember, GoType: typeOf[protocol.CommandIn]()})
-	s.carriedShape(CarriedSpec{Carrier: "params." + protocol.RequestMetaMember, GoType: typeOf[protocol.RequestMeta]()})
-	s.carriedShape(CarriedSpec{Carrier: "error.data", GoType: typeOf[protocol.RPCFailureData]()})
+	s.carriedShape(CarriedSpec{Carrier: "error.data", GoType: typeOf[protocol.FailureData]()})
 	s.carriedShape(CarriedSpec{Carrier: protocol.HTTPProblemMediaType, GoType: typeOf[protocol.HTTPProblem]()})
 }
 
@@ -132,7 +88,7 @@ func registerValueConstraints(s *Shapes) {
 	registerCollectionValues(s)
 	registerSessionValues(s)
 	registerProjectValues(s)
-	registerArtifactValues(s)
+	registerArchiveValues(s)
 	registerRunValues(s)
 	registerTrajectoryValues(s)
 	registerPlanValues(s)
@@ -146,7 +102,6 @@ func registerValueConstraints(s *Shapes) {
 	registerPluginValues(s)
 	registerProviderValues(s)
 	registerModelValues(s)
-	registerItemValues(s)
 	registerToolValues(s)
 	registerAuthoringContextValues(s)
 	registerGoalValues(s)
@@ -164,6 +119,7 @@ func registerCollectionValues(s *Shapes) {
 		GoType: typeOf[protocol.PageQuery](),
 		Constraints: []FieldConstraint{
 			{Field: "limit", Kind: ConstraintPositive},
+			{Field: "limit", Kind: ConstraintMaximum, Limit: pagination.MaximumPageSize},
 			{Field: "cursor", Kind: ConstraintMaxLength, Limit: protocol.MaximumPaginationCursorCharacters},
 		},
 	})
@@ -185,13 +141,6 @@ func nonNegative[Shape any](s *Shapes, fields ...string) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[Shape](), Constraints: constraints})
 }
 
-func exactRevision() []FieldConstraint {
-	return []FieldConstraint{
-		{Field: "revision", Kind: ConstraintPositive},
-		{Field: "revision", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger},
-	}
-}
-
 func boundedIdentity(field string, maximumCharacters int64) []FieldConstraint {
 	return []FieldConstraint{
 		{Field: field, Kind: ConstraintIdentity},
@@ -205,4 +154,23 @@ func requiredResourceIdentity(field string) []FieldConstraint {
 
 func resourceIdentity(field string) []FieldConstraint {
 	return boundedIdentity(field, protocol.MaximumResourceIdentityCharacters)
+}
+
+func registerShellConstraints(s *Shapes) {
+	nonEmpty[protocol.ShellKey](s, "sessionId", "shellId")
+	nonEmpty[protocol.ReleaseShellRequest](s, "version")
+	nonEmpty[protocol.ListShellsRequest](s, "sessionId")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Shell](), Constraints: []FieldConstraint{
+		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "sessionId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty}, wideField("first"), wideField("next"),
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellStart](), Constraints: []FieldConstraint{wideField("from")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellData](), Constraints: []FieldConstraint{wideField("offset"), wideField("next"), {Field: "shellId", Kind: ConstraintNonEmpty}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellExit](), Constraints: []FieldConstraint{wideField("next"), {Field: "shellId", Kind: ConstraintNonEmpty}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ShellGap](), Constraints: []FieldConstraint{wideField("requested"), wideField("first"), wideField("next")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.WatchShellRequest](), Constraints: []FieldConstraint{wideField("offset")}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ShellExit](), Rules: []ConditionalRule{
+		{AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.ShellExited), string(protocol.ShellLost)}}}},
+		{When: whenEquals("state", string(protocol.ShellLost)), Forbidden: []string{"exitCode", "signal"}},
+		{When: whenPresent("exitCode"), Forbidden: []string{"signal"}},
+	}})
 }

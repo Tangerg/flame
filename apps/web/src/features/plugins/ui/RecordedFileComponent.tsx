@@ -2,7 +2,7 @@ import { useMemo, type ComponentType, type ReactNode } from "react";
 import { type CapturedFile } from "@flame/component-sdk";
 import { type WorkspaceFileRendererProps } from "@/features/workspace/public/views";
 export function RecordedFileComponent({
-  cwd,
+  source,
   path,
   content,
   startLine,
@@ -16,14 +16,14 @@ export function RecordedFileComponent({
   const file = useMemo<CapturedFile>(
     () =>
       Object.freeze({
-        workspace: cwd ? Object.freeze({ path: cwd }) : undefined,
+        source: Object.freeze({ ...source }),
         path,
         content,
         startLine,
         totalLines,
         truncated: truncated === true,
       }),
-    [cwd, path, content, startLine, totalLines, truncated],
+    [source, path, content, startLine, totalLines, truncated],
   );
   if (startLine !== 1 || truncated) return fallback;
   return <Entry file={file} fallback={fallback} />;

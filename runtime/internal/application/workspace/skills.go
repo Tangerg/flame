@@ -12,11 +12,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/sdk/go/skill"
-
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/skill"
+
 	"github.com/samber/lo"
 )
 
@@ -29,12 +30,13 @@ type SkillCatalog interface {
 
 type SkillCurator interface {
 	List(ctx context.Context) ([]skills.Entry, error)
-	Move(ctx context.Context, name string, destination skills.Lifecycle, receipt operation.ReplayClaim) error
+	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, receipt operation.ReplayClaim, result []byte, validateProvider func(context.Context) error) error
 	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error
 	RecoverPendingMove(ctx context.Context) error
 }
 
 type SkillProposals interface {
+	LibraryProvider(context.Context) (extension.ContributionSource, error)
 	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
 	ListProposals(ctx context.Context, repositoryRoot string) ([]skills.ProposalReview, error)
 	ApproveProposal(ctx context.Context, repositoryRoot string, ref skills.ProposalRef) error
@@ -137,8 +139,20 @@ func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
 	return entries, nil
 }
 
-func (s *Skills) Move(ctx context.Context, name string, destination skills.Lifecycle, receipt operation.ReplayClaim) error {
-	return s.curator.Move(ctx, name, destination, receipt)
+func (s *Skills) LibraryProvider(ctx context.Context) (extension.ContributionSource, error) {
+	return s.proposals.LibraryProvider(ctx)
+}
+func (s *Skills) Move(ctx context.Context, provider extension.ContributionSource, entry skills.Entry, destination skills.Lifecycle, receipt operation.ReplayClaim, result []byte) error {
+	return s.curator.Move(ctx, entry, destination, receipt, result, func(tx context.Context) error {
+		current, err := s.proposals.LibraryProvider(tx)
+		if err != nil {
+			return err
+		}
+		if current != provider {
+			return plugin.ErrStale
+		}
+		return nil
+	})
 }
 
 func (s *Skills) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error {
@@ -169,8 +183,8 @@ func (s *Skills) Proposals(ctx context.Context, cwd string) ([]skills.ProposalRe
 	if err != nil {
 		return nil, err
 	}
-	if len(proposals) > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
-		return nil, fmt.Errorf("%w: review catalog contains %d proposals", skills.ErrProposalQueueFull, len(proposals))
+	if open := lo.CountBy(proposals, func(p skills.ProposalReview) bool { return p.Status == skills.ReviewOpen }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
+		return nil, fmt.Errorf("%w: review catalog contains %d pending proposals", skills.ErrProposalQueueFull, open)
 	}
 	for index, proposal := range proposals {
 		if err := proposal.Validate(); err != nil {

@@ -1,3 +1,5 @@
+import { readArchive } from "./transfer";
+
 import {
   asRunId,
   asSessionId,
@@ -6,7 +8,6 @@ import {
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, HTTP_ENDPOINTS } from "@flame/runtime-client/wire";
 import { afterEach, expect, it, vi } from "vitest";
-import { runtimeRequestMeta } from "@/app/runtimeProtocol";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
 import { PluginStorageError } from "@/extensions/storage";
@@ -21,14 +22,13 @@ import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
+import { awaitRun, within, waitingSet, onlyApproval, response, sessionKey } from "./observation";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 const distributionInstructions = "You assist with the team's research and reporting.";
 const fixture = useRuntimeFixture("runtime-credentials", {
   packages: ["goals", "memory", "providers", "schedules"],
   instructions: distributionInstructions,
-  withLocalToken: true,
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -49,7 +49,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
     title: "Imported after desktop startup",
   });
   const sourceId = asSessionId(source.card.session.id);
-  const { artifact } = await fixture.client.sessions.export(sourceId, "json");
+  const artifact = await readArchive(fixture.client, sourceId);
   if (!artifact) throw new Error("the Runtime did not export a Session artifact");
   await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));
   const projectInstructions = "Cite the current data collection date.";
@@ -62,6 +62,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
     projectId: project.id,
   });
   const goalSessionId = asSessionId(goalSession.card.session.id);
+  const goalKey = { sessionId: goalSessionId, historyId: goalSession.card.session.historyId };
   const gate = createProviderGate("E2E_GOAL_AFTER_CREDENTIAL");
   fixture.providerGate = gate;
 
@@ -77,7 +78,6 @@ it("dispatches both commands after the desktop host supplies its local credentia
         };
       },
     },
-    runtimeRequestMeta,
     new MemoryMutationStorage(),
   );
   const notices: string[] = [];
@@ -175,7 +175,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
     if (!goalCommands) throw new Error("the Goal command target was not bound");
     const objective = "E2E_GOAL_AFTER_CREDENTIAL verify desktop startup.";
     const [importOutcome, goalOutcome] = await Promise.allSettled([
-      createSessionImport()(
+      createSessionImport(async () => true)(
         {
           runtime: connection.client(),
           track: (operation) => operation(signal),
@@ -185,7 +185,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
         { signal, pickTextFile: async () => JSON.stringify(artifact) },
         (key) => key,
       ),
-      goalCommands.start({ sessionId: goalSessionId, objective }),
+      goalCommands.start({ ...goalKey, objective }),
     ]);
     expect.soft(importOutcome).toEqual({ status: "fulfilled", value: "import.success" });
     expect.soft(agent.access.getActiveSessionId()).toBe(sourceId);
@@ -199,7 +199,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
         },
       },
     });
-    await expect(fixture.client.goals.get(goalSessionId)).resolves.toMatchObject({
+    expect((await fixture.client.goals.get(goalKey)).current).toMatchObject({
       sessionId: goalSessionId,
       objective,
       status: "active",
@@ -217,6 +217,8 @@ it("dispatches both commands after the desktop host supplies its local credentia
     expect(system).not.toContain("You are Flame, an AI agent that works with the user");
   } finally {
     importOwner.abort();
+    const { current: goal } = await fixture.client.goals.get(goalKey);
+    const paused = goal?.status === "active" ? await fixture.client.goals.stop(goal) : goal;
     gate.release.resolve();
     fixture.providerGate = undefined;
     if (kernel) await stopKernel(kernel);
@@ -224,8 +226,12 @@ it("dispatches both commands after the desktop host supplies its local credentia
     agent.dispose();
     notifications.dispose();
     await connection.dispose();
-    const goal = await fixture.client.goals.get(goalSessionId);
-    if (goal) await fixture.client.goals.clear(goal);
+    if (paused) {
+      await expect(
+        fixture.client.sessions.delete(await fixture.deletionTarget(goalSessionId)),
+      ).rejects.toMatchObject({ data: { code: "session_busy" } });
+      await fixture.client.goals.clear(paused);
+    }
     await fixture.client.sessions.delete(await fixture.deletionTarget(goalSessionId));
     const imported = (await fixture.client.sessions.list().autoPagingToArray()).some(
       ({ session: { id } }) => id === sourceId,
@@ -254,7 +260,6 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
           localFilesystemEndpoint: null,
         }),
       },
-      runtimeRequestMeta,
       new MemoryMutationStorage(),
     );
     await connection.initialize();
@@ -343,7 +348,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       createHttpTransport({
         baseUrl: endpoint,
         localToken: token,
-        expectedRuntimeStore: "other-store",
+        expectedScope: "other-store",
       }),
     );
     try {
@@ -356,19 +361,11 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       .client()
       .sessions.create({ workspaceId: fixture.workspaceId, title: "Original remote task" });
     const start = await web.client().runs.start({
-      sessionId: asSessionId(session.card.session.id),
-      input: [{ type: "text", text: "E2E_APPROVAL run the command after approval." }],
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_APPROVAL run the command after approval." }],
     });
-    const runId = asRunId(start.result.runId);
-    const events = await collectRunEvents(originalOpeningEvents(start));
-    expect(events.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-    });
-    const original = (await web.client().interrupts.list({ rootRunId: runId })).items[0]
-      ?.interrupts[0];
-    if (original?.type !== "approval")
-      throw new Error("Runtime did not retain an original approval");
+    const runId = asRunId(start.runId);
+    const original = onlyApproval(await waitingSet(web.client(), start));
     await web.close();
     expect(
       (await desktop.access.endpoint.trustRuntime(endpoint, "Shared Runtime", store, token)).kind,
@@ -376,21 +373,19 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
     await desktop.access.status.refresh();
     const saved = await desktop.client().sessions.get(asSessionId(session.card.session.id));
     expect(saved.card.session.workspaceId).toBe(session.card.session.workspaceId);
-    expect(
-      (await desktop.client().interrupts.list({ rootRunId: runId })).items[0]?.interrupts[0],
-    ).toEqual(original);
-    const resumed = await desktop.client().runs.respond({
-      runId,
-      responses: [{ itemId: original.itemId, response: { type: "approval", decision: "approve" } }],
-    });
-    await collectRunEvents(originalOpeningEvents(resumed));
+    const set = await waitingSet(desktop.client(), start);
+    expect(onlyApproval(set)).toEqual(original);
+    await desktop
+      .client()
+      .runs.respond(response(set, { requestId: original.id, decision: "allow" }));
+    await awaitRun(fixture.client, start);
     const browserAgain = await connect("web", webPreferences, saveOneRegistration);
     try {
       expect(browserAgain.access.endpoint.applyRuntimeEndpoint(endpoint, token).kind).toBe(
         "applied",
       );
       await expect(
-        browserAgain.client().interrupts.list({ rootRunId: runId }),
+        browserAgain.client().requests.list({ ...sessionKey(start), rootRunId: runId }),
       ).resolves.toMatchObject({ items: [] });
       await expect(
         browserAgain

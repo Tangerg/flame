@@ -28,7 +28,7 @@ const embeddingBatchChunks = 32
 
 func hostEmbedding(host frame.Service) resolveEmbedding {
 	return func(context.Context) (embed, error) {
-		if host == nil {
+		if !host.Valid() {
 			return nil, errors.New("knowledge base: the Runtime host is required")
 		}
 		return func(ctx context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {

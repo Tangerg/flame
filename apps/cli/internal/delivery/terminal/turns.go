@@ -28,7 +28,7 @@ func (t *transcriptView) pinnedTurn() turnChoice {
 	if !t.scroll.FollowingEnd() {
 		first, _ := t.content.Visible()
 		for i := t.content.BlockIndex(first); i >= 0; i-- {
-			id := t.content.BlockAt(i)
+			id := t.content.ItemAt(i).ID()
 			if user, ok := t.userTurn(id); ok {
 				top, _, found := t.content.Layout().Extent(id)
 				if found && top < t.content.Layout().StartRow()+t.scroll.Offset() {
@@ -44,7 +44,7 @@ func (t *transcriptView) pinnedTurn() turnChoice {
 func (t *transcriptView) turns() []turnChoice {
 	var turns []turnChoice
 	for i := range t.content.Len() {
-		id := t.content.BlockAt(i)
+		id := t.content.ItemAt(i).ID()
 		if user, ok := t.userTurn(id); ok {
 			turns = append(turns, turnChoice{id: id, origin: t.entries[id].origin, source: user.source})
 		}
@@ -71,7 +71,7 @@ func (t *transcriptView) previewTurn(origin entryOrigin, width int) []text.Line 
 	var reply string
 	calls := 0
 	for i := range t.content.Len() {
-		id := t.content.BlockAt(i)
+		id := t.content.ItemAt(i).ID()
 		entry := t.entries[id]
 		if user, ok := t.userTurn(id); ok {
 			if prompt != nil {

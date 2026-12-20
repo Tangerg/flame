@@ -6,36 +6,23 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-type DroppedRun struct {
-	Run       run.Run
-	UserInput []transcript.ContentBlock
-}
-
 type RollbackResult struct {
-	Session CatalogEntry
-	Dropped []DroppedRun
+	Maintenance Maintenance
+	Opening     *InputRecord
 }
 
-type RollbackBasis struct {
-	LastRootRunID identity.RunID
-	WorkspacePath string
-}
-
-func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis RollbackBasis, complete operation.Reply[RollbackResult]) error {
-	releaseSession, err := c.claimSessionMutation(ctx, sessionID)
+func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis RestoreBasis, complete operation.Reply[RollbackResult]) error {
+	release, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	defer releaseSession()
-	current, err := c.Get(ctx, sessionID)
+	defer release()
+	op, err := c.beginMaintenance(ctx, sessionID, basis, false)
 	if err != nil {
 		return err
 	}
@@ -43,29 +30,11 @@ func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.Se
 	if err != nil {
 		return err
 	}
-	if err := boundary.requireBasis(basis, current.Workspace().Path()); err != nil {
-		return err
-	}
-	return c.completeRollback(ctx, sessionID, boundary, complete)
+	return c.completeRollback(ctx, op, boundary, complete)
 }
 
 type resolvedRollbackBoundary struct {
 	timeline transcript.Boundary
-	runs     []run.Run
-}
-
-func (r resolvedRollbackBoundary) requireBasis(basis RollbackBasis, workspacePath string) error {
-	var lastRoot identity.RunID
-	for _, value := range slices.Backward(r.runs) {
-		if value.Lineage().IsRoot() {
-			lastRoot = value.ID()
-			break
-		}
-	}
-	if lastRoot != basis.LastRootRunID || workspacePath != basis.WorkspacePath {
-		return session.ErrRevisionConflict
-	}
-	return nil
 }
 
 func (c *Coordinator) resolveRollbackBoundary(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID) (resolvedRollbackBoundary, error) {
@@ -77,7 +46,7 @@ func (c *Coordinator) resolveRollbackBoundary(ctx context.Context, sessionID ide
 	if err != nil {
 		return resolvedRollbackBoundary{}, err
 	}
-	return resolvedRollbackBoundary{timeline: boundary, runs: runs}, nil
+	return resolvedRollbackBoundary{timeline: boundary}, nil
 }
 
 func (r resolvedRollbackBoundary) keepingHistory() resolvedRollbackBoundary {
@@ -87,61 +56,39 @@ func (r resolvedRollbackBoundary) keepingHistory() resolvedRollbackBoundary {
 
 func (r resolvedRollbackBoundary) keepsHistory() bool { return len(r.timeline.Dropped) == 0 }
 
-func (r resolvedRollbackBoundary) survivingContinuation() (run.Run, bool) {
-	dropped := make(map[identity.RunID]struct{}, len(r.timeline.Dropped))
-	for _, node := range r.timeline.Dropped {
-		dropped[node.ID] = struct{}{}
-	}
-	for _, value := range r.runs {
-		if value.State().IsTerminal() {
-			continue
-		}
-		if _, cut := dropped[value.ID()]; !cut {
-			return value, true
-		}
-	}
-	return run.Run{}, false
-}
-
-func (c *Coordinator) completeRollback(ctx context.Context, sessionID identity.SessionID, boundary resolvedRollbackBoundary, complete operation.Reply[RollbackResult]) error {
+func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boundary resolvedRollbackBoundary, complete operation.Reply[RollbackResult]) error {
 	if boundary.keepsHistory() {
 		return complete(ctx, func(tx context.Context) (RollbackResult, error) {
-			return c.rollbackResult(tx, sessionID, nil)
+			recorded, err := c.advanceOperation(tx, op, Committed)
+			return RollbackResult{Maintenance: recorded}, err
 		})
 	}
-	return c.applyRollback(ctx, sessionID, boundary.timeline, func(ctx context.Context, plan RollbackPlan) error {
+	return c.applyRollback(ctx, op.SessionID, boundary.timeline, func(ctx context.Context, plan RollbackPlan) error {
 		return complete(ctx, func(tx context.Context) (RollbackResult, error) {
-			items, err := c.transcript.List(tx, sessionID)
+			// An early stop can leave the opening accepted but unapplied. The
+			// transcript alone cannot reconstruct that draft.
+			records, err := c.material.ReadInputs(tx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID, IncludeBlocks: true})
 			if err != nil {
 				return RollbackResult{}, err
 			}
-			dropped := boundary.projectDroppedRuns(transcript.OpeningUserMessagesByRun(items))
+			drop := make(map[identity.RunID]bool, len(boundary.timeline.Dropped))
+			for _, node := range boundary.timeline.Dropped {
+				drop[node.ID] = true
+			}
+			var opening *InputRecord
+			for _, input := range records {
+				if drop[input.RootRunID] && input.Origin == transcript.UserInputOpening {
+					opening = &input
+					break
+				}
+			}
 			if err := c.writes.ApplyRollback(tx, plan); err != nil {
 				return RollbackResult{}, err
 			}
-			return c.rollbackResult(tx, sessionID, dropped)
+			recorded, err := c.advanceOperation(tx, op, Committed)
+			return RollbackResult{Maintenance: recorded, Opening: opening}, err
 		})
 	})
-}
-
-func (c *Coordinator) rollbackResult(ctx context.Context, sessionID identity.SessionID, dropped []DroppedRun) (RollbackResult, error) {
-	view, err := c.sessions.CatalogEntry(ctx, sessionID)
-	if err != nil {
-		return RollbackResult{}, err
-	}
-	return RollbackResult{Session: view, Dropped: dropped}, nil
-}
-
-func (r resolvedRollbackBoundary) projectDroppedRuns(inputs map[identity.RunID][]transcript.ContentBlock) []DroppedRun {
-	byID := make(map[identity.RunID]run.Run, len(r.runs))
-	for _, value := range r.runs {
-		byID[value.ID()] = value
-	}
-	dropped := make([]DroppedRun, 0, len(r.timeline.Dropped))
-	for _, node := range r.timeline.Dropped {
-		dropped = append(dropped, DroppedRun{Run: byID[node.ID], UserInput: inputs[node.ID]})
-	}
-	return dropped
 }
 
 func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.SessionID, boundary transcript.Boundary, commit func(context.Context, RollbackPlan) error) error {

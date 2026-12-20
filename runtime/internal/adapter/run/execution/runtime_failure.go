@@ -68,8 +68,7 @@ func (i *interactionSession) observeHeldEffects(inspection scoperun.TreeInspecti
 			if !include(pending) {
 				continue
 			}
-			settled := scoperun.EffectSettled{ID: pending.Request.ID(), Outcome: pending.Outcome, Failure: pending.Failure}
-			effect, err := i.observeUnresolvedEffect(pending.Request.ProgramRef(), pending.Request.Effect(), settled)
+			effect, err := i.observeUnresolvedEffect(pending)
 			if err != nil {
 				return nil, err
 			}
@@ -79,25 +78,26 @@ func (i *interactionSession) observeHeldEffects(inspection scoperun.TreeInspecti
 	return held, nil
 }
 
-func (i *interactionSession) observeUnresolvedEffect(program scoperun.ProgramRef, effect scoperun.Effect, settled scoperun.EffectSettled) (unresolvedExecutionEffect, error) {
-	observation := unresolvedExecutionEffect{id: settled.ID}
-	if settled.Failure != nil {
-		i.effectFailures.record(settled.ID, errors.New(settled.Failure.Message()))
+func (i *interactionSession) observeUnresolvedEffect(pending scoperun.PendingEffect) (unresolvedExecutionEffect, error) {
+	observation := unresolvedExecutionEffect{id: pending.Request.ID()}
+	failure, interrupted := pending.Outcome.Interruption()
+	if interrupted {
+		i.effectFailures.record(observation.id, errors.New(failure.Message()))
 	}
-	if _, known := i.state.deployments.interactions[program]; !known {
+	if _, known := i.state.deployments.interactions[pending.Request.ProgramRef()]; !known {
 		return observation, nil
 	}
-	_, model, err := interaction.ModelCallFromEffect(effect)
-	observation.modelCall = model
-	if err != nil || !model || settled.Failure != nil || !settled.Outcome.Valid() {
+	intent, err := interaction.DecodeDispatchIntent(pending.Request.Effect())
+	_, observation.modelCall = intent.(interaction.ModelCallIntent)
+	if err != nil || !observation.modelCall || interrupted || !pending.Outcome.Valid() {
 		return observation, err
 	}
-	settlement, err := interaction.ModelSettlementFromRecord(settled)
+	settlement, err := interaction.DecodeModelSettlement(pending.Outcome)
 	if err != nil {
 		return observation, err
 	}
 	if settlement.Failure != "" {
-		i.effectFailures.record(settled.ID, errors.New(settlement.Failure))
+		i.effectFailures.record(observation.id, errors.New(settlement.Failure))
 	}
 	return observation, nil
 }

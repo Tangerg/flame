@@ -1,7 +1,8 @@
 export const en: Record<string, string> = {
   "providers.connection.remove": "Remove saved connection",
   "providers.connection.remove.title": "Remove the saved connection?",
-  "providers.connection.remove.body": "Flame will remove the saved base URL and API key for {{provider}}.",
+  "providers.connection.remove.body":
+    "Flame will remove the saved base URL and API key for {{provider}}.",
   "providers.connection.removed": "Saved connection removed.",
   "providers.apiKey.replace": "Replace API key…",
   "providers.apiKey.clear": "Remove stored key",
@@ -19,7 +20,8 @@ export const en: Record<string, string> = {
   "providers.baseUrl.invalid":
     "Enter an HTTP(S) URL without credentials, query, or fragment.",
   "providers.baseUrl.aria": "{{provider}} base URL",
-  "providers.key": "Key {{masked}}",
+  "providers.key": "API key configured",
+  "providers.testOutcome.unknown": "The connection test outcome is unknown.",
   "providers.fromEnv": "From environment",
   "providers.save": "Save",
   "providers.saving": "Saving…",

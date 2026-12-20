@@ -40,7 +40,7 @@ func shellGate(t *testing.T, workspace, gate string) func() {
 
 func TestInteractiveFollowForegroundShell(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	advance := shellGate(t, hosted.workspace, "advance")
 	finish := shellGate(t, hosted.workspace, "finish")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 23}, nil, "--notifications=false")
@@ -178,16 +178,16 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 }
 
 func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
-	for _, decision := range []protocol.ApprovalDecision{protocol.ApprovalApprove, protocol.ApprovalDeny} {
+	for _, decision := range []protocol.AnswerDecision{protocol.DecisionAllow, protocol.DecisionDeny} {
 		t.Run(string(decision), func(t *testing.T) {
 			testLiveOutputDuringApprovalDelivery(t, decision)
 		})
 	}
 }
 
-func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.ApprovalDecision) {
+func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.AnswerDecision) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	target, err := url.Parse(hosted.endpoint)
+	target, err := url.Parse(hosted.remote.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,12 +205,12 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Approv
 		proxy.ServeHTTP(w, req)
 	}))
 	t.Cleanup(server.Close)
-	hosted.endpoint = server.URL
+	hosted.remote.Endpoint = server.URL
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once")
-	if decision == protocol.ApprovalDeny {
+	if decision == protocol.DecisionDeny {
 		writeTerminalInput(t, session, "5\tmanual review")
 		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
 	}
@@ -221,7 +221,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Approv
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
 	close(resume)
-	if decision == protocol.ApprovalDeny {
+	if decision == protocol.DecisionDeny {
 		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", protocol.ProblemToolRejected)
 		if screen := strings.Join(denied.Rows(), "\n"); strings.Contains(screen, "r output") || strings.Contains(screen, "r details") {
 			t.Fatal("the live reader retained a log after denial")
@@ -242,7 +242,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	// Drop only the reader's first connection, leaving the Run and the
 	// Runtime event stream intact. Hold recovery until the worker progresses.
-	target, err := url.Parse(hosted.endpoint)
+	target, err := url.Parse(hosted.remote.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 		proxy.ServeHTTP(w, req)
 	}))
 	t.Cleanup(server.Close)
-	hosted.endpoint = server.URL
+	hosted.remote.Endpoint = server.URL
 	split := shellGate(t, hosted.workspace, "split")
 	advance := shellGate(t, hosted.workspace, "advance")
 	finish := shellGate(t, hosted.workspace, "finish")
@@ -313,7 +313,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 
 func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	other := observePTYRuntime(t, hosted.endpoint)
+	other := observePTYRuntime(t, hosted.remote)
 	release := shellGate(t, hosted.workspace, "release")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 23}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -349,7 +349,7 @@ func TestInteractiveFollowRetainedShellAfterHandoff(t *testing.T) {
 	if err != nil || len(shells) != 1 {
 		t.Fatalf("second client could not find the log: %+v %v", shells, err)
 	}
-	if err := other.ReleaseSessionShell(t.Context(), protocol.SessionShellRequest{SessionID: sessionID, ShellID: shells[0].ID}); err != nil {
+	if err := other.ReleaseSessionShell(t.Context(), protocol.ReleaseShellRequest{ShellKey: protocol.ShellKey{SessionID: sessionID, ShellID: shells[0].ID}, Version: shells[0].Version}); err != nil {
 		t.Fatal(err)
 	}
 	screen = waitForVisibleTerminalText(t, session, "Reader", "released", "watcher finished")
@@ -408,7 +408,7 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 
 func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	shellGate(t, hosted.workspace, "release")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -418,7 +418,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "[1 shell]")
 	sessionID := readPTYSession(t, connection).Session.ID
 	shells, err := connection.ListSessionShells(t.Context(), sessionID)
-	if err != nil || len(shells) != 1 || shells[0].Exit != nil {
+	if err != nil || len(shells) != 1 || shells[0].State != protocol.ShellRunning {
 		t.Fatalf("running watcher: %+v, %v", shells, err)
 	}
 	id := shells[0].ID
@@ -437,7 +437,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "wATcher", "stopped", "alt+d release")
 	shells, err = connection.ListSessionShells(t.Context(), sessionID)
-	if err != nil || len(shells) != 1 || shells[0].ID != id || shells[0].Exit == nil || !shells[0].Exit.Killed {
+	if err != nil || len(shells) != 1 || shells[0].ID != id || shells[0].State != protocol.ShellExited || shells[0].Signal == "" {
 		t.Fatalf("stopped watcher: %+v, %v", shells, err)
 	}
 	writeTerminalInput(t, session, "\x1bd")
@@ -456,7 +456,7 @@ func TestInteractiveControlShellFromFilteredList(t *testing.T) {
 
 func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect a paged build\r")
@@ -501,7 +501,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 
 func TestInteractiveControlRetainedShell(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	shellGate(t, hosted.workspace, "release")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -510,7 +510,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "branch completed", "enter send")
 	snapshot := readPTYSession(t, connection)
-	list := func() []protocol.SessionShell {
+	list := func() []protocol.Shell {
 		t.Helper()
 		shells, err := connection.ListSessionShells(t.Context(), snapshot.Session.ID)
 		if err != nil {
@@ -519,7 +519,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 		return shells
 	}
 	shells := list()
-	if len(shells) != 1 || shells[0].Exit != nil {
+	if len(shells) != 1 || shells[0].State != protocol.ShellRunning {
 		t.Fatalf("expected a running watcher: %+v", shells)
 	}
 	id := shells[0].ID
@@ -536,14 +536,14 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "watcher ready", "s stop")
-	if current := list(); len(current) != 1 || current[0].Exit != nil {
+	if current := list(); len(current) != 1 || current[0].State != protocol.ShellRunning {
 		t.Fatalf("default confirmation stopped the watcher: %+v", current)
 	}
 	writeTerminalInput(t, session, "s")
 	waitForVisibleTerminalText(t, session, "Stop background shell", id)
 	writeTerminalInput(t, session, "\x1b[B\r")
 	screen = waitForVisibleTerminalText(t, session, "watcher ready", "stopped", "d release")
-	if current := list(); len(current) != 1 || current[0].ID != id || current[0].Exit == nil || !current[0].Exit.Killed {
+	if current := list(); len(current) != 1 || current[0].ID != id || current[0].State != protocol.ShellExited || current[0].Signal == "" {
 		t.Fatalf("stop did not retain the original log: %+v", current)
 	}
 	clickTerminalLabel(t, session, screen, "d release")

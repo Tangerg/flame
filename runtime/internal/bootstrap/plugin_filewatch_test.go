@@ -58,8 +58,8 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	fault := newLostOpeningFault()
 	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "filewatch"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	makeRequest := installedCapabilityRequests(t, installed, "filewatch-operations", testsupport.FilewatchCapabilityJSON)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	makeRequest := installedCapabilityRequests(t, installed, "filewatch-operations")
 	wait := func(check func() bool) {
 		t.Helper()
 		deadline := time.After(10 * time.Second)
@@ -97,15 +97,15 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	draft.Instructions = "Inspect the original observed source."
 	var existing *protocol.SessionInfo
 	if follow {
-		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original analysis", WorkspaceID: workspace.ID}, "original-work").(*protocol.SessionInfo)
+		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original analysis", WorkspaceID: workspace.ID}, fixtureCommandKey("original-work")).(*protocol.SessionInfo)
 		draft.TargetSessionId = &existing.ID
 	} else {
 		draft.Provider, draft.Model = new(cfg.defaultSelection.Provider()), new(cfg.defaultSelection.Model())
 	}
 	initial := makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft})
-	configured := r.mustPluginCall(initial, "configure-source")
+	configured := r.mustPluginCall(initial, fixtureCommandKey("configure-source"))
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 2) })
-	waitForChange := watchPluginData(r)
+	waitForChange := watchPluginData(r, installed.source("filewatch-operations"))
 	if err := os.WriteFile(path, []byte("external source edit"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			t.Fatal("continued Run did not reach the model")
 		}
 	}
-	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}), "disable-source")
+	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}), fixtureCommandKey("disable-source"))
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseDisabled, 3) })
 	if follow {
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunID), "").(*protocol.RunDetail).Run
@@ -172,7 +172,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		t.Fatal("the Run must receive the original rule and observed paths without file contents")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	wait(func() bool { values := events(); return len(values) == 1 && values[0].Destination != nil })
 	values := events()
 	settled := capture(values[0].Id)
@@ -188,7 +188,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			t.Fatal("continuation changed the Session default")
 		}
 	}
-	if replay := r.mustPluginCall(initial, "configure-source"); replay != configured {
+	if replay := r.mustPluginCall(initial, fixtureCommandKey("configure-source")); replay != configured {
 		t.Fatal("configure replay replaced the disabled rule")
 	}
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseDisabled, 3) })
@@ -197,7 +197,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		t.Fatalf("disabled rule changed after receipt replay: %+v", disabled)
 	}
 	draft.Instructions = "Inspect the second observed source."
-	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "3"), Trigger: &draft}), "rearm-source")
+	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "3"), Trigger: &draft}), fixtureCommandKey("rearm-source"))
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 4) })
 	if err := os.WriteFile(path, []byte("second external source edit"), 0600); err != nil {
 		t.Fatal(err)

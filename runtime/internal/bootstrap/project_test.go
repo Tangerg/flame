@@ -10,18 +10,22 @@ import (
 func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
-	research := r.must("projects.create", protocol.CreateProjectRequest{Name: "Payments API"}, "research").(*protocol.Project)
-	review := r.must("projects.create", protocol.CreateProjectRequest{Name: "Compliance review"}, "review").(*protocol.Project)
-	member := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare vendors", ProjectID: research.ID}, "member").(*protocol.SessionInfo)
-	draft := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Draft checklist"}, "draft").(*protocol.SessionInfo)
+	research := r.must("projects.create", protocol.CreateProjectRequest{Name: "Payments API"}, fixtureCommandKey("research")).(*protocol.Project)
+	review := r.must("projects.create", protocol.CreateProjectRequest{Name: "Compliance review"}, fixtureCommandKey("review")).(*protocol.Project)
+	matches := r.must("projects.list", protocol.ListProjectsRequest{Search: "PAYments"}, "").(*protocol.Page[protocol.Project])
+	if len(matches.Data) != 1 || matches.Data[0].ID != research.ID {
+		t.Fatalf("wrong project search: %+v", matches)
+	}
+	member := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare vendors", ProjectID: research.ID}, fixtureCommandKey("member")).(*protocol.SessionInfo)
+	draft := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Draft checklist"}, fixtureCommandKey("draft")).(*protocol.SessionInfo)
 	joined := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: draft.ID, Version: draft.Version,
 		ProjectID: protocol.Set(review.ID),
-	}, "join").(*protocol.Session)
-	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: "prj_missing"}, "orphan", protocol.ErrBindingInvalid)
+	}, fixtureCommandKey("join")).(*protocol.Session)
+	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: "prj_missing"}, fixtureCommandKey("orphan"), protocol.ErrBindingInvalid)
 	r.must("projects.update", protocol.UpdateProjectRequest{
-		ProjectID: research.ID, ExpectedRevision: research.Revision, Archived: new(true),
-	}, "archive")
+		ProjectID: research.ID, Version: research.Version, Archived: new(true),
+	}, fixtureCommandKey("archive"))
 
 	r = reopenPluginRuntime(t, r, &cfg)
 	members := func(id string) []protocol.SessionCard {
@@ -39,7 +43,7 @@ func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
 	}
 	left := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: draft.ID, Version: joined.Version, ProjectID: protocol.Clear[string](),
-	}, "leave").(*protocol.Session)
+	}, fixtureCommandKey("leave")).(*protocol.Session)
 	if left.ProjectID != "" || len(members(review.ID)) != 0 {
 		t.Fatal("leaving retained the Session's Project membership")
 	}

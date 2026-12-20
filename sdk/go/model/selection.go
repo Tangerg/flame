@@ -26,6 +26,11 @@ type Selection struct {
 	reasoningEffort ReasoningEffortIdentity
 }
 
+// SelectionOptions describes the extra keys an installed model currently
+// admits. The provider catalog exposes no request extensions to clients.
+// A provider's private SDK options never form part of this public schema.
+type SelectionOptions struct{}
+
 type Patch struct {
 	Provider        *string `json:"provider,omitzero" jsonschema_description:"Provider ID to use with model. Omit both to keep the current pair or set both to empty strings to use the default."`
 	Model           *string `json:"model,omitzero" jsonschema_description:"Model ID from the selected provider. Setting the pair resets the reasoning effort unless you specify it too."`

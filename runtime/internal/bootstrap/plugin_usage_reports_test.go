@@ -39,12 +39,12 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	makeRequest := installedCapabilityRequests(t, installed, "usage-reports", testsupport.UsageReportsCapabilityJSON)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	loseReply := func(request protocol.CallPluginRequest, key string) {
 		t.Helper()
-		options := protocol.CallMetadata{IdempotencyKey: key}
+		options := protocol.CommandOptions{IdempotencyKey: key}
 		func() {
 			use, _ := r.reserveConnectedBackend(installed.ID)
 			defer func() {
@@ -58,38 +58,42 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 			}
 			defer work.Finish()
 			first := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options)
-			if first.Failure == nil {
-				t.Fatalf("lost %s response became a known success", request.Route.Method)
+			if !errors.Is(first.Failure, protocol.ErrDispatchUnconfirmed) || first.Receipt == nil || first.Receipt.Key != key {
+				t.Fatalf("lost %s response became a known success", request.Operation)
 			}
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
 			for _, call := range []struct {
 				request protocol.CallPluginRequest
-				meta    protocol.CallMetadata
-			}{{request, options}, {list, protocol.CallMetadata{RequestMeta: options.RequestMeta}}} {
+				meta    protocol.CommandOptions
+			}{{request, options}, {list, protocol.CommandOptions{}}} {
 				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 				waiting := r.Endpoint().Invoke(ctx, delivery.PluginsCall, call.request, call.meta)
 				cancel()
-				if !errors.Is(waiting.Failure, context.DeadlineExceeded) {
-					t.Fatalf("%s while the original instance is held: %v", call.request.Route.Method, waiting.Failure)
+				if call.meta.IdempotencyKey != "" {
+					if !errors.Is(ctx.Err(), context.DeadlineExceeded) || !errors.Is(waiting.Failure, protocol.ErrDispatchUnconfirmed) || waiting.Receipt == nil || waiting.Receipt.Key != key {
+						t.Fatalf("%s while the original instance is held: %+v, %v", call.request.Operation, waiting, ctx.Err())
+					}
+				} else if !errors.Is(waiting.Failure, context.DeadlineExceeded) {
+					t.Fatalf("%s while the original instance is held: %v", call.request.Operation, waiting.Failure)
 				}
 			}
 		}()
 		r.mustPluginCall(list, "")
 		r = reopenPluginRuntime(t, r, &cfg)
-		waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+		waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	}
 
 	capture := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: "daily"})
-	loseReply(capture, "original-lost-save")
-	saved := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, capture, "original-lost-save")
+	loseReply(capture, fixtureCommandKey("original-lost-save"))
+	saved := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, capture, fixtureCommandKey("original-lost-save"))
 	headers := pluginOutput[testsupport.UsageReportsListV2Output](r, list, "")
 	if saved.Id == "" || len(headers.Reports) != 1 || headers.Reports[0].Id != saved.Id || headers.Reports[0].ObservedAt != saved.ObservedAt {
 		t.Fatalf("receipt and saved accounting observation disagree: %+v, %+v", saved, headers.Reports)
 	}
 
 	remove := makeRequest(testsupport.UsageReportsDeleteV2Method, testsupport.UsageReportsDeleteV2Input{Id: saved.Id})
-	loseReply(remove, "original-lost-removal")
-	removed := pluginOutput[testsupport.UsageReportsDeleteV2Output](r, remove, "original-lost-removal")
+	loseReply(remove, fixtureCommandKey("original-lost-removal"))
+	removed := pluginOutput[testsupport.UsageReportsDeleteV2Output](r, remove, fixtureCommandKey("original-lost-removal"))
 	if remaining := pluginOutput[testsupport.UsageReportsListV2Output](r, list, ""); removed.Id != saved.Id || len(remaining.Reports) != 0 {
 		t.Fatalf("lost deletion did not settle for %s: %+v, %+v", saved.Id, removed, remaining)
 	}
@@ -100,8 +104,8 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	makeRequest := installedCapabilityRequests(t, installed, "usage-reports", testsupport.UsageReportsCapabilityJSON)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	marker := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "interrupt-capture")
 	reports := func() []*testsupport.UsageReportsHeader {
@@ -122,27 +126,27 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 			t.Fatal(err)
 		}
 		request := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: scenario.period})
-		key := "interrupted-" + scenario.cutpoint
+		key := fixtureCommandKey("interrupted-" + scenario.cutpoint)
 		if scenario.cutpoint == "exit" {
 			if first := r.invoke(delivery.PluginsCall, request, key); first.Failure == nil {
 				t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
 			}
 			r = reopenPluginRuntime(t, r, &cfg)
-			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+			waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 		} else {
-			first := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-			if first.Failure == nil || first.Failure.Code != scenario.code {
-				t.Fatalf("%s: original refusal = %+v, want %s", scenario.cutpoint, first.Failure, scenario.code)
+			first := r.pluginRefusal(request, key)
+			if first.Code != scenario.code {
+				t.Fatalf("%s: original refusal = %+v, want %s", scenario.cutpoint, first, scenario.code)
 			}
 		}
-		recovered := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
-		if recovered.Failure == nil || recovered.Failure.Code != scenario.code {
-			t.Fatalf("%s: recovered refusal = %+v, want %s", scenario.cutpoint, recovered.Failure, scenario.code)
+		recovered := r.pluginRefusal(request, key)
+		if recovered.Code != scenario.code {
+			t.Fatalf("%s: recovered refusal = %+v, want %s", scenario.cutpoint, recovered, scenario.code)
 		}
 		if after := reports(); after == nil || !reflect.DeepEqual(after, before) {
 			t.Fatalf("%s: interrupted command changed the archive: %+v", scenario.cutpoint, after)
 		}
-		fresh := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, request, "fresh-"+scenario.cutpoint)
+		fresh := pluginOutput[testsupport.UsageReportsCaptureV1Output](r, request, fixtureCommandKey("fresh-"+scenario.cutpoint))
 		if after := reports(); fresh.Id == "" || len(after) != len(before)+1 || after[0].Id != fresh.Id || !reflect.DeepEqual(after[1:], before) {
 			t.Fatalf("%s: new capture did not add exactly one report: %+v", scenario.cutpoint, after)
 		}
@@ -153,17 +157,17 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usagereports"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	makeRequest := installedCapabilityRequests(t, installed, "usage-reports", testsupport.UsageReportsCapabilityJSON)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	run := func(key string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, key+"-session").(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, fixtureCommandKey(key+"-session")).(*protocol.SessionInfo)
 		r.runText(session.ID, "Produce one retained model attempt.", key)
 	}
-	run("before-capture")
+	run(fixtureCommandKey("before-capture"))
 	capture := makeRequest(testsupport.UsageReportsCaptureV1Method, testsupport.UsageReportsCaptureV1Input{Period: "daily"})
-	captured := r.mustPluginCall(capture, "save-report")
+	captured := r.mustPluginCall(capture, fixtureCommandKey("save-report"))
 	var header testsupport.UsageReportsCaptureV1Output
 	if err := json.Unmarshal([]byte(captured), &header); err != nil {
 		t.Fatal(err)
@@ -177,18 +181,18 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	if saved.Summary == nil || saved.Summary.Totals == nil || saved.Summary.Totals.Coverage == nil || generatedInteger(t, saved.Summary.Totals.Coverage.Possible) == 0 || saved.Since == nil || saved.Summary.From == nil || saved.ObservedAt != saved.Summary.ObservedAt || *saved.Since != *saved.Summary.From {
 		t.Fatalf("capture lost core evidence or range: %+v", saved)
 	}
-	run("after-capture")
+	run(fixtureCommandKey("after-capture"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	if restored := r.mustPluginCall(get, ""); restored != original {
 		t.Fatalf("saved evidence changed after later work and restart: %s", restored)
 	}
-	if replay := r.mustPluginCall(capture, "save-report"); replay != captured {
+	if replay := r.mustPluginCall(capture, fixtureCommandKey("save-report")); replay != captured {
 		t.Fatal("replay did not return the original capture identity")
 	}
 	remove := makeRequest(testsupport.UsageReportsDeleteV2Method, testsupport.UsageReportsDeleteV2Input{Id: header.Id})
-	r.mustPluginCall(remove, "remove-report")
-	if replay := r.mustPluginCall(capture, "save-report"); replay != captured {
+	r.mustPluginCall(remove, fixtureCommandKey("remove-report"))
+	if replay := r.mustPluginCall(capture, fixtureCommandKey("save-report")); replay != captured {
 		t.Fatal("deletion changed the original capture receipt")
 	}
 	remaining := pluginOutput[testsupport.UsageReportsListV2Output](r, list, "")

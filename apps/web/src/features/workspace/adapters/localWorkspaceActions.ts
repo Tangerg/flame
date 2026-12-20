@@ -1,8 +1,6 @@
 import { type ClientHost } from "@/platform/host";
 import { type LocalWorkspace } from "@/features/workspace/application/localWorkspace";
-function absoluteWorkspacePath(cwd: string, path: string): string {
-  return path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-}
+import { absoluteWorkspacePath } from "@/lib/path";
 
 export function createLocalWorkspaceActions(
   host: Pick<ClientHost, "openPath" | "revealPath" | "openTerminal" | "openBrowserPreview">,

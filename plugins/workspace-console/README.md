@@ -61,15 +61,19 @@ Agent tool `workspace_console_read_terminal` reads a bounded output tail;
 `workspace_console_read_browser_page` reads the current page's URL, title and
 rendered body text, including offscreen text. Main-frame navigation revokes
 the grant, including reloads, fragment changes and History API navigation
-inside the same document. Each tool checks the share, captured Project and
+inside the same document. Each tool checks the share, captured Session, Project and
 physical workspace.
 Stop sharing or close the view to revoke the original reference. Any content
 already returned to a Run remains subject to its ordinary history policy. These
 tools have read-only access. Agent commands still run through Flame's Shell tool.
 
 An authenticated human capability call prepares a one-time, expiring channel
-address for the graphical origin on this machine. The channel is bound to
-loopback and validates that origin before accepting a connection. Interactive
+address for the graphical origin on this machine. Issuance resolves the Session
+and its current Project and physical workspace through Runtime. Tickets expire
+after 30 seconds. The channel is bound to
+loopback and validates that origin before accepting a connection. It requires
+a JSON text `open` within ten seconds. A rejected packet reports a local
+`code` and `message`. The client never replays input. Interactive
 input and frames travel over that channel without becoming Runtime commands or
 plugin receipts. The Chrome control pipe is inherited only by the child;
 rendered websites run in that disposable browser profile. Browser downloads

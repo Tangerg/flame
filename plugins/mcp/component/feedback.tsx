@@ -108,7 +108,9 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
       {t(
         {
           reachable: "mcp.connectionOk",
-          authorizationRequired: "mcpStatus.mcp_authorization_required",
+          invalidCredentials: "mcpStatus.mcp_authorization_required",
+          notConfigured: "mcpStatus.mcp_configuration_failed",
+          unknown: "mcp.testOutcome.failed",
           timedOut: "mcp.testOutcome.timedOut",
           failed: "mcp.testOutcome.failed",
         }[feedback.outcome],

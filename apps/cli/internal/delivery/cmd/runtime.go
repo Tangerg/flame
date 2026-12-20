@@ -4,28 +4,31 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/spf13/cobra"
 )
 
 type RuntimeProfile interface {
-	IdempotencyLimits() protocol.IdempotencyLimits
 	Discovery() protocol.DiscoverResponse
-	ClientCapabilities() *protocol.ClientCapabilities
 	SupportsFeature(string) bool
 }
 
 type Runtime interface {
+	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
+	RetireCommand(context.Context, protocol.RetireCommandRequest, authoring.CommandID) (*protocol.Retirement, error)
+	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
+	StartRun(context.Context, authoring.StartRun) (protocol.Started, error)
+	RespondRun(context.Context, conversation.RespondRun) (protocol.Responded, error)
+	ObserveSession(context.Context, string) (conversation.Observation, error)
 	RuntimeProfile
 	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
@@ -37,15 +40,12 @@ type Runtime interface {
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.Session, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkSession(context.Context, conversation.ForkSession, authoring.CommandID) (conversation.Session, error)
-	DeleteSession(context.Context, conversation.DeleteSession) error
+	PreviewFork(context.Context, conversation.ForkSession) (protocol.Preview, error)
+	ForkSession(context.Context, protocol.Preview, authoring.CommandID, mutation.Delivery) (conversation.Session, error)
+	DeleteSession(context.Context, conversation.DeleteSession, mutation.Delivery) error
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	GetRunAcceptance(context.Context, protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error)
 	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
-	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)
-	ResumeRun(context.Context, conversation.ResumeRun) (conversation.SegmentStream, error)
-	SubscribeRun(context.Context, conversation.SubscribeRun) (conversation.SegmentStream, error)
-	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
+	CancelRun(context.Context, conversation.CancelRun, mutation.Delivery) (protocol.Cancellation, error)
 	ListRules(context.Context, string) (protocol.RuleSet, error)
 	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)
@@ -75,10 +75,7 @@ func newRuntimeInfoCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			if asJSON {
-				return writeJSONLine(cmd.OutOrStdout(), struct {
-					Discovery          protocol.DiscoverResponse    `json:"discovery"`
-					ClientCapabilities *protocol.ClientCapabilities `json:"clientCapabilities,omitzero"`
-				}{profile.Discovery(), profile.ClientCapabilities()})
+				return writeJSONLine(cmd.OutOrStdout(), profile.Discovery())
 			}
 			return writeRuntimeProfile(cmd.OutOrStdout(), profile)
 		},
@@ -90,48 +87,19 @@ func newRuntimeInfoCommand(provider runtimeProvider) *cobra.Command {
 func writeRuntimeProfile(output io.Writer, profile RuntimeProfile) error {
 	writer := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
 	discovery := profile.Discovery()
-	capabilities := discovery.ServerCapabilities
-	client := profile.ClientCapabilities()
+	limits := discovery.Limits
 	rows := [][2]string{
-		{"runtime", discovery.ServerInfo.Name + " " + discovery.ServerInfo.Version},
-		{"protocol", discovery.Revision},
-		{"default workspace", discovery.ServerInfo.DefaultWorkspace.Path},
-		{"home", discovery.ServerInfo.Home},
-		{"run events", joinRuntimeCatalog(capabilities.RunEvents)},
-		{"runtime topics", joinRuntimeCatalog(capabilities.RuntimeTopics)},
-		{"streaming methods", joinRuntimeCatalog(capabilities.StreamingMethods)},
+		{"runtime", "flame " + discovery.Build}, {"protocol", discovery.Revision},
+		{"caller", string(discovery.Actor.Kind) + " " + discovery.Actor.ID},
+		{"store", discovery.Store.ID}, {"generation", discovery.Store.Generation},
+		{"workspace access", string(discovery.WorkspaceAccess.Mode)},
+		{"default workspace", discovery.WorkspaceAccess.DefaultWorkspaceID},
+		{"methods", joinRuntimeCatalog(discovery.Methods)},
+		{"features", joinRuntimeCatalog(discovery.Features)},
+		{"command replay retention", (time.Duration(limits.ReceiptMs) * time.Millisecond).String()},
+		{"page size", fmt.Sprint(limits.PageSize)},
+		{"stream limit", fmt.Sprint(limits.MaxStreams)},
 	}
-	for _, name := range slices.Sorted(maps.Keys(capabilities.Features)) {
-		feature := capabilities.Features[name]
-		var flags []string
-		if feature.Enabled {
-			flags = append(flags, "enabled")
-		} else {
-			flags = append(flags, "disabled")
-		}
-		if feature.ClientOptIn {
-			if client != nil && client.Features[name].Enabled {
-				flags = append(flags, "client opt-in requested")
-			} else {
-				flags = append(flags, "client opt-in declined")
-			}
-		}
-		if feature.RequiredByRun {
-			flags = append(flags, "run protocol")
-		}
-		if profile.SupportsFeature(name) {
-			flags = append(flags, "available")
-		}
-		rows = append(rows, [2]string{"feature " + name, strings.Join(flags, format.Separator)})
-	}
-	limits := capabilities.Limits
-	rows = append(rows,
-		[2]string{"run concurrency", formatRunConcurrency(limits.MaxConcurrentRuns)},
-		[2]string{"command replay retention", (time.Duration(limits.ReceiptMs) * time.Millisecond).String()},
-		[2]string{"run replay", fmt.Sprintf("%d events · %d bytes · %s", limits.RunReplay.MaxEvents, limits.RunReplay.MaxBytes, limits.RunReplay.Scope)},
-		[2]string{"MCP auth retention", fmt.Sprintf("%d seconds", limits.MCPAuthorizationAttempts.RetentionSeconds)},
-		[2]string{"runtime subscription", fmt.Sprintf("%d topics · %d watches", limits.RuntimeSubscription.MaxTopics, limits.RuntimeSubscription.MaxWatches)},
-	)
 	for _, row := range rows {
 		if _, err := fmt.Fprintf(writer, "%s\t%s\n", row[0], row[1]); err != nil {
 			return err
@@ -146,11 +114,4 @@ func joinRuntimeCatalog[String ~string](values []String) string {
 		items[index] = string(value)
 	}
 	return strings.Join(items, ", ")
-}
-
-func formatRunConcurrency(maximum *int) string {
-	if maximum == nil {
-		return "unbounded"
-	}
-	return fmt.Sprintf("at most %d runs", *maximum)
 }

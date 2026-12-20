@@ -18,7 +18,6 @@ type browser struct {
 	chrome         *chromium
 	tab            proto.TargetSessionID
 	width, height  int
-	scale          float64
 	historyVersion uint64
 	navigation     event
 	watch          chan bool
@@ -72,27 +71,26 @@ func (b *browser) page(ctx context.Context) debugger {
 
 func (b *browser) resize(page debugger, p packet) error {
 	if p.Width < 1 || p.Height < 1 {
-		return errors.New("invalid browser viewport")
+		return reject(invalidPacket, "invalid browser viewport")
 	}
 	width, height := min(p.Width, 1600), min(p.Height, 1200)
-	scale := math.Max(1, math.Min(2, p.Scale))
-	if width == b.width && height == b.height && scale == b.scale {
+	if width == b.width && height == b.height {
 		return nil
 	}
-	err := (proto.EmulationSetDeviceMetricsOverride{Width: width, Height: height, DeviceScaleFactor: scale}).Call(page)
+	err := (proto.EmulationSetDeviceMetricsOverride{Width: width, Height: height, DeviceScaleFactor: 1}).Call(page)
 	if err == nil {
-		b.width, b.height, b.scale = width, height, scale
+		b.width, b.height = width, height
 	}
 	return err
 }
 
 func browserURL(raw string) (*url.URL, error) {
 	if len(raw) > 8192 {
-		return nil, errors.New("the page address is too long")
+		return nil, reject(inputDenied, "the page address is too long")
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return nil, errors.New("enter an HTTP or HTTPS address without embedded credentials")
+		return nil, reject(inputDenied, "enter an HTTP or HTTPS address without embedded credentials")
 	}
 	return u, nil
 }
@@ -104,12 +102,12 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	switch p.Type {
 	case "down", "move", "up", "scroll", "inspect":
 		if p.Width != b.width || p.Height != b.height {
-			return event{}, errors.New("the browser viewport changed")
+			return event{}, reject(staleDocument, "the browser viewport changed")
 		}
 		fallthrough
 	case "key", "text", "selection", "diagnostics":
 		if p.Document == 0 || b.chrome.document.Load() != p.Document {
-			return event{}, errors.New("the page changed, select the current page again")
+			return event{}, reject(staleDocument, "the page changed, select the current page again")
 		}
 	}
 	switch p.Type {
@@ -147,7 +145,7 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	case "text":
 		return event{}, (proto.InputInsertText{Text: p.Data}).Call(page)
 	default:
-		return event{}, errors.New("unsupported browser action")
+		return event{}, reject(invalidPacket, "unsupported browser action")
 	}
 	return event{}, nil
 }
@@ -262,7 +260,7 @@ func navigateHistory(page debugger, direction string) error {
 
 func (b *browser) pointer(page debugger, p packet) error {
 	if p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) || p.Modifiers < 0 || p.Modifiers > 15 {
-		return errors.New("browser pointer fell outside the current viewport")
+		return reject(inputDenied, "browser pointer fell outside the current viewport")
 	}
 	action := proto.InputDispatchMouseEvent{X: p.X, Y: p.Y, Modifiers: p.Modifiers}
 	if p.Type == "scroll" {
@@ -271,7 +269,7 @@ func (b *browser) pointer(page debugger, p packet) error {
 		return action.Call(page)
 	}
 	if p.Buttons < 0 || p.Buttons > 7 || p.Count < 0 || p.Count > 3 {
-		return errors.New("invalid pointer state")
+		return reject(invalidPacket, "invalid pointer state")
 	}
 	action.Buttons = &p.Buttons
 	switch p.Type {
@@ -284,7 +282,7 @@ func (b *browser) pointer(page debugger, p packet) error {
 		case 2:
 			action.Button = proto.InputMouseButtonRight
 		default:
-			return errors.New("unsupported pointer button")
+			return reject(inputDenied, "unsupported pointer button")
 		}
 		action.ClickCount = max(1, p.Count)
 		action.Type = proto.InputDispatchMouseEventTypeMousePressed
@@ -297,7 +295,7 @@ func (b *browser) pointer(page debugger, p packet) error {
 
 func browserKey(page debugger, p packet) error {
 	if len(p.Key) > 40 || len(p.Data) > 40 || p.Modifiers < 0 || p.Modifiers > 15 {
-		return errors.New("invalid browser key")
+		return reject(invalidPacket, "invalid browser key")
 	}
 	code := map[string]int{
 		"Enter": 13, "Backspace": 8, "Tab": 9, "Escape": 27, "Delete": 46, "Home": 36, "End": 35,

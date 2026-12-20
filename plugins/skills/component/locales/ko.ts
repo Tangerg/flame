@@ -12,7 +12,8 @@ export const ko: Record<string, string> = {
   "read.error.review": "스킬 제안을 불러오지 못했습니다.",
   "read.error.library": "개인 스킬 라이브러리를 불러오지 못했습니다.",
   "read.retained": "마지막으로 불러온 결과를 표시합니다.",
-  "observation.error": "자동으로 업데이트할 수 없습니다. ‘새로 고침’으로 변경 사항을 확인하세요.",
+  "observation.error":
+    "자동으로 업데이트할 수 없습니다. ‘새로 고침’으로 변경 사항을 확인하세요.",
   "read.unavailable": "이 Runtime은 스킬을 제공하지 않습니다.",
   "read.connection": "‘설정 → 연결’에서 스킬을 지원하는 Runtime에 연결하세요.",
   "read.retry": "‘새로 고침’으로 다시 시도하세요.",
@@ -59,6 +60,8 @@ export const ko: Record<string, string> = {
   "command.reject": "{{name}} 거부",
   "command.restore": "{{name}} 복원",
   "command.archive": "{{name}} 보관",
+  "notice.unpublished":
+    "승인되었습니다. 게시가 완료되지 않았습니다. {{detail}}",
   "notice.completed": "{{label}} 완료되었습니다.",
   "notice.revisionConflict":
     "제안이 변경되었습니다. 다시 결정하기 전에 최신 리비전을 읽으세요.",

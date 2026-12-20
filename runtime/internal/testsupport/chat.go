@@ -16,14 +16,14 @@ func responseDelta(response *chat.Response) (*chat.ResponseDelta, error) {
 		return nil, fmt.Errorf("testsupport: invalid chat response: %w", err)
 	}
 	delta := &chat.ResponseDelta{
-		FinishReason: response.Output.FinishReason,
+		FinishReason: response.FinishReason,
 		Metadata:     response.Metadata,
 	}
-	if response.Output.Message == nil {
+	if response.Message == nil {
 		return delta, nil
 	}
-	delta.MessageMetadata = response.Output.Message.Metadata
-	for index, part := range response.Output.Message.Parts {
+	delta.MessageMetadata = response.Message.Metadata
+	for index, part := range response.Message.Parts {
 		firstDelta := len(delta.Parts)
 		switch part.Kind {
 		case chat.PartText:

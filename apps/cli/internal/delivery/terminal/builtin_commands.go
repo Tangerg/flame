@@ -50,7 +50,7 @@ func builtinCommands() []localCommand {
 			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "expand or collapse tool output and diffs"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "view", Title: "open the selected transcript entry in the full reader"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "shells", Title: "follow background and retained shell logs in this session"}, Run: func(a *app, _ string) error { a.showShells(); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.ID, a.message) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "copy the latest durable assistant response"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.current.Key(), a.message) }},
 		),
 		commandGroup(commandCategoryComposer,
 			localCommand{Shortcut: toggleMultiline, Descriptor: extensions.CommandDescriptor{Name: "multiline", Aliases: []string{"ml"}, Title: "swap send and newline in the main composer"}, Run: func(a *app, _ string) error { a.toggleMultiline(); return nil }},
@@ -94,7 +94,7 @@ func builtinCommands() []localCommand {
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "show remembered approval rules"}, Run: func(a *app, _ string) error { a.screens.approvals.ShowApprovalRules(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rule-delete", Title: "forget a remembered approval rule", Arguments: extensions.OptionalArguments}, Run: func(a *app, id string) error { return a.screens.approvals.PrepareDeleteApprovalRule(id) }},
-			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "inject an instruction into the observed run segment", Arguments: extensions.RequiredArguments}, Available: availableWithRunningSegment, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
+			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "inject an instruction into the observed run", Arguments: extensions.RequiredArguments}, Available: availableWithSteer, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal", Title: "inspect the current autonomous session goal"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { a.screens.goals.ShowGoal(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-start", Title: "start autonomous pursuit for this session", Arguments: extensions.RequiredArguments}, Available: availableForGoalStart, Run: func(a *app, objective string) error { return a.screens.goals.StartGoal(objective) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-update", Title: "revise the current autonomous objective", Arguments: extensions.RequiredArguments}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, objective string) error { return a.screens.goals.UpdateGoal(objective) }},
@@ -150,7 +150,7 @@ func workspaceCommands(root func(*app) string) []localCommand {
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "preview", Title: "preview a file; supports --lines", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error {
 			return a.screens.inspection.PreviewWorkspaceFile(root(a), argument)
 		}},
-		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "search files; supports --path, --limit and --scan-all", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
+		localCommand{Descriptor: extensions.CommandDescriptor{Name: "grep", Title: "find literal text in files; supports --path, --limit and --scan-all", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.SearchWorkspace(root(a), argument) }},
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "browse", Title: "browse files; supports --recursive, --ignored, and --glob", Arguments: extensions.OptionalArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.BrowseWorkspace(root(a), argument) }},
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "read", Title: "read a file; supports --start, --end, and --max-bytes", Arguments: extensions.RequiredArguments}, Run: func(a *app, argument string) error { return a.screens.inspection.ReadWorkspaceFile(root(a), argument) }},
 	)
@@ -184,9 +184,9 @@ func availableForRollback(a *app) extensions.CommandAvailability {
 	return extensions.CommandAvailable()
 }
 
-func availableWithRunningSegment(a *app) extensions.CommandAvailability {
-	if a.runs.conversation().Phase() != conversation.Running || a.runs.conversation().RunID() == "" || a.runs.conversation().SegmentID() == "" {
-		return extensions.CommandUnavailable("no observed run segment is executing")
+func availableWithSteer(a *app) extensions.CommandAvailability {
+	if a.runs.conversation().Phase() != conversation.Running || a.runs.conversation().RunID() == "" || a.runs.conversation().SteerCondition() == "" {
+		return extensions.CommandUnavailable("no observed run is executing")
 	}
 	return extensions.CommandAvailable()
 }

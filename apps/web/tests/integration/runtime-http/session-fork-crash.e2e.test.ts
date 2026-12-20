@@ -1,3 +1,4 @@
+import { reviewNewTree } from "./transfer";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { asSessionId } from "@flame/runtime-client";
@@ -5,7 +6,7 @@ import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn } from "./gitCrash";
-import { collectRunEvents, originalOpeningEvents } from "./observation";
+import { awaitRun } from "./observation";
 
 describe("independent Session fork commit", () => {
   const fixture = useRuntimeFixture("fork-crash", { packages: ["providers"] });
@@ -33,52 +34,47 @@ describe("independent Session fork commit", () => {
       })
     ).card.session;
     const originalTurn = await fixture.client.runs.start({
-      sessionId: asSessionId(parent.id),
-      input: [{ type: "text", text: prompt }],
+      target: await fixture.startTarget(asSessionId(parent.id)),
+      input: [{ kind: "text", text: prompt }],
     });
-    expect(
-      (await collectRunEvents(originalOpeningEvents(originalTurn))).at(-1)?.event,
-    ).toMatchObject({
-      type: "segment.finished",
-      run: { outcome: { kind: "completed" } },
+    await expect(awaitRun(fixture.client, originalTurn)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
     });
 
-    originalRunId = originalTurn.result.runId;
+    originalRunId = originalTurn.runId;
     await writeFile(join(source, file), approved);
   });
 
   it("publishes the admitted history and checkout after Runtime exits during the fork", async () => {
     const git = gitIn(source);
-    const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
-    expect(preview.runs).toBe(1);
-    expect(preview.patch).toContain(approved.trim());
-    const namespace = fixture.negotiated.scope;
+    const { review, checkout: tree, destination } = await reviewNewTree(fixture.client, parent);
+    expect(review.retained).toBe(1);
+    expect(new TextDecoder().decode(await fixture.client.content.read(tree.patch))).toContain(
+      approved.trim(),
+    );
+    const namespace = fixture.discovery.scope;
     const method = "history.fork";
     const call = async () => {
       const response = await fixture.postRPC(
         method,
-        { sessionId: parent.id, worktree: preview.worktree },
+        { preview: review.preview },
         {
           commandKey: "original-worktree-fork",
           [HTTP_HEADERS.scope]: namespace,
         },
       );
-      return response.json() as Promise<{ result: { value: Session } }>;
+      return response.json() as Promise<{ result: { value: { session: Session } } }>;
     };
-    const checkout = gitIn(preview.destination.path);
+    const checkout = gitIn(destination);
     await crashAfterGit(
       fixture,
       "read-tree",
       call,
       async () => {
-        expect((await git("worktree", "list", "--porcelain")).stdout).toContain(
-          preview.destination.path,
-        );
-        expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(preview.head);
+        expect((await git("worktree", "list", "--porcelain")).stdout).toContain(destination);
+        expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(tree.target.head);
         expect((await checkout("show", `:${file}`)).stdout).toBe(approved);
-        await expect(readFile(join(preview.destination.path, file), "utf8")).resolves.toBe(
-          approved,
-        );
+        await expect(readFile(join(destination, file), "utf8")).resolves.toBe(approved);
         expect(
           (await fixture.client.sessions.list()).items.map(({ session: { id } }) => id),
         ).toEqual([parent.id]);
@@ -92,38 +88,46 @@ describe("independent Session fork commit", () => {
 
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
-    expect(fixture.negotiated.features.git?.enabled).toBe(false);
+    expect(fixture.discovery.features.includes("git")).toBe(false);
     await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(parent.id)));
     const receipt = await call();
     expect(receipt).toMatchObject({
       result: {
         receipt: { key: "original-worktree-fork" },
-        value: { id: expect.any(String), title: "Parent", workspaceId: expect.any(String) },
+        value: {
+          session: { id: expect.any(String), title: "Parent", workspaceId: expect.any(String) },
+        },
       },
     });
-    const child = asSessionId(receipt.result.value.id);
-    await expect(fixture.workspacePath(receipt.result.value.workspaceId)).resolves.toBe(
-      preview.destination.path,
+    const child = asSessionId(receipt.result.value.session.id);
+    await expect(fixture.workspacePath(receipt.result.value.session.workspaceId)).resolves.toBe(
+      destination,
     );
     const copied = await fixture.client.sessions.snapshot({ sessionId: child });
-    expect(copied.runs).toHaveLength(1);
-    expect(copied.runs[0]).not.toMatchObject({ id: originalRunId });
-    expect(copied.items).toEqual(
+    expect((await fixture.client.runs.list({ sessionId: child })).items).toHaveLength(1);
+    expect(copied.info.current.latest).not.toMatchObject({ id: originalRunId });
+    expect(copied.items.items).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ type: "userMessage", input: [{ type: "text", text: prompt }] }),
+        expect.objectContaining({
+          kind: "user",
+          body: expect.objectContaining({
+            type: "message",
+            blocks: [{ kind: "text", text: prompt }],
+          }),
+        }),
       ]),
     );
     await fixture.client.sessions.update({
       sessionId: child,
-      version: receipt.result.value.version,
+      version: receipt.result.value.session.version,
       title: "Renamed after publication",
     });
     await expect(call()).resolves.toEqual(receipt);
     const registrations = (await git("worktree", "list", "--porcelain")).stdout;
     expect(
-      registrations.split("\n").filter((line) => line === `worktree ${preview.destination.path}`),
+      registrations.split("\n").filter((line) => line === `worktree ${destination}`),
     ).toHaveLength(1);
-    await expect(readFile(join(preview.destination.path, file), "utf8")).resolves.toBe(approved);
+    await expect(readFile(join(destination, file), "utf8")).resolves.toBe(approved);
   });
 });
 
@@ -146,15 +150,17 @@ describe("independent Session fork admission", () => {
       title: "Parent",
     });
     await writeFile(join(source, file), approved);
-    const preview = await fixture.client.sessions.previewFork({
-      sessionId: parent.card.session.id,
-    });
-    const namespace = fixture.negotiated.scope;
+    const {
+      review,
+      checkout: tree,
+      destination,
+    } = await reviewNewTree(fixture.client, parent.card.session);
+    const namespace = fixture.discovery.scope;
     const call = async () =>
       (
         await fixture.postRPC(
           "history.fork",
-          { sessionId: parent.card.session.id, worktree: preview.worktree },
+          { preview: review.preview },
           {
             commandKey: "fork-before-native-write",
             [HTTP_HEADERS.scope]: namespace,
@@ -167,9 +173,9 @@ describe("independent Session fork admission", () => {
     await rename(writer, unavailable);
     try {
       expect(await call()).toMatchObject({
-        error: { data: { problem: { type: "command_processing" } } },
+        error: { data: { code: "command_processing" } },
       });
-      await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
+      await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
       await fixture.client.close();
       await fixture.killRuntimeProcess();
     } finally {
@@ -187,9 +193,9 @@ describe("independent Session fork admission", () => {
     });
 
     await expect(call()).resolves.toMatchObject({
-      error: { data: { problem: { type: "command_processing" } } },
+      error: { data: { code: "command_processing" } },
     });
-    await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await fixture.client.sessions.list()).items.map(({ session: { id } }) => id)).toEqual([
       parent.card.session.id,
     ]);
@@ -200,17 +206,15 @@ describe("independent Session fork admission", () => {
       ({ session: { id } }) => id !== parent.card.session.id,
     );
     expect(child?.session).toMatchObject({ title: "Parent", workspaceId: expect.any(String) });
-    await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(
-      preview.destination.path,
-    );
+    await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(destination);
     await expect(call()).resolves.toMatchObject({
       result: {
         receipt: { key: "fork-before-native-write" },
-        value: { id: child?.session.id, workspaceId: child?.session.workspaceId },
+        value: { session: { id: child?.session.id, workspaceId: child?.session.workspaceId } },
       },
     });
-    const checkout = gitIn(preview.destination.path);
-    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(preview.head);
+    const checkout = gitIn(destination);
+    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(tree.target.head);
     expect((await checkout("show", ":" + file)).stdout).toBe(approved);
   });
 });

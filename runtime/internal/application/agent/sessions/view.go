@@ -2,17 +2,15 @@ package sessions
 
 import (
 	"context"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 type Info struct {
@@ -20,12 +18,12 @@ type Info struct {
 	Policy               approvals.Policy
 	Plan                 plan.Current
 	Goal                 *goal.Goal
-	MaintenanceID        string
+	Maintenance          *Maintenance
 	HasUnresolvedEffects bool
 }
 
 func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
-	if i.MaintenanceID != "" {
+	if i.Maintenance != nil {
 		return runs.OpeningBasis{}, ErrMaintenancePending
 	}
 	if i.ActiveRoot != nil || i.HasUnresolvedEffects {
@@ -70,5 +68,10 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		view.Requests, err = c.Requests(tx, RequestFilter{SessionID: id, HistoryID: info.HistoryID}, "", pagination.DefaultPageSize)
 		return err
 	})
+	// End the read transaction before waiting. Finalization needs to write
+	// the checkpoint and release plugin handles before clients can move on.
+	if err == nil && (view.Info.ActiveRoot == nil || view.Info.ActiveRoot.State() == run.Waiting) {
+		err = c.waitForSettlement(ctx, id)
+	}
 	return view, err
 }

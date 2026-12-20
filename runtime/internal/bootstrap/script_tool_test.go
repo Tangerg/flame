@@ -63,7 +63,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 			return completedTextResponse("done"), nil
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return &chat.Response{Output: &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}}, nil
+		return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
 	})}
 	_, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
@@ -73,11 +73,11 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 			t.Fatal(err)
 		}
 	}
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "script"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "script"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.PutRule(ctx, protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeSession, ScopeID: session.ID},
 		Tool:      reviewedBuiltin(t, api, builtin.Read), Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectExact, Field: protocol.MatchPath, WorkspaceID: session.WorkspaceID, Value: "beta.txt"}, Decision: protocol.ApprovalRuleDecisionDeny,
 	}}); err != nil {
@@ -108,7 +108,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 
 func recordedScriptResult(t *testing.T, ctx context.Context, api *protocolFixture, runID string) builtin.ScriptResult {
 	t.Helper()
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: getRunRequest(t, api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: getRunRequest(t, api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestRunScriptCallsInstalledReadsAfterOneApproval(t *testing.T) {
 			return nil, err
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: id, Name: string(builtin.RunScript), Arguments: string(arguments)}))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	}
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
@@ -177,7 +177,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	r := poMCPOpen(t, cfg)
 	activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "github"}
+	server := new(installedServerKey(installed.ID, "github"))
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "get_issue" }) &&
 			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "create_issue" })
@@ -188,14 +188,14 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	}
 	declared.Store([2]string{names["get_issue"], names["create_issue"]})
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, "script-session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "inspect", "script-run", protocol.InterruptApproval)
-	prompt := r.pendingRequest(runID, protocol.InterruptApproval)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, fixtureCommandKey("script-session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "inspect", fixtureCommandKey("script-run"))
+	prompt := r.pendingRequest(runID, protocol.RequestApproval)
 	if prompt.Options.Proposal == nil || prompt.Options.Proposal.Tool.Name != string(builtin.RunScript) ||
 		!slices.Contains(prompt.Options.Proposal.Risk.Reasons, "scriptTools") || prompt.Options.Proposal.Risk.Level != protocol.RiskHigh {
 		t.Fatalf("approval prompt = %+v", prompt.Options.Proposal)
 	}
-	r.respond(decision(prompt, protocol.DecisionAllow), "script-approve", protocol.InterruptApproval)
+	r.respond(decision(prompt, protocol.DecisionAllow), fixtureCommandKey("script-approve"))
 
 	write, _ := observed.Load("write")
 	if want := fmt.Sprintf("true invalid effective arguments: tool: invalid arguments: %q is not a read-only tool a script can call", names["create_issue"]); write != want {
@@ -217,7 +217,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 			ID: "held-script", Name: string(builtin.RunScript),
 			Arguments: `{"summary":"Read one file","script":"return await tools.read({ path: 'file.txt' });","tools":["read"]}`,
 		}))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -248,8 +248,8 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	r := poMCPOpen(t, cfg)
 	engine := activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-cancel-engine", codemode.Reference, "code-mode")
 	activateHookProvider(t, r.api)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace), Title: "Cancel script"})
+	ctx := t.Context()
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace), Title: "Cancel script"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,10 +263,10 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	}
 	started, events := begin()
 	heldRunHook{ctx: ctx, watcher: watcher}.waitForHookFile(t, filepath.Join(workspace, "read-started"))
-	canceled, err := r.api.CancelRun(ctx, cancelRequest(t, r.api, started.RunID, "Cancel the original read"))
+	canceled, err := r.api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, r.api, started.RunID, "Cancel the original read"))
 	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
-		current, _ := r.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-		items, _ := r.api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+		current, _ := r.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+		items, _ := r.api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
 		t.Fatalf("cancel script = %+v, %v; Run = %s; items = %s", canceled, err, generatedJSON(t, current), generatedJSON(t, items))
 	}
 	awaitBoundary(t, events, "script callback cancellation")
@@ -275,10 +275,10 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 		len(result.Calls) != 1 || result.Calls[0].Source != "builtIn:read" || result.Calls[0].Status != builtin.ScriptCallUnconfirmed {
 		t.Fatalf("canceled script evidence = %+v", result)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: engine.ID, Enabled: false}, "disable-canceled-engine")
+	r.must(delivery.PluginsSetEnablement, r.enablement(engine.ID, false), "disable-canceled-engine")
 	next, stream := begin()
 	awaitBoundary(t, stream, "ordinary Run after disabling Code Mode")
-	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, next.RunID))
+	finished, err := r.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, r.api, next.RunID))
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run without Code Mode = %+v, %v", finished, err)
 	}

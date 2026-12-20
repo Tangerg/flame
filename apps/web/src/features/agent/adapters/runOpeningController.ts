@@ -8,8 +8,6 @@ interface RunOpeningControllerOptions {
   sessionId: string;
   isCanceled: () => boolean;
   onBegin: () => void;
-  setAbortController: (controller: AbortController) => void;
-  abortCurrent: () => void;
   setStartError: (error: AgentProblem) => void;
   onRejected: () => void;
 }
@@ -19,8 +17,7 @@ interface RunOpeningController {
   begin: <Result extends OpenedRun>(
     open: () => Promise<Result>,
     callbacks: {
-      observe: (opening: Result, signal: AbortSignal) => Promise<void>;
-      release?: (opening: Result) => Promise<void> | undefined;
+      observe: (opening: Result) => Promise<void>;
       onResult?: (opening: Result) => void;
       releaseProvisional?: () => void;
     },
@@ -32,8 +29,6 @@ export function createRunOpeningController({
   sessionId,
   isCanceled,
   onBegin,
-  setAbortController,
-  abortCurrent,
   setStartError,
   onRejected,
 }: RunOpeningControllerOptions): RunOpeningController {
@@ -41,12 +36,9 @@ export function createRunOpeningController({
 
   return {
     isStarting: () => active !== null,
-    begin(open, { observe, release, onResult, releaseProvisional }) {
+    begin(open, { observe, onResult, releaseProvisional }) {
       active?.releasePending();
       onBegin();
-      abortCurrent();
-      const ctrl = new AbortController();
-      setAbortController(ctrl);
       const span = startRunSpan({ "flame.session_id": sessionId });
       let failure: unknown;
       let releasePendingView = releaseProvisional;
@@ -67,23 +59,22 @@ export function createRunOpeningController({
         .then(
           async (opening) => {
             span.setAttribute("flame.run_id", opening.runId);
-            if (isCanceled() || ctrl.signal.aborted || active !== openingLease) {
-              void release?.(opening);
+            if (isCanceled() || active !== openingLease) {
               return;
             }
             try {
               releasePendingView = undefined;
               onResult?.(opening);
-              await observe(opening, ctrl.signal);
+              await observe(opening);
             } catch (err) {
-              if (isCanceled() || ctrl.signal.aborted || active !== openingLease) return;
+              if (isCanceled() || active !== openingLease) return;
               failure = err;
-              console.error("[agent] accepted run stream failed:", sessionId, err);
+              console.error("[agent] accepted command refresh failed:", sessionId, err);
             }
           },
           (err: unknown) => {
             failure = err;
-            if (isCanceled() || ctrl.signal.aborted || active !== openingLease) return;
+            if (isCanceled() || active !== openingLease) return;
             active = null;
             releasePending();
             console.error("[agent] run failed to start:", sessionId, err);
@@ -104,7 +95,6 @@ export function createRunOpeningController({
       const opening = active;
       active = null;
       opening?.releasePending();
-      abortCurrent();
     },
   };
 }

@@ -265,12 +265,15 @@ func (o *observedInteractionModel) begin(
 		}
 	}
 	o.session.retireToolReceiptPrefix(member.MemberID)
+	var inputs runs.InputDispatch
 	if process == o.session.rootID {
-		if err := o.session.commitAppliedInputs(ctx, member, intent.AppliedSteerSignalIDs); err != nil {
+		inputs.Opening = invocation.sequence == 1
+		inputs.Items, err = o.session.commitAppliedInputs(ctx, member, intent.AppliedSteerSignalIDs)
+		if err != nil {
 			return modelDispatch{}, err
 		}
 	}
-	if err := o.session.commitFact(ctx, member, runs.ModelCallStarted{CallID: callID, Purpose: run.ModelConversation}); err != nil {
+	if err := o.session.commitFact(ctx, member, runs.ModelCallStarted{CallID: callID, Requested: o.session.start.ModelSelection, Purpose: run.ModelConversation, Inputs: inputs}); err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
 	return modelDispatch{source: invocation, callID: callID, estimatedTokens: prepared.EstimatedTokens}, nil
@@ -301,14 +304,14 @@ func (o *observedInteractionModel) complete(
 	if err := o.session.calibrations.observe(invocation.effect.Process, dispatch.estimatedTokens, run.ModelConversation.ContextTokens(*source)); err != nil {
 		return err
 	}
-	fact := runs.ModelCallCompleted{Endpoint: *source, FirstOutputLatencyMillis: firstOutputLatencyMillis, Message: response.Output.Message}
+	fact := runs.ModelCallCompleted{Endpoint: *source, FirstOutputLatencyMillis: firstOutputLatencyMillis, Message: response.Message}
 	if err := o.session.commitFact(
 		projectionCtx, o.session.executorMember(invocation.effect.Process), fact,
 	); err != nil {
 		return err
 	}
-	if response.Output.Message != nil {
-		return o.session.registerDelegateCalls(invocation, response.Output.Message)
+	if response.Message != nil {
+		return o.session.registerDelegateCalls(invocation, response.Message)
 	}
 	return nil
 }

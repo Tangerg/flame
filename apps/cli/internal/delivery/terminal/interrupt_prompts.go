@@ -28,6 +28,7 @@ type interruptPrompts struct {
 	run         interruptRun
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
+	preview     func(*interruptPrompts, conversation.ApprovalAnswer, func(*protocol.ApprovalPreview))
 
 	stack     *workspaceScene
 	theme     kit.Theme
@@ -56,6 +57,7 @@ type interruptPromptsConfig struct {
 	run         interruptRun
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
+	preview     func(*interruptPrompts, conversation.ApprovalAnswer, func(*protocol.ApprovalPreview))
 	stack       *workspaceScene
 	theme       kit.Theme
 	glyphs      kit.Glyphs
@@ -67,7 +69,7 @@ type interruptPromptsConfig struct {
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
-		run: cfg.run, editContext: cfg.editContext, remember: cfg.remember,
+		run: cfg.run, preview: cfg.preview, editContext: cfg.editContext, remember: cfg.remember,
 		shell: cfg.shell, reader: cfg.reader, keys: base.DefaultFormKeys(),
 		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
@@ -78,7 +80,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		inspect: p.showReviewDetails, notify: p.run.message,
 	}
 	p.approvalPane.initialize()
-	p.setApprovalForm(approvalAction{decision: protocol.ApprovalApprove}, "")
+	p.setApprovalForm(approvalAction{decision: protocol.DecisionAllow}, "")
 	p.approvalDialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Tool approval",
@@ -172,6 +174,9 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 
 func (p *interruptPrompts) requestLabel() string {
 	if p.questionnaire != nil {
+		if p.questionnaire.planReview {
+			return p.questionnaire.title
+		}
 		return statusLineText(p.questionnaire.Current().field.Prompt)
 	}
 	label := p.approvalPane.title
@@ -204,7 +209,7 @@ func (p *interruptPrompts) restoreDraftFocus() {
 func (p *interruptPrompts) decline() bool {
 	switch {
 	case p.approval != nil:
-		p.answerApproval(approvalAction{decision: protocol.ApprovalDeny})
+		p.answerApproval(approvalAction{decision: protocol.DecisionDeny})
 	case p.questionnaire != nil:
 		p.cancelQuestionnaire()
 	default:

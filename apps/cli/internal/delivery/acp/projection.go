@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Tangerg/acp"
@@ -21,8 +22,9 @@ type projection struct {
 }
 
 type sentText struct {
-	body     strings.Builder
-	finished bool
+	body      strings.Builder
+	previewID string
+	finished  bool
 }
 
 func newProjection(ctx context.Context, session *acp.AgentSession) *projection {
@@ -39,26 +41,27 @@ func (p *projection) Begin(run conversation.Run, _ authoring.RunOptions) error {
 
 func (*projection) Close() error { return nil }
 
-func (p *projection) Render(envelope conversation.RunEvent) error {
-	switch event := envelope.Event.(type) {
-	case conversation.BlockStarted:
-		return p.block(event.Block, envelope.RunID == p.root, false)
-	case conversation.BlockCompleted:
-		return p.block(event.Block, envelope.RunID == p.root, false)
-	case conversation.BlockDelta:
-		key := conversation.BlockKey(envelope.RunID, event.BlockID)
-		if text := p.text[key]; text != nil && !text.finished {
-			return p.appendText(key, text, event.Text)
+func (p *projection) Update(update conversation.SessionUpdate) error {
+	if delta := update.Preview; delta != nil && delta.Channel == "text" && delta.Block == 0 && delta.RunID == p.root {
+		key := conversation.BlockKey(delta.RunID, delta.ItemID)
+		text := p.text[key]
+		if text == nil {
+			if delta.Offset != "0" {
+				return nil
+			}
+			text = &sentText{previewID: delta.PreviewID}
+			p.text[key] = text
 		}
-		return p.toolOutputStarted(acp.ToolCallID(key))
-	case conversation.PlanChanged:
-		return p.plan(&event.Plan)
-	default:
+		// ACP chunks are append-only. Leave gaps and replaced previews for the committed item.
+		if text.finished || text.previewID != delta.PreviewID || delta.Offset != strconv.Itoa(text.body.Len()) {
+			return nil
+		}
+		return p.appendText(key, text, delta.Text)
+	}
+	if update.Snapshot == nil {
 		return nil
 	}
-}
-
-func (p *projection) Reconcile(snapshot conversation.SessionSnapshot) error {
+	snapshot := *update.Snapshot
 	runIDs := make(map[string]bool)
 	for _, run := range snapshot.Runs {
 		if run.ID == p.root || run.Lineage.RootRunID() == p.root {

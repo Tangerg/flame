@@ -30,7 +30,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   const shownProject = useShownProjectHome();
   const active = index.recents.find((session) => session.id === index.activeSessionId);
   const group: Group | undefined =
-    active && (active.projectId ? `project:${active.projectId}` : `folder:${active.workspacePath}`);
+    active && (active.projectId ? `project:${active.projectId}` : `folder:${active.workspaceId}`);
   const [expanded, setExpanded] = useState(
     () => new Set<Disclosure>(["pending", "pinned", "recent"]),
   );

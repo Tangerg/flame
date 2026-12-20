@@ -25,7 +25,7 @@ func TestCompatibleProvidersUseTheirOwnWireDialects(t *testing.T) {
 			t.Fatal(err)
 		}
 		response, err := method.Command(providerContext(t), owner.service, "gateway-call", request)
-		if err != nil || response.Failure != nil || response.Response == nil || response.Response.Output.Text() != "answer" {
+		if err != nil || response.Failure != nil || response.Response == nil || response.Response.Text() != "answer" {
 			t.Fatalf("compatible exchange = %+v, %v", response, err)
 		}
 	}

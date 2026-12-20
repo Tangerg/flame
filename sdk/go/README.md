@@ -23,7 +23,7 @@ func Discover(ctx context.Context, endpoint, token string) (*protocol.DiscoverRe
 	if err != nil {
 		return nil, err
 	}
-	response, err := c.Discover(ctx, protocol.CallOptions{})
+	response, err := c.Discover(ctx)
 	return response, errors.Join(err, c.Close())
 }
 ```
@@ -53,17 +53,17 @@ Flame backend entry for its Runtime callbacks, host methods and Tool exports.
 ## Control approvals and Plan mode
 
 Use `GetApprovalMode` to read the Runtime default and gate table. Set
-`protocol.ApprovalModeAuto` through `SetApprovalMode` for model review of
-eligible tool calls. `SetPlanMode` with `protocol.SetPlanModeRequest` affects
-only the specified idle session. Read `GetSessionApprovalMode` for the
-effective mode and refresh on `protocol.TopicApprovalsChanged`.
+`protocol.ApprovalModeAuto` through `SetApprovalMode` with the observed policy version
+for model review of eligible tool calls. Read `GetSessionApprovalMode` for
+the effective mode and use its version with `SetPlanMode` for an idle
+session. Refresh both on `protocol.TopicPolicy`.
 
 ## Preserve evidence across calls
 
 - Capture the original request and key before submitting a command. Explicit
-  keys contain 1–255 visible ASCII characters without spaces. Missing
-  acknowledgement leaves the outcome uncertain. Query the original receipt
-  before deciding whether to retry.
+  keys must carry at least 128 random bits in 22–128 ASCII letters, digits,
+  underscores or hyphens. `crypto/rand.Text()` produces a suitable key.
+  Query `GetCommand` on the same scope after a lost acknowledgement.
 - Use `protocol.DecodeRequest` or `protocol.InspectWire` for field presence.
   A Go zero value alone cannot tell whether the caller supplied the field.
   `protocol.DecodeRPCFailure` exposes the public problem and recorded outcome.

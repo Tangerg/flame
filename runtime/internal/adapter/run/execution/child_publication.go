@@ -13,14 +13,11 @@ import (
 func (i *interactionSession) childPublications(records []scoperun.Record) ([]runs.ChildRunPublication, error) {
 	var publications []runs.ChildRunPublication
 	for _, record := range records {
-		started, ok := record.(scoperun.Started)
+		started, ok := record.(scoperun.Spawned)
 		if !ok {
 			continue
 		}
 		relation := started.Process
-		if relation.Depth() == 0 {
-			continue
-		}
 		parent, _ := relation.Parent()
 		key, _ := relation.Key()
 		i.state.mu.Lock()
@@ -57,10 +54,11 @@ func (i *interactionSession) failedChildPublication(tree scoperun.Log, parent sc
 	if !admission.Valid() {
 		return runs.ChildRunPublication{}, false, nil
 	}
-	for _, entry := range tree.Entries {
-		if started, ok := entry.Record.(scoperun.Started); ok && started.Process == admission.ProcessID() {
-			return runs.ChildRunPublication{}, false, nil
+	if start, found := capturedStart(tree, admission.ProcessID()); found {
+		if start.Program != admission.ProgramRef() {
+			return runs.ChildRunPublication{}, false, errors.New("execution: started child differs from its admission")
 		}
+		return runs.ChildRunPublication{}, false, nil
 	}
 	return runs.ChildRunPublication{Binding: binding, Outcome: runs.ChildRunStartAborted}, true, nil
 }

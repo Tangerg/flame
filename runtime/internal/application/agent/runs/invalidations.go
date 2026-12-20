@@ -36,15 +36,8 @@ func newRunPublications(
 
 func (r *runPublications) nowUTC() time.Time { return r.now().UTC() }
 
-func (r *runPublications) event(runID identity.RunID, segmentID identity.SegmentID, payload ProjectionEvent) Event {
-	return Event{
-		RunID: runID, SegmentID: segmentID,
-		Timestamp: r.nowUTC(), Payload: payload,
-	}
-}
-
-// A restored Segment needs the same invalidation when its journal becomes
-// available without changing the durable Run.
+// A restored Segment changes the actions available to observers even if
+// the durable Run itself has not changed.
 func (r *runPublications) publishRunMoved(sessionID identity.SessionID, runID identity.RunID) {
 	r.invalidations.Notify(
 		invalidation.InSession(invalidation.Runs, sessionID, runID),

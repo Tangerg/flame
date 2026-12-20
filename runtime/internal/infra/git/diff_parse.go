@@ -10,45 +10,40 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-func parseUnifiedDiff(summary comparisonSummary, baseline diff.Baseline, format diff.Format, budget diff.Budget) (diff.Result, error) {
-	result := diff.Result{Format: format, Baseline: baseline, Budget: budget, Truncated: summary.truncated}
-	retainRows := format == diff.Rows
-	maxRows := budget.Rows
+func parseUnifiedDiff(summary comparisonSummary, budget diff.Budget) ([]diff.File, error) {
+	if summary.truncated {
+		return nil, ErrResultTooLarge
+	}
+	files := make([]diff.File, 0, len(summary.files))
 	remaining := summary.patch
-	var preview strings.Builder
 	for _, change := range summary.files {
-		patch, next, err := nextFilePatch(remaining, change.typeChanged)
+		patch, rest, err := nextFilePatch(remaining, change.typeChanged)
 		if err != nil {
-			return diff.Result{}, err
+			return nil, err
 		}
-		remaining = next
+		remaining = rest
 		file := diff.File{Change: change.Change}
 		if !utf8.Valid(patch) {
 			file.NonUTF8Patch = true
-			result.Files = append(result.Files, file)
-			continue
+		} else if !file.Binary {
+			parser := patchRowReader{limit: budget.Rows}
+			complete, err := parser.read(patch)
+			if err != nil {
+				return nil, err
+			}
+			if !complete {
+				return nil, ErrResultTooLarge
+			}
+			file.Rows = parser.rows
+			file.Patch = string(patch)
+			budget.Rows -= parser.count
 		}
-		parser := patchRowReader{limit: maxRows, retain: retainRows}
-		complete, err := parser.read(patch)
-		if err != nil {
-			return diff.Result{}, err
-		}
-		if !complete {
-			result.Truncated = true
-			break
-		}
-		file.Rows = parser.rows
-		result.Files = append(result.Files, file)
-		maxRows -= parser.count
-		if !retainRows {
-			preview.Write(patch)
-		}
+		files = append(files, file)
 	}
-	if len(remaining) > 0 && !result.Truncated {
-		return diff.Result{}, fmt.Errorf("git: patch contains an unreported file")
+	if len(remaining) > 0 {
+		return nil, fmt.Errorf("git: patch contains an unreported file")
 	}
-	result.Patch = preview.String()
-	return result, nil
+	return files, nil
 }
 
 func nextFilePatch(patch []byte, typeChanged bool) (file, remaining []byte, err error) {
@@ -88,11 +83,9 @@ type patchRowReader struct {
 	limit   int
 	count   int
 	rows    []diff.Row
-	retain  bool
 	left    hunkRange
 	right   hunkRange
 	lastRow *diff.Row
-	scratch diff.Row
 }
 
 func (parser *patchRowReader) read(patch []byte) (bool, error) {
@@ -164,9 +157,7 @@ func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
 		return true, nil
 	}
 	row := diff.Row{Type: rowType}
-	if parser.retain {
-		row.Code = string(line[1:])
-	}
+	row.Text = string(line[1:])
 	if left {
 		row.LeftLine = parser.left.advance()
 	}
@@ -192,13 +183,8 @@ func codeRowSides(marker byte) (rowType diff.RowType, left, right bool) {
 
 func (parser *patchRowReader) recordRow(row diff.Row) {
 	parser.count++
-	if parser.retain {
-		parser.rows = append(parser.rows, row)
-		parser.lastRow = &parser.rows[len(parser.rows)-1]
-		return
-	}
-	parser.scratch = row
-	parser.lastRow = &parser.scratch
+	parser.rows = append(parser.rows, row)
+	parser.lastRow = &parser.rows[len(parser.rows)-1]
 }
 
 type hunkRange struct {

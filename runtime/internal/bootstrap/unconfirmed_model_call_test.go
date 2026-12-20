@@ -29,8 +29,8 @@ func TestRuntimeFailurePreservesUnconfirmedModelCall(t *testing.T) {
 	})}
 	host, api, _ := openProtocolRuntime(t, model)
 
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestRuntimeFailurePreservesUnconfirmedModelCall(t *testing.T) {
 	awaitBoundary(t, events, "writer failure terminal")
 
 	request := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
-	before, err := api.GetRun(ctx, request)
+	before, err := api.query[*protocol.RunDetail](ctx, "runs.get", request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestRuntimeFailurePreservesUnconfirmedModelCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, cold, _ := openProtocolRuntime(t, newReplyStub("must not run"))
-	after, err := cold.GetRun(ctx, request)
+	after, err := cold.query[*protocol.RunDetail](ctx, "runs.get", request)
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatalf("restart changed the writer failure: %+v, %v", after, err)
 	}

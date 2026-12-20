@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
 	modernsqlite "modernc.org/sqlite"
 )
@@ -28,8 +28,8 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	stores, reserving, releaseReservation := holdChildCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
 	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	defer releaseReservation()
-	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the root during child reservation",
 	})
 	if err != nil {
@@ -43,12 +43,12 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	waitForSignal(t, reserving, "the committed reservation before the child is admitted")
 
 	const reason = "stop the tree before a child starts"
-	if _, err := api.CancelRun(ctx, cancelRequest(t, api, started.RunID, reason)); !errors.Is(err, protocol.ErrInternalError) {
+	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, started.RunID, reason)); !errors.Is(err, protocol.ErrCommandProcessing) {
 		t.Fatalf("cancellation should reach its settlement deadline while the reservation reply is withheld: %v", err)
 	}
 	waitForRunOutcomeAfter(t, ctx, api, started.RunID, runoutcome.Canceled, releaseReservation)
 	awaitBoundary(t, collected, "the canceled root stream")
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,14 +66,14 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	stores, committed, release := holdChildCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
 	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))), home)
 	defer release()
-	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
+	ctx := t.Context()
 	child := startCancelableActiveChild(t, ctx, api, committed, home)
 	const reason = "cancel the delegate just listed"
-	if _, err := api.CancelRun(ctx, cancelRequest(t, api, child.ID, reason)); !errors.Is(err, protocol.ErrInternalError) {
+	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, child.ID, reason)); !errors.Is(err, protocol.ErrCommandProcessing) {
 		t.Fatalf("cancel during the withheld acknowledgement: %v", err)
 	}
 	waitForRunOutcomeAfter(t, ctx, api, child.ID, runoutcome.Canceled, release)
-	result, err := api.GetRun(ctx, getRunRequest(t, api, child.ID))
+	result, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, child.ID))
 	if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Detail != reason {
 		t.Fatalf("original command did not settle the listed child: %+v, %v", result, err)
 	}

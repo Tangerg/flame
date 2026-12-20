@@ -122,12 +122,12 @@ func (s *Store) startCommand(p PendingRun) (authoring.StartRun, error) {
 	if p.Dispatch == nil {
 		return authoring.StartRun{}, errors.New("queued run has no replayable dispatch")
 	}
-	key := attachmentRecordKey(p.Command.SessionID, startAttachments, p.Command.CommandID)
+	key := attachmentRecordKey(p.Command.QueueKey(), startAttachments, p.Command.CommandID)
 	input, err := s.replayInput(p.Command.Message, key, p.Dispatch.AttachmentDigest)
 	if err != nil {
 		return authoring.StartRun{}, err
 	}
-	return authoring.StartRun{RunStartParameters: p.Command.RunStartParameters.Clone(), Input: input}, nil
+	return authoring.StartRun{CommandID: p.Command.CommandID, Target: p.Dispatch.Target, Options: p.Command.Options.Clone(), Input: input}, nil
 }
 
 func (s *Store) ReplaySteer(sessionID string, commandID authoring.CommandID) (authoring.SteerRun, error) {

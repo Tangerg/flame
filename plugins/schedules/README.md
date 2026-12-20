@@ -42,7 +42,9 @@ occurrence captures the same workspace ID. A missing or replaced directory
 requires a new selection. Use a fresh plugin store with this schema.
 A cron occurrence uses the schedule ID and due time. A manual firing uses
 the original command. Both capture instructions, model selection, workspace,
-and caller before dispatch. Later edits cannot
+caller and command scope before dispatch. The database stays bound to the
+original Runtime store and generation. A new release has its own scope and
+cannot start or reconcile a previous release's pending work. Later edits cannot
 change an admitted firing. Each manual capture references one original
 command. The worker selects only captures with no command reply. Settling the
 reply updates the catalog in the same transaction, including after restart.

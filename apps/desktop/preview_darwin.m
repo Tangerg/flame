@@ -1,4 +1,5 @@
 #include "webview_darwin.h"
+#include "preview_darwin.h"
 
 static BOOL webAddress(NSURL *url) {
     NSString *scheme = url.scheme.lowercaseString;
@@ -193,15 +194,17 @@ static NSArray<NSString *> *observedProperties(void) {
 }
 @end
 
-static BOOL updatePreview(WKWebView *host, NSString *key, NSString *action, NSString *value, NSRect rect) {
-    if (!host) return NO;
+static FlamePreviewResult updatePreview(WKWebView *host, NSString *key, NSString *action, NSString *value, NSRect rect) {
+    if (!host) return FlamePreviewUnavailable;
     for (NSView *child in [host.subviews copy]) {
         if (![child isKindOfClass:FlamePreview.class]) continue;
         FlamePreview *preview = (FlamePreview *)child;
         if ([action isEqual:@"discard"]) [preview discard];
-        else if ([preview.identifier isEqual:key]) return [preview apply:action value:value rect:rect];
+        else if ([preview.identifier isEqual:key])
+            return [preview apply:action value:value rect:rect] ? FlamePreviewOK : FlamePreviewDenied;
     }
-    if (![action isEqual:@"open"]) return [action isEqual:@"close"] || [action isEqual:@"discard"];
+    if (![action isEqual:@"open"])
+        return [action isEqual:@"discard"] ? FlamePreviewOK : FlamePreviewMissing;
 
     // An independent configuration excludes Wails scripts, URL scheme handlers,
     // cookies, and the persistent storage of both the host and other previews.
@@ -209,6 +212,7 @@ static BOOL updatePreview(WKWebView *host, NSString *key, NSString *action, NSSt
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
     FlamePreview *preview = [[FlamePreview alloc] initWithFrame:NSZeroRect configuration:config];
+    if (!preview) return FlamePreviewUnavailable;
     preview.identifier = key;
     preview.eventName = value;
     preview.hidden = YES;
@@ -219,18 +223,18 @@ static BOOL updatePreview(WKWebView *host, NSString *key, NSString *action, NSSt
     for (NSString *property in observedProperties()) {
         [preview addObserver:preview forKeyPath:property options:0 context:(__bridge void *)preview];
     }
-    return YES;
+    return FlamePreviewOK;
 }
 
-bool flamePreview(void *window, const char *key, const char *action, const char *value,
+FlamePreviewResult flamePreview(void *window, const char *key, const char *action, const char *value,
                   double x, double y, double width, double height) {
-    __block BOOL ok = NO;
+    __block FlamePreviewResult result = FlamePreviewUnavailable;
     void (^apply)(void) = ^{
         @autoreleasepool {
-            ok = updatePreview(windowWebView(window), @(key), @(action), @(value), NSMakeRect(x,y,width,height));
+            result = updatePreview(windowWebView(window), @(key), @(action), @(value), NSMakeRect(x,y,width,height));
         }
     };
     if (NSThread.isMainThread) apply();
     else dispatch_sync(dispatch_get_main_queue(), apply);
-    return ok;
+    return result;
 }

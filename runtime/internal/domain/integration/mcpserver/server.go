@@ -4,14 +4,14 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/duration"
 )
 
 type Transport string
 
 const (
 	TransportStdio          Transport = "stdio"
-	TransportStreamableHTTP Transport = "streamableHttp"
+	TransportStreamableHTTP Transport = "http"
 )
 
 type Server struct {
@@ -27,7 +27,7 @@ type Server struct {
 
 	Connection Connection
 
-	HandshakeSeconds mcpconnector.HandshakeSeconds
+	HandshakeMS duration.PositiveMilliseconds
 }
 
 func (s Server) ID() ID { return s.Source.ID(s.Name) }
@@ -52,12 +52,12 @@ func (s Server) Format(state fmt.State, _ rune) {
 	var connection string
 	switch c := s.Connection.(type) {
 	case StdioConnection:
-		connection = fmt.Sprintf("Command:%q, Args:%q, Env:%s, Dir:%q", c.Command, c.Args, secret.Presence(len(c.Env) > 0), c.Dir)
+		connection = fmt.Sprintf("Command:%q, Args:%d, Env:%s, Dir:%q", c.Command, len(c.Args), secret.Presence(len(c.Env) > 0), c.Dir)
 	case HTTPConnection:
 		connection = fmt.Sprintf("URL:%s, Authorization:%s, Headers:%s", secret.Presence(c.URL != ""), secret.Presence(c.Authorization != ""), secret.Presence(len(c.Headers) > 0))
 	}
-	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeSeconds:%d}",
-		s.ID(), s.Transport(), s.Enabled, s.Description, connection, s.HandshakeSeconds)
+	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeMS:%d}",
+		s.ID(), s.Transport(), s.Enabled, s.Description, connection, s.HandshakeMS)
 }
 
 func (s Server) Validate() error {
@@ -71,8 +71,8 @@ func (s Server) Validate() error {
 }
 
 func (s Server) ValidateConnection() error {
-	if !s.HandshakeSeconds.Valid() {
-		return fmt.Errorf("mcpserver %q: handshake seconds outside supported duration", s.ID())
+	if s.HandshakeMS < 0 || int64(s.HandshakeMS) > duration.MaxMilliseconds {
+		return fmt.Errorf("mcpserver %q: handshake milliseconds outside supported duration", s.ID())
 	}
 	switch s.Connection.(type) {
 	case nil:

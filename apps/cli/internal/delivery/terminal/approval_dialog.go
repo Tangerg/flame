@@ -53,7 +53,7 @@ type approvalShortcut struct {
 
 func (action approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
 	decision := conversation.ApprovalAnswer{Decision: action.decision, Remember: action.remember}
-	if decision.Decision == protocol.ApprovalDeny {
+	if decision.Decision == protocol.DecisionDeny {
 		decision.Reason = strings.TrimSpace(reason)
 		if decision.Reason == "" {
 			decision.Reason = "denied by the user in the terminal"
@@ -218,12 +218,12 @@ func (a *approvalPane) decision() text.Line {
 func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 	label, style := "Allow", theme.Success
 	switch action.decision {
-	case protocol.ApprovalDeny:
+	case protocol.DecisionDeny:
 		label, style = "Deny", theme.Danger
 		if edited {
 			label = "Deny original"
 		}
-	case protocol.ApprovalApprove:
+	case protocol.DecisionAllow:
 		if edited {
 			label = "Allow edited"
 		}
@@ -238,7 +238,7 @@ func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 
 func (a *approvalPane) previewCommand() string {
 	if a.edited && a.choice != nil {
-		if chosen, ok := a.choice.Chosen(); ok && chosen.Value.decision == protocol.ApprovalApprove {
+		if chosen, ok := a.choice.Chosen(); ok && chosen.Value.decision == protocol.DecisionAllow {
 			return a.preview.replacement
 		}
 	}
@@ -270,12 +270,12 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		chosen, ok := a.choice.Chosen()
 		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
-		case ok && chosen.Value.remember == protocol.RememberGlobal:
+		case ok && chosen.Value.remember == protocol.ApprovalRuleScopeGlobal:
 			hint = text.Of("Matches across workspaces ", a.theme.Warning)
-		case ok && chosen.Value.decision == protocol.ApprovalDeny && scrollableComparison:
+		case ok && chosen.Value.decision == protocol.DecisionDeny && scrollableComparison:
 			// The comparison starts with the replacement, but a denial applies to the original.
 			hint = text.Of(a.preview.command+" ", a.theme.Strong)
-		case ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "":
+		case ok && chosen.Value.decision == protocol.DecisionAllow && strings.TrimSpace(a.reason.Text()) != "":
 			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
@@ -293,13 +293,16 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback string) {
 	review, approval := p.review, p.approval
 	p.approvalPane.edited = p.approvalOverride != nil
-	label := "1–4 allow · 5–8 deny · ←/→ scope · e edit arguments"
+	label := "Choose a decision · ←/→ scope"
+	if approval != nil && len(approval.EditablePaths) > 0 {
+		label += " · e edit arguments"
+	}
 	if p.approvalOverride != nil {
 		label = "ctrl+r restore original · " + label
 	}
 	choice := base.NewSelect(base.SelectConfig[approvalAction]{
 		Same: base.Equal[approvalAction], Label: label, Initial: initial,
-		Options: numberedOptions(approvalOptions()), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
+		Options: numberedOptions(approvalOptions(approval)), Keys: reviewListKeys(base.DefaultListKeys()), Rows: approvalChoiceRows,
 	})
 	reason := base.NewText(base.TextConfig{Label: "Denial feedback (optional)", Placeholder: "Explain what should change before retrying", Initial: feedback, Clipboard: p.clipboard})
 	dressed := kit.NewForm(kit.FormConfig{
@@ -326,6 +329,32 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 	})
 }
 
+func approvalReasons(reasons []string) string {
+	labels := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		switch reason {
+		case "workspaceCommand":
+			reason = "shell command in the workspace"
+		case "workspaceWrite":
+			reason = "workspace write"
+		case "networkAccess":
+			reason = "network access"
+		case "externalTool":
+			reason = "external tool"
+		case "outsideWorkspace":
+			reason = "target outside the workspace"
+		case "unknownMutation":
+			reason = "unknown effects"
+		case "catastrophicCommand":
+			reason = "catastrophic shell command"
+		case "scriptTools":
+			reason = "script can invoke other tools"
+		}
+		labels = append(labels, reason)
+	}
+	return strings.Join(labels, ", ")
+}
+
 func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previous conversation.Answer) {
 	p.approval = &approval
 	var feedback string
@@ -343,13 +372,13 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	}
 	riskStyle := p.theme.Subtle
 	switch approval.Risk {
-	case protocol.ApprovalRiskMedium:
+	case protocol.RiskMedium:
 		riskStyle = p.theme.Warning
-	case protocol.ApprovalRiskHigh:
+	case protocol.RiskHigh, protocol.RiskCritical:
 		riskStyle = p.theme.Danger
 	}
 	p.approvalPane.risk = text.Of("Risk · "+string(approval.Risk)+"  ", riskStyle)
-	detail := []text.Line{append(p.approvalPane.risk, text.Of(format.ApprovalCause(approval.Cause), p.theme.Text)...)}
+	detail := []text.Line{append(p.approvalPane.risk, text.Of(approvalReasons(approval.Reasons), p.theme.Text)...)}
 	if problem := p.review.SubmissionFailure(); problem != "" {
 		detail = append(detail, text.Of(statusLineText(problem), p.theme.Danger))
 	}
@@ -360,7 +389,7 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 
 func (p *interruptPrompts) approvalSummary() string {
 	return strings.Join(nonEmptyStrings([]string{
-		p.review.SubmissionFailure(), format.ApprovalCause(p.approval.Cause),
+		p.review.SubmissionFailure(), approvalReasons(p.approval.Reasons),
 	}), "\n")
 }
 
@@ -392,7 +421,19 @@ func (p *interruptPrompts) answerApproval(action approvalAction) {
 		p.openApprovalArgumentEditor()
 		return
 	}
-	p.acceptAnswer(action.answer(p.approvalPane.reason.Text(), p.approvalOverride))
+	answer := action.answer(p.approvalPane.reason.Text(), p.approvalOverride)
+	if answer.ArgumentOverride == nil && answer.Remember == "" {
+		p.acceptAnswer(answer)
+		return
+	}
+	approval, review, form := p.approval, p.review, p.approvalPane.form
+	p.preview(p, answer, func(preview *protocol.ApprovalPreview) {
+		if p.approval != approval || p.review != review || p.approvalPane.form != form {
+			return
+		}
+		answer.Preview = &preview.Preview
+		p.acceptAnswer(answer)
+	})
 }
 
 func (p *interruptPrompts) closeApproval() {

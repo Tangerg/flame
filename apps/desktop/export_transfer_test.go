@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 )
 
 type selectedExportDestination string
@@ -29,6 +31,13 @@ func beginExport(t *testing.T, destination string, size int) (*DesktopHost, stri
 	return host, id
 }
 
+func requireDesktopFailure(t *testing.T, err error, code bridge.FailureCode) {
+	t.Helper()
+	if failure, ok := errors.AsType[*bridge.DesktopFailure](err); !ok || failure.Code != code {
+		t.Fatalf("desktop failure = %v, want %s", err, code)
+	}
+}
+
 func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 	for _, test := range []struct {
 		name, content string
@@ -49,9 +58,8 @@ func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 				}
 			}
 			host, id := beginExport(t, destination, len(test.content))
-			if _, err := host.BeginFileSave(filename, 1); err == nil {
-				t.Fatal("admitted another export during the first transfer")
-			}
+			_, busy := host.BeginFileSave(filename, 1)
+			requireDesktopFailure(t, busy, bridge.SaveBusy)
 			for offset := 0; offset < len(test.content); offset += 4 {
 				chunk := test.content[offset:min(offset+4, len(test.content))]
 				encoded := base64.StdEncoding.EncodeToString([]byte(chunk))
@@ -128,11 +136,12 @@ func TestRejectedChunkRevokesOnlyItsOwnFileSave(t *testing.T) {
 		name   string
 		offset int
 		data   string
+		code   bridge.FailureCode
 	}{
-		{"repeated offset", 0, valid},
-		{"corrupt data", 1, "bad!"},
-		{"empty chunk", 1, ""},
-		{"excess bytes", 1, valid},
+		{"repeated offset", 0, valid, bridge.OffsetInvalid},
+		{"corrupt data", 1, "bad!", bridge.InvalidArgs},
+		{"empty chunk", 1, "", bridge.InvalidArgs},
+		{"excess bytes", 1, valid, bridge.ChunkTooLarge},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := t.TempDir()
@@ -144,9 +153,7 @@ func TestRejectedChunkRevokesOnlyItsOwnFileSave(t *testing.T) {
 			if err := host.AppendFileSave(id, 0, valid); err != nil {
 				t.Fatal(err)
 			}
-			if err := host.AppendFileSave(id, test.offset, test.data); err == nil {
-				t.Fatal("unexpected chunk accepted after the last byte")
-			}
+			requireDesktopFailure(t, host.AppendFileSave(id, test.offset, test.data), test.code)
 			if err := host.FinishFileSave(id); !errors.Is(err, errUnownedExport) {
 				t.Errorf("failed transfer could publish its staged bytes: %v", err)
 			}
@@ -163,6 +170,7 @@ func TestRejectedChunkRevokesOnlyItsOwnFileSave(t *testing.T) {
 			if err := host.AppendFileSave(id, 0, valid); !errors.Is(err, errUnownedExport) {
 				t.Fatalf("stale chunk: %v", err)
 			}
+			requireDesktopFailure(t, host.CancelFileSave(id), bridge.SaveMissing)
 			if err := host.FinishFileSave(next); err != nil {
 				t.Fatalf("stale chunk interrupted new export: %v", err)
 			}
@@ -185,9 +193,7 @@ func TestExportDoesNotPublishATruncatedStagingFile(t *testing.T) {
 	if err := os.Truncate(filepath.Join(directory, entries[0].Name()), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.FinishFileSave(id); err == nil {
-		t.Error("published fewer bytes than declared")
-	}
+	requireDesktopFailure(t, host.FinishFileSave(id), bridge.SizeMismatch)
 	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
 		t.Fatalf("incomplete export: %v, %v", entries, err)
 	}
@@ -229,5 +235,32 @@ func TestFileSaveLeavesReplacementAtStagingPathUntouched(t *testing.T) {
 				t.Fatalf("replacement was moved or discarded: %q, %v", data, err)
 			}
 		})
+	}
+}
+
+func TestExportLimitsRawChunkSizeEvenWithSameEncodedLength(t *testing.T) {
+	destination := filepath.Join(t.TempDir(), "export.txt")
+	content := make([]byte, bridge.MaximumExportChunkBytes+1)
+	host, id := beginExport(t, destination, len(content))
+	requireDesktopFailure(t, host.AppendFileSave(id, 0, base64.StdEncoding.EncodeToString(content)), bridge.ChunkTooLarge)
+	requireDesktopFailure(t, host.FinishFileSave(id), bridge.SaveMissing)
+	if _, err := os.Stat(destination); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("oversized export: %v", err)
+	}
+	next, err := host.BeginFileSave(filepath.Base(destination), len(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for offset := 0; offset < len(content); offset += bridge.MaximumExportChunkBytes {
+		chunk := content[offset:min(offset+bridge.MaximumExportChunkBytes, len(content))]
+		if err := host.AppendFileSave(next, offset, base64.StdEncoding.EncodeToString(chunk)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := host.FinishFileSave(next); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(destination); err != nil || info.Size() != int64(len(content)) {
+		t.Fatalf("complete export: %v, %v", info, err)
 	}
 }

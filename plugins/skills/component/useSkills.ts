@@ -4,7 +4,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -19,6 +18,7 @@ import {
 import { type MutationPromise } from "@flame/runtime-client";
 import {
   type ManagedSkill,
+  type Publication,
   type SkillProposal,
 } from "@flame/runtime-client/wire";
 
@@ -58,11 +58,7 @@ export function useSkills(context: ComponentContext, locale: string) {
     signal: componentSignal,
     track,
   } = context;
-  const workspaceRef = capturedWorkspace?.ref;
-  const workspace = useMemo(
-    () => (workspaceRef ? runtime.workspace(workspaceRef) : undefined),
-    [runtime, workspaceRef],
-  );
+  const workspace = capturedWorkspace;
   const [target, setTarget] = useState<Target>(
     workspace ? "available" : "library",
   );
@@ -129,24 +125,50 @@ export function useSkills(context: ComponentContext, locale: string) {
     const signal = AbortSignal.any([componentSignal, controller.signal]);
     setRead((previous) => ({ ...previous, loading: true, error: undefined }));
     try {
+      const workspaceId =
+        target === "library" ? undefined : workspace!.workspaceId;
       let accepted: SkillSnapshot;
       switch (target) {
         case "library":
           accepted = {
             type: target,
-            data: await track(() => runtime.skills.listLibrary(signal)),
+            data: {
+              items: await track(() =>
+                runtime.skills.library({}, signal).autoPagingToArray(),
+              ),
+            },
           };
           break;
         case "available":
           accepted = {
             type: target,
-            data: await track(() => workspace!.skills.listDiscovered(signal)),
+            data: await track(async () => {
+              const listing = runtime.skills.discover(
+                { workspaceId: workspaceId! },
+                signal,
+              );
+              const { diagnostics } = await listing;
+              return {
+                workspaceId: workspaceId!,
+                items: await listing.autoPagingToArray(),
+                diagnostics,
+              };
+            }),
           };
           break;
         case "review":
           accepted = {
             type: target,
-            data: await track(() => workspace!.skills.listProposals(signal)),
+            data: {
+              items: await track(() =>
+                runtime.skills
+                  .proposals(
+                    { workspaceId: workspaceId!, status: "open" },
+                    signal,
+                  )
+                  .autoPagingToArray(),
+              ),
+            },
           };
           break;
       }
@@ -159,11 +181,8 @@ export function useSkills(context: ComponentContext, locale: string) {
           error: {
             kind:
               isErrorType(error, "capability_unavailable") &&
-              error.data.requiredCapabilities.some(
-                (requirement) =>
-                  requirement.type === "feature" &&
-                  requirement.name === "skills",
-              )
+              error.data.ref?.type === "feature" &&
+              error.data.ref.id === "skills"
                 ? "unavailable"
                 : "failed",
             detail: failure(error),
@@ -172,7 +191,10 @@ export function useSkills(context: ComponentContext, locale: string) {
     }
   }, [runtime, componentSignal, track, workspace, target]);
   const readDocument = useCallback(
-    async (name: string) => {
+    async ({
+      skill,
+      workspaceId,
+    }: Pick<OpenedDocument, "skill" | "workspaceId">) => {
       documentReading.current?.abort();
       const controller = new AbortController();
       documentReading.current = controller;
@@ -183,7 +205,10 @@ export function useSkills(context: ComponentContext, locale: string) {
       );
       try {
         const accepted = await track(() =>
-          workspace!.skills.getDiscovered(name, signal),
+          runtime.skills.get(
+            { skillId: skill.id, version: skill.version, workspaceId },
+            signal,
+          ),
         );
         if (!signal.aborted)
           setOpened(
@@ -201,12 +226,12 @@ export function useSkills(context: ComponentContext, locale: string) {
           );
       }
     },
-    [componentSignal, track, workspace],
+    [componentSignal, track, runtime],
   );
   useEffect(() => () => documentReading.current?.abort(), []);
   const refreshOwners = useEffectEvent(() => {
     void refresh();
-    if (opened) void readDocument(opened.name);
+    if (opened) void readDocument(opened);
   });
   useEffect(() => {
     setObservationError(undefined);
@@ -214,17 +239,14 @@ export function useSkills(context: ComponentContext, locale: string) {
       { runtime, signal: componentSignal, track },
       {
         topics: [
-          "skills.changed",
-          "plugins.changed",
-          ...(workspace ? ["files.changed" as const] : []),
+          {
+            name: "skills",
+            ...(workspace?.workspaceId
+              ? { workspaceId: workspace.workspaceId }
+              : {}),
+          },
+          { name: "plugins" },
         ],
-        ...(workspace
-          ? {
-              watches: [
-                { watchId: "skills-workspace", workspace: workspace.ref },
-              ],
-            }
-          : {}),
       },
       refreshOwners,
       (error) => setObservationError(failure(error)),
@@ -247,7 +269,9 @@ export function useSkills(context: ComponentContext, locale: string) {
     setNotice(undefined);
     search.reset();
   }
-  function openDocument(name: string, opener: HTMLElement) {
+  function openDocument(skill: SkillRecord, opener: HTMLElement) {
+    if (snapshot?.type !== "available") return;
+    const workspaceId = snapshot.data.workspaceId;
     if (command || componentSignal.aborted) return;
     catalogReturn.current = {
       opener,
@@ -257,10 +281,10 @@ export function useSkills(context: ComponentContext, locale: string) {
       target: "document",
       active: opener.ownerDocument.activeElement,
     };
-    setOpened({ name, loading: true });
+    setOpened({ skill, workspaceId, loading: true });
     setReview(undefined);
     setNotice(undefined);
-    void readDocument(name);
+    void readDocument({ skill, workspaceId });
   }
   function closeDocument() {
     documentReading.current?.abort();
@@ -293,13 +317,22 @@ export function useSkills(context: ComponentContext, locale: string) {
   }, [opened]);
   async function observe(captured: Command) {
     try {
-      await captured.promise;
+      const result = await captured.promise;
       if (!componentSignal.aborted) {
         setCommand(undefined);
-        setNotice({
-          kind: "completed",
-          intent: captured.intent,
-        });
+        if (
+          "decision" in result &&
+          result.decision === "approved" &&
+          result.state !== "published"
+        ) {
+          setNotice({
+            kind: "failure",
+            intent: captured.intent,
+            detail: t("notice.unpublished", {
+              detail: result.problem?.message ?? result.state,
+            }),
+          });
+        } else setNotice({ kind: "completed", intent: captured.intent });
         void refresh();
       }
     } catch (error) {
@@ -313,7 +346,8 @@ export function useSkills(context: ComponentContext, locale: string) {
       } else {
         setCommand(undefined);
         setNotice(
-          isErrorType(error, "version_conflict")
+          isErrorType(error, "proposal_changed") ||
+            isErrorType(error, "source_changed")
             ? { kind: "revisionConflict", intent: captured.intent }
             : {
                 kind: "failure",
@@ -325,7 +359,10 @@ export function useSkills(context: ComponentContext, locale: string) {
       }
     }
   }
-  function submit(make: () => MutationPromise<void>, intent: CommandIntent) {
+  function submit(
+    make: () => MutationPromise<ManagedSkill | Publication>,
+    intent: CommandIntent,
+  ) {
     if (command || componentSignal.aborted) return;
     try {
       const captured = { promise: track(make), intent };
@@ -339,12 +376,15 @@ export function useSkills(context: ComponentContext, locale: string) {
     }
   }
   function toggleArchived(skill: ManagedSkill) {
-    const restore = skill.lifecycle === "archived";
+    const restore = skill.state === "archived";
     submit(
       () =>
-        restore
-          ? context.runtime.skills.restore(skill.name)
-          : context.runtime.skills.archive(skill.name),
+        runtime.skills.setState({
+          skillId: skill.id,
+          version: skill.version,
+          provider: skill.provider,
+          state: restore ? "active" : "archived",
+        }),
       { action: restore ? "restore" : "archive", name: skill.name },
     );
   }
@@ -357,12 +397,24 @@ export function useSkills(context: ComponentContext, locale: string) {
   }
   function confirmReview() {
     if (!review || !workspace) return;
-    const { scope, name, revision } = review.proposal;
+    const {
+      id: proposalId,
+      version,
+      digest,
+      author,
+      name,
+      workspaceId,
+    } = review.proposal;
     submit(
       () =>
-        review.decision === "approve"
-          ? workspace.skills.approveProposal({ scope, name, revision })
-          : workspace.skills.rejectProposal({ scope, name, revision }),
+        runtime.skills.review({
+          proposalId,
+          version,
+          digest,
+          author,
+          workspaceId,
+          decision: review.decision,
+        }),
       { action: review.decision, name },
     );
   }
@@ -388,10 +440,7 @@ export function useSkills(context: ComponentContext, locale: string) {
     }
   }
   const snapshot = read.accepted;
-  const rows: SkillRecord[] =
-    snapshot?.type === "available"
-      ? snapshot.data.skills
-      : (snapshot?.data.items ?? []);
+  const rows: SkillRecord[] = snapshot?.data.items ?? [];
   const matching = search.matching(rows);
   const disabled = Boolean(command) || read.loading || Boolean(read.error);
   const title = t(`section.${target}`);

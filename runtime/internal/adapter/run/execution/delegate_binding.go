@@ -201,7 +201,8 @@ func decodeDelegateCall(call corechat.ToolCall, descriptor scoperun.Descriptor) 
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	if err := descriptor.ValidateInput(erased); err != nil {
+	erased, err = descriptor.AdmitInput(erased)
+	if err != nil {
 		return tool.Arguments{}, err
 	}
 	if _, err := erased.Decode[delegateInput](); err != nil {

@@ -52,8 +52,22 @@ export function createAgentViewSelectors(
     constructor(private readonly sessionId: string) {}
 
     select(state: AgentStoreState): readonly TranscriptRow[] {
-      const view = state.sessions[this.sessionId]?.view ?? EMPTY_AGENT_SESSION_VIEW;
-      const built = buildTranscriptRows(view, this.cache);
+      const entry = state.sessions[this.sessionId];
+      const view = entry?.view ?? EMPTY_AGENT_SESSION_VIEW;
+      const previews = entry?.previews.filter(
+        (message) =>
+          message.runId &&
+          view.runsById.get(message.runId)?.status === "running" &&
+          !view.messages.some((item) =>
+            item.blocks.some(
+              (block) => "itemId" in block && block.itemId === message.previewItemId,
+            ),
+          ),
+      );
+      const built = buildTranscriptRows(
+        previews?.length ? { ...view, messages: [...view.messages, ...previews] } : view,
+        this.cache,
+      );
       this.cache = built.cache;
       if (
         built.rows.length === this.rows.length &&

@@ -20,9 +20,10 @@ import {
   failureText as failure,
   type ComponentContext,
   useTranslator,
+  contributionTopic,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
-import { type Model } from "@flame/runtime-client/wire";
+import { type ModelInfo } from "@flame/runtime-client/wire";
 import {
   type MethodInputs,
   type MethodOutputs,
@@ -57,9 +58,9 @@ import { bindScheduleOperations } from "./scheduleCommands";
 export const enabled = (item: Schedule) => item.nextRunAt !== undefined;
 export const modelKey = (provider: string, model: string) =>
   JSON.stringify([provider, model]);
-export const selection = (model?: Model, reasoningEffort = "") => ({
+export const selection = (model?: ModelInfo, reasoningEffort = "") => ({
   provider: model?.provider ?? "",
-  model: model?.id ?? "",
+  model: model?.model ?? "",
   reasoningEffort,
 });
 // The schedules backend refuses a stale expected revision with this code.
@@ -113,7 +114,8 @@ export function useSchedules(
   const catalog = useMemo(
     () =>
       new ScheduleCatalog(
-        (cursor, signal) => operations.query(METHODS.list, { cursor, projectId }, signal),
+        (cursor, signal) =>
+          operations.query(METHODS.list, { cursor, projectId }, signal),
         context.signal,
       ),
     [context.signal, operations, projectId],
@@ -179,7 +181,7 @@ export function useSchedules(
     setLiveError(undefined);
     const stop = observeRuntimeSnapshot(
       context,
-      { topics: ["plugins.dataChanged"] },
+      { topics: [contributionTopic(context)] },
       () => void catalog.refresh(),
       (error) => setLiveError(failure(error)),
     );
@@ -352,7 +354,8 @@ export function useSchedules(
     setTask((current) => (current === owned ? undefined : current));
   }
   function add(opener: HTMLElement, template?: (typeof templates)[number]) {
-    const canUseCurrentFolder = projectId === undefined || context.project?.id === projectId;
+    const canUseCurrentFolder =
+      projectId === undefined || context.project?.id === projectId;
     beginTask(opener, {
       kind: "edit",
       edit: {
@@ -363,7 +366,7 @@ export function useSchedules(
             : "",
           cron: template?.cron ?? "",
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          cwd: canUseCurrentFolder ? (context.workspace?.ref.path ?? "") : "",
+          cwd: canUseCurrentFolder ? (context.workspace?.hostPath ?? "") : "",
           projectId: projectId ?? context.project?.id,
           modelSelection: selection(),
           enabled: true,
@@ -501,7 +504,7 @@ export function useSchedules(
   const selectedModel = models.find(
     (model) =>
       model.provider === edit?.draft.modelSelection.provider &&
-      model.id === edit?.draft.modelSelection.model,
+      model.model === edit?.draft.modelSelection.model,
   );
   const selectedKey =
     edit?.draft.modelSelection.provider && edit.draft.modelSelection.model

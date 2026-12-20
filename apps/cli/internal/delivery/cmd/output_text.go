@@ -18,22 +18,20 @@ import (
 const maxToolOutputLines = 12
 
 type textRenderer struct {
-	w     io.Writer
-	err   error
-	scope outputRunScope
-
-	emitted map[string]*strings.Builder
-	pending map[string]*strings.Builder
-	seen    map[string]struct{}
-	shown   map[string]struct{}
-	settled bool
-	column  bool
+	planVersion string
+	w           io.Writer
+	err         error
+	scope       outputRunScope
+	seen        map[string]struct{}
+	shown       map[string]struct{}
+	settled     bool
+	column      bool
 }
 
 func newTextRenderer(w io.Writer) *textRenderer {
 	return &textRenderer{
-		w: w, emitted: make(map[string]*strings.Builder),
-		pending: make(map[string]*strings.Builder), seen: make(map[string]struct{}),
+		w:     w,
+		seen:  make(map[string]struct{}),
 		shown: make(map[string]struct{}),
 	}
 }
@@ -53,105 +51,25 @@ func (t *textRenderer) Begin(run conversation.Run, _ authoring.RunOptions) error
 	return nil
 }
 
-func (t *textRenderer) Render(envelope conversation.RunEvent) error {
-	if t.err != nil {
-		return t.err
-	}
-	if err := conversation.ValidateEvent(envelope.Event); err != nil {
-		t.err = fmt.Errorf("render text event: %w", err)
-		return t.err
-	}
-	if err := t.scope.accept(envelope); err != nil {
-		t.err = fmt.Errorf("render text event: %w", err)
-		return t.err
-	}
-	t.renderEvent(envelope)
-	return t.err
-}
-
-func (t *textRenderer) renderEvent(envelope conversation.RunEvent) {
-	switch event := envelope.Event.(type) {
-	case conversation.SegmentStarted:
-	case conversation.BlockStarted:
-		t.begin(event.Block)
-	case conversation.BlockDelta:
-		t.delta(envelope.RunID, event)
-	case conversation.ToolArgumentsDelta, conversation.RunProgress:
-	case conversation.BlockCompleted:
-		t.finish(event.Block)
-	case conversation.PlanChanged:
-		t.plan(event.Plan.Steps)
-	case conversation.SegmentFinished:
-		t.segmentFinished(envelope.RunID, event)
-	default:
-		t.err = fmt.Errorf("render text event: unsupported event %T", event)
-	}
-}
-
 func (t *textRenderer) Close() error {
 	t.endLine()
 	return t.err
 }
 
-func (t *textRenderer) begin(b conversation.Block) {
-	key := conversation.BlockKey(b.RunID, b.ID)
-	switch b.Kind {
-	case conversation.BlockAssistant:
-		t.blank()
-		if t.scope.isChild(b.RunID) {
-			t.line("subagent · " + b.RunID)
-		}
-		emitted := new(strings.Builder)
-		emitted.WriteString(b.Text)
-		t.emitted[key] = emitted
-		t.write(b.Text)
-	case conversation.BlockReasoning, conversation.BlockTool, conversation.BlockUser, conversation.BlockQuestion, conversation.BlockNotice, conversation.BlockError:
-		pending := new(strings.Builder)
-		pending.WriteString(b.Text)
-		t.pending[key] = pending
-	}
-}
-
-func (t *textRenderer) delta(runID string, d conversation.BlockDelta) {
-	key := conversation.BlockKey(runID, d.BlockID)
-	if emitted := t.emitted[key]; emitted != nil {
-		t.write(d.Text)
-		emitted.WriteString(d.Text)
-		return
-	}
-	if pending := t.pending[key]; pending != nil {
-		pending.WriteString(d.Text)
-	}
-}
-
 func (t *textRenderer) finish(b conversation.Block) {
 	key := conversation.BlockKey(b.RunID, b.ID)
-	if _, duplicate := t.seen[key]; duplicate {
+	if _, seen := t.seen[key]; seen {
 		return
 	}
 	t.seen[key] = struct{}{}
-	if stream := t.emitted[key]; stream != nil {
-		delete(t.emitted, key)
-		authoritative := b.Text
-		emitted := stream.String()
-		if strings.HasPrefix(authoritative, emitted) {
-			t.write(strings.TrimPrefix(authoritative, emitted))
-		} else if authoritative != emitted {
-			t.endLine()
-			t.line("! assistant output replaced by authoritative completion")
-			t.write(authoritative)
-		}
-		t.endLine()
-		t.showImages(b.Images)
-		delete(t.pending, key)
-		return
-	}
-	text := t.completedText(b)
-	delete(t.pending, key)
-	t.renderCompletedBlock(b, text)
+	t.renderCompletedBlock(b, b.Text)
 }
 
-func (t *textRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
+func (t *textRenderer) Update(update conversation.SessionUpdate) error {
+	if update.Snapshot == nil {
+		return nil
+	}
+	snapshot := *update.Snapshot
 	if t.err != nil {
 		return t.err
 	}
@@ -171,12 +89,14 @@ func (t *textRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
 	}
 	for _, block := range snapshot.Transcript {
 		if t.scope.contains(block.RunID) {
-			if block.Status == conversation.BlockStatusRunning {
-				t.resume(block)
-			} else {
+			if block.Status != conversation.BlockStatusRunning {
 				t.finish(block)
 			}
 		}
+	}
+	if snapshot.Plan != nil && t.planVersion != snapshot.Plan.Version {
+		t.planVersion = snapshot.Plan.Version
+		t.plan(snapshot.Plan.Steps)
 	}
 	if target.Status == protocol.RunStatusWaiting {
 		for _, interrupt := range snapshot.Interrupts {
@@ -191,34 +111,13 @@ func (t *textRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
 	return t.err
 }
 
-func (t *textRenderer) resume(block conversation.Block) {
-	key := conversation.BlockKey(block.RunID, block.ID)
-	if _, present := t.emitted[key]; present {
-		return
-	}
-	if _, present := t.pending[key]; present {
-		return
-	}
-	t.begin(block)
-}
-
 func (t *textRenderer) showInterrupt(interrupt conversation.Interrupt) {
-	key := conversation.BlockKey(conversation.InterruptRunID(interrupt), conversation.InterruptItemID(interrupt))
+	key := conversation.BlockKey(interrupt.Target().RunID, interrupt.Target().ItemID)
 	if _, duplicate := t.shown[key]; duplicate {
 		return
 	}
 	t.shown[key] = struct{}{}
 	t.interrupted(interrupt)
-}
-
-func (t *textRenderer) completedText(block conversation.Block) string {
-	if block.Text != "" {
-		return block.Text
-	}
-	if pending := t.pending[conversation.BlockKey(block.RunID, block.ID)]; pending != nil {
-		return pending.String()
-	}
-	return ""
 }
 
 func (t *textRenderer) renderCompletedBlock(b conversation.Block, text string) {
@@ -386,7 +285,7 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 	switch item := interrupt.(type) {
 	case conversation.Approval:
 		t.line("? " + item.Title)
-		t.block("  ", format.ApprovalCause(item.Cause))
+		t.block("  ", strings.Join(item.Reasons, ", "))
 	case conversation.Question:
 		t.line("? " + item.Title)
 		for index, field := range item.Fields {
@@ -395,26 +294,6 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 				t.line("    answer: " + strings.Join(item.Answers[index], ", "))
 			}
 		}
-	}
-}
-
-func (t *textRenderer) segmentFinished(runID string, event conversation.SegmentFinished) {
-	root := t.scope.isRoot(runID)
-	switch {
-	case event.Run.Status == protocol.RunStatusFinished:
-		if root {
-			t.finished(event.Run)
-			t.settled = true
-		}
-	case event.Suspended():
-		if root {
-			t.showUsage(event.Run.Usage)
-		}
-	default:
-		for _, interrupt := range event.Interrupts {
-			t.showInterrupt(interrupt)
-		}
-		t.showUsage(event.Run.Usage)
 	}
 }
 

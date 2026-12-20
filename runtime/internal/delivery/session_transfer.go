@@ -6,95 +6,131 @@ import (
 	"errors"
 	"fmt"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSessionRequest) (*protocol.ExportSessionResponse, error) {
-	format := request.Format
-	if format == "" {
-		format = protocol.ExportFormatJSON
-	}
+type exportDocument struct {
+	protocol.Exported
+	purpose     protocol.ContentPurpose
+	name, media string
+	data        []byte
+}
 
-	sessionID, err := sessionParameter(request.SessionID)
+func (s *Handler) commitExport(ctx context.Context, in protocol.ExportHistoryRequest, outcome atomicOutcome) error {
+	document, err := s.prepareExport(ctx, in)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	result, err := s.sessions.ExportSession(ctx, sessionID)
-	if err != nil {
-		if errors.Is(err, rundomain.ErrSessionBusy) {
-			return nil, protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q has a run in flight or open interrupt", request.SessionID), err)
-		}
-		return nil, wireSessionErr(err)
-	}
-	artifact, err := artifactFromPortable(result)
-	if err != nil {
-		return nil, fmt.Errorf("history.export: encode artifact: %w", err)
-	}
-
-	if format == protocol.ExportFormatMarkdown {
-		document, err := json.Marshal(artifact)
+	return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
+		file, err := s.publishContent(tx, document.purpose, document.name, document.media, document.data)
 		if err != nil {
 			return nil, err
 		}
-		if len(document) > protocol.MaximumSessionArtifactBytes {
-			return nil, protocol.ErrExportTooLarge
+		document.File = file
+		return encodeAtomicResult(outcome.method, &document.Exported)
+	})
+}
+
+func (s *Handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRequest) (*exportDocument, error) {
+	id, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if in.HistoryID == "" || in.Format != protocol.ExportArchive && in.Format != protocol.ExportMarkdown && in.Format != protocol.ExportTrajectory {
+		return nil, protocol.ErrInvalidParams
+	}
+	out := &exportDocument{Exported: protocol.Exported{SessionKey: in.SessionKey, Format: in.Format}}
+	if in.Format == protocol.ExportTrajectory {
+		err = s.exportTrajectory(ctx, id, in, out)
+	} else {
+		err = s.exportSession(ctx, id, in, out)
+	}
+	switch {
+	case errors.Is(err, run.ErrSessionBusy):
+		return nil, protocol.ErrSessionBusy
+	case errors.Is(err, sessions.ErrExportTooLarge):
+		return nil, protocol.ErrExportTooLarge
+	case err != nil:
+		return nil, wireHistoryError(err)
+	}
+	return out, nil
+}
+
+func (s *Handler) exportTrajectory(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	release, err := s.sessions.ClaimIdleSession(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	trace, err := s.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: !in.IncludeChildren}, true)
+	if err != nil {
+		return err
+	}
+	out.CreatedAt = trace.ObservedAt
+	for _, r := range trace.Runs {
+		if r.ParentRunID == "" {
+			out.ThroughRunID = r.ID
 		}
-		rendered, err := s.pluginCalls.RenderSessionMarkdown(ctx, sessionID, document)
+	}
+	data, err := encodeExport(trace)
+	if err != nil {
+		return err
+	}
+	out.purpose, out.name, out.media, out.data = "trajectory", in.SessionID+".trajectory.json", "application/json", data
+	return nil
+}
+
+func (s *Handler) exportSession(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	snapshot, err := s.sessions.ExportSession(ctx, id, in.HistoryID)
+	if err != nil {
+		return err
+	}
+	includeChildren := in.Format == protocol.ExportArchive || in.IncludeChildren
+	art, err := makeArchive(ctx, snapshot, includeChildren)
+	if err != nil {
+		return protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)
+	}
+	if last := snapshot.Info.LastRoot; last != nil {
+		out.ThroughRunID = last.ID().String()
+	}
+	out.CreatedAt = art.ExportedAt
+	data, err := encodeExport(art)
+	if err != nil {
+		return err
+	}
+	// Only publish archives which can be reconstructed by the receiver.
+	if in.Format == protocol.ExportArchive {
+		portable, err := loadArchive(data)
 		if err != nil {
-			return nil, wirePluginError(err)
+			return err
 		}
-		return &protocol.ExportSessionResponse{Format: format, Markdown: rendered}, nil
+		if _, err := decodeArchive(portable, snapshot.Info.Session.Workspace()); err != nil {
+			return protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)
+		}
+		out.purpose, out.name, out.media, out.data = "archive", in.SessionID+".flame.json", "application/json", data
+		return nil
 	}
-	if err := validatePortableSize(artifact); err != nil {
+	document, err := s.pluginCalls.RenderSessionMarkdown(ctx, id, data)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return protocol.NewFailure(protocol.ErrRendererUnavailable, fmt.Sprintf("render session: %v", err), err)
+	}
+	if len(document) > protocol.MaximumArchiveBytes {
+		return protocol.ErrExportTooLarge
+	}
+	out.purpose, out.name, out.media, out.data = protocol.ContentResult, in.SessionID+".md", "text/markdown; charset=utf-8", []byte(document)
+	return nil
+}
+
+func encodeExport(value any) ([]byte, error) {
+	limit := &encodedSizeLimit{remaining: protocol.MaximumArchiveBytes}
+	if err := json.MarshalWrite(limit, value, json.Deterministic(true)); err != nil {
 		return nil, err
 	}
-	return &protocol.ExportSessionResponse{
-		Format: format, Artifact: &artifact,
-	}, nil
-}
-
-func (s *Handler) importSession(ctx context.Context, request protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error) {
-	presented, err := completeSessionView(func(complete operation.Reply[sessions.CatalogEntry]) error {
-		return s.restoreSession(ctx, request.Artifact, complete)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &protocol.ImportSessionResponse{Session: presented}, nil
-}
-
-func (s *Handler) commitImportSession(ctx context.Context, in protocol.ImportSessionRequest, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(view sessions.CatalogEntry) ([]byte, error) {
-		presented := presentSession(view)
-		return encodeAtomicResult(outcome.method, &protocol.ImportSessionResponse{Session: &presented})
-	})
-	return outcome.settleRefusal(ctx, s.restoreSession(ctx, in.Artifact, reply))
-}
-
-func (s *Handler) restoreSession(ctx context.Context, artifact protocol.SessionArtifact, complete operation.Reply[sessions.CatalogEntry]) error {
-	if err := validatePortableSize(artifact); err != nil {
-		return err
-	}
-	portable, err := portableArtifactFromWire(artifact)
-	if err != nil {
-		return err
-	}
-	err = s.sessions.RestorePortableSession(ctx, portable, complete)
-	if errors.Is(err, sessions.ErrInvalidPortableSnapshot) || errors.Is(err, transcript.ErrIdentityConflict) || errors.Is(err, transcript.ErrToolResultIdentityConflict) {
-		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	}
-	return wireSessionMutationErr(err, portable.Session.ID)
-}
-
-func validatePortableSize(artifact protocol.SessionArtifact) error {
-	err := json.MarshalWrite(&encodedSizeLimit{remaining: protocol.MaximumSessionArtifactBytes}, artifact)
-	if errors.Is(err, sessions.ErrExportTooLarge) {
-		return protocol.NewFailure(protocol.ErrExportTooLarge, fmt.Sprintf("session archive exceeds %d bytes", protocol.MaximumSessionArtifactBytes))
-	}
-	return err
+	return limit.data.Bytes(), nil
 }

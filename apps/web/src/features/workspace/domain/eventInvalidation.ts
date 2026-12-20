@@ -1,7 +1,6 @@
-import type { RuntimeEventType, RuntimeTopic } from "@flame/runtime-client/wire";
+import type { TopicName } from "@flame/runtime-client/wire";
 
 export type WorkspaceInvalidationTarget =
-  | "all"
   | "agentSessionProjection"
   | "approvalMode"
   | "approvalRules"
@@ -18,28 +17,24 @@ export type WorkspaceInvalidationTarget =
   | "sessions";
 
 export interface WorkspaceInvalidationEvent {
-  type: RuntimeEventType;
+  topics: readonly TopicName[];
   sessionIds?: string[];
-  topics?: RuntimeTopic[];
-  workspace?: { path: string };
   paths?: string[];
-  watchId?: string;
-  watchIds?: string[];
-  watchScopes?: readonly WorkspaceWatchScope[];
-}
-
-export interface WorkspaceWatchScope {
-  watchId: string;
-  workspace: { path: string };
-  cwd?: string;
+  workspaceIds?: string[];
 }
 
 interface WorkspaceQueryScope {
+  workspaceId?: string;
   cwd?: string;
   path?: string;
 }
 
-const FILE_TARGETS = new Set<WorkspaceInvalidationTarget>(["checkout", "filesChanged", "fileList", "fileRead"]);
+const FILE_TARGETS = new Set<WorkspaceInvalidationTarget>([
+  "checkout",
+  "filesChanged",
+  "fileList",
+  "fileRead",
+]);
 
 export function workspaceQueryAffected(
   target: WorkspaceInvalidationTarget,
@@ -47,60 +42,33 @@ export function workspaceQueryAffected(
   event: WorkspaceInvalidationEvent,
 ): boolean {
   if (!FILE_TARGETS.has(target)) return true;
-  if (event.type !== "files.changed" && event.type !== "resync") return true;
-  const roots = affectedWorkspaces(event);
-  const cwd = target === "checkout" ? params?.path : params?.cwd;
-  if (roots && !workspaceInScope(roots, cwd, event)) return false;
-  if (target === "checkout") return !event.paths?.length;
+  if (!event.topics.includes("workspace")) return true;
+  if (
+    event.workspaceIds?.length &&
+    params?.workspaceId &&
+    !event.workspaceIds.includes(params.workspaceId)
+  )
+    return false;
   if (target !== "fileRead" && target !== "fileList") return true;
-  return pathInScope(target, params?.path, event);
-}
-
-// A query without its own folder reads the default watched workspace.
-function workspaceInScope(
-  roots: readonly string[],
-  cwd: string | undefined,
-  event: WorkspaceInvalidationEvent,
-): boolean {
-  if (cwd === undefined) {
-    const defaultWorkspace = event.watchScopes?.find((scope) => scope.cwd === undefined);
-    return !defaultWorkspace || roots.includes(defaultWorkspace.workspace.path);
-  }
-  return roots.some(
-    (root) =>
-      cwd === root ||
-      event.watchScopes?.some((scope) => scope.workspace.path === root && scope.cwd === cwd),
-  );
+  return pathInScope(target, params?.path, params?.cwd, event);
 }
 
 // A read is affected by changes at or below its path; a listing also by its ancestors.
 function pathInScope(
   target: "fileRead" | "fileList",
   queryPath: string | undefined,
+  root: string | undefined,
   event: WorkspaceInvalidationEvent,
 ): boolean {
   if (!event.paths?.length) return true;
-  const query = relativePath(queryPath ?? ".", event.workspace?.path);
-  const paths = event.paths.map((path) => relativePath(path, event.workspace?.path));
+  const query = relativePath(queryPath ?? ".", root);
+  const paths = event.paths.map((path) => relativePath(path, root));
   if (query === undefined || paths.includes(undefined)) return true;
   return paths.some(
     (path) =>
       path !== undefined &&
       (atOrBelow(query, path) || (target === "fileList" && atOrBelow(path, query))),
   );
-}
-
-function affectedWorkspaces(event: WorkspaceInvalidationEvent): string[] | undefined {
-  if (event.workspace) return [event.workspace.path];
-  const ids = event.watchId ? [event.watchId] : event.watchIds;
-  if (!ids?.length) return undefined;
-  const roots: string[] = [];
-  for (const id of ids) {
-    const scope = event.watchScopes?.find((candidate) => candidate.watchId === id);
-    if (!scope) return undefined;
-    roots.push(scope.workspace.path);
-  }
-  return roots;
 }
 
 function relativePath(path: string, root?: string): string | undefined {
@@ -119,34 +87,31 @@ function atOrBelow(path: string, parent: string): boolean {
 }
 
 const TOPIC_INVALIDATIONS = {
-  "files.changed": ["checkout", "filesChanged", "fileList", "fileRead"],
-  "skills.changed": [],
-  "plugins.changed": ["approvalRules"],
-  "mcp.changed": ["approvalRules"],
-  "sessions.changed": ["sessions"],
-  "shells.changed": [],
-  "runs.changed": ["sessionUsage", "agentSessionProjection"],
-  "interrupts.changed": ["agentSessionProjection", "pendingRunInputs"],
-  "goals.changed": ["agentSessionProjection"],
-  "plan.changed": ["agentSessionProjection"],
-  "hooks.changed": [],
-  "models.changed": ["providers", "models"],
-  "approvals.changed": ["approvalMode", "sessionApprovalMode", "approvalRules"],
-  "plugins.dataChanged": [],
-  "projects.changed": ["projects"],
-  "taskWorktrees.changed": [],
-} as const satisfies Record<RuntimeTopic, readonly WorkspaceInvalidationTarget[]>;
+  workspace: ["checkout", "filesChanged", "fileList", "fileRead"],
+  sessions: ["sessions"],
+  requests: ["agentSessionProjection", "pendingRunInputs"],
+  runs: ["agentSessionProjection"],
+  usage: ["sessionUsage"],
+  settings: ["agentSessionProjection"],
+  goals: ["agentSessionProjection"],
+  plan: ["agentSessionProjection"],
+  models: ["providers", "models"],
+  policy: ["approvalMode", "sessionApprovalMode", "approvalRules"],
+  projects: ["projects"],
+} as const satisfies Partial<Record<TopicName, readonly WorkspaceInvalidationTarget[]>>;
+
+export const workspaceCatalogTopics = (
+  Object.keys(TOPIC_INVALIDATIONS) as (keyof typeof TOPIC_INVALIDATIONS)[]
+).filter((name) => name !== "workspace");
 
 export function workspaceInvalidations(
-  ev: WorkspaceInvalidationEvent,
+  event: WorkspaceInvalidationEvent,
 ): WorkspaceInvalidationTarget[] {
-  if (ev.type !== "resync") return [...TOPIC_INVALIDATIONS[ev.type]];
-  if (!ev.topics?.length) return ["all"];
   const targets = new Set<WorkspaceInvalidationTarget>();
-  for (const topic of ev.topics) {
-    for (const target of TOPIC_INVALIDATIONS[topic]) {
-      targets.add(target);
-    }
+  const table: Partial<Record<TopicName, readonly WorkspaceInvalidationTarget[]>> =
+    TOPIC_INVALIDATIONS;
+  for (const topic of event.topics) {
+    for (const target of table[topic] ?? []) targets.add(target);
   }
   return [...targets];
 }

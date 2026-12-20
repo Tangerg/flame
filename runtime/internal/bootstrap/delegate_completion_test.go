@@ -21,11 +21,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	var calls atomic.Int32
 	model := delegateRestartModel{chat.ModelFunc(completeAllDelegatesScript{calls: &calls}.Call)}
 	ctx := t.Context()
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-		},
-	}}
+	options := protocol.CommandOptions{}
 	host, api, _ := openProtocolRuntime(t, model)
 	endpoint := host.Endpoint()
 	createOptions := options
@@ -39,7 +35,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	session := created.Value.(*protocol.SessionInfo)
 	startOptions := options
 	startOptions.IdempotencyKey = "delegate-completion-start"
-	observing := observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), api, session.ID)
+	observing := observeBefore(t, ctx, api, session.ID)
 	started := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session),
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both tasks"}},
@@ -74,7 +70,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 		t.Fatalf("root history did not fill the bounded window: %d items, cursor %q", len(view.Items.Data), view.Items.NextCursor)
 	}
 	query := protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: view.Items.NextCursor}}
-	if changed := endpoint.Invoke(ctx, delivery.ItemsList, query, options); !errors.Is(changed.Failure, protocol.ErrInvalidParams) {
+	if changed := endpoint.Invoke(ctx, delivery.ItemsList, query, options); !errors.Is(changed.Failure, protocol.ErrCursorInvalid) {
 		t.Fatalf("child-inclusive history accepted a root-only cursor: %v", changed.Failure)
 	}
 	query.IncludeChildren = new(false)
@@ -113,14 +109,14 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			t.Fatalf("child %s missing from delegation %s", value.ID, value.SpawnedByItemID)
 		}
 		if value.ID != rootRunID {
-			limited := protocol.CallMetadata{}
+			read := protocol.CommandOptions{}
 			for _, reply := range []protocol.OperationResult{
-				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: session.Key(), RunID: value.ID}, limited),
-				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc}, limited),
-				endpoint.Invoke(ctx, delivery.Name("invocations.list"), protocol.ListModelInvocationsRequest{RunID: value.ID}, limited),
+				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: session.Key(), RunID: value.ID}, read),
+				endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc}, read),
+				endpoint.Invoke(ctx, delivery.Name("invocations.list"), protocol.ListInvocationsRequest{SessionKey: value.Key(), RunID: value.ID}, read),
 			} {
-				if !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
-					t.Fatalf("child history without negotiated access: %+v", reply)
+				if reply.Failure != nil || reply.Value == nil {
+					t.Fatalf("child history inaccessible: %+v", reply)
 				}
 			}
 		}
@@ -198,7 +194,7 @@ func (s completeAllDelegatesScript) Call(_ context.Context, request *chat.Reques
 		chat.NewToolCallPart(chat.ToolCall{ID: "delegate_a", Name: "delegate_task", Arguments: `{"summary":"A","instructions":"finish child A"}`}),
 		chat.NewToolCallPart(chat.ToolCall{ID: "delegate_b", Name: "delegate_task", Arguments: `{"summary":"B","instructions":"finish child B"}`}),
 	)
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{
+	return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{
 		Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 	})
 }

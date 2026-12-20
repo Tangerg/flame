@@ -1,6 +1,7 @@
 import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
 
 export interface InputImage {
+  readonly label?: string;
   readonly mime: string;
   readonly data: string;
 }

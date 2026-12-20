@@ -14,6 +14,8 @@ function unitVoice(unit: MessageRenderUnit): UnitVoice {
       return "process";
     case "question":
     case "image":
+    case "attachment":
+    case "restricted":
     case "reference":
       return "panel";
   }

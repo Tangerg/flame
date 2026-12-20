@@ -6,24 +6,14 @@ import (
 )
 
 func registerProviderUnions(s *Shapes) {
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.ProviderConfigChange](),
+	s.union(UnionSpec{Discriminator: "op",
+		GoType: typeOf[protocol.SecretEdit](),
 		Variants: []VariantSpec{
-			{Tag: string(protocol.ProviderConfigSet), Required: []string{"value"}},
-			{Tag: string(protocol.ProviderConfigClear)},
+			{Tag: string(protocol.SecretSet), Required: []string{"value"}},
+			{Tag: string(protocol.SecretClear)},
+			{Tag: string(protocol.SecretReference), Required: []string{"secretId"}},
 		},
 	})
-}
-
-func modelPairingRules() []ConditionalRule {
-	return []ConditionalRule{
-		{When: whenPresent("provider"), Required: []string{"model"}},
-		{When: whenPresent("model"), Required: []string{"provider"}},
-	}
-}
-
-func modelSelectionRules() []ConditionalRule {
-	return append(modelPairingRules(), ConditionalRule{When: whenPresent("reasoningEffort"), Required: []string{"provider", "model"}})
 }
 
 func modelSelectionIdentities() []FieldConstraint {
@@ -34,13 +24,6 @@ func modelSelectionIdentities() []FieldConstraint {
 	return constraints
 }
 
-func modelUsageMapIdentities(field string) []FieldConstraint {
-	return []FieldConstraint{
-		{Field: field, Kind: ConstraintIdentityPropertyNames},
-		{Field: field, Kind: ConstraintMaxPropertyNameLength, Limit: model.MaximumModelIdentityCharacters},
-	}
-}
-
 func registerUsageValues(s *Shapes) {
 	nonNegative[protocol.UsageReport](s, "sessions", "runs")
 	nonNegative[protocol.UsageBucket](s, "callCount")
@@ -48,56 +31,27 @@ func registerUsageValues(s *Shapes) {
 }
 
 func registerProviderValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.Provider](),
-		Constraints: append(append([]FieldConstraint{{Field: "id", Kind: ConstraintNonEmpty}},
-			boundedIdentity("id", model.MaximumProviderIdentityCharacters)...),
-			boundedIdentity("defaultEmbeddingModel", model.MaximumModelIdentityCharacters)...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.UpdateProviderRequest](),
-		Constraints: append([]FieldConstraint{{Field: "provider", Kind: ConstraintNonEmpty}},
-			boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...),
-	})
-	nonEmpty[protocol.ProviderConfigChange](s, "value")
-	nonEmpty[protocol.ProviderCredential](s, "masked")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.TestProviderRequest](),
-		Constraints: append([]FieldConstraint{{Field: "provider", Kind: ConstraintNonEmpty}},
-			boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...),
-	})
+	nonEmpty[protocol.Provider](s, "id", "version", "name")
+	nonEmpty[protocol.SecretEdit](s, "secretId")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListProvidersRequest](), Constraints: boundedIdentity("provider", model.MaximumProviderIdentityCharacters)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateProviderRequest](), Constraints: append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)})
+	test := append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.TestProviderRequest](), Constraints: append(test, boundedIdentity("model", model.MaximumModelIdentityCharacters)...)})
+	nonEmpty[protocol.SecretState](s, "version")
+	nonNegative[protocol.Probe](s, "latencyMs")
 }
 
 func registerModelValues(s *Shapes) {
-	nonNegative[protocol.ModelPriceBand](s,
-		"aboveInputTokens", "inputUsdPerMillionTokens", "outputUsdPerMillionTokens",
-		"cacheReadUsdPerMillionTokens", "cacheWriteUsdPerMillionTokens",
-	)
 	nonEmpty[protocol.RoleModel](s, "version")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ModelChoice](),
-		Constraints: append(
-			boundedIdentity("provider", model.MaximumProviderIdentityCharacters),
-			boundedIdentity("model", model.MaximumModelIdentityCharacters)...,
-		),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ListModelsRequest](),
-		Constraints: boundedIdentity("provider", model.MaximumProviderIdentityCharacters),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.Model](),
-		Constraints: append(append([]FieldConstraint{
-			{Field: "id", Kind: ConstraintNonEmpty},
-			{Field: "provider", Kind: ConstraintNonEmpty},
-		}, boundedIdentity("id", model.MaximumModelIdentityCharacters)...),
-			boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...),
-	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListModelsRequest](), Constraints: append([]FieldConstraint{{Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)})
+	nonEmpty[protocol.PriceBand](s, "currency", "aboveInput", "input", "output", "cacheRead", "cacheWrite")
+	nonEmpty[protocol.TokenLimits](s, "context", "maxInput", "maxOutput")
+	nonEmpty[protocol.ModelInfo](s, "provider", "model", "name")
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ModelCapabilities](),
 		Constraints: append([]FieldConstraint{
-			{Field: "reasoningLevels", Kind: ConstraintIdentityItems},
-			{Field: "reasoningLevels", Kind: ConstraintMaxItemLength, Limit: model.MaximumReasoningEffortCharacters},
-		}, boundedIdentity("reasoningDefaultLevel", model.MaximumReasoningEffortCharacters)...),
+			{Field: "efforts", Kind: ConstraintIdentityItems},
+			{Field: "efforts", Kind: ConstraintMaxItemLength, Limit: model.MaximumReasoningEffortCharacters},
+		}, boundedIdentity("defaultEffort", model.MaximumReasoningEffortCharacters)...),
 	})
 }

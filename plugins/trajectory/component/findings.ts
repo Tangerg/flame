@@ -1,119 +1,78 @@
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import type { TrajectoryEntry } from "@flame/runtime-client/wire";
-import { type Fact } from "@flame/ui";
-import { identity, readable, runId } from "./recordFacts";
-
-interface Findings {
-  facts: Fact[];
-  notes: ReactNode[];
-}
-
-type Moment = (iso: string) => ReactNode;
-
-function modelFindings(
-  source: Extract<TrajectoryEntry, { type: "model" }>["model"],
-  t: Translate,
-  moment: Moment,
-  { facts, notes }: Findings,
-): void {
-  facts.push(
-    [t("fact.segmentId"), source.segmentId],
-    [
-      t("fact.settlement"),
-      source.settledAt ? moment(source.settledAt) : t("value.unrecorded"),
-    ],
-  );
-  if (["completed", "failed"].includes(source.state) && source.settledAt) {
-    const duration =
-      Date.parse(source.settledAt) - Date.parse(source.startedAt);
-    if (Number.isFinite(duration) && duration >= 0)
-      facts.push([t("fact.wallDurationMs"), duration]);
-  }
-  facts.push(
-    [
-      t("fact.firstOutputMs"),
-      source.firstOutputLatencyMillis ?? t("value.unrecorded"),
-    ],
-    [t("fact.inputTokens"), source.usage?.inputTokens ?? t("value.unrecorded")],
-    [
-      t("fact.outputTokens"),
-      source.usage?.outputTokens ?? t("value.unrecorded"),
-    ],
-  );
-  for (const [key, label] of [
-    ["cacheReadTokens", "fact.cacheReadTokens"],
-    ["cacheWriteTokens", "fact.cacheWriteTokens"],
-    ["reasoningTokens", "fact.reasoningTokens"],
-  ] as const)
-    if (source.usage?.[key] !== undefined)
-      facts.push([t(label), source.usage[key]]);
-  if (source.state === "unknown") notes.push(t("note.outcomeUnobserved"));
-}
-
-function endpointFindings(
-  endpoint: Extract<TrajectoryEntry, { type: "endpoint" }>["endpoint"],
-  t: Translate,
-  moment: Moment,
-  { facts, notes }: Findings,
-): void {
-  facts.push(
-    [t("fact.callingOperation"), endpoint.caller.id],
-    [
-      t("fact.parentOperation"),
-      endpoint.caller.parent ?? t("value.unrecorded"),
-    ],
-    [t("fact.origin"), endpoint.caller.origin],
-    [t("fact.costUsd"), endpoint.costUsd ?? t("value.unpriced")],
-    [
-      t("fact.settlement"),
-      endpoint.settledAt ? moment(endpoint.settledAt) : t("value.unrecorded"),
-    ],
-  );
-  if (endpoint.failure) notes.push(endpoint.failure);
-  if (endpoint.state === "unknown") notes.push(t("note.providerUnobserved"));
-}
-
-function runFacts(
-  run: Extract<TrajectoryEntry, { type: "run" }>["run"],
-  t: Translate,
-  facts: Fact[],
-): void {
-  // A root run has no lineage; delegated runs record all three ids.
-  if (run.rootRunId) facts.push([t("fact.rootRunId"), run.rootRunId]);
-  if (run.parentRunId) facts.push([t("fact.parentRunId"), run.parentRunId]);
-  if (run.spawnedByItemId)
-    facts.push([t("fact.delegatingItemId"), run.spawnedByItemId]);
-}
+import type { Fact } from "@flame/ui";
+import { readable } from "./recordFacts";
+import type { ObservationRow } from "./evidence";
 
 export function observationFindings(
-  row: TrajectoryEntry,
+  row: ObservationRow,
   t: Translate,
-  moment: Moment,
-): Findings {
-  const findings: Findings = {
-    facts:
-      row.type === "run"
-        ? [[t("fact.runId"), row.run.id]]
-        : [
-            [t("fact.recordId"), identity(row)],
-            [t("fact.runId"), runId(row) || t("value.sessionOnly")],
-          ],
-    notes: [],
-  };
-  if (row.type === "model") modelFindings(row.model, t, moment, findings);
-  else if (row.type === "endpoint")
-    endpointFindings(row.endpoint, t, moment, findings);
-  else if (row.type === "run") runFacts(row.run, t, findings.facts);
-  else if (row.item.type === "toolCall") {
-    findings.facts.push([
-      t("fact.executionDurationMs"),
-      row.item.durationMillis ?? t("value.unrecorded"),
-    ]);
-    const { approval } = readable(row, t);
-    if (approval) findings.facts.push([t("fact.approval"), approval]);
+  moment: (iso: string) => ReactNode,
+) {
+  const { trace } = row;
+  const facts: Fact[] = [
+    [t("fact.recordId"), trace.id],
+    [t("fact.runId"), trace.runId ?? t("value.sessionOnly")],
+  ];
+  const notes: ReactNode[] = [];
+  if (row.kind === "run") {
+    const run = row.run;
+    if (run.rootRunId !== run.id)
+      facts.push([t("fact.rootRunId"), run.rootRunId]);
+    if (run.parentRunId) facts.push([t("fact.parentRunId"), run.parentRunId]);
+    if (run.spawnedByItemId)
+      facts.push([t("fact.delegatingItemId"), run.spawnedByItemId]);
   }
-  if (row.type === "item" && row.item.type === "reasoning" && row.item.redacted)
-    findings.notes.push(t("note.reasoningRedacted"));
-  return findings;
+  if (row.kind === "item") {
+    const { approval } = readable(row, t);
+    if (approval) facts.push([t("fact.approval"), approval]);
+  }
+  if (row.kind === "invocation" || row.kind === "attempt") {
+    const source = row.kind === "invocation" ? row.call : row.attempt;
+    const missing = t("value.unrecorded");
+    facts.push([
+      t("fact.settlement"),
+      source.endedAt ? moment(source.endedAt) : missing,
+    ]);
+    if (source.endedAt && source.state !== "unknown") {
+      const ms = Date.parse(source.endedAt) - Date.parse(source.startedAt);
+      if (ms >= 0) facts.push([t("fact.wallDurationMs"), ms]);
+    }
+    facts.push(
+      [t("fact.firstOutputMs"), source.firstOutputMs ?? missing],
+      [t("fact.inputTokens"), source.usage?.input ?? missing],
+      [t("fact.outputTokens"), source.usage?.output ?? missing],
+    );
+    for (const [field, key] of [
+      ["cacheRead", "fact.cacheReadTokens"],
+      ["cacheWrite", "fact.cacheWriteTokens"],
+      ["reasoning", "fact.reasoningTokens"],
+    ] as const) {
+      const tokens = source.usage?.[field];
+      if (tokens !== undefined) facts.push([t(key), tokens]);
+    }
+    if (row.kind === "invocation") {
+      facts.push([t("fact.origin"), row.call.origin]);
+    } else {
+      const { cost } = row.attempt.usage ?? {};
+      facts.push(
+        [t("fact.callingOperation"), row.attempt.callId],
+        [t("fact.origin"), row.attempt.caller.id],
+        [
+          t("fact.cost"),
+          cost ? `${cost.amount} ${cost.currency}` : t("value.unpriced"),
+        ],
+      );
+    }
+    if (source.state === "unknown")
+      notes.push(
+        t(
+          row.kind === "invocation"
+            ? "note.outcomeUnobserved"
+            : "note.providerUnobserved",
+        ),
+      );
+    if (source.problem) notes.push(source.problem.message);
+  }
+  return { facts, notes };
 }

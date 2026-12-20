@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -112,7 +111,7 @@ func (b *browser) capture(ctx context.Context, p packet) (event, error) {
 	switch p.Type {
 	case "inspect":
 		if p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) {
-			return event{}, errors.New("select an element inside the page")
+			return event{}, reject(inputDenied, "select an element inside the page")
 		}
 		expression = fmt.Sprintf(elementDetails, p.X, p.Y)
 	case "selection":
@@ -126,7 +125,7 @@ func (b *browser) capture(ctx context.Context, p packet) (event, error) {
 		value.Text = b.chrome.diagnostics.text()
 	}
 	if p.Document != b.chrome.document.Load() {
-		return event{}, errors.New("the selected page changed")
+		return event{}, reject(staleDocument, "the selected page changed")
 	}
 	return event{Type: "snapshot", Scope: p.Type, Document: p.Document, URL: value.URL, Title: value.Title, Data: value.Text}, nil
 }

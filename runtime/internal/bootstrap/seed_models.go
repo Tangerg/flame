@@ -6,7 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 func seedModelSettings(ctx context.Context, stores *persistence.Bundle, settings config.Settings) error {
@@ -29,7 +29,7 @@ func seedModelSettings(ctx context.Context, stores *persistence.Bundle, settings
 			return err
 		}
 		if present {
-			utility = modelref.Role{}
+			utility = flamemodel.Selection{}
 		}
 	}
 	if len(providers) == 0 && !utility.Configured() {

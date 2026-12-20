@@ -2,8 +2,12 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"sync"
+
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/frame/sdk/go"
@@ -14,6 +18,8 @@ func (e *Endpoint) AcceptsInvocations() bool { return e.invocations.lifetime.Err
 func (e *Endpoint) AwaitShutdown(ctx context.Context) error {
 	return completion.Wait(ctx, e.invocations.done)
 }
+
+var errRuntimeStopping = errors.New("runtime is shutting down")
 
 type invocationGroup struct {
 	lifetime context.Context
@@ -47,18 +53,31 @@ func (i *invocationGroup) attach(parent context.Context) (context.Context, func(
 		return nil, nil, err
 	}
 
-	ctx, cancel := context.WithCancel(parent)
-	stop := context.AfterFunc(i.lifetime, cancel)
+	ctx, cancel := context.WithCancelCause(parent)
+	stop := context.AfterFunc(i.lifetime, func() { cancel(errRuntimeStopping) })
 	i.active.Add(1)
 	return ctx, func() {
 		stop()
-		cancel()
+		cancel(nil)
 		i.active.Done()
 	}, nil
 }
 
+func streamCancellation(ctx context.Context, kind OperationKind) error {
+	err := frame.ContextError(ctx)
+	if err == nil || context.Cause(ctx) != errRuntimeStopping {
+		return err
+	}
+	failure := projectError(err)
+	if kind == OperationSubscription {
+		failure = protocol.NewFailure(protocol.ErrUnavailable, errRuntimeStopping.Error(), err)
+	}
+	return protocol.NewStreamError(failure, operation.RequestID(ctx), kind == OperationSubscription)
+}
+
 func ownStream(
 	ctx context.Context,
+	kind OperationKind,
 	events iter.Seq2[any, error],
 	release func(),
 ) iter.Seq2[any, error] {
@@ -84,7 +103,7 @@ func ownStream(
 
 	return func(yield func(any, error) bool) {
 		mu.Lock()
-		if err := frame.ContextError(ctx); err != nil {
+		if err := streamCancellation(ctx, kind); err != nil {
 			mu.Unlock()
 			yield(nil, err)
 			return

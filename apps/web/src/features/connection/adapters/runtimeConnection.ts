@@ -1,9 +1,9 @@
-import { type RequestMeta } from "@flame/runtime-client";
 import { type ClientBootstrap, type ClientHost } from "@/platform/host";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { tupleKey } from "@/lib/tupleKey";
 import {
   type FlameClient,
+  type BrowserUse,
   type MutationJournalStorage,
   type SidecarClient,
 } from "@flame/runtime-client";
@@ -17,12 +17,13 @@ import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeS
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
-import { createHttpTransport, createFlameClient, createSidecarClient } from "@flame/runtime-client";
-export function createRuntimeConnection(
-  host: ClientHost,
-  requestMeta: (surface: "desktop" | "web") => RequestMeta,
-  storage: MutationJournalStorage,
-) {
+import {
+  createHttpTransport,
+  createFlameClient,
+  connectComponentClient,
+  createSidecarClient,
+} from "@flame/runtime-client";
+export function createRuntimeConnection(host: ClientHost, storage: MutationJournalStorage) {
   const projection = createRuntimeConnectionProjection();
   let configuration: ReturnType<typeof bindRuntimeEndpointConfiguration> | null = null;
   const endpoint = createRuntimeEndpoint(
@@ -55,9 +56,8 @@ export function createRuntimeConnection(
             createHttpTransport({
               baseUrl: selected.endpoint,
               localToken: selected.localToken,
-              expectedRuntimeStore: selected.expectedRuntimeStore,
+              expectedScope: selected.expectedScope,
             }),
-            { requestMeta: () => requestMeta(host.kind) },
           );
           try {
             return (await client.runtime.describe(signal)).scope;
@@ -65,10 +65,10 @@ export function createRuntimeConnection(
             await client.close();
           }
         };
-        if (target.expectedRuntimeStore) return discover(target);
+        if (target.expectedScope) return discover(target);
         const store = await discover(target);
         if (!store) throw new Error("Runtime did not report its store");
-        return discover({ ...target, expectedRuntimeStore: store });
+        return discover({ ...target, expectedScope: store });
       },
     },
   );
@@ -119,23 +119,30 @@ export function createRuntimeConnection(
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
-  const clientAt = ({
-    endpoint: baseUrl,
-    localToken,
-    expectedRuntimeStore,
-  }: RuntimeEndpointTarget) => {
+  function componentStorage(
+    source: import("@flame/component-sdk").ComponentReference,
+  ): MutationJournalStorage {
+    const prefix = `component:${tupleKey(source.installationId, source.release, source.componentId)}:`;
+    return {
+      get: (key) => storage.get(prefix + key),
+      set: (key, value) => storage.set(prefix + key, value),
+      remove: (key) => storage.remove(prefix + key),
+      keys: () =>
+        storage
+          .keys()
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => key.slice(prefix.length)),
+    };
+  }
+  const clientAt = ({ endpoint: baseUrl, localToken, expectedScope }: RuntimeEndpointTarget) => {
     assertOpen();
-    const signature = tupleKey(baseUrl, localToken ?? "", expectedRuntimeStore ?? "");
+    const signature = tupleKey(baseUrl, localToken ?? "", expectedScope ?? "");
     if (shared?.signature === signature) return shared.client;
     if (shared) retire(shared.client);
-    const client = createFlameClient(
-      createHttpTransport({ baseUrl, localToken, expectedRuntimeStore }),
-      {
-        requestMeta: () => requestMeta(host.kind),
-        capabilities: projection.capabilities.negotiated,
-        mutationStorage: storage,
-      },
-    );
+    const client = createFlameClient(createHttpTransport({ baseUrl, localToken, expectedScope }), {
+      capabilities: projection.capabilities.current,
+      mutationStorage: storage,
+    });
     shared = { signature, client };
     return client;
   };
@@ -148,26 +155,42 @@ export function createRuntimeConnection(
   };
   return {
     client: () => clientAt(target()),
-    openBrowserRealmClient(generation: RuntimeConnectionGeneration): FlameClient {
+    async openBrowserRealmClient(
+      generation: RuntimeConnectionGeneration,
+      browser?: BrowserUse,
+      source?: import("@flame/component-sdk").ComponentReference,
+      signal?: AbortSignal,
+    ): Promise<FlameClient> {
       const { endpoint, localToken } = target();
-      const capabilities = projection.capabilities.negotiated();
+      const capabilities = projection.capabilities.current();
       if (
         projection.stream.connectionGeneration() !== generation ||
         generation.endpoint !== endpoint ||
         !capabilities
       )
         throw new GenerationRetiredError("browser_realm");
+      if (source) {
+        if (!browser) throw new TypeError("Component acquisition requires an active browser use");
+        const client = await connectComponentClient(
+          createHttpTransport({ baseUrl: endpoint, localToken, browser }),
+          capabilities,
+          source,
+          { mutationStorage: componentStorage(source), signal },
+        );
+        if (projection.stream.connectionGeneration() !== generation) {
+          await client.close();
+          throw new GenerationRetiredError("browser_realm");
+        }
+        return client;
+      }
       return createFlameClient(
         createHttpTransport({
           baseUrl: endpoint,
           localToken,
-          expectedRuntimeStore: generation.storeNamespace,
+          expectedScope: generation.storeNamespace,
+          browser,
         }),
-        {
-          requestMeta: () => requestMeta(host.kind),
-          capabilities: () => capabilities,
-          mutationStorage: storage,
-        },
+        { capabilities: () => capabilities, mutationStorage: storage },
       );
     },
     access,

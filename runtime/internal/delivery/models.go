@@ -13,10 +13,10 @@ const (
 )
 
 func registerModels(registry *Registry) {
-	registry.query(MethodMeta{Name: modelsList, GoName: "ListModels", Errors: pluginProviderErrors(protocol.ErrProviderError.Error())}, (*Handler).ListModels)
+	registry.query(MethodMeta{Name: modelsList, GoName: "ListModels", Errors: []error{protocol.ErrCatalogUnavailable}}, (*Handler).ListModels)
 	registry.query(MethodMeta{Name: ModelsRole, GoName: "GetModelRole"}, (*Handler).GetModelRole)
-	registry.requiredReplayCommand(MethodMeta{
+	registry.command(MethodMeta{
 		Name: ModelsSetRole, GoName: "SetModelRole", Result: reflect.TypeFor[*protocol.RoleModel](),
-		Errors: pluginProviderErrors(protocol.ErrRevisionConflict.Error(), protocol.ErrModelUnavailable.Error()),
+		Errors: []error{protocol.ErrModelUnavailable, protocol.ErrEmbeddingIncompatible},
 	}, atomicReplay((*Handler).commitModelRole))
 }

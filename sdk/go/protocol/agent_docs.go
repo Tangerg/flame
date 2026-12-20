@@ -1,15 +1,22 @@
 package protocol
 
 //flame:enum
-type AgentDocScope string
+type GuidanceScope string
 
 const (
-	AgentDocScopeCWD            AgentDocScope = "cwd"
-	AgentDocScopeRepositoryRoot AgentDocScope = "repositoryRoot"
-	AgentDocScopeHome           AgentDocScope = "home"
+	GuidanceScopeCWD            GuidanceScope = "cwd"
+	GuidanceScopeRepositoryRoot GuidanceScope = "repositoryRoot"
+	GuidanceScopeHome           GuidanceScope = "home"
 )
 
-type AgentDoc struct {
-	Path  string        `json:"path"`
-	Scope AgentDocScope `json:"scope"`
+type Guidance struct {
+	Path    string        `json:"path"`
+	RootID  string        `json:"rootId"`
+	Scope   GuidanceScope `json:"scope"`
+	Version string        `json:"version"`
+	Active  bool          `json:"active"`
+}
+type ListGuidanceRequest struct {
+	PageQuery
+	WorkspaceID string `json:"workspaceId"`
 }

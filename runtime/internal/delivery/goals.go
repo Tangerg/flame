@@ -1,82 +1,42 @@
 package delivery
 
 import (
-	"context"
+	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
-	goalsStart  Name = "goals.start"
-	goalsUpdate Name = "goals.revise"
-	goalsClear  Name = "goals.clear"
 	goalsGet    Name = "goals.get"
+	goalsStart  Name = "goals.start"
+	goalsRevise Name = "goals.revise"
+	goalsClear  Name = "goals.clear"
 	goalsStop   Name = "goals.stop"
 	goalsResume Name = "goals.resume"
 )
 
 func registerGoals(registry *Registry) {
-	registry.command(MethodMeta{
-		Name: goalsStart, GoName: "StartGoal", Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()),
-		CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		StartGoal(context.Context, protocol.StartGoalRequest) (*protocol.Goal, error)
-	}, ctx context.Context, request protocol.StartGoalRequest) (*protocol.Goal, error) {
-		return service.StartGoal(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitStartGoal(context.Context, protocol.StartGoalRequest, atomicOutcome) error
-	}).commitStartGoal))
+	registry.query(MethodMeta{Name: goalsGet, GoName: "GetGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged},
+		CapabilityRules: requires(protocol.FeatureGoals)}, (*Handler).GetGoal)
 
-	registry.command(MethodMeta{
-		Name: goalsUpdate, GoName: "UpdateGoal", Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()),
-		CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		UpdateGoal(context.Context, protocol.UpdateGoalRequest) (*protocol.Goal, error)
-	}, ctx context.Context, request protocol.UpdateGoalRequest) (*protocol.Goal, error) {
-		return service.UpdateGoal(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitUpdateGoal(context.Context, protocol.UpdateGoalRequest, atomicOutcome) error
-	}).commitUpdateGoal))
+	registry.command(MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalExists, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused, protocol.ErrBudgetExceeded, protocol.ErrSessionBusy},
+		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
+	}, atomicReplay((*Handler).commitStartGoal))
 
-	registry.commandAck(MethodMeta{
-		Name: goalsClear, GoName: "ClearGoal", Errors: []string{protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()},
-		CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		ClearGoal(context.Context, protocol.GoalTarget) error
-	}, ctx context.Context, request protocol.GoalTarget) error {
-		return service.ClearGoal(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitClearGoal(context.Context, protocol.GoalTarget, atomicOutcome) error
-	}).commitClearGoal))
+	registry.command(MethodMeta{Name: goalsRevise, GoName: "ReviseGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused},
+		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
+	}, atomicReplay((*Handler).commitReviseGoal))
 
-	registry.query(MethodMeta{
-		Name: goalsGet, GoName: "GetGoal", Errors: []string{protocol.ErrSessionNotFound.Error()},
-		ResultNullable: true, CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		GetGoal(context.Context, protocol.GetGoalRequest) (*protocol.Goal, error)
-	}, ctx context.Context, request protocol.GetGoalRequest) (*protocol.Goal, error) {
-		return service.GetGoal(ctx, request)
-	})
+	registry.command(MethodMeta{Name: goalsClear, GoName: "ClearGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked},
+		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.GoalSlot](),
+	}, atomicReplay((*Handler).commitClearGoal))
 
-	registry.commandAck(MethodMeta{
-		Name: goalsStop, GoName: "StopGoal", Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()),
-		CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		StopGoal(context.Context, protocol.GoalTarget) error
-	}, ctx context.Context, request protocol.GoalTarget) error {
-		return service.StopGoal(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitStopGoal(context.Context, protocol.GoalTarget, atomicOutcome) error
-	}).commitStopGoal))
+	registry.command(MethodMeta{Name: goalsStop, GoName: "StopGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused},
+		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
+	}, atomicReplay((*Handler).commitStopGoal))
 
-	registry.command(MethodMeta{
-		Name: goalsResume, GoName: "ResumeGoal", Errors: pluginProviderErrors(protocol.ErrSessionNotFound.Error(), protocol.ErrRevisionConflict.Error()),
-		CapabilityRules: requires(protocol.FeatureGoals),
-	}, func(service interface {
-		ResumeGoal(context.Context, protocol.GoalTarget) (*protocol.Goal, error)
-	}, ctx context.Context, request protocol.GoalTarget) (*protocol.Goal, error) {
-		return service.ResumeGoal(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitResumeGoal(context.Context, protocol.GoalTarget, atomicOutcome) error
-	}).commitResumeGoal))
+	registry.command(MethodMeta{Name: goalsResume, GoName: "ResumeGoal", Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrNotResumable, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused, protocol.ErrBudgetExceeded},
+		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
+	}, atomicReplay((*Handler).commitResumeGoal))
+
 }

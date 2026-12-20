@@ -1,0 +1,51 @@
+{
+  "run": {
+    "id": "run_02",
+    "sessionId": "ses_01",
+    "model": {
+      "provider": "anthropic",
+      "model": "claude-opus-4-8"
+    },
+    "status": "finished",
+    "createdAt": "2026-07-07T10:00:00Z",
+    "finishedAt": "2026-07-07T10:00:12Z",
+    "outcome": {
+      "kind": "completed",
+      "unresolved": []
+    },
+    "historyId": "history01",
+    "rootRunId": "run_02",
+    "stopping": false,
+    "recovering": false,
+    "actions": {
+      "cancel": {
+        "allowed": false,
+        "reason": "run_finished"
+      },
+      "steer": {
+        "allowed": false,
+        "reason": "run_finished"
+      },
+      "respond": {
+        "allowed": false,
+        "reason": "run_finished"
+      }
+    }
+  },
+  "usage": {
+    "completeness": "complete",
+    "cost": {
+      "amount": "0.021",
+      "currency": "USD"
+    },
+    "input": "1200",
+    "output": "340"
+  },
+  "effects": [],
+  "requiredFeatures": [],
+  "requiredCount": 0,
+  "options": {},
+  "activeMs": "12400",
+  "steps": 3,
+  "callsUsed": 1
+}

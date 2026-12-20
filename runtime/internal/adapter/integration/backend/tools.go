@@ -160,7 +160,7 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
+	defer l.backends.config.Publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: installation.String(), Release: snapshot.Selected.Digest().String()}})
 	if release != nil {
 		defer func() { err = errors.Join(err, release()) }()
 	}
@@ -175,7 +175,7 @@ func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontra
 	var result pluginsdk.ToolResult
 	err = l.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
-		result, err = methods.Call.Command(ctx, tools, id, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: invocation.Arguments(), Context: toolContext})
+		result, err = methods.Call.Command(ctx, tools, id, pluginsdk.ToolCall{Name: listed.definition.Name, Arguments: []byte(invocation.Arguments()), Context: toolContext})
 		return err
 	}, scoped...)
 	if err != nil {

@@ -1,7 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { type CapturedFile } from "@flame/component-sdk";
 import { type FlameClient } from "@flame/runtime-client";
-import { type PluginClientComponent } from "@flame/runtime-client/wire";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { InstalledFileComponent } from "@/features/plugins/ui/InstalledComponent";
@@ -13,7 +12,7 @@ export function visualFileRenderers(runtimeClient: () => FlameClient) {
   return definePlugin({
     name: "flame.visual.file-renderers",
     setup(ctx) {
-      for (const entry of declaration.components as PluginClientComponent[]) {
+      for (const entry of declaration.components) {
         if (entry.placement !== "fileRenderer" || entry.selector?.type !== "fileExtension")
           continue;
         const lifetime = ctx.contributions.child(entry.id);

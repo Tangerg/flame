@@ -2,9 +2,9 @@ package runtimebinding
 
 import (
 	"context"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -12,7 +12,7 @@ func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.Diagn
 	var values []protocol.Tool
 	var pages pagination.Traversal
 	for {
-		result, err := r.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}, DiagnosticOnly: true}, r.callOptions())
+		result, err := r.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}, DiagnosticOnly: true})
 		if err != nil {
 			return nil, classifyError(err)
 		}
@@ -60,7 +60,7 @@ func (r *Connection) InvokeDiagnosticTool(ctx context.Context, invocation worksp
 	}
 	value, err := r.client.InspectTool(ctx, protocol.InspectToolRequest{
 		Tool: invocation.Tool.Identity, Arguments: invocation.Arguments, WorkspaceID: invocation.WorkspaceID,
-	}, r.callOptions())
+	})
 	if err != nil {
 		return workspace.DiagnosticToolResult{}, classifyError(err)
 	}

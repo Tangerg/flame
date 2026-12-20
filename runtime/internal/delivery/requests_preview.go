@@ -31,18 +31,21 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 	}
 	action := s.answerAction(ctx, row.Set.Root)
 	if err := requireAnswerAction(action, in.Condition); err != nil {
+		if errors.Is(err, protocol.ErrRunFinished) || errors.Is(err, protocol.ErrRunStopping) {
+			return nil, protocol.ErrRequestClosed
+		}
 		return nil, err
 	}
 	prompt := row.Request.Approval
 	if prompt == nil {
-		return nil, protocol.ErrAnswerInvalid
+		return nil, protocol.ErrInvalidParams
 	}
 	initial := prompt.Arguments
 	var edit *tool.Arguments
 	if len(in.Arguments) > 0 {
 		parsed, err := tool.ParseArguments(string(in.Arguments))
 		if err != nil {
-			return nil, protocol.NewFailure(protocol.ErrAnswerInvalid, "invalid replacement arguments", err)
+			return nil, protocol.NewFailure(protocol.ErrInvalidParams, "invalid replacement arguments", err)
 		}
 		edit = &parsed
 	}
@@ -51,7 +54,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		return nil, protocol.ErrEditForbidden
 	}
 	if errors.Is(err, runs.ErrInvalidInterruptResponse) {
-		return nil, protocol.NewFailure(protocol.ErrAnswerInvalid, "the replacement does not match the proposed tool input", err)
+		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "the replacement does not match the proposed tool input", err)
 	}
 	if err != nil {
 		return nil, err
@@ -67,7 +70,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 	}
 	if in.RememberID != "" {
-		options, err := s.rememberChoices(row, initial, proposal(row, initial).Digest)
+		options, err := rememberChoices(s.approvals, row, initial, proposal(row, initial).Digest)
 		if err != nil {
 			return nil, err
 		}
@@ -114,8 +117,8 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 func requireAnswerAction(action protocol.Action, token string) error {
 	if !action.Allowed {
 		switch action.Reason {
-		case protocol.ErrCapabilityNotNeg.Error():
-			return protocol.ErrCapabilityNotNeg
+		case protocol.ErrCapabilityUnavailable.Error():
+			return protocol.ErrCapabilityUnavailable
 		case protocol.ErrRunStopping.Error():
 			return protocol.ErrRunStopping
 		case protocol.ErrRunFinished.Error():

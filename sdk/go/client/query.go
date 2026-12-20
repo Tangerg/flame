@@ -9,7 +9,7 @@ import (
 )
 
 // QueryJSON reads a registered unary Runtime query for a declarative client view.
-func (r *Client) QueryJSON(ctx context.Context, name string, input jsontext.Value, options protocol.CallOptions) (jsontext.Value, error) {
+func (r *Client) QueryJSON(ctx context.Context, name string, input jsontext.Value) (jsontext.Value, error) {
 	meta, found := lookupMethod(name)
 	if !found || meta.Kind != unaryMethod || meta.Operation != queryOperation {
 		return nil, protocol.NewFailure(protocol.ErrMethodNotFound, "unknown runtime query")
@@ -20,7 +20,7 @@ func (r *Client) QueryJSON(ctx context.Context, name string, input jsontext.Valu
 	if r == nil {
 		return nil, ErrClosed
 	}
-	result, err := r.invokeOperation(ctx, name, input, options.Metadata())
+	result, err := r.invokeOperation(ctx, name, input, protocol.CommandOptions{})
 	if err != nil {
 		return nil, err
 	}

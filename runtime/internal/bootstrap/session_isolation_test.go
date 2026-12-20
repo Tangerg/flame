@@ -9,11 +9,11 @@ import (
 func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 
 	_, api, _ := openProtocolRuntime(t, newReplyStub("ok"))
 
-	created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "isolation",
 	})
 	if err != nil {
@@ -24,7 +24,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	}
 
 	isolate := true
-	updated, err := api.UpdateSession(ctx, protocol.UpdateSessionRequest{
+	updated, err := api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 		SessionID: created.ID, Version: created.Version, Isolated: &isolate,
 	})
 	if err != nil {
@@ -34,7 +34,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 		t.Fatalf("updated session = %+v, want isolation on", updated)
 	}
 
-	reread, err := api.GetSession(ctx, created.ID)
+	reread, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: created.ID})
 	if err != nil {
 		t.Fatalf("sessions.get: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	}
 
 	release := false
-	restored, err := api.UpdateSession(ctx, protocol.UpdateSessionRequest{
+	restored, err := api.command[*protocol.Session](ctx, "sessions.update", protocol.UpdateSessionRequest{
 		SessionID: created.ID, Version: reread.Version, Isolated: &release,
 	})
 	if err != nil {

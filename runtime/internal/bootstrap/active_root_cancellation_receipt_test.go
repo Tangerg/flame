@@ -34,7 +34,7 @@ type activeRootCancelCrashStore struct {
 	path string
 }
 
-func reserveCompetingCancellation(t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, request protocol.CancelRunRequest, options protocol.CallMetadata, reserved <-chan struct{}) <-chan protocol.OperationResult {
+func reserveCompetingCancellation(t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, request protocol.CancelRunRequest, options protocol.CommandOptions, reserved <-chan struct{}) <-chan protocol.OperationResult {
 	t.Helper()
 	options.IdempotencyKey = competingCancelKey
 	done := make(chan protocol.OperationResult, 1)
@@ -47,7 +47,7 @@ func waitForCompetingCancellationRefusal(t *testing.T, done <-chan protocol.Oper
 	t.Helper()
 	select {
 	case reply := <-done:
-		if !errors.Is(reply.Failure, protocol.ErrRunFinished) {
+		if !errors.Is(reply.Failure, protocol.ErrRunNotCancellable) {
 			t.Fatalf("the competing cancellation returned a different refusal: %+v", reply)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -55,11 +55,11 @@ func waitForCompetingCancellationRefusal(t *testing.T, done <-chan protocol.Oper
 	}
 }
 
-func assertCompetingCancellationRefused(t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, request protocol.CancelRunRequest, options protocol.CallMetadata) {
+func assertCompetingCancellationRefused(t *testing.T, ctx context.Context, endpoint *delivery.Endpoint, request protocol.CancelRunRequest, options protocol.CommandOptions) {
 	t.Helper()
 	options.IdempotencyKey = competingCancelKey
 	reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
-	if !errors.Is(reply.Failure, protocol.ErrRunFinished) {
+	if !errors.Is(reply.Failure, protocol.ErrRunNotCancellable) {
 		t.Fatalf("the competing cancellation's refusal was lost: %+v", reply)
 	}
 }
@@ -87,12 +87,12 @@ func TestActiveRootCancelReceiptCrashHelper(t *testing.T) {
 	home := os.Getenv("FLAME_HOME")
 	model := newLifecycleModel()
 	_, api, stores := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := saveCancelRequest(t, path, startCancelableActiveRoot(t, ctx, api, model, home))
 	reserved, proceed := make(chan struct{}), make(chan struct{})
 	defer close(proceed)
 	gate := cancellationReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
-	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: activeRootCancelCrashStore{ReplayStore: gate, path: path},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -100,7 +100,7 @@ func TestActiveRootCancelReceiptCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	options := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	reserveCompetingCancellation(t, ctx, endpoint, request, options, reserved)
 	result := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
 	t.Fatalf("the active root did not reach the receipt cut: %+v", result.Failure)
@@ -135,18 +135,18 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	}
 
 	host, api, _ := openProtocolRuntime(t, newReplyStub("the original Run already finished"))
-	ctx := protocolLifecycleContext(t.Context())
-	terminal, err := api.GetRun(ctx, getRunRequest(t, api, original.RunID))
+	ctx := t.Context()
+	terminal, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, original.RunID))
 	if err != nil || terminal.Run.Outcome == nil || terminal.Run.Outcome.Kind != runoutcome.Canceled ||
 		terminal.Run.Outcome.Detail != activeRootCancelReason {
 		t.Fatalf("the canceled outcome didn't survive restart: %+v, %v", terminal, err)
 	}
-	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, terminal.Run.SessionID)); err != nil {
+	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, terminal.Run.SessionID)); err != nil {
 		t.Fatal(err)
 	}
 
 	request := loadCancelRequest(t, path)
-	options := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	options := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	assertCompetingCancellationRefused(t, ctx, host.Endpoint(), request, options)
 	for range 2 {
 		replayed, err := host.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
@@ -159,7 +159,7 @@ func TestActiveRootCancellationRecoversItsOriginalReceipt(t *testing.T) {
 		}
 	}
 	request.Reason = "another cancellation"
-	if different := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(different.Failure, protocol.ErrIdempotencyConflict) {
+	if different := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options); !errors.Is(different.Failure, protocol.ErrKeyConflict) {
 		t.Fatalf("another command reused the original active cancellation key: %+v", different)
 	}
 }
@@ -189,10 +189,10 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	_, api, stores := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	invoke, result := refuseRootCancellationReceipt(t, ctx, api, stores, request)
-	current, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	current, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
 	if err != nil || current.Run.Status != protocol.RunStatusRunning || current.Run.Outcome != nil {
 		t.Fatalf("terminal Run escaped its rolled-back receipt transaction: %+v, %v", current, err)
 	}
@@ -200,10 +200,10 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 		t.Fatal("the Scope Exit escaped the refused receipt transaction")
 	}
 	if waitForTimeout {
-		if original := awaitCancelReply(t, result); !errors.Is(original.Failure, protocol.ErrInternalError) {
+		if original := awaitCancelReply(t, result); original.Receipt != nil || original.Value != nil || !errors.Is(original.Failure, protocol.ErrCommandProcessing) {
 			t.Fatalf("the first request acknowledged an unsettled Run: %+v", original)
 		}
-		if pending := invoke(); !errors.Is(pending.Failure, protocol.ErrIdempotencyInProgress) {
+		if pending := invoke(); !errors.Is(pending.Failure, protocol.ErrCommandProcessing) {
 			t.Fatalf("the first request replaced the pending operation with a reply: %+v", pending)
 		}
 	}
@@ -245,14 +245,14 @@ func refuseRootCancellationReceipt(
 		WHEN NEW.kind = OLD.kind AND length(NEW.payload) > 0
 		BEGIN SELECT RAISE(ABORT, 'active cancellation receipt refused'); END`)
 	refusal := &cancellationReceiptRefusalStore{ReplayStore: stores.Idempotency, refused: make(chan struct{})}
-	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: refusal, ValidateStorage: stores.ValidateDirectory,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	options := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	invoke := func() protocol.OperationResult {
 		return endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
 	}
@@ -267,11 +267,11 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api, stores := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	_, result := refuseRootCancellationReceipt(t, ctx, api, stores, request)
 
-	active, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	active, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,10 +285,9 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("load original execution head: %+v, %v", previous, err)
 	}
-	nextEpoch := history.Epoch() + 1
-	batch := scoperun.Batch{
-		Root: history.Root, Epoch: history.Epoch(), After: history.Head(),
-		Records: []scoperun.Record{scoperun.Activated{Epoch: nextEpoch}},
+	batch, err := scoperun.NewBatch(history.Root, history.Epoch(), history.Head(), scoperun.Activated{})
+	if err != nil {
+		t.Fatal(err)
 	}
 	activation, err := runs.NewExecutionTreeUpdate(sessionID, previous, batch)
 	if err != nil {
@@ -313,7 +312,7 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, cold, _ := openProtocolRuntime(t, newReplyStub("must not replay"))
-	recovered, err := cold.GetRun(ctx, protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
+	recovered, err := cold.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: request.RunID})
 	if err != nil || !reflect.DeepEqual(recovered, final) {
 		t.Fatalf("restart changed the stale writer outcome: %+v, %v", recovered, err)
 	}
@@ -321,7 +320,7 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 
 func startCancelableActiveRoot(t *testing.T, ctx context.Context, api *protocolFixture, model *lifecycleModel, home string) protocol.CancelRunRequest {
 	t.Helper()
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live root",
 	})
 	if err != nil {

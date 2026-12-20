@@ -1,15 +1,34 @@
 {
   "sessionId": "sess_01HZY7K9Q3",
-  "incarnationId": "0cf5043e-1d88-4bc6-a897-d5b9a5a957c0",
   "objective": "Refactor the auth module and add tests.",
   "status": "active",
-  "provider": "anthropic",
-  "model": "claude-opus-4-8",
   "used": {
-    "runs": 3,
-    "costUsd": 0.42,
-    "steps": 47
+    "runs": "3",
+    "calls": "47",
+    "usage": {
+      "completeness": "complete",
+      "input": "321",
+      "output": "110",
+      "cost": {
+        "amount": "0.42",
+        "currency": "USD"
+      }
+    }
   },
   "createdAt": "2026-07-22T09:30:00Z",
-  "updatedAt": "2026-07-22T09:34:00Z"
+  "updatedAt": "2026-07-22T09:34:00Z",
+  "goalId": "0cf5043e-1d88-4bc6-a897-d5b9a5a957c0",
+  "historyId": "hist_01",
+  "author": {
+    "installationId": "f630f241-28b4-4fba-89bb-ddac2710a683",
+    "release": "7d3999b582e66565fedb775d0031dc017302b35f1784c68afb72801136247e68",
+    "contributionId": "goals",
+    "contract": "flame.goal-workflow.v1",
+    "contractDigest": "1072cfccccf5a5a51662342662b3b2a44adc043594a4833c59bbd3c25fe608b5"
+  },
+  "model": {
+    "model": "claude-opus-4-8",
+    "provider": "anthropic"
+  },
+  "version": "version-1"
 }

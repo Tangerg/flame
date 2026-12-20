@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"errors"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var ErrEditForbidden = errors.New("runs: approval edit outside the proposed arguments")
@@ -88,8 +88,7 @@ func (a ApprovalPrompt) validateEdits(changed tool.Arguments) error {
 
 func (a ApprovalPrompt) Risk(arguments tool.Arguments) approval.PromptCause {
 	if a.Tool.MatchField() == tool.MatchCommand {
-		command, _ := arguments.StringField("command")
-		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool, RequireApproval: true, FileMutation: tool.FileMutationNone, ShellCommand: command}).Plan().PromptCause()
+		return (approval.ToolCallInput{Mode: approval.ModeSafe, Tool: a.Tool, RequireApproval: true, FileMutation: tool.FileMutationNone, Arguments: arguments}).Plan().PromptCause()
 	}
 	return a.Cause
 }

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"testing"
@@ -11,7 +12,11 @@ import (
 )
 
 func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
-	connection, session := openSessionNavigationRuntime(t)
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection, session := openSessionNavigationRuntime(t, program)
 	host := openSessionNavigationTerminal(t, connection, session)
 	press := func(key input.Code) {
 		t.Helper()
@@ -46,7 +51,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	press(input.Enter)
 	host.Shows(t, "Create MCP server · 2/3")
 
-	typeText("/usr/bin/true")
+	press(input.Down)
 	press(input.Tab)
 	typeText(`["", "  ", null]`)
 	press(input.Enter)
@@ -73,7 +78,7 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 			t.Fatal(err)
 		}
 		index := slices.IndexFunc(servers, func(server protocol.MCPServer) bool {
-			return server.ID.Name == name && server.ID.Origin.Type == protocol.MCPOriginUser
+			return server.Name == name && server.Origin == protocol.MCPOriginUser
 		})
 		if index < 0 {
 			t.Fatalf("Runtime has no user server %q", name)
@@ -81,10 +86,10 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 		return servers[index]
 	}
 	created := readConfigured()
-	empty, found := created.Connection.EnvMasked["EMPTY"]
-	if created.Status.Type != protocol.MCPServerDisabled ||
-		!slices.Equal(created.Connection.Args, []string{"", "  "}) ||
-		!found || empty != "" || created.Connection.EnvMasked["SPACE"] == "" {
+	empty, found := created.Connection.Env["EMPTY"]
+	if created.State != protocol.MCPServerDisabled ||
+		len(created.Connection.Args) != 0 || created.Connection.Executable == nil || !created.Connection.Executable.Enabled ||
+		!found || !empty.Configured || !created.Connection.Env["SPACE"].Configured {
 		t.Fatalf("configured server lost explicitly typed values: %+v", created)
 	}
 
@@ -95,17 +100,17 @@ func TestTerminalMCPFormPreservesOnlyExplicitStringInputs(t *testing.T) {
 	host.Shows(t, "Configure MCP server · "+name+" · 1/2")
 	press(input.Enter)
 	host.Shows(t, "Configure MCP server · "+name+" · 2/2")
-	const timeoutSeconds = 7
-	typeText(strconv.Itoa(timeoutSeconds))
+	const timeoutMS = 7351
+	replaceText(strconv.Itoa(timeoutMS))
 	press(input.Enter)
 	host.Shows(t, "updating MCP server "+name+" complete")
 	typeText("/mcp")
 	press(input.Enter)
-	host.Shows(t, "Handshake timeout (s)  "+strconv.Itoa(timeoutSeconds))
+	host.Shows(t, "Handshake timeout (ms)  "+strconv.Itoa(timeoutMS))
 	updated := readConfigured()
-	if updated.Revision == created.Revision || updated.HandshakeSeconds != timeoutSeconds ||
-		!slices.Equal(updated.Connection.Args, created.Connection.Args) ||
-		!maps.Equal(updated.Connection.EnvMasked, created.Connection.EnvMasked) {
+	if updated.Version == created.Version || updated.HandshakeMS != timeoutMS ||
+		!slices.Equal(updated.Connection.Args, created.Connection.Args) || updated.Connection.Executable == nil || *updated.Connection.Executable != *created.Connection.Executable ||
+		!maps.Equal(updated.Connection.Env, created.Connection.Env) {
 		t.Fatalf("timeout edit changed the original connection or failed to commit: %+v", updated)
 	}
 }

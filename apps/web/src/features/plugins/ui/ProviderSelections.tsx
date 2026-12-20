@@ -1,8 +1,6 @@
-import { backendAvailable } from "../adapters/workflowAuthors";
-import { tupleKey } from "@/lib/tupleKey";
-import { pluginContract } from "@flame/runtime-client";
+import { sourceKey } from "../application/workflowProviders";
 import { useState, useSyncExternalStore } from "react";
-import { type PluginInstallation, type PluginProviderSelection } from "@flame/runtime-client/wire";
+import { type PluginInstallation, type Role, type Source } from "@flame/runtime-client/wire";
 import { Button, PanelSection, Select, Toolbar, Alert, Icon, ListBox } from "@flame/ui";
 import { DataError, DataView } from "@/ui/index";
 import { SettingRow } from "@/ui/settings/SettingRow";
@@ -10,11 +8,6 @@ import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
-type Candidate = { installation: PluginInstallation; contribution: string; server: string };
-
-const candidateKey = (candidate: Candidate) =>
-  tupleKey(candidate.installation.id, candidate.contribution);
-
 export function ProviderSelections({
   installations,
   operations,
@@ -25,14 +18,7 @@ export function ProviderSelections({
   const t = useT();
   const providers = usePluginProviders();
   const hasRead = providers.data !== undefined;
-  const roles = new Set((providers.data ?? []).map((value) => value.role));
-  for (const installation of installations)
-    for (const contribution of installation.selected.contributions) {
-      for (const role of contribution.selectionRoles ?? []) roles.add(role);
-      for (const required of contribution.requires)
-        if (pluginContract(required.contract).composition === "selection")
-          roles.add(pluginContract(required.contract).reference);
-    }
+  const roles = providers.data ?? [];
   return (
     <PanelSection
       title={t("packages.providers.title")}
@@ -47,7 +33,7 @@ export function ProviderSelections({
         </Button>
       }
     >
-      {roles.size > 0 ? (
+      {roles.length > 0 ? (
         <>
           {providers.error != null && (
             <DataError
@@ -57,12 +43,10 @@ export function ProviderSelections({
             />
           )}
           <SettingsGroup>
-            {[...roles].sort().map((role) => (
+            {roles.map((current) => (
               <ProviderRole
-                key={role}
-                role={role}
-                hasRead={hasRead}
-                current={(providers.data ?? []).find((value) => value.role === role)}
+                key={current.role}
+                current={current}
                 installations={installations}
                 operations={operations}
               />
@@ -85,31 +69,29 @@ export function ProviderSelections({
 }
 
 function ProviderRole({
-  role,
-  hasRead,
   current,
   installations,
   operations,
 }: {
-  role: string;
-  hasRead: boolean;
-  current?: PluginProviderSelection;
+  current: Role;
   installations: PluginInstallation[];
   operations: PackageOperations;
 }) {
   const t = useT();
-  const candidates: Candidate[] = installations.flatMap((installation) =>
-    installation.selected.contributions
-      .filter((value) => value.selectionRoles?.includes(role))
-      .map((value) => ({ installation, contribution: value.id, server: value.server })),
-  );
+  const { role, candidates, selected, version } = current;
+  const name = (source: Source) =>
+    installations.find(
+      (row) => row.id === source.installationId && row.selected.digest === source.release,
+    )?.selected.name ?? source.installationId;
   const commands = operations.providerSelections;
   const state = useSyncExternalStore(commands.subscribe, () => commands.snapshot(role));
   const [draftChoice, setDraftChoice] = useState<{
     source: typeof commands;
+    version: string;
     value: string | null;
   }>();
-  const draft = draftChoice?.source === commands ? draftChoice.value : null;
+  const draft =
+    draftChoice?.source === commands && draftChoice.version === version ? draftChoice.value : null;
   const clearDraft = () =>
     setDraftChoice((previous) => (previous?.source === commands ? undefined : previous));
   const busy = state?.kind === "observing";
@@ -118,48 +100,39 @@ function ProviderRole({
     state && state.kind !== "observing"
       ? failureText(state.error, t("packages.providers.failed"))
       : undefined;
-  const candidate = candidates.find((value) => candidateKey(value) === draft);
-  const chosen = candidates.find(
-    (value) =>
-      value.installation.id === current?.installationId &&
-      value.contribution === current.contribution,
-  );
-  const active = chosen && backendAvailable(chosen.installation, chosen.server);
-  const chosenKey = chosen ? candidateKey(chosen) : null;
+  const clear = "none";
+  const candidate = draft === clear ? null : candidates.find((value) => sourceKey(value) === draft);
+  const chosenKey = selected ? sourceKey(selected) : clear;
+  const available = !selected || candidates.some((value) => sourceKey(value) === chosenKey);
   async function select() {
-    if (!candidate) return;
-    const accepted = await commands.select({
-      role,
-      installationId: candidate.installation.id,
-      contribution: candidate.contribution,
-    });
-    if (accepted) clearDraft();
+    if (candidate === undefined) return;
+    if (await commands.select({ role, version, selected: candidate })) clearDraft();
   }
   return (
     <SettingRow
       label={role}
-      // The select shows a usable selection itself; only an unread or unusable one needs a note.
       sub={
-        !hasRead
-          ? t("packages.providers.unread")
-          : current && !active
-            ? t("packages.providers.unavailable", {
-                name: chosen?.installation.selected.name ?? current.installationId,
-                contribution: current.contribution,
-              })
-            : undefined
+        selected && !available
+          ? t("packages.providers.unavailable", {
+              name: name(selected),
+              contribution: selected.contributionId,
+            })
+          : undefined
       }
     >
       <Toolbar label={role}>
         <Select
           placeholder={t("packages.providers.choose")}
-          value={draft ?? chosenKey}
-          onValueChange={(value) => setDraftChoice({ source: commands, value })}
+          value={draft ?? (available ? chosenKey : null)}
+          onValueChange={(value) => setDraftChoice({ source: commands, version, value })}
           disabled={busy || !!unconfirmed || operations.signal.aborted}
-          items={candidates.map((value) => ({
-            value: candidateKey(value),
-            label: `${value.installation.selected.name} · ${value.contribution}${value.installation.enabled && !value.installation.disabledServers.includes(value.server) ? "" : ` · ${t("packages.disabled")}`}`,
-          }))}
+          items={[
+            { value: clear, label: t("packages.providers.unselected") },
+            ...candidates.map((source) => ({
+              value: sourceKey(source),
+              label: `${name(source)} · ${source.contributionId} · ${source.installationId}`,
+            })),
+          ]}
         >
           <Select.Trigger aria-label={t("packages.providers.chooseFor", { role })}>
             <Select.Value />
@@ -176,7 +149,7 @@ function ProviderRole({
             </ListBox>
           </Select.Popover>
         </Select>
-        {candidate && draft !== chosenKey && (
+        {candidate !== undefined && draft !== chosenKey && (
           <Button
             disabled={!!unconfirmed || operations.signal.aborted}
             onClick={() => void select()}

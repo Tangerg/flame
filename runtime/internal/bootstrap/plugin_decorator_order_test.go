@@ -70,53 +70,24 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 	}
 	outer := installCallContributor(t, r, binary, "outer", trace.URL, contract)
 	inner := installCallContributor(t, r, binary, "inner", trace.URL, contract)
-	first := protocol.PluginCompositionMember{InstallationID: outer.ID, Contribution: "contributor"}
-	second := protocol.PluginCompositionMember{InstallationID: inner.ID, Contribution: "contributor"}
-	setOrder := func(members []protocol.PluginCompositionMember, key string) {
+	first := outer.source("contributor")
+	second := inner.source("contributor")
+	setOrder := func(members []protocol.Source, key string) {
 		t.Helper()
-		r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: members}, key)
+		r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, members...), key)
 	}
-	setOrder([]protocol.PluginCompositionMember{first, second}, "original-order")
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "remote order"}, "session").(*protocol.SessionInfo)
-	start := func(key string) <-chan error {
-		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: key}}}, protocol.CallMetadata{IdempotencyKey: key})
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		done := make(chan error, 1)
-		go func() {
-			for _, err := range result.Events {
-				if err != nil {
-					done <- err
-					return
-				}
-			}
-			done <- nil
-		}()
-		return done
-	}
-	wait := func(done <-chan error) {
-		t.Helper()
-		select {
-		case err := <-done:
-			if err != nil {
-				t.Fatal(err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("decorated model did not settle")
-		}
-	}
-	done := start("first")
+	setOrder([]protocol.Source{first, second}, fixtureCommandKey("original-order"))
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "remote order"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	firstRun := r.startText(session.ID, "first", fixtureCommandKey("first"))
 	select {
 	case <-entered:
 	case <-time.After(10 * time.Second):
 		t.Fatal("both installed decorators did not enter the model")
 	}
-	setOrder([]protocol.PluginCompositionMember{second, first}, "next-order")
+	setOrder([]protocol.Source{second, first}, fixtureCommandKey("next-order"))
 	finish()
-	wait(done)
-	wait(start("second"))
+	awaitBoundary(t, firstRun, "first")
+	r.runText(session.ID, "second", fixtureCommandKey("second"))
 	mu.Lock()
 	defer mu.Unlock()
 	want := []string{"outer:before", "inner:before", "inner:after", "outer:after", "inner:before", "outer:before", "outer:after", "inner:after"}

@@ -6,23 +6,20 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -93,9 +90,9 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			runID, state = child.ID(), "unknown"
 		}
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO model_invocations
-			(call_id,session_id,run_id,segment_id,state,started_at,finished_at,outcome_evidence,logical_purpose) VALUES(?,?,?,?,?,?,?,?,'conversation')`,
+			(call_id,session_id,run_id,segment_id,state,started_at,finished_at,outcome_evidence,logical_purpose,logical_request) VALUES(?,?,?,?,?,?,?,?,'conversation',?)`,
 			fmt.Sprintf("model:export:%03d", index), sessionID.String(), runID, "seg_export", state,
-			at.Add(time.Duration(index)*time.Millisecond).UnixNano(), at.Add(time.Second).UnixNano(), usage,
+			at.Add(time.Duration(index)*time.Millisecond).UnixNano(), at.Add(time.Second).UnixNano(), usage, string(testsupport.Must(json.Marshal(selection))),
 		); err != nil {
 			t.Fatal(err)
 		}
@@ -117,111 +114,114 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	content := testsupport.Must(framevalue.EncodeJSON(map[string]string{"text": "retained observation"}))
-	for i, subject := range []annotation.Subject{
-		{RunID: root.ID()},
-		{ItemID: childItemID.ItemID},
-		{SessionID: root.SessionID(), RunID: testsupport.MustRunID("run_already_removed")},
-		{SessionID: child.SessionID(), RunID: child.ID(), ItemID: childItemID.ItemID},
-		{},
-	} {
-		entry := annotation.Entry{CommandID: fmt.Sprintf("note-%d", i), Source: extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: "f630f241-28b4-4fba-89bb-ddac2710a683", Release: framevalue.Hash([]byte("original release")).String(), Contribution: "notes"}, ContractReference: "test.notes.v1"}, Subject: subject, Content: content, CreatedAt: at}
-		if err := db.Annotations.Append(t.Context(), entry); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 	rt := openTestRuntime(t, cfg)
-	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
-		SessionID: sessionID.String(), Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
-	}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
-		t.Fatal(err)
+	ctx := t.Context()
+	info := testsupport.Must(rt.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID.String()}))
+	key := info.Key()
+	item := testsupport.Must(rt.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: childItemID.ItemID.String()}))
+	target := item.Feedback
+	if target == nil || len(target.Sources) != 1 {
+		t.Fatalf("child feedback target = %+v", target)
+	}
+	vote := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Target: target.Ref, Source: target.Sources[0], Digest: target.Digest, Payload: jsontext.Value(`{"rating":"negative","text":"  misses the requested behavior  "}`)}}
+	var notes []string
+	for range 5 {
+		accepted, err := rt.RecordFeedback(ctx, vote, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		notes = append(notes, accepted.ID)
+		vote.SupersedesID = accepted.ID
 	}
 	rt = restartRuntime(t, rt, cfg)
-	request := protocol.ExportTrajectoryRequest{SessionID: sessionID.String()}
-	if response, err := rt.ExportTrajectory(t.Context(), request, protocol.CallOptions{}); !errors.Is(err, protocol.ErrCapabilityNotNeg) || response != nil {
-		t.Fatalf("child evidence without capability = %v, %v", response, err)
-	}
-	options := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-	}}}
-	timeline := protocol.ListSessionTrajectoryRequest{SessionID: sessionID.String()}
-	page, err := rt.ListSessionTrajectory(t.Context(), timeline, options)
-	if err != nil || len(page.Data) != 100 || page.Data[0].Model == nil || page.Data[0].Model.CallID != "model:export:100" {
-		t.Fatalf("first trajectory page did not start at the latest root call: %v", err)
-	}
-	// These three sources share a timestamp. Every page boundary must retain
-	// the original root-only scope and advance by the complete ordering key.
-	timeline.Limit = new(1)
-	for _, want := range []protocol.TrajectoryEntryType{protocol.TrajectoryEntryRun, protocol.TrajectoryEntryModel, protocol.TrajectoryEntryItem} {
-		timeline.Cursor = page.NextCursor
-		page, err = rt.ListSessionTrajectory(t.Context(), timeline, options)
-		if err != nil || len(page.Data) != 1 || page.Data[0].Type != want || !page.Data[0].OccurredAt.Equal(at) {
-			t.Fatalf("trajectory continuation for %s = %+v, %v", want, page, err)
+	timeline := protocol.ListTrajectoryRequest{SessionKey: key, RunID: root.ID().String(), PageQuery: protocol.PageQuery{Limit: new(1)}}
+	for _, kind := range []string{"invocation", "item", "run", "toolAttempt"} {
+		page, err := rt.ListTrajectory(ctx, timeline)
+		if err != nil || len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].OccurredAt.Equal(at) || page.Data[0].RunID != root.ID().String() || page.NextCursor == "" {
+			t.Fatalf("root timeline %s = %+v, %v", kind, page, err)
 		}
+		timeline.Cursor = page.NextCursor
 	}
-	if page.Data[0].Item.ID != spawnID.String() || page.NextCursor != "" {
-		t.Fatalf("root trajectory included child evidence: %+v", page)
+	timeline.Limit = new(100)
+	rest := testsupport.Must(rt.ListTrajectory(ctx, timeline))
+	if len(rest.Data) != 100 || rest.Data[0].CallID != "model:export:001" || rest.Data[99].CallID != "model:export:100" || rest.NextCursor == "" {
+		t.Fatalf("root-only timeline = %+v", rest)
 	}
-	calls, err := rt.ListModelInvocations(t.Context(), protocol.ListModelInvocationsRequest{RunID: root.ID().String()}, options)
-	if err != nil || len(calls.Data) == 0 || calls.Data[0].CallID != "model:export:100" {
-		t.Fatalf("model invocation page = %+v, %v", calls, err)
+	timeline.Cursor = rest.NextCursor
+	last := testsupport.Must(rt.ListTrajectory(ctx, timeline))
+	if len(last.Data) != 1 || last.Data[0].Kind != "toolAttempt" || last.NextCursor != "" {
+		t.Fatalf("end of timeline = %+v", last)
 	}
-	exported, err := rt.ExportTrajectory(t.Context(), request, options)
-	if err != nil {
+
+	list := protocol.ListInvocationsRequest{SessionKey: key, RunID: root.ID().String()}
+	offset := 0
+	for _, size := range []int{50, 51} {
+		calls, err := rt.ListInvocations(ctx, list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(calls.Data) != size || (calls.NextCursor != "") != (offset == 0) {
+			t.Fatalf("logical invocations at %d: got %d rows, continued=%v", offset, len(calls.Data), calls.NextCursor != "")
+		}
+		for _, call := range calls.Data {
+			if want := fmt.Sprintf("model:export:%03d", offset); call.ID != want {
+				t.Fatalf("logical invocation at %d: got %q, want %q", offset, call.ID, want)
+			}
+			offset++
+		}
+		list.PageQuery = protocol.PageQuery{Cursor: calls.NextCursor, Limit: new(51)}
+	}
+	request := protocol.ExportHistoryRequest{SessionKey: key, Format: protocol.ExportTrajectory, IncludeChildren: true}
+	options := protocol.CommandOptions{IdempotencyKey: rand.Text()}
+	exported := testsupport.Must(rt.ExportHistory(ctx, request, options))
+	data := testsupport.Must(rt.ReadContent(ctx, exported.File.Ref))
+	replay := testsupport.Must(rt.ExportHistory(ctx, request, options))
+	if replay.File.Ref != exported.File.Ref || exported.File.SHA256 != protocol.ContentDigest(data) || exported.ThroughRunID != root.ID().String() {
+		t.Fatal("export command lost the original snapshot")
+	}
+	var trajectory protocol.Trajectory
+	if err := json.Unmarshal(data, &trajectory, json.RejectUnknownMembers(true)); err != nil {
 		t.Fatal(err)
 	}
-	trajectory := exported.Trajectory
-	if trajectory.SchemaVersion != protocol.SessionTrajectoryVersion || trajectory.Session.ID != sessionID.String() ||
-		len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.ModelInvocations) != 102 ||
-		len(trajectory.ToolAttempts) != 2 || len(trajectory.Messages) != 1 || len(trajectory.Annotations) != 5 {
-		t.Fatalf("incomplete exported evidence: runs=%d items=%d models=%d tools=%d messages=%d feedback=%d",
-			len(trajectory.Runs), len(trajectory.Items), len(trajectory.ModelInvocations), len(trajectory.ToolAttempts), len(trajectory.Messages), len(trajectory.Annotations))
-	}
-	for i, want := range []string{"note-0", "note-1", "note-2", "note-3"} {
-		if got := trajectory.Annotations[i].CommandID; got != want {
-			t.Fatalf("annotation %d = %q, want %q", i, got, want)
-		}
+	if trajectory.Revision != protocol.TrajectoryRevision || trajectory.Format != "flame.trajectory" || trajectory.SessionKey != key || len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.Calls) != 102 || len(trajectory.Entries) != 108 {
+		t.Fatalf("incomplete evidence: %d runs, %d items, %d calls, %d entries", len(trajectory.Runs), len(trajectory.Items), len(trajectory.Calls), len(trajectory.Entries))
 	}
 	for _, captured := range trajectory.Runs {
-		if captured.Provider != selection.Provider() || captured.Model != selection.Model() || captured.ReasoningEffort != selection.ReasoningEffort() {
-			t.Fatalf("exported Run %s changed its captured model: %s/%s (%s)", captured.ID, captured.Provider, captured.Model, captured.ReasoningEffort)
+		if captured.Model.Provider != selection.Provider() || captured.Model.Model != selection.Model() || captured.Model.ReasoningEffort != selection.ReasoningEffort() {
+			t.Fatalf("changed captured model: %+v", captured)
 		}
 	}
-	if trajectory.ModelInvocations[0].CallID != "model:export:000" || trajectory.ToolAttempts[0].CallID != "tool:export:1" {
-		t.Fatal("export changed persisted execution identities")
-	}
-	if trajectory.ModelInvocations[0].Usage == nil || trajectory.ModelInvocations[1].Usage != nil ||
-		trajectory.ModelInvocations[101].State != protocol.ModelInvocationUnknown {
+	if trajectory.Calls[0].ID != "model:export:000" || trajectory.Calls[0].Usage == nil || trajectory.Calls[1].Usage != nil || trajectory.Calls[101].State != protocol.ModelInvocationUnknown {
 		t.Fatal("export lost absent, reported-zero, or unknown invocation evidence")
 	}
-	if trajectory.ToolAttempts[0].SegmentID == trajectory.ToolAttempts[1].SegmentID ||
-		trajectory.ToolAttempts[0].State != protocol.ToolAttemptIncomplete || trajectory.ToolAttempts[1].State != protocol.ToolAttemptCompleted {
-		t.Fatalf("Tool attempt history = %+v", trajectory.ToolAttempts)
-	}
-	if !slices.ContainsFunc(trajectory.Annotations, func(entry protocol.SessionAnnotation) bool {
-		var signal map[string]string
-		return json.Unmarshal(entry.Content, &signal) == nil && signal["text"] == "  misses the requested behavior  " &&
-			signal["rating"] == "negative" && entry.Source.ContractReference == pluginsdk.FeedbackReference
-	}) {
-		t.Fatal("export rewrote the user's independent quality signal")
-	}
-	for _, entry := range trajectory.Annotations {
-		if entry.CreatedAt.After(trajectory.CollectedAt) {
-			t.Fatal("export collection timestamp precedes included feedback")
+	var attempts []protocol.Trace
+	var got []string
+	for _, entry := range trajectory.Entries {
+		if entry.Kind == "toolAttempt" {
+			attempts = append(attempts, entry)
+		}
+		for _, note := range entry.Annotations {
+			if entry.ItemID != item.ID || note.Digest != target.Digest || note.CreatedAt.After(trajectory.ObservedAt) || note.Source.Contract != pluginsdk.FeedbackReference {
+				t.Fatalf("feedback detached from observed child: %+v", note)
+			}
+			var signal map[string]string
+			if err := json.Unmarshal(note.Payload, &signal); err != nil || signal["text"] != "  misses the requested behavior  " || signal["rating"] != "negative" {
+				t.Fatalf("changed quality signal: %+v", note)
+			}
+			got = append(got, note.ID)
 		}
 	}
-	encoded, err := json.Marshal(trajectory)
-	if err != nil {
-		t.Fatal(err)
+	if !slices.Equal(got, notes) {
+		t.Fatalf("feedback = %v, want %v", got, notes)
 	}
-	var document map[string]jsontext.Value
-	if err := json.Unmarshal(encoded, &document); err != nil || len(document["limitations"]) == 0 {
-		t.Fatalf("structured evidence document = %v", err)
+	if len(attempts) != 2 || attempts[0].ID == attempts[1].ID || attempts[0].Summary != "incomplete" || attempts[1].Summary != "completed" || attempts[0].ItemID != spawnID.String() {
+		t.Fatalf("tool attempt history = %+v", attempts)
 	}
-	if _, importable := document["version"]; importable {
-		t.Fatal("evaluation document masquerades as an importable Session artifact")
+	staged := testsupport.Must(rt.StageContent(ctx, protocol.Upload{Purpose: "restore", Key: rand.Text(), Scope: testsupport.Must(rt.Discover(ctx)).Scope, Data: data, MediaType: "application/json"}))
+	if _, err := rt.PreviewRestore(ctx, protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256, WorkspaceID: info.WorkspaceID}); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("restore a trajectory: %v", err)
 	}
 }

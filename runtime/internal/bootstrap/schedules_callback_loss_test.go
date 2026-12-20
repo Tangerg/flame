@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -83,7 +84,7 @@ func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(host
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
 	r.api = api
@@ -107,20 +108,20 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	cfg := testRuntimeConfig(t)
 	r, opening := schedulesWithLostOpening(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	ready := scheduleToolsReady
-	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Background recovery"}, "create-project").(*protocol.Project)
-	activity := func() *protocol.ProjectBackgroundActivity {
+	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Background recovery"}, fixtureCommandKey("create-project")).(*protocol.Project)
+	activity := func() *protocol.Background {
 		t.Helper()
-		return r.must(delivery.ProjectsGetBackground, protocol.GetProjectRequest{ProjectID: project.ID}, "").(*protocol.ProjectBackgroundActivity)
+		return r.must(delivery.ProjectsGetBackground, protocol.GetBackgroundRequest{ProjectID: project.ID}, "").(*protocol.Background)
 	}
 	policy := activity().Policy
 	policy.MaxDailyRuns = 1
-	policy = *r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "limit-project").(*protocol.ProjectBackgroundPolicy)
+	policy = *r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("limit-project")).(*protocol.BackgroundPolicy)
 	r.poMCPTools(server, ready)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-core"})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("lost-core")})
 	if lost.Failure == nil {
 		t.Fatal("lost Core acknowledgement became private success")
 	}
@@ -131,30 +132,31 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 		t.Fatalf("dispatch returned without witnessing a committed Core opening: %v", lost.Failure)
 	}
 	current := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunID), "").(*protocol.RunDetail).Run
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	if state := activity(); state.Admitted != 1 || len(state.Recent) != 1 || state.Recent[0].RunID != accepted.RunID || current.SessionID != state.Recent[0].SessionID {
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
+	if state := activity(); state.AdmittedToday != 1 || len(state.Recent.Data) != 1 || state.Recent.Data[0].RunID != accepted.RunID || current.SessionID != state.Recent.Data[0].SessionID {
 		t.Fatalf("the uncertain response lost the admitted Project event: %+v", state)
 	}
 	policy.Paused = true
-	r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "pause-project")
+	r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("pause-project"))
 	r = reopenPluginRuntime(t, r, &cfg)
+	settled := waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunID).Run
 	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, current.SessionID), "retire-accepted-material")
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
 	r.poMCPTools(server, ready)
-	replay := readScheduleRun(r, request, "lost-core")
+	replay := readScheduleRun(r, request, fixtureCommandKey("lost-core"))
 	if replay.SessionId != current.SessionID || replay.RunId != accepted.RunID {
 		t.Fatalf("retired Core acceptance opened another Run: %+v", replay)
 	}
 	state := activity()
-	if !state.Policy.Paused || state.Admitted != 1 || state.Active != 0 || len(state.Recent) != 1 || state.Recent[0].Status != "retired" {
+	if !state.Policy.Paused || state.AdmittedToday != 1 || state.Active != 0 || len(state.Recent.Data) != 1 || state.Recent.Data[0].Status != protocol.RunStatusFinished || state.Recent.Data[0].Outcome == nil || !reflect.DeepEqual(state.Recent.Data[0].Outcome, settled.Outcome) {
 		t.Fatalf("restart lost the original event, usage or released capacity: %+v", state)
 	}
 	policy = state.Policy
 	policy.Paused = false
-	r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "unpause-project")
-	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "exceeds-project-budget"})
-	if refused.Failure == nil && refused.Value.(*protocol.CallPluginResponse).Failure == nil {
+	r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("unpause-project"))
+	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: "exceeds-project-budget"})
+	if refused.Failure == nil {
 		t.Fatal("a new event exceeded the Project's daily admission limit")
 	}
 	page := readSchedulePage(r)
@@ -165,4 +167,22 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	if len(sessions.Data) != 0 {
 		t.Fatalf("retired material was recreated: %+v", sessions.Data)
 	}
+
+	policy = activity().Policy
+	policy.MaxDailyRuns = 2
+	r.must(delivery.ProjectsSetBackground, protocol.SetBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, fixtureCommandKey("extend-budget"))
+	second := readScheduleRun(r, request, fixtureCommandKey("second-event"))
+	waitForProtocolRunTerminal(t, t.Context(), r.api, second.RunId)
+	read := protocol.GetBackgroundRequest{ProjectID: project.ID, PageQuery: protocol.PageQuery{Limit: new(1)}}
+	first := r.must(delivery.ProjectsGetBackground, read, "").(*protocol.Background)
+	if first.Recent.NextCursor == "" || len(first.Recent.Data) != 1 || first.AdmittedToday != 2 || first.Active != 0 {
+		t.Fatalf("page narrowed the totals or lost its continuation: %+v", first)
+	}
+	read.Cursor = first.Recent.NextCursor
+	next := r.must(delivery.ProjectsGetBackground, read, "").(*protocol.Background)
+	if next.Recent.NextCursor != "" || len(next.Recent.Data) != 1 || next.AdmittedToday != 2 || next.Active != 0 || next.Recent.Data[0].RunID == first.Recent.Data[0].RunID {
+		t.Fatalf("background page did not advance: %+v", next)
+	}
+	read.ProjectID = r.must("projects.create", protocol.CreateProjectRequest{Name: "Other"}, fixtureCommandKey("other")).(*protocol.Project).ID
+	r.mustFail(delivery.ProjectsGetBackground, read, "", protocol.ErrCursorInvalid)
 }

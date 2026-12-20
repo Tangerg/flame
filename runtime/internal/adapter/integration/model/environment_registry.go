@@ -60,6 +60,17 @@ func (e *environmentRegistry) List(ctx context.Context) ([]provider.Provider, er
 }
 
 func (e *environmentRegistry) Update(ctx context.Context, id string, patch provider.Patch, validate func(provider.Provider) error) (provider.Provider, error) {
+	if e.credential.ID() == id && patch.BaseURL.Empty() {
+		if base, present := e.credential.DefaultProvider().BaseURL(); present {
+			_, exists, err := e.inner.Get(ctx, id)
+			if err != nil {
+				return provider.Provider{}, err
+			}
+			if !exists {
+				patch.BaseURL = provider.Set(base)
+			}
+		}
+	}
 	entry, err := e.inner.Update(ctx, id, patch, validate)
 	if err != nil {
 		return provider.Provider{}, err

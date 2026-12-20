@@ -32,8 +32,9 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 ```
 
 `--workspace` names a location on the Runtime host. The CLI resolves the
-directory through Runtime and sends its ID. Session edits require `--version`
-from the original Session. Preserve the full opaque value. A new Session uses the
+directory through Runtime and sends its ID. Use `--version` for Session metadata,
+`--preferences-version` for favorites and `--defaults-version` for defaults.
+Keep the full opaque value for each edit. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
@@ -94,7 +95,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. Undoing a replacement restores the original selection. |
 | Inspect a large paste | Click the summary or press `Right` to expand it in place. You can also keep editing, undo the entire paste with `Ctrl+_` or send the original text directly. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
-| Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
+| Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the active Run. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
@@ -576,33 +577,57 @@ An editor cancel requests cancellation of the accepted Run. Supply an empty
 
 ## Runtime plugin commands
 
-`flame plugins list` reads the selected releases, effective status, and input
-presence. Secret inputs expose configured state. **Install**, **select**, and
-**follow** choose which publisher's code is trusted. Use
-[the package guide](../../plugins/README.md) for release and authoring policy.
+Use `flame plugins list` to inspect release digests, installation versions,
+effective status and input presence. Only install, select and enable code you
+trust. See the [package guide](../../plugins/README.md) for authoring policy.
+
+### Upload and enable a release
+
+Point `release` at a built directory or ZIP on the CLI machine. Keep the same
+Runtime and credentials for all steps. The following example uses `jq` and a
+new installation. Stop on any error.
 
 ```sh
-flame plugins search review --catalog https://packages.example.org/catalog.json
-flame plugins install --request '{"source":"/absolute/releases/query.zip","isolated":true}'
+uploaded=$(flame plugins upload "$release") &&
+installed=$(flame plugins install --request "{\"source\":$uploaded}") &&
+enable=$(printf '%s\n' "$installed" | jq -ce '{installationId: .id, version, release: .selected.digest, enabled: true}') &&
+flame plugins set-enabled --request "$enable"
 ```
 
-Use `plugins acquire` to fetch and verify a catalog archive. Direct
-`install` and `stage` requests name a path on the Runtime machine. Runtime
-mutations accept their exact JSON through `--request`. Retain the printed
-command ID and pass `--command-id` with the same request to recover an uncertain
-acknowledgement. Configuration deltas carry the exact selected digest. Use
-`plugins providers` and `plugins compositions` to inspect explicit selections.
-`plugins follow` checks an HTTPS catalog and stages a compatible stable candidate.
-Inspect it with `plugins list` and `plugins release`. Only `plugins select` changes
-the active release and pins that selection. Omit the catalog to stop tracking
-without selecting a candidate.
+`upload` returns a staged reference and SHA-256 digest. `install` takes that
+source object. For an existing installation, `stage` takes `installationId`,
+the observed installation `version` and a new `source`. Inspect the candidate
+with `plugins release` and explicitly `select` its digest with the current
+version. Read the new version after each change. `configure` and `set-enabled`
+require the selected digest as well. Disable before uninstalling.
 
-`plugins call` takes the exact `route` plus an `input` string containing feature
-JSON. `plugins get-command` reads the captured request using the original
-namespace and key. `plugins retire-command` closes the same identity only
-when Runtime can prove no dispatch occurred. Pass the captured namespace and
-key in `--request`. Dispatched work reconciles
-against its original backend receipt.
+`plugins search [query]` searches Runtime's trusted catalogs. `--catalog`
+takes a catalog ID. A catalog source uses `kind: "catalog"` and the exact
+`catalogId`, `entryId` and `sha256` from a result. `plugins track` takes
+the installation ID, version, selected release and `catalogId`. Set
+`catalogId` to `null` to stop tracking. For a separate HTTPS download,
+`plugins acquire <url> --sha256 <digest> --output <absolute-path>` verifies
+and saves a ZIP locally. Upload it before installation.
+
+### Bindings and command recovery
+
+`plugins roles` and `plugins compositions` list provider choices and ordered
+collections. Use `plugins choose` or `plugins compose` with the corresponding
+version. `plugins point` resolves values for a consumer's point.
+
+`plugins call --request '<JSON>'` takes `source`, `operation`, `target` and
+the typed JSON `input`. Supply a fresh `--command-id` for a command. Omit it
+for a query. Management commands and uploads print their key on stderr.
+Retain each key with its original request and Runtime scope.
+
+```sh
+flame commands get --request "{\"key\":\"$key\"}"
+```
+
+Check the original receipt before sending anything again. A missing record
+does not exclude a delayed request. To abandon an undispatched intent, use
+`flame commands retire --request "{\"key\":\"$key\"}"`. Retirement has its
+own command key. Dispatched work reconciles with the original backend.
 
 [Terminal views](../../plugins/README.md#terminal-views) use their declared
 query or command. Use `/view:<installation-id>:<view-id>` to disambiguate a name.

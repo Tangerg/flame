@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	json "encoding/json/v2"
 	"errors"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
@@ -219,4 +219,23 @@ func pendingCommandCondition() string {
 		names[index] = string(phase)
 	}
 	return "command.phase IN ('" + strings.Join(names, "','") + "')"
+}
+
+func (s *pluginCommandStore) SuccessfulIDs(ctx context.Context, method string) ([]string, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]string, error) {
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT id FROM plugin_commands WHERE phase=? AND json_extract(binding_json,'$.method')=? ORDER BY id`, plugin.CommandSucceeded, method)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			out = append(out, id)
+		}
+		return out, rows.Err()
+	})
 }

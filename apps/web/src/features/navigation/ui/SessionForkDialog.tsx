@@ -14,7 +14,7 @@ import {
 import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
-import type { SessionForkPreview, TaskWorktree } from "@flame/runtime-client/wire";
+import type { HistoryPreview } from "@flame/runtime-client/wire";
 import { useCreateSession, useSessionFork } from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
@@ -33,26 +33,30 @@ const styles = stylex.create({
 type Location = "shared" | "existing" | "new";
 
 type WorktreeReview =
-  { kind: "existing"; worktrees: TaskWorktree[] } | { kind: "new"; preview: SessionForkPreview };
+  | {
+      kind: "existing";
+      worktrees: Awaited<ReturnType<ReturnType<typeof useSessionFork>["listWorktrees"]>>;
+    }
+  | { kind: "new"; preview: { review: HistoryPreview; destination: string; patch: string } };
 
 export function SessionForkDialog({
   session,
   close,
   finalFocus,
 }: {
-  session: { id: string; workspacePath: string; projectId?: string };
+  session: { id: string; workspaceId?: string; workspacePath: string; projectId?: string };
   close(): void;
   finalFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const { id, workspacePath, projectId } = session;
+  const { id, workspaceId, workspacePath, projectId } = session;
   const title = t("session.fork.title");
   const locationLabel = useId();
   const firstLocation = useRef<HTMLButtonElement>(null);
   const { preview, listWorktrees, confirm } = useSessionFork();
   const createSession = useCreateSession();
   const available = useRuntimeCommandsAvailable();
-  const canUseWorktrees = useRuntimeCapability("git") && workspacePath.length > 0;
+  const canUseWorktrees = useRuntimeCapability("git") && !!workspaceId;
   const [choice, setChoice] = useState<Location>("shared");
   const [open, setOpen] = useState(true);
   const [existingId, setExistingId] = useState<string | null>(null);
@@ -64,11 +68,11 @@ export function SessionForkDialog({
   const location = canUseWorktrees ? choice : "shared";
 
   useEffect(() => {
-    if (!available || location === "shared") return;
+    if (!available || !workspaceId || location === "shared") return;
     const request = new AbortController();
     const result: Promise<WorktreeReview> =
       location === "existing"
-        ? listWorktrees(workspacePath, request.signal).then((worktrees) => ({
+        ? listWorktrees(workspaceId, request.signal).then((worktrees) => ({
             kind: "existing",
             worktrees,
           }))
@@ -88,7 +92,7 @@ export function SessionForkDialog({
       },
     );
     return () => request.abort();
-  }, [available, location, workspacePath, id, listWorktrees, preview, reviewAttempt, t]);
+  }, [available, location, workspaceId, id, listWorktrees, preview, reviewAttempt, t]);
 
   const choices: { value: Location; label: string; description: string }[] = [
     {
@@ -116,10 +120,8 @@ export function SessionForkDialog({
   const selectedWorktree = existing?.find((worktree) => worktree.id === existingId);
   const proposal = location === "new" && review?.kind === "new" ? review.preview : undefined;
   const destination =
-    location === "shared"
-      ? workspacePath
-      : (selectedWorktree?.workspace.path ?? proposal?.destination.path);
-  const existingLabels = workspaceLabels(existing?.map((tree) => tree.workspace.path) ?? []);
+    location === "shared" ? workspacePath : (selectedWorktree?.path ?? proposal?.destination);
+  const existingLabels = workspaceLabels(existing?.map((tree) => tree.path) ?? []);
   const loading = available && location !== "shared" && !existing && !proposal && !error;
   const canSubmit = available && Boolean(destination) && !submitting && !sharedFolderChanged;
 
@@ -133,24 +135,32 @@ export function SessionForkDialog({
     setSubmitting(true);
     setError(undefined);
     try {
-      if (selectedWorktree) {
-        const worktrees = await listWorktrees(workspacePath);
+      if (selectedWorktree && workspaceId) {
+        const worktrees = await listWorktrees(workspaceId);
         const current = worktrees.find((tree) => tree.id === selectedWorktree.id);
-        if (current?.workspace.path !== selectedWorktree.workspace.path) {
+        if (current?.workspaceId !== selectedWorktree.workspaceId) {
           setReview({ kind: "existing", worktrees });
           setExistingId(null);
           setError(t("session.fork.worktreeChanged"));
           return;
         }
-        await createSession({ cwd: current.workspace.path, projectId, failureTarget: "caller" });
+        await createSession({
+          workspaceId: current.workspaceId,
+          projectId,
+          failureTarget: "caller",
+        });
       } else if (proposal) {
-        await confirm({ sessionId: id, worktree: proposal.worktree });
+        await confirm({ sessionId: id, review: proposal.review });
       } else {
-        await confirm({ sessionId: id, expectedWorkspacePath: workspacePath });
+        await confirm({ sessionId: id, expectedWorkspaceId: workspaceId });
       }
       setOpen(false);
     } catch (failure) {
-      if (isErrorType(failure, "version_conflict")) {
+      if (
+        isErrorType(failure, "version_conflict") ||
+        isErrorType(failure, "preview_changed") ||
+        isErrorType(failure, "workspace_changed")
+      ) {
         if (location === "new") setReview(undefined);
         if (location === "shared") setSharedFolderChanged(true);
         setError(
@@ -237,8 +247,8 @@ export function SessionForkDialog({
                           onValueChange={setExistingId}
                           items={existing.map((tree) => ({
                             value: tree.id,
-                            label: existingLabels.get(tree.workspace.path) ?? tree.workspace.path,
-                            title: tree.workspace.path,
+                            label: existingLabels.get(tree.path) ?? tree.path,
+                            title: tree.path,
                           }))}
                         >
                           <Select.Trigger aria-label={t("session.fork.chooseWorktree")}>

@@ -30,7 +30,6 @@ func registerApprovalSubjectUnion(s *Shapes) {
 	}})
 }
 func registerApprovalValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolRef](), Constraints: mcpRemoteToolIdentity()})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRulesRequest](), Constraints: resourceIdentity("sessionId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MatchSubject](), Constraints: []FieldConstraint{{Field: "digest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "value", Kind: ConstraintNonEmpty}, {Field: "workspaceId", Kind: ConstraintNonEmpty}}})
 	nonEmpty[protocol.RemoveRuleRequest](s, "ruleId", "version")

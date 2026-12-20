@@ -172,3 +172,35 @@ func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]extensi
 		return connectors, rows.Err()
 	})
 }
+
+func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, source extension.ContributionSource, epoch string) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
+	encoded, err := json.Marshal(source)
+	if err != nil {
+		return nil, err
+	}
+	return scopedValue(ctx, m.db.read, func(tx context.Context) (map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID, error) {
+		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
+ SELECT max(rowid) FROM mcp_authorization_routes WHERE source=? AND epoch=? GROUP BY name)`, string(encoded), epoch)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		latest := make(map[mcpserver.ServerName]mcpapp.AuthorizationAttemptID)
+		for rows.Next() {
+			var name, text string
+			if err := rows.Scan(&name, &text); err != nil {
+				return nil, err
+			}
+			key, err := mcpserver.ParseServerName(name)
+			if err != nil {
+				return nil, err
+			}
+			id, err := mcpapp.ParseAuthorizationAttemptID(text)
+			if err != nil {
+				return nil, err
+			}
+			latest[key] = id
+		}
+		return latest, rows.Err()
+	})
+}

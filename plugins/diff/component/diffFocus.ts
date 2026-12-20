@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { diffFileRow } from "@flame/ui";
-import { type Query, type Read, type Selection } from "./diffRead";
+import { type Read, type Selection } from "./diffRead";
+import type { Query } from "./visualDiff";
 
 // The shared button can report disabled through ARIA while it still has focus.
 const DISABLED_BUTTON = ':disabled, [aria-disabled="true"]';
@@ -58,7 +59,9 @@ function userMovedFocus(
 ): boolean {
   const navigation = pending.target === "navigation" ? pending.active : null;
   const lostNavigationFocus =
-    showingReader && navigation?.matches(DISABLED_BUTTON) && active === document.body;
+    showingReader &&
+    navigation?.matches(DISABLED_BUTTON) &&
+    active === document.body;
   return (
     !lostNavigationFocus &&
     focusMovedFromOrigin(active, pending.active, document.body)

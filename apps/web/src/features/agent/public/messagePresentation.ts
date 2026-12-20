@@ -32,7 +32,6 @@ export {
   clearQuestionAnswer,
   createQuestionDraft,
   questionAnswerText,
-  questionDraftAnswers,
   questionDraftComplete,
   questionSettled,
   setQuestionOptions,

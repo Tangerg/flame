@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 type treeBarrierReduction struct {
-	route  *executorRoute
-	next   *reducer
-	events []ProjectionEvent
+	route *executorRoute
+	next  *reducer
 }
 
 type treeBarrierProjection struct {
@@ -26,20 +27,20 @@ func (t treePublisher) publishTreeBarrier(
 	boundaryAt time.Time,
 ) error {
 	var projection treeBarrierProjection
-	committed, err := t.owner.commitInterrupt(ctx, func(interruptCtx context.Context) error {
+	committed, err := t.owner.commitInterrupt(ctx, func(interruptCtx context.Context) (*run.Run, error) {
 		prepared, err := t.reduceTreeBarrier(routes, barrier, boundaryAt)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		projection = prepared
 		commit, err := newTreeBarrierCommit(
 			newRunCommitID(), projection.pending, projection.commits, barrier.checkpoint,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		t.rootSpec.admission.BeginSettlement()
-		return t.publications.barriers.CommitTreeBarrier(interruptCtx, commit)
+		return commit.rootRun(), t.publications.barriers.CommitTreeBarrier(interruptCtx, commit)
 	})
 	if err != nil {
 		return fmt.Errorf("runs: commit tree interrupt barrier: %w", err)
@@ -52,13 +53,7 @@ func (t treePublisher) publishTreeBarrier(
 		projected.route.boundary = boundaryParked
 	}
 	for _, projected := range projection.reductions {
-		for _, event := range projected.events {
-			if err := t.append(projected.route, event); err != nil {
-				return err
-			}
-		}
-	}
-	for _, projected := range projection.reductions {
+		t.publications.previews.discard(t.rootSpec.SessionID, projected.route.runID)
 		t.publications.publishWaitingMoved(t.rootSpec.SessionID, projected.route.runID)
 	}
 	return nil
@@ -106,7 +101,7 @@ func (t treePublisher) reduceTreeBarrier(
 			RunID: route.runID, MemberID: memberID, DrainedTools: parked.drained,
 		})
 		projection.reductions = append(projection.reductions, treeBarrierReduction{
-			route: route, next: next, events: parked.events,
+			route: route, next: next,
 		})
 		projection.commits = append(projection.commits, *parked.commit)
 	}

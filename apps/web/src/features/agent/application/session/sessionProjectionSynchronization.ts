@@ -1,18 +1,15 @@
 import { ASYNC_OWNERSHIP_RETIRED as ABORTED, settleBeforeAbort } from "@/lib/asyncOwnership";
 interface SessionProjectionSynchronization {
   request(): Promise<boolean>;
-  replace(): Promise<boolean>;
   retire(): void;
   dispose(): void;
 }
 
 interface SessionProjectionSynchronizationOptions {
-  isLiveStreamActive: () => boolean;
   synchronize: (signal: AbortSignal) => Promise<boolean>;
 }
 
 export function createSessionProjectionSynchronization({
-  isLiveStreamActive,
   synchronize,
 }: SessionProjectionSynchronizationOptions): SessionProjectionSynchronization {
   type Refresh = ReturnType<typeof Promise.withResolvers<boolean>>;
@@ -22,7 +19,7 @@ export function createSessionProjectionSynchronization({
   let active: Refresh | null = null;
 
   const drain = (): void => {
-    if (disposed || active || !pending || isLiveStreamActive()) return;
+    if (disposed || active || !pending) return;
     const refresh = pending;
     pending = null;
     active = refresh;
@@ -56,10 +53,6 @@ export function createSessionProjectionSynchronization({
 
   return {
     request: enqueue,
-    replace() {
-      generationAbort?.abort();
-      return enqueue();
-    },
     retire,
     dispose() {
       disposed = true;

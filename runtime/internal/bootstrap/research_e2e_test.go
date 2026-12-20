@@ -22,38 +22,35 @@ import (
 
 func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study := openResearchFixture(t)
-	if !slices.ContainsFunc(study.knowledgebase.Selected.Skills, func(skill protocol.PluginSkill) bool {
+	if !slices.ContainsFunc(study.knowledgebase.Details.Skills, func(skill protocol.PluginSkill) bool {
 		return skill.Name == "review-research-evidence"
 	}) {
 		t.Fatal("the installed research package did not admit review-research-evidence")
 	}
-	if !slices.ContainsFunc(study.knowledgebase.Selected.Components, func(component protocol.PluginClientComponent) bool {
+	if !slices.ContainsFunc(study.knowledgebase.Details.Components, func(component protocol.PluginClientComponent) bool {
 		return component.ID == "work-inbox" && component.Placement == extension.ComponentPlacementWorkspaceView &&
-			component.Contribution == "knowledgebase-operations"
+			component.ContributionID == "knowledgebase-operations"
 	}) {
 		t.Fatal("the installed research package did not admit its workspace inbox")
 	}
 	context := func(title, key string) *protocol.SessionInfo {
 		return study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: title, ProjectID: study.project}, key).(*protocol.SessionInfo)
 	}
-	started := context("Research", "research-session")
+	started := context("Research", fixtureCommandKey("research-session"))
 	const old = "Overview\fLimit 30\nIndependent metric 12\f"
-	study.importSource("limit", study.project, old, 0, "research-import-limit")
-	study.importSource("check", study.project, "Independent checks\fLimit verified\nMetric verified\f", 0, "research-import-check")
-	study.importSource("other", study.otherProject, "Other Project private text", 0, "research-import-other")
+	study.importSource("limit", study.project, old, 0, fixtureCommandKey("research-import-limit"))
+	study.importSource("check", study.project, "Independent checks\fLimit verified\nMetric verified\f", 0, fixtureCommandKey("research-import-check"))
+	study.importSource("other", study.otherProject, "Other Project private text", 0, fixtureCommandKey("research-import-other"))
 	accept := func(id, statement string, line int) {
 		t.Helper()
-		result := study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
+		study.call(testsupport.KnowledgebaseAcceptClaimV1Method, map[string]any{
 			"project": study.project, "id": id, "expectedRevision": 0, "statement": statement,
 			"reason": "Both passages inspected",
 			"citations": []map[string]any{
 				{"documentId": "limit", "revision": 1, "page": 2, "firstLine": line, "lastLine": line},
 				{"documentId": "check", "revision": 1, "page": 2, "firstLine": line, "lastLine": line},
 			},
-		}, "research-accept-"+id)
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
+		}, fixtureCommandKey("research-accept-"+id))
 	}
 	accept("limit", "Limit is 30", 1)
 	accept("metric", "Independent metric is 12", 2)
@@ -65,7 +62,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.nativeCall("create", map[string]any{
 		"format": "pptx", "title": "Verified limits", "project": study.project, "contentJSON": originalContent,
 		"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "count", "reproduction": "Compare the two inspected source lines."},
-	}, "create-research-chart", &chart)
+	}, fixtureCommandKey("create-research-chart"), &chart)
 	documentID, revision := chart.DocumentID, chart.ID
 	if documentID == "" || revision == "" {
 		t.Fatalf("native chart create did not identify its revision: %+v", chart)
@@ -116,19 +113,16 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	untitled := workInput("limit-work")
 	untitled["title"] = " "
 	for range 2 {
-		result := study.call(testsupport.KnowledgebaseAcceptWorkV1Method, untitled, "accept-untitled")
-		if result.Failure == nil || result.Failure.Code != "invalid_work" {
+		result := study.refusal(testsupport.KnowledgebaseAcceptWorkV1Method, untitled, fixtureCommandKey("accept-untitled"))
+		if result.Code != "invalid_work" {
 			t.Fatalf("expected the original refusal for untitled research work: %+v", result)
 		}
 	}
 	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1Output {
 		t.Helper()
-		result := study.call(testsupport.KnowledgebaseAcceptWorkV1Method, workInput(id), "accept-work-"+id)
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
+		result := study.call(testsupport.KnowledgebaseAcceptWorkV1Method, workInput(id), fixtureCommandKey("accept-work-"+id))
 		var receipt testsupport.KnowledgebaseAcceptWorkV1Output
-		if err := json.Unmarshal([]byte(result.Output), &receipt); err != nil {
+		if err := json.Unmarshal(result.Output, &receipt); err != nil {
 			t.Fatal(err)
 		}
 		return receipt
@@ -143,11 +137,8 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	readWork := func() testsupport.KnowledgebaseReadWorkV1Output {
 		t.Helper()
 		result := study.call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"project": study.project, "id": work.Id}, "")
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
 		var view testsupport.KnowledgebaseReadWorkV1Output
-		if err := json.Unmarshal([]byte(result.Output), &view); err != nil {
+		if err := json.Unmarshal(result.Output, &view); err != nil {
 			t.Fatal(err)
 		}
 		return view
@@ -159,7 +150,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if accepted.State != "current" || accepted.Evidence == nil || len(accepted.Claims) != 1 || len(accepted.Claims[0].Evidence) != 2 {
 		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", accepted)
 	}
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: study.knowledgebase.ID}, Name: "knowledgebase"}
+	server := new(installedServerKey(study.knowledgebase.ID, "knowledgebase"))
 	workTool := func(tool protocol.MCPTool) bool { return tool.Name == "read_research" }
 	tools := study.runtime.poMCPTools(server, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, workTool)
@@ -167,20 +158,9 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.provider.toolName.Store(tools[slices.IndexFunc(tools, workTool)].ModelName)
 	readThroughSession := func(project, task string) string {
 		t.Helper()
-		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, "session-"+task).(*protocol.SessionInfo)
-		run := study.runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-			Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: task}},
-		}, protocol.CallMetadata{IdempotencyKey: "run-" + task})
-		if run.Failure != nil {
-			t.Fatal(run.Failure)
-		}
-		for _, err := range run.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		started := run.Value.(*protocol.Started)
-		finished := study.runtime.must(delivery.RunsGet, getRunRequest(t, study.runtime.api, started.RunID), "").(*protocol.RunDetail).Run
+		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, fixtureCommandKey("session-"+task)).(*protocol.SessionInfo)
+		runID := study.runtime.runText(session.ID, task, fixtureCommandKey("run-"+task))
+		finished := study.runtime.must(delivery.RunsGet, getRunRequest(t, study.runtime.api, runID), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("read research work did not complete: %+v", finished.Outcome)
 		}
@@ -200,7 +180,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}
 	// The model reads the same Work with snake_case keys.
 	if result, err := pluginsdk.WireInput[testsupport.KnowledgebaseReadWorkV1Output](retrieved); err != nil ||
-		acceptedView.Failure != nil || result.String() != acceptedView.Output {
+		result.String() != string(acceptedView.Output) {
 		t.Fatalf("the model Tool and research view read different Work: %+v, %s, %v", acceptedView, result.String(), err)
 	}
 	if foreign := readThroughSession(study.otherProject, "read-foreign-method"); !strings.Contains(foreign, "not found") ||
@@ -214,12 +194,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	study.nativeCall("edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, "update-research-chart", &chart)
+	study.nativeCall("edit", map[string]string{"id": documentID, "expectedRevision": revision, "operationsJSON": string(operations)}, fixtureCommandKey("update-research-chart"), &chart)
 	updatedRevision := chart.ID
 	if updatedRevision == "" || updatedRevision == revision {
 		t.Fatalf("editing the chart did not create a new native revision: %+v", chart)
 	}
-	study.importSource("limit", study.project, "Overview\fLimit 20\nIndependent metric 12\f", 1, "research-update-limit")
+	study.importSource("limit", study.project, "Overview\fLimit 20\nIndependent metric 12\f", 1, fixtureCommandKey("research-update-limit"))
 
 	study.runtime = reopenPluginRuntime(t, study.runtime, &study.config)
 	if changed := readWork(); changed.State != "recheck" || changed.Artifact == nil || changed.Evidence == nil ||
@@ -230,7 +210,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	var exported struct {
 		ID string `json:"id"`
 	}
-	study.nativeCall("export", map[string]string{"id": documentID, "revision": updatedRevision, "kind": "native"}, "export-current-chart", &exported)
+	study.nativeCall("export", map[string]string{"id": documentID, "revision": updatedRevision, "kind": "native"}, fixtureCommandKey("export-current-chart"), &exported)
 	var chunk struct {
 		Base64 string `json:"base64"`
 		Done   bool   `json:"done"`
@@ -263,7 +243,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if !editable {
 		t.Fatal("the editable PPTX did not contain the latest chart data")
 	}
-	reopened := context("Review evidence", "research-reopen")
+	reopened := context("Review evidence", fixtureCommandKey("research-reopen"))
 	if reopened.ID == started.ID || reopened.ProjectID != started.ProjectID {
 		t.Fatal("the independent Session did not retain the Project identity")
 	}
@@ -273,10 +253,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			"project": reopened.ProjectID, "id": id, "revision": 1,
 		}, "")
 		var claim testsupport.KnowledgebaseReadClaimV1Output
-		if result.Failure != nil {
-			t.Fatal(result.Failure)
-		}
-		if err := json.Unmarshal([]byte(result.Output), &claim); err != nil {
+		if err := json.Unmarshal(result.Output, &claim); err != nil {
 			t.Fatal(err)
 		}
 		return claim
@@ -288,18 +265,15 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("source update did not preserve original evidence and localize recheck: limit=%+v metric=%+v", limit, metric)
 	}
 
-	inaccessible := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{"project": study.project, "id": "other", "page": 1}, "")
-	if inaccessible.Failure == nil || inaccessible.Failure.Code != "not_found" {
+	inaccessible := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{"project": study.project, "id": "other", "page": 1}, "")
+	if inaccessible.Code != "not_found" {
 		t.Fatalf("same-title material escaped the Project boundary: %+v", inaccessible)
 	}
-	moved := study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseMoveV1Method, map[string]any{
 		"id": "limit", "project": study.project, "targetProject": study.otherProject, "expectedRevision": 2,
-	}, "research-revoke")
-	if moved.Failure != nil {
-		t.Fatal(moved.Failure)
-	}
+	}, fixtureCommandKey("research-revoke"))
 	listed := study.call(testsupport.KnowledgebaseListClaimsV1Method, map[string]any{"project": study.project}, "")
-	if listed.Failure != nil || strings.Contains(listed.Output, "Limit is 30") || strings.Contains(listed.Output, "Independent metric is 12") {
+	if strings.Contains(string(listed.Output), "Limit is 30") || strings.Contains(string(listed.Output), "Independent metric is 12") {
 		t.Fatalf("claim list exposed stale source text: %+v", listed)
 	}
 	revoked := read("limit")
@@ -315,10 +289,10 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		modelView.State != "recheck" || modelView.Method != nil || modelView.Artifact != nil || strings.Contains(result, "Limit 30") {
 		t.Fatalf("the model received Work evidence after withdrawal: %s", result)
 	}
-	oldLink := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
+	oldLink := study.refusal(testsupport.KnowledgebaseReadV2Method, map[string]any{
 		"project": study.project, "id": "limit", "revision": 1, "page": 2,
 	}, "")
-	if oldLink.Failure == nil || oldLink.Failure.Code != "not_found" {
+	if oldLink.Code != "not_found" {
 		t.Fatalf("revoked historical page remained readable: %+v", oldLink)
 	}
 

@@ -148,7 +148,11 @@ func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, ph
 		}
 		encoder.field(fingerprintFieldLogicalPath, entry.Name())
 		encoder.fileInfo(fingerprintFieldChildInfo, info)
-		paths[metadataWatchPath(filepath.Join(physical, entry.Name()), info.Mode())] = struct{}{}
+		// The directory already reports replacements. Opening a FIFO or device
+		// just to observe its metadata can block or affect another process.
+		if info.Mode().IsRegular() || info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			paths[metadataWatchPath(filepath.Join(physical, entry.Name()), info.Mode())] = struct{}{}
+		}
 	}
 	return nil
 }

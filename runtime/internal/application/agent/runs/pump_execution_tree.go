@@ -33,13 +33,9 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
 		return err
 	}
-	if err := s.settleChildStarts(children, startedRoutes); err != nil {
-		return err
-	}
+	s.settleChildStarts(children, startedRoutes)
 	for _, projected := range projections {
-		if err := s.publisher.publishCommitted(projected); err != nil {
-			return err
-		}
+		s.publisher.publishCommitted(projected)
 	}
 	return nil
 }
@@ -173,7 +169,7 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[strin
 	return route, nil
 }
 
-func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRoutes map[string]*executorRoute) error {
+func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRoutes map[string]*executorRoute) {
 	for _, managed := range children {
 		prepared := managed.prepared
 		if startedRoutes[prepared.member.MemberID] == nil {
@@ -182,11 +178,5 @@ func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRo
 		}
 		managed.outcome = ChildRunStarted
 		s.segments.activatePreparedChild(s.spec, s.routes, prepared)
-		for _, reduced := range prepared.events {
-			if err := s.publisher.append(prepared.route, reduced); err != nil {
-				return err
-			}
-		}
 	}
-	return nil
 }

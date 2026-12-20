@@ -1,0 +1,32 @@
+{
+  "root": {
+    "id": "repository",
+    "label": "project",
+    "hostPath": "/Users/dev/project"
+  },
+  "trusted": true,
+  "version": "version",
+  "items": [
+    {
+      "event": "PreToolUse",
+      "matcher": "shell",
+      "command": "./.flame/hooks/guard.sh",
+      "failurePolicy": "advisory",
+      "scope": "repository",
+      "source": "/Users/dev/project/.flame/hooks.json",
+      "active": true,
+      "id": "hook-0",
+      "timeoutMs": 5000
+    },
+    {
+      "event": "SessionStart",
+      "inject": "You are working in the acme monorepo.",
+      "scope": "global",
+      "source": "/Users/dev/.flame/hooks.json",
+      "active": true,
+      "id": "hook-1",
+      "timeoutMs": 0,
+      "failurePolicy": "advisory"
+    }
+  ]
+}

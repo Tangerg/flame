@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type promptClaim uint8
@@ -25,6 +26,7 @@ type PendingRun struct {
 }
 
 type RunDispatch struct {
+	Target           protocol.StartTarget  `json:"target"`
 	AttachmentDigest attachmentDigest      `json:"attachmentDigest,omitzero"`
 	Replay           authoring.ReplayGuard `json:"replay"`
 	Cancellation     *StartCancellation    `json:"cancellation,omitzero"`
@@ -57,6 +59,9 @@ func (p PendingRun) clone() PendingRun {
 	p.Command = p.Command.Clone()
 	if p.Dispatch != nil {
 		dispatch := *p.Dispatch
+		if dispatch.Target.Opening != nil {
+			dispatch.Target.Opening = new(*dispatch.Target.Opening)
+		}
 		if dispatch.Cancellation != nil {
 			dispatch.Cancellation = new(*dispatch.Cancellation)
 		}
@@ -75,11 +80,19 @@ func (p PendingRun) validate(sessionID string) error {
 	if p.Command.CommandID == "" {
 		return errors.New("command id is empty")
 	}
-	if p.Command.SessionID != sessionID {
+	if p.Command.QueueKey() != sessionID {
 		return fmt.Errorf("command belongs to session %s", p.Command.SessionID)
 	}
 	if p.Dispatch == nil {
 		return nil
+	}
+	target := p.Dispatch.Target
+	if p.Command.Opening != nil {
+		if target.Kind != protocol.StartNew || target.Opening == nil {
+			return errors.New("new session draft lacks opening")
+		}
+	} else if target.Kind != protocol.StartExisting || target.SessionID != sessionID || target.HistoryID == "" || target.Condition == "" {
+		return errors.New("dispatch lacks its observed session target")
 	}
 	return p.Dispatch.validate()
 }
@@ -100,7 +113,7 @@ func (d RunDispatch) validate() error {
 	return d.Cancellation.Replay.Validate()
 }
 
-func (p PendingRun) prepare(replay authoring.ReplayGuard, digest attachmentDigest) (PendingRun, error) {
+func (p PendingRun) prepare(target protocol.StartTarget, replay authoring.ReplayGuard, digest attachmentDigest) (PendingRun, error) {
 	if p.claim != preparingPrompt || p.Dispatch != nil {
 		return PendingRun{}, errors.New("prompt preparation no longer owns the queue head")
 	}
@@ -108,8 +121,8 @@ func (p PendingRun) prepare(replay authoring.ReplayGuard, digest attachmentDiges
 		return PendingRun{}, err
 	}
 	p.claim = unclaimedPrompt
-	p.Dispatch = &RunDispatch{AttachmentDigest: digest, Replay: replay}
-	return p, nil
+	p.Dispatch = &RunDispatch{Target: target, AttachmentDigest: digest, Replay: replay}
+	return p, p.validate(p.Command.QueueKey())
 }
 
 func (p PendingRun) beginCancellation(replay authoring.ReplayGuard) (PendingRun, error) {

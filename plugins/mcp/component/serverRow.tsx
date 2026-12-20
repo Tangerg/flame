@@ -14,7 +14,8 @@ import {
   Icon,
   ListRow,
 } from "@flame/ui";
-import { directoryTarget, serverKey, type MCPServerSettings } from "./model";
+import { directoryTarget } from "./model";
+import type { MCPServer } from "@flame/runtime-client/wire";
 import {
   shouldObserveAuthorization,
   toolPolicyKey,
@@ -33,7 +34,7 @@ const below = {
 interface ServerRowProps {
   context: ComponentContext;
   settings: MCPSettings;
-  server: MCPServerSettings;
+  server: MCPServer;
   t: Translate;
 }
 
@@ -47,7 +48,8 @@ function ServerConnectionButton({
   busy,
 }: ServerRowProps & { signingIn: boolean; running: boolean; busy: boolean }) {
   if (!server.enabled && !signingIn) return null;
-  const needsSignIn = signingIn || server.status === "needsAuth";
+  const needsSignIn =
+    signingIn || (server.state === "authorizationRequired" && server.editable);
   const label = needsSignIn
     ? signingIn
       ? "mcp.signingIn"
@@ -57,16 +59,16 @@ function ServerConnectionButton({
     <Button
       disabled={busy || signingIn}
       focusableWhenDisabled
-      aria-label={t(`${label}.aria`, { server: server.id.name })}
+      aria-label={t(`${label}.aria`, { server: server.name })}
       style={{ justifySelf: "start" }}
       onClick={() =>
         void (needsSignIn
-          ? settings.authorize(context, server.id)
-          : settings.reconnect(context, server.id))
+          ? settings.authorize(context, directoryTarget(server))
+          : settings.reconnect(context, directoryTarget(server)))
       }
       variant={needsSignIn ? "primary" : "tertiary"}
       size="sm"
-      isPending={running || server.status === "connecting" || signingIn}
+      isPending={running || server.state === "connecting" || signingIn}
     >
       {t(label)}
     </Button>
@@ -75,7 +77,7 @@ function ServerConnectionButton({
 
 export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
-  const key = serverKey(server.id);
+  const key = server.id;
   const policy = toolPolicyKey(server.id);
   const target = directoryTarget(server);
   const command = state.commands.get(key);
@@ -83,32 +85,39 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const [editing, setEditing] = useState<HTMLElement | null>(null);
   const panelId = useId();
   const observation = state.authorizations.get(key);
-  const authorization = observation?.read.data;
+  const detail =
+    observation?.read.phase === "ready" ? observation.read.data : undefined;
+  const authorization = detail?.attempt;
+  const authorizationURL =
+    authorization?.state === "authorizing" &&
+    detail?.authorizationUrl &&
+    /^https?:\/\//iu.test(detail.authorizationUrl)
+      ? detail.authorizationUrl
+      : undefined;
   const signingIn =
     observation !== undefined && shouldObserveAuthorization(observation);
-  const hasTools = (server.toolCount ?? 0) > 0;
   const name = (
     <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-      {server.id.name}
+      {server.name}
     </span>
   );
   const status = (
     <RecordMeta>
       <span
         style={
-          server.status === "failed"
+          server.state === "failed"
             ? { color: token.color.dangerSoftForeground }
             : undefined
         }
       >
-        {t(`mcp.status.${server.status}`)}
+        {t(`mcp.status.${server.state}`)}
       </span>
       {server.toolCount !== undefined && (
         <span>{t("mcp.toolCount", { count: server.toolCount })}</span>
       )}
     </RecordMeta>
   );
-  const actions = target && (
+  const actions = server.editable && (
     <>
       <Switch
         checked={server.enabled}
@@ -118,7 +127,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
         }
       >
         <Switch.Content
-          aria-label={t("mcp.enable.aria", { server: server.id.name })}
+          aria-label={t("mcp.enable.aria", { server: server.name })}
         >
           <Switch.Control>
             <Switch.Thumb />
@@ -127,7 +136,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
       </Switch>
       <Tooltip>
         <Button
-          aria-label={t("mcp.edit", { server: server.id.name })}
+          aria-label={t("mcp.edit", { server: server.name })}
           aria-expanded={editing !== null}
           aria-controls={panelId}
           onClick={(event) => {
@@ -141,7 +150,7 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
           <Icon glyph={Pencil} size="sm" />
         </Button>
         <Tooltip.Content>
-          {t("mcp.edit", { server: server.id.name })}
+          {t("mcp.edit", { server: server.name })}
         </Tooltip.Content>
       </Tooltip>
     </>
@@ -180,32 +189,39 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
                 resource={policy}
                 t={t}
               />
-              {hasTools && (
+              {
                 <ToolControls
                   context={context}
                   settings={settings}
                   server={server.id}
                   t={t}
                 />
-              )}
+              }
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>
       </ListRow>
       <div style={below}>
-        {server.status === "failed" && server.errorDetail && (
-          <RecordBody>{t(`mcpStatus.${server.errorDetail}`)}</RecordBody>
+        {server.state === "failed" && server.problem?.code && (
+          <RecordBody>{t(`mcpStatus.${server.problem?.code}`)}</RecordBody>
         )}
-        {authorization?.status.type === "unconfirmed" && (
+        {authorizationURL && (
+          <a href={authorizationURL} target="_blank" rel="noopener noreferrer">
+            {t("mcp.signIn")}
+          </a>
+        )}
+        {authorization?.problem?.code === "effect_unresolved" && (
           <div role="status">
             <RecordBody>{t("mcp.signIn.unconfirmed")}</RecordBody>
           </div>
         )}
-        {authorization?.status.type === "failed" && (
-          <div role="alert">
-            <RecordBody>{t("mcpStatus.mcp_authorization_failed")}</RecordBody>
-          </div>
-        )}
+        {authorization?.finishedAt &&
+          authorization.state !== "connected" &&
+          authorization.problem?.code !== "effect_unresolved" && (
+            <div role="alert">
+              <RecordBody>{t("mcpStatus.mcp_authorization_failed")}</RecordBody>
+            </div>
+          )}
         {observation && (
           <ReadStatus
             read={observation.read}

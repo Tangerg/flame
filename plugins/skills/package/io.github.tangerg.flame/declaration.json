@@ -41,13 +41,17 @@
       "title": "Managed Skill library",
       "list": {
         "method": "skills.library",
-        "refresh": "skills.changed",
+        "refresh": "skills",
         "rows": "items",
+        "paging": {
+          "input": "cursor",
+          "output": "next"
+        },
         "key": "name",
         "columns": [
           {
             "title": "Lifecycle",
-            "field": "lifecycle"
+            "field": "state"
           },
           {
             "title": "Description",

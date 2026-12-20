@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -28,6 +29,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	modernsqlite "modernc.org/sqlite"
@@ -58,10 +60,13 @@ type crashAfterLateCancellationClaim struct {
 }
 
 func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operation.ReplayClaim) (operation.ReplayRecord, bool, error) {
+	if claim.Key != activeRootCancelKey {
+		return g.ReplayStore.Claim(ctx, claim)
+	}
 	close(g.entered)
 	<-g.proceed
 	record, claimed, err := g.ReplayStore.Claim(ctx, claim)
-	if err == nil {
+	if err == nil && !claimed && errors.Is(record.Refusal, runs.ErrRunFinished) {
 		os.Exit(commandCrashExit)
 	}
 	return record, claimed, err
@@ -135,8 +140,8 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 				(`+testSessionScopeBatches+`)
 			); END`)
 	}
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "root completion crash",
 	})
 	if err != nil {
@@ -157,7 +162,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	if cut == rootCompletionCancel || cut == rootCompletionLateClaim {
 		request := saveCancelRequest(t, path, cancelRequest(t, api, opened.RunID, activeRootCancelReason))
 		go func() {
-			cancelReply <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CallMetadata{IdempotencyKey: activeRootCancelKey})
+			cancelReply <- host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey})
 		}()
 		waitForSignal(t, reserved, "the original cancellation reservation cut")
 	}
@@ -232,21 +237,21 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			}
 			cfg := rootCompletionConfig(t, stores, model, cut)
 			host, api := buildProtocolRuntime(t, cfg, home)
-			ctx := protocolLifecycleContext(t.Context())
-			run, err := api.GetRun(ctx, getRunRequest(t, api, original.RunID))
+			ctx := t.Context()
+			run, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, original.RunID))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != want {
 				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", run.Run.Status, run.Run.Outcome, want)
 			}
-			calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: original.RunID})
-			if err != nil || len(calls.Data) != 1 || calls.Data[0].CallID != originalCall.CallID ||
-				calls.Data[0].SegmentID != originalCall.SegmentID.String() || calls.Data[0].State != protocol.ModelInvocationCompleted ||
-				!calls.Data[0].StartedAt.Equal(originalCall.StartedAt) || !calls.Data[0].SettledAt.Equal(originalCall.FinishedAt) {
+			calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: original.SessionKey, RunID: original.RunID})
+			if err != nil || len(calls.Data) != 1 || calls.Data[0].ID != originalCall.CallID ||
+				calls.Data[0].SessionKey != original.SessionKey || calls.Data[0].RunID != original.RunID || calls.Data[0].State != protocol.ModelInvocationCompleted ||
+				!calls.Data[0].StartedAt.Equal(originalCall.StartedAt) || !calls.Data[0].EndedAt.Equal(originalCall.FinishedAt) {
 				t.Fatalf("recovery changed the original completed model call: %+v, %v", calls, err)
 			}
-			items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
+			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: original.SessionKey, RunID: original.RunID, Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -290,12 +295,12 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
 					t.Fatalf("the natural completion received %d cancellation controls", controls)
 				}
-				if _, err := api.DeleteSession(ctx, deletionRequest(t, api, run.Run.SessionID)); err != nil {
+				if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, run.Run.SessionID)); err != nil {
 					t.Fatal(err)
 				}
 				request := loadCancelRequest(t, path)
-				result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CallMetadata{IdempotencyKey: activeRootCancelKey})
-				if !errors.Is(result.Failure, protocol.ErrRunFinished) {
+				result := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey})
+				if !errors.Is(result.Failure, protocol.ErrRunNotCancellable) {
 					t.Fatalf("the root completion lost the original cancellation refusal: %+v", result)
 				}
 			}
@@ -335,7 +340,7 @@ func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.St
 	if completed != committed || run.State().IsTerminal() != committed {
 		t.Errorf("original Run at %s: state = %s, ending = %+v, Scope completion should be committed = %t", cut, run.State(), ending, committed)
 	}
-	calls, err := stores.ModelInvocations.PageModelInvocations(t.Context(), testsupport.MustRunID(original.RunID), 0, "", 2)
+	calls, err := stores.ModelInvocations.PageModelInvocations(t.Context(), testsupport.MustRunID(original.RunID), sessions.InvocationPosition{}, sessions.InvocationPosition{}, 2)
 	if err != nil || len(calls) != 1 || calls[0].State != modelref.InvocationCompleted {
 		t.Fatalf("original completed model call at %s: %+v, %v", cut, calls, err)
 	}

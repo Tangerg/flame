@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 type ToolCallInput struct {
@@ -13,7 +12,7 @@ type ToolCallInput struct {
 	Tool                   tool.Ref
 	RequireApproval        bool
 	FileMutation           tool.FileMutationScope
-	ShellCommand           string
+	Arguments              tool.Arguments
 	ScriptRequiresApproval bool
 }
 
@@ -73,11 +72,15 @@ func (c PromptCause) Risk() RiskLevel {
 func (c PromptCause) Valid() bool { return c.Risk() != "" }
 
 func (t ToolCallInput) Plan() ToolCallPlan {
-	action := GateFor(t.Tool.SafetyClass(), t.Mode, t.reviewable())
+	var command string
+	if t.Tool.MatchField() == tool.MatchCommand {
+		command, _ = t.Arguments.StringField(string(tool.MatchCommand))
+	}
+	action := GateFor(t.Tool.SafetyClass(), t.Mode, t.reviewable(command))
 	if action == GateDeny {
 		return ToolCallPlan{action: GateDeny, denial: DenialPlanMode}
 	}
-	if cause := t.escalation(); cause != "" {
+	if cause := t.escalation(command); cause != "" {
 		return ToolCallPlan{action: GatePrompt, promptCause: cause}
 	}
 	if action == GatePass && !t.RequireApproval {
@@ -90,12 +93,12 @@ func (t ToolCallInput) Plan() ToolCallPlan {
 }
 
 // Script declarations lack the actual arguments. Only review concrete local calls.
-func (t ToolCallInput) reviewable() bool {
+func (t ToolCallInput) reviewable(command string) bool {
 	switch t.Tool.SafetyClass() {
 	case tool.SafetyClassWrite:
 		return t.Tool.Kind() == tool.BuiltInKind && t.FileMutation == tool.FileMutationWithinWorkspace
 	case tool.SafetyClassExec:
-		return t.Tool.IsBuiltIn(builtin.Shell) && t.ShellCommand != ""
+		return command != ""
 	default:
 		return false
 	}
@@ -103,7 +106,7 @@ func (t ToolCallInput) reviewable() bool {
 
 // These calls require confirmation even in an automatic mode. A script cannot
 // pause mid-call, so it asks once on behalf of the tools it declares.
-func (t ToolCallInput) escalation() PromptCause {
+func (t ToolCallInput) escalation(command string) PromptCause {
 	switch t.FileMutation {
 	case tool.FileMutationNone, tool.FileMutationWithinWorkspace:
 	case tool.FileMutationOutsideWorkspace:
@@ -111,7 +114,7 @@ func (t ToolCallInput) escalation() PromptCause {
 	default:
 		return PromptUnknownMutation
 	}
-	if destructive.Command(t.ShellCommand) {
+	if destructive.Command(command) {
 		return PromptCatastrophicCommand
 	}
 	if t.ScriptRequiresApproval {

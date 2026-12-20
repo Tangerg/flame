@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -65,10 +66,9 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	opened, err := connection.StartRun(ctx, authoring.StartRun{
-		RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
-		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
-	})
+	command := testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe)
+	command.Options = authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}
+	opened, err := connection.StartRun(ctx, command)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,13 +79,13 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	}
 	observer, stopObserving := context.WithCancel(ctx)
 	defer stopObserving()
-	interrupted, err := runworkflow.RecoverSegment(observer, connection, session.ID, opened.RunID)
+	interrupted, err := connection.ObserveSession(observer, session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	stopObserving()
 	var observationErr error
-	for _, err := range interrupted.Stream.Events {
+	for _, err := range interrupted.Updates {
 		if err != nil {
 			observationErr = err
 			break
@@ -95,29 +95,38 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 		t.Fatalf("canceling the observation returned %v", observationErr)
 	}
 
-	recovered, err := runworkflow.RecoverSegment(ctx, connection, session.ID, opened.RunID)
+	recovered, err := connection.ObserveSession(ctx, session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recovered.Snapshot.Runs) != 2 || recovered.Stream.Snapshot == nil || recovered.Stream.HeadEventID == "" {
-		t.Fatalf("coherent running tree = %+v, stream=%+v", recovered.Snapshot.Runs, recovered.Stream)
+	if len(recovered.Snapshot.Runs) != 2 || recovered.Updates == nil {
+		t.Fatalf("coherent running tree = %+v, stream=%+v", recovered.Snapshot.Runs, recovered.Snapshot.Session)
 	}
 	projection := conversation.New()
-	if err := projection.RestoreAttachedSnapshot(recovered.Snapshot, recovered.Stream); err != nil {
+	if err := projection.RestoreSnapshot(recovered.Snapshot); err != nil {
 		t.Fatal(err)
 	}
 	release.Do(func() { close(releaseChild) })
 	childFinished := false
-	for event, err := range recovered.Stream.Events {
+	for event, err := range recovered.Updates {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if finished, ok := event.Event.(conversation.SegmentFinished); ok && finished.Run.Status == protocol.RunStatusFinished && event.RunID != opened.RunID {
-			childFinished = true
+		if event.Snapshot == nil {
+			continue
 		}
-		if _, err := projection.ApplyRunEvent(event); err != nil {
-			t.Fatalf("apply recovered tree event %s: %v", event.EventID, err)
+		for _, run := range event.Snapshot.Runs {
+			if run.Status == protocol.RunStatusFinished && run.ID != opened.RunID {
+				childFinished = true
+			}
 		}
+		if err := projection.RestoreSnapshot(*event.Snapshot); err != nil {
+			t.Fatal(err)
+		}
+		if projection.Phase() == conversation.Idle {
+			break
+		}
+
 	}
 	if !childFinished || projection.Phase() != conversation.Idle || projection.Outcome().Status != runoutcome.Completed {
 		t.Fatalf("recovered tree: childFinished=%t phase=%s outcome=%+v", childFinished, projection.Phase(), projection.Outcome())
@@ -144,7 +153,7 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replayGuard, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
+	replayGuard, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,11 +163,9 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	defer cancel()
 	if err := runworkflow.Execute(ctx, runworkflow.Invocation{
 		Runtime: runtime, Renderer: renderer, ReplayPolicy: replayGuard,
-		AnswerInterrupts: runworkflow.UnattendedAnswers(true, session.ID),
-		Start: authoring.StartRun{
-			RunStartParameters: authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
-			Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
-		},
+		AnswerInterrupts: runworkflow.UnattendedAnswers(true),
+		Start:            authoring.RunStartParameters{SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
+		Input:            []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -183,9 +190,9 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	}) {
 		t.Fatalf("approved child tool did not complete: %+v", snapshot.Transcript)
 	}
-	if !slices.ContainsFunc(renderer.events, func(event conversation.RunEvent) bool {
-		finished, ok := event.Event.(conversation.SegmentFinished)
-		return event.RunID == root.ID && ok && finished.Run.Status == protocol.RunStatusFinished
+	if !slices.ContainsFunc(renderer.snapshots, func(snapshot conversation.SessionSnapshot) bool {
+		current, ok := snapshot.RunByID(root.ID)
+		return ok && current.Status == protocol.RunStatusFinished
 	}) {
 		t.Fatal("the recovered root completion was not rendered")
 	}
@@ -198,44 +205,46 @@ type interruptedRootStream struct {
 	resumptions   int
 }
 
-func (r *interruptedRootStream) StartRun(ctx context.Context, request authoring.StartRun) (conversation.SegmentStream, error) {
-	stream, err := r.Connection.StartRun(ctx, request)
-	if err != nil {
-		return conversation.SegmentStream{}, err
-	}
-	events := stream.Events
-	stream.Events = func(yield func(conversation.RunEvent, error) bool) {
-		for event, streamErr := range events {
-			if finished, ok := event.Event.(conversation.SegmentFinished); ok && finished.Suspended() && event.RunID == stream.RunID {
-				r.disconnected = true
-				yield(conversation.RunEvent{}, conversation.ErrDisconnected)
-				return
-			}
-			if !yield(event, streamErr) {
-				return
-			}
-		}
-	}
-	return stream, nil
-}
-
-func (r *interruptedRootStream) SubscribeRun(ctx context.Context, request conversation.SubscribeRun) (conversation.SegmentStream, error) {
+func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
 	r.subscriptions++
-	return r.Connection.SubscribeRun(ctx, request)
+	if r.disconnected {
+		return r.Connection.ObserveSession(ctx, id)
+	}
+	// Lose the first observation at the real delegated approval boundary.
+	initial, err := r.Connection.GetSession(ctx, id)
+	if err != nil {
+		return conversation.Observation{}, err
+	}
+	root, ok := initial.LatestRun()
+	if !ok {
+		return conversation.Observation{}, conversation.ErrNotFound
+	}
+	watch := runworkflow.Follow{Source: r.Connection, SessionID: id, RootRunID: root.ID, Update: func(conversation.SessionUpdate) error { return nil }}
+	waiting, err := watch.UntilBoundary(ctx)
+	if err != nil {
+		return conversation.Observation{}, err
+	}
+	if len(waiting.Interrupts) != 1 {
+		return conversation.Observation{}, fmt.Errorf("expected a delegated approval before disconnect: runs=%+v interrupts=%d cause=%v", waiting.Runs, len(waiting.Interrupts), context.Cause(ctx))
+	}
+	r.disconnected = true
+	return conversation.Observation{}, conversation.ErrDisconnected
 }
 
-func (r *interruptedRootStream) ResumeRun(ctx context.Context, request conversation.ResumeRun) (conversation.SegmentStream, error) {
+func (r *interruptedRootStream) RespondRun(ctx context.Context, command conversation.RespondRun) (protocol.Responded, error) {
 	r.resumptions++
-	return r.Connection.ResumeRun(ctx, request)
+	return r.Connection.RespondRun(ctx, command)
 }
 
-type recoveryRenderer struct{ events []conversation.RunEvent }
+type recoveryRenderer struct {
+	snapshots []conversation.SessionSnapshot
+}
 
 func (*recoveryRenderer) Begin(conversation.Run, authoring.RunOptions) error { return nil }
-func (*recoveryRenderer) Reconcile(conversation.SessionSnapshot) error       { return nil }
 func (*recoveryRenderer) Close() error                                       { return nil }
-
-func (r *recoveryRenderer) Render(event conversation.RunEvent) error {
-	r.events = append(r.events, event.Clone())
+func (r *recoveryRenderer) Update(update conversation.SessionUpdate) error {
+	if update.Snapshot != nil {
+		r.snapshots = append(r.snapshots, *update.Snapshot)
+	}
 	return nil
 }

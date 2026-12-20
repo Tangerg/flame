@@ -3,6 +3,8 @@ package runs
 import (
 	"context"
 	"fmt"
+
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 )
 
 type treePublisher struct {
@@ -64,30 +66,34 @@ func (t treePublisher) publishFact(ctx context.Context, p routedProjection, endi
 			return fmt.Errorf("runs: commit execution fact for Run %q: %w", commit.RunID, err)
 		}
 	}
-	return t.publishCommitted(p)
+	t.publishCommitted(p)
+	return nil
 }
 
-func (t treePublisher) publishCommitted(p routedProjection) error {
+func (t treePublisher) publishCommitted(p routedProjection) {
 	p.route.reducer = p.next
 	commit := p.commit
 	if commit != nil {
 		// Item closures precede the terminal Run in both standalone and tree
 		// transactions. A parent Item can settle an earlier child cancellation.
+		if len(commit.ModelInvocations) > 0 || len(commit.ToolInvocations) > 0 {
+			t.publications.invalidations.Notify(invalidation.InSession(invalidation.Usage, commit.SessionID, commit.RunID))
+		}
 		if len(commit.Items) != 0 {
 			t.publications.publishView(t.rootSpec.SessionID)
 		}
 		for _, write := range commit.Items {
 			t.owner.recordChildCancellationItem(p.route.runID, write.Item())
+			t.publications.previews.settled(commit.SessionID, write.Item().ID())
 		}
 		if commit.EndsRun() {
 			p.route.boundary = boundaryTerminal
 			t.owner.recordTerminalRun(*commit.Run, commit.cancellation)
+			t.publications.previews.discard(commit.SessionID, commit.RunID)
 		}
 	}
-	for _, event := range p.events {
-		if err := t.append(p.route, event); err != nil {
-			return err
-		}
+	if p.preview != nil {
+		t.publications.previews.publish(t.rootSpec.SessionID, p.route.runID, p.route.lineage.IsChild(), *p.preview)
 	}
 	if p.fileChange != nil {
 		t.publications.fileChanges(*p.fileChange)
@@ -98,7 +104,6 @@ func (t treePublisher) publishCommitted(p routedProjection) error {
 			t.publications.publishGoalMoved(t.rootSpec.SessionID)
 		}
 	}
-	return nil
 }
 
 func (t treePublisher) bindTerminalCancellation(commit *EventCommit) {
@@ -115,20 +120,4 @@ func (t treePublisher) bindTerminalCancellation(commit *EventCommit) {
 	}
 	commit.winningCancellationKey = cancellation.receipt.Key()
 	commit.rootCancellation = &rootCancellationCommit{executor: t.rootSpec.executorRef(), receipt: cancellation.receipt}
-}
-
-func (t treePublisher) append(route *executorRoute, payload ProjectionEvent) error {
-	event := t.publications.event(route.runID, route.segmentID, payload)
-	t.publications.previews.publish(t.rootSpec.SessionID, route.lineage.IsChild(), event)
-	if route.runID == t.rootSpec.RunID && payload.Kind().Terminal() {
-		// Root segment.finished is the client's completion boundary, so publication must
-		// not outrun terminal maintenance and admission release or an immediate next
-		// command sees busy.
-		t.owner.hub.deferCloseEvent(event)
-	} else {
-		if err := t.owner.hub.append(event); err != nil {
-			return fmt.Errorf("runs: publish replay position: %w", err)
-		}
-	}
-	return nil
 }

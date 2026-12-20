@@ -36,19 +36,19 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	}
 
 	ordinary := source("1.1.0", false)
-	install := protocol.InstallPluginRequest{Source: ordinary, Isolated: true}
-	r.mustFail(delivery.PluginsInstall, install, "reject-trusted-source", protocol.ErrInvalidParams)
-	install.Source = source("1.0.0", true)
-	receipt := r.must(delivery.PluginsInstall, install, "isolate").(*protocol.PluginReleaseRef)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, "enable-isolate")
-	r.mustFail(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: receipt.InstallationID, Source: ordinary}, "reject-weaker-release", protocol.ErrInvalidParams)
+	install := protocol.InstallPluginRequest{Source: r.packageSource(ordinary), Isolated: true}
+	r.mustFail(delivery.PluginsInstall, install, fixtureCommandKey("reject-trusted-source"), protocol.ErrIsolationUnavailable)
+	install.Source = r.packageSource(source("1.0.0", true))
+	receipt := r.must(delivery.PluginsInstall, install, fixtureCommandKey("isolate")).(*protocol.PluginInstallation)
+	r.must(delivery.PluginsSetEnablement, r.enablement(receipt.ID, true), fixtureCommandKey("enable-isolate"))
+	r.mustFail(delivery.PluginsStage, r.stage(receipt.ID, ordinary), fixtureCommandKey("reject-weaker-release"), protocol.ErrPackageInvalid)
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	installation := r.pluginInstallation(receipt.InstallationID)
-	if !installation.Selected.Isolated || installation.Selected.Digest != receipt.Digest {
+	installation := r.pluginInstallation(receipt.ID)
+	if !installation.Selected.Isolated || installation.Selected.Digest != receipt.Selected.Digest {
 		t.Fatalf("reopened release lost its isolation: %+v", installation.Selected)
 	}
-	requireDisconnectedBackend(t, r, receipt.InstallationID)
+	requireDisconnectedBackend(t, r, receipt.ID)
 	outside := filepath.Join(t.TempDir(), "sentinel")
 	if err := os.WriteFile(outside, []byte("outside"), 0600); err != nil {
 		t.Fatal(err)
@@ -58,10 +58,10 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	makeRequest := installedCapabilityRequests(t, installation, backendfixture.IsolationExport, contract.Identity().String())
+	makeRequest := installedCapabilityRequests(t, installation, backendfixture.IsolationExport)
 	request := makeRequest(methods.Inspect.Method().Name(), backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
 	if goruntime.GOOS != "darwin" {
-		unavailable := installation.Realization.UnavailableBackends
+		unavailable := installation.UnavailableBackends
 		if len(unavailable) != 1 || unavailable[0] != "inspect" {
 			t.Fatalf("catalog lost the unavailable backend: %v", unavailable)
 		}
@@ -79,7 +79,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	write := makeRequest(methods.Write.Method().Name(), backendfixture.IsolationWrite{LoseReply: true})
 	const originalWrite = "isolated-write-lost-reply"
 	lost := r.invoke(delivery.PluginsCall, write, originalWrite)
-	if reply, ok := lost.Value.(*protocol.CallPluginResponse); lost.Failure == nil && (!ok || reply.Failure == nil) {
+	if lost.Failure == nil {
 		t.Fatal("the isolated backend returned the deliberately lost acknowledgement")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -90,7 +90,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 		t.Fatalf("replaying the original write advanced the private revision again: %+v", retained)
 	}
 	nextWrite := makeRequest(methods.Write.Method().Name(), backendfixture.IsolationWrite{})
-	if next := r.mustPluginCall(nextWrite, "isolated-new-write"); next != "2" {
+	if next := r.mustPluginCall(nextWrite, fixtureCommandKey("isolated-new-write")); next != "2" {
 		t.Fatalf("the next isolated command did not advance the private revision: %+v", next)
 	}
 }

@@ -1,3 +1,4 @@
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useRef, useSyncExternalStore } from "react";
 import {
   Button,
@@ -11,7 +12,7 @@ import {
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
-import type { PluginCallRoute, PluginInstallation } from "@flame/runtime-client/wire";
+import type { InvocationTarget } from "@flame/runtime-client/wire";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useCodeActionLabels } from "@/ui/index";
@@ -20,26 +21,30 @@ import { type PackageOperations } from "@/features/plugins/adapters/packages";
 import { type PluginCommandOutcome } from "@/features/plugins/adapters/pendingPluginCommands";
 
 function originalPlugin(
-  installations: readonly PluginInstallation[] | undefined,
-  binding: PluginCallRoute,
+  installations: readonly InstalledPackage[] | undefined,
+  binding: InvocationTarget,
   locale: string,
   t: Translate,
 ) {
-  const installation = installations?.find(({ id }) => id === binding.installationId);
+  const installation = installations?.find(({ id }) => id === binding.source.installationId);
   const release =
-    installation?.selected.digest === binding.digest ? installation.selected : undefined;
+    installation?.selected.digest === binding.source.release ? installation.release : undefined;
   const component =
     release?.components.find(
-      (entry) => entry.contribution === binding.contribution && entry.placement === "workspaceView",
+      (entry) =>
+        entry.contributionId === binding.source.contributionId &&
+        entry.placement === "workspaceView",
     ) ??
     release?.components.find(
-      (entry) => entry.contribution === binding.contribution && entry.placement === "settingsPane",
+      (entry) =>
+        entry.contributionId === binding.source.contributionId &&
+        entry.placement === "settingsPane",
     );
   return {
     name: component
       ? presentationTitle(component.title, component.localizedTitles, locale)
-      : (release?.name ?? t("packages.commands.operation")),
-    version: release?.packageVersion,
+      : (release?.summary.name ?? t("packages.commands.operation")),
+    version: release?.summary.packageVersion,
     unavailable: installations !== undefined && (!release || !installation?.enabled),
   };
 }
@@ -91,7 +96,7 @@ export function PendingCommands({
   installations,
 }: {
   operations: Pick<PackageOperations, "pendingCommands" | "signal">;
-  installations?: readonly PluginInstallation[];
+  installations?: readonly InstalledPackage[];
 }) {
   const t = useT();
   const locale = useLocale();

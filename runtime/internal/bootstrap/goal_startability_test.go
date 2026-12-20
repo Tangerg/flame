@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -18,8 +18,8 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	model := newLifecycleModel()
 	host, api, _ := openProtocolRuntime(t, model)
 	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, t.TempDir()), Title: "manual question before Goal",
 	})
 	if err != nil {
@@ -32,31 +32,31 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	waitForSignal(t, model.firstCallStarted, "manual model call")
 	close(model.releaseFirstCall)
 	awaitBoundary(t, events, "manual question boundary")
-	waiting, err := api.GetRun(ctx, getRunRequest(t, api, manual.RunID))
+	waiting, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, manual.RunID))
 	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("manual Run = %+v, %v; want waiting", waiting, err)
 	}
-	started, err := api.StartGoal(ctx, protocol.StartGoalRequest{
-		SessionID: session.ID, Objective: "Continue after the earlier manual question is settled.",
-		Provider: "anthropic", Model: "claude-test",
+	started, err := api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
+		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, api, session.Key()).Version, Objective: "Continue after the earlier manual question is settled.",
+		Model: &protocol.SessionModel{Provider: "anthropic", Model: "claude-test"},
 	})
 	if err != nil || started.Status != protocol.GoalActive {
 		t.Fatalf("Goal start = %+v, %v", started, err)
 	}
-	if _, err := api.CancelRun(ctx, cancelRequest(t, api, manual.RunID, "continue with the Goal")); err != nil {
+	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, manual.RunID, "continue with the Goal")); err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.resumedCallStarted, "first Goal-owned model call")
-	page, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})
+	page, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID})
 	if err != nil || len(page.Data) != 2 {
 		t.Fatalf("Runs after manual cancellation = %+v, %v; want the manual and Goal Runs", page, err)
 	}
-	request := protocol.GetGoalRequest{SessionID: session.ID}
-	if err := api.StopGoal(ctx, started.GoalTarget); err != nil {
+	request := session.Key()
+	if _, err := api.command[*protocol.Goal](ctx, "goals.stop", started.GoalTarget); err != nil {
 		t.Fatal(err)
 	}
-	stopped, err := api.GetGoal(ctx, request)
-	if err != nil || stopped == nil || stopped.Status != protocol.GoalPaused || stopped.Used.Runs != 1 {
+	stopped, err := api.query[*protocol.GoalSlot](ctx, "goals.get", request)
+	if err != nil || stopped.Current == nil || stopped.Current.Status != protocol.GoalPaused || stopped.Current.Used.Runs != "1" {
 		t.Fatalf("Goal after Stop = %+v, %v; want paused with only the Goal-owned Run charged", stopped, err)
 	}
 }
@@ -78,14 +78,14 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	allowGoal := sync.OnceFunc(func() { close(catalog.proceed) })
 	defer allowGoal()
-	ctx, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Goal competes with manual Run"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Goal competes with manual Run"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := runtime.api.StartGoal(context.WithValue(ctx, goalAdmissionKey{}, true), protocol.StartGoalRequest{
-		SessionID: session.ID, Objective: "Continue after the competing manual Run.",
+	started, err := runtime.api.command[*protocol.Goal](context.WithValue(ctx, goalAdmissionKey{}, true), "goals.start", protocol.StartGoalRequest{
+		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, runtime.api, session.Key()).Version, Objective: "Continue after the competing manual Run.",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	waitForSignal(t, model.firstCallStarted, "competing manual model call")
 	close(model.releaseFirstCall)
 	awaitBoundary(t, events, "competing manual question boundary")
-	parked, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, manual.RunID))
+	parked, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, manual.RunID))
 	if err != nil || parked.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("manual Run = %+v, %v, want waiting", parked, err)
 	}
@@ -111,18 +111,18 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	waitForSignal(t, changed, "Goal to release its conflicting admission")
 	requireActive := func() {
 		t.Helper()
-		current, err := runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: session.ID})
-		if err != nil || current == nil || current.Status != protocol.GoalActive {
+		current, err := runtime.api.query[*protocol.GoalSlot](ctx, "goals.get", session.Key())
+		if err != nil || current.Current == nil || current.Current.Status != protocol.GoalActive {
 			t.Fatalf("Goal = %+v, %v, want active across the admission conflict", current, err)
 		}
 	}
 	requireActive()
-	if _, err := runtime.api.CancelRun(ctx, cancelRequest(t, runtime.api, manual.RunID, "")); err != nil {
+	if _, err := runtime.api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, runtime.api, manual.RunID, "")); err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.resumedCallStarted, "Goal to claim the released admission")
 	requireActive()
-	if err := runtime.api.StopGoal(ctx, started.GoalTarget); err != nil {
+	if _, err := runtime.api.command[*protocol.Goal](ctx, "goals.stop", started.GoalTarget); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -135,13 +135,13 @@ type goalAdmissionCatalog struct {
 	paused           atomic.Bool
 }
 
-func (c *goalAdmissionCatalog) Profile(ctx context.Context, id string) (modelprovider.Profile, error) {
+func (c *goalAdmissionCatalog) Profile(ctx context.Context, id string) (modeladapter.BoundProfile, error) {
 	if ctx.Value(goalAdmissionKey{}) != nil && c.paused.CompareAndSwap(false, true) {
 		close(c.entered)
 		select {
 		case <-c.proceed:
 		case <-ctx.Done():
-			return modelprovider.Profile{}, ctx.Err()
+			return modeladapter.BoundProfile{}, ctx.Err()
 		}
 	}
 	return c.modelProviderAdapters.Profile(ctx, id)

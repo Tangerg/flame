@@ -45,12 +45,23 @@ func (c *Checkpoints) Snapshot(ctx context.Context, sessionID identity.SessionID
 	return c.store.Snapshot(ctx, sessionID.String(), cwd, runID.String())
 }
 
-func (c *Checkpoints) Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) error {
+func (c *Checkpoints) Review(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) (sessions.CheckpointEvidence, error) {
+	if !c.CheckpointsEnabled() {
+		return sessions.CheckpointEvidence{}, sessions.ErrCheckpointUnavailable
+	}
+	evidence, err := c.store.Review(ctx, sessionID.String(), cwd, runID.String())
+	return sessions.CheckpointEvidence(evidence), checkpointError(err)
+}
+func (c *Checkpoints) Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID, approved sessions.CheckpointEvidence) error {
 	if !c.CheckpointsEnabled() {
 		return sessions.ErrCheckpointUnavailable
 	}
-	err := c.store.Restore(ctx, sessionID.String(), cwd, runID.String())
+	return checkpointError(c.store.Restore(ctx, sessionID.String(), cwd, runID.String(), checkpoint.Evidence(approved)))
+}
+func checkpointError(err error) error {
 	switch {
+	case errors.Is(err, checkpoint.ErrChanged):
+		return sessions.ErrWorkspaceChanged
 	case errors.Is(err, checkpoint.ErrUnavailable):
 		return fmt.Errorf("%w: %w", sessions.ErrCheckpointUnavailable, err)
 	case errors.Is(err, checkpoint.ErrConflict):

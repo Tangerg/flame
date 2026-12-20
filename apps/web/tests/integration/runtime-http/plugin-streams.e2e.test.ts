@@ -1,5 +1,6 @@
+import { installationTarget } from "@/features/plugins/adapters/packages";
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -26,7 +27,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/1",
       managedBackends: [{ id: "contributor", runtime: "native", entry: "stream" }],
-      contributions: [{ id: "contributor", server: "contributor", contract: extension + "/stream.json" }],
+      contributions: [
+        { id: "contributor", server: "contributor", contract: extension + "/stream.json" },
+      ],
     };
     const manifest = {
       $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
@@ -46,6 +49,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
         "./cmd/pluginpack",
         "-source",
         packagePath,
+        "-archive",
+        join(fixture.suiteRoot, "stream.zip"),
         "-os",
         process.platform,
         "-arch",
@@ -53,50 +58,53 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       ],
       { cwd: runtime },
     );
-    const installation = await fixture.client.plugins.install({ source: packagePath });
+    const { value: archive } = await fixture.client.content.stage({
+      key: crypto.randomUUID(),
+      purpose: "package",
+      mediaType: "application/zip",
+      name: "stream.zip",
+      data: await readFile(join(fixture.suiteRoot, "stream.zip")),
+    });
+    const installation = await fixture.client.plugins.install({
+      source: { kind: "upload", ref: archive.ref, sha256: archive.sha256 },
+    });
     const reader = fixture.createRuntimeClient();
     try {
-      await fixture.client.plugins.setEnablement({
-        installationId: installation.installationId,
+      await fixture.client.plugins.setEnabled({
+        ...installationTarget(installation),
         enabled: true,
       });
       await waitUntilReady(fixture.baseUrl, () => fixture.processOutput);
+      const released = (await fixture.getInstallation(installation.id)).release;
+      const source = released.contributions.find((row) => row.id === "contributor")!.source;
       const request = {
-        route: {
-          ...installation,
-          contribution: "contributor",
-          contract,
-          method: "example.records/read.v1",
-          target: { scope: INSTALLATION_SCOPE, reference: installation.installationId },
-        },
-        input: "{}",
+        source,
+        operation: "example.records/read.v1",
+        target: { scope: INSTALLATION_SCOPE, reference: installation.id },
+        input: {},
       };
       const accept = { Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}` };
-      const flat = await fixture.postRPC(
+      const nested = await fixture.postRPC(
         "plugins.stream",
-        { ...request.route, input: request.input },
+        { route: request, input: request.input },
         accept,
       );
-      await expect(flat.json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "invalid_params" } } },
+      await expect(nested.json()).resolves.toMatchObject({
+        error: { data: { code: "invalid_params" } },
       });
       const invalidRoute = await fixture.postRPC(
         "plugins.stream",
         {
           ...request,
-          route: { ...request.route, target: { ...request.route.target, scope: "" } },
+          target: { ...request.target, scope: "" },
         },
         accept,
       );
       await expect(invalidRoute.json()).resolves.toMatchObject({
         error: {
           data: {
-            problem: {
-              type: "invalid_params",
-              errors: expect.arrayContaining([
-                expect.objectContaining({ field: "route.target.scope" }),
-              ]),
-            },
+            code: "invalid_params",
+            field: "/target/scope",
           },
         },
       });

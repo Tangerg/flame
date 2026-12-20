@@ -1,5 +1,10 @@
 package bridge
 
+import (
+	"errors"
+	"math"
+)
+
 type PreviewBounds struct {
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`
@@ -37,4 +42,11 @@ type PreviewUpdate struct {
 	Screenshot   string `json:"screenshot,omitempty"`
 	Found        bool   `json:"found,omitempty"`
 	FocusAddress bool   `json:"focusAddress,omitempty"`
+}
+
+func ValidatePreviewBounds(bounds PreviewBounds) error {
+	if math.IsInf(bounds.X, 0) || math.IsNaN(bounds.X) || math.IsInf(bounds.Y, 0) || math.IsNaN(bounds.Y) {
+		return errors.New("desktop host: non-finite preview coordinates")
+	}
+	return validate(bounds)
 }

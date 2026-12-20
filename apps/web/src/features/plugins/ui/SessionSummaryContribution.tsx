@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore, type ComponentProps } from "react";
 import type { SessionSummaryInput } from "@flame/component-sdk";
 import { useContentVisible } from "@flame/ui";
 import {
-  resolvedWorkspaceCwd,
+  resolvedWorkspaceId,
   useActiveSessionId,
   useActiveSessionWorkspace,
 } from "@/features/agent/public/session";
@@ -15,7 +15,7 @@ export function SessionSummaryContribution(
   props: Omit<ComponentProps<typeof InstalledComponent>, "scope">,
 ) {
   const sessionId = useActiveSessionId();
-  const path = resolvedWorkspaceCwd(useActiveSessionWorkspace());
+  const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
   const visible = useContentVisible();
   const runtime = useRuntime();
   const connection = useSyncExternalStore(
@@ -24,7 +24,9 @@ export function SessionSummaryContribution(
   );
   const gitAvailable = useRuntimeCapability("git");
   const request =
-    sessionId && path && visible && connection && gitAvailable ? { path, connection } : undefined;
+    sessionId && workspaceId && visible && connection && gitAvailable
+      ? { workspaceId, connection }
+      : undefined;
   const query = useWorkspaceCheckout(request);
   const checkout = request && query.isSuccess && !query.isFetching ? query.data : undefined;
   const input = useMemo<SessionSummaryInput>(

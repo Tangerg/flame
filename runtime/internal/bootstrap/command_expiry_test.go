@@ -24,7 +24,7 @@ func TestExpiredReceiptNeverReadmitsALateCommand(t *testing.T) {
 		if lookup.State != "expired" || lookup.Decision != nil || lookup.Receipt != nil {
 			t.Fatalf("expired receipt leaked an outcome or disappeared: %+v", lookup)
 		}
-		if result := r.invoke(delivery.SessionsCreate, request, key); !errors.Is(result.Failure, protocol.ErrIdempotencyConflict) {
+		if result := r.invoke(delivery.SessionsCreate, request, key); !errors.Is(result.Failure, protocol.ErrKeyConflict) {
 			t.Fatalf("late submission: %+v", result)
 		}
 	}

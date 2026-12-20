@@ -1,25 +1,20 @@
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+import { canonicalJSON } from "@frame/sdk/json";
 import {
-  OperationFailure,
+  pluginContract,
   pluginMethod,
-  type FlameClient,
-  type PluginOperationBinding,
+  type ComponentRuntime,
   type MutationPromise,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
-import type { CallPluginResponse, Target } from "@flame/runtime-client/wire";
+import type { Source, PluginOutput, Target } from "@flame/runtime-client/wire";
 
-function output<R>(reply: CallPluginResponse): R {
-  if (reply.failure)
-    throw new OperationFailure(reply.failure.code, reply.failure.message);
-  if (!("output" in reply))
-    throw new Error("plugin operation omitted its output");
-  return parseJSON(reply.output!) as R;
+function output<R>(reply: PluginOutput): R {
+  return reply.output as R;
 }
 
 export interface OperationContext {
-  readonly runtime: FlameClient;
-  readonly binding?: Readonly<PluginOperationBinding>;
+  readonly runtime: ComponentRuntime;
+  readonly binding?: Readonly<Source>;
   readonly signal: AbortSignal;
   // Admission happens synchronously and preserves the original command's retry identity.
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
@@ -39,7 +34,7 @@ type BoundCommand<K extends string, O> = {
 
 // The typed output must retain the reservation used by an uncertain delivery.
 function mapMutation<R>(
-  source: MutationPromise<CallPluginResponse>,
+  source: MutationPromise<PluginOutput>,
   context: OperationContext,
 ): MutationPromise<R> {
   const mapped = Object.defineProperties(source.then(output<R>), {
@@ -72,6 +67,10 @@ export function bindOperations<
   if (!context.binding)
     throw new Error("component has no declared callable contribution");
   const binding = structuredClone(context.binding);
+  if (pluginContract(contract).reference !== binding.contract)
+    throw new Error(
+      "component contract differs from its declared contribution",
+    );
   const captured = structuredClone(target);
   const journal = context.runtime.plugins;
   function route<K extends keyof Inputs & string>(
@@ -91,11 +90,8 @@ export function bindOperations<
       );
     }
     return {
-      installationId: binding.installationId,
-      digest: binding.digest,
-      contribution: binding.contribution,
-      contract,
-      method,
+      source: binding,
+      operation: method,
       target: captured,
     };
   }
@@ -106,8 +102,8 @@ export function bindOperations<
     delivery: ReturnType<typeof pluginMethod>["delivery"],
   ) {
     return {
-      route: route(method, kind, delivery),
-      input: stringifyJSON(input),
+      ...route(method, kind, delivery),
+      input,
     };
   }
   function commands<K extends keyof Inputs & string>(
@@ -118,13 +114,10 @@ export function bindOperations<
       .commands()
       .flatMap<BoundCommand<K, Outputs[K]>>((command) => {
         const original = command.binding;
-        const method = methods.find((method) => method === original.method);
+        const method = methods.find((method) => method === original.operation);
         if (
           method === undefined ||
-          original.installationId !== binding.installationId ||
-          original.digest !== binding.digest ||
-          original.contract !== contract ||
-          original.contribution !== binding.contribution ||
+          canonicalJSON(original.source) !== canonicalJSON(binding) ||
           original.target.scope !== captured.scope ||
           original.target.reference !== captured.reference
         )
@@ -181,7 +174,7 @@ export function bindOperations<
           .find((command) => command.matchesIntent(intent));
         if (!original) return;
         const identity = {
-          method: original.binding.method,
+          method: original.binding.operation,
           idempotencyKey: original.idempotencyKey,
         };
         if (original.state === "active")
@@ -208,11 +201,11 @@ export function bindOperations<
         ): Promise<Outputs[K]> | undefined {
           if (originalCommand()) return;
           const invocation = request(method, input, "command", "plugins.call");
-          const { contract, method: name, ...binding } = invocation.route;
+          const { operation, input: payload, ...binding } = invocation;
           return context.track((signal) =>
             context.runtime.plugins.command(
               intent,
-              { contract, method: name, input: invocation.input },
+              { operation, input: payload },
               async () => binding,
               (value) => value as Outputs[K],
               signal,
@@ -243,11 +236,11 @@ export function bindOperations<
       signal: AbortSignal = context.signal,
     ): Promise<Outputs[K]> => {
       const invocation = request(method, input, "command", "plugins.stream");
-      const { contract, method: name, ...binding } = invocation.route;
+      const { operation, input: payload, ...binding } = invocation;
       return context.track(() =>
         context.runtime.plugins.stream(
           intent,
-          { contract, method: name, input: invocation.input },
+          { operation, input: payload },
           async () => binding,
           (chunk, signal) => consume(chunk as Chunks[K], signal),
           (value) => value as Outputs[K],
@@ -272,16 +265,11 @@ export function bindOperations<
       input: Inputs[K],
     ): MutationPromise<Outputs[K]> =>
       context.track(() => {
-        const mutation = context.runtime.plugins.call(
+        const mutation = context.runtime.plugins.invoke(
           request(method, input, "command", "plugins.call"),
           { signal: context.signal },
         );
-        if (!("retry" in mutation) || !("idempotencyKey" in mutation))
-          throw new Error("Runtime omitted the command identity");
-        return mapMutation<Outputs[K]>(
-          mutation as MutationPromise<CallPluginResponse>,
-          context,
-        );
+        return mapMutation<Outputs[K]>(mutation, context);
       }),
   };
 }

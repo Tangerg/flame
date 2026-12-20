@@ -79,7 +79,7 @@ func (p toolResultOffloadPolicy) project(name builtin.Name, output toolcontract.
 }
 
 func offloadableToolText(block content.Block) bool {
-	return block.Kind == content.Text && len(block.Citations) == 0 && len(block.Metadata) == 0
+	return block.Kind == content.Text && len(block.Citations) == 0 && block.Metadata.Len() == 0
 }
 
 func (p toolResultOffloadPolicy) projectRichText(output toolcontract.Output) (toolcontract.Output, *transcript.ToolResultOffload, error) {

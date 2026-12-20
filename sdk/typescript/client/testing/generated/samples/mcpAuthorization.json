@@ -1,0 +1,10 @@
+{
+  "id": "mcpauth_AAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "serverId": "user:github",
+  "version": "auth-v1",
+  "state": "failed",
+  "problem": {"code":"mcp_authorization_failed","message":"Authorization failed","recovery":"review"},
+  "createdAt": "2026-10-06T00:00:00Z",
+  "expiresAt": "2026-10-06T00:05:00Z",
+  "finishedAt": "2026-10-06T00:00:10Z"
+}

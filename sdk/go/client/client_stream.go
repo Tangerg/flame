@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"reflect"
+	"strconv"
 	"sync"
 	"sync/atomic"
 
@@ -14,13 +15,25 @@ import (
 	"github.com/Tangerg/sse"
 )
 
-func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, eventType reflect.Type, operation operation, parameters, acknowledgement any) iter.Seq2[any, error] {
+func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requestID string, eventType reflect.Type, operation operation, parameters, acknowledgement any) iter.Seq2[any, error] {
 	// A stream can be abandoned before iteration. Once the acknowledgement has
 	// transferred the body, cancellation must release it without an iterator.
 	release := sync.OnceFunc(func() { call.finish(body) })
 	stopRelease := context.AfterFunc(call.ctx, release)
 	var consumed atomic.Bool
-	shell, _ := parameters.(protocol.ReadSessionShellRequest)
+	shell, _ := acknowledgement.(*protocol.ShellStart)
+	var at string
+	var received, more bool
+	var nextChunk uint64
+	if shell != nil {
+		at = shell.From
+	}
+	var catalog protocol.WatchRuntimeRequest
+	if requested, ok := parameters.(protocol.WatchRuntimeRequest); ok {
+		for _, topic := range requested.Topics {
+			catalog.Topics = append(catalog.Topics, topic.Clone())
+		}
+	}
 	watch, _ := parameters.(protocol.WatchSessionRequest)
 	position := watch.After
 	if opened, ok := acknowledgement.(*protocol.WatchStart); ok && opened.View != nil {
@@ -45,31 +58,79 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 				fail(err)
 				return
 			}
-			event, err := decodeRemoteEvent(frame, eventType)
+			event, err := decodeRemoteEvent(frame, requestID, eventType)
 			if err != nil {
 				fail(err)
 				return
 			}
 			terminal := false
 			switch event := event.(type) {
+			case protocol.CatalogEvent:
+				if !catalog.Accepts(event) {
+					fail(invalidRemote("catalog event outside subscription"))
+					return
+				}
 			case protocol.SessionEvent:
 				terminal = event.Reset != nil
 				if change := event.Change; change != nil {
-					if (change.Info != nil && change.Info.ID != watch.SessionID) || change.Previous != position || change.Cursor == position {
+					if change.Info != nil && change.Info.ID != watch.SessionID {
+						fail(invalidRemote("session change belongs to another session"))
+						return
+					}
+					if change.Cursor == position {
+						continue
+					}
+					if change.Previous != position {
 						fail(invalidRemote("session change does not continue the acknowledged view"))
 						return
 					}
 					position = change.Cursor
 				}
 			case protocol.PluginStreamEvent:
-				terminal = event.Kind == protocol.PluginStreamResult || event.Kind == protocol.PluginStreamFailure
-			case protocol.SessionShellOutput:
-				if event.ShellID != shell.ShellID || event.Offset != shell.Offset || event.NextOffset < event.Offset || event.HasMore && event.NextOffset == event.Offset {
-					fail(invalidRemote("shell output does not match the requested log and offset"))
-					return
+				terminal = event.Result != nil
+				if terminal {
+					start := acknowledgement.(*protocol.PluginStart)
+					result := event.Result
+					if operation == commandOperation && (result.Kind != "command" || result.Decision == nil || !reflect.DeepEqual(start.Receipt, &result.Decision.Receipt)) ||
+						operation == queryOperation && (result.Kind != "query" || (result.Value == nil) == (result.Failure == nil)) {
+						fail(invalidRemote("plugin result does not match its stream"))
+						return
+					}
+				} else {
+					if event.Chunk == nil || event.Chunk.Seq != strconv.FormatUint(nextChunk, 10) {
+						fail(invalidRemote("out of order plugin chunk"))
+						return
+					}
+					nextChunk++
 				}
-				shell.Offset = event.NextOffset
-				terminal = event.Terminal()
+			case protocol.ShellEvent:
+				switch {
+				case event.Data != nil:
+					page := event.Data
+					base, err := strconv.ParseUint(at, 10, 64)
+					next := base + uint64(len(page.Bytes))
+					if err != nil || next < base || page.ShellID != shell.Shell.ID || page.Offset != at || page.Next != strconv.FormatUint(next, 10) || page.HasMore && len(page.Bytes) == 0 {
+						fail(invalidRemote("shell data does not continue the acknowledged byte stream"))
+						return
+					}
+					received, more, at = true, page.HasMore, page.Next
+				case event.Exit != nil:
+					if !received || more || event.Exit.ShellID != shell.Shell.ID || event.Exit.Next != at {
+						fail(invalidRemote("shell exit does not follow the last log page"))
+						return
+					}
+					terminal = true
+				case event.Gap != nil:
+					first, err := strconv.ParseUint(event.Gap.First, 10, 64)
+					requested, reqErr := strconv.ParseUint(at, 10, 64)
+					next, nextErr := strconv.ParseUint(event.Gap.Next, 10, 64)
+					if err != nil || reqErr != nil || nextErr != nil || event.Gap.Requested != at || first <= requested || next < first {
+						fail(invalidRemote("shell gap does not identify a missing byte interval"))
+						return
+					}
+					terminal = true
+				}
+
 			}
 			if !yield(event, nil) || terminal {
 				return
@@ -81,7 +142,7 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, even
 
 const rpcSSEEvent = "rpc"
 
-func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, error) {
+func decodeRemoteEvent(frame sse.ReceivedMessage, requestID string, eventType reflect.Type) (any, error) {
 	if frame.Event != rpcSSEEvent {
 		return nil, invalidRemote("unexpected sse event type")
 	}
@@ -92,6 +153,13 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, 
 	notification, ok := message.(*jsonrpc.Request)
 	if !ok || notification.IsCall() {
 		return nil, invalidRemote("stream frame is not a notification")
+	}
+	if notification.Method == notificationStreamError {
+		terminal, err := protocol.DecodeStreamError(notification.Params)
+		if err != nil || frame.IDSet || requestID != "" && terminal.Failure.RequestID != "" && terminal.Failure.RequestID != requestID {
+			return nil, invalidRemote("invalid stream failure")
+		}
+		return nil, terminal
 	}
 	switch eventType {
 	case reflect.TypeFor[protocol.SessionEvent]():
@@ -123,30 +191,49 @@ func decodeRemoteEvent(frame sse.ReceivedMessage, eventType reflect.Type) (any, 
 		default:
 			return nil, invalidRemote("unexpected session notification")
 		}
-	case reflect.TypeFor[protocol.SessionShellOutput]():
-		if notification.Method != notificationShellOutput || frame.ID != "" {
-			return nil, invalidRemote("unexpected shell output notification")
+	case reflect.TypeFor[protocol.ShellEvent]():
+		if frame.IDSet {
+			return nil, invalidRemote("unexpected event id on shell notification")
 		}
-		return decodeRemoteValue(notification.Params, eventType)
+		switch notification.Method {
+		case notificationShellData:
+			value, err := decodeRemote[protocol.ShellData](notification.Params)
+			return protocol.ShellEvent{Data: &value}, err
+		case notificationShellExit:
+			value, err := decodeRemote[protocol.ShellExit](notification.Params)
+			return protocol.ShellEvent{Exit: &value}, err
+		case notificationShellGap:
+			value, err := decodeRemote[protocol.ShellGap](notification.Params)
+			return protocol.ShellEvent{Gap: &value}, err
+		default:
+			return nil, invalidRemote("unexpected shell notification")
+		}
 	case reflect.TypeFor[protocol.PluginStreamEvent]():
-		if notification.Method != notificationPluginStream || frame.ID != "" {
-			return nil, invalidRemote("unexpected plugin stream notification")
+
+		if !frame.IDSet && frame.ID == "" {
+			switch notification.Method {
+			case notificationPluginChunk:
+				chunk, err := decodeRemote[protocol.PluginChunk](notification.Params)
+				return protocol.PluginStreamEvent{Chunk: &chunk}, err
+			case notificationPluginResult:
+				result, err := decodeRemote[protocol.PluginReply](notification.Params)
+				return protocol.PluginStreamEvent{Result: &result}, err
+			}
 		}
-		return decodeRemoteValue(notification.Params, eventType)
-	case reflect.TypeFor[protocol.RuntimeEvent]():
-		return decodeRemoteRuntimeEvent(frame, notification)
+		return nil, invalidRemote("unexpected plugin stream notification")
+	case reflect.TypeFor[protocol.CatalogEvent]():
+		if !frame.IDSet && frame.ID == "" {
+			switch notification.Method {
+			case notificationCatalogInvalidate:
+				invalidate, err := decodeRemote[protocol.Invalidation](notification.Params)
+				return protocol.CatalogEvent{Invalidate: &invalidate}, err
+			case notificationCatalogResync:
+				resync, err := decodeRemote[protocol.CatalogResync](notification.Params)
+				return protocol.CatalogEvent{Resync: &resync}, err
+			}
+		}
+		return nil, invalidRemote("unexpected catalog notification")
 	default:
 		return nil, invalidRemote("unknown operation event type")
 	}
-}
-
-func decodeRemoteRuntimeEvent(frame sse.ReceivedMessage, notification *jsonrpc.Request) (any, error) {
-	if notification.Method != notificationRuntimeEvent || frame.ID != "" {
-		return nil, invalidRemote("unexpected runtime notification")
-	}
-	decoded, err := decodeRemote[protocol.RuntimeEventNotification](notification.Params)
-	if err != nil {
-		return nil, err
-	}
-	return decoded.Event, nil
 }

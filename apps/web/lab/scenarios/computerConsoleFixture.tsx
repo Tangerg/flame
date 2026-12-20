@@ -1,14 +1,15 @@
+import { VISUAL_CAPABILITIES } from "./agentFixtureFacts";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
 import { useLocale } from "@/lib/i18n/index";
 import type { PluginComponent, ComponentContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, PLUGIN_CHUNK } from "@flame/runtime-client/wire";
 import { PROTOCOL_VERSION, createFlameClient, createHttpTransport } from "@flame/runtime-client";
 import { canonicalJSON, parseJSON, stringifyJSON } from "@frame/sdk/json";
-import type { CallPluginRequest, ServerCapabilities } from "@flame/runtime-client/wire";
-import { CAPABILITY_JSON } from "../../../../plugins/computer/component/methods.generated";
+import type { CallPluginRequest } from "@flame/runtime-client/wire";
+import { CAPABILITY } from "../../../../plugins/computer/component/methods.generated";
 import type {
   HistoryPage,
   OperationRecord,
@@ -67,7 +68,7 @@ async function original(
   method: string,
   input: unknown,
   origin: "human" | "model",
-  target: CallPluginRequest["route"]["target"],
+  target: CallPluginRequest["target"],
   admittedAt = new Date(Date.now()).toISOString(),
 ): Promise<Receipt> {
   return {
@@ -112,24 +113,46 @@ function record(receipt: Receipt): OperationRecord {
   };
 }
 
-function replay(receipt: Receipt, requestId: string | number): Response {
-  if (receipt.outcome === undefined)
-    return Response.json({
-      jsonrpc: "2.0",
-      id: requestId,
-      error: {
-        code: -32603,
-        message: "internal_error",
-        data: { type: "internal_error", detail: "the original result is unconfirmed" },
-      },
-    });
-  const reply = parseJSON(receipt.outcome) as { value: unknown } | { failure: unknown };
-  return Response.json({
-    jsonrpc: "2.0",
-    id: requestId,
-    result: "value" in reply ? { output: stringifyJSON(reply.value) } : reply,
-  });
+function commandDecision(entry: Receipt, scope: string) {
+  const receipt = {
+    scope,
+    key: entry.id,
+    method: "plugins.call",
+    requestId: entry.id,
+    decidedAt: entry.admittedAt,
+    refs: [],
+    source,
+    operation: entry.method,
+  };
+  if (entry.outcome === undefined)
+    return {
+      state: "unconfirmed",
+      receipt,
+      effects: [
+        { id: entry.id, kind: "plugin", state: "unknown", source, updatedAt: entry.admittedAt },
+      ],
+    };
+  const outcome = parseJSON(entry.outcome) as
+    { value: unknown } | { failure: { code: string; message: string } };
+  if ("value" in outcome) return { state: "done", receipt, value: { output: outcome.value } };
+  return {
+    state: "failed",
+    receipt,
+    failure: {
+      code: "plugin_refused",
+      recovery: "review",
+      message: outcome.failure.message,
+      plugin: { ...outcome.failure, source, operation: entry.method },
+    },
+  };
 }
+const source = {
+  installationId,
+  release: digest,
+  contributionId: "computer-control",
+  contract: CAPABILITY.reference,
+  contractDigest: CAPABILITY.contract,
+};
 
 export async function createComputerConsoleFixture(requestedState: string | null) {
   const state = COMPUTER_FIXTURE_VARIANTS.find(({ id }) => id === requestedState)?.id ?? "default";
@@ -140,7 +163,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
     throw new Error("computer component export is missing");
   const Computer = published.Computer;
   const owner = new AbortController();
-  const subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();
+  const subscribers = new Map<ReadableStreamDefaultController<Uint8Array>, number>();
   let current: Omit<Snapshot, "receipts"> = { host, configured: true };
   const seeded: Promise<Receipt>[] = [];
   const capturedImage = createComputerFixtureImage(COMPUTER_IMAGE_SAMPLES[0]);
@@ -237,7 +260,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
   const evidence = new Map(
     (await Promise.all(seeded)).map((receipt) => [receipt.id, receipt] as const),
   );
-  const commands = new Map<string, CallPluginRequest>();
+
   let pending:
     { key: string; settle(response: Response): void; requestId: string | number } | undefined;
 
@@ -267,12 +290,15 @@ export async function createComputerConsoleFixture(requestedState: string | null
   }
   function publish(next: Omit<Snapshot, "receipts">) {
     current = next;
-    const notification = frame({
-      jsonrpc: "2.0",
-      method: "notifications.plugin.stream",
-      params: { kind: "chunk", value: stringifyJSON(snapshot()) },
-    });
-    for (const subscriber of subscribers) subscriber.enqueue(encoder.encode(notification));
+    for (const [subscriber, next] of subscribers) {
+      const notification = frame({
+        jsonrpc: "2.0",
+        method: PLUGIN_CHUNK,
+        params: { seq: String(next), data: snapshot() },
+      });
+      subscriber.enqueue(encoder.encode(notification));
+      subscribers.set(subscriber, next + 1);
+    }
   }
   function surface(): Surface {
     const session = current.session;
@@ -305,7 +331,11 @@ export async function createComputerConsoleFixture(requestedState: string | null
     [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
     [HTTP_HEADERS.scope]: scope,
   };
-  const streamResponse = (id: string | number, signal: AbortSignal | null | undefined) => {
+  const streamResponse = (
+    id: string | number,
+    { source, operation, target }: CallPluginRequest,
+    signal: AbortSignal | null | undefined,
+  ) => {
     let stream: ReadableStreamDefaultController<Uint8Array>;
     const remove = () => {
       if (subscribers.delete(stream)) stream.close();
@@ -314,8 +344,10 @@ export async function createComputerConsoleFixture(requestedState: string | null
       new ReadableStream<Uint8Array>({
         start(controller) {
           stream = controller;
-          subscribers.add(controller);
-          controller.enqueue(encoder.encode(frame({ jsonrpc: "2.0", id, result: {} })));
+          subscribers.set(controller, 0);
+          controller.enqueue(
+            encoder.encode(frame({ jsonrpc: "2.0", id, result: { source, operation, target } })),
+          );
           publish(current);
           signal?.addEventListener("abort", remove, { once: true });
         },
@@ -329,7 +361,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
   };
   const transport = createHttpTransport({
     baseUrl: "https://computer-fixture.invalid",
-    expectedRuntimeStore: scope,
+    expectedScope: scope,
     fetch: async (_url, init) => {
       const request = JSON.parse(init!.body as string) as {
         id: string | number;
@@ -338,52 +370,39 @@ export async function createComputerConsoleFixture(requestedState: string | null
       };
       const params = request.params;
       const key = params._command?.key;
-      const success = (result: unknown) =>
-        Response.json(
-          {
-            jsonrpc: "2.0",
-            id: request.id,
-            result: key
-              ? {
-                  state: "done",
-                  receipt: {
-                    scope,
-                    key,
-                    method: request.method,
-                    requestId: String(request.id),
-                    decidedAt: new Date().toISOString(),
-                    refs: [],
-                  },
-                  value: result,
-                }
-              : result,
-          },
-          { headers: identityHeaders },
-        );
-      const output = (value: unknown) => success({ output: stringifyJSON(value) });
-      if (request.method === "plugins.getCommand") {
-        return success(commands.get((params as unknown as { key: string }).key));
+      const success = (result: unknown, id = request.id) =>
+        new Response(stringifyJSON({ jsonrpc: "2.0", id, result }), {
+          headers: { ...identityHeaders, "Content-Type": "application/json" },
+        });
+      const commandResponse = (entry: Receipt, id = request.id) =>
+        success(commandDecision(entry, scope), id);
+      if (request.method === "commands.get") {
+        const { key } = params as unknown as { key: string };
+        const entry = evidence.get(key);
+        if (entry?.kind !== "command") return success({ key, state: "absent" });
+        const decision = commandDecision(entry, scope);
+        return success({
+          key,
+          state: "accepted",
+          receipt: decision.receipt,
+          outcome: decision.state,
+          body: { state: "included", refs: [] },
+          decision,
+        });
       }
-      if (request.method === "plugins.stream") return streamResponse(request.id, init?.signal);
+      if (request.method === "plugins.stream")
+        return streamResponse(request.id, params, init?.signal);
       if (request.method !== "plugins.call")
         throw new Error("unsupported computer fixture request");
-      const method = params.route.method;
-      const input = JSON.parse(params.input) as Record<string, unknown>;
+      const method = params.operation;
+      const input = params.input as Record<string, unknown>;
       const query = queries[method];
-      if (query) return output(query(input));
+      if (query) return success({ output: query(input) });
       if (!key) throw new Error("fixture command omitted its identity");
-      const admitted = await original(
-        key,
-        "command",
-        method,
-        parseJSON(params.input),
-        "human",
-        params.route.target,
-      );
+      const admitted = await original(key, "command", method, params.input, "human", params.target);
       const previous = evidence.get(key);
-      if (previous) return replay(previous, request.id);
+      if (previous) return commandResponse(previous);
       evidence.set(key, admitted);
-      commands.set(key, params);
       let result: unknown;
       if (method === COMPUTER_METHODS.open) {
         admitted.dispatched = true;
@@ -444,7 +463,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
           };
           settle(key, refusal);
           publish(current);
-          return success(refusal);
+          return commandResponse(admitted);
         }
         admitted.dispatched = true;
         const original = pending;
@@ -462,13 +481,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
         settle(original.key, { value: outcome });
         const { operation: _operation, approval: _approval, ...session } = current.session!;
         publish({ ...current, session: { ...session, state: "ready" } });
-        original.settle(
-          Response.json({
-            jsonrpc: "2.0",
-            id: original.requestId,
-            result: { output: stringifyJSON(outcome) },
-          }),
-        );
+        original.settle(commandResponse(evidence.get(original.key)!, original.requestId));
         result = true;
       } else if (method === COMPUTER_METHODS.close || method === COMPUTER_METHODS.stop) {
         admitted.dispatched = true;
@@ -476,24 +489,14 @@ export async function createComputerConsoleFixture(requestedState: string | null
         publish({ ...current, session: { ...session, state: "closed", reason: "user" } });
         // An interrupted execution keeps its pending original evidence.
         if (pending) {
-          pending.settle(
-            Response.json({
-              jsonrpc: "2.0",
-              id: pending.requestId,
-              error: {
-                code: -32603,
-                message: "internal_error",
-                data: { type: "internal_error", detail: "original execution outcome unconfirmed" },
-              },
-            }),
-          );
+          pending.settle(commandResponse(evidence.get(pending.key)!, pending.requestId));
           pending = undefined;
         }
         result = current.session;
       } else throw new Error("unsupported computer fixture method");
       settle(key, { value: result });
       publish(current);
-      return output(result);
+      return commandResponse(admitted);
     },
   });
   const journal = new Map<string, unknown>();
@@ -508,30 +511,14 @@ export async function createComputerConsoleFixture(requestedState: string | null
       },
       keys: () => [...journal.keys()],
     },
-    capabilities: () =>
-      ({
-        features: { plugins: { enabled: true } },
-        scope,
-        limits: {
-          waitMs: 30000,
-          requestBytes: 4194304,
-          archiveBytes: "67108864",
-          stagingMs: 3600000,
-          uploadBytes: { attachment: "67108864", restore: "67108864", package: "67108864" },
-          receiptMs: 3600000,
-        },
-      }) as unknown as ServerCapabilities,
+    capabilities: () => ({ ...VISUAL_CAPABILITIES, features: ["plugins"], scope }),
   });
   const context: ComponentContext = {
-    component: { installationId, digest, componentId: "computer" },
-    binding: {
-      installationId,
-      digest,
-      contribution: "computer-control",
-      contract: CAPABILITY_JSON,
-    },
+    component: { installationId, release: digest, componentId: "computer" },
+    binding: source,
     signal: owner.signal,
     runtime: client,
+    runtimeIdentity: client,
     telemetry: { read: () => ({ spans: [], logs: [], metrics: [] }), clear: () => undefined },
     track: (operation) => operation(owner.signal),
     saveFile: async () => "requested",

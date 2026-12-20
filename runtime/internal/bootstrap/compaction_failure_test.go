@@ -31,7 +31,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 			return nil, err
 		}
 		response := completedTextResponse("## Goal\nKeep the original")
-		response.Output.FinishReason = chat.FinishReasonLength
+		response.FinishReason = chat.FinishReasonLength
 		return response, nil
 	})}
 	home := disttest.TempDirectory(t)
@@ -41,10 +41,10 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	activateContinuityCompaction(t, host)
 	ctx := t.Context()
 	endpoint := host.Endpoint()
-	options := protocol.CallMetadata{}
+	options := protocol.CommandOptions{}
 	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "truncated compaction summary",
-	}, protocol.CallMetadata{IdempotencyKey: "compaction-test-create-session"})
+	}, protocol.CommandOptions{IdempotencyKey: "compaction-test-create-session"})
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}

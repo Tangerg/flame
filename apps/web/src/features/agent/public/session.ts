@@ -4,6 +4,7 @@ export {
   useActiveSessionId,
   useObserveActiveSession,
   resolvedWorkspaceCwd,
+  resolvedWorkspaceId,
   isWorkspaceResolving,
   type ActiveSessionWorkspaceSelection,
 } from "@/features/agent/application/session/activeSession";
@@ -50,7 +51,7 @@ export {
   useSessionFork,
 } from "@/features/agent/application/session/useSessionCommands";
 
-export type { RestoreType } from "@/features/agent/application/runtimeGateway";
+export type { RollbackScope } from "@/features/agent/application/runtimeGateway";
 
 export { useRelocateSession } from "@/features/agent/application/session/relocateSession";
 export { useSetSessionProject } from "@/features/agent/application/session/setSessionProject";

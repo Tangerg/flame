@@ -68,12 +68,12 @@ func (i *interactionWaitingSubtreeChange) Apply(
 		)
 	}
 	i.stopExpirationLocked()
-	i.session.childProjection.lock()
+	i.session.delegateSettlement.Lock()
 	err := i.session.beginSubtreeApplication(i)
 	if err == nil {
 		i.session.commitSubtreeApplication(i)
 	}
-	i.session.childProjection.unlock()
+	i.session.delegateSettlement.Unlock()
 	if err != nil {
 		return err
 	}
@@ -216,7 +216,7 @@ func recordedWaitingSubtreeCancellation(tree scoperun.Log, control scoperun.Canc
 			if record.Process != targetID || record.Kind != scoperun.ControlCancel {
 				continue
 			}
-			if record.Origin != scoperun.ControlOriginHost || record.CorrelationID != control.CorrelationID {
+			if record.CorrelationID != control.CorrelationID {
 				return false, nil, fmt.Errorf("execution: waiting subtree %s has another cancellation owner", targetID)
 			}
 			admitted = true

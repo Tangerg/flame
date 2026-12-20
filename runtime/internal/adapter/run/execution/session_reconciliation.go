@@ -35,12 +35,7 @@ func (i *interactionSession) reconcileUnknownEffects() {
 
 func (i *interactionSession) reconcileExecutionState() {
 	for {
-		progressed, err := i.reconcileCompletedDelegateChildren(i.lifetime.reconciling)
-		if err != nil {
-			i.reportProjectionFailure(err)
-			return
-		}
-		if progressed || i.publishWaitingBoundary() {
+		if i.publishWaitingBoundary() {
 			continue
 		}
 		select {

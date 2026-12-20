@@ -1,3 +1,5 @@
+import type { TaskTree } from "@flame/runtime-client/wire";
+
 import { execFile } from "node:child_process";
 import { mkdir, rename, watch, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -136,4 +138,14 @@ export async function crashAfterGit(
   } finally {
     await boundary.resume();
   }
+}
+
+export async function taskOpening(fixture: ReturnType<typeof useRuntimeFixture>, path: string) {
+  const sourceId = await fixture.resolveWorkspaceId(path);
+  const state = await fixture.client.workspaces.checkout({ workspaceId: sourceId });
+  if (!state) throw new Error("Missing test checkout");
+  return { sourceId, revision: state.revision, base: "HEAD" };
+}
+export function taskKey(task: TaskTree) {
+  return { taskId: task.id, version: task.version };
 }

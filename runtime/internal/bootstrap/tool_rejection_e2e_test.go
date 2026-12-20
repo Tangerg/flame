@@ -41,7 +41,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}, "session").(*protocol.SessionInfo)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			id := testsupport.MustSessionID(session.ID)
 			test.history = func(ctx context.Context) ([]chat.Message, error) { return stores.Conversations.Read(ctx, id) }
 			if test.planMode {
@@ -50,19 +50,24 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 				}
 			}
 			for _, key := range []string{"initial", "continue"} {
-				run := r.runText(session.ID, "continue", key)
+				run := r.runText(session.ID, "continue", fixtureCommandKey(key))
 				finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, run), "").(*protocol.RunDetail).Run
 				if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 					t.Fatalf("Run failed after rejection: %+v", finished.Outcome)
 				}
 			}
-			page, err := r.api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+			page, err := r.api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 			if err != nil {
 				t.Fatal(err)
 			}
 			rejected := 0
+			completed := false
 			for _, item := range page.Data {
 				if item.Kind != protocol.ItemTool {
+					continue
+				}
+				if rejected == len(test.calls) && !completed && item.State == protocol.ItemSettled && item.Body.Tool != nil && item.Body.Tool.Name == "read" && item.Body.Problem == nil && len(item.Body.Structured) > 0 {
+					completed = true
 					continue
 				}
 				if rejected >= len(test.calls) || item.State != protocol.ItemFailed || len(item.Body.Decisions) != 0 {
@@ -77,7 +82,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 					continue
 				}
 				if item.Body.Problem == nil || item.Body.Problem.Code != protocol.ProblemToolRejected || item.Body.Tool == nil || item.Body.Tool.Name != call.Name {
-					t.Fatalf("wrong rejected Tool: %+v", item.Body.Tool)
+					t.Fatalf("wrong rejection for %s: %+v", call.ID, item.Body)
 				}
 				if test.planMode {
 					var accepted map[string]any
@@ -91,6 +96,9 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 				} else if len(item.Body.Arguments) != 0 {
 					t.Fatalf("published rejected arguments for %s: %+v", call.ID, item.Body.Tool)
 				}
+			}
+			if !completed {
+				t.Fatal("the following valid read was not committed")
 			}
 			if rejected != len(test.calls) {
 				t.Fatalf("found %d of %d rejections", rejected, len(test.calls))

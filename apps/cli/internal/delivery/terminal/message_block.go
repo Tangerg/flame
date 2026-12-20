@@ -105,7 +105,7 @@ type markdownBlock struct {
 }
 
 func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, speaker string, kind conversation.BlockKind) *markdownBlock {
-	details := disclosureFixed
+	details := disclosureExpanded
 	if kind == conversation.BlockReasoning {
 		details = disclosureCollapsed
 		look.Text, look.Strong = theme.Muted, theme.Subtle
@@ -129,7 +129,7 @@ func (m *markdownBlock) heading() text.Line {
 		}
 		return text.Of(label, m.theme.Muted)
 	}
-	if m.details != disclosureFixed {
+	if m.speaker == reasoningSpeaker {
 		return text.Of(m.glyphs.Expanded+" "+m.speaker, m.theme.Muted)
 	}
 	mark := m.glyphs.Taken
@@ -143,11 +143,11 @@ func (m *markdownBlock) report(err error) {
 	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
-const reasoningPreviewRows = 5
+const messagePreviewRows = 5
 
 func (m *markdownBlock) insetBody() kit.Indent {
 	body := kit.Indent{Body: m.body(), Left: 2}
-	if m.details != disclosureFixed {
+	if m.speaker == reasoningSpeaker {
 		body.Rule, body.RuleStyle = m.glyphs.Vertical, m.theme.Divider
 	}
 	return body
@@ -155,7 +155,7 @@ func (m *markdownBlock) insetBody() kit.Indent {
 
 func (m *markdownBlock) previewRows(width int) int {
 	if m.details == disclosureStreaming {
-		if rows := m.insetBody().HeightForWidth(width); rows > reasoningPreviewRows {
+		if rows := m.insetBody().HeightForWidth(width); rows > messagePreviewRows {
 			return rows
 		}
 	}
@@ -168,30 +168,30 @@ func (m *markdownBlock) view(width int) kit.Stack {
 		return kit.Stack{heading}
 	}
 	if rows := m.previewRows(width); rows > 0 {
-		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.speaker, reasoningPreviewRows, rows)
+		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.glyphs.Collapsed, m.speaker, messagePreviewRows, rows)
 		heading.Start = text.Of(label, m.theme.Muted)
-		return kit.Stack{heading, reasoningTail{body: m.insetBody(), rows: rows}, kit.Gap(1)}
+		return kit.Stack{heading, messageTail{body: m.insetBody(), rows: rows}, kit.Gap(1)}
 	}
 	return kit.Stack{heading, m.insetBody(), kit.Gap(1)}
 }
 
 // Clip the rendered Markdown, not its source. A soft wrap at the top of the
 // preview must not join selected text to the heading.
-type reasoningTail struct {
+type messageTail struct {
 	body kit.Indent
 	rows int
 }
 
-func (r reasoningTail) HeightForWidth(int) int { return reasoningPreviewRows }
+func (r messageTail) HeightForWidth(int) int { return messagePreviewRows }
 
-func (r reasoningTail) Draw(view grid.View) {
+func (r messageTail) Draw(view grid.View) {
 	width, _ := view.Size()
-	r.body.Draw(view.Sub(grid.Area(0, reasoningPreviewRows-r.rows, width, r.rows)))
+	r.body.Draw(view.Sub(grid.Area(0, messagePreviewRows-r.rows, width, r.rows)))
 }
 
-func (r reasoningTail) Rows(width int) []text.Row {
+func (r messageTail) Rows(width int) []text.Row {
 	rows := r.body.Rows(width)
-	tail := rows[max(0, len(rows)-reasoningPreviewRows):]
+	tail := rows[max(0, len(rows)-messagePreviewRows):]
 	if len(tail) > 0 {
 		tail[0].Joined, tail[0].Gap = false, ""
 	}

@@ -98,7 +98,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
             t={t}
             opened={opened}
             titleId={documentTitleId}
-            onRefresh={() => void readDocument(opened.name)}
+            onRefresh={() => void readDocument(opened)}
             onBack={closeDocument}
           />
         ) : (
@@ -132,7 +132,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
           t={t}
           ref={reviewElement}
           review={review}
-          workspacePath={workspace!.ref.path}
+          workspacePath={workspace!.hostPath}
           busy={Boolean(command)}
           disabled={disabled}
           onCancel={closeReview}
@@ -169,11 +169,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
           >
             {matching.map((item) => (
               <SkillRow
-                key={
-                  "revision" in item
-                    ? item.revision
-                    : `${snapshot!.type}:${item.name}`
-                }
+                key={item.id}
                 item={item}
                 review={snapshot!.type === "review"}
                 t={t}
@@ -181,13 +177,13 @@ export function Skills({ context, locale }: PluginComponentProps) {
                   snapshot!.type === "available"
                     ? {
                         disabled: Boolean(command),
-                        onOpen: (origin) => openDocument(item.name, origin),
+                        onOpen: (origin) => openDocument(item, origin),
                       }
                     : undefined
                 }
                 feedback={item.name === feedbackRow ? feedback : undefined}
               >
-                {snapshot!.type === "library" && "lifecycle" in item && (
+                {snapshot!.type === "library" && "state" in item && (
                   <Button
                     disabled={disabled}
                     onClick={() => toggleArchived(item)}
@@ -195,7 +191,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
                     size="md"
                   >
                     {t(
-                      item.lifecycle === "archived"
+                      item.state === "archived"
                         ? "action.restore"
                         : "action.archive",
                     )}

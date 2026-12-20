@@ -1,108 +1,79 @@
 package dispatch
 
 import (
+	"reflect"
+
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func registerRuntimeValues(s *Shapes) {
-	nonEmpty[protocol.ClientInfo](s, "name", "version")
+	for _, typ := range []reflect.Type{typeOf[protocol.CommandIn](), typeOf[protocol.GetCommandRequest]()} {
+		s.valueConstraint(FieldConstraintSpec{GoType: typ, Constraints: []FieldConstraint{
+			{Field: "waitMs", Kind: ConstraintNonNegative},
+			{Field: "waitMs", Kind: ConstraintMaximum, Limit: protocol.MaxCommandWaitMs},
+		}})
+	}
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ServerInfo](),
 		Constraints: []FieldConstraint{
-			{Field: "name", Kind: ConstraintPattern, Value: `\S`},
 			{Field: "build", Kind: ConstraintPattern, Value: `\S`},
-			{Field: "home", Kind: ConstraintPattern, Value: `\S`},
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ServerCapabilities](),
 		Constraints: []FieldConstraint{
 			{Field: "scope", Kind: ConstraintPattern, Value: operation.ReplayNamespacePattern()},
-			{Field: "runtimeTopics", Kind: ConstraintUniqueItems},
-			{Field: "streamingMethods", Kind: ConstraintUniqueItems},
-			{Field: "streamingMethods", Kind: ConstraintPatternItems, Value: `\S`},
+			{Field: "methods", Kind: ConstraintUniqueItems},
+			{Field: "methods", Kind: ConstraintPatternItems, Value: `\S`},
 		},
 	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.RuntimeLimits](),
-		Constraints: []FieldConstraint{{Field: "receiptMs", Kind: ConstraintPositive}, {Field: "maxConcurrentRuns", Kind: ConstraintPositive}},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ClientCapabilities](),
-		Constraints: []FieldConstraint{
-			{Field: "interruptTypes", Kind: ConstraintUniqueItems},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPAuthorizationAttemptLimits](),
-		Constraints: []FieldConstraint{
-			{Field: "retentionSeconds", Kind: ConstraintPositive},
-			{Field: "retentionSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
-		},
-	})
-
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.RuntimeSubscribeRequest](),
-		Constraints: []FieldConstraint{
-			{Field: "topics", Kind: ConstraintNonEmptyItems},
-			{Field: "topics", Kind: ConstraintUniqueItems},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.WatchSpec](),
-		Constraints: []FieldConstraint{
-			{Field: "paths", Kind: ConstraintNonEmptyItems},
-			{Field: "paths", Kind: ConstraintUniqueItems},
-		},
-	})
-
-	eventConstraints := []FieldConstraint{
-		{Field: "sequence", Kind: ConstraintPositive},
-		{Field: "sequence", Kind: ConstraintMaximum, Limit: protocol.MaximumRuntimeEventSequence},
+	nonEmpty[protocol.Store](s, "id", "generation")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Content](), Constraints: []FieldConstraint{
+		{Field: "ref", Kind: ConstraintPattern, Value: `^[A-Za-z0-9_-][A-Za-z0-9._-]*$`},
+		wideField("bytes"),
+		{Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+		{Field: "mediaType", Kind: ConstraintNonEmpty},
+	}})
+	nonEmpty[protocol.Actor](s, "id")
+	nonEmpty[protocol.Root](s, "id", "label")
+	var limits []FieldConstraint
+	for _, field := range []string{"requestBytes", "responseBytes", "frameBytes", "pageSize", "windowBytes", "batchSize", "waitMs", "heartbeatMs", "receiptMs", "draftMs", "stagingMs", "maxStreams"} {
+		limits = append(limits, FieldConstraint{Field: field, Kind: ConstraintPositive})
 	}
-	for _, field := range []string{
-		"paths", "names", "servers", "sessionIds", "runIds",
-		"topics", "watchIds",
-	} {
-		eventConstraints = append(eventConstraints,
-			FieldConstraint{Field: field, Kind: ConstraintNonEmptyItems},
-			FieldConstraint{Field: field, Kind: ConstraintUniqueItems},
-		)
+	for _, field := range []string{"waitMs", "heartbeatMs", "receiptMs", "stagingMs", "draftMs"} {
+		limits = append(limits, FieldConstraint{Field: field, Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds})
 	}
-	eventConstraints = append(eventConstraints,
-		FieldConstraint{Field: "sessionIds", Kind: ConstraintIdentityItems},
-		FieldConstraint{Field: "sessionIds", Kind: ConstraintMaxItemLength, Limit: protocol.MaximumResourceIdentityCharacters},
-		FieldConstraint{Field: "runIds", Kind: ConstraintIdentityItems},
-		FieldConstraint{Field: "runIds", Kind: ConstraintMaxItemLength, Limit: protocol.MaximumResourceIdentityCharacters},
-	)
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RuntimeLimits](), Constraints: append(limits, wideField("archiveBytes"))})
+
 	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.RuntimeEvent](),
-		Constraints: eventConstraints,
+		GoType:      typeOf[protocol.Topic](),
+		Constraints: []FieldConstraint{{Field: "paths", Kind: ConstraintNonEmptyItems}, {Field: "paths", Kind: ConstraintUniqueItems}},
+	})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.Invalidation](),
+		Constraints: []FieldConstraint{{Field: "changedPaths", Kind: ConstraintNonEmptyItems}, {Field: "changedPaths", Kind: ConstraintUniqueItems}},
 	})
 
-	// Leaf types are validation roots too, so ValidateWireTree applies their
-	// constraints when they are nested in ProblemData.
-	nonEmpty[protocol.CapabilityRequirement](s, "name")
-	nonEmpty[protocol.FieldError](s, "field", "detail")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ProblemData](),
-		Constraints: []FieldConstraint{
-			{Field: "retryAfterSeconds", Kind: ConstraintPositive},
-			{Field: "retryAfterSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
-			{Field: "requiredCapabilities", Kind: ConstraintNonEmptyItems},
-			{Field: "requiredCapabilities", Kind: ConstraintUniqueItems},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.SubscriptionLimits](),
-		Constraints: []FieldConstraint{
-			{Field: "maxTopics", Kind: ConstraintPositive},
-			{Field: "maxWatches", Kind: ConstraintPositive},
-			{Field: "maxPaths", Kind: ConstraintPositive},
-			{Field: "maxDirectoryEntries", Kind: ConstraintPositive},
-			{Field: "maxFileBytes", Kind: ConstraintPositive},
-		},
-	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.FailureData](), Constraints: []FieldConstraint{
+		{Field: "code", Kind: ConstraintNonEmpty},
+		{Field: "message", Kind: ConstraintNonEmpty},
+		{Field: "retryAfterMs", Kind: ConstraintPositive},
+		{Field: "retryAfterMs", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
+		{Field: "field", Kind: ConstraintPattern, Value: `^(/([^~/]|~[01])*)+$`},
+		{Field: "effects", Kind: ConstraintNonEmptyItems},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CommandDecision](), Constraints: []FieldConstraint{
+		{Field: "retryAfterMs", Kind: ConstraintPositive},
+		{Field: "effects", Kind: ConstraintNonEmptyItems},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.CommandLookup](), Constraints: []FieldConstraint{
+		{Field: "key", Kind: ConstraintNonEmpty}, {Field: "retryAfterMs", Kind: ConstraintPositive},
+	}})
+	nonEmpty[protocol.HTTPProblem](s, "requestId", "supportedRevision")
+	nonEmpty[protocol.Ref](s, "type", "id")
+	nonEmpty[protocol.Receipt](s, "scope", "key", "method", "requestId")
 }

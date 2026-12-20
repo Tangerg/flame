@@ -86,7 +86,7 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Models", "search models")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "参考 @brief notes.md next!", "ctrl+s stash")
-	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)); len(snapshot.Runs) != 1 {
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 1 {
 		t.Fatalf("draft navigation submitted a prompt: %+v", snapshot)
 	}
 	quitInteractiveSession(t, session)
@@ -104,7 +104,7 @@ func submittedUserTexts(snapshot conversation.SessionSnapshot) []string {
 
 func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 92, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	const block = "标题\r\n  first\r\n\r\nsecond\r\nthird\r\n第四行\r\nlast"
@@ -146,7 +146,7 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 		}
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 92, Rows: 24}, nil, "--cwd", local, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "@arch")
@@ -191,11 +191,12 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "目标文字!", "1 attachment", "alt+x manage")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "input received", "complete", "Ask flame")
-	messages := submittedUserTexts(readPTYSession(t, connection))
-	if len(messages) != 1 || !strings.Contains(messages[0], "参考 "+body+"!") ||
-		strings.Count(messages[0], "contents of ") != 1 || !strings.Contains(messages[0], "contents of current.md") {
+	snapshot := readPTYSession(t, connection)
+	messages := submittedUserTexts(snapshot)
+	if len(messages) != 1 || !strings.Contains(messages[0], "参考 "+body+"!") || strings.Contains(messages[0], "contents of ") {
 		t.Fatalf("Runtime received %q", messages)
 	}
+	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, "contents of current.md")
 	quitInteractiveSession(t, s)
 }
 
@@ -206,9 +207,9 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	large := ptytest.Size{Cols: 96, Rows: 24}
-	env := append(terminalTestEnvironment(t, map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8"}), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
+	env := append(terminalTestEnvironment(t, map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8"}), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
 	open := func(flag, value string) *ptytest.Session {
 		t.Helper()
 		return launchTerminalPTY(t, large, env, flag, value, "--cwd", local, "--notifications=false")
@@ -251,7 +252,7 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
 	messages := submittedUserTexts(readPTYSession(t, connection))
-	if len(messages) != 1 || !strings.Contains(messages[0], "see note!") || strings.Count(messages[0], contents) != 1 {
+	if len(messages) != 1 || !strings.Contains(messages[0], "see note!") || strings.Contains(messages[0], contents) {
 		t.Fatalf("Runtime received %q", messages)
 	}
 	writeTerminalInput(t, session, "\t\x1b[1;2D")
@@ -260,7 +261,9 @@ func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ see note!", "enter send")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
-	messages = submittedUserTexts(readPTYSession(t, connection))
+	snapshot := readPTYSession(t, connection)
+	requireStoredAttachments(t, hosted.remote, snapshot.Session.ID, contents)
+	messages = submittedUserTexts(snapshot)
 	if len(messages) != 2 || messages[1] != "see note!" {
 		t.Fatalf("reusing a prompt must leave the file behind, got %q", messages)
 	}
@@ -271,7 +274,7 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "draft\x1b[27;1:1u")
@@ -321,7 +324,7 @@ func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ replacement")
 	writeTerminalInput(t, session, "\x1b[1;2D\x1b[C!\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete", "enter send")
-	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(prompts) != 1 || prompts[0] != "replacement!" {
 		t.Fatalf("submitted prompts = %q", prompts)
 	}
@@ -357,7 +360,7 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	waitForVisibleTerminalText(t, session, want, "enter send")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete")
-	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(prompts) != 1 || prompts[0] != want {
 		t.Fatalf("submitted prompts = %q, want only %q", prompts, want)
 	}
@@ -389,7 +392,7 @@ func TestInteractiveSelectionKeepsTheWrappedRowAcrossCommandsAndStash(t *testing
 	waitForVisibleTerminalText(t, session, "保留改", "enter send")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "input received", "complete")
-	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(prompts) != 1 || prompts[0] != "保留改" {
 		t.Fatalf("submitted prompts = %q, want only the edited first line", prompts)
 	}
@@ -398,7 +401,7 @@ func TestInteractiveSelectionKeepsTheWrappedRowAcrossCommandsAndStash(t *testing
 
 func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	binary := standaloneBinary(t)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -434,11 +437,11 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "2/2")
 	writeTerminalInput(t, session, "ANCH")
 	waitForVisibleTerminalText(t, session, "1/2", "ANCHOR first")
-	env := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
+	env := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "1/3", "ANCHOR first")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "3 matches for", "ANCHOR second")
+	waitForVisibleTerminalText(t, session, "Find", "ANCHOR", "2/3", "ANCHOR second", "esc clear")
 	writeTerminalInput(t, session, "\x1bOR")
 	waitForVisibleTerminalText(t, session, "match 3/3", "ANCHOR third")
 	pinned := waitForVisibleTerminalText(t, session, "↑ You  ANCHOR first", "ANCHOR second")
@@ -507,7 +510,7 @@ func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 
 func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	full := ptytest.Size{Cols: 112, Rows: 28}
 	s := startTerminalPTY(t, hosted, full, nil, "--notifications=false")
 	resize := func(size ptytest.Size) {
@@ -632,7 +635,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "❯ summarize this  [right]", "f4 send")
 	writeTerminalInput(t, session, "\x1bOS")
 	waitForVisibleTerminalText(t, session, "complete", "Ask flame", "f4 send")
-	messages := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	messages := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(messages) != 2 || messages[1] != "summ" {
 		t.Fatalf("opening the command palette changed the draft: %q", messages)
 	}
@@ -645,7 +648,7 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	first, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -655,7 +658,7 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := terminalTestEnvironment(t, map[string]string{
-		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint,
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
 	})
 	s := launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--session", first.ID, "--cwd", local)
 	switchTo := func(id, prompt, hint string) {
@@ -723,9 +726,9 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	env := terminalTestEnvironment(t, map[string]string{
-		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint,
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
 	})
 	s := launchTerminalPTY(t, ptytest.Size{Cols: 120, Rows: 36}, env, "--workspace", hosted.workspace, "--cwd", local)
 	waitForVisibleTerminalText(t, s, "Ask flame")
@@ -780,9 +783,9 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 
 func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	env := terminalTestEnvironment(t, map[string]string{
-		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint,
+		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
 	})
 	size := ptytest.Size{Cols: 96, Rows: 24}
 	session := launchTerminalPTY(t, size, env, "--workspace", hosted.workspace, "--notifications=false")
@@ -853,7 +856,7 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Reader", "older draft")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "tab prompt")
-	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.endpoint)))
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
 	if len(prompts) != 2 || prompts[0] != "first line\nsecond line" || prompts[1] != "older draft" {
 		t.Fatalf("submitted prompts = %q", prompts)
 	}
@@ -862,7 +865,7 @@ func TestInteractiveMultilineDraftSurvivesStashChoiceAndTurnJump(t *testing.T) {
 
 func TestInteractiveSuggestionOnlySubmitsAcceptedText(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 22}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "Review 你好 👩‍💻\r")
@@ -951,12 +954,12 @@ func TestInteractiveSidebarOpensOnlyTheChosenWorkspaceDiff(t *testing.T) {
 
 func TestInteractiveSteerShortcutKeepsTheOriginalRun(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 102, Rows: 26}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "review now\r")
 	waitForVisibleTerminalText(t, s, "Inspecting", "enter queue")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	original, ok := readPTYSession(t, connection).ActiveRun()
 	if !ok {
 		t.Fatal("no active run during reasoning")

@@ -84,7 +84,7 @@ export function createGoalPlugin(
           const source = providers.selected(GOAL_WORKFLOW);
           const commands = goals.commands.capture();
           return (input) => {
-            const current = readGoal(input.sessionId);
+            const current = readGoal(input.sessionId)?.current;
             if (
               !commands ||
               source === undefined ||

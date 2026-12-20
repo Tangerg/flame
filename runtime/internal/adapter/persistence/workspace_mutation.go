@@ -2,8 +2,10 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -48,10 +50,13 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 		if !claimed {
 			return false, operation.ErrInProgress
 		}
-		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, cwd, to_run_id, restore_history, receipt_key)
-			 SELECT sessions.id, workspace_roots.path, runs.run_id, ?, ?
+		if err := s.SaveOperation(tx, m.Operation); err != nil {
+			return false, err
+		}
+		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, cwd, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
+			 SELECT sessions.id, workspace_roots.path, runs.run_id, ?, ?, ?, ?, ?, ?
 			   FROM sessions JOIN workspace_roots ON workspace_roots.id=sessions.workspace_id JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
-			  WHERE sessions.id = ? AND workspace_roots.path = ?`, m.RestoreHistory, m.Receipt.Key, m.ToRunID, m.SessionID, m.CWD)
+			  WHERE sessions.id = ? AND workspace_roots.path = ?`, m.RestoreHistory, m.Receipt.Key, m.Operation.ID, m.Receipt.Owner, m.Evidence.Before, m.Evidence.Target, m.ToRunID, m.SessionID, m.CWD)
 		if err != nil {
 			return false, err
 		}
@@ -121,8 +126,8 @@ func (s *WorkspaceMutationStore) SessionPending(ctx context.Context, sessionID i
 func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.WorkspaceMutation, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.WorkspaceMutation, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT m.session_id, m.cwd, m.to_run_id, m.restore_history,
-			   m.receipt_key, r.fingerprint
-			  FROM pending_workspace_mutations m
+			   m.receipt_key, r.fingerprint,m.principal,m.before_tree,m.target_tree,o.operation_id,o.prior_history,o.state,o.updated_at
+			  FROM pending_workspace_mutations m JOIN history_operations o ON o.operation_id=m.operation_id AND o.session_id=m.session_id
 			  LEFT JOIN idempotency_records r ON r.key = m.receipt_key AND r.kind = ?
 			  ORDER BY m.session_id`, idempotencyPendingResponse)
 		if err != nil {
@@ -132,9 +137,13 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 		var pending []sessions.WorkspaceMutation
 		for rows.Next() {
 			var m sessions.WorkspaceMutation
-			if err := rows.Scan(&m.SessionID, &m.CWD, &m.ToRunID, &m.RestoreHistory, &m.Receipt.Key, &m.Receipt.Fingerprint); err != nil {
+			var updated int64
+			if err := rows.Scan(&m.SessionID, &m.CWD, &m.ToRunID, &m.RestoreHistory, &m.Receipt.Key, &m.Receipt.Fingerprint, &m.Receipt.Owner, &m.Evidence.Before, &m.Evidence.Target, &m.Operation.ID, &m.Operation.PriorHistoryID, &m.Operation.State, &updated); err != nil {
 				return nil, fmt.Errorf("sqlite: scan pending workspace mutation: %w", err)
 			}
+			m.Operation.SessionID = m.SessionID
+			m.Operation.Files = true
+			m.Operation.UpdatedAt = time.Unix(0, updated).UTC()
 			if err := validateWorkspaceMutation(m); err != nil {
 				return nil, err
 			}
@@ -163,6 +172,9 @@ func validateWorkspaceMutation(m sessions.WorkspaceMutation) error {
 	if err := validateResource("workspace mutation", m.ToRunID); err != nil {
 		return err
 	}
+	if m.Operation.ID == "" || m.Operation.SessionID != m.SessionID || m.Evidence.Before == "" || m.Evidence.Target == "" || m.Receipt.Owner == "" {
+		return errors.New("sqlite: incomplete workspace mutation evidence")
+	}
 	if m.CWD == "" {
 		return errors.New("sqlite: workspace mutation has no working tree")
 	}
@@ -177,4 +189,39 @@ func workspaceMutationsOverlap(leftSessionID identity.SessionID, leftPath string
 		return false, nil
 	}
 	return filesystem.PathsOverlap(leftPath, rightPath)
+}
+
+func (s *WorkspaceMutationStore) SaveOperation(ctx context.Context, m sessions.Maintenance) error {
+	return s.db.write(ctx, func(tx context.Context) error {
+		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO history_operations(operation_id,session_id,prior_history,installed_history,files,state,updated_at)
+ VALUES(?,?,?,?,?,?,?) ON CONFLICT(operation_id) DO UPDATE SET state=excluded.state,installed_history=excluded.installed_history,updated_at=excluded.updated_at
+ WHERE history_operations.session_id=excluded.session_id AND history_operations.prior_history=excluded.prior_history AND history_operations.state IN (?,?)`, m.ID, m.SessionID, m.PriorHistoryID, m.HistoryID, m.Files, m.State, m.UpdatedAt.UnixNano(), sessions.Restoring, sessions.NeedsReconciliation)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errors.New("sqlite: history operation already settled")
+		}
+		return nil
+	})
+}
+
+func (s *WorkspaceMutationStore) Operation(ctx context.Context, id identity.SessionID, operationID string) (sessions.Maintenance, error) {
+	return scopedValue(ctx, s.db.read, func(tx context.Context) (sessions.Maintenance, error) {
+		return s.db.readMaintenance(tx, id, operationID)
+	})
+}
+func (db *database) readMaintenance(ctx context.Context, id identity.SessionID, operationID string) (sessions.Maintenance, error) {
+	m := sessions.Maintenance{ID: operationID, SessionID: id}
+	var updated int64
+	err := db.connection(ctx).QueryRowContext(ctx, `SELECT prior_history,installed_history,files,state,updated_at FROM history_operations WHERE operation_id=? AND session_id=?`, operationID, id).Scan(&m.PriorHistoryID, &m.HistoryID, &m.Files, &m.State, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return m, sessions.ErrOperationNotFound
+	}
+	m.UpdatedAt = time.Unix(0, updated).UTC()
+	return m, err
 }

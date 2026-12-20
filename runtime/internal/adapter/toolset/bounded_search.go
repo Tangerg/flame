@@ -14,6 +14,7 @@ import (
 
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
@@ -95,7 +96,11 @@ type runtimeSearchTools struct {
 	grep toolcontract.Tool
 }
 
-func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runtimeSearchTools {
+func newRuntimeSearchTools(cwd string, files workspaceadapter.FileBrowser) (runtimeSearchTools, error) {
+	root, err := (workspaceadapter.Resolver{}).Bind(cwd)
+	if err != nil {
+		return runtimeSearchTools{}, err
+	}
 	glob := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Glob), Effect: toolcontract.EffectSafe,
@@ -121,7 +126,7 @@ func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runt
 	return runtimeSearchTools{
 		glob: glob,
 		grep: grep,
-	}
+	}, nil
 }
 
 func mustRuntimeSearchFunc[Input, Output any](
@@ -135,14 +140,14 @@ func mustRuntimeSearchFunc[Input, Output any](
 	return result
 }
 
-func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root string, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
+func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root session.Workspace, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimePathSearchResponse{}, cause
 	}
 	if err := validateRuntimeSearchText(request.Pattern, maxRuntimeGlobPatternBytes, "glob pattern"); err != nil {
 		return runtimePathSearchResponse{}, err
 	}
-	path, err := runtimeSearchPath(root, request.Path)
+	path, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
 		return runtimePathSearchResponse{}, err
 	}
@@ -185,7 +190,7 @@ func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	return response, nil
 }
 
-func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root string, request runtimeGrepRequest) (runtimeSearchResponse, error) {
+func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root session.Workspace, request runtimeGrepRequest) (runtimeSearchResponse, error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimeSearchResponse{}, cause
 	}
@@ -196,7 +201,7 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	if err != nil {
 		return runtimeSearchResponse{}, searchFailure(fmt.Errorf("toolset: invalid grep pattern: %w", err))
 	}
-	path, err := runtimeSearchPath(root, request.Path)
+	path, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
 		return runtimeSearchResponse{}, err
 	}

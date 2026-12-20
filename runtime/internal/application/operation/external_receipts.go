@@ -26,6 +26,36 @@ type ExternalWriter interface {
 	Write(context.Context, uuid.UUID, []byte) error
 }
 
+// InvokeOnce reserves the dispatch before crossing a boundary that has no
+// independent receipt service. A reservation survives both interruption and
+// restart. It never gives another invocation permission to dispatch.
+func (r *Replay) InvokeOnce(ctx context.Context, key, fingerprint string, admit ReplayAdmission, execute func() ([]byte, error)) ([]byte, error) {
+	record, found, err := r.store.Lookup(ctx, key, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		if !record.Settled() {
+			return nil, ErrOutcomePending
+		}
+		return settledPayload(record)
+	}
+	if err := admit.check(ctx); err != nil {
+		return nil, err
+	}
+	finish := r.store.TrackDispatch(key)
+	defer finish()
+	record, err = r.reserveExternal(ctx, key, fingerprint, []byte(OriginatingCommand(ctx).Method))
+	if err != nil {
+		return nil, err
+	}
+	record.Payload, err = execute()
+	if err != nil {
+		return nil, errors.Join(ErrOutcomePending, err)
+	}
+	return r.finishRecord(ctx, record)
+}
+
 func (r *Replay) InvokeOwnedExternal(
 	ctx context.Context,
 	key, fingerprint string,
@@ -34,11 +64,6 @@ func (r *Replay) InvokeOwnedExternal(
 	prepare func(ExternalCompletion) error,
 	refuse func(error) ([]byte, error),
 ) ([]byte, error) {
-	release, err := r.inFlight.Acquire(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 	record, found, err := r.store.Lookup(ctx, key, fingerprint)
 	if err != nil {
 		return nil, err

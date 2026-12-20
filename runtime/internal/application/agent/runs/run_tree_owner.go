@@ -20,7 +20,6 @@ type runTreeOwner struct {
 	mu            sync.Mutex
 	cancel        context.CancelFunc
 	taskContext   context.Context
-	hub           *journal
 	done          chan struct{}
 	completionErr error
 	terminalRuns  map[identity.RunID]terminalRun
@@ -50,11 +49,10 @@ type segmentActivation struct {
 	err   error
 }
 
-func newRunTreeOwner(cancel context.CancelFunc, taskContext context.Context, hub *journal) *runTreeOwner {
+func newRunTreeOwner(cancel context.CancelFunc, taskContext context.Context) *runTreeOwner {
 	return &runTreeOwner{
 		cancel:      cancel,
 		taskContext: taskContext,
-		hub:         hub,
 		done:        make(chan struct{}),
 		activation:  segmentActivation{done: make(chan struct{})},
 	}
@@ -109,21 +107,6 @@ func (r *runTreeOwner) awaitActivation(ctx context.Context) error {
 	return nil
 }
 
-func (r *runTreeOwner) rejectActivation(cause error) error {
-	if cause == nil {
-		return errors.New("runs: activation rejection requires a cause")
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.activation.phase != activationPending {
-		return errors.New("runs: segment activation already resolved")
-	}
-	r.activation.err = cause
-	r.activation.phase = activationResolved
-	close(r.activation.done)
-	return nil
-}
-
 func (r *runTreeOwner) committedRunTerminal(runID identity.RunID) (terminalRun, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -154,4 +137,21 @@ func (r *runTreeOwner) cleanupContext() (context.Context, context.CancelFunc) {
 	taskContext := r.taskContext
 	r.mu.Unlock()
 	return runCleanupContext(taskContext)
+}
+
+// The same Run can resume before a Goal driver wakes up. Read the
+// boundary committed by this owner, after it has released admission.
+func (r *runTreeOwner) waitRoot(ctx context.Context, id identity.RunID) (*run.Run, error) {
+	if err := completion.Wait(ctx, r.done); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if terminal, ok := r.terminalRuns[id]; ok {
+		return &terminal.run, r.completionErr
+	}
+	if parked := r.interrupt.parked; parked != nil && parked.ID() == id {
+		return parked, r.completionErr
+	}
+	return nil, errors.Join(errors.New("runs: root settled without a committed boundary"), r.completionErr)
 }

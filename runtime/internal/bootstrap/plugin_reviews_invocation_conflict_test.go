@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -26,12 +27,12 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 		t.Fatalf("conflicting Tool or CLI mutated the review: %+v, want %+v", after, before)
 	}
 	output, stderr, err = invoke(arguments...)
-	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrInternalError.Error()) || strings.Contains(string(stderr), protocol.ErrIdempotencyConflict.Error()) {
+	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), runtimeclient.ErrAcknowledgementUnknown.Error()) || strings.Contains(string(stderr), protocol.ErrKeyConflict.Error()) {
 		t.Fatalf("conflicting private receipt became a definite recovery: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
-	recovered := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
+	recovered := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{
 		IdempotencyKey: arguments[len(arguments)-1]})
-	if recovered.Value != nil || !errors.Is(recovered.Failure, protocol.ErrInternalError) || recovered.Failure.Problem().Type != protocol.ErrInternalError.Error() {
+	if recovered.Value != nil || recovered.Receipt == nil || recovered.Receipt.Key != arguments[len(arguments)-1] || !errors.Is(recovered.Failure, protocol.ErrDispatchUnconfirmed) || recovered.Failure.Problem().Code != protocol.ErrDispatchUnconfirmed.Error() {
 		t.Fatalf("Go accepted another input's private receipt: %+v", recovered)
 	}
 	if after := readReview(runtime, installed); after != before {

@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"bytes"
 	"crypto/rand"
 	json "encoding/json/v2"
 	"os"
@@ -124,31 +125,47 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			t.Error(err)
 		}
 	})
-	receipt, err := host.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: files[0]}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	description, err := host.Discover(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
+	data, err := os.ReadFile(files[0])
+	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := host.ListPlugins(t.Context(), protocol.CallOptions{})
+	uploaded, err := host.StageContent(t.Context(), protocol.Upload{Key: rand.Text(), Scope: description.Scope, Purpose: "package", MediaType: "application/zip", Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := host.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: protocol.PackageSource{Kind: protocol.PackageUpload, Ref: uploaded.Value.Ref, SHA256: uploaded.Value.SHA256}}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{ReleaseID: protocol.ReleaseID{InstallationID: receipt.ID, Release: receipt.Selected.Digest}, Version: receipt.Version, Enabled: true}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := host.ListPlugins(t.Context(), protocol.ListPluginsRequest{InstallationID: receipt.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	index := slices.IndexFunc(page.Data, func(value protocol.PluginInstallation) bool {
-		return value.ID == receipt.InstallationID
+		return value.ID == receipt.ID
 	})
-	if index < 0 || page.Data[index].Selected.Digest != receipt.Digest {
+	if index < 0 || page.Data[index].Selected.Digest != receipt.Selected.Digest {
 		t.Fatal("independent author did not retain its installed release")
 	}
 	installed := page.Data[index]
-	contract := ""
-	for _, contribution := range installed.Selected.Contributions {
+	release, err := host.GetPluginRelease(t.Context(), protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source protocol.Source
+	for _, contribution := range release.Contributions {
 		if contribution.ID == author.contribution {
-			contract = contribution.Contract
+			source = contribution.Source
 		}
 	}
-	if contract == "" {
+	if source.ContractDigest == "" {
 		t.Fatal("author did not publish its own contract")
 	}
 	if author.publishedContract != "" {
@@ -156,33 +173,32 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if contract != published.Identity().String() {
+		if source.ContractDigest != published.Identity().Digest().String() || source.Contract != published.Config().Reference {
 			t.Fatal("standalone author changed the contract its host publishes")
 		}
 	}
 	request := protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: installed.ID,
-			Digest:         installed.Selected.Digest,
-			Contribution:   author.contribution,
-			Contract:       contract,
-			Method:         author.method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
+		InvocationTarget: protocol.InvocationTarget{Source: source, Operation: author.method,
+			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		},
-		Input: author.input,
+		Input: []byte(author.input),
 	}
 	if author.memoryProvider {
-		if len(installed.Selected.Components) == 0 {
+		if len(release.Components) == 0 {
 			t.Fatal("author release lost its component")
 		}
-		selected, err := host.SelectPluginProvider(t.Context(), protocol.SelectPluginProviderRequest{Role: "memory", InstallationID: installed.ID, Contribution: "memory-provider"}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
-		if err != nil || selected.InstallationID != installed.ID {
+		roles, err := host.ListRoles(t.Context(), protocol.ListRolesRequest{Role: "memory"})
+		if err != nil || len(roles.Data) != 1 {
+			t.Fatalf("memory role unavailable: %v", err)
+		}
+		selected, err := host.ChooseRole(t.Context(), protocol.ChooseRoleRequest{Role: "memory", Version: roles.Data[0].Version, Selected: &source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+		if err != nil || selected.Selected == nil || *selected.Selected != source {
 			t.Fatalf("select independent Memory: %+v, %v", selected, err)
 		}
 	}
-	options := protocol.PluginCallOptions{IdempotencyKey: "standalone-command"}
+	options := protocol.CommandOptions{IdempotencyKey: "fixture-command-standalone-command"}
 	original, err := host.CallPlugin(t.Context(), request, options)
-	if err != nil || original.Failure != nil {
+	if err != nil {
 		t.Fatalf("author command = %+v, %v", original, err)
 	}
 	if err := host.Close(); err != nil {
@@ -192,28 +208,32 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recovered, err := host.CallPlugin(t.Context(), request, options)
-	if err != nil || recovered.Failure != nil || recovered.Output != original.Output {
+	lookup, err := host.GetCommand(t.Context(), protocol.GetCommandRequest{Key: options.IdempotencyKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := lookup.PluginOutput(description.Scope, "plugins.call", options.IdempotencyKey, request.InvocationTarget)
+	if err != nil || !bytes.Equal(recovered.Output, original.Output) {
 		t.Fatalf("original command changed after restart: %+v, %v", recovered, err)
 	}
 	if author.memoryProvider {
-		providers, err := host.ListPluginProviders(t.Context(), protocol.CallOptions{})
+		providers, err := host.ListRoles(t.Context(), protocol.ListRolesRequest{Role: "memory"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		selected := false
 		for _, provider := range providers.Data {
 			if provider.Role == "memory" {
-				selected = provider.InstallationID == installed.ID && provider.Contribution == "memory-provider"
+				selected = provider.Selected != nil && *provider.Selected == source
 			}
 		}
 		if !selected {
 			t.Fatal("restart replaced the selected independent provider")
 		}
-		request.Route.Method = memorycontract.ListV3Method
-		request.Input = `{"scope":"user","cwd":"","cursor":""}`
-		reply, err := host.CallPlugin(t.Context(), request, protocol.PluginCallOptions{})
-		if err != nil || reply.Failure != nil {
+		request.Operation = memorycontract.ListV3Method
+		request.Input = []byte(`{"scope":"user","cwd":"","cursor":""}`)
+		reply, err := host.CallPlugin(t.Context(), request, protocol.CommandOptions{})
+		if err != nil {
 			t.Fatalf("read independent Memory: %+v, %v", reply, err)
 		}
 		var page memorycontract.ListV3Output

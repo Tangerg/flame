@@ -1,44 +1,41 @@
+import { watchCatalog, nextInvalidation, within } from "./observation";
+
+import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { componentExport, hostModuleProfile } from "@flame/component-sdk/runtime-profile";
-import { defineUnit, FrameError, Lifetime, Service } from "@frame/sdk";
-import { connectRealm } from "@frame/sdk/browser";
+import { describe, expect, it } from "vitest";
+import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
+import { Lifetime } from "@frame/sdk";
 import {
+  RpcStreamError,
   mutationSettlementIsUnknown,
-  pluginSource,
-  RpcError,
   type PluginCommandChange,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
-import { HTTP_HEADERS, type PluginBrowserSession } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type RealmOpened, type PackageSource } from "@flame/runtime-client/wire";
 import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
 import type { Revision } from "../../../../../plugins/deliverables/component/types";
 import { faultUnaryResponse } from "./transportFaults";
-import { operationBinding } from "@/features/plugins/adapters/packages";
+import {
+  operationBinding,
+  installationTarget,
+  releaseID,
+} from "@/features/plugins/adapters/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   const fixture = useRuntimeFixture("plugins", { packages: "all" });
 
   it("discloses native sandbox signatures without granting host execution", async () => {
-    const { items } = await fixture.client.plugins.list();
-    const sandbox = items.find((entry) => entry.selected.name === "flame.sandbox")!;
-    const operation = sandbox.selected.contributions.find(
+    const sandbox = await fixture.packageNamed("flame.sandbox");
+    const { source } = sandbox.release.contributions.find(
       (entry) => entry.id === "sandbox-operations",
     )!;
-    const binding = {
-      installationId: sandbox.id,
-      digest: sandbox.selected.digest,
-      contribution: operation.id,
-      contract: operation.contract,
-    };
-    const source = await pluginSource(binding);
     const doc = await fixture.client.plugins.contract({ source });
     expect(doc.source).toEqual(source);
-    const execute = doc.signatures.find(
+    const execute = doc.signatures!.find(
       (entry) => entry.operation.name === "flame.sandbox/execute.v1",
     )!;
     expect(execute).toMatchObject({
@@ -47,7 +44,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       input: expect.any(Object),
       output: expect.any(Object),
     });
-    const limits = doc.signatures.find(
+    const limits = doc.signatures!.find(
       (entry) => entry.operation.name === "flame.sandbox/limits.v2",
     )!;
     expect(limits.operation).toMatchObject({
@@ -56,61 +53,78 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       kind: "query",
     });
     await expect(
-      fixture.client.plugins.call({
-        route: {
-          ...binding,
-          method: execute.operation.name,
-          target: { scope: "installation", reference: sandbox.id },
-        },
-        input: JSON.stringify({ script: "true" }),
+      fixture.client.plugins.invoke({
+        source,
+        operation: execute.operation.name,
+        target: { scope: "installation", reference: sandbox.id },
+        input: { script: "true" },
       }),
-    ).rejects.toMatchObject({ data: { type: "audience_forbidden" } });
+    ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
     await expect(
       fixture.client.plugins.contract({ source: { ...source, contractDigest: source.release } }),
-    ).rejects.toMatchObject({ data: { type: "source_changed" } });
+    ).rejects.toMatchObject({ data: { code: "source_changed" } });
+  });
+
+  it("terminates a contribution watch when its source loses eligibility", async () => {
+    const provider = await fixture.packageNamed("flame.deliverables");
+    const source = provider.release.contributions.find((c) => c.id === "research-artifact")!.source;
+    const request = { topics: [{ name: "contribution" as const, source }] };
+    const { events } = await watchCatalog(fixture.client, request);
+    const disabled = await fixture.client.plugins.setEnabled({
+      ...installationTarget(provider),
+      enabled: false,
+    });
+    try {
+      const failure = await within(
+        events.next().catch((error: unknown) => error),
+        "contribution watch revocation",
+      );
+      expect(failure).toBeInstanceOf(RpcStreamError);
+      expect(failure).toMatchObject({ data: { code: "forbidden" }, reconnect: false });
+      expect(failure).not.toHaveProperty("data.recorded");
+      await expect(
+        fixture.client.runtime.watch(request, AbortSignal.timeout(5000)),
+      ).rejects.toMatchObject({ data: { code: "topic_invalid" } });
+    } finally {
+      await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+    }
   });
 
   it("resolves an exact dependency source and distinguishes optional absence from a stale owner", async () => {
-    const { items } = await fixture.client.plugins.list();
-    const reader = items.find((entry) => entry.selected.name === "flame.knowledgebase")!;
-    const provider = items.find((entry) => entry.selected.name === "flame.deliverables")!;
-    const source = async (installation: typeof reader, contribution: string) =>
-      pluginSource({
-        installationId: installation.id,
-        digest: installation.selected.digest,
-        contribution,
-        contract: installation.selected.contributions.find((entry) => entry.id === contribution)!
-          .contract,
-      });
-    const owner = await source(reader, "knowledgebase-operations");
+    const reader = await fixture.packageNamed("flame.knowledgebase");
+    const provider = await fixture.packageNamed("flame.deliverables");
+    const source = (installation: typeof reader, contribution: string) =>
+      installation.release.contributions.find((entry) => entry.id === contribution)!.source;
+    const owner = source(reader, "knowledgebase-operations");
     const release = await fixture.client.plugins.release({
       installationId: reader.id,
       release: owner.release,
     });
     expect(release.summary.digest).toBe(owner.release);
-    expect(release.contributions).toEqual(reader.selected.contributions);
+    expect(release.contributions).toEqual(reader.release.contributions);
     await expect(
       fixture.client.plugins.release({ installationId: provider.id, release: owner.release }),
-    ).rejects.toMatchObject({ data: { type: "release_unavailable" } });
-    const inspect = () => fixture.client.plugins.resolve({ kind: "requirements", owner });
+    ).rejects.toMatchObject({ data: { code: "release_unavailable" } });
+    const inspect = () => fixture.client.bindings.resolve({ kind: "requirements", owner });
     const first = await inspect();
     expect(first.ready).toBe(true);
     expect(first.requirements).toEqual([
       {
         id: "research-artifacts",
         state: "satisfied",
-        bindings: [await source(provider, "research-artifact")],
+        bindings: [source(provider, "research-artifact")],
       },
     ]);
     await expect(
-      fixture.client.plugins.resolve({
+      fixture.client.bindings.resolve({
         kind: "requirements",
         owner: { ...owner, contractDigest: provider.selected.digest },
       }),
-    ).rejects.toMatchObject({ data: { type: "source_changed" } });
-    const setEnabled = (enabled: boolean) =>
-      fixture.client.plugins.setEnablement({ installationId: provider.id, enabled });
-    await setEnabled(false);
+    ).rejects.toMatchObject({ data: { code: "source_changed" } });
+    const disabled = await fixture.client.plugins.setEnabled({
+      ...installationTarget(provider),
+      enabled: false,
+    });
     try {
       const empty = await inspect();
       expect(empty.ready).toBe(true);
@@ -119,46 +133,62 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       ]);
       expect(empty.version).not.toBe(first.version);
     } finally {
-      await setEnabled(true);
+      await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
     }
   });
 
   it("admits the shipped portable package through the shared client and revokes its reads", async () => {
-    await expect(fixture.client.plugins.install({ source: "relative/package" })).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
+    const invalid = await fixture.postRPC(
+      "plugins.install",
+      { source: "relative/package" },
+      { commandKey: crypto.randomUUID() },
     );
-    const { items: packages } = await fixture.client.plugins.list();
-    const workspaceViews = packages
-      .filter((item) => item.enabled)
-      .flatMap((item) => item.selected.components)
+    await expect(invalid.json()).resolves.toMatchObject({
+      error: { data: { code: "invalid_params" } },
+    });
+    const packages = await fixture.client.plugins.list({ enabled: true }).autoPagingToArray();
+    const releases = await Promise.all(
+      packages.map((entry) => fixture.client.plugins.release(releaseID(entry))),
+    );
+    const workspaceViews = releases
+      .flatMap((item) => item.components)
       .filter((entry) => entry.placement === "workspaceView" && entry.scope === "workspace");
     for (const role of ["files", "worktrees", "diff"]) {
       expect(workspaceViews.filter((view) => view.material === role)).toHaveLength(1);
     }
     const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
-    await fixture.client.plugins.setEnablement({
-      installationId: defaultTrajectory.id,
+    const original = await fixture.client.plugins.setEnabled({
+      ...installationTarget(defaultTrajectory),
       enabled: false,
     });
+    const catalog = await fixture.client.plugins
+      .catalog({ catalogId: "distribution" })
+      .autoPagingToArray();
+    const entry = catalog.find((entry) => entry.name === defaultTrajectory.selected.name);
+    if (!entry?.trusted) throw new Error("no trusted trajectory release");
+    const { catalogId, entryId, sha256 } = entry;
     const target = await fixture.client.plugins.install({
-      source: join(fixture.shippedPluginsDirectory, "trajectory"),
+      source: { kind: "catalog", catalogId, entryId, sha256 },
     });
-    const reader = fixture.createSharedClient();
+    const reader = fixture.createRuntimeClient();
     try {
-      const installed = await fixture.getInstallation(target.installationId);
-      expect(installed.selected.digest).toBe(target.digest);
+      const installed = await fixture.getInstallation(target.id);
+      expect(installed.selected.digest).toBe(target.selected.digest);
       expect(installed.enabled).toBe(false);
-      expect(installed.selected.diagnostics).toEqual([]);
-      expect(installed.selected.themes).toHaveLength(1);
-      expect(installed.selected.skills).toHaveLength(1);
-      await fixture.client.plugins.setEnablement({ installationId: installed.id, enabled: true });
-      const component = installed.selected.components.find((value) => value.id === "trajectory")!;
+      expect(installed.release.diagnostics).toEqual([]);
+      expect(installed.release.themes).toHaveLength(1);
+      expect(installed.release.skills).toHaveLength(1);
+      const enabled = await fixture.client.plugins.setEnabled({
+        ...installationTarget(installed),
+        enabled: true,
+      });
+      const component = installed.release.components.find((value) => value.id === "trajectory")!;
       expect(component).toMatchObject({
         scope: "session",
         placement: "workspaceView",
         material: "trajectory",
       });
-      const effect = installed.selected.components.find(
+      const effect = installed.release.components.find(
         (value) => value.placement === "clientEffect",
       )!;
       expect(effect).toMatchObject({
@@ -166,70 +196,98 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         scope: "client",
         export: "SessionTransfers",
       });
-      const resourceRequest = { ...target, componentId: component.id, path: component.entry };
-      const resource = await fixture.client.plugins.readResource(resourceRequest);
-      expect(Buffer.from(resource.body, "base64")).toEqual(
-        await readFile(join(fixture.shippedPluginsDirectory, "trajectory", component.entry)),
-      );
-      await expect(
-        fixture.client.plugins.readResource({
-          ...target,
-          componentId: effect.id,
-          path: effect.entry,
-        }),
-      ).resolves.toEqual(resource);
+      const resourceRequest = {
+        ...releaseID(target),
+        componentId: component.id,
+        path: component.entry,
+      };
       const session = await fixture.client.sessions.create({
         workspaceId: fixture.workspaceId,
         title: "Package evidence",
       });
-      const query = { sessionId: session.card.session.id, includeDescendants: true, limit: 1 };
-      const trajectory = await reader.sessions.trajectory(query);
+      const query = {
+        sessionId: session.card.session.id,
+        historyId: session.card.session.historyId,
+        limit: 1,
+      };
+      const captured = {
+        scope: "session" as const,
+        sessionId: query.sessionId,
+        historyId: query.historyId,
+      };
+      const live = await openComponentRealm(fixture, resourceRequest, captured);
+      const effectRequest = { ...releaseID(target), componentId: effect.id, path: effect.entry };
+      try {
+        const module = await live.client.plugins.asset(resourceRequest);
+        const bytes = await live.client.content.read(module);
+        expect(Buffer.from(bytes)).toEqual(
+          await readFile(join(fixture.shippedPluginsDirectory, "trajectory", component.entry)),
+        );
+        await expect(fixture.client.content.read(module)).rejects.toMatchObject({ status: 410 });
+        await expect(live.client.plugins.asset(effectRequest)).rejects.toMatchObject({
+          data: { code: "asset_forbidden" },
+        });
+        expect(
+          Buffer.from(
+            await readComponentModule(fixture, effectRequest, {
+              scope: "client",
+              clientId: crypto.randomUUID(),
+            }),
+          ),
+        ).toEqual(Buffer.from(bytes));
+      } finally {
+        await live.close();
+      }
+      const trajectory = await reader.trajectory.list(query);
       expect(trajectory.items).toEqual([]);
-      const skills = await fixture.client.workspace({ path: fixture.root }).skills.listDiscovered();
-      expect(skills.skills).toContainEqual(
+      const workspaceId = await fixture.resolveWorkspaceId(fixture.root);
+      const skills = await fixture.client.skills.discover({ workspaceId });
+      expect(skills.items).toContainEqual(
         expect.objectContaining({
           name: "inspect-history",
           scope: "installation",
-          installation: expect.objectContaining({
+          release: expect.objectContaining({
             installationId: installed.id,
-            digest: target.digest,
+            release: target.selected.digest,
           }),
         }),
       );
-      await fixture.client.plugins.setEnablement({ installationId: installed.id, enabled: false });
-      await expect(fixture.client.plugins.readResource(resourceRequest)).rejects.toMatchObject({
-        code: -32010,
-        data: { type: "plugin_disabled" },
+      await fixture.client.plugins.setEnabled({ ...installationTarget(enabled), enabled: false });
+      await expect(fixture.client.plugins.asset(resourceRequest)).rejects.toMatchObject({
+        data: { code: "asset_forbidden" },
       });
-      expect(await reader.sessions.trajectory(query)).toEqual(trajectory);
-      const revokedSkills = await fixture.client
-        .workspace({ path: fixture.root })
-        .skills.listDiscovered();
+      expect(await reader.trajectory.list(query)).toEqual(trajectory);
+      const revokedSkills = await fixture.client.skills.discover({ workspaceId });
       expect(
-        revokedSkills.skills.some((skill) => skill.installation?.installationId === installed.id),
+        revokedSkills.items.some((skill) => skill.release?.installationId === installed.id),
       ).toBe(false);
     } finally {
       await reader.close();
-      await fixture.client.plugins.uninstall(target.installationId);
-      await fixture.client.plugins.setEnablement({
-        installationId: defaultTrajectory.id,
-        enabled: true,
+      const installed = await fixture.getInstallation(target.id);
+      const inactive = installed.enabled
+        ? await fixture.client.plugins.setEnabled({
+            ...installationTarget(installed),
+            enabled: false,
+          })
+        : installed;
+      await fixture.client.plugins.uninstall({
+        installationId: inactive.id,
+        version: inactive.version,
       });
+      await fixture.client.plugins.setEnabled({ ...installationTarget(original), enabled: true });
     }
   }, 30_000);
 
   it("reads only the exact enabled installed locale catalog without executable contributions", async () => {
-    const installation = (await fixture.client.plugins.list()).items.find(
-      (value) => value.selected.name === "flame.locale.ja",
-    );
+    const installation = await fixture.packageNamed("flame.locale.ja");
     if (!installation) throw new Error("the shipped Japanese locale is unavailable");
-    expect(installation.selected.locales).toEqual([{ tag: "ja", title: "日本語" }]);
-    expect(installation.selected.components).toEqual([]);
-    expect(installation.selected.servers).toEqual([]);
-    expect(installation.selected.contributions).toEqual([]);
+    expect(installation.release.locales).toEqual([{ tag: "ja", title: "日本語" }]);
+    expect(installation.release.components).toEqual([]);
+    expect(installation.release.servers).toEqual([]);
+    expect(installation.release.contributions).toEqual([]);
     const request = {
       installationId: installation.id,
-      digest: installation.selected.digest,
+      release: installation.selected.digest,
       tag: "ja",
     };
     const messages = JSON.parse(
@@ -238,98 +296,122 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         "utf8",
       ),
     );
-    await expect(fixture.client.plugins.readLocale(request)).resolves.toEqual({ messages });
+    await expect(fixture.client.plugins.readLocale(request)).resolves.toEqual({
+      tag: "ja",
+      messages,
+    });
     await expect(
-      fixture.client.plugins.readLocale({ ...request, digest: "f".repeat(64) }),
+      fixture.client.plugins.readLocale({ ...request, release: "f".repeat(64) }),
     ).rejects.toMatchObject({
-      data: { type: "source_changed" },
+      data: { code: "release_unavailable" },
     });
     await expect(
       fixture.client.plugins.readLocale({ ...request, tag: "ko" }),
     ).rejects.toMatchObject({
-      data: { type: "plugin_not_found" },
+      data: { code: "locale_missing" },
     });
-    await fixture.client.plugins.setEnablement({ installationId: installation.id, enabled: false });
+    const disabled = await fixture.client.plugins.setEnabled({
+      ...installationTarget(installation),
+      enabled: false,
+    });
     try {
       await expect(fixture.client.plugins.readLocale(request)).rejects.toMatchObject({
-        data: { type: "plugin_disabled" },
+        data: { code: "release_unavailable" },
       });
     } finally {
-      await fixture.client.plugins.setEnablement({
-        installationId: installation.id,
-        enabled: true,
-      });
+      await fixture.client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
     }
-    await expect(fixture.client.plugins.readLocale(request)).resolves.toEqual({ messages });
+    await expect(fixture.client.plugins.readLocale(request)).resolves.toEqual({
+      tag: "ja",
+      messages,
+    });
   }, 30_000);
 
   it("recovers a lost browser realm acknowledgement through its original operation", async () => {
+    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "components" }] });
     const opening = {
-      operationId: crypto.randomUUID(),
       resumeToken: crypto.randomUUID() + crypto.randomUUID(),
     };
     const requestKeys: (string | null)[] = [];
-    let original: PluginBrowserSession | undefined;
+    let original: RealmOpened | undefined;
+    const idempotencyKey = crypto.randomUUID();
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
       const headers = new Headers(init?.headers);
       if (headers.get(HTTP_HEADERS.method) !== "host.openRealm") return response;
       requestKeys.push(rpcCommandKey(init?.body));
       if (requestKeys.length > 1) return response;
-      original = ((await response.json()) as { result: PluginBrowserSession }).result;
+      original = ((await response.json()) as { result: { value: RealmOpened } }).result.value;
       throw new Error("injected loss after the browser realm opened");
     });
     try {
-      await expect(client.plugins.openBrowserRealm(opening)).rejects.toSatisfy(
+      await expect(client.host.openRealm(opening, { idempotencyKey })).rejects.toSatisfy(
         mutationSettlementIsUnknown,
       );
-      expect(typeof original?.realm).toBe("string");
-      const recovered = await client.plugins.openBrowserRealm(opening);
-      expect(recovered.realm).toEqual(original?.realm);
-      expect(requestKeys).toEqual([null, null]);
+      await nextInvalidation(events, "components");
+      expect(typeof original?.realm.id).toBe("string");
+      const recovered = await client.host.openRealm(opening, { idempotencyKey });
+      expect(recovered).toEqual(original);
+      expect(requestKeys).toEqual([idempotencyKey, idempotencyKey]);
       expect(client.runtime.pendingCommands()).toEqual([]);
-      const response = await fixture.postRPC("host.openRealm", opening, {
-        commandKey: crypto.randomUUID(),
+      const lookup = await client.commands.get({ key: idempotencyKey });
+      expect(lookup).toMatchObject({
+        state: "accepted",
+        body: { state: "redacted", refs: [{ id: recovered.realm.id }] },
       });
+      expect(lookup).not.toHaveProperty("decision");
+      expect(JSON.stringify(lookup)).not.toContain(recovered.credential);
+      await expect(
+        client.host.openRealm(
+          { resumeToken: crypto.randomUUID() + crypto.randomUUID() },
+          { idempotencyKey },
+        ),
+      ).rejects.toMatchObject({ data: { code: "key_conflict" } });
+      const response = await fixture.postRPC("host.openRealm", opening);
       await expect(response.json()).resolves.toMatchObject({
-        error: { data: { problem: { type: "invalid_params" } } },
+        error: { data: { code: "invalid_params" } },
       });
       await expect(client.queryJSON("host.openRealm", opening)).rejects.toThrow(
         "exact JSON delivery requires a unary query result",
       );
-      await client.plugins.closeBrowserRealm({ credential: recovered.credential });
-      await client.plugins.closeBrowserRealm({ credential: recovered.credential });
     } finally {
       await client.close();
-      if (original)
-        await fixture.client.plugins.closeBrowserRealm({ credential: original.credential });
+      if (original) {
+        const request = { realmId: original.realm.id };
+        const options = { credential: original.credential, idempotencyKey: crypto.randomUUID() };
+        const sealed = await fixture.client.host.seal(request, options);
+        await nextInvalidation(events, "components");
+        expect(sealed).toMatchObject({ ...request, sealed: true, outstanding: 0 });
+        await expect(fixture.client.host.seal(request, options)).resolves.toEqual(sealed);
+      }
     }
   });
 
   it("retires an original plugin command from the CLI without creating another identity", async () => {
-    const request = {
-      namespace: fixture.negotiated.scope,
-      key: crypto.randomUUID(),
-    };
-    const { code, stderr } = await fixture.startCLI([
-      "plugins",
-      "retire-command",
+    const request = { key: crypto.randomUUID() };
+    const retirementKey = crypto.randomUUID();
+    const { code, stderr, stdout } = await fixture.startCLI([
+      "commands",
+      "retire",
       "--request",
       JSON.stringify(request),
+      "--command-id",
+      retirementKey,
     ]).done;
     expect(code, stderr).toBe(0);
-    expect(stderr).toBe("");
-    await expect(fixture.client.plugins.getCommand(request)).rejects.toMatchObject({
-      data: { type: "command_retired" },
+    expect(stderr.trim()).toBe("command-id: " + retirementKey);
+    expect(JSON.parse(stdout)).toMatchObject({ ...request, prior: "absent" });
+    await expect(fixture.client.commands.get(request)).resolves.toMatchObject({
+      ...request,
+      state: "retired",
+      retirement: { ...request, prior: "absent" },
     });
   });
 
   it("reports a provider refusal with the same source and outcome on delivery and lookup", async () => {
-    const installed = (await fixture.client.plugins.list()).items.find(
-      ({ selected }) => selected.name === "flame.deliverables",
-    );
+    const installed = await fixture.packageNamed("flame.deliverables");
     if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
-    const component = installed.selected.components.find(({ id }) => id === "deliverables")!;
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
     let reply: unknown;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
@@ -355,7 +437,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       expect(evidence).toMatchObject({
         state: "accepted",
         outcome: "failed",
-        body: { state: "redacted" },
+        body: { state: "included" },
+        decision: {
+          state: "failed",
+          failure: { code: "plugin_refused", plugin: { code: "revision_not_found" } },
+        },
         receipt: {
           operation: METHODS.copy,
           source: { installationId: installed.id, release: installed.selected.digest },
@@ -385,11 +471,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   }, 30_000);
 
   it("delivers the committed revision to the original matching view after recovery", async () => {
-    const installed = (await fixture.client.plugins.list()).items.find(
-      ({ selected }) => selected.name === "flame.deliverables",
-    );
+    const installed = await fixture.packageNamed("flame.deliverables");
     if (!installed?.enabled) throw new Error("the distribution did not enable Deliverables");
-    const component = installed.selected.components.find(({ id }) => id === "deliverables")!;
+    const component = installed.release.components.find(({ id }) => id === "deliverables")!;
 
     const fault = faultUnaryResponse("plugins.call", "afterCommit");
     let disconnected = true;
@@ -463,121 +547,109 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   }, 30_000);
 
   it("keeps the independent release held by a vanished window across SIGKILL", async () => {
-    const bundled = (await fixture.client.plugins.list()).items.find(
-      (item) => item.selected.name === "flame.usage",
-    )!;
-    const entry = bundled.selected.components.find(({ id }) => id === "usage")!;
+    const bundled = await fixture.packageNamed("flame.usage");
+    const entry = bundled.release.components.find(({ id }) => id === "usage")!;
+    const asset = (installationId: string) => ({
+      installationId,
+      release: bundled.selected.digest,
+      componentId: entry.id,
+      path: entry.entry,
+    });
+    const capture = (installationId: string) => ({
+      scope: "installation" as const,
+      installationId,
+    });
     const read = (installationId: string) =>
-      fixture.client.plugins.readResource({
-        installationId,
-        digest: bundled.selected.digest,
-        componentId: entry.id,
-        path: entry.entry,
-      });
+      readComponentModule(fixture, asset(installationId), capture(installationId));
     const expected = await read(bundled.id);
-    expect(expected.body).not.toBe("");
+    expect(expected.length).toBeGreaterThan(0);
     const source = join(fixture.root, "independent-usage");
     await cp(join(fixture.shippedPluginsDirectory, "usage"), source, { recursive: true });
-    const target = await fixture.client.plugins.install({ source });
-    const installation = await fixture.getInstallation(target.installationId);
+    const upload = await fixture.startCLI(["plugins", "upload", source]).done;
+    expect(upload.code, upload.stderr).toBe(0);
+    const uploaded = JSON.parse(upload.stdout) as PackageSource;
+    expect(uploaded).toMatchObject({
+      kind: "upload",
+      sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    const target = await fixture.client.plugins.install({ source: uploaded });
+    const installation = await fixture.getInstallation(target.id);
     expect(installation.id).not.toBe(bundled.id);
-    expect(installation.source).not.toBe(bundled.source);
+    expect(installation.source).not.toEqual(bundled.source);
     expect(installation.selected).toEqual(bundled.selected);
-    expect(target.digest).toBe(bundled.selected.digest);
-    await fixture.client.plugins.setEnablement({ installationId: installation.id, enabled: true });
+    expect(target.selected.digest).toBe(bundled.selected.digest);
+    const independent = await fixture.client.plugins.setEnabled({
+      ...installationTarget(installation),
+      enabled: true,
+    });
     await expect(read(installation.id)).resolves.toEqual(expected);
-    await fixture.client.plugins.setEnablement({ installationId: bundled.id, enabled: false });
+    const original = await fixture.client.plugins.setEnabled({
+      ...installationTarget(bundled),
+      enabled: false,
+    });
     await expect(read(installation.id)).resolves.toEqual(expected);
-    const session = await fixture.client.plugins.openBrowserRealm({
-      operationId: crypto.randomUUID(),
-      resumeToken: crypto.randomUUID() + crypto.randomUUID(),
-    });
-    const window = new AbortController();
-    const contract = new Service(session.componentContract);
-    const configurations: unknown[] = [];
-    const realm = connectRealm({
-      authority: session.authority,
-      realm: session.realm,
-      proofCapacity: session.proofCapacity,
-      transport: {
-        endpoint: new URL(session.controlEndpoint, fixture.baseUrl).href,
-        credential: session.credential,
-        maximumMessageBytes: session.maximumMessageBytes,
-        fetch: (input, init) =>
-          fetch(input, {
-            ...init,
-            signal: init?.signal ? AbortSignal.any([window.signal, init.signal]) : window.signal,
-          }),
-      },
-      modules: { maximumBytes: session.maximumMessageBytes },
-      preparationCapacity: session.preparationCapacity,
-      onError: (error) => {
-        if (!window.signal.aborted) throw error;
-      },
-      load: ({ unit }) => {
-        configurations.push(JSON.parse(unit.configurationJson));
-        return defineUnit({
-          id: unit.source.unitId,
-          imports: {},
-          exports: { [componentExport]: contract },
-          setup: () => ({ [componentExport]: () => null }),
-        });
-      },
-      remote: () => {
-        throw new FrameError("contract_mismatch", "components declare no portable imports");
-      },
-    });
-    onTestFinished(async () => {
-      if (!window.signal.aborted) await realm.close();
-    });
-    const grant = await fixture.client.plugins.acquireComponent({
-      installationId: installation.id,
-      digest: installation.selected.digest,
-      componentId: entry.id,
-      operationId: crypto.randomUUID(),
-      realm: session.realm,
-    });
-    await realm.accept(grant);
+    const window = await openComponentRealm(
+      fixture,
+      asset(installation.id),
+      capture(installation.id),
+    );
+    const { session, grant, configurations } = window;
     expect(configurations).toContainEqual({
       componentId: entry.id,
       export: entry.export,
       moduleProfile: hostModuleProfile,
       sharedModules: expect.arrayContaining(["@flame/component-sdk"]),
     });
+    const retention = () =>
+      fixture.client.plugins
+        .retention({ realmId: session.id, installationId: installation.id })
+        .autoPagingToArray();
     const execution = {
-      realm: session.realm,
+      realmId: session.id,
       executionId: grant.execution.id,
       releases: expect.arrayContaining([
-        { installationId: installation.id, digest: installation.selected.digest },
+        { installationId: installation.id, release: installation.selected.digest },
       ]),
     };
-    const obligations = [execution, { ...execution, useId: grant.id }];
-    expect((await fixture.client.plugins.listBrowserRetention()).items).toEqual(
-      expect.arrayContaining(obligations),
-    );
+    function obligations(status: string) {
+      const entry = { ...execution, status };
+      return expect.arrayContaining([entry, { ...entry, useId: grant.id }]);
+    }
+    expect(await retention()).toEqual(obligations("active"));
+    await expect(
+      window.client.bindings.point({
+        owner: releaseID(bundled),
+        pointId: "panels",
+        target: { scope: "installation", reference: bundled.id },
+        attributes: {},
+      }),
+    ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
     // A closed or reloaded window sends no exit proof for the component it held.
-    window.abort();
-    realm.disconnect();
-    await expect(realm.close()).rejects.toThrow();
-
+    await window.vanish();
     await fixture.client.close();
     await fixture.killRuntimeProcess();
     await fixture.startRuntimeProcess();
-
-    expect((await fixture.client.plugins.listBrowserRetention()).items).toEqual(
-      expect.arrayContaining(obligations),
-    );
+    expect(await retention()).toEqual(obligations("unconfirmed"));
     const readiness = await fetch(`${fixture.baseUrl}/health/ready`);
     expect(await readiness.json()).toMatchObject({ ready: true, state: "ready" });
-    const restored = (await fixture.client.plugins.list()).items;
+    const restored = await fixture.client.plugins.list().autoPagingToArray();
     expect(restored.find(({ id }) => id === installation.id)?.presentation).toBe("admitted");
     expect(restored.find(({ id }) => id === bundled.id)?.enabled).toBe(false);
     await expect(read(installation.id)).resolves.toEqual(expected);
-    await fixture.client.plugins.uninstall(installation.id);
-    await fixture.client.plugins.setEnablement({ installationId: bundled.id, enabled: true });
+    const disabled = await fixture.client.plugins.setEnabled({
+      ...installationTarget(independent),
+      enabled: false,
+    });
+    await expect(
+      fixture.client.plugins.uninstall({
+        installationId: installation.id,
+        version: disabled.version,
+      }),
+    ).rejects.toMatchObject({ data: { code: "plugin_in_use" } });
+    await fixture.client.plugins.setEnabled({ ...installationTarget(original), enabled: true });
   }, 60_000);
 
-  it("does not reserve an idempotency key for a change notice", async () => {
+  it("rejects host invalidation outside the backend grant before reserving a command key", async () => {
     const send = async (
       method: "host.invalidate" | "sessions.create",
       params: object,
@@ -592,8 +664,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       return response.json();
     };
 
-    const key = "transient-plugin-change";
-    const change = { contribution: "filewatch-operations" };
+    const key = crypto.randomUUID();
+    const filewatch = await fixture.packageNamed("flame.filewatch");
+    const change = {
+      source: filewatch.release.contributions.find((row) => row.id === "filewatch-operations")!
+        .source,
+    };
     const notice = await send("host.invalidate", change, key);
     const title = "Session with an unclaimed key";
     await expect(
@@ -601,9 +677,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     ).resolves.toMatchObject({
       result: { state: "done", receipt: { key }, value: { card: { session: { title } } } },
     });
-    expect(notice).toMatchObject({ error: { data: { problem: { type: "invalid_params" } } } });
+    expect(notice).toMatchObject({ error: { data: { code: "audience_forbidden" } } });
     await expect(send("host.invalidate", change)).resolves.toMatchObject({
-      error: { data: { problem: { type: "plugin_unavailable" } } },
+      error: { data: { code: "invalid_params" } },
     });
   });
 });

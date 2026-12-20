@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { gitIn, holdGitWrite, shellWord } from "./gitCrash";
+import { gitIn, holdGitWrite, shellWord, taskOpening, taskKey } from "./gitCrash";
 import { within } from "./observation";
 
 describe("task worktree release", () => {
@@ -16,21 +16,15 @@ describe("task worktree release", () => {
     const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "baseline");
-    const task = await fixture.client.workspaces.tasks.create({
-      source: { path: source },
-      base: "HEAD",
-    });
-    const namespace = fixture.negotiated.scope;
+    const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
+    const taskPath = await fixture.workspacePath(task.workspaceId);
+    const namespace = fixture.discovery.scope;
     const call = () =>
       fixture
-        .postRPC(
-          "tasks.release",
-          { id: task.id },
-          {
-            commandKey: "release-after-checkout-advanced",
-            [HTTP_HEADERS.scope]: namespace,
-          },
-        )
+        .postRPC("tasks.release", taskKey(task), {
+          commandKey: "release-after-checkout-advanced",
+          [HTTP_HEADERS.scope]: namespace,
+        })
         .then((response) => response.json());
 
     const writer = fixture.worktreeWriterExecutable;
@@ -56,7 +50,7 @@ exec ${shellWord(actualWriter)} "$@"
         throw new Error("the admitted release did not enter its writer");
       })();
       const release = call();
-      const checkout = gitIn(task.workspace.path);
+      const checkout = gitIn(taskPath);
       const name = "retained.txt";
       const contents = "committed before the writer started\n";
       let head: string;
@@ -72,11 +66,11 @@ exec ${shellWord(actualWriter)} "$@"
           ]),
           "the release writer after preflight",
         );
-        await writeFile(join(task.workspace.path, name), contents);
+        await writeFile(join(taskPath, name), contents);
         await checkout("add", "--", name);
         await checkout("commit", "--quiet", "-m", "preserve the new commit");
         head = (await checkout("rev-parse", "HEAD")).stdout.trim();
-        expect(head).not.toBe(task.base);
+        expect(head).not.toBe(task.baseCommit);
         expect((await checkout("status", "--porcelain")).stdout).toBe("");
       } finally {
         cut.abort();
@@ -85,13 +79,13 @@ exec ${shellWord(actualWriter)} "$@"
 
       const receipt = await within(release, "the release response after the external commit");
       expect(receipt).toMatchObject({
-        error: { data: { problem: { type: "version_conflict" }, recordedOutcome: true } },
+        error: { data: { code: "workspace_changed", recorded: true } },
       });
       await expect(call()).resolves.toEqual(receipt);
       expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);
-      await expect(readFile(join(task.workspace.path, name), "utf8")).resolves.toBe(contents);
-      const listed = await fixture.client.workspaces.tasks.list({});
-      expect(listed.tasks).toContainEqual(task);
+      await expect(readFile(join(taskPath, name), "utf8")).resolves.toBe(contents);
+      const listed = await fixture.client.tasks.list({});
+      expect(listed.items).toContainEqual(task);
     } finally {
       await rename(actualWriter, writer);
     }
@@ -103,18 +97,16 @@ exec ${shellWord(actualWriter)} "$@"
     const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "approved base");
-    const task = await fixture.client.workspaces.tasks.create({
-      source: { path: source },
-      base: "HEAD",
-    });
-    const checkout = gitIn(task.workspace.path);
+    const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
+    const taskPath = await fixture.workspacePath(task.workspaceId);
+    const checkout = gitIn(taskPath);
     const branch = "refs/heads/task-draft";
     await checkout("switch", "-c", "task-draft");
     await git("commit", "--quiet", "--allow-empty", "-m", "later commit in source");
     const later = (await git("rev-parse", "HEAD")).stdout.trim();
 
     const boundary = await holdGitWrite(fixture, "remove", "before");
-    const release = fixture.client.workspaces.tasks.release(task.id);
+    const release = fixture.client.tasks.release(taskKey(task));
     try {
       await within(
         Promise.race([
@@ -128,17 +120,17 @@ exec ${shellWord(actualWriter)} "$@"
       await expect(
         checkout("symbolic-ref", "HEAD", "refs/heads/replacement"),
       ).rejects.toMatchObject({ code: 1 });
-      await expect(git("update-ref", branch, later, task.base)).rejects.toMatchObject({
+      await expect(git("update-ref", branch, later, task.baseCommit)).rejects.toMatchObject({
         code: 128,
       });
       expect((await checkout("symbolic-ref", "HEAD")).stdout.trim()).toBe(branch);
-      expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(task.base);
+      expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(task.baseCommit);
     } finally {
       await boundary.resume();
     }
     await within(release, "the protected release");
-    await expect(stat(task.workspace.path)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(taskPath)).rejects.toMatchObject({ code: "ENOENT" });
     // A subsequent Git write must be able to acquire the branch lock.
-    await git("update-ref", branch, later, task.base);
+    await git("update-ref", branch, later, task.baseCommit);
   });
 });

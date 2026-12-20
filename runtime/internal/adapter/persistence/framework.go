@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -89,7 +90,10 @@ func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlit
 func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
 	if change.After == nil {
 		var staged sql.NullString
-		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? RETURNING staged_digest`, change.Before.ID).Scan(&staged); err != nil {
+		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? AND version=? AND enabled=0 RETURNING staged_digest`, change.Before.ID, intent.ExpectedVersion).Scan(&staged); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, plugin.ErrStale
+			}
 			return nil, fmt.Errorf("sqlite: remove plugin installation %s: %w", change.Before.ID, err)
 		}
 		released := []framevalue.Digest{change.Before.Release}
@@ -118,7 +122,7 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 	} else {
 		selectedBefore = &change.Before.Release
 	}
-	if err := o.installations.projectRecord(ctx, record, selectedBefore); err != nil {
+	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent.ExpectedVersion); err != nil {
 		return nil, err
 	}
 	if selectedBefore != nil && *selectedBefore != record.Selected {

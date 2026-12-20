@@ -172,7 +172,6 @@ func (r *runs) drainQueue() bool {
 			r.reportQueuedDispatchSettlementFailure(opening.SessionID, opening.CommandID, err)
 			return false
 		}
-		r.execution.opening = nil
 	}
 	if r.runAdmissionBlocked() || r.tasks.operations.Active(pendingRunRecoveryOperation) {
 		return false
@@ -195,6 +194,7 @@ func (r *runs) attemptQueuedDispatchSettlement(sessionID string, commandID autho
 	if err != nil {
 		return err
 	}
+	r.releaseObservedOpening()
 	r.presentQueuedRetirement(retired)
 	return nil
 }
@@ -239,11 +239,10 @@ func (r *runs) reportQueuedDispatchSettlementFailure(sessionID string, commandID
 }
 
 func (r *runs) retryQueuedDispatchSettlement(sessionID string, commandID authoring.CommandID) {
-	receipt := r.execution.opening
 	r.retryAuthoringSettlement(
 		pendingRunSettlementOperation,
 		func() error { return r.attemptQueuedDispatchSettlement(sessionID, commandID) },
-		func() { r.finishQueuedSettlementRecovery(receipt) },
+		r.finishAuthoringSettlementRecovery,
 	)
 }
 
@@ -282,13 +281,6 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 			}
 		}
 	})
-}
-
-func (r *runs) finishQueuedSettlementRecovery(receipt *openingReceipt) {
-	if receipt != nil && r.execution.opening == receipt && r.execution.conversation.RunID() == receipt.RunID {
-		r.execution.opening = nil
-	}
-	r.finishAuthoringSettlementRecovery()
 }
 
 // A canceled ownership retry may outlive the queue drain that starts the next

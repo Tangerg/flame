@@ -41,10 +41,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	initial, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	initial := installations(t, current)
 	deployment, _, err := localruntime.CurrentDistribution()
 	if err != nil {
 		t.Fatal(err)
@@ -60,23 +57,39 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err := json.Unmarshal(data, &preset); err != nil {
 		t.Fatal(err)
 	}
-	if len(initial.Data) != len(preset.Packages) {
-		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial.Data), len(preset.Packages))
+	if len(initial) != len(preset.Packages) {
+		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial), len(preset.Packages))
 	}
-	installed := map[string]protocol.PluginInstallation{}
-	backends := map[protocol.MCPServerID]protocol.MCPServerStateType{}
-	for _, item := range initial.Data {
-		name := item.Selected.Name
-		installed[name] = item
-		source, err := filepath.Rel(directory, item.Source)
+	expected := map[string]bool{}
+	for source, enabled := range preset.Packages {
+		body, err := os.ReadFile(filepath.Join(directory, source, "plugin.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		enabled, declared := preset.Packages[source]
-		if !declared {
-			t.Fatalf("unexpected or duplicate installation from %q", item.Source)
+		var manifest struct {
+			Name string `json:"name"`
 		}
-		delete(preset.Packages, source)
+		if err := json.Unmarshal(body, &manifest); err != nil {
+			t.Fatal(err)
+		}
+		expected[manifest.Name] = enabled
+	}
+	installed := map[string]protocol.PluginInstallation{}
+	releases := map[string]protocol.Release{}
+	backends := map[backendKey]protocol.MCPServerState{}
+	for _, item := range initial {
+		name := item.Selected.Name
+		installed[name] = item
+		release, err := current.GetPluginRelease(t.Context(), protocol.ReleaseID{InstallationID: item.ID, Release: item.Selected.Digest})
+		if err != nil {
+			t.Fatal(err)
+		}
+		releases[item.ID] = *release
+		enabled, declared := expected[name]
+		if !declared || item.Source.Kind != protocol.PackageCatalog || item.Source.CatalogID != "distribution" || item.Source.EntryID != name || item.Source.SHA256 != item.Selected.Digest {
+			t.Fatalf("unexpected or duplicate installation from %+v", item.Source)
+		}
+		delete(expected, name)
 		presentation := protocol.PluginPresentationWithheld
 		if enabled {
 			presentation = protocol.PluginPresentationAdmitted
@@ -84,7 +97,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		if item.Enabled != enabled || item.Presentation != presentation {
 			t.Fatalf("%s enabled = %t, presentation = %s; want %t, %s", name, item.Enabled, item.Presentation, enabled, presentation)
 		}
-		status := protocol.MCPServerConnected
+		status := protocol.MCPServerReady
 		switch name {
 		case "flame.feedback", "flame.goals", "flame.guardrails", "flame.hooks",
 			"flame.modelrouter", "flame.plans", "flame.trajectory":
@@ -93,27 +106,32 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		if !enabled {
 			status = protocol.MCPServerDisabled
 		}
-		for _, server := range item.Selected.Servers {
-			backends[protocol.MCPServerID{
-				Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: item.ID},
-				Name:   server.Name,
-			}] = status
+		for _, server := range release.Servers {
+			backends[backendKey{item.ID, server.ID}] = status
 		}
 	}
 	gallery := installed["flame.icon-gallery"]
-	if len(gallery.Selected.Components) != 1 {
+	if len(releases[gallery.ID].Components) != 1 {
 		t.Fatalf("gallery release is absent: %+v", gallery)
 	}
-	component := gallery.Selected.Components[0]
-	readGallery := protocol.ReadPluginResourceRequest{
-		PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: gallery.ID, Digest: gallery.Selected.Digest},
-		ComponentID:      component.ID,
-		Path:             component.Entry,
+	component := releases[gallery.ID].Components[0]
+	readGallery := protocol.PluginAssetRequest{
+		ReleaseID:   releases[gallery.ID].ReleaseID,
+		ComponentID: component.ID,
+		Path:        component.Entry,
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
-		t.Fatal(err)
+	setEnabled := func(item protocol.PluginInstallation, enabled bool) protocol.PluginInstallation {
+		t.Helper()
+		next, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
+			ReleaseID: protocol.ReleaseID{InstallationID: item.ID, Release: item.Selected.Digest}, Version: item.Version, Enabled: enabled,
+		}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+		if err != nil || next == nil || next.Enabled != enabled || next.ID != item.ID || next.Selected.Digest != item.Selected.Digest {
+			t.Fatalf("set %s enabled=%t: %+v, %v", item.Selected.Name, enabled, next, err)
+		}
+		return *next
 	}
-	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); !errors.Is(err, protocol.ErrPluginDisabled) {
+	disabledGallery := setEnabled(gallery, false)
+	if _, err := current.ReadPluginAsset(t.Context(), readGallery); !errors.Is(err, protocol.ErrAssetForbidden) {
 		t.Fatalf("disabled gallery component could be read: %v", err)
 	}
 	memory, diagnostics, usage := installed["flame.memory"], installed["flame.diagnostics"], installed["flame.usage"]
@@ -121,12 +139,12 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	for _, item := range []protocol.PluginInstallation{
 		memory, scheduling, reports, installed["flame.providers"], installed["flame.mcp"], installed["flame.hooks"], installed["flame.skills"],
 	} {
-		if len(item.Selected.TerminalViews) != 1 || len(item.Selected.Diagnostics) != 0 {
-			t.Fatalf("%s terminal views = %+v, diagnostics = %+v", item.Selected.Name, item.Selected.TerminalViews, item.Selected.Diagnostics)
+		if len(releases[item.ID].TerminalViews) != 1 || len(releases[item.ID].Diagnostics) != 0 {
+			t.Fatalf("%s terminal views = %+v, diagnostics = %+v", item.Selected.Name, releases[item.ID].TerminalViews, releases[item.ID].Diagnostics)
 		}
 	}
 	for _, item := range []protocol.PluginInstallation{memory, diagnostics, usage} {
-		if item.ID == "" || !slices.ContainsFunc(item.Selected.Components, func(component protocol.PluginClientComponent) bool { return component.Placement == "workspaceView" }) {
+		if item.ID == "" || !slices.ContainsFunc(releases[item.ID].Components, func(component protocol.PluginClientComponent) bool { return component.Placement == "workspaceView" }) {
 			t.Fatalf("required workspace page is absent: %+v", item)
 		}
 	}
@@ -139,8 +157,8 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		"flame.turn-navigation":     extension.ComponentPlacementTranscriptRail,
 	} {
 		item := installed[name]
-		if item.ID == "" || len(item.Selected.Diagnostics) != 0 ||
-			!slices.ContainsFunc(item.Selected.Components, func(component protocol.PluginClientComponent) bool {
+		if item.ID == "" || len(releases[item.ID].Diagnostics) != 0 ||
+			!slices.ContainsFunc(releases[item.ID].Components, func(component protocol.PluginClientComponent) bool {
 				return component.Placement == placement
 			}) {
 			t.Fatalf("%s did not publish its optional conversation component: %+v", name, item)
@@ -154,17 +172,21 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	export, err := current.ExportSession(t.Context(), protocol.ExportSessionRequest{SessionID: session.ID, Format: protocol.ExportFormatMarkdown}, protocol.CallOptions{})
-	if err != nil || !strings.Contains(export.Markdown, session.Title) {
+	export, err := current.ExportHistory(t.Context(), protocol.ExportHistoryRequest{SessionKey: session.Key(), Format: protocol.ExportMarkdown}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := current.ReadContent(t.Context(), export.File.Ref)
+	if err != nil || !strings.Contains(string(body), session.Title) {
 		t.Fatalf("first on-demand Markdown export: %+v, %v", export, err)
 	}
 	for id := range backends {
-		if id.Origin.InstallationID == installed["flame.trajectory"].ID {
-			backends[id] = protocol.MCPServerConnected
+		if id.installation == installed["flame.trajectory"].ID {
+			backends[id] = protocol.MCPServerReady
 		}
 	}
 	waitForDefaultBackends(t, current, backends)
-	checkUsageReportsList(t, current, reports)
+	checkUsageReportsList(t, current, releases[reports.ID])
 	contract, err := plugincontract.ParseCapability([]byte(firstparty.SchedulesCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -174,33 +196,21 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	reply, err := current.CallPlugin(t.Context(), protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: scheduling.ID,
-			Digest:         scheduling.Selected.Digest,
-			Contribution:   "schedules-provider",
-			Contract:       string(contract.Identity().Bytes()),
-			Method:         firstparty.SchedulesListV2Method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: scheduling.ID},
-		},
-		Input: string(input),
-	}, protocol.PluginCallOptions{})
-	if err != nil || reply.Failure != nil {
+		InvocationTarget: protocol.InvocationTarget{Source: requiredSource(t, releases[scheduling.ID], "schedules-provider", contract), Operation: firstparty.SchedulesListV2Method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: scheduling.ID}},
+		Input:            input,
+	}, protocol.CommandOptions{})
+	if err != nil || reply == nil {
 		t.Fatalf("default schedule backend: %+v, %v", reply, err)
 	}
 	var schedules firstparty.SchedulesListV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &schedules); err != nil || len(schedules.Rows) != 0 {
 		t.Fatalf("default schedules: %+v, %v", schedules, err)
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: memory.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: usage.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: true}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
-		t.Fatal(err)
-	}
-	if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: diagnostics.ID}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
+	setEnabled(memory, false)
+	setEnabled(usage, false)
+	setEnabled(disabledGallery, true)
+	diagnostics = setEnabled(diagnostics, false)
+	if _, err := current.UninstallPlugin(t.Context(), protocol.UninstallPluginRequest{InstallationID: diagnostics.ID, Version: diagnostics.Version}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := current.Close(); err != nil {
@@ -210,35 +220,29 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
-	if err != nil {
-		t.Fatal(err)
+	restarted := installations(t, current)
+	if _, err := current.ReadPluginAsset(t.Context(), readGallery); !errors.Is(err, protocol.ErrAssetForbidden) {
+		t.Fatalf("restart allowed loading a module without a use: %v", err)
 	}
-	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); err != nil {
-		t.Fatalf("restart lost user-enabled gallery: %v", err)
+	if len(restarted) != len(initial)-1 {
+		t.Fatalf("restart restored an uninstalled default: %d", len(restarted))
 	}
-	if len(restarted.Data) != len(initial.Data)-1 {
-		t.Fatalf("restart restored an uninstalled default: %d", len(restarted.Data))
-	}
-	for _, item := range restarted.Data {
+	for _, item := range restarted {
 		if installed[item.Selected.Name].ID != item.ID {
 			t.Fatal("restart duplicated a default installation")
 		}
-		if item.Selected.Name == "flame.memory" && item.Enabled != false {
-			t.Fatal("restart reenabled disabled memory")
+		if item.ID == gallery.ID && (!item.Enabled || item.Selected.Digest != readGallery.Release) {
+			t.Fatal("restart lost the user-enabled gallery")
 		}
-		if item.Selected.Name == "flame.usage" && item.Enabled != false {
-			t.Fatal("restart restored revoked trust")
-		}
-	}
-	for _, item := range restarted.Data {
-		disabled, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: item.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
-		if err != nil || disabled.Enabled {
-			t.Fatalf("disable %s before removal: %+v, %v", item.Selected.Name, disabled, err)
+		if (item.ID == memory.ID || item.ID == usage.ID) && item.Enabled {
+			t.Fatalf("restart reenabled %s", item.Selected.Name)
 		}
 	}
-	for _, item := range restarted.Data {
-		if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: item.ID}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
+	for i, item := range restarted {
+		restarted[i] = setEnabled(item, false)
+	}
+	for _, item := range restarted {
+		if _, err := current.UninstallPlugin(t.Context(), protocol.UninstallPluginRequest{InstallationID: item.ID, Version: item.Version}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 			t.Fatalf("uninstall %s: %v", item.Selected.Name, err)
 		}
 	}
@@ -249,9 +253,9 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	empty, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
-	if err != nil || len(empty.Data) != 0 {
-		t.Fatalf("restart restored deliberately removed defaults: (%v, %v)", empty, err)
+	empty := installations(t, current)
+	if len(empty) != 0 {
+		t.Fatalf("restart restored deliberately removed defaults: %v", empty)
 	}
 	if err := current.Close(); err != nil {
 		t.Fatal(err)
@@ -270,34 +274,27 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reset, err := current.ListPlugins(t.Context(), protocol.CallOptions{})
-	if err != nil || len(reset.Data) != len(initial.Data) {
-		t.Fatalf("empty database did not receive defaults: (%v, %v)", reset, err)
+	reset := installations(t, current)
+	if len(reset) != len(initial) {
+		t.Fatalf("empty database did not receive defaults: %v", reset)
 	}
 }
 
-func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports protocol.PluginInstallation) {
+func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports protocol.Release) {
 	t.Helper()
 	contract, err := plugincontract.ParseCapability([]byte(firstparty.UsageReportsCapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
-	view := reports.Selected.TerminalViews[0]
+	view := reports.TerminalViews[0]
 	if view.List.Method != firstparty.UsageReportsListV2Method {
 		t.Fatalf("terminal list uses %q", view.List.Method)
 	}
 	reply, err := current.CallPlugin(t.Context(), protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: reports.ID,
-			Digest:         reports.Selected.Digest,
-			Contribution:   view.Contribution,
-			Contract:       contract.Identity().String(),
-			Method:         view.List.Method,
-			Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: reports.ID},
-		},
-		Input: "{}",
-	}, protocol.PluginCallOptions{})
-	if err != nil || reply.Failure != nil {
+		InvocationTarget: protocol.InvocationTarget{Source: requiredSource(t, reports, view.ContributionID, contract), Operation: view.List.Method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: reports.InstallationID}},
+		Input:            []byte("{}"),
+	}, protocol.CommandOptions{})
+	if err != nil || reply == nil {
 		t.Fatalf("terminal archive list: %+v, %v", reply, err)
 	}
 	var output firstparty.UsageReportsListV2Output
@@ -306,41 +303,54 @@ func checkUsageReportsList(t *testing.T, current *flameruntime.Runtime, reports 
 	}
 }
 
-func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[protocol.MCPServerID]protocol.MCPServerStateType) {
+type backendKey struct{ installation, name string }
+
+func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expected map[backendKey]protocol.MCPServerState) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	// Subscribe before the first snapshot so a backend settling during the read still wakes the test.
-	_, changes, err := current.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicMCPChanged},
-	}, protocol.SubscriptionOptions{})
+	_, changes, err := current.WatchRuntime(ctx, protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicMCP}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	next, stop := iter.Pull2(changes)
 	defer stop()
 	for {
-		servers, err := current.ListMCPServers(ctx, protocol.CallOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
 		missing := maps.Clone(expected)
-		var waiting []protocol.MCPServerID
-		for _, server := range servers.Data {
-			want, found := missing[server.ID]
-			if !found {
-				t.Fatalf("unexpected or duplicate default backend %v", server.ID)
+		var waiting []backendKey
+		var query protocol.ListMCPServersRequest
+		for {
+			servers, err := current.ListMCPServers(ctx, query)
+			if err != nil {
+				t.Fatal(err)
 			}
-			delete(missing, server.ID)
-			if server.Status.Type == protocol.MCPServerFailed || server.Status.Type == protocol.MCPServerNeedsAuth {
-				t.Fatalf("default backend %v failed: %+v", server.ID, server.Status)
+			for _, server := range servers.Data {
+				if server.Release == nil {
+					t.Fatalf("unexpected user-owned backend %q", server.ID)
+				}
+				key := backendKey{server.Release.InstallationID, server.Name}
+				want, found := missing[key]
+				if !found {
+					t.Fatalf("unexpected or duplicate default backend %v", server.ID)
+				}
+				delete(missing, key)
+				if server.State == protocol.MCPServerFailed || server.State == protocol.MCPServerAuthorizationRequired {
+					t.Fatalf("default backend %v failed: %+v", server.ID, server.Problem)
+				}
+				if want == protocol.MCPServerDisconnected && server.State != want {
+					t.Fatalf("default backend %v activated before use: %s", server.ID, server.State)
+				}
+				if server.State != want {
+					waiting = append(waiting, key)
+				}
 			}
-			if want == protocol.MCPServerDisconnected && server.Status.Type != want {
-				t.Fatalf("default backend %v activated before use: %s", server.ID, server.Status.Type)
+			if servers.NextCursor == "" {
+				break
 			}
-			if server.Status.Type != want {
-				waiting = append(waiting, server.ID)
-			}
+			query.Cursor = servers.NextCursor
 		}
 		if len(waiting) == 0 && len(missing) == 0 {
 			return
@@ -348,5 +358,33 @@ func waitForDefaultBackends(t *testing.T, current *flameruntime.Runtime, expecte
 		if _, cause, ok := next(); cause != nil || !ok {
 			t.Fatalf("default backend subscription ended: waiting for %v, missing %v: %v", waiting, missing, errors.Join(cause, context.Cause(ctx)))
 		}
+	}
+}
+
+func requiredSource(t *testing.T, release protocol.Release, id string, contract *plugincontract.Capability) protocol.Source {
+	t.Helper()
+	for _, c := range release.Contributions {
+		if c.ID == id && c.Source.Contract == contract.Config().Reference && c.Source.ContractDigest == contract.Identity().Digest().String() {
+			return c.Source
+		}
+	}
+	t.Fatalf("release %s lost its declared contribution %s", release.Summary.Name, id)
+	return protocol.Source{}
+}
+
+func installations(t *testing.T, current *flameruntime.Runtime) []protocol.PluginInstallation {
+	t.Helper()
+	var query protocol.ListPluginsRequest
+	var all []protocol.PluginInstallation
+	for {
+		page, err := current.ListPlugins(t.Context(), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, page.Data...)
+		if page.NextCursor == "" {
+			return all
+		}
+		query.Cursor = page.NextCursor
 	}
 }

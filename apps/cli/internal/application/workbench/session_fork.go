@@ -9,11 +9,13 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const pendingForkRecordPrefix = "session-fork/"
 
 type PendingSessionFork struct {
+	Preview   protocol.Preview         `json:"preview"`
 	Request   conversation.ForkSession `json:"request"`
 	CommandID authoring.CommandID      `json:"commandId"`
 	Replay    authoring.ReplayGuard    `json:"replay"`
@@ -24,6 +26,9 @@ func (p PendingSessionFork) validate() error {
 		return err
 	}
 	if err := p.CommandID.Validate(); err != nil {
+		return err
+	}
+	if err := protocol.ValidateWireTree(p.Preview); err != nil {
 		return err
 	}
 	return p.Replay.Validate()
@@ -47,19 +52,9 @@ func (s *Store) ReserveSessionFork(proposed PendingSessionFork) (PendingSessionF
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var current PendingSessionFork
-	err = s.load(key, &current)
-	switch {
-	case err == nil:
-		if current.Request != proposed.Request {
-			return PendingSessionFork{}, errors.New("session fork record does not match the requested input")
-		}
-		if err := current.validate(); err != nil {
-			return PendingSessionFork{}, err
-		}
-		return current, nil
-	case !errors.Is(err, fs.ErrNotExist):
-		return PendingSessionFork{}, err
+	current, found, err := s.loadPendingFork(key, proposed.Request)
+	if err != nil || found {
+		return current, err
 	}
 	record, err := encodeRecord(key, proposed)
 	if err != nil {
@@ -89,4 +84,27 @@ func (s *Store) SettleSessionFork(pending PendingSessionFork) error {
 		return errors.New("session fork acknowledgement does not match the retained command")
 	}
 	return s.commit(RecordChange{Key: key})
+}
+
+func (s *Store) PendingSessionFork(request conversation.ForkSession) (PendingSessionFork, bool, error) {
+	key, err := (PendingSessionFork{Request: request}).recordKey()
+	if err != nil {
+		return PendingSessionFork{}, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.loadPendingFork(key, request)
+}
+func (s *Store) loadPendingFork(key string, request conversation.ForkSession) (PendingSessionFork, bool, error) {
+	var current PendingSessionFork
+	if err := s.load(key, &current); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return current, false, nil
+		}
+		return current, false, err
+	}
+	if current.Request != request {
+		return current, false, errors.New("session fork record does not match the requested input")
+	}
+	return current, true, current.validate()
 }

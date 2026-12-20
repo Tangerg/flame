@@ -57,18 +57,13 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 				Target: existingTarget(session),
 				Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Proceed with the task"}},
-			}, protocol.CallMetadata{IdempotencyKey: "opening-policy"})
+			}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("opening-policy")})
 			if result.Failure == nil {
 				t.Error("Run opening ignored the lifecycle policy")
-				for _, err := range result.Events {
-					if err != nil {
-						t.Error(err)
-					}
-				}
 			} else {
 				problem := result.Failure.Problem()
-				recovery, _ := protocol.RecoveryFor(problem.Type)
-				if problem.Type != protocol.ErrPromptRejected.Error() || !strings.Contains(problem.Detail, refusal) || recovery != protocol.RecoveryStop {
+				recovery, _ := protocol.RecoveryFor(problem.Code)
+				if problem.Code != protocol.ErrForbidden.Error() || !strings.Contains(problem.Message, refusal) || recovery != protocol.RecoverNone {
 					t.Errorf("opening failure = %+v, recovery = %q, want the original prompt refusal with stop recovery", problem, recovery)
 				}
 			}

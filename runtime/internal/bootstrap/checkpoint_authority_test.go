@@ -25,13 +25,11 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	cfg.approvalMode = approval.ModeSafe
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	server := &protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory",
-	}
+	server := new(installedServerKey(installed.ID, "memory"))
 	r.poMCPTools(server, memoryToolsReady)
 
 	ctx := acceptedCrashContext(t)
-	session, err := r.api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		Title: "Keep the live approval tied to its complete checkpoint", WorkspaceID: testWorkspaceID(t, r.api, home),
 	})
 	if err != nil {
@@ -43,7 +41,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	}
 	awaitBoundary(t, events, "the original approval")
 	pendingRequest := protocol.ListRequestsRequest{RootRunID: started.RunID}
-	pending, err := r.api.ListRequests(ctx, pendingRequest)
+	pending, err := r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", pendingRequest)
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("Run did not park at its approval: %+v, %v", pending, err)
 	}
@@ -70,7 +68,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	options := runCommandOptions(r.Endpoint(), acceptedCommandKey, protocol.InterruptApproval)
+	options := runCommandOptions(r.Endpoint(), acceptedCommandKey)
 	request := acceptedResumeRequest(t, ctx, r.api, pending.Data[0])
 	refused := r.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if refused.Failure == nil {
@@ -81,11 +79,11 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		t.Fatalf("different checkpoint returned %v (%v)", refused.Failure, errors.Unwrap(refused.Failure))
 	}
 	where := protocol.GetCommandRequest{Key: options.IdempotencyKey}
-	receipt, err := r.Endpoint().Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, where, protocol.CallMetadata{})
+	receipt, err := r.Endpoint().Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, where, protocol.CommandOptions{})
 	if err != nil || receipt.State != "absent" {
 		t.Fatalf("different checkpoint consumed the original command: %+v, %v", receipt, err)
 	}
-	pending, err = r.api.ListRequests(ctx, pendingRequest)
+	pending, err = r.api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", pendingRequest)
 	if err != nil || len(pending.Data) != 1 || pending.Data[0].ItemID != item {
 		t.Fatalf("different checkpoint consumed the approval: %+v, %v", pending, err)
 	}

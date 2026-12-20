@@ -148,7 +148,9 @@ type PointValue struct {
 	Data framevalue.JSON
 }
 
-func (c *Point) Compose(values []PointValue, order []string) ([]PointValue, error) {
+// Resolve enumerates eligible sources when order is absent. An explicit
+// list chooses a selection or orders the entire collection or decoration.
+func (c *Point) Resolve(values []PointValue, order []string) ([]PointValue, error) {
 	byKey, err := c.indexValues(values)
 	if err != nil {
 		return nil, err
@@ -156,13 +158,13 @@ func (c *Point) Compose(values []PointValue, order []string) ([]PointValue, erro
 	if len(values) == 0 && !c.descriptor.Optional {
 		return nil, errors.New("point: required point has no applicable contributions")
 	}
-	if c.descriptor.Ordering == CanonicalKeys {
-		if len(order) > 0 {
-			return nil, errors.New("point: canonical collection rejects an explicit order")
-		}
+	if order == nil {
 		result := slices.Clone(values)
 		slices.SortFunc(result, func(a, b PointValue) int { return strings.Compare(a.Key, b.Key) })
 		return result, nil
+	}
+	if c.descriptor.Ordering == CanonicalKeys {
+		return nil, errors.New("point: canonical collection rejects an explicit order")
 	}
 	if c.descriptor.Composition == Selection && len(order) > 1 {
 		return nil, errors.New("point: selection requires one explicit contribution")
@@ -171,7 +173,7 @@ func (c *Point) Compose(values []PointValue, order []string) ([]PointValue, erro
 	if err != nil {
 		return nil, err
 	}
-	if c.descriptor.Composition == Collection && len(result) != len(values) {
+	if c.descriptor.Composition != Selection && len(result) != len(values) {
 		return nil, errors.New("point: explicit order omits an applicable contribution")
 	}
 	if len(result) == 0 && !c.descriptor.Optional {

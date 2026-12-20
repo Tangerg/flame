@@ -36,9 +36,9 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	t.Setenv("FLAME_HOME", home)
 	model := &longContextModel{expectedInstructions: "## Decisions and constraints"}
 	host, api, stores := openLongContextRuntime(t, model)
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
+	ctx := t.Context()
 	activateContinuityCompaction(t, host)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "mid-run compaction",
 	})
 	if err != nil {
@@ -52,7 +52,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		t.Fatal(err)
 	}
 	events := awaitBoundary(t, sequence, "long compacting Run")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		t.Fatal(err)
 	}
 	awaitBoundary(t, secondSequence, "post-compaction fresh Run")
-	secondFinished, err := api.GetRun(ctx, getRunRequest(t, api, second.RunID))
+	secondFinished, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, second.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +146,8 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	})}
 	host, api, _ := openLongContextRuntime(t, caller)
 	activateContinuityCompaction(t, host)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home),
 	})
 	if err != nil {
@@ -163,7 +163,7 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("the Run did not begin context preparation")
 	}
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,12 +171,12 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 		t.Fatalf("active root cannot receive input: %+v", run)
 	}
 	request := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: run.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}}}
-	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, protocol.CallMetadata{IdempotencyKey: "steer-before-initial-call"}).Failure; failure != nil {
+	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, request, protocol.CommandOptions{IdempotencyKey: "steer-before-initial-call"}).Failure; failure != nil {
 		t.Fatal(failure)
 	}
 	releasePreparation()
 	awaitBoundary(t, events, "steering during context preparation")
-	run, err = api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err = api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,9 +268,12 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 			chat.NewTextPart(modelContextPressurePayload),
 			chat.NewToolCallPart(call),
 		)
-		return chat.NewResponse(&chat.Output{
-			Message: &message, FinishReason: chat.FinishReasonToolCalls,
-		}, nil)
+		if l.mainCalls == 1 {
+			if err := message.Metadata.Set("provider/replay", "first-exchange"); err != nil {
+				return nil, err
+			}
+		}
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	}
 	sawSummary := false
 	for index := range request.Messages {
@@ -281,6 +284,27 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 	}
 	if !sawSummary {
 		return nil, fmt.Errorf("main call %d reached the provider without compacted context", l.mainCalls)
+	}
+	if err := chat.ValidateTranscript(request.Messages); err != nil {
+		return nil, err
+	}
+	var retained int
+	for _, message := range request.Messages {
+		evidence, found, err := message.Metadata.Decode[string]("provider/replay")
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		calls := message.ToolCalls()
+		if evidence != "first-exchange" || message.Text() != modelContextPressurePayload || len(calls) != 1 || calls[0].ID != "call_goal_01" {
+			return nil, errors.New("compaction changed the provider's original exchange")
+		}
+		retained++
+	}
+	if retained != 1 {
+		return nil, fmt.Errorf("provider received %d copies of the original exchange after compaction", retained)
 	}
 	l.compactedMainCalls++
 	return completedTextResponse("long Run completed after compaction"), nil
@@ -325,9 +349,7 @@ func hasToolDefinition(definitions []toolcontract.Definition, name string) bool 
 
 func completedTextResponse(text string) *chat.Response {
 	message := chat.NewAssistantMessage(chat.NewTextPart(text))
-	return &chat.Response{Output: &chat.Output{
-		Message: &message, FinishReason: chat.FinishReasonStop,
-	}}
+	return &chat.Response{Message: &message, FinishReason: chat.FinishReasonStop}
 }
 
 func compactionSummary(change *protocol.ViewChange) (string, bool) {

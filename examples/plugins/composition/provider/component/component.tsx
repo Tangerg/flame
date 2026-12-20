@@ -1,5 +1,4 @@
 import type { PluginComponent } from "@flame/component-sdk";
-import details from "../package/io.github.tangerg.flame/contracts/details.json";
 
 export const Panel: PluginComponent<{ title: string }, { label: string }> = ({
   context,
@@ -9,7 +8,7 @@ export const Panel: PluginComponent<{ title: string }, { label: string }> = ({
   <section aria-label={contribution?.label}>
     <h2>{contribution?.label}</h2>
     {context.compose({
-      contract: JSON.stringify(details),
+      pointId: "details",
       target: {
         scope: "installation",
         reference: context.component.installationId,

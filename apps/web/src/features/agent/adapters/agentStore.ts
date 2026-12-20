@@ -1,19 +1,19 @@
+import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import {
   projectRootRunSettlement,
   type RootRunSettlement,
 } from "@/features/agent/application/run/rootAttention";
-import { type RunEvent } from "@flame/runtime-client";
 import {
   type AgentSessionViewEntry,
   type AgentHistoryAnchor,
   type AgentViewRefreshToken,
   type RunCancellationAccess,
-  type ResumeRunAction,
+  type RespondAction,
   type RetryOpeningAction,
   type SendAgentInputAction,
   type StopCurrentRootRunAction,
   type SynchronizeSessionAction,
-  type QueuedRunEvents,
+  type HistoryRefresh,
 } from "@/features/agent/application/session/sessionAccess";
 import {
   type AgentProblem,
@@ -22,7 +22,6 @@ import {
 } from "@/features/agent/public/sessionView";
 import { create } from "zustand";
 import { createPublicationSlot } from "@/lib/publicationSlot";
-import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
 import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
 import {
   dropMessage,
@@ -34,7 +33,6 @@ import {
   ProblemPresentation,
 } from "@/features/agent/application/view/problemPresentation";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import { runtimeAgentEvent } from "@/features/agent/adapters/runtimeAgentFacts";
 import {
   type AgentHistoryPage,
   type AgentOpeningCommand,
@@ -44,6 +42,7 @@ interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.
   problem: ProblemPresentation;
+  previews: readonly Message[];
   refreshSequence: bigint;
 }
 
@@ -51,7 +50,7 @@ interface AgentStore {
   sessions: Record<string, SessionEntry>;
   projectionGenerationSequence: bigint;
 
-  applyRunEvents: (sessionId: string, events: RunEvent[]) => boolean;
+  setPreviews: (sessionId: string, previews: readonly Message[]) => void;
   appendLocalMessage: (sessionId: string, message: Message) => void;
   ensureSession: (sessionId: string) => void;
   commitEarlierHistory: (
@@ -59,7 +58,7 @@ interface AgentStore {
     anchor: AgentHistoryAnchor,
     page: AgentHistoryPage,
   ) => void;
-  beginViewRefresh: (sessionId: string, queued: QueuedRunEvents) => AgentViewRefreshToken | null;
+  beginViewRefresh: (sessionId: string, history: HistoryRefresh) => AgentViewRefreshToken | null;
   commitViewRefresh: (
     sessionId: string,
     token: AgentViewRefreshToken,
@@ -83,7 +82,7 @@ interface AgentStore {
   dropSession: (sessionId: string) => void;
   setStop: (sessionId: string, action: StopCurrentRootRunAction | null) => void;
   setSend: (sessionId: string, action: SendAgentInputAction | null) => void;
-  setResume: (sessionId: string, action: ResumeRunAction | null) => void;
+  setRespond: (sessionId: string, action: RespondAction | null) => void;
   setSynchronize: (sessionId: string, action: SynchronizeSessionAction | null) => void;
   setRunCancellation: (sessionId: string, cancellation: RunCancellationAccess | null) => void;
   setRetryOpening: (sessionId: string, action: RetryOpeningAction | null) => void;
@@ -99,6 +98,7 @@ function advanceProjectionCounter(current: bigint): bigint {
 }
 
 const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
+  previews: [],
   view: EMPTY_AGENT_SESSION_VIEW,
   problem: ProblemPresentation.empty,
   viewEpoch,
@@ -107,7 +107,7 @@ const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
   refreshSequence: initialProjectionCounter,
   stop: null,
   send: null,
-  resume: null,
+  respond: null,
   synchronize: null,
   cancellation: null,
   openingCommands: [],
@@ -167,41 +167,8 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
   const useAgentStore = create<AgentStore>((set) => ({
     sessions: {},
     projectionGenerationSequence: initialProjectionCounter,
-    applyRunEvents: (sessionId, events) => {
-      let applied = false;
-      let generation = initialProjectionCounter;
-      const settlements: RootRunSettlement[] = [];
-      set((state) => {
-        if (events.length === 0) return state;
-        const prev = state.sessions[sessionId];
-        if (!prev) return state;
-        generation = prev.viewEpoch;
-        let view = prev.view;
-        for (const event of events) {
-          const agentEvent = runtimeAgentEvent(event);
-          const next = reduceAgentEvent(view, agentEvent);
-          const settlement = projectRootRunSettlement(
-            view,
-            next,
-            agentEvent.runId,
-            agentEvent.segmentId,
-          );
-          if (settlement) settlements.push(settlement);
-          view = next;
-        }
-        applied = true;
-        if (view === prev.view) return state;
-        return {
-          sessions: patchSession(state.sessions, sessionId, {
-            view,
-            viewRevision: advanceProjectionCounter(prev.viewRevision),
-          }),
-        };
-      });
-      // Rejected batches never publish partial lifecycle effects.
-      if (applied) publishSettlements(generation, settlements);
-      return applied;
-    },
+    setPreviews: (sessionId, previews) =>
+      set((state) => patchSessionState(state, sessionId, { previews })),
     appendLocalMessage: (sessionId, message) =>
       set((state) => {
         const sessions = patchView(state.sessions, sessionId, (view) =>
@@ -233,14 +200,14 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           view: prependEarlierHistory(entry.view, page),
         });
       }),
-    beginViewRefresh: (sessionId, queued) => {
+    beginViewRefresh: (sessionId, history) => {
       let token: AgentViewRefreshToken | null = null;
       set((state) => {
         const entry = state.sessions[sessionId];
         if (!entry) return state;
         const requestSequence = advanceProjectionCounter(entry.refreshSequence);
         const viewEpoch =
-          queued === "invalidate"
+          history === "invalidate"
             ? advanceProjectionCounter(state.projectionGenerationSequence)
             : entry.viewEpoch;
         token = {
@@ -254,12 +221,13 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         });
         return {
           sessions,
-          ...(queued === "invalidate" ? { projectionGenerationSequence: viewEpoch } : {}),
+          ...(history === "invalidate" ? { projectionGenerationSequence: viewEpoch } : {}),
         };
       });
       return token;
     },
     commitViewRefresh: (sessionId, token, view, openingCommands) => {
+      const settlements: RootRunSettlement[] = [];
       let committed = false;
       set((state) => {
         const entry = state.sessions[sessionId];
@@ -272,6 +240,18 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           return state;
         }
         committed = true;
+        const previous = entry.view;
+        if (entry.hasAuthoritativeSnapshot && previous.historyId === view.historyId) {
+          const roots = new Set([
+            selectCurrentRootRun(previous)?.id,
+            selectCurrentRootRun(view)?.id,
+          ]);
+          for (const id of roots) {
+            if (!id) continue;
+            const settlement = projectRootRunSettlement(previous, view, id);
+            if (settlement) settlements.push(settlement);
+          }
+        }
         return patchSessionState(state, sessionId, {
           view,
           ...(openingCommands ? { openingCommands } : {}),
@@ -279,6 +259,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           hasAuthoritativeSnapshot: true,
         });
       });
+      if (committed) publishSettlements(token.generation, settlements);
       return committed;
     },
     retireProjectionGeneration: (sessionIds) =>
@@ -306,6 +287,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           const entry = sessions[sessionId];
           if (!entry) continue;
           sessions = patchSession(sessions, sessionId, {
+            previews: [],
             view: EMPTY_AGENT_SESSION_VIEW,
             openingCommands: [],
             problem: ProblemPresentation.empty,
@@ -349,8 +331,8 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       set((state) => patchSessionState(state, sessionId, { stop: action })),
     setSend: (sessionId, action) =>
       set((state) => patchSessionState(state, sessionId, { send: action })),
-    setResume: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { resume: action })),
+    setRespond: (sessionId, action) =>
+      set((state) => patchSessionState(state, sessionId, { respond: action })),
     setRetryOpening: (sessionId, action) =>
       set((state) => patchSessionState(state, sessionId, { retryOpening: action })),
     projectOpeningAccepted: (sessionId, idempotencyKey) =>
@@ -396,9 +378,9 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       return owner;
     }
 
-    begin(sessionId: string, queued: QueuedRunEvents): AgentViewRefreshToken | null {
+    begin(sessionId: string, history: HistoryRefresh): AgentViewRefreshToken | null {
       if (!this.#ownsGeneration()) return null;
-      return useAgentStore.getState().beginViewRefresh(sessionId, queued);
+      return useAgentStore.getState().beginViewRefresh(sessionId, history);
     }
 
     commit(

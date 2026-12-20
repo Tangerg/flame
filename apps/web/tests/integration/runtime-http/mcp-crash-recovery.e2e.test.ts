@@ -2,48 +2,44 @@ import { watch } from "node:fs";
 import { join } from "node:path";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { killedMCPToolName } from "./fakeProvider";
+
 import { useRuntimeFixture } from "./fixture";
-import {
-  collectRunEvents,
-  originalOpeningEvents,
-  waitForUserMCPConnection,
-  watchRuntimeEvents,
-  within,
-} from "./observation";
+import { awaitRun, waitForUserMCPConnection, watchCatalog, within, runKey } from "./observation";
 
 describe("Runtime HTTP MCP crash recovery", () => {
   const fixture = useRuntimeFixture("mcp-crash", { packages: ["mcp", "providers"] });
 
   it("marks an in-flight Tool incomplete and its Run lost after SIGKILL", async () => {
     const server = "http-e2e-kill";
-    const serverId = { origin: { type: "user" as const }, name: server };
     const markerName = "sigkill-tool-call-arrived";
     const toolCallMarker = join(fixture.root, markerName);
-    const connection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
-    await fixture.client.mcp.create({
-      connection: {
-        type: "stdio",
-        command: process.execPath,
-        args: [fixture.mcpFixturePath, `--hold-tool-call=${toolCallMarker}`],
-      },
+    const connection = await watchCatalog(fixture.client, { topics: [{ name: "mcp" }] });
+    const { id: serverId } = await fixture.client.mcp.create({
+      connection: await fixture.stdio([
+        fixture.mcpFixturePath,
+        `--hold-tool-call=${toolCallMarker}`,
+      ]),
       description: "SIGKILL Tool recovery fixture",
       enabled: true,
-      handshakeSeconds: 0,
+      handshakeMs: 30000,
       name: server,
     });
     const pingTools = await fixture.awaitMCPTools(serverId, (tools) =>
       tools.some((tool) => tool.name === "ping"),
     );
-    const ping = pingTools.find((tool) => tool.name === "ping")!;
+    const ping = await fixture.mcpToolID(
+      serverId,
+      pingTools.find((tool) => tool.name === "ping")!.name,
+    );
     await fixture.client.rules.put({
       rulesVersion: (await fixture.client.rules.list()).version,
-      spec: { tool: ping.identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
+      spec: { tool: ping, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
     await expect(
-      waitForUserMCPConnection(fixture.client, connection.events, server),
+      waitForUserMCPConnection(fixture.client, connection.events, serverId),
     ).resolves.toMatchObject({
-      status: { type: "connected", toolCount: 1 },
+      state: "ready",
+      toolCount: 1,
     });
     await connection.close();
 
@@ -58,24 +54,27 @@ describe("Runtime HTTP MCP crash recovery", () => {
     watcher.on("error", arrival.reject);
     onTestFinished(() => watcher.close());
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.card.session.id),
-      input: [{ type: "text", text: "E2E_FORCE_KILL_TOOL remain active until process death." }],
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_FORCE_KILL_TOOL remain active until process death." }],
     });
-    const runId = asRunId(started.result.runId);
-    const events = collectRunEvents(originalOpeningEvents(started));
+    const runId = asRunId(started.runId);
+    const events = awaitRun(fixture.client, started);
     await Promise.race([
       arrival.promise,
       events.then(() => {
         throw new Error("Run ended before the MCP peer received its tool call");
       }),
     ]);
-    const items = await fixture.client.items.list({ scope: { type: "run", runId } });
+    const items = await fixture.client.items.list(runKey(started));
     expect(items.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          type: "toolCall",
-          status: "running",
-          tool: expect.objectContaining({ name: killedMCPToolName }),
+          kind: "tool",
+          state: "open",
+          body: expect.objectContaining({
+            type: "tool",
+            tool: ping,
+          }),
         }),
       ]),
     );
@@ -100,14 +99,15 @@ describe("Runtime HTTP MCP crash recovery", () => {
       status: "finished",
       outcome: { kind: "lost", lossReason: expect.any(String) },
     });
-    await expect(
-      fixture.client.items.list({ scope: { type: "run", runId } }),
-    ).resolves.toMatchObject({
+    await expect(fixture.client.items.list(runKey(started))).resolves.toMatchObject({
       items: expect.arrayContaining([
         expect.objectContaining({
-          type: "toolCall",
-          status: "incomplete",
-          tool: expect.objectContaining({ name: killedMCPToolName }),
+          kind: "tool",
+          state: "failed",
+          body: expect.objectContaining({
+            type: "tool",
+            tool: ping,
+          }),
         }),
       ]),
     });

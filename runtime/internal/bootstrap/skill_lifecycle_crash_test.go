@@ -3,10 +3,13 @@ package bootstrap
 import (
 	"context"
 	"database/sql/driver"
+	json "encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -21,13 +24,13 @@ const (
 	skillMoveBeforeRename  = "before_rename"
 	skillMoveBeforeReceipt = "before_receipt"
 	skillMoveCrashName     = "original-skill"
-	skillMoveCrashKey      = "original-skill-move"
+	skillMoveCrashKey      = "test-command-original-skill-move"
 	skillMoveCrashDocument = "---\nname: original-skill\ndescription: Keep all authored resources.\n---\nFollow the original instructions.\n"
 	skillMoveCrashResource = "original skill resource"
 )
 
 func TestSkillMoveCrashHelper(t *testing.T) {
-	method := delivery.Name(os.Getenv(skillMoveCrashVariable))
+	method := protocol.SkillState(os.Getenv(skillMoveCrashVariable))
 	if method == "" {
 		return
 	}
@@ -43,15 +46,23 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 		}); err != nil {
 		t.Fatal(err)
 	}
-	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
+	runtime := restartAfterSkillMove(t)
+	request := skillMoveQuery(runtime, skillMoveCrashName, method)
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "original-move.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	cut := "BEFORE UPDATE OF payload ON idempotency_records"
 	if point == skillMoveBeforeRename {
 		cut = "AFTER INSERT ON pending_skill_move"
 	}
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_move_settlement
 		`+cut+` BEGIN SELECT test_skill_lifecycle_crash(); END`)
-	result := callSkillMove(t.Context(), host.Endpoint(), method, skillMoveCrashKey)
-	if point == skillMoveBeforeRename && errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	result := callSkillMove(t.Context(), runtime, request, skillMoveCrashKey)
+	if point == skillMoveBeforeRename && errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		os.Exit(commandCrashExit)
 	}
 	t.Fatalf("receipt cutpoint was not reached: %v", result.Failure)
@@ -60,18 +71,18 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 func TestSkillLifecycleAcknowledgementSurvivesAbruptProcessExit(t *testing.T) {
 	for _, test := range []struct {
 		name            string
-		method, reverse delivery.Name
+		method, reverse protocol.SkillState
 	}{
-		{"archive", delivery.SkillsLibraryArchive, delivery.SkillsLibraryRestore},
-		{"restore", delivery.SkillsLibraryRestore, delivery.SkillsLibraryArchive},
+		{"archive", protocol.SkillArchived, protocol.SkillActive},
+		{"restore", protocol.SkillActive, protocol.SkillArchived},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			source, destination := crashSkillMove(t, test.method, skillMoveBeforeReceipt)
 			endpoint := restartAfterSkillMove(t)
-			if result := callSkillMove(t.Context(), endpoint, test.reverse, "reverse-skill-move"); result.Failure != nil {
+			if result := callSkillMove(t.Context(), endpoint, skillMoveQuery(endpoint, skillMoveCrashName, test.reverse), fixtureCommandKey("reverse-skill-move")); result.Failure != nil {
 				t.Fatalf("later move before replay: %v", result.Failure)
 			}
-			if result := callSkillMove(t.Context(), endpoint, test.method, skillMoveCrashKey); result.Failure != nil || result.Value != (struct{}{}) {
+			if result := callSkillMove(t.Context(), endpoint, originalMove(t), skillMoveCrashKey); result.Failure != nil || result.Value.(*protocol.ManagedSkill).State != test.method {
 				t.Fatalf("original %s acknowledgement: %+v, %v", test.method, result.Value, result.Failure)
 			}
 			assertSkillMoveLocation(t, source, destination, skillMoveCrashResource)
@@ -80,7 +91,7 @@ func TestSkillLifecycleAcknowledgementSurvivesAbruptProcessExit(t *testing.T) {
 }
 
 func TestSkillMoveReceiptRefusesAnIdenticallyNamedReplacement(t *testing.T) {
-	source, destination := crashSkillMove(t, delivery.SkillsLibraryArchive, skillMoveBeforeReceipt)
+	source, destination := crashSkillMove(t, protocol.SkillArchived, skillMoveBeforeReceipt)
 	retained := filepath.Join(os.Getenv("FLAME_HOME"), "retained-original")
 	if err := os.Rename(destination, retained); err != nil {
 		t.Fatal(err)
@@ -88,9 +99,9 @@ func TestSkillMoveReceiptRefusesAnIdenticallyNamedReplacement(t *testing.T) {
 	const otherResource = "different authored resource"
 	writeSkillMoveFixture(t, destination, otherResource)
 	endpoint := restartAfterSkillMove(t)
-	for _, key := range []string{skillMoveCrashKey, "new-skill-archive"} {
-		result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryArchive, key)
-		if !errors.Is(result.Failure, protocol.ErrSkillNotFound) {
+	for _, key := range []string{skillMoveCrashKey, fixtureCommandKey("new-skill-archive")} {
+		result := callSkillMove(t.Context(), endpoint, originalMove(t), key)
+		if !errors.Is(result.Failure, protocol.ErrSourceChanged) {
 			t.Fatalf("archive acknowledges the replacement for %q: %v", key, result.Failure)
 		}
 	}
@@ -109,16 +120,16 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 		{name: "edited", change: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			source, destination := crashSkillMove(t, delivery.SkillsLibraryArchive, skillMoveBeforeRename)
+			source, destination := crashSkillMove(t, protocol.SkillArchived, skillMoveBeforeRename)
 			if test.change {
 				if err := os.WriteFile(filepath.Join(source, skills.SkillFile), []byte(skillMoveCrashDocument+"New revision.\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
 			endpoint := restartAfterSkillMove(t)
-			result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryArchive, skillMoveCrashKey)
+			result := callSkillMove(t.Context(), endpoint, originalMove(t), skillMoveCrashKey)
 			if test.change {
-				if !errors.Is(result.Failure, protocol.ErrSkillNotFound) {
+				if !errors.Is(result.Failure, protocol.ErrSourceChanged) {
 					t.Fatalf("edited source acknowledged: %v", result.Failure)
 				}
 				assertSkillMoveLocation(t, source, destination, skillMoveCrashResource)
@@ -133,17 +144,18 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 }
 
 func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
-	for _, method := range []delivery.Name{delivery.SkillsLibraryArchive, delivery.SkillsLibraryRestore} {
-		t.Run(method.String(), func(t *testing.T) {
+	for _, method := range []protocol.SkillState{protocol.SkillArchived, protocol.SkillActive} {
+		t.Run(string(method), func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			source := filepath.Join(home, "skills", skillMoveCrashName)
 			destination := filepath.Join(home, "skills", "_archive", skillMoveCrashName)
-			if method == delivery.SkillsLibraryRestore {
+			if method == protocol.SkillActive {
 				source, destination = destination, source
 			}
 			writeSkillMoveFixture(t, source, skillMoveCrashResource)
-			result := callSkillMove(t.Context(), restartAfterSkillMove(t), method, "")
+			runtime := restartAfterSkillMove(t)
+			result := callSkillMove(t.Context(), runtime, skillMoveQuery(runtime, skillMoveCrashName, method), "")
 			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 			}
@@ -159,38 +171,41 @@ func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
 	destination := filepath.Join(home, "skills", "_archive", skillMoveCrashName)
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
 	endpoint := restartAfterSkillMove(t)
+	request := skillMoveQuery(endpoint, skillMoveCrashName, protocol.SkillArchived)
 	allowReceipt := refuseCommandReceipt(t, home)
-	result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryArchive, skillMoveCrashKey)
+	result := callSkillMove(t.Context(), endpoint, request, skillMoveCrashKey)
 	allowReceipt()
-	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		t.Fatalf("refused archive receipt: %v", result.Failure)
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
-	const restoreKey = "restore-after-refusal"
-	if result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryRestore, restoreKey); !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	const restoreKey = "test-command-restore-after-refusal"
+	restore := skillMoveQuery(endpoint, skillMoveCrashName, protocol.SkillActive)
+	if result := callSkillMove(t.Context(), endpoint, restore, restoreKey); !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		t.Fatalf("a different key advanced the unsettled move: %+v, %v", result.Value, result.Failure)
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
-	if result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryArchive, skillMoveCrashKey); result.Failure != nil {
+	if result := callSkillMove(t.Context(), endpoint, request, skillMoveCrashKey); result.Failure != nil {
 		t.Fatalf("original archive receipt: %v", result.Failure)
 	}
-	if result := callSkillMove(t.Context(), endpoint, delivery.SkillsLibraryRestore, restoreKey); result.Failure != nil {
+	if result := callSkillMove(t.Context(), endpoint, restore, restoreKey); result.Failure != nil {
 		t.Fatalf("later restore with its original key: %v", result.Failure)
 	}
 	assertSkillMoveLocation(t, source, destination, skillMoveCrashResource)
 }
 
-func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, destination string) {
+func crashSkillMove(t *testing.T, method protocol.SkillState, point string) (source, destination string) {
 	t.Helper()
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source = filepath.Join(home, "skills", skillMoveCrashName)
 	destination = filepath.Join(home, "skills", "_archive", skillMoveCrashName)
-	if method == delivery.SkillsLibraryRestore {
+	if method == protocol.SkillActive {
 		source, destination = destination, source
 	}
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
-	requireCrash(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
+	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
+	requireCrash(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+string(method), skillMoveCutVariable+"="+point)
 	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_move_settlement")
 	if point == skillMoveBeforeRename {
 		if err := os.Remove(filepath.Dir(destination)); err != nil {
@@ -203,10 +218,30 @@ func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, d
 	return source, destination
 }
 
-func restartAfterSkillMove(t *testing.T) *delivery.Endpoint {
+func restartAfterSkillMove(t *testing.T) *poMCPRuntime {
 	t.Helper()
-	host, _, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	return host.Endpoint()
+	home := os.Getenv("FLAME_HOME")
+	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
+	cfg := protocolRuntimeConfigWithRunner(t, openProtocolStores(t), newReplyStub("unused"), runner)
+	cfg.skillsUserDir = filepath.Join(home, "skills")
+	r := poMCPOpen(t, cfg)
+	if len(r.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation]).Data) == 0 {
+		poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
+	}
+	return r
+}
+
+func originalMove(t *testing.T) protocol.SetSkillStateRequest {
+	t.Helper()
+	var request protocol.SetSkillStateRequest
+	data, err := os.ReadFile(filepath.Join(os.Getenv("FLAME_HOME"), "original-move.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &request); err != nil {
+		t.Fatal(err)
+	}
+	return request
 }
 
 func writeSkillMoveFixture(t *testing.T, directory, resource string) {
@@ -232,6 +267,6 @@ func assertSkillMoveLocation(t *testing.T, present, absent, resource string) {
 	}
 }
 
-func callSkillMove(ctx context.Context, endpoint *delivery.Endpoint, method delivery.Name, key string) protocol.OperationResult {
-	return endpoint.Invoke(ctx, method, protocol.SkillNameRequest{Name: skillMoveCrashName}, protocol.CallMetadata{IdempotencyKey: key})
+func callSkillMove(ctx context.Context, r *poMCPRuntime, request protocol.SetSkillStateRequest, key string) protocol.OperationResult {
+	return r.Endpoint().Invoke(ctx, delivery.SkillsSetState, request, protocol.CommandOptions{IdempotencyKey: key})
 }

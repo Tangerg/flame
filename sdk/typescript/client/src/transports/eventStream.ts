@@ -25,7 +25,8 @@ export function admitStreamFrame(
   if (event.event !== sseMessageEvent) throw invalid("$.event", "must use the rpc event name");
   const message = parseRpcMessage(event.data);
   if (!message) throw invalid("$", "must contain a valid JSON-RPC envelope");
-  if (cursor && isResponse(message)) throw invalid("$.id", "is only valid on event notifications");
+  if ((cursor || event.id !== undefined) && isResponse(message))
+    throw invalid("$.id", "is only valid on event notifications");
   return message;
 }
 

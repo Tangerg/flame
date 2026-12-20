@@ -66,16 +66,16 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	server := runtime.createUserServer(protocol.MCPServerCandidate{
-		Name: "notes", Enabled: true, HandshakeSeconds: 0,
-		Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: transport.URL},
-	}, "register-notes")
+	server := runtime.createUserServer(protocol.MCPServerDraft{
+		Name: "notes", Enabled: true, HandshakeMS: 5000,
+		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: transport.URL},
+	}, fixtureCommandKey("register-notes"))
 	tools := runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 2 })
 	if !slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Title == title && tool.ModelName == modelTool }) {
 		t.Fatalf("advertised tool lost its title or call name: %+v", tools)
 	}
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "titled tool"})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "titled tool"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "the titled Tool call")
-	finished, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %+v, %v", finished, err)
 	}

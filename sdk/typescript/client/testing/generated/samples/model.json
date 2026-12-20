@@ -1,24 +1,42 @@
 {
-  "id": "claude-sonnet-4-5",
+  "model": "claude-sonnet-4-5",
   "provider": "anthropic",
-  "displayName": "Claude Sonnet 4.5",
-  "tokenLimits": {
-    "contextWindow": 200000
+  "name": "Claude Sonnet 4.5",
+  "limits": {
+    "context": "200000"
   },
+  "enabled": true,
+  "default": false,
+  "deprecated": false,
   "capabilities": {
     "reasoning": true,
-    "toolUse": true,
-    "inputModalities": ["text", "image"]
+    "tools": true,
+    "structured": false,
+    "efforts": [],
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ]
+  },
+  "options": {
+    "type": "object",
+    "additionalProperties": false
   },
   "pricing": [
     {
-      "inputUsdPerMillionTokens": 3,
-      "outputUsdPerMillionTokens": 15
+      "aboveInput": "0",
+      "currency": "USD",
+      "input": "3",
+      "output": "15"
     },
     {
-      "aboveInputTokens": 200000,
-      "inputUsdPerMillionTokens": 6,
-      "outputUsdPerMillionTokens": 22.5
+      "aboveInput": "200000",
+      "currency": "USD",
+      "input": "6",
+      "output": "22.5"
     }
   ]
 }

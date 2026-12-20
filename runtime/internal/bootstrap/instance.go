@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -76,13 +75,18 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 			err = errors.Join(err, directory.Close())
 		}
 	}()
+	for index, path := range cfg.ConfigDirectories {
+		if path == cfg.DataDirectory {
+			cfg.ConfigDirectories[index] = directory.directory
+		}
+	}
 	cfg.DataDirectory = directory.directory
 
 	buildID, err := buildIDFromFile(executable)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
-	settings, err := config.Load(cfg.ConfigDirectories)
+	settings, err := config.Load(cfg.ConfigDirectories, cfg.DataDirectory)
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
@@ -157,14 +161,9 @@ func BuildVersion() string {
 func (i InstanceConfig) serverInfo() protocol.ServerInfo {
 	info := i.ServerInfo
 	info.InstanceID = delivery.NewInstanceID()
-	if info.Name == "" {
-		info.Name = identity.ProductName
+	if info.Build == "" {
+		info.Build = BuildVersion()
 	}
-	if info.Version == "" {
-		info.Version = BuildVersion()
-	}
-	info.Home = i.UserHome
-	info.DefaultWorkspace = protocol.WorkspaceRef{Path: i.DefaultWorkspacePath}
 	return info
 }
 

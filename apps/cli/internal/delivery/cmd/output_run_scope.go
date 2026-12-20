@@ -27,60 +27,6 @@ func (r *outputRunScope) bind(run conversation.Run) error {
 	return nil
 }
 
-func (r *outputRunScope) accept(envelope conversation.RunEvent) error {
-	if started, opening := envelope.Event.(conversation.SegmentStarted); opening {
-		return r.acceptSegmentStarted(envelope.RunID, started.Run)
-	}
-	if _, exists := r.members[envelope.RunID]; !exists {
-		return fmt.Errorf("event references unknown run %s", envelope.RunID)
-	}
-	return validateRunEventOwnership(envelope)
-}
-
-func (r *outputRunScope) acceptSegmentStarted(envelopeRunID string, run conversation.Run) error {
-	if run.ID != envelopeRunID {
-		return fmt.Errorf("segment start run %s does not match envelope %s", run.ID, envelopeRunID)
-	}
-	if run.Lineage.IsRoot() {
-		return r.bind(run)
-	}
-	if r.rootID == "" || run.Lineage.RootRunID() != r.rootID {
-		return fmt.Errorf("child run %s does not belong to root %s", run.ID, r.rootID)
-	}
-	r.ensureMembers()
-	if _, exists := r.members[run.Lineage.ParentRunID()]; !exists {
-		return fmt.Errorf("child run %s has unknown parent %s", run.ID, run.Lineage.ParentRunID())
-	}
-	if lineage, exists := r.members[run.ID]; exists && lineage != run.Lineage {
-		return fmt.Errorf("child run %s changed lineage", run.ID)
-	}
-	r.members[run.ID] = run.Lineage
-	return nil
-}
-
-func validateRunEventOwnership(envelope conversation.RunEvent) error {
-	switch event := envelope.Event.(type) {
-	case conversation.BlockStarted:
-		if event.Block.RunID != envelope.RunID {
-			return fmt.Errorf("block %s belongs to run %s, not %s", event.Block.ID, event.Block.RunID, envelope.RunID)
-		}
-	case conversation.BlockCompleted:
-		if event.Block.RunID != envelope.RunID {
-			return fmt.Errorf("block %s belongs to run %s, not %s", event.Block.ID, event.Block.RunID, envelope.RunID)
-		}
-	case conversation.SegmentFinished:
-		if event.Run.ID != envelope.RunID {
-			return fmt.Errorf("segment of run %s finished run %s", envelope.RunID, event.Run.ID)
-		}
-		for _, interrupt := range event.Interrupts {
-			if conversation.InterruptRunID(interrupt) != envelope.RunID {
-				return fmt.Errorf("interrupt for run %s carries an interrupt from run %s", envelope.RunID, conversation.InterruptRunID(interrupt))
-			}
-		}
-	}
-	return nil
-}
-
 func (r *outputRunScope) restore(snapshot conversation.SessionSnapshot, rootID string) error {
 	run, exists := snapshot.RunByID(rootID)
 	if !exists {
@@ -101,8 +47,6 @@ func (r *outputRunScope) contains(runID string) bool {
 	_, exists := r.members[runID]
 	return exists
 }
-
-func (r *outputRunScope) isRoot(runID string) bool { return runID != "" && runID == r.rootID }
 
 func (r *outputRunScope) isChild(runID string) bool {
 	lineage, exists := r.members[runID]

@@ -29,15 +29,14 @@ export const en: Record<string, string> = {
   "mcp.signingIn.aria": "Signing in to {{server}}…",
   "mcp.reconnect": "Reconnect",
   "mcp.reconnect.aria": "Reconnect {{server}}",
-  "mcp.status.connected": "Connected",
+  "mcp.status.ready": "Connected",
   "mcp.status.disabled": "Disabled",
   "mcp.status.disconnected": "Disconnected",
   "mcp.status.connecting": "Connecting…",
   "mcp.status.failed": "Connection failed",
-  "mcp.status.needsAuth": "Sign-in required",
+  "mcp.status.authorizationRequired": "Sign-in required",
   "mcp.form.name.aria": "Server name",
   "mcp.form.transport.aria": "Transport",
-  "mcp.form.command.aria": "Command",
   "mcp.form.args": "Arguments",
   "mcp.form.args.add": "Add argument",
   "mcp.form.args.value": "Argument",
@@ -47,28 +46,23 @@ export const en: Record<string, string> = {
   "mcp.form.env.clear": "Remove stored environment",
   "mcp.form.env.targetChanged":
     "The process target changed. Enter a replacement environment or remove the stored values.",
-  "mcp.form.dir.aria": "Working directory",
   "mcp.form.url.aria": "Server URL",
   "mcp.form.auth.placeholder": "Authorization token (optional)",
   "mcp.form.auth.keep": "Leave blank to keep the stored token",
   "mcp.form.auth.clear": "Remove stored authorization",
   "mcp.form.auth.originChanged":
-    "The endpoint origin changed. Enter new authorization or remove the stored value.",
+    "The endpoint changed. Enter new authorization or remove the stored value.",
   "mcp.form.auth.aria": "Authorization token",
   "mcp.form.headers": "Request headers",
   "mcp.form.headers.add": "Add header",
   "mcp.form.headers.invalid": "Use a different name for each request header.",
   "mcp.form.headers.clear": "Remove stored headers",
   "mcp.form.headers.originChanged":
-    "The endpoint origin changed. Enter replacement headers or remove the stored values.",
+    "The endpoint changed. Enter replacement headers or remove the stored values.",
   "mcp.form.rows.name": "Name",
   "mcp.form.rows.value": "Value",
   "mcp.form.rows.remove": "Remove row",
   "mcp.form.rows.replace": "Replace saved values",
-  "mcp.form.timeout": "Handshake timeout (seconds)",
-  "mcp.form.timeout.none": "No limit",
-  "mcp.form.timeout.invalid":
-    "Enter a whole number from 1 to {{maximum}} seconds, or leave blank for no time limit.",
   "mcp.form.description.aria": "Description",
   "mcp.import": "Import from JSON",
   "mcp.import.config": "JSON configuration",
@@ -86,7 +80,6 @@ export const en: Record<string, string> = {
   "mcp.tools.enable.aria": "Enable {{tool}}",
   "mcp.tools.autoApprove.aria": "Auto-approve {{tool}}",
   "mcp.error.loadTools": "Couldn’t load tools",
-  "mcp.error.loadToolVisibility": "Couldn’t load tool visibility",
   "mcp.error.loadAutoApproveRules": "Couldn’t load auto-approve rules",
   "mcp.testOutcome.timedOut":
     "Connection test timed out. Check the server and review the handshake timeout.",
@@ -109,7 +102,7 @@ export const en: Record<string, string> = {
   "command.confirmed": "Original outcome confirmed",
   "read.retained": "The last accepted read is retained.",
   "mcp.import.unsupportedTransport":
-    "Unsupported “type” for server “{{server}}”. Use “stdio” or “streamableHttp”.",
+    "Unsupported “type” for server “{{server}}”. Use “stdio” or “http”.",
   "mcp.import.headerConflict":
     "Server “{{server}}” declares “{{header}}” more than once. Keep one declaration.",
   title: "MCP servers",
@@ -127,6 +120,22 @@ export const en: Record<string, string> = {
     "Give server “{{server}}” either a command or a URL.",
   "mcp.import.missingCommand": "Add a command for server “{{server}}”.",
   "mcp.import.missingUrl": "Add a URL for server “{{server}}”.",
+  "mcp.form.program": "Allowed program",
+  "mcp.form.program.none":
+    "No programs are enabled in the Runtime configuration.",
+  "mcp.form.program.choose": "Choose a program",
+  "mcp.form.workspace": "Workspace",
+  "mcp.form.workspace.default": "No workspace",
+  "mcp.form.args.replace": "Replace saved arguments",
+  "mcp.form.args.required":
+    "Re-enter the hidden arguments to change the launch settings.",
+  "mcp.form.clearFirst":
+    "Remove saved credentials before switching transports.",
+  "mcp.form.timeout": "Handshake timeout (ms)",
+  "mcp.form.timeout.invalid": "Enter a whole number from 1 to {{maximum}} ms.",
+  "mcp.import.launch":
+    "Choose an allowed program for {{server}} and a workspace if a directory was specified.",
+  "mcp.tools.unavailable": "Currently unavailable",
   "mcp.import.invalidTimeout":
-    "For server “{{server}}”, enter a whole number from 1 to {{maximum}} seconds or omit the handshake timeout.",
+    "{{server}} · Enter a whole number from 1 to {{maximum}} ms.",
 };

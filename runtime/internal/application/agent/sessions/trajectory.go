@@ -2,24 +2,20 @@ package sessions
 
 import (
 	"context"
-	"errors"
-	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
-
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
 type TrajectoryKind string
 
 const (
 	TrajectoryKindRun      TrajectoryKind = "run"
-	TrajectoryKindEndpoint TrajectoryKind = "endpoint"
-	TrajectoryKindModel    TrajectoryKind = "model"
+	TrajectoryKindEndpoint TrajectoryKind = "attempt"
+	TrajectoryKindModel    TrajectoryKind = "invocation"
 	TrajectoryKindItem     TrajectoryKind = "item"
 )
 
@@ -27,7 +23,7 @@ type TrajectoryEntry interface {
 	Position() TrajectoryPosition
 }
 
-type TrajectoryRun struct{ Run run.Run }
+type TrajectoryRun struct{ RunRecord }
 
 type TrajectoryModel struct {
 	RunID      identity.RunID
@@ -61,72 +57,85 @@ type TrajectoryPosition struct {
 	ID         string
 }
 
-const trajectoryKeyFields = 3
-
-func (p TrajectoryPosition) key() []string {
-	key := [trajectoryKeyFields]string{strconv.FormatInt(p.OccurredAt.UnixNano(), 10), string(p.Kind), p.ID}
-	return key[:]
+type trajectoryAnnotations interface {
+	ListSession(context.Context, identity.SessionID) ([]annotation.Entry, error)
+}
+type trajectoryTools interface {
+	ListSession(context.Context, identity.SessionID) ([]RecordedToolAttempt, error)
 }
 
-func (p TrajectoryPosition) validate() error {
-	switch p.Kind {
-	case TrajectoryKindRun:
-		return identity.ValidateRun(p.ID)
-	case TrajectoryKindModel, TrajectoryKindEndpoint:
-		return runs.ValidateInvocation(p.ID)
-	case TrajectoryKindItem:
-		return identity.ValidateItem(p.ID)
-	default:
-		return errors.New("sessions: unknown trajectory kind")
-	}
+type TrajectoryFilter struct {
+	SessionID       identity.SessionID
+	HistoryID       string
+	RunID           identity.RunID
+	IncludeChildren bool
+	RootsOnly       bool
+	ItemID          identity.ItemID
+	Kind            string
+}
+type TrajectoryBatch struct {
+	Entries     []TrajectoryEntry
+	Annotations []annotation.Entry
+	Tools       []RecordedToolAttempt
 }
 
-func (c *QueryCoordinator) ListTrajectoryPage(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, cursor string, limit pagination.RequestedLimit) (pagination.Page[TrajectoryEntry], error) {
-	const namespace = "session-trajectory"
-	if err := sessionID.Validate(); err != nil {
-		return pagination.Page[TrajectoryEntry]{}, err
+func (c *QueryCoordinator) CheckTrajectory(ctx context.Context, f TrajectoryFilter) error {
+	return c.readSnapshot(ctx, func(tx context.Context) error { return c.checkTrajectory(tx, f) })
+}
+func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilter) error {
+	if err := c.checkHistory(ctx, f.SessionID, f.HistoryID); err != nil {
+		return err
 	}
-	filters := []string{sessionID.String(), strconv.FormatBool(includeDescendants)}
-	key, err := pagination.Decode(cursor, namespace, filters)
-	if err != nil {
-		return pagination.Page[TrajectoryEntry]{}, err
-	}
-	anchor, err := trajectoryAnchor(key)
-	if err != nil {
-		return pagination.Page[TrajectoryEntry]{}, err
-	}
-	size, err := limit.Resolve(trajectoryPageLimit)
-	if err != nil {
-		return pagination.Page[TrajectoryEntry]{}, err
-	}
-	rows, more, err := c.sessions.PageTrajectory(ctx, sessionID, includeDescendants, anchor, size)
-	if err != nil {
-		return pagination.Page[TrajectoryEntry]{}, err
-	}
-	page := pagination.Page[TrajectoryEntry]{Rows: rows}
-	if more {
-		page.NextCursor, err = pagination.Encode(namespace, filters, rows[len(rows)-1].Position().key())
-		if err != nil {
-			return pagination.Page[TrajectoryEntry]{}, err
+	if !f.RunID.IsZero() {
+		if _, err := c.RunDetail(ctx, f.RunID, f.SessionID, f.HistoryID); err != nil {
+			return err
 		}
 	}
-	return page, nil
+	return nil
 }
 
-func trajectoryAnchor(key []string) (*TrajectoryPosition, error) {
-	if len(key) == 0 {
-		return nil, nil
-	}
-	if len(key) != trajectoryKeyFields {
-		return nil, pagination.ErrInvalidCursor
-	}
-	occurredAt, err := strconv.ParseInt(key[0], 10, 64)
-	if err != nil {
-		return nil, pagination.ErrInvalidCursor
-	}
-	position := TrajectoryPosition{OccurredAt: time.Unix(0, occurredAt).UTC(), Kind: TrajectoryKind(key[1]), ID: key[2]}
-	if err := position.validate(); err != nil {
-		return nil, pagination.ErrInvalidCursor
-	}
-	return &position, nil
+// Visit in bounded batches inside one read transaction so annotation heads,
+// attempt settlements and Item revisions refer to the same evidence.
+func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilter, export bool, visit func(context.Context, TrajectoryBatch) error) error {
+	return c.readSnapshot(ctx, func(tx context.Context) error {
+		if err := c.checkTrajectory(tx, f); err != nil {
+			return err
+		}
+		if export {
+			n, size, err := c.sessions.TrajectoryExportSize(tx, f.SessionID)
+			if err != nil {
+				return err
+			}
+			if n > MaximumTrajectoryExportRecords || size > MaximumTrajectoryExportBytes {
+				return ErrExportTooLarge
+			}
+		}
+		notes, err := c.annotations.ListSession(tx, f.SessionID)
+		if err != nil {
+			return err
+		}
+		batch := TrajectoryBatch{Annotations: notes}
+		if f.Kind == "" || f.Kind == "toolAttempt" {
+			batch.Tools, err = c.toolAttempts.ListSession(tx, f.SessionID)
+			if err != nil {
+				return err
+			}
+		}
+		var anchor *TrajectoryPosition
+		for {
+			rows, more, err := c.sessions.PageTrajectory(tx, f, anchor, 100)
+			if err != nil {
+				return err
+			}
+			batch.Entries = rows
+			if err := visit(tx, batch); err != nil {
+				return err
+			}
+			if !more {
+				return nil
+			}
+			anchor = new(rows[len(rows)-1].Position())
+			batch = TrajectoryBatch{}
+		}
+	})
 }

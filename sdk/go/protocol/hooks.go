@@ -2,10 +2,6 @@ package protocol
 
 import "github.com/Tangerg/flame/sdk/go/hook"
 
-type ListHooksRequest struct {
-	Workspace WorkspaceRef `json:"workspace"`
-}
-
 //flame:enum
 type HookEvent string
 
@@ -19,13 +15,14 @@ const (
 	HookEventNotification     = HookEvent(hook.Notification)
 )
 
-type HookInfo struct {
+type Hook struct {
+	ID            string             `json:"id"`
 	Event         HookEvent          `json:"event"`
 	Matcher       string             `json:"matcher,omitempty"`
 	Command       string             `json:"command,omitempty"`
 	Inject        string             `json:"inject,omitempty"`
-	TimeoutMillis int                `json:"timeoutMillis,omitzero"`
-	FailurePolicy hook.FailurePolicy `json:"failurePolicy,omitempty"`
+	TimeoutMS     int                `json:"timeoutMs"`
+	FailurePolicy hook.FailurePolicy `json:"failurePolicy"`
 	Scope         HookScope          `json:"scope"`
 	Source        string             `json:"source"`
 	Active        bool               `json:"active"`
@@ -39,13 +36,14 @@ const (
 	HookScopeRepository = HookScope(hook.ScopeRepository)
 )
 
-type HooksListResult struct {
-	RepositoryRoot    string     `json:"repositoryRoot,omitempty"`
-	RepositoryTrusted bool       `json:"repositoryTrusted"`
-	Hooks             []HookInfo `json:"hooks"`
+type Hooks struct {
+	Version string `json:"version"`
+	Root    *Root  `json:"root,omitzero"`
+	Trusted bool   `json:"trusted"`
+	Items   []Hook `json:"items"`
 }
-
 type SetHookTrustRequest struct {
-	RepositoryRoot string `json:"repositoryRoot"`
-	Trusted        bool   `json:"trusted"`
+	WorkspaceID string `json:"workspaceId"`
+	Version     string `json:"version"`
+	Trusted     bool   `json:"trusted"`
 }

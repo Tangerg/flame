@@ -175,17 +175,18 @@ const (
 )
 
 type EndpointEvidenceRule struct {
-	State    InvocationState
-	Response bool
-	Failure  bool
-	Settled  bool
+	State            InvocationState
+	Response         bool
+	ResponseOptional bool
+	Failure          bool
+	Settled          bool
 }
 
 func EndpointEvidenceRules() []EndpointEvidenceRule {
 	return []EndpointEvidenceRule{
 		{State: InvocationStarted},
 		{State: InvocationCompleted, Response: true, Settled: true},
-		{State: InvocationFailed, Response: true, Failure: true, Settled: true},
+		{State: InvocationFailed, Response: true, ResponseOptional: true, Failure: true, Settled: true},
 		{State: InvocationUnknown, Failure: true, Settled: true},
 	}
 }
@@ -208,15 +209,16 @@ func (s InvocationState) rule() (EndpointEvidenceRule, error) {
 	return EndpointEvidenceRule{}, errors.New("modelref: unknown endpoint state")
 }
 
-func (s InvocationState) Validate() error   { _, err := s.rule(); return err }
-func (s InvocationState) HasResponse() bool { rule, _ := s.rule(); return rule.Response }
-func (s InvocationState) Settled() bool     { rule, _ := s.rule(); return rule.Settled }
+func (s InvocationState) Validate() error       { _, err := s.rule(); return err }
+func (s InvocationState) CanHaveResponse() bool { rule, _ := s.rule(); return rule.Response }
+func (s InvocationState) Settled() bool         { rule, _ := s.rule(); return rule.Settled }
 
 type EndpointOutcome struct {
-	Cost       accounting.Cost
-	Response   EndpointResponse
-	FinishedAt time.Time
-	Failure    string
+	ConfirmedFailure bool
+	Cost             accounting.Cost
+	Response         EndpointResponse
+	FinishedAt       time.Time
+	Failure          string
 }
 
 func (o EndpointOutcome) State(invocation EndpointInvocation) (InvocationState, error) {
@@ -238,6 +240,9 @@ func (o EndpointOutcome) State(invocation EndpointInvocation) (InvocationState, 
 		}
 	}
 	state := InvocationUnknown
+	if o.ConfirmedFailure {
+		state = InvocationFailed
+	}
 	if known {
 		state = InvocationCompleted
 		if o.Failure != "" {
@@ -386,7 +391,7 @@ func validateEndpointEvidence(state InvocationState, response bool, failure stri
 	if err := instant.Validate(finishedAt); err != nil {
 		return err
 	}
-	if rule.Response != response {
+	if rule.Response != response && !rule.ResponseOptional {
 		return errors.New("modelref: endpoint response differs from its state")
 	}
 	if rule.Failure != (failure != "") {
@@ -404,7 +409,7 @@ func validateEndpointPrice(cost accounting.Cost, usage *chat.Usage) error {
 
 func (o EndpointObservation) Validate() error            { return o.record.State.Validate() }
 func (o EndpointObservation) State() InvocationState     { return o.record.State }
-func (o EndpointObservation) HasResponse() bool          { return o.record.State.HasResponse() }
+func (o EndpointObservation) HasResponse() bool          { return o.record.ResponseJSON.String() != "" }
 func (o EndpointObservation) Open() bool                 { return o.record.State == InvocationStarted }
 func (o EndpointObservation) Snapshot() EndpointRecord   { return o.record }
 func (o EndpointObservation) Response() *chat.Response   { return o.response.Clone() }
@@ -458,18 +463,3 @@ func cloneEndpointUsage(usage *chat.Usage) *chat.Usage {
 	value := usage.Clone()
 	return &value
 }
-
-type InvocationPageAnchor struct {
-	startedAt time.Time
-	id        string
-}
-
-func NewInvocationPageAnchor(startedAt time.Time, id string) (InvocationPageAnchor, error) {
-	if err := ValidateInvocationID(id); err != nil {
-		return InvocationPageAnchor{}, err
-	}
-	return InvocationPageAnchor{startedAt: startedAt.UTC(), id: id}, nil
-}
-
-func (a InvocationPageAnchor) StartedAt() time.Time { return a.startedAt }
-func (a InvocationPageAnchor) ID() string           { return a.id }

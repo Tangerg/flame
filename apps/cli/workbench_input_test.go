@@ -34,12 +34,12 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 	const attachmentContent = "original attached text"
 	const attachmentName = "attachment.txt"
 	message := authoring.Message{Text: strings.Repeat("P", 1<<20), Attachments: []authoring.PlacedAttachment{{Attachment: authoring.Attachment{
-		ID: attachmentName, Name: attachmentName, Kind: protocol.ContentBlockText,
+		ID: attachmentName, Name: attachmentName, Kind: protocol.InputAttachment,
 		Path: filepath.Join(directory, attachmentName), Size: int64(len(attachmentContent)),
 	}}}}
 	blocks := []protocol.InputBlock{
-		{Type: protocol.ContentBlockText, Text: message.Text},
-		{Type: protocol.ContentBlockText, Text: attachmentContent},
+		{Kind: protocol.InputText, Text: message.Text},
+		{Kind: protocol.InputAttachment, Ref: "content_attachment", SHA256: protocol.ContentDigest([]byte(attachmentContent))},
 	}
 	prepared, err := store.PrepareAttachments(t.Context(), message, blocks[1:])
 	if err != nil {
@@ -56,7 +56,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 		if _, claimed := queue.BeginDispatch(sessionID); !claimed {
 			t.Fatal("did not claim the queued command")
 		}
-		if _, err := queue.PrepareDispatch(sessionID, commandID, authoring.UnprotectedGuard(), prepared); err != nil {
+		if _, err := queue.PrepareDispatch(sessionID, commandID, dispatchTarget(sessionID), authoring.UnprotectedGuard(), prepared); err != nil {
 			t.Fatal(err)
 		}
 		return commandID
@@ -141,7 +141,7 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 	text := strings.Repeat("x", workbench.MaxStateRecordBytes+1)
 	file := authoring.Attachment{
 		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"),
-		Kind: protocol.ContentBlockText, MimeType: "text/plain", Size: int64(len(text)),
+		Kind: protocol.InputAttachment, MimeType: "text/plain", Size: int64(len(text)),
 	}
 	message := authoring.Message{Text: "inspect the build log", Attachments: []authoring.PlacedAttachment{{Attachment: file, SpaceAfter: true}}}
 	source := authoring.Message{Text: "/steer " + message.Text, Attachments: message.Attachments}
@@ -149,8 +149,8 @@ func TestSteerAttachmentCanExceedSessionRecordLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := []protocol.InputBlock{
-		{Type: protocol.ContentBlockText, Text: message.Text},
-		{Type: protocol.ContentBlockText, Text: text},
+		{Kind: protocol.InputText, Text: message.Text},
+		{Kind: protocol.InputAttachment, Ref: "content_log", SHA256: protocol.ContentDigest([]byte(text))},
 	}
 	prepared, err := store.PrepareAttachments(t.Context(), message, input[1:])
 	if err != nil {

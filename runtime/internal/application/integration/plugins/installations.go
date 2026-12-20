@@ -21,7 +21,9 @@ import (
 )
 
 type catalog interface {
+	ProtectsInstallation(context.Context, identity.InstallationID) (bool, error)
 	RetainsRelease(context.Context, plugin.Dependency) (bool, error)
+	InUse(context.Context, plugin.Dependency) (bool, error)
 	Get(context.Context, framevalue.Digest) (plugin.Release, error)
 }
 
@@ -46,9 +48,10 @@ type connections interface {
 }
 
 type installationStore interface {
+	UnresolvedEffects(context.Context, identity.InstallationID) (bool, error)
 	Store
-	Stage(context.Context, plugin.StagedRelease) error
-	SaveReleaseTracking(context.Context, identity.InstallationID, string) error
+	Stage(context.Context, string, plugin.StagedRelease) error
+	SaveReleaseTracking(context.Context, identity.InstallationID, string, string) error
 }
 
 type Coordinator struct {
@@ -57,13 +60,15 @@ type Coordinator struct {
 	store       installationStore
 	catalog     catalog
 	packages    packages
+	sources     Catalogs
 	connections connections
+	bindings    *Bindings
 	publish     invalidation.Publish
 	transact    func(context.Context, func(context.Context) error) error
 	followWake  chan struct{}
 }
 
-func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, connections connections, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
+func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, sources Catalogs, connections connections, bindings *Bindings, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
 	if framework == nil {
 		return nil, errors.New("plugins: framework definitions are required")
 	}
@@ -75,16 +80,17 @@ func New(lifetime context.Context, framework *FrameworkDefinitions, store instal
 		value any
 	}{
 		{"installation store", store}, {"release catalog", catalog}, {"packages", packages},
-		{"connections", connections}, {"transaction", transact}, {"invalidations", publish},
+		{"package catalogs", sources}, {"connections", connections}, {"bindings", bindings}, {"transaction", transact}, {"invalidations", publish},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("plugins: %s is required", required.name)
 		}
 	}
-	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, connections: connections, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
+	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, sources: sources, connections: connections, bindings: bindings, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
 }
 
 type Inspection struct {
+	Version       string
 	View          plugin.View
 	Selected      plugin.Release
 	Staged        *plugin.Release
@@ -144,7 +150,11 @@ func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 	}
 	result := make([]Inspection, 0, len(installations))
 	for _, snapshot := range installations {
-		inspection, err := c.inspect(ctx, snapshot)
+		realization, err := c.packages.Realize(ctx, snapshot.Installation, snapshot.Selected)
+		if err != nil {
+			return nil, fmt.Errorf("plugins: observe installation %s: %w", snapshot.Installation.ID(), err)
+		}
+		inspection, err := inspect(snapshot, realization)
 		if err != nil {
 			return nil, err
 		}
@@ -153,16 +163,13 @@ func (c *Coordinator) List(ctx context.Context) ([]Inspection, error) {
 	return result, nil
 }
 
-func (c *Coordinator) inspect(ctx context.Context, snapshot plugin.Snapshot) (Inspection, error) {
+func inspect(snapshot plugin.Snapshot, realization Realization) (Inspection, error) {
 	installation, selected := snapshot.Installation, snapshot.Selected
 	view, err := installation.View(selected)
 	if err != nil {
 		return Inspection{}, err
 	}
-	inspection := Inspection{View: view, Selected: selected, Staged: snapshot.Staged, FollowCatalog: snapshot.FollowCatalog}
-	if inspection.Realization, err = c.packages.Realize(ctx, installation, selected); err != nil {
-		return Inspection{}, fmt.Errorf("plugins: observe installation %s: %w", installation.ID(), err)
-	}
+	inspection := Inspection{Realization: realization, Version: snapshot.Version, View: view, Selected: selected, Staged: snapshot.Staged, FollowCatalog: snapshot.FollowCatalog}
 	inspection.Presentation = PresentationWithheld
 	if installation.Enabled() && inspection.Realization.Release == ReleaseAvailable {
 		inspection.Presentation = PresentationAdmitted
@@ -171,35 +178,37 @@ func (c *Coordinator) inspect(ctx context.Context, snapshot plugin.Snapshot) (In
 }
 
 type InstallRequest struct {
-	Source           string
+	PackageInput
 	RequireIsolation bool
 }
 
-func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply operation.Reply[plugin.Installation]) (err error) {
+func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply operation.Reply[Inspection]) (err error) {
 	id, err := identity.ParseInstallation(uuid.NewString())
 	if err != nil {
 		return fmt.Errorf("plugins: allocate installation identity: %w", err)
 	}
-	candidate, err := c.packages.Materialize(ctx, request.Source)
+	candidate, err := c.sources.Acquire(ctx, request.PackageInput)
 	if err != nil {
-		return fmt.Errorf("plugins: materialize package: %w", err)
+		return fmt.Errorf("%w: %w", plugin.ErrPackage, err)
 	}
 	defer finishCandidate(ctx, candidate, id, &err)
 	release := candidate.Release()
 	if request.RequireIsolation && !release.Isolated() {
-		return fmt.Errorf("%w: source does not declare the isolated execution profile", plugin.ErrInvalid)
+		return fmt.Errorf("%w: source does not declare the isolated execution profile", plugin.ErrIsolation)
 	}
 	installation, err := plugin.New(id, request.Source, release)
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
 	}
+	accept, err := c.prepareReceipt(ctx, installation, release, reply)
+	if err != nil {
+		return err
+	}
 	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
 			return plugin.ErrStale
 		}
-		return reply(tx, func(context.Context) (plugin.Installation, error) {
-			return installation, nil
-		})
+		return accept(tx)
 	}}
 	commitErr := c.framework.install(ctx, installation, release, intent)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
@@ -256,6 +265,7 @@ func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugi
 	if err != nil {
 		return nil, err
 	}
+	intent.ExpectedVersion = before.Version
 	config.Intent = intent
 	// The acknowledgement belongs to the committed installation. Each new backend acquisition
 	// joins prior instances before opening a session, so existing Uses can drain independently.
@@ -266,13 +276,13 @@ func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugi
 func (c *Coordinator) reconcileCommittedInstallation(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID, commitErr error, released ...framevalue.Digest) {
 	ownerCtx, finish := c.realizationContext(ctx)
 	defer finish()
-	realizationErr := c.realizeInstallationChange(ownerCtx, id, servers)
+	realizationErr := c.realizeInstallationChange(ownerCtx, servers)
 	if err := errors.Join(commitErr, realizationErr, c.packages.Reclaim(ownerCtx, released...)); err != nil {
 		slog.WarnContext(ownerCtx, "committed plugin update could not fully reconcile", telemetry.InstallationID(id), telemetry.Error(err))
 	}
 }
 
-func (c *Coordinator) realizeInstallationChange(ctx context.Context, id identity.InstallationID, servers []mcpserver.ID) error {
+func (c *Coordinator) realizeInstallationChange(ctx context.Context, servers []mcpserver.ID) error {
 	var withdrawErr error
 	if len(servers) > 0 {
 		withdrawErr = c.connections.WithdrawInstallation(ctx, servers)
@@ -281,14 +291,7 @@ func (c *Coordinator) realizeInstallationChange(ctx context.Context, id identity
 	if len(servers) == 0 {
 		return nil
 	}
-	committed, err := c.installationSnapshot(ctx, id)
-	if err != nil {
-		return errors.Join(withdrawErr, err)
-	}
-	return errors.Join(withdrawErr,
-		c.packages.Prepare(ctx, committed.Installation, committed.Selected),
-		c.connections.ReconcileInstallation(ctx, servers),
-	)
+	return errors.Join(withdrawErr, c.connections.ReconcileInstallation(ctx, servers))
 }
 
 // A committed change must survive request cancellation; shutdown retires its I/O
@@ -303,4 +306,59 @@ func (c *Coordinator) realizationContext(request context.Context) (context.Conte
 		stop()
 		cancel(nil)
 	}
+}
+
+type InstallationTarget struct {
+	ID      identity.InstallationID
+	Version string
+}
+
+func (c *Coordinator) target(ctx context.Context, target InstallationTarget, expected framevalue.Digest) (plugin.Snapshot, error) {
+	current, err := c.installationSnapshot(ctx, target.ID)
+	if err != nil {
+		return plugin.Snapshot{}, err
+	}
+	if current.Version != target.Version {
+		return plugin.Snapshot{}, plugin.ErrVersionConflict
+	}
+	if !expected.IsZero() && current.Selected.Digest() != expected {
+		return plugin.Snapshot{}, plugin.ErrStale
+	}
+	return current, nil
+}
+
+// Frame owns admission while it commits the installation. Acquiring a
+// distribution lease inside that transaction would re-enter admission.
+// Bind the observation to the exact configuration and read the new version
+// and staged slot from the same transaction that writes the receipt.
+func (c *Coordinator) prepareReceipt(ctx context.Context, installation plugin.Installation, release plugin.Release, reply operation.Reply[Inspection]) (func(context.Context) error, error) {
+	realization, err := c.packages.Realize(ctx, installation, release)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		return reply(ctx, func(tx context.Context) (Inspection, error) {
+			current, err := c.installationSnapshot(tx, installation.ID())
+			if err != nil {
+				return Inspection{}, err
+			}
+			if current.Selected.Digest() != release.Digest() || current.Installation.Enabled() != installation.Enabled() || !current.Installation.SameConfiguration(installation) {
+				return Inspection{}, plugin.ErrStale
+			}
+			return inspect(current, realization)
+		})
+	}, nil
+}
+
+func (c *Coordinator) unchanged(ctx context.Context, before plugin.Snapshot, reply operation.Reply[Inspection]) error {
+	accept, err := c.prepareReceipt(ctx, before.Installation, before.Selected, reply)
+	if err != nil {
+		return err
+	}
+	return c.transact(ctx, func(tx context.Context) error {
+		if _, err := c.target(tx, InstallationTarget{ID: before.Installation.ID(), Version: before.Version}, before.Selected.Digest()); err != nil {
+			return err
+		}
+		return accept(tx)
+	})
 }

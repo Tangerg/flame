@@ -3,75 +3,8 @@ package protocol
 import (
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/duration"
 )
-
-//flame:enum
-type MCPOriginType string
-
-const (
-	MCPOriginUser         MCPOriginType = "user"
-	MCPOriginInstallation MCPOriginType = "installation"
-)
-
-type MCPOrigin struct {
-	Type           MCPOriginType `json:"type"`
-	InstallationID string        `json:"installationId,omitempty"`
-}
-
-type MCPServerID struct {
-	Origin MCPOrigin `json:"origin"`
-	Name   string    `json:"name"`
-}
-
-type MCPServerRequest struct {
-	Server MCPServerID `json:"server"`
-}
-
-type CreateMCPAuthorizationAttemptRequest struct {
-	Server MCPServerID `json:"server"`
-}
-
-type MCPAuthorizationAttemptRef struct {
-	AttemptID string `json:"attemptId"`
-}
-
-type MCPListToolsRequest struct {
-	Server *MCPServerID `json:"server,omitzero"`
-}
-
-type MCPServer struct {
-	Revision         string                        `json:"revision,omitempty"`
-	ID               MCPServerID                   `json:"id"`
-	Description      string                        `json:"description,omitempty"`
-	Connection       MCPConnection                 `json:"connection"`
-	HandshakeSeconds mcpconnector.HandshakeSeconds `json:"handshakeSeconds"`
-	Status           MCPServerState                `json:"status"`
-}
-
-//flame:enum
-type MCPServerStateType string
-
-const (
-	MCPServerDisabled     MCPServerStateType = "disabled"
-	MCPServerDisconnected MCPServerStateType = "disconnected"
-	MCPServerConnecting   MCPServerStateType = "connecting"
-	MCPServerConnected    MCPServerStateType = "connected"
-	MCPServerFailed       MCPServerStateType = "failed"
-	MCPServerNeedsAuth    MCPServerStateType = "needsAuth"
-)
-
-type MCPServerState struct {
-	Type      MCPServerStateType `json:"type"`
-	ToolCount *int               `json:"toolCount,omitzero"`
-	Error     *MCPStatusProblem  `json:"error,omitzero"`
-}
-
-// The category is a localization key; the cause stays in Runtime traces because it
-// can carry paths, endpoints or credentials.
-type MCPStatusProblem struct {
-	Type MCPStatusProblemType `json:"type"`
-}
 
 //flame:enum
 type MCPStatusProblemType string
@@ -85,134 +18,170 @@ const (
 )
 
 //flame:enum
+type MCPOrigin string
+
+const (
+	MCPOriginUser         MCPOrigin = "user"
+	MCPOriginInstallation MCPOrigin = "installation"
+)
+
+//flame:enum
+type MCPServerState string
+
+const (
+	MCPServerDisabled              MCPServerState = "disabled"
+	MCPServerDisconnected          MCPServerState = "disconnected"
+	MCPServerConnecting            MCPServerState = "connecting"
+	MCPServerAuthorizationRequired MCPServerState = "authorizationRequired"
+	MCPServerReady                 MCPServerState = "ready"
+	MCPServerFailed                MCPServerState = "failed"
+)
+
+//flame:enum
 type MCPTransport string
 
 const (
-	MCPTransportStdio          MCPTransport = "stdio"
-	MCPTransportStreamableHTTP MCPTransport = "streamableHttp"
+	MCPTransportStdio MCPTransport = "stdio"
+	MCPTransportHTTP  MCPTransport = "http"
 )
 
+//flame:enum
+type MCPAuthorizationState string
+
+const (
+	MCPAuthorizationPending     MCPAuthorizationState = "pending"
+	MCPAuthorizationAuthorizing MCPAuthorizationState = "authorizing"
+	MCPAuthorizationConnected   MCPAuthorizationState = "connected"
+	MCPAuthorizationDenied      MCPAuthorizationState = "denied"
+	MCPAuthorizationExpired     MCPAuthorizationState = "expired"
+	MCPAuthorizationFailed      MCPAuthorizationState = "failed"
+	MCPAuthorizationCanceled    MCPAuthorizationState = "canceled"
+)
+
+type Executable struct {
+	ID      string     `json:"id"`
+	Version string     `json:"version"`
+	Label   string     `json:"label"`
+	Source  *ReleaseID `json:"source,omitzero"`
+	Enabled bool       `json:"enabled"`
+}
+type WriteRef struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
+type MCPConnectionWrite struct {
+	Transport     MCPTransport          `json:"transport"`
+	URL           string                `json:"url,omitempty"`
+	Headers       map[string]SecretEdit `json:"headers,omitzero"`
+	Authorization *SecretEdit           `json:"authorization,omitzero"`
+	Executable    *WriteRef             `json:"executable,omitzero"`
+	Args          []string              `json:"args,omitzero"`
+	Env           map[string]SecretEdit `json:"env,omitzero"`
+	WorkspaceID   string                `json:"workspaceId,omitempty"`
+}
 type MCPConnection struct {
-	Type                MCPTransport      `json:"type"`
-	URL                 string            `json:"url,omitempty"`
-	AuthorizationMasked string            `json:"authorizationMasked,omitempty"`
-	HeadersMasked       map[string]string `json:"headersMasked,omitempty"`
-	Command             string            `json:"command,omitempty"`
-	Args                []string          `json:"args,omitempty"`
-	EnvMasked           map[string]string `json:"envMasked,omitempty"`
-	Dir                 string            `json:"dir,omitempty"`
+	Transport     MCPTransport           `json:"transport"`
+	URL           string                 `json:"url,omitempty"`
+	Headers       map[string]SecretState `json:"headers,omitzero"`
+	Authorization *SecretState           `json:"authorization,omitzero"`
+	Executable    *Executable            `json:"executable,omitzero"`
+	Args          []string               `json:"args,omitzero"`
+	Env           map[string]SecretState `json:"env,omitzero"`
+	WorkspaceID   string                 `json:"workspaceId,omitempty"`
 }
-
-//flame:enum
-type MCPSecretChangeType string
-
-const (
-	MCPSecretSet   MCPSecretChangeType = "set"
-	MCPSecretClear MCPSecretChangeType = "clear"
-)
-
-type MCPAuthorizationChange struct {
-	Type  MCPSecretChangeType `json:"type"`
-	Value string              `json:"value,omitempty"`
+type MCPServer struct {
+	ID               string         `json:"id"`
+	Version          string         `json:"version"`
+	Name             string         `json:"name"`
+	Origin           MCPOrigin      `json:"origin"`
+	Release          *ReleaseID     `json:"release,omitzero"`
+	Editable         bool           `json:"editable"`
+	Description      string         `json:"description"`
+	Enabled          bool           `json:"enabled"`
+	Connection       MCPConnection  `json:"connection"`
+	HandshakeMS      int64          `json:"handshakeMs"`
+	State            MCPServerState `json:"state"`
+	ToolCount        *int           `json:"toolCount,omitzero"`
+	CurrentAttemptID string         `json:"currentAttemptId,omitempty"`
+	Problem          *FailureData   `json:"problem,omitzero"`
 }
-
-type MCPHeadersChange struct {
-	Type  MCPSecretChangeType `json:"type"`
-	Value map[string]string   `json:"value,omitempty"`
+type MCPServerDraft struct {
+	Name        string                        `json:"name"`
+	Description string                        `json:"description,omitempty"`
+	Enabled     bool                          `json:"enabled"`
+	Connection  MCPConnectionWrite            `json:"connection"`
+	HandshakeMS duration.PositiveMilliseconds `json:"handshakeMs"`
 }
-
-type MCPEnvironmentChange struct {
-	Type  MCPSecretChangeType `json:"type"`
-	Value map[string]string   `json:"value,omitempty"`
+type MCPServerTarget struct {
+	ServerID string `json:"serverId"`
+	Version  string `json:"version"`
 }
-
-type MCPConnectionInput struct {
-	Type          MCPTransport            `json:"type"`
-	URL           string                  `json:"url,omitempty"`
-	Authorization *MCPAuthorizationChange `json:"authorization,omitzero"`
-	Headers       *MCPHeadersChange       `json:"headers,omitzero"`
-	Command       string                  `json:"command,omitempty"`
-	Args          []string                `json:"args,omitempty"`
-	Env           *MCPEnvironmentChange   `json:"env,omitzero"`
-	Dir           string                  `json:"dir,omitempty"`
+type ListMCPServersRequest struct {
+	PageQuery
+	ServerID string    `json:"serverId,omitempty"`
+	Origin   MCPOrigin `json:"origin,omitzero"`
 }
-
-type MCPServerCandidate struct {
-	Name             string                        `json:"name"`
-	Enabled          bool                          `json:"enabled"`
-	Description      string                        `json:"description,omitempty"`
-	Connection       MCPConnectionInput            `json:"connection"`
-	HandshakeSeconds mcpconnector.HandshakeSeconds `json:"handshakeSeconds"`
-}
-
-type MCPDirectoryTarget struct {
-	Server           MCPServerID `json:"server"`
-	ExpectedRevision string      `json:"expectedRevision,omitempty"`
-}
-
 type UpdateMCPServerRequest struct {
-	MCPDirectoryTarget
-	Enabled          *bool                          `json:"enabled,omitzero"`
-	Description      *string                        `json:"description,omitzero"`
-	Connection       *MCPConnectionInput            `json:"connection,omitzero"`
-	HandshakeSeconds *mcpconnector.HandshakeSeconds `json:"handshakeSeconds,omitzero"`
+	MCPServerTarget
+	Description *string                        `json:"description,omitzero"`
+	Enabled     *bool                          `json:"enabled,omitzero"`
+	Connection  *MCPConnectionWrite            `json:"connection,omitzero"`
+	HandshakeMS *duration.PositiveMilliseconds `json:"handshakeMs,omitzero"`
 }
-
+type TestMCPServerRequest struct {
+	ServerID string          `json:"serverId,omitempty"`
+	Version  string          `json:"version,omitempty"`
+	Draft    *MCPServerDraft `json:"draft,omitzero"`
+}
+type MCPExposure struct {
+	Version   string `json:"version"`
+	ServerID  string `json:"serverId"`
+	ToolID    string `json:"toolId"`
+	Enabled   bool   `json:"enabled"`
+	Effective bool   `json:"effective"`
+	Reason    string `json:"reason,omitempty"`
+}
 type MCPTool struct {
-	Identity      ToolID         `json:"identity"`
-	ModelName     string         `json:"modelName"`
-	NameConflicts []ToolRef      `json:"nameConflicts"`
-	Server        MCPServerID    `json:"server"`
-	Name          string         `json:"name"`
-	Title         string         `json:"title,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	InputSchema   map[string]any `json:"inputSchema,omitempty"`
+	ID          string         `json:"id"`
+	ServerID    string         `json:"serverId"`
+	Name        string         `json:"name"`
+	ModelName   string         `json:"modelName"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Input       map[string]any `json:"input,omitzero"`
+	Conflicts   []ToolID       `json:"conflicts"`
+	Available   bool           `json:"available"`
+	Exposure    MCPExposure    `json:"exposure"`
 }
-
-//flame:enum
-type MCPTestOutcome string
-
-const (
-	MCPTestReachable             MCPTestOutcome = "reachable"
-	MCPTestAuthorizationRequired MCPTestOutcome = "authorizationRequired"
-	MCPTestTimedOut              MCPTestOutcome = "timedOut"
-	MCPTestFailed                MCPTestOutcome = "failed"
-)
-
-type MCPTestResult struct {
-	Outcome MCPTestOutcome `json:"outcome"`
+type ListMCPToolsRequest struct {
+	PageQuery
+	ServerID string `json:"serverId,omitempty"`
+	Search   string `json:"search,omitempty"`
 }
-
-//flame:enum
-type MCPAuthorizationAttemptStatusType string
-
-const (
-	MCPAuthorizationAttemptUnconfirmed MCPAuthorizationAttemptStatusType = MCPAuthorizationAttemptStatusType(mcpconnector.Unconfirmed)
-	MCPAuthorizationAttemptPending     MCPAuthorizationAttemptStatusType = MCPAuthorizationAttemptStatusType(mcpconnector.Pending)
-	MCPAuthorizationAttemptSucceeded   MCPAuthorizationAttemptStatusType = MCPAuthorizationAttemptStatusType(mcpconnector.Succeeded)
-	MCPAuthorizationAttemptFailed      MCPAuthorizationAttemptStatusType = MCPAuthorizationAttemptStatusType(mcpconnector.Failed)
-	MCPAuthorizationAttemptCanceled    MCPAuthorizationAttemptStatusType = MCPAuthorizationAttemptStatusType(mcpconnector.Canceled)
-)
-
-type MCPAuthorizationAttemptStatus struct {
-	Type  MCPAuthorizationAttemptStatusType `json:"type"`
-	Error *MCPStatusProblem                 `json:"error,omitzero"`
-}
-
-type MCPAuthorizationAttempt struct {
-	ID         string                        `json:"id"`
-	Server     MCPServerID                   `json:"server"`
-	Status     MCPAuthorizationAttemptStatus `json:"status"`
-	CreatedAt  time.Time                     `json:"createdAt,omitzero"`
-	FinishedAt *time.Time                    `json:"finishedAt,omitzero"`
-}
-
-type MCPToolExposure struct {
-	Server        MCPServerID `json:"server"`
-	DisabledTools []string    `json:"disabledTools"`
+type ListMCPExposureRequest struct {
+	PageQuery
+	ServerID string `json:"serverId"`
 }
 type SetMCPToolExposureRequest struct {
-	Server   MCPServerID `json:"server"`
-	Name     string      `json:"name"`
-	Disabled bool        `json:"disabled"`
+	ServerID string `json:"serverId"`
+	ToolID   string `json:"toolId"`
+	Version  string `json:"version"`
+	Enabled  bool   `json:"enabled"`
+}
+type MCPAuthorization struct {
+	ID         string                `json:"id"`
+	ServerID   string                `json:"serverId"`
+	Version    string                `json:"version"`
+	State      MCPAuthorizationState `json:"state"`
+	CreatedAt  time.Time             `json:"createdAt"`
+	ExpiresAt  time.Time             `json:"expiresAt"`
+	FinishedAt *time.Time            `json:"finishedAt,omitzero"`
+	Problem    *FailureData          `json:"problem,omitzero"`
+}
+type MCPAuthDetail struct {
+	Attempt          MCPAuthorization `json:"attempt"`
+	AuthorizationURL string           `json:"authorizationUrl,omitempty"`
+}
+type MCPAuthorizationRequest struct {
+	AttemptID string `json:"attemptId"`
 }

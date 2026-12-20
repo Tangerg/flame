@@ -10,9 +10,7 @@ import (
 
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -20,29 +18,15 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 )
 
-const clientName = "flame-cli"
-
-func supportedInterruptTypes() []protocol.InterruptType {
-	return []protocol.InterruptType{protocol.InterruptApproval, protocol.InterruptQuestion}
-}
-
-func requiredRunEventTypes() []runevent.Kind {
-	return []runevent.Kind{runevent.SegmentStarted, runevent.SegmentFinished, runevent.ItemStarted, runevent.ItemDelta, runevent.ItemCompleted, runevent.PlanUpdated}
-}
-
 type Config struct {
-	ProductRoot   string
-	ClientVersion string
-	RemoteToken   string
+	ProductRoot string
+	RemoteToken string
 }
 
 type Connection struct {
 	client    *runtimeclient.Client
-	meta      protocol.RequestMeta
 	discovery protocol.DiscoverResponse
 }
-
-var _ changefeed.Source = (*Connection)(nil)
 
 func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*Connection, error) {
 	if err := target.Validate(); err != nil {
@@ -69,9 +53,8 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 
 	connection := &Connection{
 		client: binding,
-		meta:   requestMeta(cfg.ClientVersion),
 	}
-	discovery, err := connection.client.Discover(ctx, connection.callOptions())
+	discovery, err := connection.client.Discover(ctx)
 	if err == nil {
 		err = validateDiscovery(discovery)
 	}
@@ -82,25 +65,11 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	return connection, nil
 }
 
-func requestMeta(version string) protocol.RequestMeta {
-	return protocol.RequestMeta{
-		ClientInfo: &protocol.ClientInfo{Name: clientName, Version: version},
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-			InterruptTypes: supportedInterruptTypes(),
-		},
-	}
-}
-
-func (r *Connection) callOptions() protocol.CallOptions {
-	return protocol.CallOptions{RequestMeta: r.meta}
-}
-
 func (r *Connection) commandOptions() protocol.CommandOptions {
 	key := string(mutation.NewCommandID())
 	return protocol.CommandOptions{
-		RequestMeta: r.meta, IdempotencyKey: key,
-		IdempotencyNamespace: r.IdempotencyLimits().Namespace,
+		IdempotencyKey:       key,
+		IdempotencyNamespace: r.discovery.Scope,
 	}
 }
 
@@ -116,13 +85,9 @@ func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (prot
 		return protocol.CommandOptions{}, err
 	}
 	return protocol.CommandOptions{
-		RequestMeta: r.meta, IdempotencyKey: string(commandID),
-		IdempotencyNamespace: r.IdempotencyLimits().Namespace,
+		IdempotencyKey:       string(commandID),
+		IdempotencyNamespace: r.discovery.Scope,
 	}, nil
-}
-
-func (r *Connection) subscriptionOptions() protocol.SubscriptionOptions {
-	return protocol.SubscriptionOptions{RequestMeta: r.meta}
 }
 
 func validateDiscovery(discovery *protocol.DiscoverResponse) error {
@@ -136,27 +101,9 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 			discovery.Revision, protocol.Version,
 		)
 	}
-	if discovery.ServerCapabilities.Limits.RunReplay.Scope != protocol.ReplayScopeRuntimeInstanceRootSegment {
-		return fmt.Errorf("%w: unsupported run replay scope %q", conversation.ErrIncompatibleRuntime, discovery.ServerCapabilities.Limits.RunReplay.Scope)
-	}
-	for _, method := range []string{"runs.start", "runs.respond", "runs.subscribe", "shells.watch"} {
-		if !slices.Contains(discovery.ServerCapabilities.StreamingMethods, method) {
-			return fmt.Errorf("%w: runtime does not stream %s", conversation.ErrIncompatibleRuntime, method)
-		}
-	}
-	for _, eventType := range discovery.ServerCapabilities.RunEvents {
-		if _, known := eventType.Reliability(); !known {
-			return fmt.Errorf("%w: runtime advertises unsupported run event %q", conversation.ErrIncompatibleRuntime, eventType)
-		}
-	}
-	for _, eventType := range requiredRunEventTypes() {
-		if !slices.Contains(discovery.ServerCapabilities.RunEvents, eventType) {
-			return fmt.Errorf("%w: runtime does not advertise %s", conversation.ErrIncompatibleRuntime, eventType)
-		}
-	}
-	for _, topic := range discovery.ServerCapabilities.RuntimeTopics {
-		if !slices.Contains(protocol.RuntimeTopics(), topic) {
-			return fmt.Errorf("%w: runtime advertises unsupported change topic %q", conversation.ErrIncompatibleRuntime, topic)
+	for _, method := range []string{"sessions.watch", "runtime.watch", "shells.watch"} {
+		if !slices.Contains(discovery.Methods, method) {
+			return fmt.Errorf("%w: runtime does not offer %s", conversation.ErrIncompatibleRuntime, method)
 		}
 	}
 	return nil
@@ -202,7 +149,7 @@ func (r *Connection) requireFeature(name string) error {
 	if r.SupportsFeature(name) {
 		return nil
 	}
-	return fmt.Errorf("%w: runtime capability %q was not negotiated", conversation.ErrIncompatibleRuntime, name)
+	return fmt.Errorf("%w: runtime capability %q is unavailable", conversation.ErrIncompatibleRuntime, name)
 }
 
 func (o *Owner) Close() error {

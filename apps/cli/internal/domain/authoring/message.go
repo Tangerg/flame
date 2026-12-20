@@ -54,17 +54,17 @@ func (m Message) ValidateDraft() error {
 		if err := attachment.Validate(); err != nil {
 			return fmt.Errorf("message attachment %d: %w", i+1, err)
 		}
-		if strings.TrimSpace(attachment.Path) == "" {
-			return fmt.Errorf("message attachment %d: local path is empty", i+1)
+		if (strings.TrimSpace(attachment.Path) == "") == (attachment.DraftRef == "") || (attachment.DraftRef == "") != (attachment.Digest == "") {
+			return fmt.Errorf("message attachment %d: expected one file or restored draft reference", i+1)
 		}
-		if _, duplicate := paths[attachment.Path]; duplicate {
+		if _, duplicate := paths[attachment.SourceKey()]; duplicate {
 			return fmt.Errorf("%s is already attached", attachment.Name)
 		}
 		if _, duplicate := ids[attachment.ID]; duplicate {
 			return fmt.Errorf("message repeats attachment id %q", attachment.ID)
 		}
 		ids[attachment.ID] = struct{}{}
-		paths[attachment.Path] = struct{}{}
+		paths[attachment.SourceKey()] = struct{}{}
 	}
 	return nil
 }

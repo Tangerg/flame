@@ -4,8 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"mime"
 	"slices"
 	"strings"
 	"time"
@@ -14,8 +13,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/content"
 )
 
@@ -99,6 +101,17 @@ type ContentBlock struct {
 	Label     string
 	Name      string
 	Citations []content.Citation
+}
+
+// A text selection can have a human title (for example a path and line
+// range). Only Name is a single filename suitable for downloads.
+func (c ContentBlock) DisplayLabel() string {
+	if c.Kind == AttachmentContent {
+		if kind, params, err := mime.ParseMediaType(c.MediaType); err == nil && kind == "text/plain" {
+			return params["title"]
+		}
+	}
+	return c.Label
 }
 
 func (c ContentBlock) Equal(other ContentBlock) bool {

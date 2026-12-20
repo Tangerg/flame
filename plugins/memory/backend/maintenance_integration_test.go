@@ -24,7 +24,7 @@ func textResponseModel(call func(context.Context, *chat.Request) (string, error)
 			return nil, err
 		}
 		message := chat.NewAssistantMessage(chat.NewTextPart(text))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	})
 }
 

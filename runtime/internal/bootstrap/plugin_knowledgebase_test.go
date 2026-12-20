@@ -24,9 +24,9 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func knowledgebaseRequests(t *testing.T, installation *protocol.PluginInstallation) func(string, any) protocol.CallPluginRequest {
+func knowledgebaseRequests(t *testing.T, installation *installedFixture) func(string, any) protocol.CallPluginRequest {
 	t.Helper()
-	return installedCapabilityRequests(t, installation, "knowledgebase-operations", testsupport.KnowledgebaseCapabilityJSON)
+	return installedCapabilityRequests(t, installation, "knowledgebase-operations")
 }
 
 func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
@@ -45,25 +45,21 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 		{testsupport.KnowledgebaseSearchV2Method, map[string]any{"query": "  ", "limit": 1}, "invalid_search"},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
-			result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(tc.method, tc.input), protocol.CallMetadata{})
-			reply, err := result.Response[*protocol.CallPluginResponse](tc.method)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if reply.Failure == nil || reply.Failure.Code != tc.code {
-				t.Fatalf("expected %s, got %+v", tc.code, reply.Failure)
+			refusal := r.pluginRefusal(request(tc.method, tc.input), "")
+			if refusal.Code != tc.code {
+				t.Fatalf("expected %s, got %+v", tc.code, refusal)
 			}
 		})
 	}
 	for _, method := range []string{testsupport.KnowledgebaseListClaimsV1Method, testsupport.KnowledgebaseListWorkV1Method} {
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CallMetadata{})
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, struct{}{}), protocol.CommandOptions{})
 		if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 			t.Errorf("%s admitted a missing Project: %+v", method, result)
 		}
 	}
 	for _, project := range []string{"", "research"} {
-		result := r.must(delivery.PluginsCall, request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "").(*protocol.CallPluginResponse)
-		if result.Failure != nil || result.Output != "[]" {
+		result := r.must(delivery.PluginsCall, request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "").(*protocol.PluginOutput)
+		if string(result.Output) != "[]" {
 			t.Fatalf("could not list empty library for Project %q: %+v", project, result)
 		}
 	}
@@ -82,10 +78,10 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-embedding-fixture")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Contributions) != 2 {
+	if len(installed.Details.Diagnostics) != 0 || len(installed.Details.Contributions) != 2 {
 		t.Fatalf("knowledge package was not admitted: %+v", installed.Selected)
 	}
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
+	server := new(installedServerKey(installed.ID, "knowledgebase"))
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "search" }) &&
 			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
@@ -99,19 +95,15 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		t.Fatal("knowledge search Tool missing")
 	}
 	request := knowledgebaseRequests(t, installed)
-	call := func(method string, input any, key string) *protocol.CallPluginResponse {
+	call := func(method string, input any, key string) *protocol.PluginOutput {
 		t.Helper()
-		response := r.must(delivery.PluginsCall, request(method, input), key).(*protocol.CallPluginResponse)
-		if response.Failure != nil {
-			t.Fatalf("knowledge operation: %+v", response.Failure)
-		}
-		return response
+		return r.must(delivery.PluginsCall, request(method, input), key).(*protocol.PluginOutput)
 	}
 	input := testsupport.KnowledgebaseImportV1Input{Content: &testsupport.KnowledgebaseContent{}, ExpectedRevision: generatedNumber(t, "0")}
 	input.Content.Id, input.Content.Title = "fruit", "Fruit guide"
 	input.Content.Source, input.Content.Text = "docs/fruit.md", "apple guide"
-	first := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import")
-	if replay := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import"); replay.Output != first.Output || kb.embeddings.Load() != 1 {
+	first := call(testsupport.KnowledgebaseImportV1Method, input, fixtureCommandKey("knowledge-import"))
+	if replay := call(testsupport.KnowledgebaseImportV1Method, input, fixtureCommandKey("knowledge-import")); string(replay.Output) != string(first.Output) || kb.embeddings.Load() != 1 {
 		t.Fatalf("import repeated its model exchange: %+v, count=%d", replay, kb.embeddings.Load())
 	}
 	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchV2Input{Query: "apple", Limit: generatedNumber(t, "4")}, "")
@@ -119,20 +111,20 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contextContract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: installed.ID, Contribution: "knowledgebase-context"}}}, "select-knowledge-context")
+	r.must(delivery.BindingsCompose, r.compose(contextContract.Config().Reference, installed.source("knowledgebase-context")), "select-knowledge-context")
 	runTask := func(project, key, task string) *protocol.SessionInfo {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, "session-"+key).(*protocol.SessionInfo)
-		runID := r.runText(session.ID, task, "run-"+key)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		runID := r.runText(session.ID, task, fixtureCommandKey("run-"+key))
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("knowledge Run did not complete: %+v", finished.Outcome)
 		}
 		return session
 	}
-	session := runTask("", "apple-guide", "Find the apple guide.")
+	session := runTask("", fixtureCommandKey("apple-guide"), "Find the apple guide.")
 	toolJSON, err := framevalue.ParseJSON([]byte(kb.toolOutput.Load().(string)))
-	if err != nil || toolJSON.String() != typed.Output || !kb.sawContext.Load() || !kb.embeddedUserInput.Load() {
+	if err != nil || toolJSON.String() != string(typed.Output) || !kb.sawContext.Load() || !kb.embeddedUserInput.Load() {
 		t.Fatalf("installed typed/Tool/context entrances diverged: typed=%s tool=%s context=%v error=%v", typed.Output, toolJSON.String(), kb.sawContext.Load(), err)
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "")
@@ -147,20 +139,20 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		t.Fatalf("installed original read performed embedding or lost text: %+v %v", original, err)
 	}
 	reindex := testsupport.KnowledgebaseReindexV1Input{Id: "fruit", ExpectedRevision: original.Document.Revision}
-	rebuilt := call(testsupport.KnowledgebaseReindexV1Method, reindex, "knowledge-reindex")
-	if replay := call(testsupport.KnowledgebaseReindexV1Method, reindex, "knowledge-reindex"); replay.Output != rebuilt.Output || kb.embeddings.Load() != beforeRead+1 {
+	rebuilt := call(testsupport.KnowledgebaseReindexV1Method, reindex, fixtureCommandKey("knowledge-reindex"))
+	if replay := call(testsupport.KnowledgebaseReindexV1Method, reindex, fixtureCommandKey("knowledge-reindex")); string(replay.Output) != string(rebuilt.Output) || kb.embeddings.Load() != beforeRead+1 {
 		t.Fatalf("installed reindex repeated embedding: %+v count=%d", replay, kb.embeddings.Load())
 	}
 
 	// A Project's document reaches only that Project's Runs, through both the
 	// automatic context and the model's own search.
-	orchard := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Orchard"}, "orchard").(*protocol.Project)
+	orchard := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Orchard"}, fixtureCommandKey("orchard")).(*protocol.Project)
 	scoped := testsupport.KnowledgebaseImportV1Input{Content: &testsupport.KnowledgebaseContent{Project: &orchard.ID}, ExpectedRevision: generatedNumber(t, "0")}
 	scoped.Content.Id, scoped.Content.Title = "ledger", "Orchard ledger"
 	scoped.Content.Source, scoped.Content.Text = "docs/ledger.md", "apple ledger"
 	call(testsupport.KnowledgebaseImportV1Method, scoped, "knowledge-import-ledger")
-	runTask("", "shared-apple-notes", "Find the shared apple notes.")
-	runTask(orchard.ID, "orchard-apple-notes", "Find the orchard apple notes.")
+	runTask("", fixtureCommandKey("shared-apple-notes"), "Find the shared apple notes.")
+	runTask(orchard.ID, fixtureCommandKey("orchard-apple-notes"), "Find the orchard apple notes.")
 	kb.mu.Lock()
 	defer kb.mu.Unlock()
 	for task, wantLedger := range map[string]bool{"Find the shared apple notes.": false, "Find the orchard apple notes.": true} {

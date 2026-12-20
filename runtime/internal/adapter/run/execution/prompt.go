@@ -57,15 +57,17 @@ func (w *WorkingContextComposer) composeSystemMessage(
 		prompt.append(pinned.Text, sources[0], sources[1:]...)
 	}
 
-	files, err := promptsource.AgentDocs{}.Find(ctx, executionCWD, w.config.UserHome)
+	guidance, err := promptsource.AgentDocs{}.Find(ctx, executionCWD, w.config.UserHome)
 	if err != nil {
 		return nil, fmt.Errorf("execution: load agent documents: %w", err)
 	}
-	documents, err := newAgentDocumentsPrompt(files, agentDocPromptMaxBytes)
-	if err != nil {
-		return nil, fmt.Errorf("execution: render agent documents: %w", err)
+	if len(guidance.Files) > 0 {
+		sources := make(contextSources, 0, len(guidance.Files))
+		for _, file := range guidance.Files {
+			sources = append(sources, contextSourceAgentDocument.source(file.Path))
+		}
+		prompt.append(guidance.Text, sources[0], sources[1:]...)
 	}
-	documents.appendTo(&prompt)
 
 	if len(prompt.sections) == 0 {
 		return nil, nil
@@ -94,15 +96,9 @@ func (w *WorkingContextComposer) CurrentSessionState(
 			return nil, fmt.Errorf("execution: load current Session Goal: %w", err)
 		}
 		if found {
-			var prompt promptComposition
-			prompt.append(
-				"## Autonomous goal\n\nStatus: "+string(current.Status())+"\nObjective:\n"+current.Objective(),
-				contextSourceSessionGoal.source(sessionID.String()),
-			)
-			message, err := prompt.runtimeContextMessage(RuntimeContextSessionGoal)
-			if err != nil {
-				return nil, err
-			}
+
+			body := "## Autonomous goal\n\nStatus: " + string(current.Status()) + "\nObjective:\n" + current.Objective()
+			message := runtimeContextMessage(RuntimeContextSessionGoal, body)
 			messages = append(messages, message)
 		}
 	}
@@ -144,11 +140,6 @@ func (w *WorkingContextComposer) currentSessionPlan(
 	if len(sections) == 0 {
 		return corechat.Message{}, false, nil
 	}
-	var prompt promptComposition
-	prompt.append(strings.Join(sections, "\n\n"), contextSourceSessionPlan.source(sessionID.String()))
-	message, err := prompt.runtimeContextMessage(RuntimeContextSessionPlan)
-	if err != nil {
-		return corechat.Message{}, false, err
-	}
+	message := runtimeContextMessage(RuntimeContextSessionPlan, strings.Join(sections, "\n\n"))
 	return message, true, nil
 }

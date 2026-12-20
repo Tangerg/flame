@@ -6,6 +6,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 )
 
 type modelEnvironment struct {
@@ -17,13 +18,17 @@ type modelEnvironment struct {
 	capabilities      *modeladapter.Capabilities
 }
 
-func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, providers modelProviderAdapters) (modelEnvironment, error) {
+func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, providers modelProviderAdapters, publish invalidation.Publish) (modelEnvironment, error) {
 	registry := modeladapter.WithEnvironmentCredential(cfg.stores.Providers, cfg.environmentCredential)
 	resolver, err := modeladapter.NewChatResolver(registry, providers)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
-	chatResolver, err := modeladapter.NewObservedResolver(resolver, cfg.stores.ModelInvocations)
+	journal, err := modeladapter.NewEndpointJournal(cfg.stores.ModelInvocations, publish)
+	if err != nil {
+		return modelEnvironment{}, err
+	}
+	chatResolver, err := modeladapter.NewObservedResolver(resolver, journal)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
@@ -33,7 +38,7 @@ func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, providers mo
 	if _, _, err := cfg.stores.EmbeddingRole.Load(ctx); err != nil {
 		return modelEnvironment{}, fmt.Errorf("runtime: load embedding role: %w", err)
 	}
-	embeddingResolver, err := modeladapter.NewEmbeddingResolver(registry, providers, cfg.stores.ModelInvocations)
+	embeddingResolver, err := modeladapter.NewEmbeddingResolver(registry, providers, journal)
 	if err != nil {
 		return modelEnvironment{}, err
 	}
@@ -42,7 +47,7 @@ func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, providers mo
 		return modelEnvironment{}, err
 	}
 
-	capabilities, err := modeladapter.NewCapabilities(providers)
+	capabilities, err := modeladapter.NewCapabilities(providers, registry)
 	if err != nil {
 		return modelEnvironment{}, err
 	}

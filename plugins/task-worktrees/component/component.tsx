@@ -38,9 +38,10 @@ import {
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
-  type TaskWorktree,
-  type TaskWorktreeCatalog,
-  type TaskWorktreeCatalogRequest,
+  type TaskTree,
+  type TaskListing,
+  readTaskCatalog,
+  getWorkspace,
 } from "@flame/runtime-client";
 import { TaskWorktreeCommands, type TaskWorktreeMutation } from "./commands";
 import {
@@ -75,7 +76,7 @@ export const TaskWorktrees = defineComponent((source) => {
     const { context } = props;
     const scope = JSON.stringify([
       context.sessionId,
-      context.workspace?.ref.path,
+      context.workspace?.workspaceId,
     ]);
     const { signal } = context;
     const remember = useCallback(
@@ -108,7 +109,7 @@ function TaskWorktreePane({
 }) {
   const { runtime, signal, track } = context;
   const visible = useContentVisible();
-  const worktrees = runtime.workspaces.tasks;
+  const worktrees = runtime.tasks;
   const commands = useMemo(() => new TaskWorktreeCommands(context), [context]);
   const command = useSyncExternalStore(commands.subscribe, commands.snapshot);
   const t = useTranslator(catalogs, locale);
@@ -116,7 +117,7 @@ function TaskWorktreePane({
   const [base, setBase] = useState("HEAD");
   const [setup, setSetup] = useState("");
   const [catalog, setCatalog] = useContextState<
-    | { key: string; result: TaskWorktreeCatalog; error?: never }
+    | { key: string; result: TaskListing; error?: never }
     | { key: string; result?: never; error: unknown }
   >(context);
   const [sourceFilter, setSourceFilter] = useContextState<string>(context);
@@ -134,53 +135,59 @@ function TaskWorktreePane({
   const pendingPreview =
     previewState?.phase === "loading" ? previewState : undefined;
   const presenting = previewState !== undefined;
-  const workspacePath = context.workspace?.ref.path;
+  const workspacePath = context.workspace?.hostPath;
   const location = source ?? workspacePath ?? "";
   const scopedWorkspace =
     sourceFilter === undefined || sourceFilter === CURRENT_REPOSITORY
-      ? workspacePath
+      ? context.workspace?.workspaceId
       : undefined;
   const scopedSource =
     sourceFilter && sourceFilter !== CURRENT_REPOSITORY
       ? sourceFilter
       : undefined;
-  const request = useMemo<TaskWorktreeCatalogRequest>(() => {
-    if (scopedWorkspace) return { workspace: { path: scopedWorkspace } };
-    if (scopedSource) return { source: { path: scopedSource } };
-    return {};
-  }, [scopedWorkspace, scopedSource]);
+  const request = useMemo(
+    () =>
+      scopedWorkspace
+        ? { workspaceId: scopedWorkspace }
+        : { sourceId: scopedSource },
+    [scopedWorkspace, scopedSource],
+  );
   const requestKey = scopedWorkspace
     ? `workspace:${scopedWorkspace}`
     : scopedSource
       ? `source:${scopedSource}`
       : ALL_WORKTREES;
   const matchingCatalog = catalog?.key === requestKey ? catalog : undefined;
-  const tasks = matchingCatalog?.result?.tasks;
-  const currentSource = scopedWorkspace
-    ? matchingCatalog?.result?.source?.path
+  const tasks = matchingCatalog?.result?.items;
+  const current = scopedWorkspace
+    ? matchingCatalog?.result?.current
     : undefined;
+  const currentSource = current?.root.hostPath;
   const scope = scopedWorkspace
     ? CURRENT_REPOSITORY
     : (scopedSource ?? ALL_WORKTREES);
-  const sources = new Set(catalog?.result?.sources.map(({ path }) => path));
-  if (currentSource) sources.add(currentSource);
-  if (scopedSource) sources.add(scopedSource);
-  const sourceLabels = workspaceLabels([...sources].sort());
+  const sources = catalog?.result?.sources ?? [];
+  const labels = workspaceLabels(
+    sources.map((value) => value.root.hostPath ?? value.root.label),
+  );
   const scopeOptions = [
     ...(workspacePath
       ? [
           {
             value: CURRENT_REPOSITORY,
             label: t("currentSource"),
-            detail: currentSource ? sourceLabels.get(currentSource) : undefined,
+            detail: currentSource ? labels.get(currentSource) : undefined,
             title: currentSource,
           },
         ]
       : []),
     { value: ALL_WORKTREES, label: t("allWorktrees") },
-    ...[...sourceLabels]
-      .filter(([path]) => path !== currentSource)
-      .map(([path, name]) => ({ value: path, label: name, title: path })),
+    ...sources
+      .filter((value) => value.id !== current?.id)
+      .map((value) => {
+        const title = value.root.hostPath ?? value.root.label;
+        return { value: value.id, label: labels.get(title) ?? title, title };
+      }),
   ];
   const emptyMessage =
     scopedWorkspace && !currentSource
@@ -224,7 +231,7 @@ function TaskWorktreePane({
       previousRead = read;
       const reading = AbortSignal.any([observing, read.signal]);
       void track(async () => {
-        const result = await worktrees.list(request, reading);
+        const result = await readTaskCatalog(runtime, request, reading);
         if (!reading.aborted) setCatalog({ key: requestKey, result });
       }).catch((error: unknown) => {
         if (!reading.aborted) setCatalog({ key: requestKey, error });
@@ -233,7 +240,7 @@ function TaskWorktreePane({
     void track(() =>
       watchRuntimeTopics(
         runtime,
-        { topics: ["taskWorktrees.changed"] },
+        { topics: [{ name: "tasks" }] },
         observing,
         refresh,
       ),
@@ -254,8 +261,25 @@ function TaskWorktreePane({
       setPreview({ phase: "failed", id, message });
     };
 
-    void track(() => worktrees.preview(id, reading)).then(
-      (handoff) => {
+    void track(async () => {
+      const task = (await worktrees.list({ taskId: id }, reading)).items[0];
+      if (!task?.workspaceId || !task.available)
+        throw new Error(t("previewStale"));
+      const handoff = await worktrees.previewHandoff(
+        { taskId: id, version: task.version },
+        reading,
+      );
+      const [location, source, patch] = await Promise.all([
+        getWorkspace(runtime, task.workspaceId, reading),
+        getWorkspace(runtime, task.sourceId, reading),
+        runtime.content.read(handoff.patch, reading),
+      ]);
+      return {
+        handoff: { ...handoff, location: location.root, source: source.root },
+        patch,
+      };
+    }).then(
+      ({ handoff, patch }) => {
         if (reading.aborted) return;
         if (resume && resume.digest !== handoff.digest) {
           rejectPreview(t("previewStale"));
@@ -263,7 +287,9 @@ function TaskWorktreePane({
         }
         let files;
         try {
-          files = readHandoffFiles(handoff.patch);
+          files = readHandoffFiles(
+            new TextDecoder("utf-8", { fatal: true }).decode(patch),
+          );
         } catch {
           rejectPreview(t("previewUnreadable"));
           return;
@@ -278,7 +304,7 @@ function TaskWorktreePane({
       (error: unknown) => rejectPreview(failureText(error, t("failed"))),
     );
     return () => controller.abort();
-  }, [pendingPreview, remember, signal, t, track, visible, worktrees]);
+  }, [pendingPreview, remember, runtime, signal, t, track, visible, worktrees]);
 
   const showPreview = (id: string) => {
     commands.clearFailure();
@@ -290,7 +316,7 @@ function TaskWorktreePane({
     if (previewState)
       previewTrigger.current =
         previewState.phase === "ready"
-          ? previewState.handoff.worktree.id
+          ? previewState.handoff.task.id
           : previewState.id;
     commands.clearFailure();
     remember(undefined);
@@ -300,7 +326,7 @@ function TaskWorktreePane({
   const readHandoff = (reading: HandoffReading) => {
     if (signal.aborted || previewState?.phase !== "ready") return;
     remember({
-      id: previewState.handoff.worktree.id,
+      id: previewState.handoff.task.id,
       digest: previewState.handoff.digest,
       reading,
     });
@@ -324,14 +350,16 @@ function TaskWorktreePane({
       if (
         operation === "apply" &&
         current.phase === "failed" &&
-        isErrorType(current.error, "version_conflict")
+        (isErrorType(current.error, "workspace_changed") ||
+          isErrorType(current.error, "preview_changed") ||
+          isErrorType(current.error, "preview_expired"))
       ) {
         remember(undefined);
         setPreview((previous) =>
           previous?.phase === "ready"
             ? {
                 phase: "failed",
-                id: previous.handoff.worktree.id,
+                id: previous.handoff.task.id,
                 message: t("previewStale"),
               }
             : previous,
@@ -345,16 +373,12 @@ function TaskWorktreePane({
       setSetup((current) => (current === submittedSetup ? "" : current));
   };
 
-  const open = async (task: TaskWorktree) => {
+  const open = async (task: TaskTree) => {
     if (!context.openSession) return;
     setOpening({ phase: "opening" });
     try {
-      const { id: workspaceId } = await track((reading) =>
-        runtime.workspaces.resolve(
-          { kind: "hostPath", path: task.workspace.path },
-          reading,
-        ),
-      );
+      const workspaceId = task.workspaceId;
+      if (!workspaceId) throw new Error(t("failed"));
       const projectId = context.project?.id;
       const {
         items: [found],
@@ -458,7 +482,10 @@ function TaskWorktreePane({
                   "create",
                   () =>
                     commands.create({
-                      source: { path: location.trim() },
+                      source:
+                        source === undefined && context.workspace
+                          ? { workspaceId: context.workspace.workspaceId }
+                          : { path: location.trim() },
                       base: base.trim(),
                       setup: setup.trim() ? setup : undefined,
                     }),
@@ -505,22 +532,33 @@ function TaskWorktreePane({
       )}
       {tasks && tasks.length > 0 && (
         <RecordGroup variant="list" aria-label={t("title")}>
-          {tasks.map((task) => (
-            <ListRow key={task.id} aria-label={task.workspace.path}>
+          {tasks.map(({ task, location, source }) => (
+            <ListRow
+              key={task.id}
+              aria-label={
+                location?.root.hostPath ?? location?.root.label ?? task.id
+              }
+            >
               <Facts
                 values={[
                   [
                     t("sourceCheckout"),
-                    <bdi dir="ltr">{task.source.path}</bdi>,
+                    <bdi dir="ltr">
+                      {source.root.hostPath ?? source.root.label}
+                    </bdi>,
                   ],
                   [
                     t("taskCheckout"),
-                    <bdi dir="ltr">{task.workspace.path}</bdi>,
+                    <bdi dir="ltr">
+                      {location?.root.hostPath ??
+                        location?.root.label ??
+                        task.id}
+                    </bdi>,
                   ],
                   [
                     t("base"),
                     task.available ? undefined : (
-                      <code dir="ltr">{task.base}</code>
+                      <code dir="ltr">{task.baseCommit}</code>
                     ),
                   ],
                 ]}
@@ -536,7 +574,12 @@ function TaskWorktreePane({
                   <pre className="whitespace-pre-wrap break-all">
                     {task.setup.command}
                     {"\n"}
-                    {task.setup.output}
+                    {task.setup.output
+                      ?.map((block) =>
+                        "text" in block ? block.text : block.kind,
+                      )
+                      .join("")}
+                    {task.setup.problem?.message}
                   </pre>
                 </details>
               )}
@@ -552,13 +595,18 @@ function TaskWorktreePane({
                 <TaskMenu
                   taskId={task.id}
                   label={t("taskActions")}
-                  disabled={disabled}
+                  disabled={disabled || task.state !== "ready"}
                   previewLabel={t("preview")}
                   previewDisabled={!task.available}
                   onPreview={() => showPreview(task.id)}
                   releaseLabel={t("release")}
                   onRelease={() =>
-                    void settle("release", () => commands.release(task.id))
+                    void settle("release", () =>
+                      commands.release({
+                        taskId: task.id,
+                        version: task.version,
+                      }),
+                    )
                   }
                 />
               </FormActions>
@@ -586,7 +634,7 @@ function TaskWorktreePane({
             const { handoff } = previewState;
             void settle("apply", () =>
               commands.apply({
-                id: handoff.worktree.id,
+                preview: handoff.preview,
                 digest: handoff.digest,
               }),
             );

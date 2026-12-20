@@ -2,17 +2,70 @@
 
 package protocol
 
-func (g GetSessionRequest) validateWire(object wireObject) []FieldError {
+func (g GetCommandRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("waitMs") {
+		violations.add(
+			nonNegativeNumber("waitMs", g.WaitMs),
+			maximumNumber("waitMs", g.WaitMs, 30000),
+		)
+	}
+	return violations
+}
+
+func (l ListShellsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", g.SessionID),
-		identity("sessionId", g.SessionID),
-		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("sessionId", l.SessionID),
+	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (w WatchShellRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("offset") {
+		violations.add(
+			textPattern("offset", w.Offset, "^(0|[1-9][0-9]*)$"),
+		)
+	}
+	violations.add(
+		nonEmptyText("sessionId", w.SessionID),
+		nonEmptyText("shellId", w.ShellID),
 	)
 	return violations
 }
 
-func (l ListSessionTrajectoryRequest) validateWire(object wireObject) []FieldError {
+func (s StopShellRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		nonEmptyText("shellId", s.ShellID),
+	)
+	return violations
+}
+
+func (r ReleaseShellRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", r.Version),
+		nonEmptyText("sessionId", r.SessionID),
+		nonEmptyText("shellId", r.ShellID),
+	)
+	return violations
+}
+
+func (l ListTrajectoryRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", l.SessionID),
@@ -22,6 +75,7 @@ func (l ListSessionTrajectoryRequest) validateWire(object wireObject) []FieldErr
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -39,16 +93,6 @@ func (s SetSessionDefaultsRequest) validateWire(object wireObject) []FieldError 
 		identity("sessionId", s.SessionID),
 		maxLength("sessionId", s.SessionID, 256),
 		nonEmptyText("version", s.Version),
-	)
-	return violations
-}
-
-func (e ExportTrajectoryRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", e.SessionID),
-		identity("sessionId", e.SessionID),
-		maxLength("sessionId", e.SessionID, 256),
 	)
 	return violations
 }
@@ -75,6 +119,7 @@ func (l ListSessionsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -82,6 +127,16 @@ func (l ListSessionsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (g GetSessionRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+	)
 	return violations
 }
 
@@ -167,82 +222,72 @@ func (d DeleteSessionRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PreviewSessionForkRequest) validateWire(object wireObject) []FieldError {
+func (h HistoryProposal) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", p.SessionID),
-		identity("sessionId", p.SessionID),
-		maxLength("sessionId", p.SessionID, 256),
-	)
-	if object.present("fromRunId") {
-		violations.add(
-			identity("fromRunId", p.FromRunID),
-			maxLength("fromRunId", p.FromRunID, 256),
-		)
-	}
-	return violations
-}
-
-func (f ForkSessionRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", f.SessionID),
-		identity("sessionId", f.SessionID),
-		maxLength("sessionId", f.SessionID, 256),
-	)
-	if object.present("fromRunId") {
-		violations.add(
-			identity("fromRunId", f.FromRunID),
-			maxLength("fromRunId", f.FromRunID, 256),
-		)
-	}
-	return violations
-}
-
-func (r RollbackSessionRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", r.SessionID),
-		identity("sessionId", r.SessionID),
-		maxLength("sessionId", r.SessionID, 256),
-	)
-	if object.present("toRunId") {
-		violations.add(
-			identity("toRunId", r.ToRunID),
-			maxLength("toRunId", r.ToRunID, 256),
-		)
-	}
-	violations.add(
-		identity("expectedLastRootRunId", r.ExpectedLastRootRunID),
-		maxLength("expectedLastRootRunId", r.ExpectedLastRootRunID, 256),
-		nonEmptyText("expectedWorkspacePath", r.ExpectedWorkspacePath),
-		requiredWhen(object.equals("restoreType", "files"), "toRunId", object),
-		requiredWhen(object.equals("restoreType", "both"), "toRunId", object),
+		nonEmptyText("sessionId", h.SessionID),
+		nonEmptyText("historyId", h.HistoryID),
+		requiredWhen(object.equals("kind", "fork"), "destination", object),
+		forbiddenWhen(object.equals("kind", "fork"), "scope", object),
+		requiredWhen(object.equals("kind", "rollback"), "scope", object),
+		forbiddenWhen(object.equals("kind", "rollback"), "destination", object),
+		forbiddenWhen(object.equals("kind", "rollback"), "newTask", object),
 	)
 	return violations
 }
 
-func (e ExportSessionRequest) validateWire(object wireObject) []FieldError {
+func (h HistoryOperationRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", h.SessionID),
+		nonEmptyText("operationId", h.OperationID),
+	)
+	return violations
+}
+
+func (e ExportHistoryRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", e.SessionID),
-		identity("sessionId", e.SessionID),
-		maxLength("sessionId", e.SessionID, 256),
+		nonEmptyText("historyId", e.HistoryID),
 	)
 	return violations
 }
 
-func (g GetProjectRequest) validateWire(object wireObject) []FieldError {
+func (p PreviewRestoreRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("ref", p.Ref),
+		nonEmptyText("sha256", p.SHA256),
+		nonEmptyText("workspaceId", p.WorkspaceID),
+		forbiddenWhen(object.equals("mode", "create"), "existing", object),
+		requiredWhen(object.equals("mode", "replace"), "existing", object),
+	)
+	return violations
+}
+
+func (g GetBackgroundRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("projectId", g.ProjectID),
 		identity("projectId", g.ProjectID),
 		maxLength("projectId", g.ProjectID, 256),
 	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *g.Limit),
+			maximumNumber("limit", *g.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", g.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
-func (s SetProjectBackgroundPolicyRequest) validateWire(object wireObject) []FieldError {
+func (s SetBackgroundPolicyRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("projectId", s.ProjectID),
@@ -257,6 +302,7 @@ func (l ListProjectsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -264,6 +310,16 @@ func (l ListProjectsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (g GetProjectRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("projectId", g.ProjectID),
+		identity("projectId", g.ProjectID),
+		maxLength("projectId", g.ProjectID, 256),
+	)
 	return violations
 }
 
@@ -281,8 +337,7 @@ func (u UpdateProjectRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("projectId", u.ProjectID),
 		identity("projectId", u.ProjectID),
 		maxLength("projectId", u.ProjectID, 256),
-		positiveNumber("expectedRevision", u.ExpectedRevision),
-		maximumNumber("expectedRevision", u.ExpectedRevision, 9007199254740991),
+		nonEmptyText("version", u.Version),
 	)
 	if object.present("name") {
 		violations.add(
@@ -292,16 +347,17 @@ func (u UpdateProjectRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (l ListModelEndpointsRequest) validateWire(object wireObject) []FieldError {
+func (l ListAttemptsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("parentCallId", l.ParentCallID),
-		identity("parentCallId", l.ParentCallID),
-		maxLength("parentCallId", l.ParentCallID, 256),
+		nonEmptyText("callId", l.CallID),
+		identity("callId", l.CallID),
+		maxLength("callId", l.CallID, 256),
 	)
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -312,7 +368,7 @@ func (l ListModelEndpointsRequest) validateWire(object wireObject) []FieldError 
 	return violations
 }
 
-func (l ListModelInvocationsRequest) validateWire(object wireObject) []FieldError {
+func (l ListInvocationsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("runId", l.RunID),
@@ -322,6 +378,7 @@ func (l ListModelInvocationsRequest) validateWire(object wireObject) []FieldErro
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -346,6 +403,7 @@ func (r RespondRunRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("rootRunId", r.RootRunID),
 		nonEmptyText("condition", r.Condition),
 		nonEmptyItems("answers", r.Answers),
+		maxItems("answers", r.Answers, 64),
 	)
 	if object.present("input") {
 		violations.add(
@@ -440,6 +498,7 @@ func (l ListRunsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -467,6 +526,7 @@ func (l ListRequestsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -530,6 +590,7 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -545,6 +606,7 @@ func (l ListResultsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -560,6 +622,7 @@ func (l ListInputsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -567,6 +630,49 @@ func (l ListInputsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	return violations
+}
+
+func (c CreateTaskRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sourceId", c.SourceID),
+		nonEmptyText("revision", c.Revision),
+		nonEmptyText("base", c.Base),
+	)
+	return violations
+}
+
+func (l ListTasksRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (t TaskKey) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("taskId", t.TaskID),
+		nonEmptyText("version", t.Version),
+	)
+	return violations
+}
+
+func (h HandoffRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("digest", h.Digest),
+	)
 	return violations
 }
 
@@ -575,6 +681,7 @@ func (l ListWorkspacesRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -585,27 +692,48 @@ func (l ListWorkspacesRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (g GetDiffRequest) validateWire(object wireObject) []FieldError {
+func (w WorkspaceRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("limit") {
-		violations.add(
-			positiveNumber("limit", *g.Limit),
-		)
-	}
 	violations.add(
-		forbiddenWhen(object.equals("format", "raw"), "limit", object),
+		nonEmptyText("workspaceId", w.WorkspaceID),
 	)
 	return violations
 }
 
-func (g GrepRequest) validateWire(object wireObject) []FieldError {
+func (l ListChangesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("query", g.Query),
+		nonEmptyText("workspaceId", l.WorkspaceID),
 	)
 	if object.present("limit") {
 		violations.add(
-			positiveNumber("limit", *g.Limit),
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (s SearchFilesRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("workspaceId", s.WorkspaceID),
+		nonEmptyText("query", s.Query),
+	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *s.Limit),
+			maximumNumber("limit", *s.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", s.Cursor, 65536),
 		)
 	}
 	return violations
@@ -613,9 +741,13 @@ func (g GrepRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListFilesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	violations.add(
+		nonEmptyText("workspaceId", l.WorkspaceID),
+	)
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -629,116 +761,281 @@ func (l ListFilesRequest) validateWire(object wireObject) []FieldError {
 func (r ReadFileRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("workspaceId", r.WorkspaceID),
 		nonEmptyText("path", r.Path),
 	)
-	if object.present("startLine") {
+	if object.present("firstLine") {
 		violations.add(
-			positiveNumber("startLine", *r.StartLine),
+			positiveNumber("firstLine", *r.FirstLine),
 		)
 	}
-	if object.present("endLine") {
+	if object.present("lineCount") {
 		violations.add(
-			positiveNumber("endLine", *r.EndLine),
+			positiveNumber("lineCount", *r.LineCount),
 		)
 	}
-	if object.present("maxBytes") {
+	if object.present("byteLimit") {
 		violations.add(
-			positiveNumber("maxBytes", *r.MaxBytes),
+			positiveNumber("byteLimit", *r.ByteLimit),
 		)
 	}
 	violations.add(
-		requiredWhen(object.present("endLine"), "startLine", object),
+		forbiddenWhen(object.equals("mode", "raw"), "firstLine", object),
+		forbiddenWhen(object.equals("mode", "raw"), "lineCount", object),
+		forbiddenWhen(object.equals("mode", "raw"), "byteLimit", object),
+		forbiddenWhen(object.equals("mode", "raw"), "fromEnd", object),
+		forbiddenWhen(object.isTrue("fromEnd"), "firstLine", object),
 	)
 	return violations
 }
 
-func (r RuntimeSubscribeRequest) validateWire(object wireObject) []FieldError {
+func (d DiscoverSkillsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyItems("topics", r.Topics),
-		uniqueItems("topics", r.Topics),
+		nonEmptyText("workspaceId", d.WorkspaceID),
 	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *d.Limit),
+			maximumNumber("limit", *d.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", d.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
 func (s SkillDetailRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
+		nonEmptyText("workspaceId", s.WorkspaceID),
+		nonEmptyText("skillId", s.SkillID),
+		nonEmptyText("version", s.Version),
 	)
 	return violations
 }
 
-func (s SkillNameRequest) validateWire(object wireObject) []FieldError {
+func (l ListManagedSkillsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (l ListSkillProposalsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
+		nonEmptyText("workspaceId", l.WorkspaceID),
 	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
-func (s SkillProposalRef) validateWire(object wireObject) []FieldError {
+func (s SetSkillStateRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
-		textPattern("revision", s.Revision, "^[0-9a-f]{64}$"),
+		nonEmptyText("skillId", s.SkillID),
+		nonEmptyText("version", s.Version),
 	)
 	return violations
 }
 
-func (s SetMCPToolExposureRequest) validateWire(object wireObject) []FieldError {
+func (r ReviewSkillRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "^[A-Za-z0-9_.-]{1,128}$"),
+		nonEmptyText("proposalId", r.ProposalID),
+		nonEmptyText("workspaceId", r.WorkspaceID),
+		nonEmptyText("version", r.Version),
+		textPattern("digest", r.Digest, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
 
-func (m MCPServerCandidate) validateWire(object wireObject) []FieldError {
+func (l ListGuidanceRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("workspaceId", l.WorkspaceID),
+	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (p PageQuery) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *p.Limit),
+			maximumNumber("limit", *p.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", p.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (l ListMCPServersRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("serverId") {
+		violations.add(
+			nonEmptyText("serverId", l.ServerID),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (m MCPServerDraft) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("name", m.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-		nonNegativeNumber("handshakeSeconds", m.HandshakeSeconds),
-		maximumNumber("handshakeSeconds", m.HandshakeSeconds, 9223372036),
+		positiveNumber("handshakeMs", m.HandshakeMS),
+		maximumNumber("handshakeMs", m.HandshakeMS, 9223372036854),
 	)
 	return violations
 }
 
 func (u UpdateMCPServerRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("handshakeSeconds") {
+	if object.present("handshakeMs") {
 		violations.add(
-			nonNegativeNumber("handshakeSeconds", *u.HandshakeSeconds),
-			maximumNumber("handshakeSeconds", *u.HandshakeSeconds, 9223372036),
-		)
-	}
-	if object.present("expectedRevision") {
-		violations.add(
-			nonEmptyText("expectedRevision", u.ExpectedRevision),
-			identity("expectedRevision", u.ExpectedRevision),
-			maxLength("expectedRevision", u.ExpectedRevision, 256),
-		)
-	}
-	return violations
-}
-
-func (m MCPDirectoryTarget) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("expectedRevision") {
-		violations.add(
-			nonEmptyText("expectedRevision", m.ExpectedRevision),
-			identity("expectedRevision", m.ExpectedRevision),
-			maxLength("expectedRevision", m.ExpectedRevision, 256),
+			positiveNumber("handshakeMs", *u.HandshakeMS),
+			maximumNumber("handshakeMs", *u.HandshakeMS, 9223372036854),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("server.origin.type", "user"), "expectedRevision", object),
-		forbiddenWhen(object.equals("server.origin.type", "installation"), "expectedRevision", object),
+		nonEmptyText("serverId", u.ServerID),
+		nonEmptyText("version", u.Version),
+		requiredAnyWhen(true, []string{"description", "enabled", "connection", "handshakeMs"}, object),
 	)
 	return violations
 }
 
-func (m MCPAuthorizationAttemptRef) validateWire(object wireObject) []FieldError {
+func (m MCPServerTarget) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("serverId", m.ServerID),
+		nonEmptyText("version", m.Version),
+	)
+	return violations
+}
+
+func (t TestMCPServerRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("serverId") {
+		violations.add(
+			nonEmptyText("serverId", t.ServerID),
+		)
+	}
+	if object.present("version") {
+		violations.add(
+			nonEmptyText("version", t.Version),
+		)
+	}
+	violations.add(
+		requiredAnyWhen(true, []string{"serverId", "draft"}, object),
+		requiredWhen(object.present("serverId"), "version", object),
+		forbiddenWhen(object.present("draft"), "serverId", object),
+		forbiddenWhen(object.present("draft"), "version", object),
+	)
+	return violations
+}
+
+func (l ListMCPToolsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("serverId") {
+		violations.add(
+			nonEmptyText("serverId", l.ServerID),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (l ListMCPExposureRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("serverId", l.ServerID),
+	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (s SetMCPToolExposureRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", s.Version),
+		nonEmptyText("serverId", s.ServerID),
+		nonEmptyText("toolId", s.ToolID),
+	)
+	return violations
+}
+
+func (m MCPAuthorizationRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("attemptId", m.AttemptID, "^mcpauth_[A-Z2-7]{26,64}$"),
@@ -746,41 +1043,41 @@ func (m MCPAuthorizationAttemptRef) validateWire(object wireObject) []FieldError
 	return violations
 }
 
-func (o OpenPluginBrowserRealmRequest) validateWire(object wireObject) []FieldError {
+func (o OpenRealmRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("operationId", o.OperationID),
 		nonEmptyText("resumeToken", o.ResumeToken),
 	)
+	if object.present("resumeRealmId") {
+		violations.add(
+			nonEmptyText("resumeRealmId", string(o.ResumeRealmID)),
+		)
+	}
 	return violations
 }
 
-func (a AcquirePluginComponentRequest) validateWire(object wireObject) []FieldError {
+func (a AcquireComponentRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("operationId", a.OperationID),
+		nonEmptyText("realmId", string(a.RealmID)),
 		textPattern("componentId", a.ComponentID, "^[a-z][a-z0-9._-]{0,63}$"),
+	)
+	if object.present("parentUseId") {
+		violations.add(
+			nonEmptyText("parentUseId", a.ParentUseID),
+		)
+	}
+	violations.add(
 		textPattern("installationId", a.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", a.Digest, "^[0-9a-f]{64}$"),
+		textPattern("release", a.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
 
-func (c ClosePluginBrowserRealmRequest) validateWire(object wireObject) []FieldError {
+func (s SealRealmRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("credential", c.Credential),
-	)
-	return violations
-}
-
-func (p PluginCommandRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("namespace", p.Namespace),
-		textPattern("namespace", p.Namespace, "^idp_[0-9a-f]{32}$"),
-		textPattern("key", p.Key, "^[!-~]+$"),
-		maxLength("key", p.Key, 255),
+		nonEmptyText("realmId", string(s.RealmID)),
 	)
 	return violations
 }
@@ -788,25 +1085,30 @@ func (p PluginCommandRequest) validateWire(object wireObject) []FieldError {
 func (c CallPluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("input", c.Input),
+		nonEmptyText("operation", c.Operation),
+		identity("operation", c.Operation),
+		maxLength("operation", c.Operation, 256),
 	)
+	if object.present("target.scope") {
+		violations.add(
+			nonEmptyText("target.scope", c.Target.Scope),
+		)
+	}
+	if object.present("target.reference") {
+		violations.add(
+			nonEmptyText("target.reference", c.Target.Reference),
+			identity("target.reference", c.Target.Reference),
+		)
+	}
 	return violations
 }
 
-func (p PluginChangeNotice) validateWire(object wireObject) []FieldError {
+func (p PluginAssetRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-	)
-	return violations
-}
-
-func (r ReadPluginResourceRequest) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("componentId", r.ComponentID, "^[a-z][a-z0-9._-]{0,63}$"),
-		textPattern("installationId", r.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", r.Digest, "^[0-9a-f]{64}$"),
+		textPattern("componentId", p.ComponentID, "^[a-z][a-z0-9._-]{0,63}$"),
+		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		textPattern("release", p.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
@@ -817,7 +1119,7 @@ func (r ReadPluginLocaleRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("tag", r.Tag),
 		maxLength("tag", r.Tag, 128),
 		textPattern("installationId", r.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", r.Digest, "^[0-9a-f]{64}$"),
+		textPattern("release", r.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
@@ -825,9 +1127,18 @@ func (r ReadPluginLocaleRequest) validateWire(object wireObject) []FieldError {
 func (r ResolvePluginPointRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("contract", r.Contract),
-		nonEmptyText("attributes", r.Attributes),
+		textPattern("pointId", r.PointID, "^[a-z][a-z0-9._-]{0,63}$"),
 	)
+	if object.present("target.scope") {
+		violations.add(
+			nonEmptyText("target.scope", r.Target.Scope),
+		)
+	}
+	if object.present("target.reference") {
+		violations.add(
+			nonEmptyText("target.reference", r.Target.Reference),
+		)
+	}
 	return violations
 }
 
@@ -842,23 +1153,81 @@ func (r ResolveBindingsRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (s SelectPluginProviderRequest) validateWire(object wireObject) []FieldError {
+func (l ListRolesRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("role") {
+		violations.add(
+			nonEmptyText("role", l.Role),
+			maxLength("role", l.Role, 256),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (c ChooseRoleRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("contribution", s.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-		nonEmptyText("role", s.Role),
-		maxLength("role", s.Role, 256),
-		textPattern("installationId", s.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		nonEmptyText("role", c.Role),
+		maxLength("role", c.Role, 256),
+		nonEmptyText("version", c.Version),
 	)
 	return violations
 }
 
-func (s SetPluginCompositionRequest) validateWire(object wireObject) []FieldError {
+func (l ListCompositionsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("contract") {
+		violations.add(
+			nonEmptyText("contract", l.Contract),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (c ComposeRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("contract", s.Contract),
-		uniqueItems("members", s.Members),
+		nonEmptyText("contract", c.Contract),
+		nonEmptyText("version", c.Version),
 	)
+	return violations
+}
+
+func (l ListRetentionRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
@@ -871,12 +1240,45 @@ func (r ReleaseID) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (i InstallPluginRequest) validateWire(object wireObject) []FieldError {
+func (l ListPluginCatalogRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	violations.add(
-		nonEmptyText("source", i.Source),
-		maxLength("source", i.Source, 4096),
-	)
+	if object.present("catalogId") {
+		violations.add(
+			nonEmptyText("catalogId", l.CatalogID),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (l ListPluginsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("installationId") {
+		violations.add(
+			textPattern("installationId", l.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
@@ -884,17 +1286,17 @@ func (s StagePluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("installationId", s.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		nonEmptyText("source", s.Source),
-		maxLength("source", s.Source, 4096),
+		nonEmptyText("version", s.Version),
 	)
 	return violations
 }
 
-func (p PluginReleaseRef) validateWire(object wireObject) []FieldError {
+func (s SelectPluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", p.Digest, "^[0-9a-f]{64}$"),
+		textPattern("installationId", s.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		nonEmptyText("version", s.Version),
+		textPattern("release", s.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
@@ -903,7 +1305,8 @@ func (s SetPluginReleaseTrackingRequest) validateWire(object wireObject) []Field
 	var violations wireViolations
 	violations.add(
 		textPattern("installationId", s.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", s.Digest, "^[0-9a-f]{64}$"),
+		nonEmptyText("version", s.Version),
+		textPattern("release", s.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
@@ -912,7 +1315,9 @@ func (c ConfigurePluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("installationId", c.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", c.Digest, "^[0-9a-f]{64}$"),
+		nonEmptyText("version", c.Version),
+		textPattern("release", c.Release, "^[0-9a-f]{64}$"),
+		requiredAnyWhen(true, []string{"inputs", "servers", "skills"}, object),
 	)
 	return violations
 }
@@ -921,14 +1326,17 @@ func (s SetPluginEnablementRequest) validateWire(object wireObject) []FieldError
 	var violations wireViolations
 	violations.add(
 		textPattern("installationId", s.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		nonEmptyText("version", s.Version),
+		textPattern("release", s.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
 
-func (p PluginRequest) validateWire(object wireObject) []FieldError {
+func (u UninstallPluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		textPattern("installationId", u.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		nonEmptyText("version", u.Version),
 	)
 	return violations
 }
@@ -936,7 +1344,8 @@ func (p PluginRequest) validateWire(object wireObject) []FieldError {
 func (s SetHookTrustRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("repositoryRoot", s.RepositoryRoot),
+		nonEmptyText("workspaceId", s.WorkspaceID),
+		nonEmptyText("version", s.Version),
 	)
 	return violations
 }
@@ -965,6 +1374,7 @@ func (l ListRulesRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -987,55 +1397,28 @@ func (r RemoveRuleRequest) validateWire(object wireObject) []FieldError {
 func (s StartGoalRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", s.SessionID),
-		identity("sessionId", s.SessionID),
-		maxLength("sessionId", s.SessionID, 256),
 		textPattern("objective", s.Objective, "\\S"),
 	)
-	if object.present("replaceIncarnationId") {
+	if object.present("maxModelCalls") {
 		violations.add(
-			nonEmptyText("replaceIncarnationId", s.ReplaceIncarnationID),
-			identity("replaceIncarnationId", s.ReplaceIncarnationID),
-			maxLength("replaceIncarnationId", s.ReplaceIncarnationID, 128),
-		)
-	}
-	if object.present("provider") {
-		violations.add(
-			identity("provider", s.Provider),
-			maxLength("provider", s.Provider, 64),
-		)
-	}
-	if object.present("model") {
-		violations.add(
-			identity("model", s.Model),
-			maxLength("model", s.Model, 256),
-		)
-	}
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", s.ReasoningEffort),
-			maxLength("reasoningEffort", s.ReasoningEffort, 32),
+			positiveNumber("maxModelCalls", *s.MaxModelCalls),
+			maximumNumber("maxModelCalls", *s.MaxModelCalls, 9007199254740991),
 		)
 	}
 	violations.add(
-		requiredWhen(object.present("provider"), "model", object),
-		requiredWhen(object.present("model"), "provider", object),
-		requiredWhen(object.present("reasoningEffort"), "provider", object),
-		requiredWhen(object.present("reasoningEffort"), "model", object),
+		nonEmptyText("slotVersion", s.SlotVersion),
 	)
 	return violations
 }
 
-func (u UpdateGoalRequest) validateWire(object wireObject) []FieldError {
+func (r ReviseGoalRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("objective", u.Objective, "\\S"),
-		nonEmptyText("sessionId", u.SessionID),
-		identity("sessionId", u.SessionID),
-		maxLength("sessionId", u.SessionID, 256),
-		nonEmptyText("incarnationId", u.IncarnationID),
-		identity("incarnationId", u.IncarnationID),
-		maxLength("incarnationId", u.IncarnationID, 128),
+		textPattern("objective", r.Objective, "\\S"),
+		nonEmptyText("goalId", r.GoalID),
+		identity("goalId", r.GoalID),
+		maxLength("goalId", r.GoalID, 128),
+		nonEmptyText("version", r.Version),
 	)
 	return violations
 }
@@ -1043,29 +1426,40 @@ func (u UpdateGoalRequest) validateWire(object wireObject) []FieldError {
 func (g GoalTarget) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", g.SessionID),
-		identity("sessionId", g.SessionID),
-		maxLength("sessionId", g.SessionID, 256),
-		nonEmptyText("incarnationId", g.IncarnationID),
-		identity("incarnationId", g.IncarnationID),
-		maxLength("incarnationId", g.IncarnationID, 128),
+		nonEmptyText("goalId", g.GoalID),
+		identity("goalId", g.GoalID),
+		maxLength("goalId", g.GoalID, 128),
+		nonEmptyText("version", g.Version),
 	)
 	return violations
 }
 
-func (g GetGoalRequest) validateWire(object wireObject) []FieldError {
+func (l ListProvidersRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", g.SessionID),
-		identity("sessionId", g.SessionID),
-		maxLength("sessionId", g.SessionID, 256),
-	)
+	if object.present("provider") {
+		violations.add(
+			identity("provider", l.Provider),
+			maxLength("provider", l.Provider, 64),
+		)
+	}
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
 func (u UpdateProviderRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("version", u.Version),
 		nonEmptyText("provider", u.Provider),
 		identity("provider", u.Provider),
 		maxLength("provider", u.Provider, 64),
@@ -1076,19 +1470,38 @@ func (u UpdateProviderRequest) validateWire(object wireObject) []FieldError {
 func (t TestProviderRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("version", t.Version),
 		nonEmptyText("provider", t.Provider),
 		identity("provider", t.Provider),
 		maxLength("provider", t.Provider, 64),
 	)
+	if object.present("model") {
+		violations.add(
+			identity("model", t.Model),
+			maxLength("model", t.Model, 256),
+		)
+	}
 	return violations
 }
 
 func (l ListModelsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("provider", l.Provider),
 		identity("provider", l.Provider),
 		maxLength("provider", l.Provider, 64),
 	)
+	if object.present("limit") {
+		violations.add(
+			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
+		)
+	}
+	if object.present("cursor") {
+		violations.add(
+			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
 	return violations
 }
 
@@ -1105,6 +1518,7 @@ func (l ListToolsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
+			maximumNumber("limit", *l.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -1128,6 +1542,7 @@ func (u UsageReportRequest) validateWire(object wireObject) []FieldError {
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *u.Limit),
+			maximumNumber("limit", *u.Limit, 500),
 		)
 	}
 	if object.present("cursor") {
@@ -1140,323 +1555,10 @@ func (u UsageReportRequest) validateWire(object wireObject) []FieldError {
 
 func (f FeedbackRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("sessionId") {
-		violations.add(
-			identity("sessionId", f.SessionID),
-			maxLength("sessionId", f.SessionID, 256),
-		)
-	}
-	if object.present("runId") {
-		violations.add(
-			identity("runId", f.RunID),
-			maxLength("runId", f.RunID, 256),
-		)
-	}
-	if object.present("itemId") {
-		violations.add(
-			identity("itemId", f.ItemID),
-			maxLength("itemId", f.ItemID, 256),
-		)
-	}
 	violations.add(
-		textPattern("payload", f.Payload, "\\S"),
-	)
-	return violations
-}
-
-func (p ProblemData) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("retryAfterSeconds") {
-		violations.add(
-			positiveNumber("retryAfterSeconds", p.RetryAfterSeconds),
-			maximumNumber("retryAfterSeconds", p.RetryAfterSeconds, 9223372036),
-		)
-	}
-	if object.present("requiredCapabilities") {
-		violations.add(
-			nonEmptyItems("requiredCapabilities", p.RequiredCapabilities),
-			uniqueItems("requiredCapabilities", p.RequiredCapabilities),
-		)
-	}
-	violations.add(
-		unionTag("type", string(p.Type), []string{"agent_stuck", "answer_invalid", "answers_incomplete", "audience_forbidden", "binding_invalid", "binding_locked", "budget_exceeded", "capability_unavailable", "checkpoint_conflict", "checkpoint_unavailable", "child_run_canceled", "command_processing", "command_retired", "condition_stale", "contract_invalid", "cursor_expired", "cursor_invalid", "diagnostic_forbidden", "dispatch_unconfirmed", "edit_forbidden", "export_too_large", "history_changed", "input_invalid", "input_unavailable", "internal_error", "interrupt_not_open", "invalid_credentials", "invalid_params", "invalid_request", "isolation_unavailable", "item_not_committed", "item_not_found", "key_conflict", "maintenance_pending", "mcp_authorization_attempt_not_found", "mcp_owned_by_installation", "mcp_server_already_exists", "mcp_server_disabled", "mcp_server_not_found", "method_not_found", "mode_forbidden", "model_call_limit", "model_unavailable", "not_resumable", "path_forbidden", "plan_unavailable", "plugin_changed", "plugin_disabled", "plugin_in_use", "plugin_not_found", "plugin_unavailable", "preview_changed", "preview_expired", "project_not_found", "prompt_rejected", "prompt_source_too_large", "proposal_changed", "provider_error", "provider_rejected", "provider_unavailable", "range_invalid", "rate_limited", "release_unavailable", "remember_forbidden", "request_closed", "result_unavailable", "revision_mismatch", "rule_conflict", "rule_invalid", "run_finished", "run_not_cancellable", "run_not_found", "run_not_root", "run_stopping", "run_waiting", "scope_mismatch", "session_busy", "session_not_found", "shell_not_found", "skill_not_found", "skill_unavailable", "source_changed", "stale_segment", "timeout", "tool_canceled", "tool_failed", "tool_rejected", "trigger_blocked", "unsupported_mime", "vcs_unavailable", "version_conflict", "workspace_file_not_found", "workspace_unavailable"}, "^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"),
-		forbiddenWhen(object.equals("type", "agent_stuck"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "agent_stuck"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "agent_stuck"), "errors", object),
-		forbiddenWhen(object.equals("type", "answer_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "answer_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "answer_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "answers_incomplete"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "answers_incomplete"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "answers_incomplete"), "errors", object),
-		forbiddenWhen(object.equals("type", "audience_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "audience_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "audience_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "binding_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "binding_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "binding_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "binding_locked"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "binding_locked"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "binding_locked"), "errors", object),
-		forbiddenWhen(object.equals("type", "budget_exceeded"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "budget_exceeded"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "budget_exceeded"), "errors", object),
-		requiredWhen(object.equals("type", "capability_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "capability_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "capability_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "checkpoint_conflict"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "checkpoint_conflict"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "checkpoint_conflict"), "errors", object),
-		forbiddenWhen(object.equals("type", "checkpoint_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "checkpoint_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "checkpoint_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "child_run_canceled"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "child_run_canceled"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "child_run_canceled"), "errors", object),
-		requiredWhen(object.equals("type", "command_processing"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "command_processing"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "command_processing"), "errors", object),
-		forbiddenWhen(object.equals("type", "command_retired"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "command_retired"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "command_retired"), "errors", object),
-		forbiddenWhen(object.equals("type", "condition_stale"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "condition_stale"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "condition_stale"), "errors", object),
-		forbiddenWhen(object.equals("type", "contract_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "contract_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "contract_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "cursor_expired"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "cursor_expired"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "cursor_expired"), "errors", object),
-		forbiddenWhen(object.equals("type", "cursor_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "cursor_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "cursor_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "diagnostic_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "diagnostic_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "diagnostic_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "dispatch_unconfirmed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "dispatch_unconfirmed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "dispatch_unconfirmed"), "errors", object),
-		forbiddenWhen(object.equals("type", "edit_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "edit_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "edit_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "export_too_large"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "export_too_large"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "export_too_large"), "errors", object),
-		forbiddenWhen(object.equals("type", "history_changed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "history_changed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "history_changed"), "errors", object),
-		forbiddenWhen(object.equals("type", "input_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "input_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "input_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "input_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "input_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "input_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "internal_error"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "internal_error"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "internal_error"), "errors", object),
-		forbiddenWhen(object.equals("type", "interrupt_not_open"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "interrupt_not_open"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "interrupt_not_open"), "errors", object),
-		forbiddenWhen(object.equals("type", "invalid_credentials"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "invalid_credentials"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "invalid_credentials"), "errors", object),
-		forbiddenWhen(object.equals("type", "invalid_params"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "invalid_params"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "invalid_request"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "invalid_request"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "invalid_request"), "errors", object),
-		forbiddenWhen(object.equals("type", "isolation_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "isolation_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "isolation_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "item_not_committed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "item_not_committed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "item_not_committed"), "errors", object),
-		forbiddenWhen(object.equals("type", "item_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "item_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "item_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "key_conflict"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "key_conflict"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "key_conflict"), "errors", object),
-		forbiddenWhen(object.equals("type", "maintenance_pending"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "maintenance_pending"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "maintenance_pending"), "errors", object),
-		forbiddenWhen(object.equals("type", "mcp_authorization_attempt_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mcp_authorization_attempt_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mcp_authorization_attempt_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "mcp_owned_by_installation"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mcp_owned_by_installation"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mcp_owned_by_installation"), "errors", object),
-		forbiddenWhen(object.equals("type", "mcp_server_already_exists"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mcp_server_already_exists"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mcp_server_already_exists"), "errors", object),
-		forbiddenWhen(object.equals("type", "mcp_server_disabled"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mcp_server_disabled"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mcp_server_disabled"), "errors", object),
-		forbiddenWhen(object.equals("type", "mcp_server_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mcp_server_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mcp_server_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "method_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "method_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "method_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "mode_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "mode_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "mode_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "model_call_limit"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "model_call_limit"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "model_call_limit"), "errors", object),
-		forbiddenWhen(object.equals("type", "model_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "model_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "model_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "not_resumable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "not_resumable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "not_resumable"), "errors", object),
-		forbiddenWhen(object.equals("type", "path_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "path_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "path_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "plan_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plan_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plan_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "plugin_changed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plugin_changed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plugin_changed"), "errors", object),
-		forbiddenWhen(object.equals("type", "plugin_disabled"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plugin_disabled"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plugin_disabled"), "errors", object),
-		forbiddenWhen(object.equals("type", "plugin_in_use"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plugin_in_use"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plugin_in_use"), "errors", object),
-		forbiddenWhen(object.equals("type", "plugin_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plugin_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plugin_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "plugin_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "plugin_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "plugin_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "preview_changed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "preview_changed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "preview_changed"), "errors", object),
-		forbiddenWhen(object.equals("type", "preview_expired"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "preview_expired"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "preview_expired"), "errors", object),
-		forbiddenWhen(object.equals("type", "project_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "project_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "project_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "prompt_rejected"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "prompt_rejected"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "prompt_rejected"), "errors", object),
-		forbiddenWhen(object.equals("type", "prompt_source_too_large"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "prompt_source_too_large"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "prompt_source_too_large"), "errors", object),
-		forbiddenWhen(object.equals("type", "proposal_changed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "proposal_changed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "proposal_changed"), "errors", object),
-		forbiddenWhen(object.equals("type", "provider_error"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "provider_error"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "provider_error"), "errors", object),
-		forbiddenWhen(object.equals("type", "provider_rejected"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "provider_rejected"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "provider_rejected"), "errors", object),
-		forbiddenWhen(object.equals("type", "provider_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "provider_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "range_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "range_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "range_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "rate_limited"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "rate_limited"), "errors", object),
-		forbiddenWhen(object.equals("type", "release_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "release_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "release_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "remember_forbidden"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "remember_forbidden"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "remember_forbidden"), "errors", object),
-		forbiddenWhen(object.equals("type", "request_closed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "request_closed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "request_closed"), "errors", object),
-		forbiddenWhen(object.equals("type", "result_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "result_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "result_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "revision_mismatch"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "revision_mismatch"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "revision_mismatch"), "errors", object),
-		forbiddenWhen(object.equals("type", "rule_conflict"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "rule_conflict"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "rule_conflict"), "errors", object),
-		forbiddenWhen(object.equals("type", "rule_invalid"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "rule_invalid"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "rule_invalid"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_finished"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_finished"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_finished"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_not_cancellable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_not_cancellable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_not_cancellable"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_not_root"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_not_root"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_not_root"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_stopping"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_stopping"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_stopping"), "errors", object),
-		forbiddenWhen(object.equals("type", "run_waiting"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "run_waiting"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "run_waiting"), "errors", object),
-		forbiddenWhen(object.equals("type", "scope_mismatch"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "scope_mismatch"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "scope_mismatch"), "errors", object),
-		forbiddenWhen(object.equals("type", "session_busy"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "session_busy"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "session_busy"), "errors", object),
-		forbiddenWhen(object.equals("type", "session_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "session_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "session_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "shell_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "shell_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "shell_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "skill_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "skill_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "skill_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "skill_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "skill_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "skill_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "source_changed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "source_changed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "source_changed"), "errors", object),
-		forbiddenWhen(object.equals("type", "stale_segment"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "stale_segment"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "stale_segment"), "errors", object),
-		forbiddenWhen(object.equals("type", "timeout"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "timeout"), "errors", object),
-		forbiddenWhen(object.equals("type", "tool_canceled"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "tool_canceled"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_canceled"), "errors", object),
-		forbiddenWhen(object.equals("type", "tool_failed"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "tool_failed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_failed"), "errors", object),
-		forbiddenWhen(object.equals("type", "tool_rejected"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "tool_rejected"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_rejected"), "errors", object),
-		forbiddenWhen(object.equals("type", "trigger_blocked"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "trigger_blocked"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "trigger_blocked"), "errors", object),
-		forbiddenWhen(object.equals("type", "unsupported_mime"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "unsupported_mime"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "unsupported_mime"), "errors", object),
-		forbiddenWhen(object.equals("type", "vcs_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "vcs_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "vcs_unavailable"), "errors", object),
-		forbiddenWhen(object.equals("type", "version_conflict"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "version_conflict"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "version_conflict"), "errors", object),
-		forbiddenWhen(object.equals("type", "workspace_file_not_found"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "workspace_file_not_found"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "workspace_file_not_found"), "errors", object),
-		forbiddenWhen(object.equals("type", "workspace_unavailable"), "requiredCapabilities", object),
-		forbiddenWhen(object.equals("type", "workspace_unavailable"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "workspace_unavailable"), "errors", object),
-		forbiddenWhen(object.matches("type", "^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"), "requiredCapabilities", object),
-		forbiddenWhen(object.matches("type", "^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"), "errors", object),
+		nonEmptyText("sessionId", f.SessionID),
+		nonEmptyText("historyId", f.HistoryID),
+		nonEmptyText("digest", f.Digest),
 	)
 	return violations
 }
@@ -1647,193 +1749,6 @@ func (a Answer) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("decision", "rejectPlan"), "requestId", object),
 		forbiddenWhen(object.equals("decision", "rejectPlan"), "preview", object),
 		forbiddenWhen(object.equals("decision", "rejectPlan"), "values", object),
-	)
-	return violations
-}
-
-func (t TrajectoryEntry) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		requiredWhen(object.equals("type", "run"), "occurredAt", object),
-		requiredWhen(object.equals("type", "run"), "run", object),
-		forbiddenWhen(object.equals("type", "run"), "model", object),
-		forbiddenWhen(object.equals("type", "run"), "endpoint", object),
-		forbiddenWhen(object.equals("type", "run"), "item", object),
-		requiredWhen(object.equals("type", "model"), "occurredAt", object),
-		requiredWhen(object.equals("type", "model"), "model", object),
-		forbiddenWhen(object.equals("type", "model"), "run", object),
-		forbiddenWhen(object.equals("type", "model"), "endpoint", object),
-		forbiddenWhen(object.equals("type", "model"), "item", object),
-		requiredWhen(object.equals("type", "endpoint"), "occurredAt", object),
-		requiredWhen(object.equals("type", "endpoint"), "endpoint", object),
-		forbiddenWhen(object.equals("type", "endpoint"), "run", object),
-		forbiddenWhen(object.equals("type", "endpoint"), "model", object),
-		forbiddenWhen(object.equals("type", "endpoint"), "item", object),
-		requiredWhen(object.equals("type", "item"), "occurredAt", object),
-		requiredWhen(object.equals("type", "item"), "item", object),
-		forbiddenWhen(object.equals("type", "item"), "run", object),
-		forbiddenWhen(object.equals("type", "item"), "model", object),
-		forbiddenWhen(object.equals("type", "item"), "endpoint", object),
-	)
-	return violations
-}
-
-func (a ArtifactItem) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("id", a.ID),
-		identity("id", a.ID),
-		maxLength("id", a.ID, 256),
-		nonEmptyText("runId", a.RunID),
-		identity("runId", a.RunID),
-		maxLength("runId", a.RunID, 256),
-	)
-	if object.present("durationMillis") {
-		violations.add(
-			nonNegativeNumber("durationMillis", *a.DurationMillis),
-			maximumNumber("durationMillis", *a.DurationMillis, 9223372036854),
-		)
-	}
-	if object.present("droppedMessages") {
-		violations.add(
-			nonNegativeNumber("droppedMessages", a.DroppedMessages),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "userMessage"), "id", object),
-		requiredWhen(object.equals("type", "userMessage"), "runId", object),
-		requiredWhen(object.equals("type", "userMessage"), "status", object),
-		requiredWhen(object.equals("type", "userMessage"), "createdAt", object),
-		requiredWhen(object.equals("type", "userMessage"), "inputOrigin", object),
-		requiredWhen(object.equals("type", "userMessage"), "input", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "phase", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "content", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "text", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "redacted", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "question", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "decision", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "tool", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "error", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "summary", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "userMessage"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "agentMessage"), "id", object),
-		requiredWhen(object.equals("type", "agentMessage"), "runId", object),
-		requiredWhen(object.equals("type", "agentMessage"), "status", object),
-		requiredWhen(object.equals("type", "agentMessage"), "createdAt", object),
-		requiredWhen(object.equals("type", "agentMessage"), "phase", object),
-		requiredWhen(object.equals("type", "agentMessage"), "content", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "input", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "text", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "redacted", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "question", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "decision", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "tool", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "error", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "summary", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "agentMessage"), "status", object, []string{"completed", "incomplete"}),
-		requiredWhen(object.equals("type", "reasoning"), "id", object),
-		requiredWhen(object.equals("type", "reasoning"), "runId", object),
-		requiredWhen(object.equals("type", "reasoning"), "status", object),
-		requiredWhen(object.equals("type", "reasoning"), "createdAt", object),
-		requiredWhen(object.equals("type", "reasoning"), "text", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "input", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "phase", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "question", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "decision", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "tool", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "error", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "summary", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "reasoning"), "status", object, []string{"completed", "incomplete"}),
-		requiredWhen(object.equals("type", "question"), "id", object),
-		requiredWhen(object.equals("type", "question"), "runId", object),
-		requiredWhen(object.equals("type", "question"), "status", object),
-		requiredWhen(object.equals("type", "question"), "createdAt", object),
-		requiredWhen(object.equals("type", "question"), "question", object),
-		forbiddenWhen(object.equals("type", "question"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "question"), "input", object),
-		forbiddenWhen(object.equals("type", "question"), "phase", object),
-		forbiddenWhen(object.equals("type", "question"), "content", object),
-		forbiddenWhen(object.equals("type", "question"), "text", object),
-		forbiddenWhen(object.equals("type", "question"), "redacted", object),
-		forbiddenWhen(object.equals("type", "question"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "question"), "tool", object),
-		forbiddenWhen(object.equals("type", "question"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "question"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "question"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "question"), "error", object),
-		forbiddenWhen(object.equals("type", "question"), "summary", object),
-		forbiddenWhen(object.equals("type", "question"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "question"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "toolCall"), "id", object),
-		requiredWhen(object.equals("type", "toolCall"), "runId", object),
-		requiredWhen(object.equals("type", "toolCall"), "status", object),
-		requiredWhen(object.equals("type", "toolCall"), "startedAt", object),
-		requiredWhen(object.equals("type", "toolCall"), "tool", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "createdAt", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "input", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "phase", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "text", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "redacted", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "question", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "summary", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "toolCall"), "status", object, []string{"completed", "incomplete"}),
-		allowedValuesWhen(object.equals("type", "toolCall"), "error.type", object, []string{"internal_error", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"}),
-		requiredWhen(object.equals("type", "compaction"), "id", object),
-		requiredWhen(object.equals("type", "compaction"), "runId", object),
-		requiredWhen(object.equals("type", "compaction"), "status", object),
-		requiredWhen(object.equals("type", "compaction"), "createdAt", object),
-		requiredWhen(object.equals("type", "compaction"), "summary", object),
-		forbiddenWhen(object.equals("type", "compaction"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "compaction"), "input", object),
-		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
-		forbiddenWhen(object.equals("type", "compaction"), "content", object),
-		forbiddenWhen(object.equals("type", "compaction"), "text", object),
-		forbiddenWhen(object.equals("type", "compaction"), "redacted", object),
-		forbiddenWhen(object.equals("type", "compaction"), "question", object),
-		forbiddenWhen(object.equals("type", "compaction"), "decision", object),
-		forbiddenWhen(object.equals("type", "compaction"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "compaction"), "tool", object),
-		forbiddenWhen(object.equals("type", "compaction"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "compaction"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "compaction"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "compaction"), "error", object),
-		allowedValuesWhen(object.equals("type", "compaction"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "finishedAt", object),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "error", object),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "incomplete"), "finishedAt", object),
-	)
-	return violations
-}
-
-func (c CapabilityRequirement) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("name", c.Name),
-		requiredWhen(object.equals("type", "feature"), "name", object),
-		requiredWhen(object.equals("type", "interruptType"), "name", object),
-		requiredWhen(object.equals("type", "runtimeTopic"), "name", object),
 	)
 	return violations
 }
@@ -2060,77 +1975,6 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (a ArtifactInput) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("text") {
-		violations.add(
-			textPattern("text", a.Text, "\\S"),
-		)
-	}
-	if object.present("mime") {
-		violations.add(
-			textPattern("mime", a.Mime, "^[^/]+/[^/]+"),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "text"), "text", object),
-		forbiddenWhen(object.equals("type", "text"), "mime", object),
-		forbiddenWhen(object.equals("type", "text"), "data", object),
-		forbiddenWhen(object.equals("type", "text"), "label", object),
-		forbiddenWhen(object.equals("type", "text"), "name", object),
-		requiredWhen(object.equals("type", "image"), "mime", object),
-		requiredWhen(object.equals("type", "image"), "data", object),
-		forbiddenWhen(object.equals("type", "image"), "text", object),
-		requiredWhen(object.equals("type", "attachment"), "mime", object),
-		requiredWhen(object.equals("type", "attachment"), "data", object),
-		forbiddenWhen(object.equals("type", "attachment"), "text", object),
-		forbiddenWhen(object.equals("type", "attachment"), "label", object),
-		requiredWhen(object.equals("type", "reference"), "label", object),
-		requiredWhen(object.equals("type", "reference"), "text", object),
-		forbiddenWhen(object.equals("type", "reference"), "mime", object),
-		forbiddenWhen(object.equals("type", "reference"), "data", object),
-		forbiddenWhen(object.equals("type", "reference"), "name", object),
-	)
-	return violations
-}
-
-func (c ContentBlock) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("text") {
-		violations.add(
-			textPattern("text", c.Text, "\\S"),
-		)
-	}
-	if object.present("mime") {
-		violations.add(
-			textPattern("mime", c.Mime, "^[^/]+/[^/]+"),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "text"), "text", object),
-		forbiddenWhen(object.equals("type", "text"), "mime", object),
-		forbiddenWhen(object.equals("type", "text"), "data", object),
-		forbiddenWhen(object.equals("type", "text"), "label", object),
-		forbiddenWhen(object.equals("type", "text"), "name", object),
-		requiredWhen(object.equals("type", "image"), "mime", object),
-		requiredWhen(object.equals("type", "image"), "data", object),
-		forbiddenWhen(object.equals("type", "image"), "text", object),
-		forbiddenWhen(object.equals("type", "image"), "citations", object),
-		requiredWhen(object.equals("type", "attachment"), "mime", object),
-		requiredWhen(object.equals("type", "attachment"), "data", object),
-		forbiddenWhen(object.equals("type", "attachment"), "text", object),
-		forbiddenWhen(object.equals("type", "attachment"), "citations", object),
-		forbiddenWhen(object.equals("type", "attachment"), "label", object),
-		requiredWhen(object.equals("type", "reference"), "label", object),
-		requiredWhen(object.equals("type", "reference"), "text", object),
-		forbiddenWhen(object.equals("type", "reference"), "citations", object),
-		forbiddenWhen(object.equals("type", "reference"), "mime", object),
-		forbiddenWhen(object.equals("type", "reference"), "data", object),
-		forbiddenWhen(object.equals("type", "reference"), "name", object),
-	)
-	return violations
-}
-
 func (q QuestionField) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2158,30 +2002,47 @@ func (q QuestionField) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p ProviderConfigChange) validateWire(object wireObject) []FieldError {
+func (s SecretEdit) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("value") {
+	if object.present("secretId") {
 		violations.add(
-			nonEmptyText("value", *p.Value),
+			nonEmptyText("secretId", s.SecretID),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "set"), "value", object),
-		forbiddenWhen(object.equals("type", "clear"), "value", object),
+		requiredWhen(object.equals("op", "set"), "value", object),
+		forbiddenWhen(object.equals("op", "set"), "secretId", object),
+		forbiddenWhen(object.equals("op", "clear"), "value", object),
+		forbiddenWhen(object.equals("op", "clear"), "secretId", object),
+		requiredWhen(object.equals("op", "reference"), "secretId", object),
+		forbiddenWhen(object.equals("op", "reference"), "value", object),
 	)
 	return violations
 }
 
-func (m MCPOrigin) validateWire(object wireObject) []FieldError {
+func (m MCPConnectionWrite) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("installationId") {
+	if object.present("url") {
 		violations.add(
-			textPattern("installationId", m.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+			nonEmptyText("url", m.URL),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", m.WorkspaceID),
 		)
 	}
 	violations.add(
-		forbiddenWhen(object.equals("type", "user"), "installationId", object),
-		requiredWhen(object.equals("type", "installation"), "installationId", object),
+		requiredWhen(object.equals("transport", "http"), "url", object),
+		forbiddenWhen(object.equals("transport", "http"), "executable", object),
+		forbiddenWhen(object.equals("transport", "http"), "args", object),
+		forbiddenWhen(object.equals("transport", "http"), "env", object),
+		forbiddenWhen(object.equals("transport", "http"), "workspaceId", object),
+		requiredWhen(object.equals("transport", "stdio"), "executable", object),
+		requiredWhen(object.equals("transport", "stdio"), "args", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "url", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "headers", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "authorization", object),
 	)
 	return violations
 }
@@ -2193,138 +2054,61 @@ func (m MCPConnection) validateWire(object wireObject) []FieldError {
 			nonEmptyText("url", m.URL),
 		)
 	}
-	if object.present("command") {
+	if object.present("workspaceId") {
 		violations.add(
-			nonEmptyText("command", m.Command),
+			nonEmptyText("workspaceId", m.WorkspaceID),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "streamableHttp"), "url", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "command", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "args", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "envMasked", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "dir", object),
-		requiredWhen(object.equals("type", "stdio"), "command", object),
-		forbiddenWhen(object.equals("type", "stdio"), "url", object),
-		forbiddenWhen(object.equals("type", "stdio"), "authorizationMasked", object),
-		forbiddenWhen(object.equals("type", "stdio"), "headersMasked", object),
+		requiredWhen(object.equals("transport", "http"), "url", object),
+		forbiddenWhen(object.equals("transport", "http"), "executable", object),
+		forbiddenWhen(object.equals("transport", "http"), "args", object),
+		forbiddenWhen(object.equals("transport", "http"), "env", object),
+		forbiddenWhen(object.equals("transport", "http"), "workspaceId", object),
+		requiredWhen(object.equals("transport", "stdio"), "executable", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "url", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "headers", object),
+		forbiddenWhen(object.equals("transport", "stdio"), "authorization", object),
 	)
 	return violations
 }
 
-func (m MCPConnectionInput) validateWire(object wireObject) []FieldError {
+func (p PackageSource) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("url") {
+	if object.present("catalogId") {
 		violations.add(
-			nonEmptyText("url", m.URL),
+			nonEmptyText("catalogId", p.CatalogID),
 		)
 	}
-	if object.present("command") {
+	if object.present("entryId") {
 		violations.add(
-			nonEmptyText("command", m.Command),
+			nonEmptyText("entryId", p.EntryID),
 		)
 	}
-	violations.add(
-		requiredWhen(object.equals("type", "streamableHttp"), "url", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "command", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "args", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "env", object),
-		forbiddenWhen(object.equals("type", "streamableHttp"), "dir", object),
-		requiredWhen(object.equals("type", "stdio"), "command", object),
-		forbiddenWhen(object.equals("type", "stdio"), "url", object),
-		forbiddenWhen(object.equals("type", "stdio"), "authorization", object),
-		forbiddenWhen(object.equals("type", "stdio"), "headers", object),
-	)
-	return violations
-}
-
-func (m MCPAuthorizationChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("value") {
+	if object.present("ref") {
 		violations.add(
-			nonEmptyText("value", m.Value),
+			nonEmptyText("ref", p.Ref),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "set"), "value", object),
-		forbiddenWhen(object.equals("type", "clear"), "value", object),
-	)
-	return violations
-}
-
-func (m MCPHeadersChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("value") {
-		violations.add(
-			nonEmptyProperties("value", m.Value),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "set"), "value", object),
-		forbiddenWhen(object.equals("type", "clear"), "value", object),
-	)
-	return violations
-}
-
-func (m MCPEnvironmentChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("value") {
-		violations.add(
-			nonEmptyProperties("value", m.Value),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "set"), "value", object),
-		forbiddenWhen(object.equals("type", "clear"), "value", object),
-	)
-	return violations
-}
-
-func (m MCPServerState) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("toolCount") {
-		violations.add(
-			nonNegativeNumber("toolCount", *m.ToolCount),
-			maximumNumber("toolCount", *m.ToolCount, 2048),
-		)
-	}
-	violations.add(
-		forbiddenWhen(object.equals("type", "disabled"), "toolCount", object),
-		forbiddenWhen(object.equals("type", "disabled"), "error", object),
-		forbiddenWhen(object.equals("type", "disconnected"), "toolCount", object),
-		forbiddenWhen(object.equals("type", "disconnected"), "error", object),
-		forbiddenWhen(object.equals("type", "connecting"), "toolCount", object),
-		forbiddenWhen(object.equals("type", "connecting"), "error", object),
-		requiredWhen(object.equals("type", "connected"), "toolCount", object),
-		forbiddenWhen(object.equals("type", "connected"), "error", object),
-		requiredWhen(object.equals("type", "failed"), "error", object),
-		forbiddenWhen(object.equals("type", "failed"), "toolCount", object),
-		allowedValuesWhen(object.equals("type", "failed"), "error.type", object, []string{"mcp_configuration_failed", "mcp_dial_failed", "mcp_tool_discovery_failed", "mcp_authorization_failed"}),
-		requiredWhen(object.equals("type", "needsAuth"), "error", object),
-		forbiddenWhen(object.equals("type", "needsAuth"), "toolCount", object),
-		allowedValuesWhen(object.equals("type", "needsAuth"), "error.type", object, []string{"mcp_authorization_required"}),
-	)
-	return violations
-}
-
-func (m MCPAuthorizationAttemptStatus) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		forbiddenWhen(object.equals("type", "pending"), "error", object),
-		forbiddenWhen(object.equals("type", "succeeded"), "error", object),
-		requiredWhen(object.equals("type", "failed"), "error", object),
-		allowedValuesWhen(object.equals("type", "failed"), "error.type", object, []string{"mcp_authorization_failed"}),
-		forbiddenWhen(object.equals("type", "canceled"), "error", object),
-		forbiddenWhen(object.equals("type", "unconfirmed"), "error", object),
+		textPattern("sha256", p.SHA256, "^[0-9a-f]{64}$"),
+		requiredWhen(object.equals("kind", "catalog"), "catalogId", object),
+		requiredWhen(object.equals("kind", "catalog"), "entryId", object),
+		requiredWhen(object.equals("kind", "catalog"), "sha256", object),
+		forbiddenWhen(object.equals("kind", "catalog"), "ref", object),
+		requiredWhen(object.equals("kind", "upload"), "ref", object),
+		requiredWhen(object.equals("kind", "upload"), "sha256", object),
+		forbiddenWhen(object.equals("kind", "upload"), "catalogId", object),
+		forbiddenWhen(object.equals("kind", "upload"), "entryId", object),
 	)
 	return violations
 }
 
 func (p PluginRendererSelector) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("server") {
+	if object.present("serverId") {
 		violations.add(
-			textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+			nonEmptyText("serverId", p.ServerID),
 		)
 	}
 	if object.present("name") {
@@ -2334,47 +2118,18 @@ func (p PluginRendererSelector) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "builtInTool"), "name", object),
-		forbiddenWhen(object.equals("type", "builtInTool"), "server", object),
-		forbiddenWhen(object.equals("type", "builtInTool"), "shape", object),
-		requiredWhen(object.equals("type", "mcpTool"), "server", object),
-		requiredWhen(object.equals("type", "mcpTool"), "name", object),
-		forbiddenWhen(object.equals("type", "mcpTool"), "shape", object),
-		requiredWhen(object.equals("type", "resultShape"), "shape", object),
-		forbiddenWhen(object.equals("type", "resultShape"), "name", object),
-		forbiddenWhen(object.equals("type", "resultShape"), "server", object),
-		requiredWhen(object.equals("type", "fileExtension"), "name", object),
-		forbiddenWhen(object.equals("type", "fileExtension"), "server", object),
-		forbiddenWhen(object.equals("type", "fileExtension"), "shape", object),
-	)
-	return violations
-}
-
-func (p PluginValueChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("value") {
-		violations.add(
-			maxLength("value", *p.Value, 8192),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "set"), "value", object),
-		forbiddenWhen(object.equals("type", "clear"), "value", object),
-	)
-	return violations
-}
-
-func (p PluginRealization) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("unavailableBackends") {
-		violations.add(
-			minItems("unavailableBackends", p.UnavailableBackends, 1),
-			uniqueItems("unavailableBackends", p.UnavailableBackends),
-			textPatternItems("unavailableBackends", p.UnavailableBackends, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-		)
-	}
-	violations.add(
-		forbiddenWhen(object.equals("type", "releaseUnavailable"), "unavailableBackends", object),
+		requiredWhen(object.equals("kind", "builtInTool"), "name", object),
+		forbiddenWhen(object.equals("kind", "builtInTool"), "serverId", object),
+		forbiddenWhen(object.equals("kind", "builtInTool"), "shape", object),
+		requiredWhen(object.equals("kind", "mcpTool"), "serverId", object),
+		requiredWhen(object.equals("kind", "mcpTool"), "name", object),
+		forbiddenWhen(object.equals("kind", "mcpTool"), "shape", object),
+		requiredWhen(object.equals("kind", "resultShape"), "shape", object),
+		forbiddenWhen(object.equals("kind", "resultShape"), "name", object),
+		forbiddenWhen(object.equals("kind", "resultShape"), "serverId", object),
+		requiredWhen(object.equals("kind", "fileExtension"), "name", object),
+		forbiddenWhen(object.equals("kind", "fileExtension"), "serverId", object),
+		forbiddenWhen(object.equals("kind", "fileExtension"), "shape", object),
 	)
 	return violations
 }
@@ -2382,39 +2137,9 @@ func (p PluginRealization) validateWire(object wireObject) []FieldError {
 func (p PluginInputState) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		forbiddenWhen(object.equals("type", "unset"), "value", object),
-		forbiddenWhen(object.equals("type", "configured"), "value", object),
-		requiredWhen(object.equals("type", "value"), "value", object),
-	)
-	return violations
-}
-
-func (p PluginComponent) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		requiredWhen(object.equals("type", "manifestField"), "name", object),
-		forbiddenWhen(object.equals("type", "flameExtension"), "name", object),
-		requiredWhen(object.equals("type", "extensionField"), "name", object),
-		requiredWhen(object.equals("type", "contribution"), "name", object),
-		forbiddenWhen(object.equals("type", "skills"), "name", object),
-		requiredWhen(object.equals("type", "skill"), "name", object),
-	)
-	return violations
-}
-
-func (t ToolRef) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("name") {
-		violations.add(
-			textPattern("name", t.Name, "^[A-Za-z0-9_.-]{1,128}$"),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "builtIn"), "name", object),
-		forbiddenWhen(object.equals("type", "builtIn"), "server", object),
-		allowedValuesWhen(object.equals("type", "builtIn"), "name", object, []string{"apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"}),
-		requiredWhen(object.equals("type", "mcp"), "server", object),
-		requiredWhen(object.equals("type", "mcp"), "name", object),
+		forbiddenWhen(object.equals("state", "unset"), "value", object),
+		forbiddenWhen(object.equals("state", "configured"), "value", object),
+		requiredWhen(object.equals("state", "value"), "value", object),
 	)
 	return violations
 }
@@ -2469,286 +2194,6 @@ func (m MatchSubject) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r RuntimeEvent) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		positiveNumber("sequence", r.Sequence),
-		maximumNumber("sequence", r.Sequence, 9007199254740991),
-	)
-	if object.present("paths") {
-		violations.add(
-			nonEmptyItems("paths", r.Paths),
-			uniqueItems("paths", r.Paths),
-		)
-	}
-	if object.present("names") {
-		violations.add(
-			nonEmptyItems("names", r.Names),
-			uniqueItems("names", r.Names),
-		)
-	}
-	if object.present("servers") {
-		violations.add(
-			nonEmptyItems("servers", r.Servers),
-			uniqueItems("servers", r.Servers),
-		)
-	}
-	if object.present("sessionIds") {
-		violations.add(
-			nonEmptyItems("sessionIds", r.SessionIDs),
-			uniqueItems("sessionIds", r.SessionIDs),
-		)
-	}
-	if object.present("runIds") {
-		violations.add(
-			nonEmptyItems("runIds", r.RunIDs),
-			uniqueItems("runIds", r.RunIDs),
-		)
-	}
-	if object.present("topics") {
-		violations.add(
-			nonEmptyItems("topics", r.Topics),
-			uniqueItems("topics", r.Topics),
-		)
-	}
-	if object.present("watchIds") {
-		violations.add(
-			nonEmptyItems("watchIds", r.WatchIDs),
-			uniqueItems("watchIds", r.WatchIDs),
-		)
-	}
-	if object.present("sessionIds") {
-		violations.add(
-			identityItems("sessionIds", r.SessionIDs),
-			maxItemLength("sessionIds", r.SessionIDs, 256),
-		)
-	}
-	if object.present("runIds") {
-		violations.add(
-			identityItems("runIds", r.RunIDs),
-			maxItemLength("runIds", r.RunIDs, 256),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "files.changed"), "sequence", object),
-		requiredWhen(object.equals("type", "files.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "files.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "skills.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "skills.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "plugins.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "plugins.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "mcp.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "mcp.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "plugins.dataChanged"), "sequence", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "paths", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "watchId", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "workspace", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "names", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "servers", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "runIds", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "topics", object),
-		forbiddenWhen(object.equals("type", "plugins.dataChanged"), "watchIds", object),
-		requiredWhen(object.equals("type", "sessions.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "sessions.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "shells.changed"), "sequence", object),
-		requiredWhen(object.equals("type", "shells.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "shells.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "runs.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "runs.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "plan.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "plan.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "goals.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "goals.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "interrupts.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "interrupts.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "hooks.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "hooks.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "models.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "models.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "approvals.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "approvals.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "projects.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "projects.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "taskWorktrees.changed"), "sequence", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "paths", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "watchId", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "workspace", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "names", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "servers", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "runIds", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "topics", object),
-		forbiddenWhen(object.equals("type", "taskWorktrees.changed"), "watchIds", object),
-		requiredWhen(object.equals("type", "resync"), "sequence", object),
-		requiredWhen(object.equals("type", "resync"), "topics", object),
-		forbiddenWhen(object.equals("type", "resync"), "paths", object),
-		forbiddenWhen(object.equals("type", "resync"), "watchId", object),
-		forbiddenWhen(object.equals("type", "resync"), "workspace", object),
-		forbiddenWhen(object.equals("type", "resync"), "names", object),
-		forbiddenWhen(object.equals("type", "resync"), "servers", object),
-		forbiddenWhen(object.equals("type", "resync"), "sessionIds", object),
-		forbiddenWhen(object.equals("type", "resync"), "runIds", object),
-	)
-	return violations
-}
-
-func (a ArtifactOutcome) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		forbiddenWhen(object.equals("type", "completed"), "error", object),
-		forbiddenWhen(object.equals("type", "completed"), "detail", object),
-		forbiddenWhen(object.equals("type", "completed"), "loss", object),
-		requiredWhen(object.equals("type", "timedOut"), "error", object),
-		forbiddenWhen(object.equals("type", "timedOut"), "detail", object),
-		forbiddenWhen(object.equals("type", "timedOut"), "loss", object),
-		allowedValuesWhen(object.equals("type", "timedOut"), "error.type", object, []string{"timeout"}),
-		requiredWhen(object.equals("type", "failed"), "error", object),
-		forbiddenWhen(object.equals("type", "failed"), "detail", object),
-		forbiddenWhen(object.equals("type", "failed"), "loss", object),
-		allowedValuesWhen(object.equals("type", "failed"), "error.type", object, []string{"internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit"}),
-		forbiddenWhen(object.equals("type", "canceled"), "error", object),
-		forbiddenWhen(object.equals("type", "canceled"), "loss", object),
-		requiredWhen(object.equals("type", "lost"), "loss", object),
-		forbiddenWhen(object.equals("type", "lost"), "error", object),
-		forbiddenWhen(object.equals("type", "lost"), "detail", object),
-	)
-	return violations
-}
-
-func (d Diff) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		requiredWhen(object.equals("type", "rows"), "baseline", object),
-		requiredWhen(object.equals("type", "rows"), "rows", object),
-		forbiddenWhen(object.equals("type", "rows"), "patch", object),
-		forbiddenWhen(object.equals("type", "rows"), "visual", object),
-		requiredWhen(object.equals("type", "raw"), "baseline", object),
-		requiredWhen(object.equals("type", "raw"), "patch", object),
-		forbiddenWhen(object.equals("type", "raw"), "rows", object),
-		forbiddenWhen(object.equals("type", "raw"), "visual", object),
-		requiredWhen(object.equals("type", "visual"), "baseline", object),
-		requiredWhen(object.equals("type", "visual"), "visual", object),
-		forbiddenWhen(object.equals("type", "visual"), "rows", object),
-		forbiddenWhen(object.equals("type", "visual"), "patch", object),
-	)
-	return violations
-}
-
-func (d DiffBaseline) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("commit") {
-		violations.add(
-			textPattern("commit", d.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "head"), "commit", object),
-		requiredWhen(object.equals("type", "mergeBase"), "commit", object),
-		forbiddenWhen(object.equals("type", "emptyTree"), "commit", object),
-	)
-	return violations
-}
-
 func (d DiffRow) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("leftLine") {
@@ -2762,23 +2207,33 @@ func (d DiffRow) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("type", "hunk"), "text", object),
-		forbiddenWhen(object.equals("type", "hunk"), "code", object),
-		forbiddenWhen(object.equals("type", "hunk"), "leftLine", object),
-		forbiddenWhen(object.equals("type", "hunk"), "rightLine", object),
-		forbiddenWhen(object.equals("type", "hunk"), "noNewline", object),
-		requiredWhen(object.equals("type", "context"), "code", object),
-		requiredWhen(object.equals("type", "context"), "leftLine", object),
-		requiredWhen(object.equals("type", "context"), "rightLine", object),
-		forbiddenWhen(object.equals("type", "context"), "text", object),
-		requiredWhen(object.equals("type", "added"), "code", object),
-		requiredWhen(object.equals("type", "added"), "rightLine", object),
-		forbiddenWhen(object.equals("type", "added"), "text", object),
-		forbiddenWhen(object.equals("type", "added"), "leftLine", object),
-		requiredWhen(object.equals("type", "deleted"), "code", object),
-		requiredWhen(object.equals("type", "deleted"), "leftLine", object),
-		forbiddenWhen(object.equals("type", "deleted"), "text", object),
-		forbiddenWhen(object.equals("type", "deleted"), "rightLine", object),
+		requiredWhen(object.equals("kind", "hunk"), "text", object),
+		requiredWhen(object.equals("kind", "hunk"), "noNewline", object),
+		forbiddenWhen(object.equals("kind", "hunk"), "leftLine", object),
+		forbiddenWhen(object.equals("kind", "hunk"), "rightLine", object),
+		requiredWhen(object.equals("kind", "context"), "text", object),
+		requiredWhen(object.equals("kind", "context"), "noNewline", object),
+		requiredWhen(object.equals("kind", "context"), "leftLine", object),
+		requiredWhen(object.equals("kind", "context"), "rightLine", object),
+		requiredWhen(object.equals("kind", "added"), "text", object),
+		requiredWhen(object.equals("kind", "added"), "noNewline", object),
+		requiredWhen(object.equals("kind", "added"), "rightLine", object),
+		forbiddenWhen(object.equals("kind", "added"), "leftLine", object),
+		requiredWhen(object.equals("kind", "deleted"), "text", object),
+		requiredWhen(object.equals("kind", "deleted"), "noNewline", object),
+		requiredWhen(object.equals("kind", "deleted"), "leftLine", object),
+		forbiddenWhen(object.equals("kind", "deleted"), "rightLine", object),
+	)
+	return violations
+}
+
+func (w WatchStart) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		requiredWhen(object.equals("kind", "snapshot"), "view", object),
+		forbiddenWhen(object.equals("kind", "snapshot"), "after", object),
+		requiredWhen(object.equals("kind", "replay"), "after", object),
+		forbiddenWhen(object.equals("kind", "replay"), "view", object),
 	)
 	return violations
 }
@@ -2791,6 +2246,101 @@ func (l Locator) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "hostPath"), "path", object),
 		forbiddenWhen(object.equals("kind", "hostPath"), "rootId", object),
 		requiredWhen(object.equals("kind", "root"), "rootId", object),
+	)
+	return violations
+}
+
+func (c ComponentContext) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", c.WorkspaceID),
+		)
+	}
+	if object.present("sessionId") {
+		violations.add(
+			nonEmptyText("sessionId", c.SessionID),
+		)
+	}
+	if object.present("historyId") {
+		violations.add(
+			nonEmptyText("historyId", c.HistoryID),
+		)
+	}
+	if object.present("itemId") {
+		violations.add(
+			nonEmptyText("itemId", c.ItemID),
+		)
+	}
+	if object.present("version") {
+		violations.add(
+			nonEmptyText("version", c.Version),
+		)
+	}
+	if object.present("installationId") {
+		violations.add(
+			nonEmptyText("installationId", c.InstallationID),
+		)
+	}
+	if object.present("clientId") {
+		violations.add(
+			nonEmptyText("clientId", c.ClientID),
+		)
+	}
+	if object.present("path") {
+		violations.add(
+			nonEmptyText("path", c.Path),
+		)
+	}
+	violations.add(
+		requiredWhen(object.equals("scope", "client"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "client"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "client"), "workspaceId", object),
+		forbiddenWhen(object.equals("scope", "client"), "path", object),
+		forbiddenWhen(object.equals("scope", "client"), "version", object),
+		forbiddenWhen(object.equals("scope", "client"), "sessionId", object),
+		forbiddenWhen(object.equals("scope", "client"), "historyId", object),
+		forbiddenWhen(object.equals("scope", "client"), "itemId", object),
+		requiredWhen(object.equals("scope", "installation"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "installation"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "installation"), "workspaceId", object),
+		forbiddenWhen(object.equals("scope", "installation"), "path", object),
+		forbiddenWhen(object.equals("scope", "installation"), "version", object),
+		forbiddenWhen(object.equals("scope", "installation"), "sessionId", object),
+		forbiddenWhen(object.equals("scope", "installation"), "historyId", object),
+		forbiddenWhen(object.equals("scope", "installation"), "itemId", object),
+		requiredWhen(object.equals("scope", "workspace"), "workspaceId", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "path", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "version", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "sessionId", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "historyId", object),
+		forbiddenWhen(object.equals("scope", "workspace"), "itemId", object),
+		requiredWhen(object.equals("scope", "file"), "workspaceId", object),
+		requiredWhen(object.equals("scope", "file"), "path", object),
+		requiredWhen(object.equals("scope", "file"), "version", object),
+		forbiddenWhen(object.equals("scope", "file"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "file"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "file"), "sessionId", object),
+		forbiddenWhen(object.equals("scope", "file"), "historyId", object),
+		forbiddenWhen(object.equals("scope", "file"), "itemId", object),
+		requiredWhen(object.equals("scope", "session"), "sessionId", object),
+		requiredWhen(object.equals("scope", "session"), "historyId", object),
+		forbiddenWhen(object.equals("scope", "session"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "session"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "session"), "workspaceId", object),
+		forbiddenWhen(object.equals("scope", "session"), "path", object),
+		forbiddenWhen(object.equals("scope", "session"), "version", object),
+		forbiddenWhen(object.equals("scope", "session"), "itemId", object),
+		requiredWhen(object.equals("scope", "toolResult"), "sessionId", object),
+		requiredWhen(object.equals("scope", "toolResult"), "historyId", object),
+		requiredWhen(object.equals("scope", "toolResult"), "itemId", object),
+		forbiddenWhen(object.equals("scope", "toolResult"), "clientId", object),
+		forbiddenWhen(object.equals("scope", "toolResult"), "installationId", object),
+		forbiddenWhen(object.equals("scope", "toolResult"), "workspaceId", object),
+		forbiddenWhen(object.equals("scope", "toolResult"), "path", object),
+		forbiddenWhen(object.equals("scope", "toolResult"), "version", object),
 	)
 	return violations
 }
@@ -2828,312 +2378,212 @@ func (t ToolID) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (m ModelEndpointInvocation) validateWire(object wireObject) []FieldError {
+func (s ShellExit) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("sessionId") {
-		violations.add(
-			identity("sessionId", m.SessionID),
-			maxLength("sessionId", m.SessionID, 256),
-		)
-	}
-	if object.present("runId") {
-		violations.add(
-			identity("runId", m.RunID),
-			maxLength("runId", m.RunID, 256),
-		)
-	}
-	if object.present("costUsd") {
-		violations.add(
-			nonNegativeNumber("costUsd", *m.CostUSD),
-		)
-	}
 	violations.add(
-		identity("id", m.ID),
-		nonEmptyText("id", m.ID),
-		nonEmptyText("provider", m.Provider),
-		nonEmptyText("model", m.Model),
-		nonEmptyText("request", m.Request),
-		requiredWhen(object.present("runId"), "sessionId", object),
-		forbiddenWhen(object.equals("state", "started"), "settledAt", object),
-		forbiddenWhen(object.equals("state", "started"), "response", object),
-		forbiddenWhen(object.equals("state", "started"), "failure", object),
-		forbiddenWhen(object.equals("state", "started"), "costUsd", object),
-		requiredWhen(object.equals("state", "completed"), "settledAt", object),
-		requiredWhen(object.equals("state", "completed"), "response", object),
-		forbiddenWhen(object.equals("state", "completed"), "failure", object),
-		requiredWhen(object.equals("state", "failed"), "settledAt", object),
-		requiredWhen(object.equals("state", "failed"), "response", object),
-		requiredWhen(object.equals("state", "failed"), "failure", object),
-		requiredWhen(object.equals("state", "unknown"), "settledAt", object),
-		requiredWhen(object.equals("state", "unknown"), "failure", object),
-		forbiddenWhen(object.equals("state", "unknown"), "response", object),
-		forbiddenWhen(object.equals("state", "unknown"), "costUsd", object),
+		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
+		nonEmptyText("shellId", s.ShellID),
+		allowedValuesWhen(true, "state", object, []string{"exited", "lost"}),
+		forbiddenWhen(object.equals("state", "lost"), "exitCode", object),
+		forbiddenWhen(object.equals("state", "lost"), "signal", object),
+		forbiddenWhen(object.present("exitCode"), "signal", object),
 	)
 	return violations
 }
 
-func (m ModelInvocation) validateWire(object wireObject) []FieldError {
+func (i Invocation) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("runId", m.RunID),
-		identity("runId", m.RunID),
-		maxLength("runId", m.RunID, 256),
-		nonEmptyText("segmentId", m.SegmentID),
-		identity("segmentId", m.SegmentID),
-		maxLength("segmentId", m.SegmentID, 256),
-		textPattern("callId", m.CallID, "^[A-Za-z0-9._:-]+$"),
-		maxLength("callId", m.CallID, 256),
+		nonEmptyText("runId", i.RunID),
+		identity("runId", i.RunID),
+		maxLength("runId", i.RunID, 256),
 	)
-	if object.present("firstOutputLatencyMillis") {
+	if object.present("firstOutputMs") {
 		violations.add(
-			nonNegativeNumber("firstOutputLatencyMillis", *m.FirstOutputLatencyMillis),
+			nonNegativeNumber("firstOutputMs", *i.FirstOutputMS),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("state", "failed") && object.present("usage"), "knownResponse", object),
-		forbiddenWhen(object.equals("state", "started"), "settledAt", object),
+		nonEmptyText("id", i.ID),
+		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
 		forbiddenWhen(object.equals("state", "started"), "usage", object),
-		forbiddenWhen(object.equals("state", "started"), "firstOutputLatencyMillis", object),
-		forbiddenWhen(object.equals("state", "started"), "knownResponse", object),
-		requiredWhen(object.equals("state", "completed"), "settledAt", object),
-		forbiddenWhen(object.equals("state", "completed"), "knownResponse", object),
-		requiredWhen(object.equals("state", "failed"), "settledAt", object),
-		requiredWhen(object.equals("state", "unknown"), "settledAt", object),
-		forbiddenWhen(object.equals("state", "unknown"), "usage", object),
-		forbiddenWhen(object.equals("state", "unknown"), "firstOutputLatencyMillis", object),
-		forbiddenWhen(object.equals("state", "unknown"), "knownResponse", object),
+		forbiddenWhen(object.equals("state", "started"), "firstOutputMs", object),
+		forbiddenWhen(object.equals("state", "started"), "observedText", object),
+		forbiddenWhen(object.equals("state", "started"), "problem", object),
+		requiredWhen(object.equals("state", "completed"), "endedAt", object),
+		requiredWhen(object.equals("state", "failed"), "endedAt", object),
+		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "unknown"), "firstOutputMs", object),
 	)
 	return violations
 }
 
-func (t ToolAttempt) validateWire(object wireObject) []FieldError {
+func (a Attempt) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("runId", t.RunID),
-		identity("runId", t.RunID),
-		maxLength("runId", t.RunID, 256),
-		nonEmptyText("segmentId", t.SegmentID),
-		identity("segmentId", t.SegmentID),
-		maxLength("segmentId", t.SegmentID, 256),
-		textPattern("callId", t.CallID, "^[A-Za-z0-9._:-]+$"),
-		maxLength("callId", t.CallID, 256),
-		nonEmptyText("itemId", t.ItemID),
-		identity("itemId", t.ItemID),
-		maxLength("itemId", t.ItemID, 256),
-		forbiddenWhen(object.equals("state", "started"), "settledAt", object),
-		requiredWhen(object.equals("state", "completed"), "settledAt", object),
-		requiredWhen(object.equals("state", "incomplete"), "settledAt", object),
+		positiveNumber("index", a.Index),
 	)
-	return violations
-}
-
-func (p PluginServerDeclaration) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
+	if object.present("firstOutputMs") {
+		violations.add(
+			nonNegativeNumber("firstOutputMs", *a.FirstOutputMS),
+		)
+	}
 	violations.add(
-		textPattern("name", p.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-		forbiddenWhen(object.equals("runtime", "node"), "args", object),
+		nonEmptyText("callId", a.CallID),
+		nonEmptyText("id", a.ID),
+		forbiddenWhen(object.equals("state", "reserved"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "reserved"), "sentAt", object),
+		forbiddenWhen(object.equals("state", "reserved"), "usage", object),
+		forbiddenWhen(object.equals("state", "reserved"), "response", object),
+		forbiddenWhen(object.equals("state", "reserved"), "problem", object),
+		forbiddenWhen(object.equals("state", "reserved"), "pricing", object),
+		requiredWhen(object.equals("state", "sent"), "sentAt", object),
+		forbiddenWhen(object.equals("state", "sent"), "endedAt", object),
+		requiredWhen(object.equals("state", "succeeded"), "endedAt", object),
+		requiredWhen(object.equals("state", "failed"), "endedAt", object),
+		requiredWhen(object.equals("state", "unknown"), "endedAt", object),
+		requiredWhen(object.equals("state", "notSent"), "endedAt", object),
+		forbiddenWhen(object.equals("state", "notSent"), "sentAt", object),
+		forbiddenWhen(object.equals("state", "notSent"), "usage", object),
+		forbiddenWhen(object.equals("state", "notSent"), "response", object),
+		forbiddenWhen(object.equals("state", "notSent"), "pricing", object),
 	)
 	return violations
 }
 
 func (c CommandDecision) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("retryAfterMs") {
+		violations.add(
+			positiveNumber("retryAfterMs", c.RetryAfterMS),
+		)
+	}
+	if object.present("effects") {
+		violations.add(
+			nonEmptyItems("effects", c.Effects),
+		)
+	}
 	violations.add(
 		requiredWhen(object.equals("state", "done"), "value", object),
 		forbiddenWhen(object.equals("state", "done"), "failure", object),
+		forbiddenWhen(object.equals("state", "done"), "retryAfterMs", object),
 		requiredWhen(object.equals("state", "failed"), "failure", object),
 		forbiddenWhen(object.equals("state", "failed"), "value", object),
+		forbiddenWhen(object.equals("state", "failed"), "retryAfterMs", object),
+		forbiddenWhen(object.equals("state", "pending"), "value", object),
+		forbiddenWhen(object.equals("state", "pending"), "failure", object),
+		forbiddenWhen(object.equals("state", "retired"), "value", object),
+		forbiddenWhen(object.equals("state", "retired"), "failure", object),
+		forbiddenWhen(object.equals("state", "retired"), "retryAfterMs", object),
+		forbiddenWhen(object.equals("state", "retired"), "effects", object),
+		requiredAnyWhen(object.equals("state", "unconfirmed"), []string{"failure", "effects"}, object),
+		forbiddenWhen(object.equals("state", "unconfirmed"), "value", object),
+		forbiddenWhen(object.equals("state", "unconfirmed"), "retryAfterMs", object),
 	)
 	return violations
 }
 
-func (m ModelTokenLimits) validateWire(object wireObject) []FieldError {
+func (c CommandLookup) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("contextWindow") {
+	violations.add(
+		nonEmptyText("key", c.Key),
+	)
+	if object.present("retryAfterMs") {
 		violations.add(
-			positiveNumber("contextWindow", *m.ContextWindow),
-		)
-	}
-	if object.present("maxInputTokens") {
-		violations.add(
-			positiveNumber("maxInputTokens", *m.MaxInputTokens),
-		)
-	}
-	if object.present("maxOutputTokens") {
-		violations.add(
-			positiveNumber("maxOutputTokens", *m.MaxOutputTokens),
+			positiveNumber("retryAfterMs", c.RetryAfterMS),
 		)
 	}
 	violations.add(
-		requiredAny([]string{"contextWindow", "maxInputTokens", "maxOutputTokens"}, object),
+		forbiddenWhen(object.equals("state", "absent"), "receipt", object),
+		forbiddenWhen(object.equals("state", "absent"), "decision", object),
+		forbiddenWhen(object.equals("state", "absent"), "rejection", object),
+		forbiddenWhen(object.equals("state", "absent"), "body", object),
+		forbiddenWhen(object.equals("state", "absent"), "outcome", object),
+		forbiddenWhen(object.equals("state", "absent"), "retirement", object),
+		forbiddenWhen(object.equals("state", "absent"), "retryAfterMs", object),
+		forbiddenWhen(object.equals("state", "processing"), "receipt", object),
+		forbiddenWhen(object.equals("state", "processing"), "decision", object),
+		forbiddenWhen(object.equals("state", "processing"), "rejection", object),
+		forbiddenWhen(object.equals("state", "processing"), "body", object),
+		forbiddenWhen(object.equals("state", "processing"), "outcome", object),
+		forbiddenWhen(object.equals("state", "processing"), "retirement", object),
+		requiredWhen(object.equals("state", "rejected"), "receipt", object),
+		requiredWhen(object.equals("state", "rejected"), "rejection", object),
+		forbiddenWhen(object.equals("state", "rejected"), "decision", object),
+		forbiddenWhen(object.equals("state", "rejected"), "body", object),
+		forbiddenWhen(object.equals("state", "rejected"), "outcome", object),
+		forbiddenWhen(object.equals("state", "rejected"), "retirement", object),
+		forbiddenWhen(object.equals("state", "rejected"), "retryAfterMs", object),
+		requiredWhen(object.equals("state", "accepted"), "receipt", object),
+		requiredWhen(object.equals("state", "accepted"), "outcome", object),
+		requiredWhen(object.equals("state", "accepted"), "body", object),
+		forbiddenWhen(object.equals("state", "accepted"), "rejection", object),
+		forbiddenWhen(object.equals("state", "accepted"), "retirement", object),
+		requiredWhen(object.equals("state", "retired"), "retirement", object),
+		requiredWhen(object.equals("state", "retired"), "body", object),
+		forbiddenWhen(object.equals("state", "retired"), "rejection", object),
+		forbiddenWhen(object.equals("state", "retired"), "decision", object),
+		forbiddenWhen(object.equals("state", "retired"), "retryAfterMs", object),
+		forbiddenWhen(object.equals("state", "expired"), "decision", object),
+		forbiddenWhen(object.equals("state", "expired"), "rejection", object),
+		forbiddenWhen(object.equals("state", "expired"), "body", object),
+		forbiddenWhen(object.equals("state", "expired"), "outcome", object),
+		forbiddenWhen(object.equals("state", "expired"), "retirement", object),
+		forbiddenWhen(object.equals("state", "expired"), "retryAfterMs", object),
 	)
 	return violations
 }
 
-func (r RunSummary) validateWire(object wireObject) []FieldError {
+func (f FailureData) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("id", r.ID),
-		identity("id", r.ID),
-		maxLength("id", r.ID, 256),
-		nonEmptyText("sessionId", r.SessionID),
-		identity("sessionId", r.SessionID),
-		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("code", f.Code),
+		nonEmptyText("message", f.Message),
 	)
-	if object.present("spawnedByItemId") {
+	if object.present("retryAfterMs") {
 		violations.add(
-			identity("spawnedByItemId", r.SpawnedByItemID),
-			maxLength("spawnedByItemId", r.SpawnedByItemID, 256),
+			positiveNumber("retryAfterMs", f.RetryAfterMS),
+			maximumNumber("retryAfterMs", f.RetryAfterMS, 9223372036854),
 		)
 	}
-	if object.present("parentRunId") {
+	if object.present("field") {
 		violations.add(
-			identity("parentRunId", r.ParentRunID),
-			maxLength("parentRunId", r.ParentRunID, 256),
+			textPattern("field", f.Field, "^(/([^~/]|~[01])*)+$"),
 		)
 	}
-	if object.present("rootRunId") {
+	if object.present("effects") {
 		violations.add(
-			identity("rootRunId", r.RootRunID),
-			maxLength("rootRunId", r.RootRunID, 256),
+			nonEmptyItems("effects", f.Effects),
 		)
 	}
 	violations.add(
-		nonEmptyText("provider", r.Provider),
-		nonEmptyText("model", r.Model),
-		identity("provider", r.Provider),
-		maxLength("provider", r.Provider, 64),
-		identity("model", r.Model),
-		maxLength("model", r.Model, 256),
-	)
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", r.ReasoningEffort),
-			maxLength("reasoningEffort", r.ReasoningEffort, 32),
-		)
-	}
-	violations.add(
-		required("provider", object),
-		required("model", object),
-		required("createdAt", object),
-		requiredWhen(object.equals("status", "finished"), "outcome", object),
-		requiredWhen(object.equals("status", "finished"), "finishedAt", object),
-		forbiddenWhen(object.equals("status", "running"), "outcome", object),
-		forbiddenWhen(object.equals("status", "running"), "finishedAt", object),
-		forbiddenWhen(object.equals("status", "waiting"), "outcome", object),
-		forbiddenWhen(object.equals("status", "waiting"), "finishedAt", object),
-		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
-		requiredWhen(object.present("spawnedByItemId"), "rootRunId", object),
-		requiredWhen(object.present("parentRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("parentRunId"), "rootRunId", object),
-		requiredWhen(object.present("rootRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("rootRunId"), "parentRunId", object),
+		requiredWhen(object.equals("recovery", "wait"), "retryAfterMs", object),
 	)
 	return violations
 }
 
-func (r RunRef) validateWire(object wireObject) []FieldError {
+func (b Boundary) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("activeSegmentId") {
-		violations.add(
-			identity("activeSegmentId", r.ActiveSegmentID),
-			maxLength("activeSegmentId", r.ActiveSegmentID, 256),
-		)
-	}
-	if object.present("contextTokens") {
-		violations.add(
-			nonNegativeNumber("contextTokens", r.ContextTokens),
-		)
-	}
-	if object.present("maxModelCalls") {
-		violations.add(
-			positiveNumber("maxModelCalls", r.MaxModelCalls),
-		)
-	}
 	violations.add(
-		nonEmptyText("id", r.ID),
-		identity("id", r.ID),
-		maxLength("id", r.ID, 256),
-		nonEmptyText("sessionId", r.SessionID),
-		identity("sessionId", r.SessionID),
-		maxLength("sessionId", r.SessionID, 256),
-	)
-	if object.present("spawnedByItemId") {
-		violations.add(
-			identity("spawnedByItemId", r.SpawnedByItemID),
-			maxLength("spawnedByItemId", r.SpawnedByItemID, 256),
-		)
-	}
-	if object.present("parentRunId") {
-		violations.add(
-			identity("parentRunId", r.ParentRunID),
-			maxLength("parentRunId", r.ParentRunID, 256),
-		)
-	}
-	if object.present("rootRunId") {
-		violations.add(
-			identity("rootRunId", r.RootRunID),
-			maxLength("rootRunId", r.RootRunID, 256),
-		)
-	}
-	violations.add(
-		nonEmptyText("provider", r.Provider),
-		nonEmptyText("model", r.Model),
-		identity("provider", r.Provider),
-		maxLength("provider", r.Provider, 64),
-		identity("model", r.Model),
-		maxLength("model", r.Model, 256),
-	)
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", r.ReasoningEffort),
-			maxLength("reasoningEffort", r.ReasoningEffort, 32),
-		)
-	}
-	violations.add(
-		required("provider", object),
-		required("model", object),
-		required("createdAt", object),
-		requiredWhen(object.equals("status", "finished"), "outcome", object),
-		requiredWhen(object.equals("status", "finished"), "finishedAt", object),
-		forbiddenWhen(object.equals("status", "running"), "outcome", object),
-		forbiddenWhen(object.equals("status", "running"), "finishedAt", object),
-		forbiddenWhen(object.equals("status", "waiting"), "outcome", object),
-		forbiddenWhen(object.equals("status", "waiting"), "finishedAt", object),
-		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
-		requiredWhen(object.present("spawnedByItemId"), "rootRunId", object),
-		requiredWhen(object.present("parentRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("parentRunId"), "rootRunId", object),
-		requiredWhen(object.present("rootRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("rootRunId"), "parentRunId", object),
-		requiredWhen(object.equals("status", "running"), "activeSegmentId", object),
-		forbiddenWhen(object.equals("status", "waiting"), "activeSegmentId", object),
-		forbiddenWhen(object.equals("status", "finished"), "activeSegmentId", object),
-		forbiddenWhen(object.present("spawnedByItemId"), "capabilities", object),
-		forbiddenWhen(object.present("spawnedByItemId"), "maxModelCalls", object),
+		requiredWhen(object.equals("position", "before"), "runId", object),
+		requiredWhen(object.equals("position", "through"), "runId", object),
+		forbiddenWhen(object.equals("position", "beginning"), "runId", object),
+		forbiddenWhen(object.equals("position", "latest"), "runId", object),
 	)
 	return violations
 }
 
-func (h HookInfo) validateWire(object wireObject) []FieldError {
+func (h Hook) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("id", h.ID),
 		nonEmptyText("source", h.Source),
-	)
-	if object.present("timeoutMillis") {
-		violations.add(
-			nonNegativeNumber("timeoutMillis", h.TimeoutMillis),
-			maximumNumber("timeoutMillis", h.TimeoutMillis, 300000),
-		)
-	}
-	violations.add(
-		requiredAny([]string{"command", "inject"}, object),
-		requiredWhen(object.present("command"), "failurePolicy", object),
+		nonNegativeNumber("timeoutMs", h.TimeoutMS),
+		maximumNumber("timeoutMs", h.TimeoutMS, 300000),
+		requiredAnyWhen(true, []string{"command", "inject"}, object),
 		forbiddenWhen(object.present("command"), "inject", object),
 		forbiddenWhen(object.present("inject"), "command", object),
 		forbiddenWhen(object.present("inject"), "matcher", object),
-		forbiddenWhen(object.present("inject"), "timeoutMillis", object),
-		forbiddenWhen(object.present("inject"), "failurePolicy", object),
 		allowedValuesWhen(object.equals("failurePolicy", "required"), "event", object, []string{"PreToolUse", "UserPromptSubmit", "PreCompact"}),
 		forbiddenWhen(object.equals("event", "UserPromptSubmit"), "matcher", object),
 		forbiddenWhen(object.equals("event", "SessionStart"), "matcher", object),
@@ -3149,22 +2599,20 @@ func (p PluginTerminalView) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
 	)
-	if object.present("contribution") {
+	if object.present("contributionId") {
 		violations.add(
-			textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
+			textPattern("contributionId", p.ContributionID, "^[a-z][a-z0-9._-]{0,63}$"),
 		)
 	}
 	violations.add(
 		nonEmptyText("title", p.Title),
 		maxLength("title", p.Title, 128),
-		requiredAny([]string{"list", "hostAction"}, object),
-		requiredWhen(object.present("list"), "actions", object),
+		requiredAnyWhen(true, []string{"list", "hostAction"}, object),
 		forbiddenWhen(object.present("list"), "hostAction", object),
 		forbiddenWhen(object.present("hostAction"), "list", object),
-		forbiddenWhen(object.present("hostAction"), "actions", object),
-		requiredWhen(object.equals("hostAction", "recordFeedback"), "contribution", object),
-		forbiddenWhen(object.equals("hostAction", "importSession"), "contribution", object),
-		forbiddenWhen(object.equals("hostAction", "exportSession"), "contribution", object),
+		requiredWhen(object.equals("hostAction", "recordFeedback"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "importSession"), "contributionId", object),
+		forbiddenWhen(object.equals("hostAction", "exportSession"), "contributionId", object),
 	)
 	return violations
 }
@@ -3241,85 +2689,47 @@ func (r Rule) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (f FileContent) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		positiveNumber("totalLines", f.TotalLines),
-	)
-	if object.present("startLine") {
-		violations.add(
-			positiveNumber("startLine", f.StartLine),
-		)
-	}
-	if object.present("endLine") {
-		violations.add(
-			positiveNumber("endLine", f.EndLine),
-		)
-	}
-	violations.add(
-		requiredWhen(object.present("startLine"), "endLine", object),
-		requiredWhen(object.present("endLine"), "startLine", object),
-	)
-	return violations
-}
-
-func (w WorkspaceFileChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("path", w.Path),
-	)
-	if object.present("added") {
-		violations.add(
-			nonNegativeNumber("added", *w.Added),
-		)
-	}
-	if object.present("removed") {
-		violations.add(
-			nonNegativeNumber("removed", *w.Removed),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("status", "renamed"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "added"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "modified"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "deleted"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "untracked"), "previousPath", object),
-		forbiddenWhen(object.isTrue("binary"), "added", object),
-		forbiddenWhen(object.isTrue("binary"), "removed", object),
-	)
-	return violations
-}
-
-func (f FileDiff) validateWire(object wireObject) []FieldError {
+func (f FileRead) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("path", f.Path),
+		nonEmptyText("version", f.Version),
+		nonEmptyText("mediaType", f.MediaType),
+		textPattern("bytes", f.Bytes, "^(0|[1-9][0-9]*)$"),
+		textPattern("sha256", f.SHA256, "^[0-9a-f]{64}$"),
 	)
-	if object.present("added") {
+	if object.present("firstLine") {
 		violations.add(
-			nonNegativeNumber("added", *f.Added),
+			positiveNumber("firstLine", f.FirstLine),
 		)
 	}
-	if object.present("removed") {
+	if object.present("lastLine") {
 		violations.add(
-			nonNegativeNumber("removed", *f.Removed),
+			positiveNumber("lastLine", f.LastLine),
 		)
 	}
 	violations.add(
-		requiredWhen(object.equals("status", "renamed"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "added"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "modified"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "deleted"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "untracked"), "previousPath", object),
-		forbiddenWhen(object.isTrue("binary"), "added", object),
-		forbiddenWhen(object.isTrue("binary"), "removed", object),
-		requiredWhen(object.equals("status", "renamed"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "added"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "modified"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "deleted"), "previousPath", object),
-		forbiddenWhen(object.equals("status", "untracked"), "previousPath", object),
-		forbiddenWhen(object.isTrue("binary"), "added", object),
-		forbiddenWhen(object.isTrue("binary"), "removed", object),
+		requiredAnyWhen(true, []string{"text", "file"}, object),
+		forbiddenWhen(object.present("text"), "file", object),
+		forbiddenWhen(object.present("file"), "text", object),
+		forbiddenWhen(object.present("file"), "firstLine", object),
+		forbiddenWhen(object.present("file"), "lastLine", object),
+		requiredWhen(object.present("firstLine"), "lastLine", object),
+		requiredWhen(object.present("firstLine"), "text", object),
+		requiredWhen(object.present("lastLine"), "firstLine", object),
+		requiredWhen(object.present("lastLine"), "text", object),
+	)
+	return violations
+}
+
+func (f FileChange) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", f.ID),
+		nonEmptyText("path", f.Path),
+		requiredWhen(object.equals("kind", "renamed"), "oldPath", object),
+		forbiddenWhen(object.isTrue("binary"), "addedLines", object),
+		forbiddenWhen(object.isTrue("binary"), "deletedLines", object),
 	)
 	return violations
 }
@@ -3329,33 +2739,16 @@ func (g Goal) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("objective", g.Objective, "\\S"),
 	)
-	if object.present("provider") {
+	if object.present("maxModelCalls") {
 		violations.add(
-			identity("provider", g.Provider),
-			maxLength("provider", g.Provider, 64),
-		)
-	}
-	if object.present("model") {
-		violations.add(
-			identity("model", g.Model),
-			maxLength("model", g.Model, 256),
-		)
-	}
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", g.ReasoningEffort),
-			maxLength("reasoningEffort", g.ReasoningEffort, 32),
+			positiveNumber("maxModelCalls", g.MaxModelCalls),
 		)
 	}
 	violations.add(
-		nonEmptyText("sessionId", g.SessionID),
-		identity("sessionId", g.SessionID),
-		maxLength("sessionId", g.SessionID, 256),
-		nonEmptyText("incarnationId", g.IncarnationID),
-		identity("incarnationId", g.IncarnationID),
-		maxLength("incarnationId", g.IncarnationID, 128),
-		required("createdAt", object),
-		required("updatedAt", object),
+		nonEmptyText("goalId", g.GoalID),
+		identity("goalId", g.GoalID),
+		maxLength("goalId", g.GoalID, 128),
+		nonEmptyText("version", g.Version),
 		forbiddenWhen(object.equals("status", "active"), "reason", object),
 		forbiddenWhen(object.equals("status", "completing"), "reason", object),
 		requiredWhen(object.equals("status", "paused"), "reason", object),
@@ -3404,214 +2797,224 @@ func (i Item) validateWire(object wireObject) []FieldError {
 
 func (m MCPServer) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("revision") {
+	violations.add(
+		textPattern("name", m.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		maximumNumber("handshakeMs", m.HandshakeMS, 9223372036854),
+		nonEmptyText("id", m.ID),
+		nonEmptyText("version", m.Version),
+		nonNegativeNumber("handshakeMs", m.HandshakeMS),
+	)
+	if object.present("toolCount") {
 		violations.add(
-			nonEmptyText("revision", m.Revision),
-			identity("revision", m.Revision),
-			maxLength("revision", m.Revision, 256),
+			nonNegativeNumber("toolCount", *m.ToolCount),
+			maximumNumber("toolCount", *m.ToolCount, 2048),
+		)
+	}
+	if object.present("currentAttemptId") {
+		violations.add(
+			textPattern("currentAttemptId", m.CurrentAttemptID, "^mcpauth_[A-Z2-7]{26,64}$"),
 		)
 	}
 	violations.add(
-		nonNegativeNumber("handshakeSeconds", m.HandshakeSeconds),
-		maximumNumber("handshakeSeconds", m.HandshakeSeconds, 9223372036),
-		requiredWhen(object.equals("id.origin.type", "user"), "revision", object),
-		forbiddenWhen(object.equals("id.origin.type", "installation"), "revision", object),
+		forbiddenWhen(object.equals("origin", "user"), "release", object),
+		requiredWhen(object.equals("origin", "installation"), "release", object),
+		forbiddenWhen(object.equals("origin", "installation"), "currentAttemptId", object),
+		requiredWhen(object.equals("state", "ready"), "toolCount", object),
+		requiredWhen(object.equals("state", "failed"), "problem", object),
+		allowedValuesWhen(object.present("toolCount"), "state", object, []string{"ready"}),
 	)
 	return violations
 }
 
-func (m MCPAuthorizationAttempt) validateWire(object wireObject) []FieldError {
+func (m MCPAuthDetail) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("authorizationUrl") {
+		violations.add(
+			nonEmptyText("authorizationUrl", m.AuthorizationURL),
+		)
+	}
+	violations.add(
+		allowedValuesWhen(object.present("authorizationUrl"), "attempt.state", object, []string{"authorizing"}),
+	)
+	return violations
+}
+
+func (m MCPAuthorization) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("id", m.ID, "^mcpauth_[A-Z2-7]{26,64}$"),
-		required("createdAt", object),
-		forbiddenWhen(object.equals("status.type", "pending"), "finishedAt", object),
-		requiredWhen(object.equals("status.type", "succeeded"), "finishedAt", object),
-		requiredWhen(object.equals("status.type", "failed"), "finishedAt", object),
-		requiredWhen(object.equals("status.type", "unconfirmed"), "finishedAt", object),
-		requiredWhen(object.equals("status.type", "canceled"), "finishedAt", object),
+		nonEmptyText("version", m.Version),
+		nonEmptyText("serverId", m.ServerID),
+		forbiddenWhen(object.equals("state", "pending"), "finishedAt", object),
+		forbiddenWhen(object.equals("state", "authorizing"), "finishedAt", object),
+		requiredWhen(object.equals("state", "connected"), "finishedAt", object),
+		requiredWhen(object.equals("state", "denied"), "finishedAt", object),
+		requiredWhen(object.equals("state", "expired"), "finishedAt", object),
+		requiredWhen(object.equals("state", "failed"), "finishedAt", object),
+		requiredWhen(object.equals("state", "canceled"), "finishedAt", object),
 	)
 	return violations
 }
 
-func (a ArtifactRun) validateWire(object wireObject) []FieldError {
+func (a ArchiveRun) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("id", a.ID),
-		identity("id", a.ID),
-		maxLength("id", a.ID, 256),
-		nonEmptyText("sessionId", a.SessionID),
-		identity("sessionId", a.SessionID),
-		maxLength("sessionId", a.SessionID, 256),
-	)
-	if object.present("spawnedByItemId") {
-		violations.add(
-			identity("spawnedByItemId", a.SpawnedByItemID),
-			maxLength("spawnedByItemId", a.SpawnedByItemID, 256),
-		)
-	}
-	if object.present("parentRunId") {
-		violations.add(
-			identity("parentRunId", a.ParentRunID),
-			maxLength("parentRunId", a.ParentRunID, 256),
-		)
-	}
-	if object.present("rootRunId") {
-		violations.add(
-			identity("rootRunId", a.RootRunID),
-			maxLength("rootRunId", a.RootRunID, 256),
-		)
-	}
-	violations.add(
-		nonEmptyText("provider", a.Provider),
-		nonEmptyText("model", a.Model),
-		identity("provider", a.Provider),
-		maxLength("provider", a.Provider, 64),
-		identity("model", a.Model),
-		maxLength("model", a.Model, 256),
-	)
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", a.ReasoningEffort),
-			maxLength("reasoningEffort", a.ReasoningEffort, 32),
-		)
-	}
-	if object.present("contextTokens") {
-		violations.add(
-			nonNegativeNumber("contextTokens", a.ContextTokens),
-		)
-	}
-	if object.present("maxModelCalls") {
-		violations.add(
-			positiveNumber("maxModelCalls", a.MaxModelCalls),
-		)
-	}
-	violations.add(
-		required("createdAt", object),
-		required("finishedAt", object),
-		required("updatedAt", object),
-		forbiddenWhen(object.present("spawnedByItemId"), "capabilities", object),
-		forbiddenWhen(object.present("spawnedByItemId"), "maxModelCalls", object),
-		forbiddenWhen(object.present("spawnedByItemId"), "messageMark", object),
-		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
-		requiredWhen(object.present("spawnedByItemId"), "rootRunId", object),
+		nonEmptyText("rootRunId", a.RootRunID),
 		requiredWhen(object.present("parentRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("parentRunId"), "rootRunId", object),
-		requiredWhen(object.present("rootRunId"), "spawnedByItemId", object),
-		requiredWhen(object.present("rootRunId"), "parentRunId", object),
+		forbiddenWhen(object.present("parentRunId"), "openingItemId", object),
+		forbiddenWhen(object.present("parentRunId"), "messageMark", object),
+		requiredWhen(object.present("spawnedByItemId"), "parentRunId", object),
 	)
 	return violations
 }
 
-func (a ArtifactSession) validateWire(object wireObject) []FieldError {
+func (s Skill) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("id", a.ID),
-		identity("id", a.ID),
-		maxLength("id", a.ID, 256),
-	)
-	if object.present("provider") {
-		violations.add(
-			nonEmptyText("provider", a.Provider),
-		)
-	}
-	if object.present("model") {
-		violations.add(
-			nonEmptyText("model", a.Model),
-		)
-	}
-	if object.present("provider") {
-		violations.add(
-			identity("provider", a.Provider),
-			maxLength("provider", a.Provider, 64),
-		)
-	}
-	if object.present("model") {
-		violations.add(
-			identity("model", a.Model),
-			maxLength("model", a.Model, 256),
-		)
-	}
-	if object.present("reasoningEffort") {
-		violations.add(
-			identity("reasoningEffort", a.ReasoningEffort),
-			maxLength("reasoningEffort", a.ReasoningEffort, 32),
-		)
-	}
-	violations.add(
-		requiredWhen(object.present("provider"), "model", object),
-		requiredWhen(object.present("model"), "provider", object),
-		requiredWhen(object.present("reasoningEffort"), "provider", object),
-		requiredWhen(object.present("reasoningEffort"), "model", object),
-		required("createdAt", object),
-		required("updatedAt", object),
+		nonEmptyText("id", s.ID),
+		nonEmptyText("name", s.Name),
+		nonEmptyText("version", s.Version),
+		requiredWhen(object.equals("scope", "installation"), "release", object),
+		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
+		requiredWhen(object.equals("scope", "user"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "user"), "release", object),
+		requiredWhen(object.equals("scope", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "repository"), "release", object),
 	)
 	return violations
 }
 
-func (a ArtifactToolResult) validateWire(object wireObject) []FieldError {
+func (s SkillDetail) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("id", a.ID, "^[A-Z2-7]{2,64}$"),
-		nonEmptyText("body", a.Body),
-		nonEmptyText("itemId", a.ItemID),
-		identity("itemId", a.ItemID),
-		maxLength("itemId", a.ItemID, 256),
-		required("createdAt", object),
+		nonEmptyText("id", s.ID),
+		nonEmptyText("name", s.Name),
+		nonEmptyText("version", s.Version),
+		textPattern("digest", s.Digest, "^[0-9a-f]{64}$"),
+		nonEmptyText("path", s.Path),
+		requiredWhen(object.equals("scope", "installation"), "release", object),
+		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
+		requiredWhen(object.equals("scope", "user"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "user"), "release", object),
+		requiredWhen(object.equals("scope", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "repository"), "release", object),
+		requiredWhen(object.equals("scope", "installation"), "release", object),
+		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
+		requiredWhen(object.equals("scope", "user"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "user"), "release", object),
+		requiredWhen(object.equals("scope", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "repository"), "release", object),
 	)
 	return violations
 }
 
-func (a ArtifactProblem) validateWire(object wireObject) []FieldError {
+func (m ManagedSkill) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("retryAfterSeconds") {
-		violations.add(
-			positiveNumber("retryAfterSeconds", a.RetryAfterSeconds),
-			maximumNumber("retryAfterSeconds", a.RetryAfterSeconds, 9223372036),
-		)
-	}
 	violations.add(
-		forbiddenWhen(object.equals("type", "internal_error"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "agent_stuck"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "invalid_credentials"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "provider_rejected"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "model_call_limit"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_rejected"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_failed"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "child_run_canceled"), "retryAfterSeconds", object),
-		forbiddenWhen(object.equals("type", "tool_canceled"), "retryAfterSeconds", object),
+		nonEmptyText("id", m.ID),
+		nonEmptyText("name", m.Name),
+		nonEmptyText("version", m.Version),
+		requiredWhen(object.equals("scope", "installation"), "release", object),
+		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
+		requiredWhen(object.equals("scope", "user"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "user"), "release", object),
+		requiredWhen(object.equals("scope", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "repository"), "release", object),
+		requiredWhen(object.equals("scope", "installation"), "release", object),
+		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
+		requiredWhen(object.equals("scope", "user"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "user"), "release", object),
+		requiredWhen(object.equals("scope", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("scope", "repository"), "release", object),
 	)
 	return violations
 }
 
-func (c CallPluginResponse) validateWire(object wireObject) []FieldError {
+func (p Publication) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("output") {
-		violations.add(
-			nonEmptyText("output", c.Output),
-		)
-	}
 	violations.add(
-		requiredAny([]string{"output", "failure"}, object),
-		forbiddenWhen(object.present("failure"), "output", object),
+		nonEmptyText("proposalId", p.ProposalID),
+		nonEmptyText("version", p.Version),
+		forbiddenWhen(object.equals("decision", "rejected"), "skill", object),
+		forbiddenWhen(object.equals("decision", "rejected"), "problem", object),
+		allowedValuesWhen(object.equals("decision", "rejected"), "state", object, []string{"notRequired"}),
+		allowedValuesWhen(object.equals("decision", "approved"), "state", object, []string{"prepared", "published", "failed", "unknown"}),
+		requiredWhen(object.equals("state", "failed"), "problem", object),
+		forbiddenWhen(object.equals("state", "failed"), "skill", object),
 	)
 	return violations
 }
 
 func (p PluginStreamEvent) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("value") {
-		violations.add(
-			nonEmptyText("value", p.Value),
-		)
-	}
 	violations.add(
-		requiredWhen(object.equals("kind", "chunk"), "value", object),
-		forbiddenWhen(object.equals("kind", "chunk"), "failure", object),
-		requiredWhen(object.equals("kind", "result"), "value", object),
-		forbiddenWhen(object.equals("kind", "result"), "failure", object),
-		requiredWhen(object.equals("kind", "failure"), "failure", object),
-		forbiddenWhen(object.equals("kind", "failure"), "value", object),
+		requiredAnyWhen(true, []string{"chunk", "result"}, object),
+		forbiddenWhen(object.present("chunk"), "result", object),
+	)
+	return violations
+}
+
+func (p PluginReply) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		requiredAnyWhen(true, []string{"value", "failure", "decision"}, object),
+		forbiddenWhen(object.equals("kind", "query"), "decision", object),
+		requiredWhen(object.equals("kind", "command"), "decision", object),
+		forbiddenWhen(object.equals("kind", "command"), "value", object),
+		forbiddenWhen(object.equals("kind", "command"), "failure", object),
+		forbiddenWhen(object.present("value"), "failure", object),
+	)
+	return violations
+}
+
+func (s ShellKey) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		nonEmptyText("shellId", s.ShellID),
+	)
+	return violations
+}
+
+func (s Shell) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", s.ID),
+		nonEmptyText("version", s.Version),
+		nonEmptyText("sessionId", s.SessionID),
+		nonEmptyText("runId", s.RunID),
+		nonEmptyText("itemId", s.ItemID),
+		textPattern("first", s.First, "^(0|[1-9][0-9]*)$"),
+		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
+	)
+	return violations
+}
+
+func (s ShellStart) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("from", s.From, "^(0|[1-9][0-9]*)$"),
+	)
+	return violations
+}
+
+func (s ShellData) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("offset", s.Offset, "^(0|[1-9][0-9]*)$"),
+		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
+		nonEmptyText("shellId", s.ShellID),
+	)
+	return violations
+}
+
+func (s ShellGap) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("requested", s.Requested, "^(0|[1-9][0-9]*)$"),
+		textPattern("first", s.First, "^(0|[1-9][0-9]*)$"),
+		textPattern("next", s.Next, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
 }
@@ -3626,23 +3029,6 @@ func (i ItemReadWindow) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (s SessionView) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("cursor", s.Cursor),
-	)
-	return violations
-}
-
-func (v ViewChange) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("previous", v.Previous),
-		nonEmptyText("cursor", v.Cursor),
-	)
-	return violations
-}
-
 func (p PageContinuation) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("next") {
@@ -3653,18 +3039,53 @@ func (p PageContinuation) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PageQuery) validateWire(object wireObject) []FieldError {
+func (s SessionView) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("limit") {
+	violations.add(
+		nonEmptyText("cursor", s.Cursor),
+	)
+	return violations
+}
+
+func (p PreviewEnd) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("previewId", p.PreviewID),
+		nonEmptyText("itemId", p.ItemID),
+	)
+	return violations
+}
+
+func (v ViewChange) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("previous", v.Previous),
+		nonEmptyText("cursor", v.Cursor),
+	)
+	if object.present("invalidate") {
 		violations.add(
-			positiveNumber("limit", *p.Limit),
+			uniqueItems("invalidate", v.Invalidate),
 		)
 	}
-	if object.present("cursor") {
+	if object.present("invalidItems") {
 		violations.add(
-			maxLength("cursor", p.Cursor, 65536),
+			uniqueItems("invalidItems", v.InvalidItems),
+			nonEmptyItems("invalidItems", v.InvalidItems),
 		)
 	}
+	return violations
+}
+
+func (p PreviewDelta) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("previewId", p.PreviewID),
+		nonEmptyText("runId", p.RunID),
+		nonEmptyText("itemId", p.ItemID),
+		nonNegativeNumber("block", p.Block),
+		textPattern("offset", p.Offset, "^(0|[1-9][0-9]*)$"),
+		nonEmptyText("text", p.Text),
+	)
 	return violations
 }
 
@@ -3690,15 +3111,6 @@ func (s Session) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyText("version", s.Version),
 		nonEmptyText("historyId", s.HistoryID),
-	)
-	return violations
-}
-
-func (f ForkWorktreeConfirmation) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("id", f.ID, "^[0-9a-f]{32}$"),
-		textPattern("digest", f.Digest, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }
@@ -3729,39 +3141,79 @@ func (p Project) validateWire(object wireObject) []FieldError {
 		identity("id", p.ID),
 		maxLength("id", p.ID, 256),
 		textPattern("name", p.Name, "\\S"),
-		positiveNumber("revision", p.Revision),
-		maximumNumber("revision", p.Revision, 9007199254740991),
+		nonEmptyText("version", p.Version),
 	)
 	return violations
 }
 
-func (p ProjectBackgroundPolicy) validateWire(object wireObject) []FieldError {
+func (b BackgroundPolicy) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonNegativeNumber("revision", p.Revision),
-		maximumNumber("revision", p.Revision, 9007199254740991),
-		minimumNumber("maxActive", p.MaxActive, 1),
-		maximumNumber("maxActive", p.MaxActive, 32),
-		minimumNumber("maxDailyRuns", p.MaxDailyRuns, 1),
-		maximumNumber("maxDailyRuns", p.MaxDailyRuns, 1000),
+		nonEmptyText("version", b.Version),
 	)
 	return violations
 }
 
-func (s SessionTrajectory) validateWire(object wireObject) []FieldError {
+func (a Archive) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		minimumNumber("schemaVersion", s.SchemaVersion, 4),
-		maximumNumber("schemaVersion", s.SchemaVersion, 4),
+		textPattern("format", a.Format, "^flame\\.session$"),
+		textPattern("revision", a.Revision, "^flame\\.archive\\.1$"),
 	)
 	return violations
 }
 
-func (s SessionArtifact) validateWire(object wireObject) []FieldError {
+func (t Trajectory) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		minimumNumber("version", s.Version, 35),
-		maximumNumber("version", s.Version, 35),
+		textPattern("revision", t.Revision, "^flame\\.trajectory\\.1$"),
+	)
+	return violations
+}
+
+func (a ArchiveSession) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", a.ID),
+	)
+	return violations
+}
+
+func (a ArchiveItem) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", a.ID),
+		nonEmptyText("runId", a.RunID),
+		nonEmptyText("ordinal", a.Ordinal),
+		nonEmptyText("revision", a.Revision),
+	)
+	return violations
+}
+
+func (a ArchiveResult) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("itemId", a.ItemID),
+	)
+	return violations
+}
+
+func (m ModelMessage) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("index", m.Index),
+		nonEmptyText("role", m.Role),
+		nonEmptyText("rootRunId", m.RootRunID),
+	)
+	return violations
+}
+
+func (a ArchiveBlob) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sha256", a.SHA256),
+		nonEmptyText("bytes", a.Bytes),
+		nonEmptyText("mediaType", a.MediaType),
 	)
 	return violations
 }
@@ -3795,101 +3247,6 @@ func (r Restrictions) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r RunMetrics) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonNegativeNumber("steps", r.Steps),
-		nonNegativeNumber("activeDurationMillis", r.ActiveDurationMillis),
-		maximumNumber("activeDurationMillis", r.ActiveDurationMillis, 9223372036854),
-	)
-	return violations
-}
-
-func (m ModelUsage) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("inputTokens") {
-		violations.add(
-			nonNegativeNumber("inputTokens", m.InputTokens),
-		)
-	}
-	if object.present("outputTokens") {
-		violations.add(
-			nonNegativeNumber("outputTokens", m.OutputTokens),
-		)
-	}
-	if object.present("cacheReadTokens") {
-		violations.add(
-			nonNegativeNumber("cacheReadTokens", m.CacheReadTokens),
-		)
-	}
-	if object.present("cacheWriteTokens") {
-		violations.add(
-			nonNegativeNumber("cacheWriteTokens", m.CacheWriteTokens),
-		)
-	}
-	if object.present("reasoningTokens") {
-		violations.add(
-			nonNegativeNumber("reasoningTokens", m.ReasoningTokens),
-		)
-	}
-	if object.present("costUsd") {
-		violations.add(
-			nonNegativeNumber("costUsd", *m.CostUSD),
-		)
-	}
-	return violations
-}
-
-func (u Usage) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("byModel") {
-		violations.add(
-			identityPropertyNames("byModel", u.ByModel),
-			maxPropertyNameLength("byModel", u.ByModel, 256),
-		)
-	}
-	if object.present("inputTokens") {
-		violations.add(
-			nonNegativeNumber("inputTokens", u.InputTokens),
-		)
-	}
-	if object.present("outputTokens") {
-		violations.add(
-			nonNegativeNumber("outputTokens", u.OutputTokens),
-		)
-	}
-	if object.present("cacheReadTokens") {
-		violations.add(
-			nonNegativeNumber("cacheReadTokens", u.CacheReadTokens),
-		)
-	}
-	if object.present("cacheWriteTokens") {
-		violations.add(
-			nonNegativeNumber("cacheWriteTokens", u.CacheWriteTokens),
-		)
-	}
-	if object.present("reasoningTokens") {
-		violations.add(
-			nonNegativeNumber("reasoningTokens", u.ReasoningTokens),
-		)
-	}
-	if object.present("costUsd") {
-		violations.add(
-			nonNegativeNumber("costUsd", *u.CostUSD),
-		)
-	}
-	return violations
-}
-
-func (r RunCapabilities) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		uniqueItems("requiredFeatures", r.RequiredFeatures),
-		uniqueItems("interruptTypes", r.InterruptTypes),
-	)
-	return violations
-}
-
 func (g GenerationParams) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("temperature") {
@@ -3918,17 +3275,6 @@ func (g GenerationParams) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (q Question) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("fields") {
-		violations.add(
-			nonEmptyItems("fields", q.Fields),
-			maxItems("fields", q.Fields, 4),
-		)
-	}
-	return violations
-}
-
 func (q QuestionOption) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3937,7 +3283,7 @@ func (q QuestionOption) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r RunOptions) validateWire(object wireObject) []FieldError {
+func (r RunSettings) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("maxModelCalls") {
 		violations.add(
@@ -3983,30 +3329,6 @@ func (d Delivery) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (m ModelInvocationUsage) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonNegativeNumber("inputTokens", m.InputTokens),
-		nonNegativeNumber("outputTokens", m.OutputTokens),
-	)
-	if object.present("cacheReadTokens") {
-		violations.add(
-			nonNegativeNumber("cacheReadTokens", *m.CacheReadTokens),
-		)
-	}
-	if object.present("cacheWriteTokens") {
-		violations.add(
-			nonNegativeNumber("cacheWriteTokens", *m.CacheWriteTokens),
-		)
-	}
-	if object.present("reasoningTokens") {
-		violations.add(
-			nonNegativeNumber("reasoningTokens", *m.ReasoningTokens),
-		)
-	}
-	return violations
-}
-
 func (p Plan) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -4026,47 +3348,25 @@ func (p PlanStep) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (w WorkspaceRef) validateWire(object wireObject) []FieldError {
+func (r Range) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("path", w.Path),
+		textPattern("start", r.Start, "^(0|[1-9][0-9]*)$"),
+		textPattern("end", r.End, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
 }
 
-func (f FileVersion) validateWire(object wireObject) []FieldError {
+func (f Files) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("path", f.Path, "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$"),
-		textPattern("sha256", f.SHA256, "^[0-9a-f]{64}$"),
+		nonEmptyText("revision", f.Revision),
 	)
-	return violations
-}
-
-func (w WorkspaceCheckout) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("root", w.Root),
-	)
-	if object.present("branch") {
+	if object.present("next") {
 		violations.add(
-			nonEmptyText("branch", w.Branch),
+			maxLength("next", f.NextCursor, 65536),
 		)
 	}
-	if object.present("head") {
-		violations.add(
-			textPattern("head", w.Head, "^([0-9a-f]{40}|[0-9a-f]{64})$"),
-		)
-	}
-	return violations
-}
-
-func (w Workspace) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("name", w.Name),
-		nonNegativeNumber("sessionCount", w.SessionCount),
-	)
 	return violations
 }
 
@@ -4074,50 +3374,57 @@ func (f FileEntry) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("path", f.Path),
-		nonEmptyText("name", f.Name),
+		nonEmptyText("version", f.Version),
 	)
-	if object.present("sizeBytes") {
+	if object.present("bytes") {
 		violations.add(
-			nonNegativeNumber("sizeBytes", *f.SizeBytes),
+			textPattern("bytes", f.Bytes, "^(0|[1-9][0-9]*)$"),
 		)
 	}
 	return violations
 }
 
-func (g GrepResult) validateWire(object wireObject) []FieldError {
+func (s Search) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonNegativeNumber("total", g.Total),
+		nonEmptyText("revision", s.Revision),
+		textPattern("sourceBytes", s.SourceBytes, "^(0|[1-9][0-9]*)$"),
+	)
+	if object.present("next") {
+		violations.add(
+			maxLength("next", s.NextCursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (m Match) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("path", m.Path),
+		nonEmptyText("version", m.Version),
 	)
 	return violations
 }
 
-func (g GrepCoverage) validateWire(object wireObject) []FieldError {
+func (t TaskTree) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonNegativeNumber("scannedFiles", g.ScannedFiles),
-		nonNegativeNumber("skippedFiles", g.SkippedFiles),
-		nonNegativeNumber("remainingPaths", g.RemainingPaths),
-		nonNegativeNumber("sourceBytes", g.SourceBytes),
+		nonEmptyText("id", t.ID),
+		nonEmptyText("sourceId", t.SourceID),
+		nonEmptyText("version", t.Version),
+		nonEmptyText("baseCommit", t.BaseCommit),
 	)
 	return violations
 }
 
-func (g GrepMatch) validateWire(object wireObject) []FieldError {
+func (c Comparison) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("path", g.Path),
-		positiveNumber("lineNumber", g.LineNumber),
-	)
-	return violations
-}
-
-func (d DiffBudget) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		positiveNumber("files", d.Files),
-		positiveNumber("rows", d.Rows),
-		positiveNumber("bytes", d.Bytes),
+		nonEmptyText("workspaceId", c.WorkspaceID),
+		nonEmptyText("repositoryId", c.RepositoryID),
+		nonEmptyText("revision", c.Revision),
+		nonEmptyText("indexDigest", c.IndexDigest),
 	)
 	return violations
 }
@@ -4160,60 +3467,21 @@ func (u UsageCoverage) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (s SessionAnnotation) validateWire(object wireObject) []FieldError {
+func (a Annotation) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("sessionId") {
-		violations.add(
-			identity("sessionId", s.SessionID),
-			maxLength("sessionId", s.SessionID, 256),
-		)
-	}
-	if object.present("runId") {
-		violations.add(
-			identity("runId", s.RunID),
-			maxLength("runId", s.RunID, 256),
-		)
-	}
-	if object.present("itemId") {
-		violations.add(
-			identity("itemId", s.ItemID),
-			maxLength("itemId", s.ItemID, 256),
-		)
-	}
+	violations.add(
+		nonEmptyText("id", a.ID),
+		nonEmptyText("sessionId", a.SessionID),
+		nonEmptyText("digest", a.Digest),
+	)
 	return violations
 }
 
-func (s SkillDiagnostic) validateWire(object wireObject) []FieldError {
+func (s SkillIssue) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
+		nonEmptyText("name", s.Name),
 		nonEmptyText("detail", s.Detail),
-	)
-	return violations
-}
-
-func (s SkillDetail) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("path", s.Path),
-		textPattern("revision", s.Revision, "^[a-f0-9]{64}$"),
-		textPattern("name", s.Name, "\\S"),
-	)
-	return violations
-}
-
-func (s Skill) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("name", s.Name, "\\S"),
-	)
-	return violations
-}
-
-func (m ManagedSkill) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("name", m.Name, "\\S"),
 	)
 	return violations
 }
@@ -4221,10 +3489,21 @@ func (m ManagedSkill) validateWire(object wireObject) []FieldError {
 func (s SkillProposal) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
-		textPattern("revision", s.Revision, "^[0-9a-f]{64}$"),
-		textPattern("description", s.Description, "\\S"),
-		textPattern("instructions", s.Instructions, "\\S"),
+		nonEmptyText("id", s.ID),
+		nonEmptyText("version", s.Version),
+		nonEmptyText("name", s.Name),
+		nonEmptyText("workspaceId", s.WorkspaceID),
+		nonEmptyText("instructions", s.Instructions),
+		nonEmptyText("description", s.Description),
+		textPattern("digest", s.Digest, "^[0-9a-f]{64}$"),
+	)
+	return violations
+}
+
+func (h Hooks) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", h.Version),
 	)
 	return violations
 }
@@ -4242,20 +3521,31 @@ func (r RuleSet) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (m MCPServerID) validateWire(object wireObject) []FieldError {
+func (w WriteRef) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", m.Name, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		nonEmptyText("id", w.ID),
+		nonEmptyText("version", w.Version),
 	)
 	return violations
 }
 
-func (m MCPToolExposure) validateWire(object wireObject) []FieldError {
+func (e Executable) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		maxItems("disabledTools", m.DisabledTools, 2048),
-		uniqueItems("disabledTools", m.DisabledTools),
-		textPatternItems("disabledTools", m.DisabledTools, "^[A-Za-z0-9_.-]{1,128}$"),
+		nonEmptyText("id", e.ID),
+		nonEmptyText("version", e.Version),
+		nonEmptyText("label", e.Label),
+	)
+	return violations
+}
+
+func (m MCPExposure) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", m.Version),
+		nonEmptyText("serverId", m.ServerID),
+		nonEmptyText("toolId", m.ToolID),
 	)
 	return violations
 }
@@ -4263,20 +3553,39 @@ func (m MCPToolExposure) validateWire(object wireObject) []FieldError {
 func (m MCPTool) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("id", m.ID),
+		nonEmptyText("serverId", m.ServerID),
 		textPattern("name", m.Name, "^[A-Za-z0-9_.-]{1,128}$"),
 		textPattern("modelName", m.ModelName, "^[A-Za-z0-9_-]{1,64}$"),
 	)
 	return violations
 }
 
-func (p PluginBrowserSession) validateWire(object wireObject) []FieldError {
+func (p PluginChunk) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("credential", p.Credential),
-		nonEmptyText("controlEndpoint", p.ControlEndpoint),
-		positiveNumber("maximumMessageBytes", p.MaximumMessageBytes),
-		positiveNumber("proofCapacity", p.ProofCapacity),
-		positiveNumber("preparationCapacity", p.PreparationCapacity),
+		textPattern("seq", p.Seq, "^(0|[1-9][0-9]*)$"),
+	)
+	return violations
+}
+
+func (r RealmOpened) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("credential", r.Credential),
+	)
+	return violations
+}
+
+func (r Realm) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", string(r.ID)),
+		nonEmptyText("protocol", r.Protocol),
+		nonEmptyText("controlEndpoint", r.ControlEndpoint),
+		positiveNumber("maximumMessageBytes", r.MaximumMessageBytes),
+		positiveNumber("proofCapacity", r.ProofCapacity),
+		positiveNumber("preparationCapacity", r.PreparationCapacity),
 	)
 	return violations
 }
@@ -4286,9 +3595,9 @@ func (p PluginClientComponent) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
 	)
-	if object.present("contribution") {
+	if object.present("contributionId") {
 		violations.add(
-			textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
+			textPattern("contributionId", p.ContributionID, "^[a-z][a-z0-9._-]{0,63}$"),
 		)
 	}
 	if object.present("material") {
@@ -4339,27 +3648,6 @@ func (p PluginPointValue) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyText("contract", p.Contract),
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
-		nonEmptyText("value", p.Value),
-	)
-	return violations
-}
-
-func (p PluginPointReference) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-	)
-	return violations
-}
-
-func (p PluginPointBinding) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-		textPattern("digest", p.Digest, "^[0-9a-f]{64}$"),
-		nonEmptyText("value", p.Value),
 	)
 	return violations
 }
@@ -4393,28 +3681,43 @@ func (d Dependency) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (p PluginCallRoute) validateWire(object wireObject) []FieldError {
+func (i InvocationTarget) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("contract", p.Contract),
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("digest", p.Digest, "^[0-9a-f]{64}$"),
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-		nonEmptyText("method", p.Method),
-		maxLength("method", p.Method, 256),
-		identity("method", p.Method),
+		nonEmptyText("operation", i.Operation),
+		identity("operation", i.Operation),
+		maxLength("operation", i.Operation, 256),
+	)
+	if object.present("target.scope") {
+		violations.add(
+			nonEmptyText("target.scope", i.Target.Scope),
+		)
+	}
+	if object.present("target.reference") {
+		violations.add(
+			nonEmptyText("target.reference", i.Target.Reference),
+			identity("target.reference", i.Target.Reference),
+		)
+	}
+	return violations
+}
+
+func (p PluginStart) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("operation", p.Operation),
+		identity("operation", p.Operation),
+		maxLength("operation", p.Operation, 256),
 	)
 	if object.present("target.scope") {
 		violations.add(
 			nonEmptyText("target.scope", p.Target.Scope),
-			identity("target.scope", p.Target.Scope),
-			maxLength("target.scope", p.Target.Scope, 256),
 		)
 	}
 	if object.present("target.reference") {
 		violations.add(
 			nonEmptyText("target.reference", p.Target.Reference),
-			textPattern("target.reference", p.Target.Reference, "^[^\\p{Cc}]*$"),
+			identity("target.reference", p.Target.Reference),
 		)
 	}
 	return violations
@@ -4433,9 +3736,8 @@ func (p PluginCallFailure) validateWire(object wireObject) []FieldError {
 func (p PluginContribution) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+		textPattern("serverId", p.ServerID, "^[a-z0-9][a-z0-9._-]{0,31}$"),
 		textPattern("id", p.ID, "^[a-z][a-z0-9._-]{0,63}$"),
-		nonEmptyText("contract", p.Contract),
 	)
 	return violations
 }
@@ -4470,55 +3772,37 @@ func (p PluginThemeColors) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r Role) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("role", r.Role),
+		maxLength("role", r.Role, 256),
+		nonEmptyText("version", r.Version),
+	)
+	return violations
+}
+
+func (c Composition) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("contract", c.Contract),
+		nonEmptyText("version", c.Version),
+	)
+	return violations
+}
+
+func (p PluginServerDeclaration) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("id", p.ID, "^[a-z0-9][a-z0-9._-]{0,31}$"),
+	)
+	return violations
+}
+
 func (p PluginInput) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("server", p.Server, "^[a-z0-9][a-z0-9._-]{0,31}$"),
-	)
-	return violations
-}
-
-func (p PluginProviderSelection) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-		nonEmptyText("role", p.Role),
-		maxLength("role", p.Role, 256),
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-	)
-	return violations
-}
-
-func (p PluginCompositionMember) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-		textPattern("contribution", p.Contribution, "^[a-z][a-z0-9._-]{0,63}$"),
-	)
-	return violations
-}
-
-func (p PluginComposition) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("contract", p.Contract),
-		uniqueItems("members", p.Members),
-	)
-	return violations
-}
-
-func (p PluginEnablement) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
-	)
-	return violations
-}
-
-func (p PluginReleaseTracking) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("installationId", p.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		textPattern("serverId", p.ServerID, "^[a-z0-9][a-z0-9._-]{0,31}$"),
 	)
 	return violations
 }
@@ -4527,133 +3811,112 @@ func (p Provider) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("id", p.ID),
-		identity("id", p.ID),
-		maxLength("id", p.ID, 64),
-	)
-	if object.present("defaultEmbeddingModel") {
-		violations.add(
-			identity("defaultEmbeddingModel", *p.DefaultEmbeddingModel),
-			maxLength("defaultEmbeddingModel", *p.DefaultEmbeddingModel, 256),
-		)
-	}
-	return violations
-}
-
-func (p ProviderCredential) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("masked", p.Masked),
+		nonEmptyText("version", p.Version),
+		nonEmptyText("name", p.Name),
 	)
 	return violations
 }
 
-func (m ModelPriceBand) validateWire(object wireObject) []FieldError {
+func (s SecretState) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("aboveInputTokens") {
+	if object.present("version") {
 		violations.add(
-			nonNegativeNumber("aboveInputTokens", m.AboveInputTokens),
-		)
-	}
-	if object.present("inputUsdPerMillionTokens") {
-		violations.add(
-			nonNegativeNumber("inputUsdPerMillionTokens", m.InputUSDPerMillionTokens),
-		)
-	}
-	if object.present("outputUsdPerMillionTokens") {
-		violations.add(
-			nonNegativeNumber("outputUsdPerMillionTokens", m.OutputUSDPerMillionTokens),
-		)
-	}
-	if object.present("cacheReadUsdPerMillionTokens") {
-		violations.add(
-			nonNegativeNumber("cacheReadUsdPerMillionTokens", m.CacheReadUSDPerMillionTokens),
-		)
-	}
-	if object.present("cacheWriteUsdPerMillionTokens") {
-		violations.add(
-			nonNegativeNumber("cacheWriteUsdPerMillionTokens", m.CacheWriteUSDPerMillionTokens),
+			nonEmptyText("version", s.Version),
 		)
 	}
 	return violations
 }
 
-func (m ModelChoice) validateWire(object wireObject) []FieldError {
+func (p Probe) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("latencyMs") {
+		violations.add(
+			nonNegativeNumber("latencyMs", *p.LatencyMS),
+		)
+	}
+	return violations
+}
+
+func (p PriceBand) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		identity("provider", m.Provider),
-		maxLength("provider", m.Provider, 64),
-		identity("model", m.Model),
-		maxLength("model", m.Model, 256),
+		nonEmptyText("currency", p.Currency),
+		nonEmptyText("aboveInput", p.AboveInput),
 	)
+	if object.present("input") {
+		violations.add(
+			nonEmptyText("input", p.Input),
+		)
+	}
+	if object.present("output") {
+		violations.add(
+			nonEmptyText("output", p.Output),
+		)
+	}
+	if object.present("cacheRead") {
+		violations.add(
+			nonEmptyText("cacheRead", p.CacheRead),
+		)
+	}
+	if object.present("cacheWrite") {
+		violations.add(
+			nonEmptyText("cacheWrite", p.CacheWrite),
+		)
+	}
 	return violations
 }
 
-func (m Model) validateWire(object wireObject) []FieldError {
+func (t TokenLimits) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("context") {
+		violations.add(
+			nonEmptyText("context", t.Context),
+		)
+	}
+	if object.present("maxInput") {
+		violations.add(
+			nonEmptyText("maxInput", t.MaxInput),
+		)
+	}
+	if object.present("maxOutput") {
+		violations.add(
+			nonEmptyText("maxOutput", t.MaxOutput),
+		)
+	}
+	return violations
+}
+
+func (m ModelInfo) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("id", m.ID),
 		nonEmptyText("provider", m.Provider),
-		identity("id", m.ID),
-		maxLength("id", m.ID, 256),
-		identity("provider", m.Provider),
-		maxLength("provider", m.Provider, 64),
+		nonEmptyText("model", m.Model),
+		nonEmptyText("name", m.Name),
 	)
 	return violations
 }
 
 func (m ModelCapabilities) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("reasoningLevels") {
-		violations.add(
-			identityItems("reasoningLevels", m.ReasoningLevels),
-			maxItemLength("reasoningLevels", m.ReasoningLevels, 32),
-		)
-	}
-	if object.present("reasoningDefaultLevel") {
-		violations.add(
-			identity("reasoningDefaultLevel", m.ReasoningDefaultLevel),
-			maxLength("reasoningDefaultLevel", m.ReasoningDefaultLevel, 32),
-		)
-	}
-	return violations
-}
-
-func (i ItemFields) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
 	violations.add(
-		nonEmptyText("id", i.ID),
-		identity("id", i.ID),
-		maxLength("id", i.ID, 256),
-		nonEmptyText("runId", i.RunID),
-		identity("runId", i.RunID),
-		maxLength("runId", i.RunID, 256),
+		identityItems("efforts", m.Efforts),
+		maxItemLength("efforts", m.Efforts, 32),
 	)
-	if object.present("durationMillis") {
+	if object.present("defaultEffort") {
 		violations.add(
-			nonNegativeNumber("durationMillis", *i.DurationMillis),
-			maximumNumber("durationMillis", *i.DurationMillis, 9223372036854),
-		)
-	}
-	if object.present("droppedMessages") {
-		violations.add(
-			nonNegativeNumber("droppedMessages", i.DroppedMessages),
+			identity("defaultEffort", m.DefaultEffort),
+			maxLength("defaultEffort", m.DefaultEffort, 32),
 		)
 	}
 	return violations
 }
 
-func (r RecordedToolInvocation) validateWire(object wireObject) []FieldError {
+func (g Guidance) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", r.Name, "\\S"),
-	)
-	return violations
-}
-
-func (a AgentDoc) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("path", a.Path, "\\S"),
+		nonEmptyText("version", g.Version),
+		nonEmptyText("rootId", g.RootID),
+		textPattern("path", g.Path, "\\S"),
 	)
 	return violations
 }
@@ -4661,34 +3924,45 @@ func (a AgentDoc) validateWire(object wireObject) []FieldError {
 func (g GoalUsage) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonNegativeNumber("runs", g.Runs),
-	)
-	if object.present("costUsd") {
-		violations.add(
-			nonNegativeNumber("costUsd", *g.CostUSD),
-		)
-	}
-	violations.add(
-		nonNegativeNumber("steps", g.Steps),
+		textPattern("runs", g.Runs, "^(0|[1-9][0-9]*)$"),
+		textPattern("calls", g.Calls, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
 }
 
-func (c ClientInfo) validateWire(object wireObject) []FieldError {
+func (g GoalEnd) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("name", c.Name),
-		nonEmptyText("version", c.Version),
+		nonEmptyText("goalId", g.GoalID),
+		identity("goalId", g.GoalID),
+		maxLength("goalId", g.GoalID, 128),
 	)
+	return violations
+}
+
+func (g GoalSlot) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", g.Version),
+	)
+	return violations
+}
+
+func (c CommandIn) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("waitMs") {
+		violations.add(
+			nonNegativeNumber("waitMs", *c.WaitMs),
+			maximumNumber("waitMs", *c.WaitMs, 30000),
+		)
+	}
 	return violations
 }
 
 func (s ServerInfo) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", s.Name, "\\S"),
-		textPattern("build", s.Version, "\\S"),
-		textPattern("home", s.Home, "\\S"),
+		textPattern("build", s.Build, "\\S"),
 	)
 	return violations
 }
@@ -4697,9 +3971,45 @@ func (s ServerCapabilities) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		textPattern("scope", s.Scope, "^idp_[0-9a-f]{32}$"),
-		uniqueItems("runtimeTopics", s.RuntimeTopics),
-		uniqueItems("streamingMethods", s.StreamingMethods),
-		textPatternItems("streamingMethods", s.StreamingMethods, "\\S"),
+		uniqueItems("methods", s.Methods),
+		textPatternItems("methods", s.Methods, "\\S"),
+	)
+	return violations
+}
+
+func (s Store) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", s.ID),
+		nonEmptyText("generation", s.Generation),
+	)
+	return violations
+}
+
+func (c Content) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("ref", c.Ref, "^[A-Za-z0-9_-][A-Za-z0-9._-]*$"),
+		textPattern("bytes", c.Bytes, "^(0|[1-9][0-9]*)$"),
+		textPattern("sha256", c.SHA256, "^[0-9a-f]{64}$"),
+		nonEmptyText("mediaType", c.MediaType),
+	)
+	return violations
+}
+
+func (a Actor) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", a.ID),
+	)
+	return violations
+}
+
+func (r Root) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", r.ID),
+		nonEmptyText("label", r.Label),
 	)
 	return violations
 }
@@ -4707,86 +4017,109 @@ func (s ServerCapabilities) validateWire(object wireObject) []FieldError {
 func (r RuntimeLimits) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		positiveNumber("requestBytes", r.RequestBytes),
+		positiveNumber("responseBytes", r.ResponseBytes),
+		positiveNumber("frameBytes", r.FrameBytes),
+		positiveNumber("pageSize", r.PageSize),
+		positiveNumber("windowBytes", r.WindowBytes),
+		positiveNumber("batchSize", r.BatchSize),
+		positiveNumber("waitMs", r.WaitMs),
+		positiveNumber("heartbeatMs", r.HeartbeatMs),
 		positiveNumber("receiptMs", r.ReceiptMs),
-	)
-	if object.present("maxConcurrentRuns") {
-		violations.add(
-			positiveNumber("maxConcurrentRuns", *r.MaxConcurrentRuns),
-		)
-	}
-	return violations
-}
-
-func (c ClientCapabilities) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	if object.present("interruptTypes") {
-		violations.add(
-			uniqueItems("interruptTypes", c.InterruptTypes),
-		)
-	}
-	return violations
-}
-
-func (m MCPAuthorizationAttemptLimits) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		positiveNumber("retentionSeconds", m.RetentionSeconds),
-		maximumNumber("retentionSeconds", m.RetentionSeconds, 9223372036),
+		positiveNumber("draftMs", r.DraftMs),
+		positiveNumber("stagingMs", r.StagingMs),
+		positiveNumber("maxStreams", r.MaxStreams),
+		maximumNumber("waitMs", r.WaitMs, 9223372036854),
+		maximumNumber("heartbeatMs", r.HeartbeatMs, 9223372036854),
+		maximumNumber("receiptMs", r.ReceiptMs, 9223372036854),
+		maximumNumber("stagingMs", r.StagingMs, 9223372036854),
+		maximumNumber("draftMs", r.DraftMs, 9223372036854),
+		textPattern("archiveBytes", r.ArchiveBytes, "^(0|[1-9][0-9]*)$"),
 	)
 	return violations
 }
 
-func (w WatchSpec) validateWire(object wireObject) []FieldError {
+func (t Topic) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("paths") {
 		violations.add(
-			nonEmptyItems("paths", w.Paths),
-			uniqueItems("paths", w.Paths),
+			nonEmptyItems("paths", t.Paths),
+			uniqueItems("paths", t.Paths),
 		)
 	}
 	return violations
 }
 
-func (f FieldError) validateWire(object wireObject) []FieldError {
+func (i Invalidation) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("changedPaths") {
+		violations.add(
+			nonEmptyItems("changedPaths", i.ChangedPaths),
+			uniqueItems("changedPaths", i.ChangedPaths),
+		)
+	}
+	return violations
+}
+
+func (h HTTPProblem) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("field", f.Field),
-		nonEmptyText("detail", f.Detail),
+		nonEmptyText("requestId", h.RequestID),
+	)
+	if object.present("supportedRevision") {
+		violations.add(
+			nonEmptyText("supportedRevision", h.SupportedRevision),
+		)
+	}
+	return violations
+}
+
+func (r Ref) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("type", r.Type),
+		nonEmptyText("id", r.ID),
 	)
 	return violations
 }
 
-func (s SubscriptionLimits) validateWire(object wireObject) []FieldError {
+func (r Receipt) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		positiveNumber("maxTopics", s.MaxTopics),
-		positiveNumber("maxWatches", s.MaxWatches),
-		positiveNumber("maxPaths", s.MaxPaths),
-		positiveNumber("maxDirectoryEntries", s.MaxDirectoryEntries),
-		positiveNumber("maxFileBytes", s.MaxFileBytes),
+		nonEmptyText("scope", r.Scope),
+		nonEmptyText("key", r.Key),
+		nonEmptyText("method", r.Method),
+		nonEmptyText("requestId", r.RequestID),
 	)
+	return violations
+}
+
+func (c Changes) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("next") {
+		violations.add(
+			maxLength("next", c.NextCursor, 65536),
+		)
+	}
 	return violations
 }
 
 func (d DiscoverResponse) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		textPattern("name", d.Name, "\\S"),
-		textPattern("build", d.Version, "\\S"),
-		textPattern("home", d.Home, "\\S"),
+		textPattern("build", d.Build, "\\S"),
 		textPattern("scope", d.Scope, "^idp_[0-9a-f]{32}$"),
-		uniqueItems("runtimeTopics", d.RuntimeTopics),
-		uniqueItems("streamingMethods", d.StreamingMethods),
-		textPatternItems("streamingMethods", d.StreamingMethods, "\\S"),
+		uniqueItems("methods", d.Methods),
+		textPatternItems("methods", d.Methods, "\\S"),
 	)
 	return violations
 }
 
-func (f FileListPage) validateWire(object wireObject) []FieldError {
+func (d Discovered) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("next") {
 		violations.add(
-			maxLength("next", f.NextCursor, 65536),
+			maxLength("next", d.NextCursor, 65536),
 		)
 	}
 	return violations
@@ -4807,6 +4140,68 @@ func (r Release) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("installationId", r.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
 		textPattern("release", r.Release, "^[0-9a-f]{64}$"),
+	)
+	return violations
+}
+
+func (r RestorePreview) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("ref", r.Ref),
+		nonEmptyText("sha256", r.SHA256),
+		nonEmptyText("workspaceId", r.WorkspaceID),
+	)
+	return violations
+}
+
+func (r RunOptions) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", *r.MaxModelCalls),
+		)
+	}
+	if object.present("temperature") {
+		violations.add(
+			nonNegativeNumber("temperature", *r.Temperature),
+			maximumNumber("temperature", *r.Temperature, 2),
+		)
+	}
+	if object.present("maxOutputTokens") {
+		violations.add(
+			positiveNumber("maxOutputTokens", *r.MaxOutputTokens),
+		)
+	}
+	if object.present("topP") {
+		violations.add(
+			nonNegativeNumber("topP", *r.TopP),
+			maximumNumber("topP", *r.TopP, 1),
+		)
+	}
+	if object.present("stop") {
+		violations.add(
+			nonEmptyItems("stop", r.Stop),
+			uniqueItems("stop", r.Stop),
+		)
+	}
+	return violations
+}
+
+func (t TreeCatalog) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("next") {
+		violations.add(
+			maxLength("next", t.NextCursor, 65536),
+		)
+	}
+	return violations
+}
+
+func (u Use) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("installationId", u.InstallationID, "^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$"),
+		textPattern("release", u.Release, "^[0-9a-f]{64}$"),
 	)
 	return violations
 }

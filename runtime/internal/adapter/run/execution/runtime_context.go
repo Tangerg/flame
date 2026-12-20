@@ -1,5 +1,7 @@
 package execution
 
+import corechat "github.com/Tangerg/scope/core/chat"
+
 type RuntimeContextKind string
 
 const (
@@ -16,4 +18,10 @@ func RuntimeContextOpening(kind RuntimeContextKind) string {
 
 func FrameRuntimeContext(kind RuntimeContextKind, body string) string {
 	return RuntimeContextOpening(kind) + "\n" + body + "\n</flame-context>"
+}
+
+// Per-call text follows the conversation so providers cannot hoist it into
+// the cached instruction prefix. Scope reserves metadata for replay state.
+func runtimeContextMessage(kind RuntimeContextKind, body string) corechat.Message {
+	return corechat.NewUserMessage(corechat.NewTextPart(FrameRuntimeContext(kind, body)))
 }

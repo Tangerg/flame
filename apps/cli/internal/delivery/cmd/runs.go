@@ -1,13 +1,10 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -221,21 +218,8 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 				return err
 			}
 			commandID := mutation.NewCommandID()
-			request, err := runworkflow.PrepareCancellation(cmd.Context(), runtime, conversation.CancelRun{SessionKey: key, CommandID: commandID, RunID: args[0], Reason: reason})
-			if err != nil {
-				return err
-			}
-			replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
-			if err != nil {
-				return fmt.Errorf("runtime command replay policy: %w", err)
-			}
-			replayGuard, err := replayPolicy.NewGuard()
-			if err != nil {
-				return fmt.Errorf("prepare run cancellation replay guard: %w", err)
-			}
-			result, err := mutation.Submit(cmd.Context(), replayPolicy, replayGuard, func(ctx context.Context) (protocol.Cancellation, error) {
-				return runtime.CancelRun(ctx, request)
-			})
+			request := conversation.CancelRun{SessionKey: key, CommandID: commandID, RunID: args[0], Reason: reason}
+			result, err := runtime.CancelRun(cmd.Context(), request, mutation.Initial)
 			if err != nil {
 				return err
 			}

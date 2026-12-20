@@ -13,7 +13,7 @@ import (
 
 func newRuntimeOwnerAt(flameHome string) *runtimebinding.Owner {
 	return runtimebinding.NewOwner(runtimebinding.Config{
-		ProductRoot: flameHome, ClientVersion: cmd.Version(),
+		ProductRoot: flameHome,
 		RemoteToken: os.Getenv("FLAME_RUNTIME_TOKEN"),
 	})
 }
@@ -45,7 +45,7 @@ func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalR
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
 		OpenWorkbench: func() (*workbench.Store, error) {
-			return openWorkbench(configured.Runtime, connection.IdempotencyLimits().Namespace)
+			return openWorkbench(configured.Runtime, connection.Discovery().Scope)
 		},
 	}
 }

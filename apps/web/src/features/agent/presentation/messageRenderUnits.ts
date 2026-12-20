@@ -1,5 +1,6 @@
+import type { Request } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type AwaitingInterrupt, type ToolCall } from "@/features/agent/public/sessionView";
+import { type ToolCall } from "@/features/agent/public/sessionView";
 import { isQuestionTool } from "@/features/agent/domain/toolCategory";
 import { isReadOnlyTool } from "@/features/agent/presentation/toolPresentation";
 type Superseded = { superseded: boolean };
@@ -12,10 +13,7 @@ export type MessageRenderUnit =
       block: ContentBlock;
       index: number;
       inlineResult?: true;
-      approval?: {
-        rootRunId: string;
-        request: Extract<AwaitingInterrupt["interrupt"], { type: "approval" }>;
-      };
+      approval?: Extract<Request, { kind: "approval" }>;
     } & Superseded)
   | ({ kind: "toolGroup"; tools: ToolCall[] } & Superseded)
   | { kind: "wave"; units: MessageRenderUnit[] };
@@ -34,13 +32,13 @@ const EMPTY_DELEGATING: ReadonlySet<string> = new Set();
 export function planRenderUnits(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, AwaitingInterrupt>,
+  awaiting: ReadonlyMap<string, Request>,
   answerFollows = false,
   delegating: ReadonlySet<string> = EMPTY_DELEGATING,
   toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
 ): MessageRenderUnit[] {
   const hasQuestion = blocks.some((block) => block.kind === "question");
-  const ownedByInterrupt = (tool: ToolCall) =>
+  const ownedByPrompt = (tool: ToolCall) =>
     hasQuestion && isQuestionTool(tool) && tool.status !== "err" && tool.status !== "denied";
   const answered = answeredAfter(blocks, answerFollows);
   const units: MessageRenderUnit[] = [];
@@ -48,7 +46,7 @@ export function planRenderUnits(
 
   const flushWave = () => {
     if (wave.length === 0) return;
-    const inner = planWithinWave(wave, toolCalls, ownedByInterrupt, answered, delegating);
+    const inner = planWithinWave(wave, toolCalls, ownedByPrompt, answered, delegating);
     const last = wave[wave.length - 1]!;
     if (answered[last.index] && inner.length >= 2 && waveToolCalls(inner, toolCalls).length !== 1)
       units.push({ kind: "wave", units: inner });
@@ -59,12 +57,9 @@ export function planRenderUnits(
   blocks.forEach((block, index) => {
     const tool = toolOf(block, toolCalls);
     const pending = block.kind === "tool" ? awaiting.get(block.itemId) : undefined;
-    const approval =
-      pending?.interrupt.type === "approval"
-        ? { rootRunId: pending.rootRunId, request: pending.interrupt }
-        : undefined;
+    const approval = pending?.kind === "approval" ? pending : undefined;
     const placement =
-      tool && !approval && !ownedByInterrupt(tool) ? toolResultPlacement?.(tool) : undefined;
+      tool && !approval && !ownedByPrompt(tool) ? toolResultPlacement?.(tool) : undefined;
     if (isProcess(block) && !placement && !approval) {
       wave.push({ block, index });
       return;
@@ -98,7 +93,7 @@ function answeredAfter(blocks: ContentBlock[], answerFollows: boolean): boolean[
 function planWithinWave(
   positioned: readonly PositionedBlock[],
   toolCalls: Record<string, ToolCall>,
-  ownedByInterrupt: (tool: ToolCall) => boolean,
+  ownedByPrompt: (tool: ToolCall) => boolean,
   answered: readonly boolean[],
   delegating: ReadonlySet<string>,
 ): MessageRenderUnit[] {
@@ -127,7 +122,7 @@ function planWithinWave(
 
   for (const item of positioned) {
     const tool = toolOf(item.block, toolCalls);
-    if (tool && ownedByInterrupt(tool)) {
+    if (tool && ownedByPrompt(tool)) {
       flushReads();
       continue;
     }

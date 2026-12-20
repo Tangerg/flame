@@ -1,3 +1,4 @@
+import type { CommandIn, Content, ContentDecision } from "@flame/runtime-client/wire";
 import type { JSONRPC_VERSION, RpcId, RpcMessage } from "./rpcMessage";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 
@@ -36,7 +37,19 @@ export type TransportEvent =
       metadata?: TransportResponseMetadata;
     };
 
+export interface ContentUpload {
+  key: string;
+  purpose: "attachment" | "restore" | "package";
+  name?: string;
+  mediaType: string;
+  data: Uint8Array;
+}
+
 export interface Transport {
+  readonly content: {
+    stage(upload: ContentUpload, signal?: AbortSignal): Promise<ContentDecision>;
+    read(content: Content, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
+  };
   readonly needsDiscovery?: boolean;
   send(msg: TransportRequest, signal?: AbortSignal, options?: TransportSendOptions): Promise<void>;
   recv(): AsyncIterable<TransportEvent>;
@@ -46,6 +59,7 @@ export interface Transport {
 export interface TransportSendOptions {
   // Observers settle each notification before the next frame or EOF.
   awaitConsumption?: boolean;
-  idempotencyKey?: string;
+  command?: CommandIn;
+  realmCredential?: string;
   scope?: string;
 }

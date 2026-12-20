@@ -19,7 +19,7 @@ const (
 	directoryCrashRunner   = "FLAME_TEST_MCP_DIRECTORY_CRASH_RUNNER"
 	directoryCrashEndpoint = "FLAME_TEST_MCP_DIRECTORY_CRASH_ENDPOINT"
 	directoryCrashServer   = "create-before-grant-confirmation"
-	directoryCrashKey      = "create-with-new-grant"
+	directoryCrashKey      = "test-command-create-with-new-grant"
 )
 
 func TestExternalDirectoryCrashChild(t *testing.T) {
@@ -42,7 +42,7 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 		BEFORE UPDATE OF proposal ON mcp_launch_grants
 		WHEN OLD.proposal IS NOT NULL AND NEW.proposal IS NULL
 		BEGIN SELECT test_mcp_directory_crash(); END`)
-	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(os.Getenv(directoryCrashEndpoint)), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
+	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(os.Getenv(directoryCrashEndpoint)), protocol.CommandOptions{IdempotencyKey: directoryCrashKey})
 	t.Fatalf("grant confirmation crash was not reached: %+v (%v)", result, errors.Unwrap(result.Failure))
 }
 
@@ -57,11 +57,11 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 
 	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	restored := poMCPOpen(t, cfg)
-	id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: directoryCrashServer}
+	id := userServerKey(directoryCrashServer)
 	const newerDescription = "updated after directory recovery"
 	assertDescription := func(expected string) {
 		t.Helper()
-		page, err := restored.api.ListMCPServers(t.Context())
+		page, err := restored.api.query[*protocol.Page[protocol.MCPServer]](t.Context(), "mcp.servers", protocol.ListMCPServersRequest{})
 		if err != nil {
 			t.Fatalf("list servers after connector acceptance: %v", err)
 		}
@@ -73,23 +73,25 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	}
 	assertDescription("")
 	restored.poMCPTools(&id, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
+	originalVersion := restored.serverTarget(id).Version
 	replayCreate := func() {
 		t.Helper()
-		original := restored.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(remote), protocol.CallMetadata{IdempotencyKey: directoryCrashKey})
-		if original.Failure != nil || original.Value != (struct{}{}) {
+		original := restored.Endpoint().Invoke(t.Context(), delivery.MCPServersCreate, directoryCrashCandidate(remote), protocol.CommandOptions{IdempotencyKey: directoryCrashKey})
+		server, ok := original.Value.(*protocol.MCPServer)
+		if original.Failure != nil || !ok || server.ID != id || server.Version != originalVersion || server.Description != "" || server.Connection.URL != remote {
 			t.Fatalf("original create after the connector committed = %+v, %v", original.Value, original.Failure)
 		}
 	}
 	replayCreate()
-	restored.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPDirectoryTarget: restored.userServerTarget(id), Description: new(newerDescription)}, "update-after-recovery")
+	restored.must(delivery.MCPServersUpdate, protocol.UpdateMCPServerRequest{MCPServerTarget: restored.serverTarget(id), Description: new(newerDescription)}, fixtureCommandKey("update-after-recovery"))
 	replayCreate()
 	assertDescription(newerDescription)
 }
 
-func directoryCrashCandidate(url string) protocol.MCPServerCandidate {
-	return protocol.MCPServerCandidate{
+func directoryCrashCandidate(url string) protocol.MCPServerDraft {
+	return protocol.MCPServerDraft{
 		Name: directoryCrashServer, Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: url},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: url},
+		HandshakeMS: 5000,
 	}
 }

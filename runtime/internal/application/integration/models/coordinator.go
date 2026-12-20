@@ -8,7 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
+	"github.com/Tangerg/scope/models/catalog"
 	"github.com/samber/lo"
 )
 
@@ -20,12 +23,14 @@ type providerCatalog interface {
 }
 
 type ProviderProfile struct {
+	Source   extension.ContributionSource
 	Metadata ProviderMetadata
 	Endpoint flamemodel.EndpointPolicy
-	Models   []Model
+	Models   []catalog.Model
 }
 
 var (
+	ErrProviderContract        = errors.New("models: provider violated the selected model contract")
 	ErrProviderUnsupported     = errors.New("models: provider is unsupported")
 	ErrProviderBaseURLRequired = errors.New("models: provider base URL is required")
 	ErrProviderUnconfigured    = errors.New("models: provider is not configured")
@@ -34,19 +39,19 @@ var (
 )
 
 type providerProber interface {
-	Probe(ctx context.Context, entry provider.Provider) error
+	Probe(ctx context.Context, source extension.ContributionSource, entry provider.Provider) error
 }
 
 type ProviderModelLister interface {
-	ListModels(ctx context.Context, entry provider.Provider) ([]string, error)
+	ListModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) ([]string, error)
 }
 
 type ChatModelValidator interface {
-	ValidateChatModel(ctx context.Context, providerID, model string) error
+	ValidateChatModel(ctx context.Context, selection flamemodel.Selection) error
 }
 
 type embeddingModelValidator interface {
-	ValidateEmbeddingModel(ctx context.Context, providerID, model string) error
+	ValidateEmbeddingModel(ctx context.Context, selection flamemodel.Selection) error
 }
 
 type Coordinator struct {

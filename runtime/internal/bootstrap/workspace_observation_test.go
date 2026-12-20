@@ -25,9 +25,8 @@ func TestWorkspaceSubscriptionSurvivesConcurrentWrites(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
-	_, events, err := r.api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-		Topics:  []protocol.RuntimeTopic{protocol.TopicFilesChanged},
-		Watches: []protocol.WatchSpec{{WatchID: "save", Workspace: protocol.WorkspaceRef{Path: root}, Paths: []string{active, next}}},
+	_, events, err := r.api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](ctx, "runtime.watch", protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicWorkspace, WorkspaceID: testWorkspaceID(t, r.api, root), WatchID: "save", Paths: []string{active, next}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -55,13 +54,13 @@ func TestWorkspaceSubscriptionSurvivesConcurrentWrites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if event.Type != protocol.RuntimeFilesChanged || event.WatchID != "save" {
+		if event.Invalidate == nil || event.Invalidate.Topic.Name != protocol.TopicWorkspace || event.Invalidate.Topic.WatchID != "save" {
 			continue
 		}
-		if saved && slices.Contains(event.Paths, next) {
+		if saved && slices.Contains(event.Invalidate.ChangedPaths, next) {
 			return
 		}
-		if !saved && slices.Contains(event.Paths, active) {
+		if !saved && slices.Contains(event.Invalidate.ChangedPaths, active) {
 			stop()
 			saved = true
 			if err := os.WriteFile(filepath.Join(root, next), []byte("second edit"), 0600); err != nil {

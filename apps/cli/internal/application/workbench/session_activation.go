@@ -127,14 +127,14 @@ func (u *sessionUpdate) recoverRollbackDraft() (*SessionRollbackRecovery, error)
 		return nil, nil
 	}
 	rollback := u.rollback.Restoration
-	merged, err := mergeSessionDraft(Draft{Message: authoring.Message{Text: rollback.OpeningText}}, u.draft)
+	merged, err := mergeSessionDraft(Draft{Message: rollback.Opening}, u.draft)
 	if err != nil {
 		return nil, err
 	}
 	recovery := &SessionRollbackRecovery{
-		DroppedCount:  rollback.DroppedCount,
-		OpeningImages: rollback.OpeningImages,
-		Merged:        !u.draft.IsEmpty() && !u.draft.Message.Equal(merged.Message),
+		DroppedCount: rollback.DroppedCount,
+		Attachments:  len(rollback.Opening.Attachments),
+		Merged:       !u.draft.IsEmpty() && !u.draft.Message.Equal(merged.Message),
 	}
 	u.draft, u.rollback = merged, nil
 	return recovery, nil
@@ -168,7 +168,7 @@ func mergeSessionDraft(existing, incoming Draft) (Draft, error) {
 	byPath := make(map[string]authoring.Attachment, len(merged.Attachments)+len(incoming.Attachments))
 	for _, item := range merged.Attachments {
 		byID[item.ID] = item.Attachment
-		byPath[item.Path] = item.Attachment
+		byPath[item.SourceKey()] = item.Attachment
 	}
 	for _, item := range incoming.Attachments {
 		if current, found := byID[item.ID]; found {
@@ -177,7 +177,7 @@ func mergeSessionDraft(existing, incoming Draft) (Draft, error) {
 			}
 			continue
 		}
-		if current, found := byPath[item.Path]; found {
+		if current, found := byPath[item.SourceKey()]; found {
 			if current != item.Attachment {
 				return Draft{}, fmt.Errorf("session drafts conflict on attachment path %q", item.Path)
 			}
@@ -186,7 +186,7 @@ func mergeSessionDraft(existing, incoming Draft) (Draft, error) {
 		item.Offset += baseOffset
 		merged.Attachments = append(merged.Attachments, item)
 		byID[item.ID] = item.Attachment
-		byPath[item.Path] = item.Attachment
+		byPath[item.SourceKey()] = item.Attachment
 	}
 	slices.SortStableFunc(merged.Attachments, func(a, b authoring.PlacedAttachment) int { return a.Offset - b.Offset })
 	// Positions only belong to the document that supplied them.

@@ -84,7 +84,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 			call = chat.ToolCall{ID: "record_once", Name: target, Arguments: `{"value":"ok"}`}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -94,8 +94,8 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 
 	fixture := poMCPOpen(t, cfg)
 	api := fixture.api
-	ctx := protocolLifecycleContext(t.Context())
-	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, "session").(*protocol.SessionInfo)
+	ctx := t.Context()
+	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	run := func(label string) {
 		t.Helper()
 		phase.Add(1)
@@ -104,7 +104,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 			t.Fatal(err)
 		}
 		awaitBoundary(t, events, label)
-		finished, err := api.GetRun(ctx, getRunRequest(t, api, started.RunID))
+		finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, started.RunID))
 		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s outcome = %+v, %v", label, finished, err)
 		}
@@ -113,9 +113,9 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 
 	source := poMCPPackage(t, echoPackage(t, reviewBackend))
 	authorPluginPackage(t, source)
-	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, "install").(*protocol.PluginReleaseRef)
-	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.InstallationID, Enabled: true}, "enable")
-	reviews := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.InstallationID}, Name: "reviews"}
+	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: fixture.packageSource(source)}, fixtureCommandKey("install")).(*protocol.PluginInstallation)
+	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable"))
+	reviews := installedServerKey(installed.ID, "reviews")
 	tools := fixture.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	modelName.Store(tools[0].ModelName)
 	target := modelName.Load().(string)
@@ -143,7 +143,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 			t.Fatal("a later model request of the discovery Run lost the deferred catalog")
 		}
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,16 +281,16 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	runtime.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
+	runtime.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
 		Name: "reviews", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: server.URL},
-		HandshakeSeconds: 0,
-	}, "create-reviews")
-	reviews := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: "reviews"}
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: server.URL},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-reviews"))
+	reviews := userServerKey("reviews")
 	runtime.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestPluginAcceptanceDiscoveryMCPReconnectKeepsDeclarations(t *testing.T) {
 	run("before reconnect")
 
 	register("summarize")
-	runtime.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: reviews}, "reconnect")
+	runtime.must(delivery.MCPServersReconnect, runtime.serverTarget(reviews), fixtureCommandKey("reconnect"))
 	var added string
 	for _, tool := range runtime.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 2 }) {
 		if tool.Name == "summarize" {
@@ -357,13 +357,11 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{
 			ID: "shell_approval", Name: "shell", Arguments: `{"command":"printf ok > ok.txt","description":"Write ok"}`,
 		}))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	})}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}},
-	})
+	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +374,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("restored approval = %+v, %v", pending, err)
 	}
@@ -385,7 +383,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "approval after restart")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("restored Run = %+v, %v", finished, err)
 	}
@@ -395,7 +393,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	if len(catalogs) != 2 || catalogs[0] == "" || catalogs[0] != catalogs[1] {
 		t.Fatalf("deferred catalogs before and after restore = %q", catalogs)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}

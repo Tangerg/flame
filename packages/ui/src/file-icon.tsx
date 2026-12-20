@@ -16,14 +16,14 @@ export function FileIcon({
   className,
 }: {
   path: string;
-  type?: "file" | "dir" | "symlink";
+  type?: "file" | "directory" | "symlink";
   expanded?: boolean;
   size?: IconSize;
   className?: string;
 }) {
   const fileGlyph = use(FileIconContext);
   const glyph =
-    type === "dir"
+    type === "directory"
       ? expanded
         ? FolderOpen
         : Folder

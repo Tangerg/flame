@@ -1,4 +1,4 @@
-import type { ClientCapabilities, ServerCapabilities } from "@flame/runtime-client/wire";
+import { PROBLEM_RECOVERY, type ServerCapabilities } from "@flame/runtime-client/wire";
 import {
   WIRE_CAPABILITY_POLICY,
   type WireCapabilityCondition,
@@ -11,7 +11,6 @@ export function requireCapabilities(
   method: WireMethodName,
   params: unknown,
   capabilities: ServerCapabilities | null | undefined,
-  clientCapabilities?: ClientCapabilities,
 ): void {
   const rules = WIRE_CAPABILITY_POLICY[method];
   if (!rules || !capabilities) return;
@@ -20,12 +19,7 @@ export function requireCapabilities(
   for (const rule of rules) {
     if (rule.when && !rule.when.every((condition) => matches(condition, params))) continue;
     for (const feature of rule.requires) {
-      const advertised = capabilities.features[feature];
-      const supported = advertised?.enabled === true;
-      const optedIn =
-        advertised?.clientOptIn !== true ||
-        clientCapabilities?.features?.[feature]?.enabled === true;
-      if ((!supported || !optedIn) && !missing.includes(feature)) {
+      if (!capabilities.features.includes(feature) && !missing.includes(feature)) {
         missing.push(feature);
       }
     }
@@ -33,10 +27,10 @@ export function requireCapabilities(
   if (missing.length === 0) return;
   throw new RpcError({
     message: `${method} requires ${missing.join(", ")}`,
-    data: {
-      type: "capability_unavailable",
-      requiredCapabilities: missing.map((name) => ({ type: "feature", name })),
-    },
+    code: "capability_unavailable",
+    recovery: PROBLEM_RECOVERY.capability_unavailable,
+    recorded: false,
+    ref: missing.length === 1 ? { type: "feature", id: missing[0]! } : undefined,
   });
 }
 

@@ -50,7 +50,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	cfg := skillReviewCrashConfig(t, home, os.Getenv(skillReviewCrashRunner))
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	ref := stageSkillReview(t, r, cfg, "original-proposal", "Use the original review instructions.")
 	if os.Getenv(skillReviewConflict) != "" {
 		directory := filepath.Join(cfg.skillsUserDir, ref.Name)
@@ -81,28 +81,28 @@ func TestSkillReviewCrashChild(t *testing.T) {
 			`
 	}
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement `+cut+`BEGIN SELECT test_skill_review_crash(); END`)
-	method := delivery.Name(os.Getenv(skillReviewCrashMethod))
-	result := r.Endpoint().Invoke(t.Context(), method, ref, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
+	decision := protocol.SkillDecision(os.Getenv(skillReviewCrashMethod))
+	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, decision), protocol.CommandOptions{IdempotencyKey: skillReviewCrashKey})
 	t.Fatalf("public review receipt was not reached: %v", result.Failure)
 }
 
 func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 	for _, test := range []struct {
 		name               string
-		method             delivery.Name
+		method             protocol.SkillDecision
 		conflict           bool
 		beforeConfirmation bool
 	}{
-		{name: "approved", method: delivery.SkillsProposalsApprove},
-		{name: "prepared confirmation", method: delivery.SkillsProposalsApprove, beforeConfirmation: true},
-		{name: "refused publication", method: delivery.SkillsProposalsApprove, conflict: true},
-		{name: "rejected", method: delivery.SkillsProposalsReject},
+		{name: "approved", method: protocol.SkillApprove},
+		{name: "prepared confirmation", method: protocol.SkillApprove, beforeConfirmation: true},
+		{name: "refused publication", method: protocol.SkillApprove, conflict: true},
+		{name: "rejected", method: protocol.SkillReject},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 			env := []string{skillReviewCrashHome + "=" + home,
-				skillReviewCrashRunner + "=" + runnerDir, skillReviewCrashMethod + "=" + test.method.String()}
+				skillReviewCrashRunner + "=" + runnerDir, skillReviewCrashMethod + "=" + string(test.method)}
 			if test.conflict {
 				env = append(env, skillReviewConflict+"=1")
 			}
@@ -115,30 +115,37 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var original protocol.SkillProposalRef
+			var original protocol.SkillProposal
 			if err := json.Unmarshal(encoded, &original); err != nil {
 				t.Fatal(err)
 			}
 			cfg := skillReviewCrashConfig(t, home, runnerDir)
 			r := poMCPOpen(t, cfg)
-			installations := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]).Data
+			installations := r.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation]).Data
 			if len(installations) != 1 {
 				t.Fatalf("restored review provider = %+v", installations)
 			}
-			waitCallContributorState(t, r, installations[0].ID, protocol.MCPServerConnected)
-			query := protocol.WorkspaceQuery{Workspace: original.Workspace}
-			items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
-			if test.beforeConfirmation {
-				if len(items) != 1 || items[0].Revision != original.Revision {
-					t.Fatalf("prepared confirmation should still own the open proposal: %+v", items)
-				}
-			} else if len(items) != 0 {
-				t.Fatalf("the original decision did not close the proposal: %+v", items)
+			waitCallContributorState(t, r, installations[0].ID, protocol.MCPServerReady)
+			query := protocol.ListSkillProposalsRequest{WorkspaceID: original.WorkspaceID, Status: protocol.ProposalOpen}
+			items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+
+			if len(items) != 0 {
+				t.Fatalf("decided proposal still open: %+v", items)
+			}
+			decided := query
+			decided.Status = protocol.ProposalApproved
+			if test.method == protocol.SkillReject {
+				decided.Status = protocol.ProposalRejected
+			}
+			history := r.must(delivery.SkillsProposalsList, decided, "").(*protocol.Page[protocol.SkillProposal]).Data
+			if len(history) != 1 || history[0].ID != original.ID || history[0].Status != decided.Status || history[0].Digest != original.Digest {
+				t.Fatalf("decision lost before confirmation: %+v", history)
 			}
 			path := filepath.Join(cfg.skillsUserDir, original.Name, skillspec.SkillFile)
 			if test.conflict {
-				result := r.Endpoint().Invoke(t.Context(), test.method, original, protocol.CallMetadata{IdempotencyKey: skillReviewCrashKey})
-				if !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
+				result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(original, test.method), protocol.CommandOptions{IdempotencyKey: skillReviewCrashKey})
+				published, ok := result.Value.(*protocol.Publication)
+				if result.Failure != nil || !ok || published.Decision != protocol.PublicationApproved || published.State != protocol.PublicationFailed || published.Problem == nil || published.Problem.Code != protocol.ErrProposalChanged.Error() {
 					t.Fatalf("publication refusal replay = %v", result.Failure)
 				}
 				if content, err := os.ReadFile(path); err != nil || string(content) != skillReviewAuthoredDoc {
@@ -146,7 +153,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				}
 				return
 			}
-			if test.method == delivery.SkillsProposalsApprove {
+			if test.method == protocol.SkillApprove {
 				if content, err := os.ReadFile(path); err != nil || !strings.Contains(string(content), "Use the original review instructions.") {
 					t.Fatalf("original approved document = %q, %v", content, err)
 				}
@@ -158,8 +165,8 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				questionCrashDatabase(t, home, `CREATE TRIGGER refuse_later_skill_archive
 					BEFORE UPDATE OF payload ON idempotency_records WHEN OLD.key = '`+laterArchive+`'
 					BEGIN SELECT RAISE(ABORT, 'later archive receipt withheld'); END`)
-				archive := r.Endpoint().Invoke(t.Context(), delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: original.Name}, protocol.CallMetadata{IdempotencyKey: laterArchive})
-				if !errors.Is(archive.Failure, protocol.ErrIdempotencyInProgress) {
+				archive := r.Endpoint().Invoke(t.Context(), delivery.SkillsSetState, skillMoveQuery(r, original.Name, protocol.SkillArchived), protocol.CommandOptions{IdempotencyKey: laterArchive})
+				if !errors.Is(archive.Failure, protocol.ErrCommandProcessing) {
 					t.Fatalf("later archive should await its own receipt: %v", archive.Failure)
 				}
 				path = filepath.Join(cfg.skillsUserDir, "_archive", original.Name, skillspec.SkillFile)
@@ -171,15 +178,15 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			} else {
 				replacement := stageSkillReview(t, r, cfg, "new-proposal", "Keep the replacement review open.")
 				defer func() {
-					items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
-					if len(items) != 1 || items[0].Revision != replacement.Revision {
+					items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+					if len(items) != 1 || items[0].ID != replacement.ID {
 						t.Errorf("public rejection replay changed another proposal: %+v", items)
 					}
 				}()
 			}
-			r.must(test.method, original, skillReviewCrashKey)
+			r.must(delivery.SkillsReview, reviewSkill(original, test.method), skillReviewCrashKey)
 			if test.beforeConfirmation {
-				if items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data; len(items) != 0 {
+				if items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data; len(items) != 0 {
 					t.Fatalf("the resumed confirmation did not close the proposal: %+v", items)
 				}
 			}
@@ -188,21 +195,21 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 }
 
 func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
-	for _, method := range []delivery.Name{delivery.SkillsProposalsApprove, delivery.SkillsProposalsReject} {
-		t.Run(method.String(), func(t *testing.T) {
+	for _, decision := range []protocol.SkillDecision{protocol.SkillApprove, protocol.SkillReject} {
+		t.Run(string(decision), func(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			cfg.skillsUserDir = filepath.Join(cfg.stores.DataDirectory, "skills")
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+			waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 			ref := stageSkillReview(t, r, cfg, "proposal-requires-caller", "Keep the review open until approved.")
-			result := r.Endpoint().Invoke(t.Context(), method, ref, protocol.CallMetadata{})
+			result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, decision), protocol.CommandOptions{})
 			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
-				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
+				t.Errorf("%s without a key = %+v, %v; want invalid params", decision, result.Value, result.Failure)
 			}
-			query := protocol.WorkspaceQuery{Workspace: ref.Workspace}
-			pending := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
-			if len(pending) != 1 || pending[0].Revision != ref.Revision {
+			query := protocol.ListSkillProposalsRequest{WorkspaceID: ref.WorkspaceID, Status: protocol.ProposalOpen}
+			pending := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+			if len(pending) != 1 || pending[0].ID != ref.ID {
 				t.Errorf("review without a caller key consumed the proposal: %+v", pending)
 			}
 			path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)
@@ -219,7 +226,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	cfg.skillsUserDir = filepath.Join(home, "skills")
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	const instructions = "Preserve the committed review after a Runtime restart."
 	ref := stageSkillReview(t, r, cfg, "shutdown-proposal", instructions)
 
@@ -232,8 +239,8 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 		questionCrashDatabase(t, home, "DROP TRIGGER refuse_review_acknowledgement")
 	})
 	defer allowReceipt()
-	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsProposalsApprove, ref, protocol.CallMetadata{IdempotencyKey: key})
-	if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
+	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, protocol.SkillApprove), protocol.CommandOptions{IdempotencyKey: key})
+	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		t.Fatalf("approval with a refused acknowledgement = %+v", result)
 	}
 	path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)
@@ -247,10 +254,10 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	}
 	allowReceipt()
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	r.must(delivery.SkillsProposalsApprove, ref, key)
-	query := protocol.WorkspaceQuery{Workspace: ref.Workspace}
-	if remaining := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]); len(remaining.Data) != 0 {
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.must(delivery.SkillsReview, reviewSkill(ref, protocol.SkillApprove), key)
+	query := protocol.ListSkillProposalsRequest{WorkspaceID: ref.WorkspaceID, Status: protocol.ProposalOpen}
+	if remaining := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]); len(remaining.Data) != 0 {
 		t.Fatalf("replay reopened the original review: %+v", remaining.Data)
 	}
 	if current, err := os.ReadFile(path); err != nil || string(current) != string(published) {
@@ -258,7 +265,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	}
 }
 
-func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, instructions string) protocol.SkillProposalRef {
+func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, instructions string) protocol.SkillProposal {
 	t.Helper()
 	ctx := operation.Start(t.Context(), extension.Model, "test-skill-review", key)
 	ref, err := r.application.delivery.WorkspaceSkills.SubmitProposal(ctx, cfg.defaultWorkspacePath, skills.Proposal{
@@ -268,7 +275,15 @@ func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, in
 	if err != nil {
 		t.Fatal(err)
 	}
-	return protocol.SkillProposalRef{Workspace: protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Scope: protocol.SkillProposalScopeUser, Name: ref.Name, Revision: ref.Revision}
+
+	query := protocol.ListSkillProposalsRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Status: protocol.ProposalOpen}
+	for _, proposal := range r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data {
+		if proposal.ID == ref.Revision {
+			return proposal
+		}
+	}
+	t.Fatalf("missing staged proposal %s", ref.Revision)
+	return protocol.SkillProposal{}
 }
 
 func skillReviewCrashConfig(t *testing.T, home, runnerDir string) assemblyConfig {

@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,26 +22,26 @@ func TestWorkspaceGrepAccountsForUninspectedPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	ctx := protocolLifecycleContext(t.Context())
-	request := protocol.GrepRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspace}, Query: content, Limit: new(1),
+	ctx := t.Context()
+	request := protocol.SearchFilesRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, workspace), Query: content, In: protocol.SearchContent, PageQuery: protocol.PageQuery{Limit: new(1)},
 	}
-	grep := func() *protocol.GrepResult {
+	grep := func() *protocol.Search {
 		t.Helper()
-		result, err := r.api.GrepWorkspace(ctx, request)
+		result, err := r.api.query[*protocol.Search](ctx, "files.search", request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(result.Matches) != 1 || result.Matches[0].Path != "a-match.txt" || result.Coverage.ScannedFiles != 1 {
+		if len(result.Data) != 1 || result.Data[0].Path != "a-match.txt" || result.ScannedPaths-result.SkippedFiles != 1 {
 			t.Fatalf("workspace grep searched an unexpected source: %+v", result)
 		}
 		return result
 	}
-	if result := grep(); result.Complete || result.Coverage.RemainingPaths != 1 || result.Coverage.SkippedFiles != 0 {
+	if result := grep(); !result.Partial || result.RemainingPaths != 1 || result.SkippedFiles != 0 {
 		t.Fatalf("bounded search reported coverage for a path it did not inspect: %+v", result)
 	}
 	request.ScanAll = true
-	if result := grep(); !result.Complete || result.Coverage.RemainingPaths != 0 || result.Coverage.SkippedFiles != 0 {
+	if result := grep(); result.Partial || result.RemainingPaths != 0 || result.SkippedFiles != 0 {
 		t.Fatalf("complete search treated a tracked deletion as unreadable: %+v", result)
 	}
 
@@ -48,11 +49,11 @@ func TestWorkspaceGrepAccountsForUninspectedPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	git("add", "--", "link.txt")
-	if result := grep(); result.Complete || result.Coverage.RemainingPaths != 0 || result.Coverage.SkippedFiles != 1 {
+	if result := grep(); !result.Partial || result.RemainingPaths != 0 || result.SkippedFiles != 1 {
 		t.Fatalf("catalog search followed a symlink entry: %+v", result)
 	}
-	request.Path = "link.txt"
-	if result := grep(); !result.Complete || result.Coverage.RemainingPaths != 0 || result.Coverage.SkippedFiles != 0 {
-		t.Fatalf("explicit selection did not search the resolved file: %+v", result)
+	request.Directory = "link.txt"
+	if _, err := r.api.query[*protocol.Search](ctx, "files.search", request); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("file accepted as a directory: %v", err)
 	}
 }

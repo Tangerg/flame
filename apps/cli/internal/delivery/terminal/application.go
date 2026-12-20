@@ -268,9 +268,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.steering = &steerDesk{
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: cfg.replayPolicy,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks,
-		notify: a.message, report: a.reportWorkbenchIssue, drainQueue: a.runs.drainQueue, readTranscript: func(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-			return readSessionAfterMutation(ctx, id, a.runtime.ReadSessionTranscript)
-		},
+		notify: a.message, report: a.reportWorkbenchIssue, drainQueue: a.runs.drainQueue,
 	}
 	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
@@ -355,7 +353,7 @@ func (a *app) configureCompletion(appearance terminalAppearance) {
 
 func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyphs) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
-		run: run, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		run: run, preview: a.previewApproval, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.appearance.syntax,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader,
 	})
@@ -386,7 +384,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 		stack: &a.stack, theme: theme, glyphs: glyphs, keys: a.keys.queue, clip: a.loop.Clipboard(),
 	})
 	a.contextEditors = &contextEditing{stack: &a.stack, theme: theme, glyphs: glyphs, clipboard: a.loop.Clipboard(), notify: a.message}
-	readerConfig := readerSurfaceConfig{
+	readerConfig := readerSurfaceConfig{catalog: a.runtime,
 		theme: theme, glyphs: glyphs, syntax: a.appearance.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: func(label string) { a.sessions.catalogNotice(label) },
 		followShell: a.followShell, confirmShell: a.confirmShell,

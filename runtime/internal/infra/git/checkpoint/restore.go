@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string) error {
+func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, approved Evidence) error {
 	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
 		return err
 	}
@@ -28,11 +28,25 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string) error
 	if err := s.materializeAlternates(ctx, gitDir); err != nil {
 		return err
 	}
+	observed, err := s.evidence(ctx, gitDir, cwd, runID)
+	if err != nil {
+		return err
+	}
+	if observed != approved {
+		return ErrChanged
+	}
 	// The pre-restore commit is what makes the restore reversible. If it fails,
 	// checkout must not run: it would discard the working tree with no recovery
 	// point.
 	if err := s.archiveWorkspace(ctx, gitDir, cwd, "pre-restore"); err != nil {
 		return err
+	}
+	captured, err := s.gitOutput(ctx, gitDir, cwd, "rev-parse", "--verify", "HEAD^{tree}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(captured)) != approved.Before {
+		return ErrChanged
 	}
 	if err := s.checkRestoreConflicts(ctx, gitDir, cwd, tagFor(runID)); err != nil {
 		return err
@@ -42,6 +56,13 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string) error
 	// Once checkout starts, any error conservatively retains the recovery intent.
 	if err := s.git(ctx, gitDir, cwd, "checkout", "-q", "--detach", "--no-overwrite-ignore", tagFor(runID)); err != nil {
 		return fmt.Errorf("%w: %w", ErrRestoreIncomplete, err)
+	}
+	actual, err := s.evidence(ctx, gitDir, cwd, runID)
+	if err != nil {
+		return errors.Join(ErrRestoreIncomplete, err)
+	}
+	if actual.Before != approved.Target {
+		return ErrRestoreIncomplete
 	}
 	return nil
 }
@@ -164,4 +185,40 @@ func restorePaths(output []byte) ([]string, error) {
 		}
 	}
 	return paths, nil
+}
+
+type Evidence struct{ Before, Target string }
+
+var ErrChanged = errors.New("checkpoint: workspace changed since review")
+
+// The private index captures precisely the paths this writer can replace.
+// A normal status comparison alone misses checkpoint exclusions.
+func (s *Store) evidence(ctx context.Context, gitDir, cwd, runID string) (Evidence, error) {
+	if err := s.stageChanges(ctx, gitDir, cwd); err != nil {
+		return Evidence{}, err
+	}
+	current, err := s.gitOutput(ctx, gitDir, cwd, "write-tree")
+	if err != nil {
+		return Evidence{}, err
+	}
+	target, err := s.gitOutput(ctx, gitDir, cwd, "rev-parse", "--verify", "refs/tags/"+tagFor(runID)+"^{tree}")
+	if err != nil {
+		return Evidence{}, err
+	}
+	return Evidence{Before: strings.TrimSpace(string(current)), Target: strings.TrimSpace(string(target))}, nil
+}
+func (s *Store) Review(ctx context.Context, sessionID, cwd, runID string) (Evidence, error) {
+	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
+		return Evidence{}, err
+	}
+	release, err := s.acquireWorkspace(ctx, sessionID, cwd)
+	if err != nil {
+		return Evidence{}, err
+	}
+	defer release()
+	gitDir := s.gitDir(sessionID, cwd)
+	if err := s.requireBoundary(ctx, gitDir, cwd, runID); err != nil {
+		return Evidence{}, err
+	}
+	return s.evidence(ctx, gitDir, cwd, runID)
 }

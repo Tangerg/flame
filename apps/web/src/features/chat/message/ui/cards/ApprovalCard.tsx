@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
-import { prettyJSON } from "@frame/sdk/json";
+import { prettyJSON, isJSONObject } from "@frame/sdk/json";
 import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
-import { type RememberScope } from "@/features/agent/public/hitl";
-import type { Interrupt } from "@flame/runtime-client/wire";
+import { type ApprovalRequest } from "@/features/agent/public/hitl";
+import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useT, type MessageKey } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { Icon, Surface, Well } from "@/ui/index";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { Button, Disclosure, Dropdown, toneInk, vocab } from "@flame/ui";
@@ -39,32 +39,21 @@ const ac = stylex.create({
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-interface Props {
-  sessionId: string;
-  resumeRunId: string;
-  request: Extract<Interrupt, { type: "approval" }>;
-}
-
-const REMEMBER_ACTIONS: readonly {
-  scope: RememberScope;
-  labelKey: MessageKey;
-}[] = [
-  { scope: "session", labelKey: "approval.action.allowSession" },
-  { scope: "workspace", labelKey: "approval.action.allowWorkspace" },
-  { scope: "global", labelKey: "approval.action.allowGlobal" },
-];
-
-export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
-  const {
-    itemId,
-    payload: { tool, cause },
-  } = request;
+export function ApprovalCard({ request }: { request: ApprovalRequest }) {
+  const { proposal, allowed, editablePaths, remember } = request.options;
+  const source = proposal.tool;
+  const tool = {
+    name: source.name,
+    source,
+    ...(source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : {}),
+  };
+  const risk = proposal.risk;
   const t = useT();
   const promptId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const descriptionId = useId();
   const builtin = builtinToolName(tool);
-  const args = tool.arguments;
+  const args = isJSONObject(proposal.arguments) ? proposal.arguments : {};
   const keys = Object.keys(args);
   const path =
     (tool.category === "edit" || tool.category === "read") &&
@@ -93,7 +82,8 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
   const previewedKeys = replacement
     ? ["path", "old_string", "new_string", "replace_all"]
     : [path && "path", command && "command", patch && "patch"];
-  const canEditArgs = tool.category === undefined || tool.category === "task";
+  const canEditArgs =
+    editablePaths.length > 0 && allowed.includes("allow") && isJSONObject(proposal.arguments);
   const showRecordedArgs =
     !canEditArgs &&
     (shellPreview
@@ -101,23 +91,14 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
       : keys.some((key) => !previewedKeys.includes(key)));
   const argsText = canEditArgs || keys.length > 0 ? prettyJSON(args) : "";
   const argsEditor = useApprovalArgsEditor({ originalArgs: canEditArgs ? argsText : "" });
-  const { disabled, argsReadOnly, approve, decline } = useApprovalCardActions({
-    sessionId,
-    resumeRunId,
-    itemId,
-    argsEditor: canEditArgs ? argsEditor : undefined,
-    runtimeAvailable,
-  });
-
-  const reason = t(`approval.reason.${cause}`);
-  const workspaceCommand = builtin === "shell" && cause === "workspaceCommand";
-  const headline = workspaceCommand ? reason : approvalHeadline(t, tool);
-  const ordinary =
-    cause === "workspaceWrite" || cause === "workspaceCommand" || cause === "networkAccess";
-  const pathId = useId();
-  const describedBy = [!workspaceCommand && descriptionId, path && pathId]
+  const { disabled, argsReadOnly, approve, decline, pending, review, confirm, back } =
+    useApprovalCardActions(request, runtimeAvailable, canEditArgs ? argsEditor : undefined);
+  const reason = [request.prompt, proposal.targetLabel, ...risk.reasons, ...proposal.effects]
     .filter(Boolean)
-    .join(" ");
+    .join(" · ");
+  const headline = approvalHeadline(t, tool);
+  const pathId = useId();
+  const describedBy = [descriptionId, path && pathId].filter(Boolean).join(" ");
 
   return (
     <Surface
@@ -140,14 +121,14 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
             />
             <span {...stylex.props(vocab.wrapText)}>{headline}</span>
           </div>
-          {!workspaceCommand && (
+          {reason && (
             <div
               id={descriptionId}
               {...stylex.props(
                 ac.reason,
                 typeStep.uiSm,
-                !ordinary && ac.separate,
-                cause === "catastrophicCommand" ? toneInk.danger : vocab.muted,
+                ac.separate,
+                risk.level === "critical" || risk.level === "high" ? toneInk.danger : vocab.muted,
               )}
             >
               {reason}
@@ -242,49 +223,87 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
         </div>
       )}
 
-      <div {...stylex.props(ms.cardActions)}>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          focusableWhenDisabled
-          onMouseDown={retainDraftFocus}
-          onClick={decline}
-        >
-          {t("approval.action.deny")}
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={disabled}
-          focusableWhenDisabled
-          onMouseDown={retainDraftFocus}
-          onClick={() => approve()}
-        >
-          {t("approval.action.allowOnce")}
-        </Button>
-        <Dropdown>
-          <Button
-            focusableWhenDisabled
-            aria-label={t("approval.action.allowOptions")}
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            disabled={disabled}
-          >
-            <Icon name="chevron-down" size="xs" />
-          </Button>
-          <Dropdown.Popover placement="bottom end">
-            <Dropdown.Menu>
-              {REMEMBER_ACTIONS.map((action) => (
-                <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
-                  <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
-                </Dropdown.Item>
-              ))}
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
-      </div>
+      {pending && <p role="status">{t("common.loading")}</p>}
+      {review ? (
+        <>
+          <div {...stylex.props(ms.cardBody)}>
+            <strong>{t("approval.preview.title")}</strong>
+            <Well cap="lg">
+              {prettyJSON({
+                target: review.proposal.targetLabel,
+                arguments: review.proposal.arguments,
+                risk: review.proposal.risk,
+                effects: review.proposal.effects,
+                rule: review.rule ?? null,
+              })}
+            </Well>
+            {review.conflicts.length > 0 && <p role="alert">{t("rpcError.rule_conflict")}</p>}
+          </div>
+          <div {...stylex.props(ms.cardActions)}>
+            <Button variant="outline" size="sm" onClick={back}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={disabled || review.conflicts.length > 0}
+              onClick={confirm}
+            >
+              {t("approval.preview.confirm")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div {...stylex.props(ms.cardActions)}>
+          {allowed.includes("deny") && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              focusableWhenDisabled
+              onMouseDown={retainDraftFocus}
+              onClick={decline}
+            >
+              {t("approval.action.deny")}
+            </Button>
+          )}
+          {allowed.includes("allow") && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={disabled}
+              focusableWhenDisabled
+              onMouseDown={retainDraftFocus}
+              onClick={() => approve()}
+            >
+              {t("approval.action.allowOnce")}
+            </Button>
+          )}
+          {allowed.includes("allow") && remember.length > 0 && (
+            <Dropdown>
+              <Button
+                focusableWhenDisabled
+                aria-label={t("approval.action.allowOptions")}
+                variant="ghost"
+                size="sm"
+                isIconOnly
+                disabled={disabled}
+              >
+                <Icon name="chevron-down" size="xs" />
+              </Button>
+              <Dropdown.Popover placement="bottom end">
+                <Dropdown.Menu>
+                  {remember.map((choice) => (
+                    <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
+                      <span {...stylex.props(vocab.truncate)}>{choice.label}</span>
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          )}
+        </div>
+      )}
     </Surface>
   );
 }

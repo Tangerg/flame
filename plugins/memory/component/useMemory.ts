@@ -17,6 +17,7 @@ import {
   type CommandActivity,
   type ComponentContext,
   useTranslator,
+  contributionTopic,
   observeRuntimeSnapshot,
 } from "@flame/component-sdk";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
@@ -60,7 +61,7 @@ export function useMemory(
   // the folder it happens to run in.
   const project = scope === "project" ? context.project : undefined;
   const cwd =
-    scope === "project" && !project ? context.workspace?.ref.path : "";
+    scope === "project" && !project ? context.workspace?.hostPath : "";
   const target = project ? project.id : cwd;
   const focusSource = useRef({
     runtime: context.runtime,
@@ -111,7 +112,7 @@ export function useMemory(
   function closeEditor() {
     const form = editorElement.current;
     if (form && canRestoreFocus()) handoffFocus(form, resolveOpener());
-    setEdit((current) => current === edit ? undefined : current);
+    setEdit((current) => (current === edit ? undefined : current));
   }
   const activeCommand = useSyncExternalStore(
     activity.subscribe,
@@ -226,7 +227,7 @@ export function useMemory(
     setObservationError(undefined);
     return observeRuntimeSnapshot(
       context,
-      { topics: ["plugins.dataChanged"] },
+      { topics: [contributionTopic(context)] },
       refreshAccepted,
       (error) => setObservationError(failureText(error, t("error.observe"))),
     );
@@ -271,7 +272,10 @@ export function useMemory(
   }
 
   const resolveOriginal = useEffectEvent((change: PluginCommandChange) => {
-    if (change.type !== "resolved" || recoveryDetail?.key !== change.idempotencyKey)
+    if (
+      change.type !== "resolved" ||
+      recoveryDetail?.key !== change.idempotencyKey
+    )
       return;
     const owner = observerSignal();
     if (!owner) return;
@@ -279,7 +283,8 @@ export function useMemory(
     const { resolution } = change;
     setRecoveryDetail(undefined);
     if (resolution.type === "retired") return;
-    if (resolution.type === "confirmed" && editor && editor === edit) closeEditor();
+    if (resolution.type === "confirmed" && editor && editor === edit)
+      closeEditor();
     if (activity.snapshot()) return;
     if (resolution.type === "confirmed") {
       settle("record", { intent: presentation.intent, state: "confirmed" });

@@ -101,11 +101,11 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatalf("ACP default does not identify the OpenCode profile: %+v", catalog)
 	}
 	list := r.invoke("list", "", map[string]string{"cwd": cwd})
-	if list.Failure != nil || !strings.Contains(list.Output, native) {
+	if !strings.Contains(string(list.Output), native) {
 		t.Fatalf("native list did not find the existing session: %s", list.Output)
 	}
 	openInput := map[string]string{"cwd": cwd, "nativeId": native}
-	got := call("open", "open-original", openInput)
+	got := call("open", fixtureCommandKey("open-original"), openInput)
 	if !got.Connected || got.NativeID != native || got.CWD != cwd || got.Machine == "" || !strings.HasPrefix(got.Agent, "OpenCode") {
 		t.Fatalf("incorrect native binding: %+v", got)
 	}
@@ -130,7 +130,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		}
 		return current.Permissions[i]
 	}
-	first := openTurn("prompt-for-edit", "", "first edit")
+	first := openTurn(fixtureCommandKey("prompt-for-edit"), "", "first edit")
 	parked := await("native write permission", pending)
 	permission := currentPermission(parked)
 	if observed := currentPermission(read()); observed.ID != permission.ID {
@@ -141,8 +141,8 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatal("OpenCode did not offer allow_once")
 	}
 	answer := map[string]string{"id": got.ID, "permissionId": permission.ID, "optionId": permission.Options[choice].ID}
-	call("permission", "allow-original", answer)
-	call("permission", "allow-original", answer)
+	call("permission", fixtureCommandKey("allow-original"), answer)
+	call("permission", fixtureCommandKey("allow-original"), answer)
 	done := await("approved native prompt", func(value nativeACPSession) bool {
 		return value.Turn != nil && value.Turn.ID == first.Turn.ID && value.Turn.StopReason == "end_turn"
 	})
@@ -150,15 +150,15 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatalf("approved edit was not performed by the native agent: %q, %v", raw, err)
 	}
 	diff := r.must(delivery.WorkspaceDiffGet, protocol.GetDiffRequest{
-		Workspace: protocol.WorkspaceRef{Path: cwd}, Format: protocol.DiffFormatRaw,
+		Comparison: r.changes(cwd, protocol.CompareAll).Comparison, Format: protocol.DiffFormatUnified,
 	}, "").(*protocol.Diff)
-	if diff.Patch == nil || !strings.Contains(*diff.Patch, "+OpenCode ACP acceptance") {
+	if !slices.ContainsFunc(diff.Files, func(file protocol.DiffFile) bool { return strings.Contains(file.Text, "+OpenCode ACP acceptance") }) {
 		t.Fatalf("Runtime did not read the agent's actual workspace diff: %+v", diff)
 	}
-	second := openTurn("prompt-then-cancel", done.Turn.ID, "second edit")
+	second := openTurn(fixtureCommandKey("prompt-then-cancel"), done.Turn.ID, "second edit")
 	await("permission before cancel", pending)
 	cancel := map[string]string{"id": got.ID, "turnId": second.Turn.ID}
-	if requested := call("cancel", "cancel-original", cancel); !requested.Turn.CancelRequested || requested.Turn.StopReason != "" {
+	if requested := call("cancel", fixtureCommandKey("cancel-original"), cancel); !requested.Turn.CancelRequested || requested.Turn.StopReason != "" {
 		t.Fatalf("cancellation request was reported as already settled: %+v", requested.Turn)
 	}
 	await("original prompt cancellation confirmed by OpenCode", func(value nativeACPSession) bool {
@@ -186,12 +186,12 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		return !value.Connected && value.Turn != nil && value.Turn.Status == "unconfirmed"
 	})
 	cancel = map[string]string{"id": got.ID, "turnId": third.Turn.ID}
-	offline := call("cancel", "offline-cancel", cancel)
+	offline := call("cancel", fixtureCommandKey("offline-cancel"), cancel)
 	if !offline.Turn.CancelRequested || offline.Turn.StopReason != "" {
 		t.Fatalf("offline cancel invented a remote confirmation: %+v", offline.Turn)
 	}
 	r.restart()
-	recovered := call("open", "reopen-original", openInput)
+	recovered := call("open", fixtureCommandKey("reopen-original"), openInput)
 	if recovered.ID != got.ID || recovered.NativeID != native || !recovered.Connected ||
 		recovered.Turn == nil || recovered.Turn.ID != third.Turn.ID || !recovered.Turn.CancelRequested ||
 		recovered.Turn.StopReason != "" ||

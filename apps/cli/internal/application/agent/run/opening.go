@@ -2,7 +2,6 @@ package run
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
@@ -13,19 +12,25 @@ import (
 )
 
 type Opening struct {
-	segment conversation.SegmentStream
-}
-
-func (o Opening) RunID() string { return o.segment.RunID }
-
-func (o Opening) Stream() (conversation.SegmentStream, bool) {
-	return o.segment, o.segment.Events != nil
+	SessionID string
+	RootRunID string
 }
 
 type OpeningSource interface {
-	runAcceptanceReader
-	StartRun(context.Context, authoring.StartRun) (conversation.SegmentStream, error)
-	ResumeRun(context.Context, conversation.ResumeRun) (conversation.SegmentStream, error)
+	commandReader
+	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
+	StartRun(context.Context, authoring.StartRun) (protocol.Started, error)
+	RespondRun(context.Context, conversation.RespondRun) (protocol.Responded, error)
+}
+
+func (a admission) opening(sessionID, rootID string) (Opening, error) {
+	if sessionID != "" && a.sessionID != sessionID || rootID != "" && a.rootID != rootID {
+		return Opening{}, fmt.Errorf("%w: command resolved to another run", authoring.ErrCommandOutcomeUnknown)
+	}
+	if a.retired {
+		return Opening{}, conversation.ErrOpeningRetired
+	}
+	return Opening{SessionID: a.sessionID, RootRunID: a.rootID}, nil
 }
 
 func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbench.Store, pending workbench.PendingRun, policy mutation.ReplayPolicy) (Opening, error) {
@@ -35,129 +40,64 @@ func OpenPendingStart(ctx context.Context, source OpeningSource, store *workbenc
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, func(ctx context.Context) (conversation.SegmentStream, error) {
-		command, err := store.ReplayStart(pending.Command.SessionID, pending.Command.CommandID)
-		if err != nil {
-			return conversation.SegmentStream{}, err
-		}
-		return source.StartRun(ctx, command)
-	})
+	command, err := store.ReplayStart(pending.Command.QueueKey(), pending.Command.CommandID)
+	if err != nil {
+		return Opening{}, err
+	}
+	return openStartCommand(ctx, source, command, pending.Dispatch.Replay, policy)
 }
 
-// RecoverPendingStart only observes the original command, including after its replay window.
 func RecoverPendingStart(ctx context.Context, source OpeningSource, pending workbench.PendingRun, policy mutation.ReplayPolicy) (Opening, error) {
 	if pending.Dispatch == nil {
 		return Opening{}, fmt.Errorf("queued prompt %q has no dispatch", pending.EntryID)
 	}
-	return openStartCommand(ctx, source, pending.Command.RunStartParameters, pending.Dispatch.Replay, policy, nil)
+	a, err := readAdmission(ctx, source, "runs.start", pending.Command.CommandID, pending.Dispatch.Replay, policy)
+	if err != nil {
+		return Opening{}, err
+	}
+	return a.opening(pending.Command.SessionID, "")
+}
+
+func openStartCommand(ctx context.Context, source OpeningSource, command authoring.StartRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
+	a, err := admit(ctx, source, "runs.start", command.CommandID, guard, policy, func(ctx context.Context) (admission, error) {
+		value, err := source.StartRun(ctx, command)
+		return admission{sessionID: value.SessionID, rootID: value.RunID, itemID: value.UserItemID}, err
+	})
+	if err != nil {
+		return Opening{}, err
+	}
+	return a.opening(command.Target.SessionID, "")
 }
 
 func RecoverPendingResume(ctx context.Context, source OpeningSource, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
-	return openResumeCommand(ctx, source, pending.CommandID, pending.RunID, pending.Replay, policy, nil)
-}
-
-func openStartCommand(ctx context.Context, source OpeningSource, command authoring.RunStartParameters, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
-	return openCommand(ctx, source, protocol.RunCommandStart, command.CommandID, guard, policy, func(receipt protocol.RunAcceptance) error {
-		if receipt.SessionID != command.SessionID || !command.MatchesRunID(receipt.RunID) || receipt.UserItemID == "" {
-			return fmt.Errorf("start receipt does not match the submitted session and opening input")
-		}
-		return nil
-	}, dispatch, conversation.SegmentStream.ValidateStart)
+	a, err := readAdmission(ctx, source, "runs.respond", pending.CommandID, pending.Replay, policy)
+	if err != nil {
+		return Opening{}, err
+	}
+	return a.opening(pending.Decisions[0].Interrupt.Target().SessionID, pending.RunID)
 }
 
 func OpenPendingResume(ctx context.Context, source OpeningSource, store *workbench.Store, pending workbench.PendingResume, policy mutation.ReplayPolicy) (Opening, error) {
 	if store == nil {
 		return Opening{}, workbench.ErrUnavailable
 	}
-	return openResumeCommand(ctx, source, pending.CommandID, pending.RunID, pending.Replay, policy, func(ctx context.Context) (conversation.SegmentStream, error) {
-		if err := store.DispatchReady(); err != nil {
-			return conversation.SegmentStream{}, err
-		}
-		return source.ResumeRun(ctx, pending.Command())
-	})
-}
-
-func openResumeCommand(ctx context.Context, source OpeningSource, commandID authoring.CommandID, runID string, guard authoring.ReplayGuard, policy mutation.ReplayPolicy, dispatch func(context.Context) (conversation.SegmentStream, error)) (Opening, error) {
-	return openCommand(ctx, source, protocol.RunCommandRespond, commandID, guard, policy, func(receipt protocol.RunAcceptance) error {
-		if receipt.RunID != runID || receipt.UserItemID != "" {
-			return fmt.Errorf("resume receipt does not match the submitted interrupt decisions")
-		}
-		return nil
-	}, dispatch, func(stream conversation.SegmentStream) error {
-		return stream.ValidateResume(runID)
-	})
-}
-
-func openCommand(
-	ctx context.Context,
-	source OpeningSource,
-	operation protocol.RunCommandOperation,
-	key authoring.CommandID,
-	guard authoring.ReplayGuard,
-	policy mutation.ReplayPolicy,
-	corresponds func(protocol.RunAcceptance) error,
-	dispatch func(context.Context) (conversation.SegmentStream, error),
-	validate func(conversation.SegmentStream) error,
-) (Opening, error) {
-	lookup := func() (protocol.RunAcceptance, error) {
-		return readRunAcceptance(ctx, source, operation, key, guard, policy)
-	}
-	if dispatch == nil {
-		receipt, err := lookup()
-		if err != nil {
-			return Opening{}, err
-		}
-		if receipt.Type == protocol.RunAcceptanceNotRecorded {
-			return Opening{}, fmt.Errorf("%w: Runtime has not recorded the original %s", authoring.ErrCommandOutcomeUnknown, operation)
-		}
-		return recordedOpening(receipt, corresponds)
-	}
-	if err := policy.Admit(guard); err != nil {
+	if err := store.DispatchReady(); err != nil {
 		return Opening{}, err
 	}
-
-	observationCtx, release := context.WithCancel(ctx)
-	stream, err := dispatch(observationCtx)
-	if err == nil {
-		err = validate(stream)
-		if err == nil {
-			return Opening{segment: releaseWhenDone(stream, release)}, nil
-		}
-		err = errors.Join(conversation.ErrInvalidOpeningObservation, err)
-	}
-	release()
-	if !mutation.AcknowledgementUncertain(err) && !errors.Is(err, conversation.ErrInvalidOpeningObservation) && !errors.Is(err, protocol.ErrInvalidResponse) {
-		return Opening{}, err
-	}
-	// Losing the stream or its acknowledgement can only be resolved by the original receipt.
-	receipt, lookupErr := lookup()
-	if lookupErr != nil {
-		return Opening{}, errors.Join(lookupErr, err)
-	}
-	if receipt.Type == protocol.RunAcceptanceNotRecorded {
-		return Opening{}, fmt.Errorf("%w: original %s command %s: %w", authoring.ErrCommandOutcomeUnknown, operation, key, err)
-	}
-	return recordedOpening(receipt, corresponds)
+	return respond(ctx, source, pending.Command(), pending.Replay, policy)
 }
 
-func recordedOpening(receipt protocol.RunAcceptance, corresponds func(protocol.RunAcceptance) error) (Opening, error) {
-	if err := corresponds(receipt); err != nil {
-		return Opening{}, fmt.Errorf("%w: %w", authoring.ErrCommandOutcomeUnknown, err)
+func respond(ctx context.Context, source OpeningSource, command conversation.RespondRun, guard authoring.ReplayGuard, policy mutation.ReplayPolicy) (Opening, error) {
+	if err := command.Validate(); err != nil {
+		return Opening{}, err
 	}
-	switch receipt.Type {
-	case protocol.RunAcceptanceAccepted:
-		if err := errors.Join(protocol.ValidateRunID(receipt.RunID), protocol.ValidateSegmentID(receipt.SegmentID)); err != nil {
-			return Opening{}, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
-		}
-		if receipt.UserItemID != "" {
-			if err := protocol.ValidateItemID(receipt.UserItemID); err != nil {
-				return Opening{}, errors.Join(authoring.ErrCommandOutcomeUnknown, err)
-			}
-		}
-		return Opening{segment: conversation.SegmentStream{RunID: receipt.RunID, SegmentID: receipt.SegmentID, UserItemID: receipt.UserItemID}}, nil
-	case protocol.RunAcceptanceRetired:
-		return Opening{}, conversation.ErrOpeningRetired
-	default:
-		return Opening{}, fmt.Errorf("%w: unknown run acceptance type %q", authoring.ErrCommandOutcomeUnknown, receipt.Type)
+	target := command.Decisions[0].Interrupt.Target()
+	a, err := admit(ctx, source, "runs.respond", command.CommandID, guard, policy, func(ctx context.Context) (admission, error) {
+		value, err := source.RespondRun(ctx, command)
+		return admission{sessionID: target.SessionID, rootID: value.RootRunID}, err
+	})
+	if err != nil {
+		return Opening{}, err
 	}
+	return a.opening(target.SessionID, target.RootRunID)
 }

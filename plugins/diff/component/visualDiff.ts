@@ -1,6 +1,11 @@
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
-import { splitGitFilePatches } from "@flame/component-sdk/git-patch";
-import type { Diff } from "@flame/runtime-client/wire";
+import { readDiff, type ComponentRuntime } from "@flame/runtime-client";
+import type { ComparisonMode } from "@flame/runtime-client/wire";
+
+export type Query = {
+  mode: Extract<ComparisonMode, "all" | "base">;
+  path?: string;
+};
 
 type RenderedFile = {
   readonly source: string;
@@ -9,11 +14,39 @@ type RenderedFile = {
 
 let nextRead = 0;
 
-function renderPatches(sources: readonly string[]): Map<string, RenderedFile> {
+export async function readVisualDiff(
+  runtime: ComponentRuntime,
+  workspaceId: string,
+  { mode, path }: Query,
+  signal: AbortSignal,
+) {
+  const listing = runtime.changes.list({ workspaceId, mode }, signal);
+  const { comparison } = await listing;
+  const changeIds =
+    path === undefined
+      ? undefined
+      : (await listing.autoPagingToArray())
+          .filter((change) => change.path === path || change.oldPath === path)
+          .map((change) => change.id);
+  return readDiff(
+    runtime,
+    { comparison, changeIds, format: "unified" },
+    signal,
+  );
+}
+
+export function parseVisualDiff(
+  diff: Awaited<ReturnType<typeof readVisualDiff>>,
+) {
   const rendered = new Map<string, RenderedFile>();
   const readKey = ++nextRead;
-  for (const [index, source] of sources.entries()) {
-    if (!source.startsWith("diff --git "))
+  const patches: string[] = [];
+  for (const [
+    index,
+    { change, text: source, reason },
+  ] of diff.files.entries()) {
+    if (reason) continue;
+    if (!source?.startsWith("diff --git "))
       throw new Error("workspace diff: expected a Git file patch");
     const file = processFile(source, {
       cacheKey: `workspace-diff:${readKey}:${index}`,
@@ -21,59 +54,24 @@ function renderPatches(sources: readonly string[]): Map<string, RenderedFile> {
       throwOnError: true,
       disableLineMatching: true,
     });
-    if (!file)
-      throw new Error("workspace diff: file patch produced no metadata");
-    if (rendered.has(file.name))
-      throw new Error(`workspace diff: patch repeats ${file.name}`);
-    rendered.set(file.name, { source, file });
-  }
-  return rendered;
-}
 
-// Manifests retain changes whose patches cannot cross the UTF-8 boundary.
-function assertManifestMatches(
-  manifest: Extract<Diff, { type: "visual" }>["visual"]["manifest"],
-  rendered: ReadonlyMap<string, RenderedFile>,
-): void {
-  const previewable = manifest.filter((file) => !file.nonUtf8Patch);
-  if (rendered.size !== previewable.length)
-    throw new Error("workspace diff: patch and manifest cover different files");
-  const paths = new Set<string>();
-  for (const file of previewable) {
-    const parsed = rendered.get(file.path);
     if (
-      !parsed ||
-      paths.has(file.path) ||
-      parsed.file.prevName !== file.previousPath
+      !file ||
+      file.name !== change.path ||
+      file.prevName !== change.oldPath ||
+      rendered.has(file.name)
     )
       throw new Error(
-        `workspace diff: patch and manifest disagree for ${file.path}`,
+        `workspace diff: patch and change disagree for ${change.path}`,
       );
-    paths.add(file.path);
+    rendered.set(file.name, { source, file });
+    patches.push(source);
   }
-}
-
-export function parseVisualDiff(diff: Diff) {
-  if (diff.type !== "visual")
-    throw new Error("workspace diff: expected the visual projection");
-  const { patch, manifest, truncated } = diff.visual;
-  if (patch !== "" && manifest.length === 0)
-    throw new Error("workspace diff: nonempty patch has no manifest");
-  const rendered = renderPatches(splitGitFilePatches(patch));
-  assertManifestMatches(manifest, rendered);
-
-  // A visual binary marker cannot recreate its bytes. Copy only complete text patches.
-  const copyable = manifest.filter(
-    (file) => !file.binary && !file.nonUtf8Patch,
-  );
-  const allCopyable = copyable.length === manifest.length;
-  const clipboardPatch = allCopyable
-    ? patch
-    : copyable.map((file) => rendered.get(file.path)!.source).join("");
   return {
-    diff,
+    comparison: diff.comparison,
+    files: diff.files.map(({ change }) => change),
     rendered,
-    clipboardPatch,
-    clipboardPartial: truncated || !allCopyable,
+    clipboardPatch: patches.join(""),
+    clipboardPartial: patches.length !== diff.files.length,
   };
 }

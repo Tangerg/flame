@@ -1,4 +1,4 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import {
   type CapturedToolInteraction,
   type ComponentContext,
@@ -11,7 +11,7 @@ import { type AgentInputSettlement } from "@/features/agent/public/input";
 
 export type SubmitCapturedAgentInput = (
   sessionId: string,
-  input: InputBlock[],
+  input: DraftPart[],
   signal: AbortSignal,
 ) => Promise<AgentInputSettlement>;
 
@@ -79,9 +79,9 @@ export function captureToolInteraction(
       parseJSON(input.payloadJSON);
       // Keep the user's exact JSON source, including numeric lexemes. This is an
       // ordinary input, not a command name or a new persisted transcript field.
-      const prepared: InputBlock[] = [
+      const prepared: DraftPart[] = [
         {
-          type: "text",
+          kind: "text",
           text: [
             "Tool result interaction",
             `Source Run: ${JSON.stringify(captured.runId)}`,
@@ -102,7 +102,7 @@ export function captureToolInteraction(
           },
           signal,
         );
-        if (item.runId !== captured.runId || item.type !== "toolCall")
+        if (item.runId !== captured.runId || item.body.type !== "tool")
           throw new Error("tool interaction source changed");
         signal.throwIfAborted();
         return submitInput(captured.sessionId, prepared, signal);

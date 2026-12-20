@@ -10,7 +10,7 @@ import (
 
 type Change struct {
 	Path         string
-	Status       protocol.FileStatus
+	Status       protocol.ChangeKind
 	PreviousPath string
 	Added        *int
 	Removed      *int
@@ -35,7 +35,7 @@ func (c Change) Stat() string {
 type DiffRequest struct {
 	Workspace string
 	Path      string
-	Mode      protocol.DiffMode
+	Mode      protocol.ComparisonMode
 	Format    protocol.DiffFormat
 	RowLimit  DiffRowLimit
 }
@@ -57,18 +57,13 @@ func (d DiffRequest) Validate() error {
 	if strings.TrimSpace(d.Workspace) == "" {
 		return errors.New("workspace diff workspace is empty")
 	}
-	if d.Format != "" && d.Format != protocol.DiffFormatRows && d.Format != protocol.DiffFormatRaw {
+	if d.Format != "" && d.Format != protocol.DiffFormatRows && d.Format != protocol.DiffFormatUnified {
 		return fmt.Errorf("workspace diff: unsupported terminal format %q", d.Format)
 	}
-	var limit *int
-	if rows := d.RowLimit.Rows(); rows > 0 {
-		limit = &rows
-	}
-	if err := protocol.ValidateWireTree((protocol.GetDiffRequest{
-		Workspace: protocol.WorkspaceRef{Path: d.Workspace}, Path: d.Path,
-		Mode: d.Mode, Format: d.Format, Limit: limit,
-	})); err != nil {
-		return fmt.Errorf("workspace diff: %w", err)
+	switch d.Mode {
+	case "", protocol.CompareAll, protocol.CompareBase, protocol.CompareStaged, protocol.CompareUnstaged:
+	default:
+		return fmt.Errorf("workspace diff: unsupported mode %q", d.Mode)
 	}
 	return nil
 }
@@ -79,14 +74,14 @@ type FileDiff struct {
 }
 
 type Diff struct {
-	Baseline  protocol.DiffBaseline
-	Files     []FileDiff
-	Patch     string
-	Truncated bool
+	Comparison protocol.Comparison
+	Files      []FileDiff
+	Patch      string
+	Truncated  bool
 }
 
 func (d Diff) Validate() error {
-	if err := protocol.ValidateWireTree(d.Baseline); err != nil {
+	if err := protocol.ValidateWireTree(d.Comparison); err != nil {
 		return fmt.Errorf("workspace diff baseline: %w", err)
 	}
 	if d.Patch != "" && len(d.Files) != 0 {

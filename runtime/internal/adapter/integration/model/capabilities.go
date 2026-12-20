@@ -6,37 +6,41 @@ import (
 	"fmt"
 	"slices"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
-	"github.com/Tangerg/scope/core/chat"
-
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/models/catalog"
 	"github.com/samber/lo"
 )
 
+type BoundProfile struct {
+	modelprovider.Profile
+	Source extension.ContributionSource
+}
+
 // Profile lookups return validated catalog data for exactly the selected roles.
-type providerCapabilities interface {
-	Profiles(context.Context) ([]modelprovider.Profile, error)
-	Profile(context.Context, string) (modelprovider.Profile, error)
-	RemoteModels(context.Context, modelprovider.Connection) ([]string, error)
-	Verify(context.Context, modelprovider.Connection) error
+type ProviderCapabilities interface {
+	Profiles(context.Context) ([]BoundProfile, error)
+	Profile(context.Context, string) (BoundProfile, error)
+	RemoteModels(context.Context, extension.ContributionSource, modelprovider.Connection) ([]string, error)
+	Verify(context.Context, extension.ContributionSource, modelprovider.Connection) error
 }
 
 type Capabilities struct {
-	adapters providerCapabilities
+	adapters  ProviderCapabilities
+	providers credentialLookup
 }
 
-func NewCapabilities(adapters providerCapabilities) (*Capabilities, error) {
-	if lo.IsNil(adapters) {
+func NewCapabilities(adapters ProviderCapabilities, providers credentialLookup) (*Capabilities, error) {
+	if lo.IsNil(adapters) || lo.IsNil(providers) {
 		return nil, errors.New("model: installed provider adapters are required")
 	}
-	return &Capabilities{adapters: adapters}, nil
+	return &Capabilities{adapters: adapters, providers: providers}, nil
 }
 
 func (c *Capabilities) Profiles(ctx context.Context) ([]modelapp.ProviderProfile, error) {
@@ -63,20 +67,12 @@ func (c *Capabilities) Profile(ctx context.Context, id string) (modelapp.Provide
 	return projectProviderProfile(profile)
 }
 
-func projectProviderProfile(profile modelprovider.Profile) (modelapp.ProviderProfile, error) {
-	meta, err := providerMetadata(profile)
+func projectProviderProfile(profile BoundProfile) (modelapp.ProviderProfile, error) {
+	meta, err := providerMetadata(profile.Profile)
 	if err != nil {
 		return modelapp.ProviderProfile{}, err
 	}
-	models := make([]modelapp.Model, 0, len(profile.Models))
-	for _, entry := range profile.Models {
-		model, err := catalogModel(profile.ID, entry)
-		if err != nil {
-			return modelapp.ProviderProfile{}, fmt.Errorf("model: catalog facts for %s/%s: %w", profile.ID, entry.ID, err)
-		}
-		models = append(models, model)
-	}
-	return modelapp.ProviderProfile{Metadata: meta, Models: models, Endpoint: profile.Endpoint}, nil
+	return modelapp.ProviderProfile{Source: profile.Source, Metadata: meta, Models: profile.Models, Endpoint: profile.Endpoint}, nil
 }
 
 func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
@@ -90,6 +86,13 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 		}
 		return err
 	}
+	entry, ok, err := c.providers.Get(ctx, selection.Provider())
+	if err != nil {
+		return err
+	}
+	if ok && !entry.Enabled() {
+		return fmt.Errorf("%w: %w", flamemodel.ErrUnsupported, modelapp.ErrProviderDisabled)
+	}
 	var metadata *catalog.Model
 	for i := range profile.Models {
 		if profile.Models[i].ID == selection.Model() {
@@ -101,15 +104,13 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 	return err
 }
 
-func (c *Capabilities) Probe(ctx context.Context, entry provider.Provider) error {
-	if _, err := c.Profile(ctx, entry.ID()); err != nil {
-		return err
-	}
+func (c *Capabilities) Probe(ctx context.Context, source extension.ContributionSource, entry provider.Provider) error {
+
 	connection, err := connectionFromProvider(entry.ID(), entry)
 	if err != nil {
 		return err
 	}
-	if err := c.adapters.Verify(ctx, connection); err != nil {
+	if err := c.adapters.Verify(ctx, source, connection); err != nil {
 		if refusal, ok := frame.RefusalOf(err); ok {
 			switch modelprovider.FailureKind(refusal.Code) {
 			case modelprovider.InvalidCredentials:
@@ -124,12 +125,12 @@ func (c *Capabilities) Probe(ctx context.Context, entry provider.Provider) error
 	return nil
 }
 
-func (c *Capabilities) ListModels(ctx context.Context, entry provider.Provider) ([]string, error) {
+func (c *Capabilities) ListModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) ([]string, error) {
 	connection, err := connectionFromProvider(entry.ID(), entry)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := c.adapters.RemoteModels(ctx, connection)
+	ids, err := c.adapters.RemoteModels(ctx, source, connection)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, err)
 	}
@@ -168,46 +169,4 @@ func providerMetadata(value modelprovider.Profile) (modelapp.ProviderMetadata, e
 		}
 	}
 	return modelapp.NewProviderMetadata(value.ID, authentication, endpoint, source, embedding)
-}
-
-func catalogModel(providerID string, entry catalog.Model) (modelapp.Model, error) {
-	tokenLimits, err := catalogTokenLimits(entry)
-	if err != nil {
-		return modelapp.Model{}, err
-	}
-	details := &modelapp.Details{
-		DisplayName: entry.DisplayName, TokenLimits: tokenLimits, KnowledgeCutoff: entry.KnowledgeCutoff, Deprecated: entry.Deprecated,
-		Reasoning: entry.Reasoning.Supported, ReasoningLevels: slices.Clone(entry.Reasoning.Levels), ReasoningDefault: entry.Reasoning.DefaultLevel,
-		Multimodal: entry.Modalities.AcceptsInput(catalog.ModalityImage), InputModalities: slices.Clone(entry.Modalities.Input),
-		OutputModalities: slices.Clone(entry.Modalities.Output), ToolUse: entry.ToolCall, StructuredOutput: entry.StructuredOutput,
-	}
-	for _, band := range entry.Pricing {
-		priced, err := catalogPriceBand(band)
-		if err != nil {
-			return modelapp.Model{}, err
-		}
-		details.Pricing = append(details.Pricing, priced)
-	}
-	return modelapp.NewModel(providerID, entry.ID, details)
-}
-
-func catalogPriceBand(band catalog.Pricing) (modelapp.PriceBand, error) {
-	const million = 1_000_000
-	price := modelapp.PriceBand{AboveInputTokens: band.Threshold}
-	for _, rate := range []struct {
-		target *float64
-		usage  chat.Usage
-	}{
-		{&price.InputPerMillion, chat.Usage{InputTokens: million}},
-		{&price.OutputPerMillion, chat.Usage{OutputTokens: million}},
-		{&price.CacheReadPerMillion, chat.Usage{InputTokens: million, CacheReadInputTokens: new(int64(million))}},
-		{&price.CacheWritePerMillion, chat.Usage{InputTokens: million, CacheWriteInputTokens: new(int64(million))}},
-	} {
-		value, err := band.Cost(rate.usage)
-		if err != nil {
-			return modelapp.PriceBand{}, fmt.Errorf("model catalog price: %w", err)
-		}
-		*rate.target = value
-	}
-	return price, nil
 }

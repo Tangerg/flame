@@ -12,7 +12,7 @@ func mutationPaths(tool toolcontract.Tool, invocation toolcontract.Invocation) (
 	if !ok {
 		return nil, nil
 	}
-	paths, err := reporter.MutationPaths(invocation.Arguments())
+	paths, err := reporter.MutationPaths([]byte(invocation.Arguments()))
 	if err != nil {
 		return nil, err
 	}

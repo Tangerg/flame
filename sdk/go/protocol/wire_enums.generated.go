@@ -2,11 +2,19 @@
 
 package protocol
 
-func (AgentDocScope) wireEnumValues() []string {
+func (AccessMode) wireEnumValues() []string {
 	return []string{
-		string(AgentDocScopeCWD),
-		string(AgentDocScopeRepositoryRoot),
-		string(AgentDocScopeHome),
+		string(AccessHostOwner),
+		string(AccessRoots),
+	}
+}
+
+func (ActorKind) wireEnumValues() []string {
+	return []string{
+		string(ActorOwner),
+		string(ActorComponent),
+		string(ActorBackend),
+		string(ActorRuntime),
 	}
 }
 
@@ -54,20 +62,22 @@ func (ApprovalSubjectType) wireEnumValues() []string {
 	}
 }
 
-func (ArtifactProblemType) wireEnumValues() []string {
+func (AssetPurpose) wireEnumValues() []string {
 	return []string{
-		string(ArtifactProblemInternalError),
-		string(ArtifactProblemAgentStuck),
-		string(ArtifactProblemRateLimited),
-		string(ArtifactProblemInvalidCredentials),
-		string(ArtifactProblemTimeout),
-		string(ArtifactProblemProviderUnavailable),
-		string(ArtifactProblemProviderRejected),
-		string(ArtifactProblemModelCallLimit),
-		string(ArtifactProblemToolRejected),
-		string(ArtifactProblemToolFailed),
-		string(ArtifactProblemChildRunCanceled),
-		string(ArtifactProblemToolCanceled),
+		string(AssetModule),
+		string(AssetAsset),
+		string(AssetLocale),
+	}
+}
+
+func (AttemptState) wireEnumValues() []string {
+	return []string{
+		string(AttemptReserved),
+		string(AttemptSent),
+		string(AttemptSucceeded),
+		string(AttemptFailed),
+		string(AttemptUnknown),
+		string(AttemptNotSent),
 	}
 }
 
@@ -89,6 +99,26 @@ func (BlockKind) wireEnumValues() []string {
 	}
 }
 
+func (BodyState) wireEnumValues() []string {
+	return []string{
+		string(BodyIncluded),
+		string(BodyPending),
+		string(BodyRedacted),
+		string(BodyExpired),
+		string(BodyNotRequested),
+		string(BodySecret),
+	}
+}
+
+func (BoundaryPosition) wireEnumValues() []string {
+	return []string{
+		string(BoundaryBeginning),
+		string(BoundaryBefore),
+		string(BoundaryThrough),
+		string(BoundaryLatest),
+	}
+}
+
 func (CancellationState) wireEnumValues() []string {
 	return []string{
 		string(CancellationRequested),
@@ -97,20 +127,65 @@ func (CancellationState) wireEnumValues() []string {
 	}
 }
 
-func (CapabilityRequirementType) wireEnumValues() []string {
+func (ChangeKind) wireEnumValues() []string {
 	return []string{
-		string(RequirementFeature),
-		string(RequirementInterruptType),
-		string(RequirementRuntimeTopic),
+		string(ChangeAdded),
+		string(ChangeModified),
+		string(ChangeDeleted),
+		string(ChangeRenamed),
+		string(ChangeUntracked),
+		string(ChangeConflict),
 	}
 }
 
-func (ContentBlockType) wireEnumValues() []string {
+func (ComparisonAfter) wireEnumValues() []string {
 	return []string{
-		string(ContentBlockText),
-		string(ContentBlockImage),
-		string(ContentBlockAttachment),
-		string(ContentBlockReference),
+		string(AfterIndex),
+		string(AfterWorktree),
+	}
+}
+
+func (ComparisonBefore) wireEnumValues() []string {
+	return []string{
+		string(BeforeEmpty),
+		string(BeforeHead),
+		string(BeforeIndex),
+		string(BeforeMergeBase),
+	}
+}
+
+func (ComparisonMode) wireEnumValues() []string {
+	return []string{
+		string(CompareAll),
+		string(CompareStaged),
+		string(CompareUnstaged),
+		string(CompareBase),
+	}
+}
+
+func (ContentPurpose) wireEnumValues() []string {
+	return []string{
+		string(ContentAttachment),
+		string(ContentRestore),
+		string(ContentPackage),
+		string(ContentArchive),
+		string(ContentTrajectory),
+		string(ContentAsset),
+		string(ContentModule),
+		string(ContentFile),
+		string(ContentResult),
+		string(ContentDraft),
+		string(ContentContract),
+	}
+}
+
+func (DecisionState) wireEnumValues() []string {
+	return []string{
+		string(DecisionDone),
+		string(DecisionPending),
+		string(DecisionFailed),
+		string(DecisionUnconfirmed),
+		string(DecisionRetired),
 	}
 }
 
@@ -130,35 +205,39 @@ func (DependencyState) wireEnumValues() []string {
 	}
 }
 
-func (DiffBaselineType) wireEnumValues() []string {
-	return []string{
-		string(DiffBaselineHead),
-		string(DiffBaselineMergeBase),
-		string(DiffBaselineEmptyTree),
-	}
-}
-
 func (DiffFormat) wireEnumValues() []string {
 	return []string{
+		string(DiffFormatUnified),
 		string(DiffFormatRows),
-		string(DiffFormatRaw),
-		string(DiffFormatVisual),
+		string(DiffFormatSummary),
 	}
 }
 
-func (DiffMode) wireEnumValues() []string {
+func (DiffReason) wireEnumValues() []string {
 	return []string{
-		string(DiffModeWorktree),
-		string(DiffModeBase),
+		string(DiffReasonBinary),
+		string(DiffReasonConflict),
+		string(DiffReasonEmpty),
+		string(DiffReasonSummary),
+		string(DiffReasonNonUTF8),
 	}
 }
 
-func (DiffRowType) wireEnumValues() []string {
+func (DiffRowKind) wireEnumValues() []string {
 	return []string{
 		string(DiffRowHunk),
 		string(DiffRowContext),
 		string(DiffRowAdded),
 		string(DiffRowDeleted),
+	}
+}
+
+func (DraftUnavailable) wireEnumValues() []string {
+	return []string{
+		string(DraftExpired),
+		string(DraftRevoked),
+		string(DraftRemoved),
+		string(DraftNoOpening),
 	}
 }
 
@@ -174,8 +253,9 @@ func (EffectState) wireEnumValues() []string {
 
 func (ExportFormat) wireEnumValues() []string {
 	return []string{
-		string(ExportFormatMarkdown),
-		string(ExportFormatJSON),
+		string(ExportArchive),
+		string(ExportTrajectory),
+		string(ExportMarkdown),
 	}
 }
 
@@ -189,21 +269,11 @@ func (FieldKind) wireEnumValues() []string {
 	}
 }
 
-func (FileEntryType) wireEnumValues() []string {
+func (FileKind) wireEnumValues() []string {
 	return []string{
 		string(FileEntryFile),
-		string(FileEntryDir),
+		string(FileEntryDirectory),
 		string(FileEntrySymlink),
-	}
-}
-
-func (FileStatus) wireEnumValues() []string {
-	return []string{
-		string(FileStatusAdded),
-		string(FileStatusModified),
-		string(FileStatusDeleted),
-		string(FileStatusRenamed),
-		string(FileStatusUntracked),
 	}
 }
 
@@ -226,12 +296,35 @@ func (GateVerdict) wireEnumValues() []string {
 	}
 }
 
+func (GoalEndCause) wireEnumValues() []string {
+	return []string{
+		string(GoalEndFulfilled),
+		string(GoalEndRevised),
+		string(GoalEndCleared),
+	}
+}
+
 func (GoalStatus) wireEnumValues() []string {
 	return []string{
 		string(GoalActive),
 		string(GoalPaused),
 		string(GoalBlocked),
 		string(GoalCompleting),
+	}
+}
+
+func (GuidanceScope) wireEnumValues() []string {
+	return []string{
+		string(GuidanceScopeCWD),
+		string(GuidanceScopeRepositoryRoot),
+		string(GuidanceScopeHome),
+	}
+}
+
+func (HistoryKind) wireEnumValues() []string {
+	return []string{
+		string(HistoryFork),
+		string(HistoryRollback),
 	}
 }
 
@@ -251,6 +344,16 @@ func (HookScope) wireEnumValues() []string {
 	return []string{
 		string(HookScopeGlobal),
 		string(HookScopeRepository),
+	}
+}
+
+func (IdentityKind) wireEnumValues() []string {
+	return []string{
+		string(MapSession),
+		string(MapRun),
+		string(MapItem),
+		string(MapRequest),
+		string(MapPlan),
 	}
 }
 
@@ -276,13 +379,6 @@ func (InputObservation) wireEnumValues() []string {
 		string(ObservationPending),
 		string(ObservationUnknown),
 		string(ObservationNotIncluded),
-	}
-}
-
-func (InterruptType) wireEnumValues() []string {
-	return []string{
-		string(InterruptApproval),
-		string(InterruptQuestion),
 	}
 }
 
@@ -326,30 +422,22 @@ func (ItemState) wireEnumValues() []string {
 	}
 }
 
-func (ItemStatus) wireEnumValues() []string {
-	return []string{
-		string(ItemStatusRunning),
-		string(ItemStatusCompleted),
-		string(ItemStatusIncomplete),
-	}
-}
-
-func (ItemType) wireEnumValues() []string {
-	return []string{
-		string(ItemTypeUserMessage),
-		string(ItemTypeAgentMessage),
-		string(ItemTypeReasoning),
-		string(ItemTypeQuestion),
-		string(ItemTypeToolCall),
-		string(ItemTypeCompaction),
-	}
-}
-
 func (LocatorKind) wireEnumValues() []string {
 	return []string{
 		string(LocatorDefault),
 		string(LocatorHostPath),
 		string(LocatorRoot),
+	}
+}
+
+func (LookupState) wireEnumValues() []string {
+	return []string{
+		string(LookupAbsent),
+		string(LookupProcessing),
+		string(LookupRejected),
+		string(LookupAccepted),
+		string(LookupRetired),
+		string(LookupExpired),
 	}
 }
 
@@ -366,38 +454,33 @@ func (LossReason) wireEnumValues() []string {
 	}
 }
 
-func (MCPAuthorizationAttemptStatusType) wireEnumValues() []string {
+func (MCPAuthorizationState) wireEnumValues() []string {
 	return []string{
-		string(MCPAuthorizationAttemptUnconfirmed),
-		string(MCPAuthorizationAttemptPending),
-		string(MCPAuthorizationAttemptSucceeded),
-		string(MCPAuthorizationAttemptFailed),
-		string(MCPAuthorizationAttemptCanceled),
+		string(MCPAuthorizationPending),
+		string(MCPAuthorizationAuthorizing),
+		string(MCPAuthorizationConnected),
+		string(MCPAuthorizationDenied),
+		string(MCPAuthorizationExpired),
+		string(MCPAuthorizationFailed),
+		string(MCPAuthorizationCanceled),
 	}
 }
 
-func (MCPOriginType) wireEnumValues() []string {
+func (MCPOrigin) wireEnumValues() []string {
 	return []string{
 		string(MCPOriginUser),
 		string(MCPOriginInstallation),
 	}
 }
 
-func (MCPSecretChangeType) wireEnumValues() []string {
-	return []string{
-		string(MCPSecretSet),
-		string(MCPSecretClear),
-	}
-}
-
-func (MCPServerStateType) wireEnumValues() []string {
+func (MCPServerState) wireEnumValues() []string {
 	return []string{
 		string(MCPServerDisabled),
 		string(MCPServerDisconnected),
 		string(MCPServerConnecting),
-		string(MCPServerConnected),
+		string(MCPServerAuthorizationRequired),
+		string(MCPServerReady),
 		string(MCPServerFailed),
-		string(MCPServerNeedsAuth),
 	}
 }
 
@@ -411,19 +494,10 @@ func (MCPStatusProblemType) wireEnumValues() []string {
 	}
 }
 
-func (MCPTestOutcome) wireEnumValues() []string {
-	return []string{
-		string(MCPTestReachable),
-		string(MCPTestAuthorizationRequired),
-		string(MCPTestTimedOut),
-		string(MCPTestFailed),
-	}
-}
-
 func (MCPTransport) wireEnumValues() []string {
 	return []string{
 		string(MCPTransportStdio),
-		string(MCPTransportStreamableHTTP),
+		string(MCPTransportHTTP),
 	}
 }
 
@@ -486,6 +560,21 @@ func (ModelRole) wireEnumValues() []string {
 	}
 }
 
+func (PackageSourceKind) wireEnumValues() []string {
+	return []string{
+		string(PackageCatalog),
+		string(PackageUpload),
+	}
+}
+
+func (PartialReason) wireEnumValues() []string {
+	return []string{
+		string(PartialBudget),
+		string(PartialSkipped),
+		string(PartialChanged),
+	}
+}
+
 func (PlanStatus) wireEnumValues() []string {
 	return []string{
 		string(PlanStatusPending),
@@ -498,13 +587,6 @@ func (PluginBackendRuntime) wireEnumValues() []string {
 	return []string{
 		string(PluginBackendNative),
 		string(PluginBackendNode),
-	}
-}
-
-func (PluginComponentChange) wireEnumValues() []string {
-	return []string{
-		string(PluginComponentEnable),
-		string(PluginComponentDisable),
 	}
 }
 
@@ -545,18 +627,10 @@ func (PluginPresentation) wireEnumValues() []string {
 	}
 }
 
-func (PluginRealizationType) wireEnumValues() []string {
+func (PluginRealization) wireEnumValues() []string {
 	return []string{
 		string(PluginRealizationAvailable),
-		string(PluginRealizationReleaseUnavailable),
-	}
-}
-
-func (PluginStreamKind) wireEnumValues() []string {
-	return []string{
-		string(PluginStreamChunk),
-		string(PluginStreamResult),
-		string(PluginStreamFailure),
+		string(PluginRealizationUnavailable),
 	}
 }
 
@@ -567,24 +641,55 @@ func (PluginThemeScheme) wireEnumValues() []string {
 	}
 }
 
-func (PluginValueChangeType) wireEnumValues() []string {
+func (PreviewChannel) wireEnumValues() []string {
 	return []string{
-		string(PluginValueSet),
-		string(PluginValueClear),
+		string(PreviewText),
+		string(PreviewSummary),
+		string(PreviewStdout),
+		string(PreviewStderr),
 	}
 }
 
-func (ProviderConfigChangeType) wireEnumValues() []string {
+func (PreviewEndReason) wireEnumValues() []string {
 	return []string{
-		string(ProviderConfigSet),
-		string(ProviderConfigClear),
+		string(PreviewSettled),
+		string(PreviewDiscarded),
+		string(PreviewReplaced),
 	}
 }
 
-func (ProviderCredentialRequirement) wireEnumValues() []string {
+func (Pricing) wireEnumValues() []string {
 	return []string{
-		string(ProviderAPIKeyRequired),
-		string(ProviderAPIKeyOptional),
+		string(PriceReported),
+		string(PriceBilled),
+		string(PriceEstimated),
+	}
+}
+
+func (ProbeState) wireEnumValues() []string {
+	return []string{
+		string(ProbeReachable),
+		string(ProbeNotConfigured),
+		string(ProbeInvalidCredentials),
+		string(ProbeTimedOut),
+		string(ProbeFailed),
+		string(ProbeUnknown),
+	}
+}
+
+func (ProposalStatus) wireEnumValues() []string {
+	return []string{
+		string(ProposalOpen),
+		string(ProposalApproved),
+		string(ProposalRejected),
+	}
+}
+
+func (ProviderEndpoint) wireEnumValues() []string {
+	return []string{
+		string(EndpointFixed),
+		string(EndpointConfigurable),
+		string(EndpointRequired),
 	}
 }
 
@@ -592,16 +697,31 @@ func (ProviderKeySource) wireEnumValues() []string {
 	return []string{
 		string(ProviderKeySourceStored),
 		string(ProviderKeySourceEnv),
+		string(ProviderKeySourceManaged),
 	}
 }
 
-func (ProviderTestOutcome) wireEnumValues() []string {
+func (PublicationDecision) wireEnumValues() []string {
 	return []string{
-		string(ProviderTestReachable),
-		string(ProviderTestNotConfigured),
-		string(ProviderTestInvalidCredentials),
-		string(ProviderTestTimedOut),
-		string(ProviderTestFailed),
+		string(PublicationApproved),
+		string(PublicationRejected),
+	}
+}
+
+func (PublicationState) wireEnumValues() []string {
+	return []string{
+		string(PublicationNotRequired),
+		string(PublicationPrepared),
+		string(PublicationPublished),
+		string(PublicationFailed),
+		string(PublicationUnknown),
+	}
+}
+
+func (ReadMode) wireEnumValues() []string {
+	return []string{
+		string(ReadText),
+		string(ReadRaw),
 	}
 }
 
@@ -618,24 +738,24 @@ func (Recovery) wireEnumValues() []string {
 	}
 }
 
-func (RecoveryAction) wireEnumValues() []string {
-	return []string{
-		string(RecoveryRefetch),
-		string(RecoveryColdRecover),
-		string(RecoveryResubscribe),
-		string(RecoveryReauthenticate),
-		string(RecoveryWaitRetryAfter),
-		string(RecoveryPromptUser),
-		string(RecoveryStop),
-	}
-}
-
 func (RequestKind) wireEnumValues() []string {
 	return []string{
 		string(RequestApproval),
 		string(RequestQuestion),
 		string(RequestPlanReview),
 		string(RequestUnavailable),
+	}
+}
+
+func (ResetReason) wireEnumValues() []string {
+	return []string{
+		string(ResetGap),
+		string(ResetExpired),
+		string(ResetRestarted),
+		string(ResetHistoryChanged),
+		string(ResetAccessChanged),
+		string(ResetDeleted),
+		string(ResetTooLarge),
 	}
 }
 
@@ -657,11 +777,41 @@ func (ResponseNext) wireEnumValues() []string {
 	}
 }
 
-func (RestoreType) wireEnumValues() []string {
+func (RestoreMode) wireEnumValues() []string {
 	return []string{
-		string(RestoreHistory),
-		string(RestoreFiles),
-		string(RestoreBoth),
+		string(RestoreCreate),
+		string(RestoreReplace),
+	}
+}
+
+func (ResyncReason) wireEnumValues() []string {
+	return []string{
+		string(ResyncGap),
+		string(ResyncAccessChanged),
+		string(ResyncOverload),
+	}
+}
+
+func (RetentionStatus) wireEnumValues() []string {
+	return []string{
+		string(RetentionActive),
+		string(RetentionClosing),
+		string(RetentionUnconfirmed),
+	}
+}
+
+func (RetirementPrior) wireEnumValues() []string {
+	return []string{
+		string(PriorAbsent),
+		string(PriorPrepared),
+		string(PriorAlreadyRetired),
+	}
+}
+
+func (ReviewSide) wireEnumValues() []string {
+	return []string{
+		string(SideBefore),
+		string(SideAfter),
 	}
 }
 
@@ -672,6 +822,14 @@ func (RiskLevel) wireEnumValues() []string {
 		string(RiskHigh),
 		string(RiskCritical),
 		string(RiskUnknown),
+	}
+}
+
+func (RollbackScope) wireEnumValues() []string {
+	return []string{
+		string(RollbackHistory),
+		string(RollbackFiles),
+		string(RollbackHistoryAndFiles),
 	}
 }
 
@@ -692,6 +850,21 @@ func (SafetyClass) wireEnumValues() []string {
 	}
 }
 
+func (SearchField) wireEnumValues() []string {
+	return []string{
+		string(SearchName),
+		string(SearchContent),
+	}
+}
+
+func (SecretOperation) wireEnumValues() []string {
+	return []string{
+		string(SecretSet),
+		string(SecretReference),
+		string(SecretClear),
+	}
+}
+
 func (SessionStatus) wireEnumValues() []string {
 	return []string{
 		string(SessionStatusRunning),
@@ -702,10 +875,28 @@ func (SessionStatus) wireEnumValues() []string {
 	}
 }
 
-func (SkillLifecycle) wireEnumValues() []string {
+func (ShellChannel) wireEnumValues() []string {
 	return []string{
-		string(SkillLifecycleActive),
-		string(SkillLifecycleArchived),
+		string(ShellStdout),
+		string(ShellStderr),
+		string(ShellCombined),
+	}
+}
+
+func (ShellState) wireEnumValues() []string {
+	return []string{
+		string(ShellRunning),
+		string(ShellStopping),
+		string(ShellExited),
+		string(ShellLost),
+		string(ShellReleased),
+	}
+}
+
+func (SkillDecision) wireEnumValues() []string {
+	return []string{
+		string(SkillApprove),
+		string(SkillReject),
 	}
 }
 
@@ -731,18 +922,17 @@ func (SkillScope) wireEnumValues() []string {
 	}
 }
 
+func (SkillState) wireEnumValues() []string {
+	return []string{
+		string(SkillActive),
+		string(SkillArchived),
+	}
+}
+
 func (StartTargetKind) wireEnumValues() []string {
 	return []string{
 		string(StartExisting),
 		string(StartNew),
-	}
-}
-
-func (ToolAttemptState) wireEnumValues() []string {
-	return []string{
-		string(ToolAttemptStarted),
-		string(ToolAttemptCompleted),
-		string(ToolAttemptIncomplete),
 	}
 }
 
@@ -751,13 +941,6 @@ func (ToolOrigin) wireEnumValues() []string {
 		string(ToolBuiltin),
 		string(ToolPlugin),
 		string(ToolMCP),
-	}
-}
-
-func (ToolRefType) wireEnumValues() []string {
-	return []string{
-		string(ToolRefBuiltIn),
-		string(ToolRefMCP),
 	}
 }
 
@@ -771,12 +954,45 @@ func (ToolSafety) wireEnumValues() []string {
 	}
 }
 
-func (TrajectoryEntryType) wireEnumValues() []string {
+func (TopicName) wireEnumValues() []string {
 	return []string{
-		string(TrajectoryEntryRun),
-		string(TrajectoryEntryModel),
-		string(TrajectoryEntryEndpoint),
-		string(TrajectoryEntryItem),
+		string(TopicSessions),
+		string(TopicRuns),
+		string(TopicRequests),
+		string(TopicSettings),
+		string(TopicGoals),
+		string(TopicPlan),
+		string(TopicProjects),
+		string(TopicBackground),
+		string(TopicWorkspaces),
+		string(TopicWorkspace),
+		string(TopicTasks),
+		string(TopicShells),
+		string(TopicModels),
+		string(TopicUsage),
+		string(TopicTrajectory),
+		string(TopicFeedback),
+		string(TopicPolicy),
+		string(TopicTools),
+		string(TopicHooks),
+		string(TopicSkills),
+		string(TopicMCP),
+		string(TopicPlugins),
+		string(TopicComponents),
+		string(TopicBindings),
+		string(TopicContribution),
+	}
+}
+
+func (TreeState) wireEnumValues() []string {
+	return []string{
+		string(TreePreparing),
+		string(TreeReady),
+		string(TreeHandingOff),
+		string(TreeReleasing),
+		string(TreeReleased),
+		string(TreeFailed),
+		string(TreeNeedsReconciliation),
 	}
 }
 
@@ -806,11 +1022,15 @@ func (UsageDimension) wireEnumValues() []string {
 	}
 }
 
-func (UserInputOrigin) wireEnumValues() []string {
+func (ViewSection) wireEnumValues() []string {
 	return []string{
-		string(UserInputOpening),
-		string(UserInputResume),
-		string(UserInputSteer),
+		string(ViewHistory),
+		string(ViewInputs),
+		string(ViewRequests),
+		string(ViewChildren),
+		string(ViewGoal),
+		string(ViewPlan),
+		string(ViewActions),
 	}
 }
 

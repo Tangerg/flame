@@ -23,7 +23,8 @@ import (
 )
 
 type Store interface {
-	ListPage(ctx context.Context, read session.CatalogRead) ([]CatalogEntry, error)
+	CatalogVersion(context.Context) (int64, error)
+	ListPage(ctx context.Context, read session.CatalogRead, through int64) ([]CatalogEntry, error)
 	CatalogEntry(ctx context.Context, id identity.SessionID) (CatalogEntry, error)
 	Get(ctx context.Context, id identity.SessionID) (session.Session, error)
 	Insert(ctx context.Context, value session.Session) error
@@ -47,10 +48,6 @@ type InterruptStore interface {
 	Get(ctx context.Context, runID identity.RunID) (runs.Pending, bool, error)
 }
 
-type TranscriptStore interface {
-	List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
-}
-
 type planBoundaries interface {
 	Boundary(ctx context.Context, runID identity.RunID) (plan.Document, bool, error)
 }
@@ -63,7 +60,7 @@ type RunStore interface {
 type WriteSets interface {
 	ApplyFork(ctx context.Context, plan ForkPlan) (CatalogEntry, error)
 	ApplyRollback(ctx context.Context, plan RollbackPlan) error
-	ApplyRestore(ctx context.Context, plan RestorePlan) (CatalogEntry, error)
+	ApplyRestore(ctx context.Context, plan RestorePlan) (Info, error)
 	ApplyDelete(ctx context.Context, plan DeletePlan) error
 	ApplyTerminal(ctx context.Context, plan TerminalPlan, winningCancellationKey string) error
 }
@@ -74,12 +71,15 @@ type SnapshotReader interface {
 
 type sessionSnapshots interface {
 	SnapshotReader
+	ReadExport(context.Context, identity.SessionID, string) (ExportSnapshot, error)
+	CheckIdentities(context.Context, HistorySnapshot) error
 	ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (ForkMaterial, error)
 }
 
 type MaterialReader interface {
 	ReadInfo(context.Context, identity.SessionID) (Info, error)
 	ReadInputs(context.Context, InputQuery) ([]InputRecord, error)
+	LastInputSequence(context.Context, identity.SessionID) (int64, error)
 }
 
 type transientState interface {
@@ -90,6 +90,7 @@ type transientState interface {
 }
 
 type HistorySnapshot struct {
+	Inputs      []InputRecord
 	Session     session.Session
 	Messages    []chat.Message
 	Items       []transcript.Item
@@ -98,13 +99,15 @@ type HistorySnapshot struct {
 }
 
 type Snapshot struct {
+	Favorite bool
 	HistorySnapshot
 	Plan       []plan.Step
 	PlanSource extension.ContributionSource
 }
 
 type WorkspaceCheckpoints interface {
-	Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) error
+	Review(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) (CheckpointEvidence, error)
+	Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID, approved CheckpointEvidence) error
 }
 
 type sandboxDiscarder interface {
@@ -124,6 +127,8 @@ type goalMutationGuard interface {
 }
 
 type workspaceMutations interface {
+	SaveOperation(context.Context, Maintenance) error
+	Operation(context.Context, identity.SessionID, string) (Maintenance, error)
 	Record(ctx context.Context, m WorkspaceMutation) (bool, error)
 	Complete(ctx context.Context, m WorkspaceMutation, write func(context.Context) ([]byte, error)) error
 	ListPending(ctx context.Context) ([]WorkspaceMutation, error)
@@ -142,7 +147,6 @@ type executionReleaser interface {
 type Coordinator struct {
 	sessions              Store
 	interrupts            InterruptStore
-	transcript            TranscriptStore
 	runs                  RunStore
 	plan                  PlanServices
 	snapshots             sessionSnapshots
@@ -174,7 +178,6 @@ type Coordinator struct {
 type Dependencies struct {
 	Sessions              Store
 	Interrupts            InterruptStore
-	Transcript            TranscriptStore
 	Runs                  RunStore
 	Plan                  PlanServices
 	Snapshots             sessionSnapshots
@@ -212,7 +215,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		{"workspace mutations", deps.Mutations},
 		{"session resource retirer", deps.Retirer},
 		{"interrupt store", deps.Interrupts},
-		{"transcript store", deps.Transcript},
 		{"run store", deps.Runs},
 		{"snapshot reader", deps.Snapshots},
 		{"session views", deps.Material},
@@ -243,7 +245,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 	return &Coordinator{
 		sessions:              deps.Sessions,
 		interrupts:            deps.Interrupts,
-		transcript:            deps.Transcript,
 		runs:                  deps.Runs,
 		plan:                  deps.Plan,
 		snapshots:             deps.Snapshots,

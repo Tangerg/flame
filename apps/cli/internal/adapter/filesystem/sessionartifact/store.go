@@ -135,7 +135,7 @@ func (Store) Load(workspace, selectedPath string) (session.Document, error) {
 		}
 		return session.Document{}, fmt.Errorf("verify session artifact after reading: %w", err)
 	}
-	document, err := session.NewDocument(protocol.ExportFormatJSON, body)
+	document, err := session.NewDocument(protocol.ExportArchive, body)
 	if err != nil {
 		return session.Document{}, fmt.Errorf("read session artifact: %w", err)
 	}

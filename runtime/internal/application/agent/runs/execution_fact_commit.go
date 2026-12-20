@@ -8,8 +8,9 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
+
 	"github.com/samber/lo"
 )
 
@@ -23,10 +24,16 @@ type ExecutionFactReceipt struct {
 	state *executionFactCommitState
 }
 
+type ToolBinding struct {
+	RunID  identity.RunID
+	ItemID identity.ItemID
+}
+
 type executionFactCommitState struct {
-	once sync.Once
-	done chan struct{}
-	err  error
+	binding ToolBinding
+	once    sync.Once
+	done    chan struct{}
+	err     error
 }
 
 func NewExecutionFactCommit(fact ExecutionFact) (ExecutionFactCommit, ExecutionFactReceipt, error) {
@@ -53,7 +60,7 @@ func (e ExecutionFactCommit) validate() error {
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	switch value := fact.(type) {
-	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallStarted, ToolCallStarted, PlanUpdated:
+	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallStarted, ToolCallStarted:
 		return fact, true
 	case ModelCallCompleted:
 		return value.clone(), true
@@ -114,12 +121,15 @@ func (e ExecutionFactCommit) Complete(err error) {
 	})
 }
 
-func (e ExecutionFactReceipt) Await(ctx context.Context) error {
+func (e ExecutionFactReceipt) Await(ctx context.Context) (ToolBinding, error) {
 	if e.state == nil || e.state.done == nil {
-		return errors.New("runs: malformed execution fact receipt")
+		return ToolBinding{}, errors.New("runs: malformed execution fact receipt")
 	}
 	if err := completion.Wait(ctx, e.state.done); err != nil {
-		return err
+		return ToolBinding{}, err
 	}
-	return e.state.err
+	if e.state.err != nil {
+		return ToolBinding{}, e.state.err
+	}
+	return e.state.binding, nil
 }

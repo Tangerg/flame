@@ -13,6 +13,7 @@ import { type Translate } from "@/lib/i18n/index";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
+  resolvedWorkspaceId,
   type ActiveSessionWorkspaceSelection,
 } from "@/features/agent/public/session";
 import {
@@ -32,24 +33,25 @@ const WINDOW_RADIUS = 200;
 export type FileReadPaging = ReturnType<typeof useFileReadWindow>["paging"];
 
 function fileReadRequest(
+  workspaceId: string,
   cwd: string | undefined,
   viewer: WorkspaceFileViewer,
 ): WorkspaceReadFileQuery {
   const { path, line } = viewer.intent;
   const window =
     viewer.page ?? (line > 0 ? { startLine: line, endLine: line + WINDOW_RADIUS } : undefined);
-  return { cwd, path, ...window };
+  return { workspaceId, cwd, path, startLine: window?.startLine, endLine: window?.endLine };
 }
 
 // What the accepted read shows and how many lines each adjacent page may add.
-function shownLines(data: { startLine: number; endLine: number; totalLines: number } | undefined) {
+function shownLines(data: { startLine: number; endLine: number; moreAfter: boolean } | undefined) {
   const first = data?.startLine ?? 1;
   const last = data?.endLine ?? 0;
   return {
     first,
     last,
     earlier: Math.min(WINDOW_RADIUS, first - 1),
-    later: Math.min(WINDOW_RADIUS, Math.max(0, (data?.totalLines ?? 0) - last)),
+    later: data?.moreAfter ? WINDOW_RADIUS : 0,
   };
 }
 
@@ -88,6 +90,7 @@ export function useFileReadWindow(
   const connection = useRuntimeGeneration();
   const { intent } = viewer;
   const cwd = resolvedWorkspaceCwd(workspace);
+  const workspaceId = resolvedWorkspaceId(workspace);
   const [transitionFor, setTransitionFor] = useState<{
     intent: WorkspaceFileIntent;
     change: FileReadChange;
@@ -96,21 +99,23 @@ export function useFileReadWindow(
   const requestedViewer = transition ? applyReadChange(viewer, transition.change) : viewer;
   const { page, intent: requestedIntent } = requestedViewer;
   const resolving = isWorkspaceResolving(workspace);
-  const request = resolving ? undefined : fileReadRequest(cwd, requestedViewer);
+  const request = workspaceId ? fileReadRequest(workspaceId, cwd, requestedViewer) : undefined;
   const read = useWorkspaceReadFile(request);
   const acceptedRead = read.isPlaceholderData ? undefined : read.data;
   const requestPending = request !== undefined && acceptedRead === undefined && read.isFetching;
   // Use the current viewer's exact read while its proposed replacement is unavailable.
   const previousRequest =
-    transition && acceptedRead === undefined && !resolving
-      ? fileReadRequest(cwd, viewer)
+    transition && acceptedRead === undefined && workspaceId
+      ? fileReadRequest(workspaceId, cwd, viewer)
       : undefined;
   const previousRead = useCachedWorkspaceReadFile(previousRequest);
   const displayedRead = previousRequest ? previousRead : read.data;
   const data = displayedRead?.file;
   const retainedPrevious = previousRead !== undefined;
   const retainedPending = retainedPrevious && requestPending;
-  const loading = resolving || (data === undefined && (read.isPending || read.isPlaceholderData));
+  const loading =
+    resolving ||
+    (request !== undefined && data === undefined && (read.isPending || read.isPlaceholderData));
   const shown = acceptedRead !== undefined || retainedPrevious;
   const displayedViewer = retainedPrevious ? viewer : requestedViewer;
   const lines = shownLines(data);
@@ -281,7 +286,7 @@ export function useFileReadWindow(
       later: lines.later,
       pending: pagePending,
       unavailable: read.isPlaceholderData || retainedPending,
-      fromEnd: Boolean(request?.fromEnd),
+      fromEnd: Boolean(page?.fromEnd),
       loadEarlier: (event: MouseEvent<HTMLElement>) =>
         loadPage(event.currentTarget, {
           startLine: Math.max(1, lines.first - WINDOW_RADIUS),

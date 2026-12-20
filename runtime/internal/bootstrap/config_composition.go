@@ -18,6 +18,8 @@ func composeConfig(cfg config.Settings, stores *persistence.Bundle, buildID stri
 		resources:                  []io.Closer{stores},
 		buildID:                    buildID,
 		skillsUserDir:              filepath.Join(stores.DataDirectory, "skills"),
+		pluginCatalogs:             cfg.PluginCatalogs,
+		mcpExecutables:             cfg.MCPExecutables,
 		sandboxShell:               cfg.SandboxShell,
 		sandboxReadOnlyPaths:       cfg.SandboxReadOnlyPaths,
 		sandboxDir:                 filepath.Join(stores.DataDirectory, "sandbox"),

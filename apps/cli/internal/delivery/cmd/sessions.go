@@ -305,12 +305,12 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			idempotency := runtime.IdempotencyLimits()
-			policy, err := mutation.NewReplayPolicy(idempotency, time.Now)
+			capabilities := runtime.Discovery().ServerCapabilities
+			policy, err := mutation.NewReplayPolicy(capabilities, time.Now)
 			if err != nil {
 				return err
 			}
-			journal, err := provider.workbench(idempotency.Namespace)
+			journal, err := provider.workbench(capabilities.Scope)
 			if err != nil {
 				return err
 			}
@@ -350,12 +350,12 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			idempotency := runtime.IdempotencyLimits()
-			replayPolicy, err := mutation.NewReplayPolicy(idempotency, time.Now)
+			capabilities := runtime.Discovery().ServerCapabilities
+			replayPolicy, err := mutation.NewReplayPolicy(capabilities, time.Now)
 			if err != nil {
 				return fmt.Errorf("runtime command replay policy: %w", err)
 			}
-			authoring, err := provider.workbench(idempotency.Namespace)
+			authoring, err := provider.workbench(capabilities.Scope)
 			if err != nil {
 				return err
 			}

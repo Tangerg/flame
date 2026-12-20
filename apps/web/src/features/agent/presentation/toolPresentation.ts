@@ -25,7 +25,7 @@ export function approvalDecisionLabel(
   t: Translate,
   decision: NonNullable<ToolCall["approvalDecision"]>,
 ) {
-  return t(decision === "approve" ? "approval.settled.approved" : "approval.settled.declined");
+  return t(decision === "allow" ? "approval.settled.approved" : "approval.settled.declined");
 }
 
 function appliedPatchChanges(tool: ToolCall) {
@@ -101,13 +101,15 @@ function patchRequestDetail(
   // Interpret the requested targets for display without promoting them to recorded changes.
   let files;
   try {
-    files = parsePatchFiles(patch, { disableLineMatching: true, throwOnError: true })
-      .flatMap((section) => section.files);
+    files = parsePatchFiles(patch, { disableLineMatching: true, throwOnError: true }).flatMap(
+      (section) => section.files,
+    );
   } catch {
     // The rejected patch and its error are still available in the original tool record.
     return undefined;
   }
-  if (files.length > 1) return { kind: "prose", value: t("tool.meta.files", { count: files.length }) };
+  if (files.length > 1)
+    return { kind: "prose", value: t("tool.meta.files", { count: files.length }) };
   const path = files[0]?.name;
   return path ? { kind: "path", value: recordedPath(path, workspacePath) } : undefined;
 }
@@ -166,7 +168,8 @@ function skillTextOffset(tool: ToolCall): number | undefined {
 }
 
 export function isReadOnlyTool(tool: ToolCall): boolean {
-  return tool.safetyClass === "safe";
+  const activity = activityFamily(tool);
+  return activity === "read" || activity === "search";
 }
 
 export function toolGroupNeedsAttention(tools: readonly ToolCall[]): boolean {
@@ -194,9 +197,9 @@ const ACTIVITY_FAMILIES = ["read", "search", "write", "run", "fetch", "call"] as
 
 type ActivityFamily = (typeof ACTIVITY_FAMILIES)[number];
 
-// A family names what a built-in tool does. Safety classes only decide approval:
-// Runtime classes plugin and MCP tools as exec so approval fails closed.
 const BUILTIN_ACTIVITY: Partial<Record<BuiltinToolName, ActivityFamily>> = {
+  edit: "write",
+  apply_patch: "write",
   read: "read",
   read_shell_output: "read",
   read_tool_result: "read",
@@ -213,8 +216,6 @@ const BUILTIN_ACTIVITY: Partial<Record<BuiltinToolName, ActivityFamily>> = {
 };
 
 function activityFamily(tool: ToolCall): ActivityFamily {
-  if (tool.safetyClass === "write") return "write";
-  if (tool.safetyClass === "network") return "fetch";
   const builtin = builtinToolName(tool);
   return (builtin && BUILTIN_ACTIVITY[builtin]) ?? "call";
 }

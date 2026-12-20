@@ -87,6 +87,7 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
     invalidCredentials: "rpcError.invalid_credentials",
     timedOut: "rpcError.timeout",
     failed: "providers.testOutcome.failed",
+    unknown: "providers.testOutcome.unknown",
   }[feedback.outcome];
   return <DangerAlert>{t(key)}</DangerAlert>;
 }

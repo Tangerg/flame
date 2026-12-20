@@ -16,15 +16,7 @@ func (p reduction) validateRoute(route *executorRoute, sessionID identity.Sessio
 	if err := route.lineage.Validate(route.runID); err != nil {
 		return fmt.Errorf("%w: executor route %q lineage: %w", errReducerInvariant, route.runID, err)
 	}
-	if err := validateRouteCommit(route, sessionID, p.commit); err != nil {
-		return err
-	}
-	for _, event := range p.events {
-		if err := validateRoutedEvent(route, sessionID, event); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateRouteCommit(route, sessionID, p.commit)
 }
 
 func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, commit *EventCommit) error {
@@ -51,47 +43,6 @@ func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, com
 		if err := validateRouteRun(route, sessionID, *commit.Run); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func validateRoutedEvent(route *executorRoute, sessionID identity.SessionID, routed ProjectionEvent) error {
-	switch event := routed.(type) {
-	case SegmentStarted:
-		return validateRouteRun(route, sessionID, event.Run)
-	case SegmentFinished:
-		return validateRouteRun(route, sessionID, event.Run)
-	case ItemStarted:
-		return validateRouteItemStart(route, sessionID, event.Item)
-	case ItemCompleted:
-		return validateRouteItem(route, sessionID, event.Item)
-	case QuestionAnswered:
-		return validateRouteItem(route, sessionID, event.Item)
-	case PlanSnapshot:
-		if event.SessionID != sessionID {
-			return fmt.Errorf(
-				"%w: route %q carries state for session %q, want %q",
-				errReducerInvariant,
-				route.runID,
-				event.SessionID,
-				sessionID,
-			)
-		}
-	}
-	return nil
-}
-
-func validateRouteItemStart(route *executorRoute, sessionID identity.SessionID, item ItemStart) error {
-	started := item.Identity()
-	if started.RunID != route.runID || started.SessionID != sessionID {
-		return fmt.Errorf(
-			"%w: route %q carries Item start %q for run %q in session %q",
-			errReducerInvariant,
-			route.runID,
-			started.ItemID,
-			started.RunID,
-			started.SessionID,
-		)
 	}
 	return nil
 }

@@ -3,10 +3,8 @@ package terminal
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -25,28 +23,28 @@ var runtimeRecoveryBackoff = func() retry.Backoff {
 	return backoff
 }()
 
-func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
+func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	a.reader.follow(event)
-	if event.Affects(protocol.TopicShellsChanged) &&
-		(len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, a.lifecycle.state.current.ID)) {
+	if event.Affects(protocol.TopicShells) &&
+		(mayReferToSession(event, a.lifecycle.state.current.ID)) {
 		a.refreshShells()
 	}
-	if event.Affects(protocol.TopicApprovalsChanged) {
+	if event.Affects(protocol.TopicPolicy) {
 		a.screens.approvals.refresh()
 	}
-	if event.Affects(protocol.TopicPluginsChanged) && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
+	if event.Affects(protocol.TopicPlugins) && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		a.screens.plugins.loadPluginViews()
 	}
-	if event.Affects(protocol.TopicModelsChanged) {
+	if event.Affects(protocol.TopicModels) {
 		a.refreshDefaultModel()
 		if a.screens.options.models.dialog.Open() {
 			a.screens.options.refreshModelPicker()
 		}
 	}
-	if event.Affects(protocol.TopicSessionsChanged, protocol.TopicRunsChanged) {
+	if event.Affects(protocol.TopicSessions, protocol.TopicRuns) {
 		a.sessions.advanceAgentQueues(event)
 		a.sessions.refreshOpenCatalog()
-	} else if a.sessions.dashboardOpen() && event.Affects(protocol.TopicInterruptsChanged, protocol.TopicGoalsChanged) {
+	} else if a.sessions.dashboardOpen() && event.Affects(protocol.TopicRequests, protocol.TopicGoals) {
 		a.sessions.refreshPreview()
 	}
 	if invalidationAffectsSession(event, a.lifecycle.state.current.ID, a.runs.conversation().RunID()) {
@@ -54,9 +52,9 @@ func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
 	}
 }
 
-func goalInvalidationAffectsSession(event changefeed.Event, sessionID string) bool {
-	return event.Affects(protocol.TopicGoalsChanged) &&
-		(event.Type == protocol.RuntimeResync || len(event.SessionIDs) == 0 || slices.Contains(event.SessionIDs, sessionID))
+func goalInvalidationAffectsSession(event protocol.CatalogEvent, sessionID string) bool {
+	return event.Affects(protocol.TopicGoals) &&
+		(mayReferToSession(event, sessionID))
 }
 
 func (l *sessionLifecycle) invalidateCurrentSession() {
@@ -67,18 +65,26 @@ func (l *sessionLifecycle) invalidateCurrentSession() {
 	l.refreshInvalidatedSession(refreshAfterChange)
 }
 
-func invalidationAffectsSession(event changefeed.Event, sessionID, runID string) bool {
-	runChanged := event.Affects(protocol.TopicRunsChanged, protocol.TopicInterruptsChanged)
-	if !runChanged && !event.Affects(protocol.TopicSessionsChanged, protocol.TopicPlanChanged, protocol.TopicGoalsChanged) {
+func invalidationAffectsSession(event protocol.CatalogEvent, sessionID, runID string) bool {
+	runChanged := event.Affects(protocol.TopicRuns, protocol.TopicRequests)
+	if !runChanged && !event.Affects(protocol.TopicSessions, protocol.TopicPlan, protocol.TopicGoals) {
 		return false
 	}
-	if event.Type == protocol.RuntimeResync {
+	if !mayReferToSession(event, sessionID) {
+		return false
+	}
+	return !runChanged || event.Invalidate == nil || event.Invalidate.Ref == nil || event.Invalidate.Ref.Type != "Run" || event.Invalidate.Ref.ID == runID
+}
+
+func mayReferToSession(event protocol.CatalogEvent, id string) bool {
+	data := event.Invalidate
+	if data == nil {
 		return true
 	}
-	if len(event.SessionIDs) != 0 {
-		return slices.Contains(event.SessionIDs, sessionID)
+	if data.Topic.SessionID != "" {
+		return data.Topic.SessionID == id
 	}
-	return !runChanged || len(event.RunIDs) == 0 || slices.Contains(event.RunIDs, runID)
+	return data.Ref == nil || data.Ref.Type != "Session" || data.Ref.ID == id
 }
 
 type sessionRefresh uint8
@@ -148,7 +154,7 @@ func (l *sessionLifecycle) applyInvalidatedSessionRefresh(
 }
 
 func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
-	if errors.Is(err, conversation.ErrSessionNotFound) && l.runs.conversation().Phase() == conversation.Idle && !l.runs.following() {
+	if errors.Is(err, conversation.ErrNotFound) && l.runs.conversation().Phase() == conversation.Idle && !l.runs.following() {
 		l.state.freshness = sessionMissing
 		l.startSessionInWorkspace(l.state.current.Workspace.Path)
 		return

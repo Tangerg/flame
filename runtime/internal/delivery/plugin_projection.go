@@ -3,12 +3,17 @@ package delivery
 import (
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func presentSources(bindings []plugins.ContributionBinding) ([]protocol.Source, error) {
@@ -28,7 +33,7 @@ func presentSources(bindings []plugins.ContributionBinding) ([]protocol.Source, 
 }
 
 func presentPluginInput(v plugin.Input) protocol.PluginInput {
-	return protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, Server: v.Server.String(), Key: v.Key}
+	return protocol.PluginInput{ID: v.ID, Secret: v.Secret, Required: v.Required, ServerID: v.Server.String(), Key: v.Key}
 }
 
 var pluginBackendRuntimes = wireVocabulary[plugin.BackendRuntime, protocol.PluginBackendRuntime]{
@@ -65,12 +70,11 @@ func presentPluginTheme(v plugin.Theme) protocol.PluginTheme {
 }
 
 func presentPluginSkill(v plugin.Skill) protocol.PluginSkill {
-	result := protocol.PluginSkill{Name: v.Name, Description: v.Description}
-	return result
+	return protocol.PluginSkill{ID: v.Name, Name: v.Name, Description: v.Description}
 }
 
 func presentPluginServerDeclaration(v plugin.Server) protocol.PluginServerDeclaration {
-	return protocol.PluginServerDeclaration{Name: v.Name.String(), Runtime: pluginBackendRuntimes.mustWire(v.Runtime), Entry: v.Entry, Args: v.Args}
+	return protocol.PluginServerDeclaration{ID: v.Name.String(), OnDemand: v.OnDemand, Runtime: pluginBackendRuntimes.mustWire(v.Runtime), Entry: v.Entry, Args: v.Args}
 }
 
 func presentPluginDiagnostic(v plugin.Diagnostic) (protocol.PluginDiagnostic, error) {
@@ -78,39 +82,78 @@ func presentPluginDiagnostic(v plugin.Diagnostic) (protocol.PluginDiagnostic, er
 	if err != nil {
 		return protocol.PluginDiagnostic{}, err
 	}
-	component := protocol.PluginComponent{Type: pluginComponentKinds.mustWire(v.Component.Kind)}
+	issue := protocol.PluginDiagnostic{Kind: pluginComponentKinds.mustWire(v.Component.Kind), Code: pluginDiagnosticCodes.mustWire(v.Code)}
 	if named {
-		component.Name = new(v.Component.Name)
+		issue.ComponentID = v.Component.Name
 	}
-	return protocol.PluginDiagnostic{Component: component, Code: pluginDiagnosticCodes.mustWire(v.Code)}, nil
+	return issue, nil
 }
 
-func presentPluginRelease(release plugin.Release) (protocol.PluginRelease, error) {
+func releaseSummary(release plugin.Release) protocol.ReleaseSummary {
+	return protocol.ReleaseSummary{Digest: release.Digest().String(), Name: release.Name(), PackageVersion: release.Version(), Description: release.Description(), Isolated: release.Isolated()}
+}
+
+func presentPluginRelease(id protocol.ReleaseID, release plugin.Release) (*protocol.Release, error) {
 	v := release.Declaration()
 	diagnostics, err := presentAllOrError(v.Diagnostics, presentPluginDiagnostic)
 	if err != nil {
-		return protocol.PluginRelease{}, err
+		return nil, err
 	}
-	return protocol.PluginRelease{
-		ReleaseSummary: protocol.ReleaseSummary{Digest: release.Digest().String(), Name: v.Name, PackageVersion: v.Version, Description: v.Description, Isolated: v.Isolated},
-		ReleaseDeclarations: protocol.ReleaseDeclarations{
-			Components:    presentAll(v.Components, presentClientComponent),
-			TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
-			Points: presentAll(v.Points, func(value plugin.Point) protocol.PluginPoint {
-				return protocol.PluginPoint{ID: value.ID.String(), Contract: value.Contract.String()}
-			}),
-			PointValues: presentAll(v.PointValues, func(value plugin.PointValue) protocol.PluginPointValue {
-				return protocol.PluginPointValue{ID: value.ID.String(), Contract: value.Contract.String(), Value: value.Value.String()}
-			}),
-			Contributions: presentAll(v.Contributions, presentContribution),
-			Servers:       presentAll(v.Servers, presentPluginServerDeclaration),
-			Inputs:        presentAll(v.Inputs, presentPluginInput),
-			Themes:        presentAll(v.Themes, presentPluginTheme),
-			Locales: presentAll(v.Locales, func(item plugin.Locale) protocol.PluginLocale {
-				return protocol.PluginLocale{Tag: item.Tag, Title: item.Title}
-			}),
-			Skills:      presentAll(v.Skills, presentPluginSkill),
-			Diagnostics: diagnostics},
+
+	installation, err := identity.ParseInstallation(id.InstallationID)
+	if err != nil {
+		return nil, err
+	}
+	origin, err := mcpserver.InstallationOrigin(installation)
+	if err != nil {
+		return nil, err
+	}
+	components, err := presentAllOrError(v.Components, func(c plugin.ClientComponent) (protocol.PluginClientComponent, error) {
+		return presentClientComponent(origin, c)
+	})
+	if err != nil {
+		return nil, err
+	}
+	contributions, err := presentAllOrError(v.Contributions, func(c plugin.Contribution) (protocol.PluginContribution, error) { return presentContribution(id, c) })
+	if err != nil {
+		return nil, err
+	}
+	points, err := presentAllOrError(v.Points, func(p plugin.Point) (protocol.PluginPoint, error) {
+		contract, err := plugincontract.ParsePoint(p.Contract.Bytes())
+		if err != nil {
+			return protocol.PluginPoint{}, err
+		}
+		d := contract.Definition()
+		return protocol.PluginPoint{ID: p.ID.String(), Contract: d.Reference, Scope: d.Scope, Composition: string(d.Composition), Ordering: string(d.Ordering), Optional: d.Optional, Attributes: d.Applicability, Value: d.Value}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	values, err := presentAllOrError(v.PointValues, func(p plugin.PointValue) (protocol.PluginPointValue, error) {
+		contract, err := plugincontract.ParsePoint(p.Contract.Bytes())
+		if err != nil {
+			return protocol.PluginPointValue{}, err
+		}
+		source := protocol.Source{InstallationID: id.InstallationID, Release: id.Release, ContributionID: p.ID.String(), Contract: contract.Definition().Reference, ContractDigest: p.Contract.Digest().String()}
+		return protocol.PluginPointValue{ID: p.ID.String(), Contract: source.Contract, Source: source, Value: p.Value.Bytes()}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &protocol.Release{ReleaseID: id, Summary: releaseSummary(release), ReleaseDeclarations: protocol.ReleaseDeclarations{
+		Assets: presentAll(v.Assets, func(a plugin.Asset) protocol.Asset {
+			return protocol.Asset{Path: a.Path, Purpose: protocol.AssetPurpose(a.Purpose), ComponentID: a.ComponentID, Bytes: strconv.FormatInt(a.Bytes, 10), MediaType: assetMediaType(a.Path), SHA256: a.Digest.String()}
+		}),
+		Components: components, TerminalViews: presentAll(v.TerminalViews, presentTerminalView),
+		Points: points, Values: values, Contributions: contributions,
+		Servers: presentAll(v.Servers, presentPluginServerDeclaration),
+		Inputs:  presentAll(v.Inputs, presentPluginInput),
+		Themes:  presentAll(v.Themes, presentPluginTheme),
+		Locales: presentAll(v.Locales, func(item plugin.Locale) protocol.PluginLocale {
+			return protocol.PluginLocale{Tag: item.Tag, Title: item.Title}
+		}),
+		Skills:      presentAll(v.Skills, presentPluginSkill),
+		Diagnostics: diagnostics},
 	}, nil
 }
 
@@ -134,22 +177,44 @@ func presentAllOrError[T, R any](values []T, present func(T) (R, error)) ([]R, e
 	return presented, nil
 }
 
-func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientComponent {
+func presentClientComponent(origin mcpserver.Origin, value plugin.ClientComponent) (protocol.PluginClientComponent, error) {
 	var selector *protocol.PluginRendererSelector
-	if value.Selector != nil {
-		selector = &protocol.PluginRendererSelector{Type: value.Selector.Kind, Name: value.Selector.Name, Server: value.Selector.Server.String(), Shape: value.Selector.Shape}
+	if v := value.Selector; v != nil {
+		selector = &protocol.PluginRendererSelector{Kind: v.Kind, Name: v.Name, Shape: v.Shape}
+		if v.Kind == extension.RendererMCPTool {
+			server, err := mcpserver.NewID(origin, v.Server)
+			if err != nil {
+				return protocol.PluginClientComponent{}, err
+			}
+			selector.ServerID = server.Key()
+		}
 	}
-	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, Contribution: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, InlineResult: value.InlineResult}
+	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView, Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, ContributionID: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, InlineResult: value.InlineResult}, nil
 }
 
-func presentContribution(value plugin.Contribution) protocol.PluginContribution {
-	presented := protocol.PluginContribution{SelectionRoles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun, ID: value.ID.String(), Server: value.Server.String(), Contract: value.Contract.String(), Requires: []protocol.PluginRequirement{}}
+func presentContribution(id protocol.ReleaseID, value plugin.Contribution) (protocol.PluginContribution, error) {
+	contract, err := plugincontract.ParseCapability(value.Contract.Bytes())
+	if err != nil {
+		return protocol.PluginContribution{}, err
+	}
+	config := contract.Config()
+	source := protocol.Source{InstallationID: id.InstallationID, Release: id.Release, ContributionID: value.ID.String(), Contract: config.Reference, ContractDigest: value.Contract.Digest().String()}
+	presented := protocol.PluginContribution{
+		ID: value.ID.String(), ServerID: value.Server.String(), Source: source, Composition: string(config.Composition), Scope: config.Scope,
+		Roles: value.SelectionRoles(), Background: value.Background, AfterRun: value.AfterRun,
+		Operations: presentAll(contract.Methods(), func(method frame.Method) protocol.PluginOperation {
+			return describePluginOperation(config.Reference, method)
+		}),
+	}
 	for _, requirement := range value.Requires {
-		presented.Requires = append(presented.Requires, protocol.PluginRequirement{ID: requirement.ID.String(), Contract: requirement.Contract.String(), Optional: requirement.Optional})
+		required, err := plugincontract.ParseCapability(requirement.Contract.Bytes())
+		if err != nil {
+			return protocol.PluginContribution{}, err
+		}
+		presented.Requirements = append(presented.Requirements, protocol.PluginRequirement{ID: requirement.ID.String(), Contract: required.Config().Reference, Optional: requirement.Optional})
 	}
-	return presented
+	return presented, nil
 }
-
 func presentInstallation(inspection plugins.Inspection) (*protocol.PluginInstallation, error) {
 	view := inspection.View
 	realization, err := presentPluginRealization(inspection.Realization)
@@ -168,18 +233,22 @@ func presentInstallation(inspection plugins.Inspection) (*protocol.PluginInstall
 	for _, name := range view.DisabledServers {
 		disabledServers = append(disabledServers, name.String())
 	}
-	selected, err := presentPluginRelease(inspection.Selected)
-	if err != nil {
-		return nil, err
+
+	source := protocol.PackageSource{Kind: protocol.PackageCatalog, CatalogID: view.Source.CatalogID, EntryID: view.Source.EntryID, Ref: view.Source.Ref, SHA256: view.Source.SHA256.String()}
+	if source.Ref != "" {
+		source.Kind = protocol.PackageUpload
 	}
-	result := &protocol.PluginInstallation{Realization: realization, Presentation: presentation, ID: view.ID.String(), Source: view.Source, Selected: selected, Enabled: view.Enabled, InputStates: inputStates, DisabledServers: disabledServers, DisabledSkills: slices.Clone(view.DisabledSkills)}
-	result.FollowCatalog = inspection.FollowCatalog
+	result := &protocol.PluginInstallation{
+		Version: inspection.Version, Realization: realization, Presentation: presentation,
+		ID: view.ID.String(), Source: source, Selected: releaseSummary(inspection.Selected),
+		Enabled: view.Enabled, Inputs: inputStates, DisabledServers: disabledServers, DisabledSkills: slices.Clone(view.DisabledSkills),
+		FollowCatalogID: inspection.FollowCatalog,
+	}
+	for _, server := range inspection.Realization.UnavailableBackends {
+		result.UnavailableBackends = append(result.UnavailableBackends, server.String())
+	}
 	if inspection.Staged != nil {
-		staged, err := presentPluginRelease(*inspection.Staged)
-		if err != nil {
-			return nil, err
-		}
-		result.Staged = &staged
+		result.Staged = new(releaseSummary(*inspection.Staged))
 	}
 	return result, nil
 }
@@ -189,12 +258,12 @@ func presentPluginInputStates(inputs map[string]plugin.InputState) (map[string]p
 	for id, input := range inputs {
 		switch input.Presence() {
 		case plugin.InputUnset:
-			states[id] = protocol.PluginInputState{Type: protocol.PluginInputUnset}
+			states[id] = protocol.PluginInputState{State: protocol.PluginInputUnset}
 		case plugin.InputConfigured:
-			states[id] = protocol.PluginInputState{Type: protocol.PluginInputConfigured}
+			states[id] = protocol.PluginInputState{State: protocol.PluginInputConfigured}
 		case plugin.InputValue:
 			value, _ := input.Value()
-			states[id] = protocol.PluginInputState{Type: protocol.PluginInputValue, Value: new(value)}
+			states[id] = protocol.PluginInputState{State: protocol.PluginInputValue, Value: new(value)}
 		default:
 			return nil, fmt.Errorf("plugin: project input presence %q", input.Presence())
 		}
@@ -205,15 +274,11 @@ func presentPluginInputStates(inputs map[string]plugin.InputState) (map[string]p
 func presentPluginRealization(realization plugins.Realization) (protocol.PluginRealization, error) {
 	switch realization.Release {
 	case plugins.ReleaseAvailable:
-		var backends []string
-		for _, name := range realization.UnavailableBackends {
-			backends = append(backends, name.String())
-		}
-		return protocol.PluginRealization{Type: protocol.PluginRealizationAvailable, UnavailableBackends: backends}, nil
+		return protocol.PluginRealizationAvailable, nil
 	case plugins.ReleaseUnavailable:
-		return protocol.PluginRealization{Type: protocol.PluginRealizationReleaseUnavailable}, nil
+		return protocol.PluginRealizationUnavailable, nil
 	default:
-		return protocol.PluginRealization{}, fmt.Errorf("plugin: project release state %q", realization.Release)
+		return "", fmt.Errorf("plugin: project release state %q", realization.Release)
 	}
 }
 
@@ -230,12 +295,12 @@ func presentPluginPresentation(presentation plugins.Presentation) (protocol.Plug
 
 func presentTerminalView(view plugin.TerminalView) protocol.PluginTerminalView {
 	presented := protocol.PluginTerminalView{
-		ID: view.ID, Title: view.Title, Contribution: view.Contribution.String(), HostAction: view.HostAction,
+		ID: view.ID, Title: view.Title, ContributionID: view.Contribution.String(), HostAction: view.HostAction,
 	}
 	if view.List != nil {
 		presented.List = &protocol.PluginTerminalList{
 			Method: view.List.Method, Input: presentTerminalInputs(view.List.Input),
-			Rows: view.List.Rows, Key: view.List.Key, Refresh: protocol.RuntimeTopic(view.List.Refresh),
+			Rows: view.List.Rows, Key: view.List.Key, Refresh: protocol.TopicName(view.List.Refresh),
 			Columns: presentAll(view.List.Columns, func(column plugin.TerminalColumn) protocol.PluginTerminalColumn {
 				return protocol.PluginTerminalColumn(column)
 			}),
@@ -267,7 +332,7 @@ func presentTerminalInputs(inputs []plugin.InputBinding) []protocol.PluginTermin
 func presentTerminalBinding(binding plugin.Binding) protocol.PluginTerminalBinding {
 	presented := protocol.PluginTerminalBinding{Source: binding.Source, Field: binding.Field, Context: binding.Context}
 	if binding.Source == extension.TerminalBindingValue {
-		presented.Value = binding.Literal.String()
+		presented.Value = binding.Literal.Bytes()
 	}
 	if binding.Form != nil {
 		form := &protocol.PluginTerminalFormField{Title: binding.Form.Title, Kind: binding.Form.Kind, Options: slices.Clone(binding.Form.Options)}

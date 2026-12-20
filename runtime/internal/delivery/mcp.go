@@ -1,115 +1,42 @@
 package delivery
 
 import (
-	"context"
 	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
+	hostExecutables                Name = "host.executables"
 	MCPServersList                 Name = "mcp.servers"
 	MCPServersCreate               Name = "mcp.create"
 	MCPServersUpdate               Name = "mcp.update"
 	MCPServersDelete               Name = "mcp.delete"
 	mcpServersTest                 Name = "mcp.test"
 	mcpToolsExposure               Name = "mcp.exposure"
-	mcpToolsSetExposure            Name = "mcp.setExposure"
+	MCPToolsSetExposure            Name = "mcp.setExposure"
 	MCPToolsList                   Name = "mcp.tools"
 	MCPServersReconnect            Name = "mcp.reconnect"
 	MCPAuthorizationAttemptsCreate Name = "mcp.authorize"
 	mcpAuthorizationAttemptsGet    Name = "mcp.authorization"
 )
 
-func registerMCP(registry *Registry) {
-	registry.query(MethodMeta{Name: mcpToolsExposure, GoName: "GetMCPToolExposure", CapabilityRules: requires(protocol.FeatureMCP)}, func(service interface {
-		GetMCPToolExposure(context.Context, protocol.MCPServerRequest) (*protocol.MCPToolExposure, error)
-	}, ctx context.Context, request protocol.MCPServerRequest) (*protocol.MCPToolExposure, error) {
-		return service.GetMCPToolExposure(ctx, request)
-	})
-	registry.commandAck(MethodMeta{Name: mcpToolsSetExposure, GoName: "SetMCPToolExposure", CapabilityRules: requires(protocol.FeatureMCP)}, func(service interface {
-		SetMCPToolExposure(context.Context, protocol.SetMCPToolExposureRequest) error
-	}, ctx context.Context, request protocol.SetMCPToolExposureRequest) error {
-		return service.SetMCPToolExposure(ctx, request)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitMCPToolExposure(context.Context, protocol.SetMCPToolExposureRequest, atomicOutcome) error
-	}).commitMCPToolExposure))
-
-	registry.query(MethodMeta{
-		Name: MCPServersList, GoName: "ListMCPServers",
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, func(service interface {
-		ListMCPServers(context.Context) (*protocol.List[protocol.MCPServer], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.MCPServer], error) {
-		return service.ListMCPServers(ctx)
-	})
-
-	registry.requiredReplayCommand(MethodMeta{
-		Name: MCPServersCreate, GoName: "CreateMCPServer",
-		Errors:          []string{protocol.ErrMCPServerAlreadyExists.Error(), protocol.ErrPluginUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, directoryReplay((*Handler).createMCPServer))
-
-	registry.requiredReplayCommand(MethodMeta{
-		Name: MCPServersUpdate, GoName: "UpdateMCPServer",
-		Errors:          []string{protocol.ErrMCPServerNotFound.Error(), protocol.ErrMCPOwnedByInstallation.Error(), protocol.ErrRevisionConflict.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, directoryReplay((*Handler).updateMCPServer))
-
-	registry.requiredReplayCommand(MethodMeta{
-		Name: MCPServersDelete, GoName: "DeleteMCPServer",
-		Errors:          []string{protocol.ErrMCPServerNotFound.Error(), protocol.ErrMCPOwnedByInstallation.Error(), protocol.ErrRevisionConflict.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, directoryReplay((*Handler).deleteMCPServer))
-
-	registry.query(MethodMeta{
-		Name: mcpServersTest, GoName: "TestMCPServer",
-		Errors:          []string{protocol.ErrPluginUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, func(service interface {
-		TestMCPServer(context.Context, protocol.MCPServerCandidate) (*protocol.MCPTestResult, error)
-	}, ctx context.Context, request protocol.MCPServerCandidate) (*protocol.MCPTestResult, error) {
-		return service.TestMCPServer(ctx, request)
-	})
-
-	registry.query(MethodMeta{
-		Name: MCPToolsList, GoName: "ListMCPTools",
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, func(service interface {
-		ListMCPTools(context.Context, protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error)
-	}, ctx context.Context, request protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error) {
-		return service.ListMCPTools(ctx, request)
-	})
-
-	registry.commandAck(MethodMeta{
-		Name: MCPServersReconnect, GoName: "ReconnectMCPServer",
-		Errors:          []string{protocol.ErrMCPServerNotFound.Error(), protocol.ErrMCPServerDisabled.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, func(service interface {
-		ReconnectMCPServer(context.Context, protocol.MCPServerID) error
-	}, ctx context.Context, request protocol.MCPServerRequest) error {
-		return service.ReconnectMCPServer(ctx, request.Server)
-	}).withOwnedReplay(atomicReplay((interface {
-		commitMCPReconnect(context.Context, protocol.MCPServerRequest, atomicOutcome) error
-	}).commitMCPReconnect))
-
-	registry.requiredReplayCommand(MethodMeta{
-		Name: MCPAuthorizationAttemptsCreate, GoName: "CreateMCPAuthorizationAttempt",
-		Result: reflect.TypeFor[*protocol.MCPAuthorizationAttemptRef](),
-		Errors: []string{
-			protocol.ErrMCPServerNotFound.Error(), protocol.ErrMCPServerDisabled.Error(),
-			protocol.ErrPluginUnavailable.Error(), protocol.ErrPluginCommandRetired.Error(),
-		},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, (*Handler).replayMCPAuthorization)
-
-	registry.query(MethodMeta{
-		Name: mcpAuthorizationAttemptsGet, GoName: "GetMCPAuthorizationAttempt",
-		Errors:          []string{protocol.ErrMCPAuthorizationAttemptNotFound.Error(), protocol.ErrPluginUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureMCP),
-	}, func(service interface {
-		GetMCPAuthorizationAttempt(context.Context, string) (*protocol.MCPAuthorizationAttempt, error)
-	}, ctx context.Context, request protocol.MCPAuthorizationAttemptRef) (*protocol.MCPAuthorizationAttempt, error) {
-		return service.GetMCPAuthorizationAttempt(ctx, request.AttemptID)
-	})
+func registerMCP(r *Registry) {
+	meta := func(name Name, goName string, result reflect.Type, kinds ...error) MethodMeta {
+		failures := append([]error{protocol.ErrConnectorUnavailable}, kinds...)
+		return MethodMeta{Name: name, GoName: goName, Result: result, Errors: failures, CapabilityRules: requires(protocol.FeatureMCP)}
+	}
+	r.query(MethodMeta{Name: hostExecutables, GoName: "ListExecutables", CapabilityRules: requires(protocol.FeatureMCP)}, (*Handler).ListExecutables)
+	r.query(meta(MCPServersList, "ListMCPServers", nil), (*Handler).ListMCPServers)
+	server := reflect.TypeFor[*protocol.MCPServer]()
+	r.command(meta(MCPServersCreate, "CreateMCPServer", server, protocol.ErrServerExists, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), directoryReplay((*Handler).createMCPServer))
+	r.command(meta(MCPServersUpdate, "UpdateMCPServer", server, protocol.ErrServerManaged, protocol.ErrNotFound, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), directoryReplay((*Handler).updateMCPServer))
+	r.command(meta(MCPServersDelete, "DeleteMCPServer", reflect.TypeFor[*protocol.Removed](), protocol.ErrNotFound, protocol.ErrServerManaged, protocol.ErrServerBusy), directoryReplay((*Handler).deleteMCPServer))
+	registerExternalCommand(r, meta(mcpServersTest, "TestMCPServer", nil, protocol.ErrTestForbidden, protocol.ErrNotFound), (*Handler).testMCPServer)
+	r.command(meta(MCPServersReconnect, "ReconnectMCPServer", server, protocol.ErrNotFound, protocol.ErrServerDisabled), atomicReplay((*Handler).commitMCPReconnect))
+	r.query(meta(MCPToolsList, "ListMCPTools", nil), (*Handler).ListMCPTools)
+	r.query(meta(mcpToolsExposure, "ListMCPExposures", nil), (*Handler).ListMCPExposures)
+	r.command(meta(MCPToolsSetExposure, "SetMCPToolExposure", reflect.TypeFor[*protocol.MCPExposure](), protocol.ErrNotFound, protocol.ErrSourceChanged), atomicReplay((*Handler).commitMCPToolExposure))
+	r.command(meta(MCPAuthorizationAttemptsCreate, "AuthorizeMCPServer", reflect.TypeFor[*protocol.MCPAuthorization](), protocol.ErrNotFound, protocol.ErrAuthInProgress, protocol.ErrAuthUnsupported), (*Handler).replayMCPAuthorization)
+	r.query(meta(mcpAuthorizationAttemptsGet, "GetMCPAuthorization", nil, protocol.ErrAuthExpired), (*Handler).GetMCPAuthorization)
 }

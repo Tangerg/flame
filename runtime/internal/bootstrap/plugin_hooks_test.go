@@ -23,18 +23,11 @@ import (
 
 func activateHookProvider(t *testing.T, api *protocolFixture) string {
 	t.Helper()
-	ctx := protocolLifecycleContext(t.Context())
-	installed, err := api.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: filepath.Join(firstPartyPackages, "hooks")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := api.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: installed.InstallationID, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := api.SelectPluginProvider(ctx, protocol.SelectPluginProviderRequest{Role: "flame.hooks.v1", InstallationID: installed.InstallationID, Contribution: "hook-provider"}); err != nil {
-		t.Fatal(err)
-	}
-	return installed.InstallationID
+	r := &poMCPRuntime{t: t, Instance: api.host, api: api}
+	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "hooks"), fixtureCommandKey("install-hooks"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-hooks"))
+	r.must(delivery.BindingsChoose, r.choose("flame.hooks.v1", installed.ID, "hook-provider"), fixtureCommandKey("activate-hooks"))
+	return installed.ID
 }
 
 func writeHookSource(t *testing.T, root string, rules string) {
@@ -82,7 +75,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "hook-effects")); err != nil || string(content) != "once\n" {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
-	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, protocol.CallMetadata{IdempotencyKey: "remove-held-hooks"})
+	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, r.uninstall(id), protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("remove-held-hooks")})
 	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("captured source was not retained: %v", blocked.Failure)
 	}
@@ -99,7 +92,8 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if err := current.Close(); err != nil {
 		t.Fatal(err)
 	}
-	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: id}, "remove-released-hooks")
+	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), "disable-released-hooks")
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(id), fixtureCommandKey("remove-released-hooks"))
 }
 
 func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
@@ -110,60 +104,74 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`)
 	writeHookSource(t, cfg.defaultWorkspacePath, "{")
 	r := poMCPOpen(t, cfg)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, "hook-session").(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, fixtureCommandKey("hook-session")).(*protocol.SessionInfo)
 	start := func(key string) protocol.OperationResult {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}}, protocol.CallMetadata{IdempotencyKey: key})
-		if result.Events != nil {
-			for _, err := range result.Events {
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
+		watch := observeBefore(t, t.Context(), r.api, session.ID)
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(&watch.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}}, protocol.CommandOptions{IdempotencyKey: key})
+		if result.Failure == nil {
+			watch.rootID = result.Value.(*protocol.Started).RunID
+			awaitBoundary(t, watch, key)
+		} else {
+			watch.cancel()
 		}
 		return result
 	}
-	if result := start("without-hook-provider"); result.Failure != nil {
+	if result := start(fixtureCommandKey("without-hook-provider")); result.Failure != nil {
 		t.Fatalf("absent optional hooks prevented execution: %v", result.Failure)
 	}
 	id := activateHookProvider(t, r.api)
 	requireDisconnectedBackend(t, r, id)
-	if result := start("global-policy"); result.Failure == nil {
+	if result := start(fixtureCommandKey("global-policy")); result.Failure == nil {
 		t.Fatal("installed global policy did not block the prompt")
 	}
-	waitCallContributorState(t, r, id, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, id, protocol.MCPServerReady)
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "global-hook-effect")); err != nil || string(content) != "x" {
 		t.Fatalf("untrusted malformed project prevented the global command: %q %v", content, err)
 	}
-	if _, err := r.api.ListHooks(protocolLifecycleContext(t.Context()), protocol.ListHooksRequest{}); err == nil {
+	query := protocol.WorkspaceRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}
+	if _, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query); err == nil {
 		t.Fatal("management inspection silently discarded malformed project configuration")
 	}
 	writeHookSource(t, cfg.defaultWorkspacePath, `{"hooks":[{"event":"UserPromptSubmit","inject":"trusted project"}]}`)
 	const trustMethod delivery.Name = "hooks.setTrust"
-	const trustKey = "trust-hook-project"
-	trust := protocol.SetHookTrustRequest{RepositoryRoot: cfg.defaultWorkspacePath, Trusted: true}
+	const trustKey = "test-command-trust-hook-project"
+	review, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust := protocol.SetHookTrustRequest{WorkspaceID: query.WorkspaceID, Version: review.Version, Trusted: true}
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	refused := r.Endpoint().Invoke(t.Context(), trustMethod, trust, protocol.CallMetadata{IdempotencyKey: trustKey})
+	refused := r.Endpoint().Invoke(t.Context(), trustMethod, trust, protocol.CommandOptions{IdempotencyKey: trustKey})
 	allowReceipt()
 	if refused.Failure == nil {
 		t.Fatal("trusted the repository despite a refused command receipt")
 	}
-	if view, err := r.api.ListHooks(protocolLifecycleContext(t.Context()), protocol.ListHooksRequest{}); err != nil || view == nil || view.RepositoryTrusted {
+	if view, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query); err != nil || view == nil || view.Trusted {
 		t.Fatalf("repository trust after a refused receipt = %+v, %v, want untrusted", view, err)
 	}
 	r.must(trustMethod, trust, trustKey)
-	view, err := r.api.ListHooks(protocolLifecycleContext(t.Context()), protocol.ListHooksRequest{})
-	if err != nil || !view.RepositoryTrusted || len(view.Hooks) != 2 {
+	view, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query)
+	if err != nil || !view.Trusted || len(view.Items) != 2 {
 		t.Fatalf("installed rules lost Runtime trust: %+v %v", view, err)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: id, Enabled: false}, "disable-hooks")
-	if result := start("without-enabled-hooks"); result.Failure != nil {
+	writeHookSource(t, cfg.defaultWorkspacePath, `{"hooks":[{"event":"UserPromptSubmit","inject":"updated project"}]}`)
+	changed, err := r.api.query[*protocol.Hooks](t.Context(), "hooks.list", query)
+	if err != nil || changed.Trusted || changed.Version == view.Version || changed.Items[1].Active {
+		t.Fatalf("changed repository inherited trust: %+v, %v", changed, err)
+	}
+	stale := protocol.SetHookTrustRequest{WorkspaceID: query.WorkspaceID, Version: view.Version, Trusted: true}
+	r.mustFail(trustMethod, stale, fixtureCommandKey("stale-trust"), protocol.ErrWorkspaceChanged)
+	stale.Version = changed.Version
+	r.must(trustMethod, stale, "trust-reviewed-replacement")
+	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), fixtureCommandKey("disable-hooks"))
+	if result := start(fixtureCommandKey("without-enabled-hooks")); result.Failure != nil {
 		t.Fatalf("disabled hooks still contributed rules: %v", result.Failure)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	view, err = r.api.ListHooks(protocolLifecycleContext(context.Background()), protocol.ListHooksRequest{})
-	if err != nil || !view.RepositoryTrusted || len(view.Hooks) != 0 {
-		t.Fatalf("disabled source or trust changed across restart: %+v %v", view, err)
+	view, err = r.api.query[*protocol.Hooks](context.Background(), "hooks.list", query)
+	if err != nil || view.Trusted || len(view.Items) != 0 {
+		t.Fatalf("disabled source retained effective trust across restart: %+v %v", view, err)
 	}
 	r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: session.ID}, "")
 }
@@ -172,12 +180,12 @@ func TestInstalledWaitingHookSurvivesCancelingTheParkedRun(t *testing.T) {
 	f := startRunWithHeldHook(t, hook.Notification)
 	f.releaseModel()
 	awaitBoundary(t, f.events, "the completed park")
-	pending, err := f.runtime.api.ListRequests(f.ctx, protocol.ListRequestsRequest{RootRunID: f.started.RunID})
+	pending, err := f.runtime.api.query[*protocol.Page[protocol.Request]](f.ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: f.started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("the notification has no committed interrupt: %+v, %v", pending, err)
 	}
 	f.waitForHookFile(t, f.hookStarted)
-	canceled, err := f.runtime.api.CancelRun(f.ctx, cancelRequest(t, f.runtime.api, f.started.RunID, "Cancel the parked Run during its notification"))
+	canceled, err := f.runtime.api.command[*protocol.Cancellation](f.ctx, "runs.cancel", cancelRequest(t, f.runtime.api, f.started.RunID, "Cancel the parked Run during its notification"))
 	if err != nil || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("the running notification blocked cancellation: %+v, %v", canceled, err)
 	}
@@ -188,11 +196,11 @@ func TestInstalledWaitingHookSurvivesCancelingTheParkedRun(t *testing.T) {
 func TestInstalledStopHookDoesNotDelayCancellation(t *testing.T) {
 	f := startRunWithHeldHook(t, hook.Stop)
 	request := cancelRequest(t, f.runtime.api, f.started.RunID, "Cancel while the stop notification is held")
-	key := protocol.CallMetadata{IdempotencyKey: "cancel-with-stop-hook"}
+	key := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("cancel-with-stop-hook")}
 	replies := make(chan protocol.OperationResult, 1)
 	go func() { replies <- f.runtime.Endpoint().Invoke(f.ctx, delivery.RunsCancel, request, key) }()
 	f.waitForHookFile(t, f.hookStarted)
-	stopped, err := f.runtime.api.GetRun(f.ctx, getRunRequest(t, f.runtime.api, f.started.RunID))
+	stopped, err := f.runtime.api.query[*protocol.RunDetail](f.ctx, "runs.get", getRunRequest(t, f.runtime.api, f.started.RunID))
 	if err != nil || stopped.Run.Outcome == nil || stopped.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Errorf("the stop hook has no committed cancellation: %+v, %v", stopped, err)
 	}
@@ -291,8 +299,8 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	if err := watcher.Add(workspace); err != nil {
 		t.Fatal(err)
 	}
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, runtime.api, workspace), Title: "observe Run lifecycle hook",
 	})
 	if err != nil {

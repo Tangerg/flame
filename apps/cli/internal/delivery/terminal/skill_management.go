@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -27,13 +26,13 @@ func (s *skillScreens) ShowDiscoveredSkills(name string) {
 }
 
 func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
-	workspace := s.session.current.Workspace.Path
-	return &readerQuery{status: "loading skill detail", follows: followsTopic(protocol.TopicSkillsChanged), read: func(ctx context.Context) (readerDocument, error) {
-		detail, err := s.service.InspectSkill(ctx, workspace, name)
+	bound := s.session.current.Workspace
+	return &readerQuery{status: "loading skill detail", follows: followsTopic(protocol.TopicSkills), read: func(ctx context.Context) (readerDocument, error) {
+		detail, err := s.service.InspectSkill(ctx, bound.ID, name)
 		if err != nil {
 			return readerDocument{}, err
 		}
-		return readerDocument{Title: detail.Name, Detail: string(detail.Scope) + format.Separator + detail.Revision, Sections: []toolSection{
+		return readerDocument{Title: detail.Name, Detail: string(detail.Scope) + format.Separator + detail.Digest, Sections: []toolSection{
 			{Title: "Source", Style: toolSectionParagraph, Text: detail.Path},
 			{Title: instructionsSectionTitle, Style: toolSectionParagraph, Text: detail.Instructions},
 		}}, nil
@@ -41,25 +40,25 @@ func (s *skillScreens) skillDetailReaderQuery(name string) *readerQuery {
 }
 
 func (s *skillScreens) discoveredSkillsReaderQuery() *readerQuery {
-	workspace := s.session.current.Workspace.Path
+	bound := s.session.current.Workspace
 	return &readerQuery{
 		status:  "loading discovered skills",
-		follows: followsTopic(protocol.TopicSkillsChanged),
+		follows: followsTopic(protocol.TopicSkills),
 		read: func(ctx context.Context) (readerDocument, error) {
-			discovered, err := s.service.Discover(ctx, workspace)
+			discovered, err := s.service.Discover(ctx, bound.ID)
 			if err != nil {
 				return readerDocument{}, err
 			}
-			return discoveredSkillsDocument(workspace, discovered), nil
+			return discoveredSkillsDocument(bound.Path, discovered), nil
 		},
 	}
 }
 
-func discoveredSkillsDocument(workspacePath string, catalog protocol.SkillDiscovery) readerDocument {
-	discovered := catalog.Skills
+func discoveredSkillsDocument(workspacePath string, catalog protocol.Discovered) readerDocument {
+	discovered := catalog.Data
 	lines := make([]string, 0, len(discovered))
 	for _, skill := range discovered {
-		line := workspace.DiscoveredSkillKey(skill)
+		line := string(skill.Scope) + "/" + skill.Name
 		if skill.Description != "" {
 			line += "  " + skill.Description
 		}
@@ -79,12 +78,12 @@ func (s *skillScreens) ShowSkillProposals() {
 }
 
 func (s *skillScreens) skillProposalsReaderQuery() *readerQuery {
-	workspace := s.session.current.Workspace.Path
+	bound := s.session.current.Workspace
 	return &readerQuery{
 		status:  "loading skill proposals",
-		follows: followsTopic(protocol.TopicSkillsChanged),
+		follows: followsTopic(protocol.TopicSkills),
 		read: func(ctx context.Context) (readerDocument, error) {
-			proposals, err := s.service.Proposals(ctx, workspace)
+			proposals, err := s.service.Proposals(ctx, bound.ID)
 			if err != nil {
 				return readerDocument{}, err
 			}
@@ -93,21 +92,21 @@ func (s *skillScreens) skillProposalsReaderQuery() *readerQuery {
 	}
 }
 
-func skillProposalsDocument(proposals []workspace.SkillProposal) readerDocument {
+func skillProposalsDocument(proposals []protocol.SkillProposal) readerDocument {
 	if len(proposals) == 0 {
 		return paragraphDocument("Skill proposals", "none pending", []string{"No Skill proposals are awaiting review."})
 	}
 	sections := make([]toolSection, 0, len(proposals)*2)
 	for _, proposal := range proposals {
-		provenance := string(proposal.Origin)
+		provenance := string(proposal.Origin) + " · " + proposal.Author.InstallationID + "/" + proposal.Author.ContributionID + " · " + proposal.Digest
 		if proposal.Revises {
 			provenance += " · revises existing skill"
 		}
-		if proposal.SourceSession != "" {
-			provenance += " · session " + shortIdentity(proposal.SourceSession)
+		if proposal.SourceSessionID != "" {
+			provenance += " · session " + shortIdentity(proposal.SourceSessionID)
 		}
 		sections = append(sections,
-			toolSection{Title: proposal.Key(), Style: toolSectionParagraph, Text: proposal.Description + "\n" + provenance},
+			toolSection{Title: proposalKey(proposal), Style: toolSectionParagraph, Text: proposal.Description + "\n" + provenance},
 			toolSection{Title: instructionsSectionTitle, Style: toolSectionParagraph, Text: proposal.Instructions, Links: true},
 		)
 	}
@@ -115,16 +114,16 @@ func skillProposalsDocument(proposals []workspace.SkillProposal) readerDocument 
 }
 
 func (s *skillScreens) ArchiveSkill(name string) error {
-	return s.changeSkillLifecycle("archiving skill", name, s.service.Archive)
+	return s.changeSkillLifecycle("archiving skill", name, protocol.SkillArchived)
 }
 
 func (s *skillScreens) RestoreSkill(name string) error {
-	return s.changeSkillLifecycle("restoring skill", name, s.service.Restore)
+	return s.changeSkillLifecycle("restoring skill", name, protocol.SkillActive)
 }
 
 func (s *skillScreens) changeSkillLifecycle(
 	status, name string,
-	change func(context.Context, string) error,
+	state protocol.SkillState,
 ) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -133,7 +132,7 @@ func (s *skillScreens) changeSkillLifecycle(
 	s.status.note(status + " " + name)
 	started := s.tasks.admissionMutation(skillOperation,
 		func(ctx context.Context) (string, error) {
-			return name, change(ctx, name)
+			return name, s.service.SetSkillState(ctx, name, state)
 		},
 		func(changed string, err error) {
 			if err != nil {
@@ -149,16 +148,15 @@ func (s *skillScreens) changeSkillLifecycle(
 	return nil
 }
 
-type skillProposalDecision struct {
-	proposal  workspace.SkillProposal
-	reference workspace.SkillProposalReference
+func proposalKey(p protocol.SkillProposal) string {
+	return string(p.Scope) + "/" + p.Name + "@" + p.Version
 }
 
-type skillProposalVerdict uint8
+type skillProposalVerdict protocol.SkillDecision
 
 const (
-	approveSkillProposal skillProposalVerdict = iota + 1
-	rejectSkillProposal
+	approveSkillProposal = skillProposalVerdict(protocol.SkillApprove)
+	rejectSkillProposal  = skillProposalVerdict(protocol.SkillReject)
 )
 
 func (v skillProposalVerdict) title() string {
@@ -182,34 +180,22 @@ func (v skillProposalVerdict) progress() string {
 	return "rejecting"
 }
 
-func (v skillProposalVerdict) apply(ctx context.Context, service Skills, reference workspace.SkillProposalReference) error {
-	if v == approveSkillProposal {
-		return service.Approve(ctx, reference)
-	}
-	return service.Reject(ctx, reference)
-}
-
 func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict skillProposalVerdict) error {
 	identity = strings.TrimSpace(identity)
 	if identity == "" {
-		return errors.New("a proposal name, scope/name or scope/name@revision is required")
+		return errors.New("a proposal name, scope/name or scope/name@version is required")
 	}
-	workspace := s.session.current.Workspace.Path
+	bound := s.session.current.Workspace
 	s.status.note("loading skill proposal " + identity)
 	started := s.tasks.session(skillOperation,
-		func(ctx context.Context) (skillProposalDecision, error) {
-			proposals, err := s.service.Proposals(ctx, workspace)
+		func(ctx context.Context) (protocol.SkillProposal, error) {
+			proposals, err := s.service.Proposals(ctx, bound.ID)
 			if err != nil {
-				return skillProposalDecision{}, err
+				return protocol.SkillProposal{}, err
 			}
-			proposal, err := resolveSkillProposal(proposals, identity)
-			if err != nil {
-				return skillProposalDecision{}, err
-			}
-			reference, err := proposal.Reference(workspace)
-			return skillProposalDecision{proposal: proposal, reference: reference}, err
+			return resolveSkillProposal(proposals, identity)
 		},
-		func(decision skillProposalDecision, err error) {
+		func(decision protocol.SkillProposal, err error) {
 			if err != nil {
 				s.message("load skill proposal failed: " + err.Error())
 				return
@@ -223,48 +209,55 @@ func (s *skillScreens) PrepareSkillProposalDecision(identity string, verdict ski
 	return nil
 }
 
-func resolveSkillProposal(proposals []workspace.SkillProposal, identity string) (workspace.SkillProposal, error) {
-	matches := make([]workspace.SkillProposal, 0, 1)
+func resolveSkillProposal(proposals []protocol.SkillProposal, identity string) (protocol.SkillProposal, error) {
+	matches := make([]protocol.SkillProposal, 0, 1)
 	for _, proposal := range proposals {
-		if proposal.Key() == identity || proposal.QualifiedName() == identity || proposal.Name == identity {
+		if proposalKey(proposal) == identity || string(proposal.Scope)+"/"+proposal.Name == identity || proposal.Name == identity {
 			matches = append(matches, proposal)
 		}
 	}
 	switch len(matches) {
 	case 0:
-		return workspace.SkillProposal{}, errors.New("skill proposal not found: " + identity)
+		return protocol.SkillProposal{}, errors.New("skill proposal not found: " + identity)
 	case 1:
 		return matches[0], nil
 	default:
-		return workspace.SkillProposal{}, errors.New("skill proposal name is ambiguous; use scope/name@revision from /skill-proposals")
+		return protocol.SkillProposal{}, errors.New("skill proposal name is ambiguous; use scope/name@version from /skill-proposals")
 	}
 }
 
-func (s *skillScreens) confirmSkillProposalDecision(decision skillProposalDecision, verdict skillProposalVerdict) {
+func (s *skillScreens) confirmSkillProposalDecision(decision protocol.SkillProposal, verdict skillProposalVerdict) {
 	var content strings.Builder
-	content.WriteString("Revision: " + decision.reference.Revision + "\n\n")
-	for _, section := range skillProposalsDocument([]workspace.SkillProposal{decision.proposal}).Sections {
+	content.WriteString("Revision: " + decision.Version + "\n\n")
+	for _, section := range skillProposalsDocument([]protocol.SkillProposal{decision}).Sections {
 		content.WriteString(section.Title + "\n" + section.Text + "\n\n")
 	}
 	question := "Decide this exact revision · PgUp/PgDn scroll"
 	s.confirm(verdict.title()+" Skill proposal", question, verdict.confirmation(), content.String(), func() {
-		s.decideSkillProposal(decision.reference, verdict)
+		s.decideSkillProposal(decision, verdict)
 	})
 }
 
-func (s *skillScreens) decideSkillProposal(reference workspace.SkillProposalReference, verdict skillProposalVerdict) {
+func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verdict skillProposalVerdict) {
 	verb := verdict.progress()
-	s.status.note(verb + " skill proposal " + reference.Name)
+	s.status.note(verb + " skill proposal " + proposal.Name)
 	started := s.tasks.admissionMutation(skillOperation,
-		func(ctx context.Context) (workspace.SkillProposalReference, error) {
-			return reference, verdict.apply(ctx, s.service, reference)
+		func(ctx context.Context) (protocol.Publication, error) {
+			return s.service.ReviewSkill(ctx, proposal, protocol.SkillDecision(verdict))
 		},
-		func(reviewed workspace.SkillProposalReference, err error) {
+		func(result protocol.Publication, err error) {
 			if err != nil {
 				s.message(verb + " skill proposal failed: " + err.Error())
 				return
 			}
-			s.message(verb + " skill proposal complete · " + string(reviewed.Scope) + "/" + reviewed.Name)
+			message := string(result.Decision) + " · " + string(proposal.Scope) + "/" + proposal.Name
+			if result.Decision == protocol.PublicationApproved {
+				message += " · publication " + string(result.State)
+			}
+			if result.Problem != nil {
+				message += " · " + result.Problem.Message
+			}
+			s.message(message)
 		},
 	)
 	if !started {

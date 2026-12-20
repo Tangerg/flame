@@ -1,4 +1,4 @@
-import type { ToolInvocation } from "@flame/runtime-client/wire";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { createDataQuery } from "@/extensions/dataQuery";
 import { useRuntimeGeneration } from "@/features/connection/public/runtime";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
@@ -9,7 +9,7 @@ export type PendingRunInput = {
   readonly childRunId: string | null;
 } & (
   | { readonly type: "question"; readonly prompt: string }
-  | { readonly type: "approval"; readonly tool: Pick<ToolInvocation, "name" | "title" | "source"> }
+  | { readonly type: "approval"; readonly tool: Pick<ToolCall, "name" | "title" | "source"> }
 );
 
 export const PENDING_RUN_INPUTS_KEY = "agent.pendingRunInputs";

@@ -10,57 +10,60 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type PointReference struct {
-	Installation identity.InstallationID
-	Contribution plugin.ContributionID
+type PointBinding struct {
+	Source plugin.ContributionSource
+	Value  framevalue.JSON
 }
 
-func (r PointReference) key() string { return r.Installation.String() + "/" + r.Contribution.String() }
-
-type PointBinding struct {
-	Reference PointReference
-	Digest    framevalue.Digest
-	Value     framevalue.JSON
+func pointKey(source plugin.ContributionSource) string {
+	return source.Installation.String() + "/" + source.Contribution.String()
 }
 
 const pointSelectionRule = "flame-point/1"
 
-func ResolvePoint(ctx context.Context, host framehost.Host, store Store, contract *plugincontract.Point, target plugincontract.PointContext, order []PointReference) ([]PointBinding, error) {
-	if !host.Valid() || contract == nil {
-		return nil, plugin.ErrInvalid
+func (b *Bindings) ResolvePoint(ctx context.Context, owner plugin.Dependency, id plugin.ContributionID, target plugincontract.PointContext, order []plugin.ContributionSource) ([]PointBinding, error) {
+	snapshots, err := b.installations.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	contract, err := declaredPoint(snapshots, owner, id)
+	if err != nil {
+		return nil, err
+	}
+	if target.Target.Scope != contract.Definition().Scope || target.Target.Scope == extension.ScopeCall || target.Target.Scope == extension.ScopeInstallation && target.Target.Reference != owner.InstallationID.String() {
+		return nil, ErrTarget
 	}
 	applicable, err := contract.Applicable(target)
 	if err != nil {
 		return nil, errors.Join(plugin.ErrInvalid, err)
 	}
-	snapshots, err := store.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	participants := collectPointParticipants(snapshots, contract.Identity(), target.Target)
-	if len(participants.declarations) == 0 {
-		return nil, plugin.ErrUnavailable
-	}
 	if !applicable {
+		if len(order) != 0 {
+			return nil, plugin.ErrInvalid
+		}
 		return []PointBinding{}, nil
 	}
-	if err := activatePointProviders(ctx, host, participants.providers); err != nil {
+	providers := pointProviders(snapshots, contract.Identity())
+	if err := activatePointProviders(ctx, b.host, providers); err != nil {
 		return nil, err
 	}
-	result, plan, err := capturePointComposition(ctx, host, contract, order)
+	result, plan, err := capturePointComposition(ctx, b.host, contract, order)
 	if err != nil {
 		return nil, err
 	}
-	if err := host.Admission().Admit(ctx, func(admitted context.Context) error {
-		if err := validatePointDeclaration(admitted, store, participants.declarations); err != nil {
+	if err := b.host.Admission().Admit(ctx, func(admitted context.Context) error {
+		current, found, err := b.installations.Get(admitted, owner.InstallationID)
+		if err != nil {
 			return err
 		}
-		_, err := host.ValidatePlanUnder(admitted, plan)
+		if !found || !current.Installation.Enabled() || current.Installation.Dependency() != owner {
+			return plugin.ErrStale
+		}
+		_, err = b.host.ValidatePlanUnder(admitted, plan)
 		return err
 	}); err != nil {
 		return nil, FrameworkError(err)
@@ -68,7 +71,22 @@ func ResolvePoint(ctx context.Context, host framehost.Host, store Store, contrac
 	return result, nil
 }
 
-func capturePointComposition(ctx context.Context, host framehost.Host, contract *plugincontract.Point, order []PointReference) ([]PointBinding, framehost.BindingPlan, error) {
+func declaredPoint(snapshots []plugin.Snapshot, owner plugin.Dependency, id plugin.ContributionID) (*plugincontract.Point, error) {
+	for _, snapshot := range snapshots {
+		if snapshot.Installation.Dependency() != owner || !snapshot.Installation.Enabled() {
+			continue
+		}
+		for _, point := range snapshot.Selected.Declaration().Points {
+			if point.ID == id {
+				return plugincontract.ParsePoint(point.Contract.Bytes())
+			}
+		}
+		return nil, plugin.ErrInvalid
+	}
+	return nil, plugin.ErrStale
+}
+
+func capturePointComposition(ctx context.Context, host framehost.Host, contract *plugincontract.Point, order []plugin.ContributionSource) ([]PointBinding, framehost.BindingPlan, error) {
 	point, _, err := dataPointDeclarations(contract)
 	if err != nil {
 		return nil, framehost.BindingPlan{}, err
@@ -81,17 +99,17 @@ func capturePointComposition(ctx context.Context, host framehost.Host, contract 
 	if err != nil {
 		return nil, framehost.BindingPlan{}, FrameworkError(err)
 	}
-	bound, err := bindPointCandidates(candidates)
+	bound, err := bindPointCandidates(contract, candidates)
 	if err != nil {
 		return nil, framehost.BindingPlan{}, err
 	}
-	keys, err := pointOrderKeys(order)
+	keys, err := bound.orderKeys(order)
 	if err != nil {
 		return nil, framehost.BindingPlan{}, err
 	}
-	composed, err := contract.Compose(bound.values, keys)
+	composed, err := contract.Resolve(bound.values, keys)
 	if err != nil {
-		return nil, framehost.BindingPlan{}, errors.Join(plugin.ErrUnavailable, err)
+		return nil, framehost.BindingPlan{}, errors.Join(plugin.ErrInvalid, err)
 	}
 	result := make([]PointBinding, 0, len(composed))
 	selected := make([]framehost.Candidate[framevalue.JSON, framevalue.JSON], 0, len(composed))
@@ -111,29 +129,17 @@ func capturePointComposition(ctx context.Context, host framehost.Host, contract 
 	return result, plan, nil
 }
 
-type pointParticipants struct {
-	declarations []plugin.Dependency
-	providers    []framehost.UnitRef
-}
-
-func collectPointParticipants(snapshots []plugin.Snapshot, contract framevalue.JSON, target framecall.Target) pointParticipants {
-	var participants pointParticipants
-	for _, snapshot := range snapshots {
-		if !snapshot.Installation.Enabled() {
+func pointProviders(snapshots []plugin.Snapshot, contract framevalue.JSON) []framehost.UnitRef {
+	var providers []framehost.UnitRef
+	for _, s := range snapshots {
+		if !s.Installation.Enabled() {
 			continue
 		}
-		declaration := snapshot.Selected.Declaration()
-		declaresTarget := target.Scope != extension.ScopeInstallation || target.Reference == snapshot.Installation.ID().String()
-		for _, definition := range declaration.Points {
-			if definition.Contract == contract && declaresTarget {
-				participants.declarations = append(participants.declarations, snapshot.Installation.Dependency())
-			}
-		}
-		if slices.ContainsFunc(declaration.PointValues, func(value plugin.PointValue) bool { return value.Contract == contract }) {
-			participants.providers = append(participants.providers, framehost.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: PointValuesUnit})
+		if slices.ContainsFunc(s.Selected.Declaration().PointValues, func(v plugin.PointValue) bool { return v.Contract == contract }) {
+			providers = append(providers, framehost.UnitRef{InstallationID: s.Installation.ID().Host(), Release: s.Selected.Digest(), UnitID: PointValuesUnit})
 		}
 	}
-	return participants
+	return providers
 }
 
 type boundPointCandidate struct {
@@ -146,14 +152,14 @@ type boundPointCandidates struct {
 	values []plugincontract.PointValue
 }
 
-func bindPointCandidates(candidates []framehost.Candidate[framevalue.JSON, framevalue.JSON]) (boundPointCandidates, error) {
+func bindPointCandidates(contract *plugincontract.Point, candidates []framehost.Candidate[framevalue.JSON, framevalue.JSON]) (boundPointCandidates, error) {
 	bound := boundPointCandidates{byKey: make(map[string]boundPointCandidate, len(candidates)), values: make([]plugincontract.PointValue, 0, len(candidates))}
 	for _, candidate := range candidates {
-		binding, err := readPointBinding(candidate)
+		binding, err := readPointBinding(contract, candidate)
 		if err != nil {
 			return boundPointCandidates{}, err
 		}
-		key := binding.Reference.key()
+		key := pointKey(binding.Source)
 		if _, exists := bound.byKey[key]; exists {
 			return boundPointCandidates{}, plugin.ErrInvalid
 		}
@@ -163,16 +169,17 @@ func bindPointCandidates(candidates []framehost.Candidate[framevalue.JSON, frame
 	return bound, nil
 }
 
-func pointOrderKeys(order []PointReference) ([]string, error) {
-	keys := make([]string, 0, len(order))
-	for _, reference := range order {
-		if err := reference.Installation.Validate(); err != nil {
-			return nil, err
+func (b boundPointCandidates) orderKeys(order []plugin.ContributionSource) ([]string, error) {
+	if order == nil {
+		return nil, nil
+	}
+	keys := make([]string, len(order))
+	for index, source := range order {
+		key := pointKey(source)
+		if candidate, found := b.byKey[key]; !found || source != candidate.binding.Source {
+			return nil, plugin.ErrStale
 		}
-		if err := reference.Contribution.Validate(); err != nil {
-			return nil, err
-		}
-		keys = append(keys, reference.key())
+		keys[index] = key
 	}
 	return keys, nil
 }
@@ -189,7 +196,7 @@ func activatePointProviders(ctx context.Context, host framehost.Host, providers 
 	return nil
 }
 
-func readPointBinding(candidate framehost.Candidate[framevalue.JSON, framevalue.JSON]) (PointBinding, error) {
+func readPointBinding(contract *plugincontract.Point, candidate framehost.Candidate[framevalue.JSON, framevalue.JSON]) (PointBinding, error) {
 	source := candidate.Source()
 	installation, err := identity.ParseHostInstallation(source.InstallationID)
 	if err != nil {
@@ -203,20 +210,7 @@ func readPointBinding(candidate framehost.Candidate[framevalue.JSON, framevalue.
 		return PointBinding{}, err
 	}
 	return PointBinding{
-		Reference: PointReference{Installation: installation, Contribution: contribution},
-		Digest:    source.Release, Value: candidate.Metadata,
+		Source: plugin.ContributionSource{Installation: installation, Release: source.Release, Contribution: contribution, Contract: contract.Definition().Reference, ContractDigest: contract.Identity().Digest()},
+		Value:  candidate.Metadata,
 	}, nil
-}
-
-func validatePointDeclaration(ctx context.Context, store Store, declarations []plugin.Dependency) error {
-	for _, declaration := range declarations {
-		current, found, err := store.Get(ctx, declaration.InstallationID)
-		if err != nil {
-			return err
-		}
-		if found && current.Installation.Enabled() && current.Installation.Dependency() == declaration {
-			return nil
-		}
-	}
-	return plugin.ErrUnavailable
 }

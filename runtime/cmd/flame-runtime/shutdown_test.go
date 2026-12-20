@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"net/http"
 	"os"
@@ -16,9 +17,11 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -100,7 +103,7 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 		localruntime.ProductRootVariable + "=" + filepath.Join(root, "state"),
 		"FLAME_PROVIDER=anthropic", "FLAME_MODEL=claude-opus-5",
 		"FLAME_APIKEY=qualification-key", "FLAME_BASEURL=http://127.0.0.1:1",
-		"FLAME_SERVER_LISTEN=127.0.0.1:0", "FLAME_SERVER_NOLOCALTOKEN=true",
+		"FLAME_SERVER_LISTEN=127.0.0.1:0", "FLAME_SERVER_LOCALTOKENPATH=" + filepath.Join(root, "runtime-token"),
 		"OTEL_SDK_DISABLED=true",
 		"FLAME_TEST_RUNNER=" + daemon, "FLAME_TEST_RUNNER_JOINED=" + joined,
 		"FLAME_TEST_RUNNER_RELEASE=" + releasePath,
@@ -145,18 +148,22 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 		return found && address != ""
 	})
 	endpoint := "http://" + address
-	client, err := runtimeclient.Connect(ready, runtimeclient.RemoteConfig{Endpoint: endpoint})
+	token, err := localruntime.ReadToken(filepath.Join(root, "runtime-token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := runtimeclient.Connect(ready, runtimeclient.RemoteConfig{Endpoint: endpoint, Token: token.Value()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
 	waitForShutdownMilestone(t, ready, exited, diagnostics, func() bool {
-		servers, err := client.ListMCPServers(ready, protocol.CallOptions{})
+		servers, err := client.ListMCPServers(ready, protocol.ListMCPServersRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, server := range servers.Data {
-			if server.Status.Type == protocol.MCPServerConnected {
+			if server.State == protocol.MCPServerReady {
 				return true
 			}
 		}
@@ -190,6 +197,22 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("listener returned %s while the runner was finishing", response.Status)
+	}
+	request, err = http.NewRequestWithContext(live, http.MethodGet, endpoint+"/health/ready", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var state runtimehttp.ReadinessStatus
+	if err := json.UnmarshalRead(response.Body, &state); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusServiceUnavailable || state.Ready || state.State != "draining" {
+		t.Fatalf("draining runtime advertised new work: %s %+v", response.Status, state)
 	}
 	release()
 	select {

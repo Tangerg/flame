@@ -1,59 +1,81 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   type ComponentContext,
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import { asSessionId } from "@flame/runtime-client";
-import { stringifyJSON } from "@frame/sdk/json";
+import {
+  asSessionId,
+  type ExportFormat,
+  type RestorePreview,
+} from "@flame/runtime-client";
+import { AlertDialog, Button } from "@flame/ui";
 import { catalogs } from "./catalogs";
 import { createSessionImport } from "./importSession";
 
-type Format = "md" | "json" | "trajectory";
+type Review = {
+  review: RestorePreview;
+  workspace: string;
+  decide: (accepted: boolean) => void;
+};
 
 async function saveSessionExport(
   context: ComponentContext,
   sessionId: string,
-  format: Format,
+  format: ExportFormat,
   signal: AbortSignal,
 ): Promise<void> {
   signal.throwIfAborted();
-  let content: string;
-  if (format === "trajectory") {
-    const response = await context.track(() =>
-      context.runtime.sessions.exportTrajectory(
-        { sessionId: asSessionId(sessionId) },
-        signal,
-      ),
+  const { file, createdAt } = await context.track(async () => {
+    const { card } = await context.runtime.sessions.get(
+      asSessionId(sessionId),
+      signal,
     );
-    content = stringifyJSON(response.trajectory);
-  } else {
-    const response = await context.track(() =>
-      context.runtime.sessions.export(asSessionId(sessionId), format, signal),
+    return context.runtime.history.export(
+      {
+        sessionId,
+        historyId: card.session.historyId,
+        format,
+        ...(format === "trajectory" ? { includeChildren: true } : {}),
+      },
+      signal,
     );
-    if (format === "md" && response.markdown !== undefined)
-      content = response.markdown;
-    else if (format === "json" && response.artifact !== undefined)
-      content = stringifyJSON(response.artifact);
-    else
-      throw new Error(`Runtime sessions.export omitted its ${format} result.`);
-  }
+  });
+  const bytes = await context.track(() =>
+    context.runtime.content.read(file, signal),
+  );
   signal.throwIfAborted();
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const suffix = format === "trajectory" ? "-trajectory" : "";
+  const stamp = new Date(createdAt)
+    .toISOString()
+    .replace(/[:.]/g, "-")
+    .slice(0, 19);
   await context.saveFile({
-    filename: `flame-${sessionId}${suffix}-${stamp}.${format === "md" ? "md" : "json"}`,
-    mime:
-      format === "md"
-        ? "text/markdown;charset=utf-8"
-        : "application/json;charset=utf-8",
-    bytes: new TextEncoder().encode(content),
+    filename: `flame-${sessionId}-${format}-${stamp}.${format === "markdown" ? "md" : "json"}`,
+    mime: file.mediaType,
+    bytes,
   });
 }
 
 export function SessionTransfers({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
-  const [importSession] = useState(createSessionImport);
+  const [pending, setPending] = useState<Review>();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [importSession] = useState(() =>
+    createSessionImport(
+      (review, workspace, signal) =>
+        new Promise((resolve) => {
+          signal.throwIfAborted();
+          const stop = () => decide(false);
+          const decide = (accepted: boolean) => {
+            signal.removeEventListener("abort", stop);
+            setPending(undefined);
+            resolve(accepted);
+          };
+          signal.addEventListener("abort", stop, { once: true });
+          setPending({ review, workspace, decide });
+        }),
+    ),
+  );
   useEffect(() => {
     const stopImport = context.registerCommand({
       id: "import-json",
@@ -61,8 +83,8 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
       run: (invocation) => importSession(context, invocation, t),
     });
     const commands = [
-      { id: "markdown", label: t("export.markdown"), format: "md" },
-      { id: "json", label: t("export.json"), format: "json" },
+      { id: "markdown", label: t("export.markdown"), format: "markdown" },
+      { id: "json", label: t("export.json"), format: "archive" },
       { id: "trajectory", label: t("export.trajectory"), format: "trajectory" },
     ] as const;
     const stops = commands.map(({ id, label, format }) =>
@@ -80,5 +102,59 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
       for (const stop of stops) stop();
     };
   }, [context, importSession, t]);
-  return null;
+  if (!pending) return null;
+  const { review, workspace, decide } = pending;
+  const replacing = review.existing !== undefined;
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) decide(false);
+      }}
+    >
+      <AlertDialog.Backdrop>
+        <AlertDialog.Container size="sm" initialFocus={cancel}>
+          <AlertDialog.Dialog>
+            <AlertDialog.Header>
+              {replacing && <AlertDialog.Icon status="danger" />}
+              <AlertDialog.Heading>
+                {t(replacing ? "import.replace" : "import.create")}
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <AlertDialog.Description>
+                {t("import.review", {
+                  id: review.sessionId,
+                  workspace,
+                  roots: String(review.roots),
+                  items: String(review.items),
+                  effects: String(review.unresolved.length),
+                })}
+                {review.existing &&
+                  " " +
+                    t("import.overwrite", {
+                      history: review.existing.historyId,
+                    })}
+              </AlertDialog.Description>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button
+                ref={cancel}
+                variant="tertiary"
+                onClick={() => decide(false)}
+              >
+                {t("import.cancel")}
+              </Button>
+              <Button
+                variant={replacing ? "danger" : "primary"}
+                onClick={() => decide(true)}
+              >
+                {t(replacing ? "import.replace" : "import.create")}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
+  );
 }

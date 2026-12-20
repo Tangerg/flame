@@ -25,8 +25,8 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	}
 	model := newReplyStub("completed")
 	first, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "original history",
 	})
 	if err != nil {
@@ -42,22 +42,19 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	}
 
 	second, api, _ := openProtocolRuntime(t, model)
-	exported, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-	if err != nil || exported.Artifact == nil {
+	exported, err := api.exportArchive(ctx, session.ID)
+	if err != nil || exported == nil {
 		t.Fatalf("export = %+v, %v", exported, err)
 	}
-	rollback := protocol.RollbackSessionRequest{
-		SessionID: session.ID, ToRunID: started.RunID, RestoreType: protocol.RestoreFiles,
-		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
-	}
+	rollback := reviewRollback(t, second.Endpoint(), session.ID, started.RunID, protocol.RollbackFiles)
 	if _, err := callSessionRollback(ctx, second.Endpoint(), rollback, "restore-original-checkpoint"); err != nil {
 		t.Fatalf("original checkpoint is unavailable before import: %v", err)
 	}
 	if err := os.WriteFile(path, []byte("current material\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	exported.Artifact.Session.Title = "restored history"
-	imported, err := callSessionImport(ctx, second.Endpoint(), *exported.Artifact)
+	exported.Session.Title = "restored history"
+	imported, err := restoreArchive(ctx, second.Endpoint(), *exported)
 	if err != nil || imported.Session.Title != "restored history" {
 		t.Fatalf("import = %+v, %v", imported, err)
 	}
@@ -66,7 +63,9 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	}
 
 	third, _, _ := openProtocolRuntime(t, model)
-	if _, err := callSessionRollback(ctx, third.Endpoint(), rollback, "restore-replaced-checkpoint"); !errors.Is(err, protocol.ErrCheckpointUnavailable) {
+	proposal := historyProposal(t, third.Endpoint(), session.ID, started.RunID, protocol.HistoryRollback)
+	proposal.Scope = protocol.RollbackFiles
+	if _, err := third.Endpoint().Call[protocol.HistoryProposal, *protocol.HistoryPreview](ctx, "history.preview", proposal, protocol.CommandOptions{}); !errors.Is(err, protocol.ErrBoundaryInvalid) {
 		t.Fatalf("restored history reused its predecessor's file checkpoint: %v", err)
 	}
 	if content, err := os.ReadFile(path); err != nil || string(content) != "current material\n" {

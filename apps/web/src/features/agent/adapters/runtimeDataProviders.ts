@@ -46,31 +46,25 @@ export function registerAgentDataProviders(
     fetcher: async (_params, signal): Promise<PendingRunInputRead> => {
       const generation = connectionGeneration();
       if (!generation) throw new GenerationRetiredError("pending_inputs_read");
-      const pending = await runtimeClient().interrupts.list(undefined, signal).autoPagingToArray();
+      const pending = await runtimeClient().requests.list(undefined, signal).autoPagingToArray();
       if (connectionGeneration() !== generation)
         throw new GenerationRetiredError("pending_inputs_read");
       return {
         generation,
-        items: pending.flatMap(({ sessionId, rootRunId, interrupts }) =>
-          interrupts.map(({ itemId, runId, ...interrupt }): PendingRunInput => ({
-            sessionId,
-            itemId,
-            childRunId: runId === rootRunId ? null : runId,
-            ...(interrupt.type === "question"
-              ? {
-                  type: interrupt.type,
-                  prompt: interrupt.payload.question.fields[0]?.prompt ?? "",
-                }
-              : {
-                  type: interrupt.type,
-                  tool: {
-                    name: interrupt.payload.tool.name,
-                    title: interrupt.payload.tool.title,
-                    source: interrupt.payload.tool.source,
-                  },
-                }),
-          })),
-        ),
+        items: pending.map((request): PendingRunInput => ({
+          sessionId: request.sessionId,
+          itemId: request.itemId,
+          childRunId: request.runId === request.rootRunId ? null : request.runId,
+          ...(request.kind === "approval"
+            ? {
+                type: "approval",
+                tool: {
+                  name: request.options.proposal.tool.name,
+                  source: request.options.proposal.tool,
+                },
+              }
+            : { type: "question", prompt: request.prompt }),
+        })),
       };
     },
   });

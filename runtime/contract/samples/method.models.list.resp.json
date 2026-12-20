@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "model": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "name": "Claude Sonnet 4.5",
+      "limits": {
+        "context": "200000"
+      },
+      "enabled": true,
+      "default": false,
+      "deprecated": false,
+      "capabilities": {
+        "reasoning": true,
+        "tools": true,
+        "structured": false,
+        "efforts": [],
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "options": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "pricing": [
+        {
+          "aboveInput": "0",
+          "currency": "USD",
+          "input": "3",
+          "output": "15"
+        },
+        {
+          "aboveInput": "200000",
+          "currency": "USD",
+          "input": "6",
+          "output": "22.5"
+        }
+      ]
+    }
+  ]
+}

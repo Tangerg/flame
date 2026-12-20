@@ -42,7 +42,7 @@ export function runtimeServiceInspector(
         processGeneration,
         endpoint,
         service: {
-          server: { name: discovery.name, version: info.build },
+          server: { name: info.product, version: info.build },
           revision: info.revision,
           health: readiness.ready ? "ready" : "unhealthy",
         },

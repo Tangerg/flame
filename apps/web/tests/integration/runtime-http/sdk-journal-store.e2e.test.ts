@@ -1,4 +1,3 @@
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   createFlameClient,
   createHttpTransport,
@@ -11,7 +10,7 @@ import {
 import {
   HTTP_HEADERS,
   type CallPluginRequest,
-  type CallPluginResponse,
+  type PluginOutput,
 } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
@@ -19,7 +18,6 @@ import { operationBinding } from "@/features/plugins/adapters/packages";
 import { faultUnaryResponse } from "./transportFaults";
 import { within } from "./observation";
 import { METHODS } from "../../../../../plugins/memory/component/methods";
-import { CAPABILITY_JSON } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 
@@ -29,7 +27,7 @@ const memorySubmissions = [
     submit(client, binding, input) {
       return client.plugins.command(
         "memory-authoring",
-        { contract: CAPABILITY_JSON, method: METHODS.add, input },
+        { operation: METHODS.add, input },
         async () => binding,
         (value) => value,
       );
@@ -38,17 +36,17 @@ const memorySubmissions = [
   {
     name: "a caller-chosen key",
     async submit(client, binding, input) {
-      const response = await client.plugins.call(
-        { route: { ...binding, contract: CAPABILITY_JSON, method: METHODS.add }, input },
-        { idempotencyKey: "same-memory-command" },
+      const response = await client.plugins.invoke(
+        { ...binding, operation: METHODS.add, input },
+        { idempotencyKey: "same-memory-command-bound-to-scope" },
       );
       if (!response.output) throw new Error("Runtime did not return the Memory");
-      return parseJSON(response.output);
+      return response.output;
     },
   },
 ] satisfies {
   name: string;
-  submit(client: FlameClient, binding: PluginCommandBinding, input: string): Promise<unknown>;
+  submit(client: FlameClient, binding: PluginCommandBinding, input: unknown): Promise<unknown>;
 }[];
 
 describe("SDK mutation journal Runtime ownership", () => {
@@ -58,21 +56,46 @@ describe("SDK mutation journal Runtime ownership", () => {
 
   function memoryBinding(runtime: typeof original): PluginCommandBinding {
     const installation = runtime.initialManagedInstallation("memory");
-    const component = installation.selected.components.find(({ id }) => id === "memory")!;
-    const { installationId, digest, contribution } = operationBinding(installation, component)!;
-    return {
-      installationId,
-      digest,
-      contribution,
-      target: { scope: "installation", reference: installationId },
-    };
+    const component = installation.release.components.find(({ id }) => id === "memory")!;
+    const source = operationBinding(installation, component)!;
+    return { source, target: { scope: "installation", reference: source.installationId } };
   }
+
+  it("delivers a zero-wait plugin command after durable dispatch and then retrieves the original result", async () => {
+    const content = "Delivered separately from Memory invocation";
+    const command = original.client.plugins.invoke(
+      {
+        ...memoryBinding(original),
+        operation: METHODS.add,
+        input: { scope: "user", cwd: "", content },
+      },
+      { waitMs: 0 },
+    );
+    const key = command.idempotencyKey;
+    await expect(command).rejects.toMatchObject({
+      name: "MutationLookupError",
+      cause: { state: "pending", receipt: { key, method: "plugins.call", operation: METHODS.add } },
+    });
+    const proof = await original.client.commands.get({
+      key,
+      waitMs: original.discovery.limits.waitMs,
+    });
+    expect(proof).toMatchObject({
+      key,
+      state: "accepted",
+      outcome: "done",
+      body: { state: "included" },
+      decision: { state: "done", value: { output: { item: { content } } } },
+    });
+    await expect(command.retry()).resolves.toEqual(proof.decision?.value);
+    expect(original.client.plugins.commands()).toEqual([]);
+  }, 30_000);
 
   it.each(memorySubmissions)(
     "scopes $name to the store that admitted it",
     async ({ name, submit }) => {
-      const namespace = original.negotiated?.scope;
-      const replacementNamespace = replacement.negotiated?.scope;
+      const namespace = original.discovery?.scope;
+      const replacementNamespace = replacement.discovery?.scope;
       expect(namespace).toEqual(expect.any(String));
       expect(replacementNamespace).toEqual(expect.any(String));
       expect(replacementNamespace).not.toBe(namespace);
@@ -80,18 +103,25 @@ describe("SDK mutation journal Runtime ownership", () => {
       const storage = new MemoryMutationStorage();
       const committed: { key: string; output: unknown }[] = [];
       const open = (runtime: typeof original, fetcher?: typeof fetch) =>
-        createFlameClient(createHttpTransport({ baseUrl: runtime.baseUrl, fetch: fetcher }), {
-          capabilities: () => runtime.negotiated,
-          mutationStorage: storage,
-        });
+        createFlameClient(
+          createHttpTransport({
+            baseUrl: runtime.baseUrl,
+            localToken: runtime.localToken,
+            fetch: fetcher,
+          }),
+          {
+            capabilities: () => runtime.discovery,
+            mutationStorage: storage,
+          },
+        );
       const author = open(original, async (url, options) => {
         const response = await fetch(url, options);
         const { result } = (await response.clone().json()) as {
-          result?: { value: CallPluginResponse };
+          result?: { value: PluginOutput };
         };
         const key = rpcCommandKey(options?.body);
         if (!key || !result?.value?.output) return response;
-        committed.push({ key, output: parseJSON(result.value.output) });
+        committed.push({ key, output: result.value.output });
         await response.arrayBuffer();
         throw new TypeError("connection lost after the original Memory was saved");
       });
@@ -101,11 +131,11 @@ describe("SDK mutation journal Runtime ownership", () => {
         const originalBinding = memoryBinding(original);
         const replacementBinding = memoryBinding(replacement);
         const content = `Independent Memory receipts for ${name}.`;
-        const input = stringifyJSON({
+        const input = {
           scope: "user",
           cwd: "",
           content,
-        });
+        };
         await expect(submit(author, originalBinding, input)).rejects.toMatchObject({
           name: "RpcConnectionError",
         });
@@ -136,14 +166,15 @@ describe("SDK mutation journal Runtime ownership", () => {
   );
 
   it("preserves caller-chosen keys for commands with identical input", async () => {
-    const namespace = original.negotiated.scope;
+    const namespace = original.discovery.scope;
+    const binding = { ...memoryBinding(original), operation: METHODS.add };
     const request: CallPluginRequest = {
-      route: { ...memoryBinding(original), contract: CAPABILITY_JSON, method: METHODS.add },
-      input: stringifyJSON({
+      ...binding,
+      input: {
         scope: "project",
         cwd: original.root,
         content: "Same input, distinct commands",
-      }),
+      },
     };
     const firstKey = crypto.randomUUID();
     const secondKey = crypto.randomUUID();
@@ -152,7 +183,7 @@ describe("SDK mutation journal Runtime ownership", () => {
     let blockCleanup = false;
     let cleanupFailure: MutationJournalCleanupError | undefined;
     const options = {
-      capabilities: () => original.negotiated,
+      capabilities: () => original.discovery,
       mutationStorage: {
         get: (key: string) => storage.get(key),
         set: (key: string, value: unknown) => storage.set(key, value),
@@ -166,6 +197,7 @@ describe("SDK mutation journal Runtime ownership", () => {
     const author = createFlameClient(
       createHttpTransport({
         baseUrl: original.baseUrl,
+        localToken: original.localToken,
         fetch: async (url, init) => {
           if (lost.attempts() > 0) throw new Error("injected disconnect before receipt recovery");
           return lost.fetch(url, init);
@@ -181,10 +213,11 @@ describe("SDK mutation journal Runtime ownership", () => {
     const cold = createFlameClient(
       createHttpTransport({
         baseUrl: original.baseUrl,
+        localToken: original.localToken,
         fetch: async (url, init) => {
           const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
           if (method === "commands.retire") retirements++;
-          if (holdLookup && method === "plugins.getCommand") {
+          if (holdLookup && method === "commands.get") {
             lookupStarted.resolve();
             await releaseLookup.promise;
           }
@@ -204,33 +237,38 @@ describe("SDK mutation journal Runtime ownership", () => {
     });
 
     try {
-      await expect(author.plugins.call(request, { idempotencyKey: firstKey })).rejects.toSatisfy(
+      await expect(author.plugins.invoke(request, { idempotencyKey: firstKey })).rejects.toSatisfy(
         mutationSettlementIsUnknown,
       );
       await author.close();
-      const first = await cold.plugins.getCommand({ namespace, key: firstKey });
-      await expect(
-        cold.plugins.call(request, { idempotencyKey: secondKey }),
-      ).resolves.toMatchObject({
-        output: expect.any(String),
-      });
-      await expect(cold.plugins.getCommand({ namespace, key: secondKey })).resolves.toEqual(first);
-      const fresh = cold.plugins.call(request);
-      if (!("idempotencyKey" in fresh)) throw new Error("expected the new plugin command handle");
-      await expect(fresh).resolves.toMatchObject({ output: expect.any(String) });
-      expect(fresh.idempotencyKey).not.toBe(firstKey);
-      await expect(
-        cold.plugins.getCommand({ namespace, key: fresh.idempotencyKey }),
-      ).resolves.toEqual(first);
+      const second = await cold.plugins.invoke(request, { idempotencyKey: secondKey });
+      expect(second.output).toEqual(expect.any(Object));
+      const fresh = cold.plugins.invoke(request);
+      await expect(fresh).resolves.toMatchObject({ output: expect.any(Object) });
+      expect(new Set([firstKey, secondKey, fresh.idempotencyKey]).size).toBe(3);
+      for (const key of [firstKey, secondKey, fresh.idempotencyKey]) {
+        const lookup = await cold.commands.get({ key });
+        expect(lookup).toMatchObject({
+          state: "accepted",
+          receipt: {
+            scope: namespace,
+            key,
+            method: "plugins.call",
+            operation: binding.operation,
+            source: binding.source,
+          },
+          decision: { state: "done", value: { output: expect.any(Object) } },
+        });
+      }
       expect(cold.plugins.commands()).toMatchObject([
-        { idempotencyKey: firstKey, state: "recoverable", binding: request.route },
+        { idempotencyKey: firstKey, state: "recoverable", binding },
       ]);
       const pending = new PendingPluginCommands(signal, cold.plugins, (run) => run(signal));
       holdLookup = true;
       const checking = pending.observe(firstKey, "recover");
       await within(lookupStarted.promise, "the original plugin receipt lookup");
       expect(cold.plugins.commands()).toMatchObject([
-        { idempotencyKey: firstKey, state: "active", binding: request.route },
+        { idempotencyKey: firstKey, state: "active", binding },
       ]);
       expect(cold.plugins.commands()[0]).not.toHaveProperty("recover");
       expect(cold.plugins.commands()[0]).not.toHaveProperty("retire");
@@ -272,22 +310,23 @@ describe("SDK mutation journal Runtime ownership", () => {
     const client = createFlameClient(
       createHttpTransport({
         baseUrl: original.baseUrl,
+        localToken: original.localToken,
         fetch: (url, options) => {
           deliveries++;
           return fetch(url, options);
         },
       }),
-      { capabilities: () => selected.negotiated, mutationStorage: storage },
+      { capabilities: () => selected.discovery, mutationStorage: storage },
     );
     try {
-      const input = stringifyJSON({
+      const input = {
         scope: "user",
         cwd: "",
         content: "Prepared for the original store.",
-      });
+      };
       const prepared = client.plugins.command(
         "memory-preparation",
-        { contract: CAPABILITY_JSON, method: METHODS.add, input },
+        { operation: METHODS.add, input },
         async () => {
           const binding = memoryBinding(original);
           selected = replacement;

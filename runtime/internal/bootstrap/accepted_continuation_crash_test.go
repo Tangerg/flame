@@ -40,11 +40,11 @@ func acceptedCrashModel(t *testing.T, home string) chat.Model {
 					return nil, errors.New("accepted continuation lost its additional input")
 				}
 				message := chat.NewAssistantMessage(chat.NewTextPart("completed"))
-				return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonStop}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+				return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "approved_shell", Name: "shell", Arguments: `{"command":"printf executed >> effect.txt","description":"Write the effect"}`}))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	})}
 }
 
@@ -92,12 +92,12 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		runtime.registerContinuationMCP(upstream)
 	}
 	ctx := acceptedCrashContext(t)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "accepted crash"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "accepted crash"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	endpoint := host.Endpoint()
-	startOptions := runCommandOptions(endpoint, "start-crash-fixture", protocol.InterruptApproval)
+	startOptions := runCommandOptions(endpoint, fixtureCommandKey("start-crash-fixture"))
 	watch := observeBefore(t, ctx, api, session.ID)
 	startResult := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "write after approval"}}}, startOptions)
 	if startResult.Failure != nil {
@@ -106,7 +106,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	started := startResult.Value.(*protocol.Started)
 	watch.rootID = started.RunID
 	awaitBoundary(t, watch, "original approval")
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("pending=%+v, %v", pending, err)
 	}
@@ -145,7 +145,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "accepted-response.json"), encoded, 0600); err != nil {
 		t.Fatal(err)
 	}
-	result := endpoint.Invoke(ctx, delivery.RunsRespond, response, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
+	result := endpoint.Invoke(ctx, delivery.RunsRespond, response, runCommandOptions(endpoint, acceptedCommandKey))
 	if result.Failure == nil {
 		waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	}
@@ -186,14 +186,10 @@ func (phase acceptedCrashPoint) treePredicate() string {
 	}
 }
 
-const acceptedCommandKey = "resume-crash"
+const acceptedCommandKey = "test-command-resume-crash"
 
-func runCommandOptions(endpoint *delivery.Endpoint, key string, interrupt protocol.InterruptType) protocol.CallMetadata {
-	return protocol.CallMetadata{IdempotencyKey: key, IdempotencyNamespace: endpoint.StoreNamespace(), RequestMeta: interruptClientMeta(interrupt)}
-}
-
-func interruptClientMeta(interrupt protocol.InterruptType) protocol.RequestMeta {
-	return protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{interrupt}}}
+func runCommandOptions(endpoint *delivery.Endpoint, key string) protocol.CommandOptions {
+	return protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: endpoint.Scope(context.Background())}
 }
 
 func acceptedResumeRequest(t *testing.T, ctx context.Context, api *protocolFixture, pending protocol.Request) protocol.RespondRunRequest {
@@ -217,7 +213,7 @@ func originalResponse(t *testing.T, home string) protocol.RespondRunRequest {
 }
 
 func acceptedCrashContext(t *testing.T) context.Context {
-	return delivery.WithRequestMeta(t.Context(), interruptClientMeta(protocol.InterruptApproval))
+	return t.Context()
 }
 
 func TestAcceptedContinuationSurvivesAbruptRestart(t *testing.T) {
@@ -246,7 +242,7 @@ func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	_, api := buildProtocolRuntime(t, cfg, home)
 	runID := bindings[0].RootRunID()
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, runID.String())
-	result, err := api.GetRun(t.Context(), getRunRequest(t, api, runID.String()))
+	result, err := api.query[*protocol.RunDetail](t.Context(), "runs.get", getRunRequest(t, api, runID.String()))
 	if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("unacknowledged attempt must conclude as lost: %+v, %v", result, err)
 	}
@@ -292,7 +288,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if ack.RootRunID != accepted.RootRunID().String() || ack.Delivery == nil || ack.Delivery.UserItemID != accepted.InputItemID.String() || len(ack.Resolutions) != 1 || ack.Resolutions[0].RequestID != request.Answers[0].RequestID {
 		t.Fatalf("acceptance lookup after terminal=%+v", ack)
 	}
-	redelivered := endpoint.Invoke(t.Context(), delivery.RunsRespond, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
+	redelivered := endpoint.Invoke(t.Context(), delivery.RunsRespond, request, runCommandOptions(endpoint, acceptedCommandKey))
 	if redelivered.Failure != nil {
 		t.Fatalf("terminal Resume redelivery=%v", redelivered.Failure)
 	}
@@ -305,10 +301,10 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	}
 	changed := request
 	changed.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: "different input"}}
-	if failure := endpoint.Invoke(t.Context(), delivery.RunsRespond, changed, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval)).Failure; !errors.Is(failure, protocol.ErrIdempotencyConflict) {
+	if failure := endpoint.Invoke(t.Context(), delivery.RunsRespond, changed, runCommandOptions(endpoint, acceptedCommandKey)).Failure; !errors.Is(failure, protocol.ErrKeyConflict) {
 		t.Fatalf("changed Resume accepted=%v", failure)
 	}
-	value, err := api.GetRun(t.Context(), getRunRequest(t, api, accepted.RootRunID().String()))
+	value, err := api.query[*protocol.RunDetail](t.Context(), "runs.get", getRunRequest(t, api, accepted.RootRunID().String()))
 	if err != nil || value.Run.Outcome == nil || value.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("revived run=%+v, outcome=%+v, %v", value, value.Run.Outcome, err)
 	}
@@ -329,7 +325,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, acceptedCrashModel(t, home))
-	after, err := api.GetRun(t.Context(), getRunRequest(t, api, accepted.RootRunID().String()))
+	after, err := api.query[*protocol.RunDetail](t.Context(), "runs.get", getRunRequest(t, api, accepted.RootRunID().String()))
 	if err != nil || !reflect.DeepEqual(after, value) {
 		t.Fatalf("terminal changed: %+v, %v", after, err)
 	}
@@ -376,11 +372,11 @@ func TestResumeAcceptanceRollbackSurvivesAbruptRestart(t *testing.T) {
 	cfg := protocolRuntimeConfig(t, stores, acceptedCrashModel(t, home))
 	cfg.approvalMode = approval.ModeSafe
 	_, api := buildProtocolRuntime(t, cfg, home)
-	pending, err := api.ListRequests(acceptedCrashContext(t), protocol.ListRequestsRequest{})
+	pending, err := api.query[*protocol.Page[protocol.Request]](acceptedCrashContext(t), "requests.list", protocol.ListRequestsRequest{})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("rolled back prompt=%+v,%v", pending, err)
 	}
-	rules, err := api.ListRules(t.Context(), protocol.ListRulesRequest{})
+	rules, err := api.query[*protocol.RuleSet](t.Context(), "rules.list", protocol.ListRulesRequest{})
 	if err != nil || len(rules.Data) != 0 {
 		t.Fatalf("rollback kept rule=%+v,%v", rules, err)
 	}

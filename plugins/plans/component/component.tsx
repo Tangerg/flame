@@ -75,7 +75,7 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
     void track(() =>
       watchRuntimeTopics(
         runtime,
-        { topics: ["plan.changed"] },
+        { topics: [{ name: "plan", sessionId }] },
         observing,
         refresh,
       ),

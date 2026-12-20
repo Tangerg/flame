@@ -63,7 +63,7 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -73,20 +73,20 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "sandbox"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "sandbox"}
+	server := new(installedServerKey(installed.ID, "sandbox"))
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	name.Store(tools[0].ModelName)
-	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations", testsupport.SandboxCapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "sandbox-operations")
 	request := makeRequest(testsupport.SandboxExecuteV1Method, testsupport.SandboxExecuteV1Input{
 		Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000"),
 	})
-	r.mustFail(delivery.PluginsCall, request, "native-typed", protocol.ErrAudienceForbidden)
+	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("native-typed"), protocol.ErrAudienceForbidden)
 	limits := pluginOutput[testsupport.SandboxLimitsV2Output](r, makeRequest(testsupport.SandboxLimitsV2Method, testsupport.SandboxLimitsV2Input{}), "")
 	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {
 		t.Fatalf("installed sandbox does not support the requested execution: %+v", limits)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, "sandbox-session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Execute the native sandbox fixture.", "sandbox-run")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, fixtureCommandKey("sandbox-session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Execute the native sandbox fixture.", fixtureCommandKey("sandbox-run"))
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || !observed.Load() {
 		t.Fatalf("core did not own the completed Tool Run: outcome=%+v observed=%v result=%s", run.Outcome, observed.Load(), toolResult.Load())
@@ -102,8 +102,8 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 		t.Fatalf("Run %s did not retain its sandbox result: %+v", runID, original.Body.Tool)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	r.mustFail(delivery.PluginsCall, request, "native-typed", protocol.ErrAudienceForbidden)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("native-typed"), protocol.ErrAudienceForbidden)
 	restored := r.must(delivery.ItemsGet, protocol.GetItemRequest{
 		SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, ItemID: original.ID,
 	}, "").(*protocol.Item)

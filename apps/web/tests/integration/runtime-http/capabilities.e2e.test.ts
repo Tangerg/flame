@@ -20,13 +20,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
   });
 
   it("refuses unavailable isolation without mutating the Session and permits disabling it", async () => {
-    expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
+    expect(fixture.discovery.features.includes("isolation")).toBe(false);
     const created = await fixture.client.sessions.create({ title: "Original session" });
     const sessionId = asSessionId(created.card.session.id);
     const update = { sessionId, version: created.card.session.version, title: "Edited session" };
     await expect(
       fixture.client.sessions.update({ ...update, isolated: true }),
-    ).rejects.toMatchObject({ data: { type: "isolation_unavailable" } });
+    ).rejects.toMatchObject({ data: { code: "isolation_unavailable" } });
     await expect(fixture.client.sessions.get(sessionId)).resolves.toEqual(created);
     const headers = { commandKey: crypto.randomUUID() };
     const accepted = await fixture.postRPC(
@@ -48,10 +48,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
   });
 
   it("replays a committed relocation after the client's discovery changes", async () => {
-    const discovery = fixture.negotiated;
+    const discovery = fixture.discovery;
     if (!discovery) throw new Error("Runtime discovery is unavailable");
-    const relocation = discovery.features.relocate;
-    if (!relocation?.enabled) throw new Error("Runtime capability relocation is unavailable");
+    const relocation = discovery.features.includes("relocate");
+    if (!relocation) throw new Error("Runtime capability relocation is unavailable");
     const destination = join(fixture.root, "relocated-session");
     await mkdir(destination);
     const original = await fixture.client.sessions.create({
@@ -61,7 +61,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     const sessionId = asSessionId(original.card.session.id);
     const unavailable = {
       ...discovery,
-      features: { ...discovery.features, relocate: { ...relocation, enabled: false } },
+      features: discovery.features.filter((name) => name !== "relocate"),
     };
     const loss = faultUnaryResponse("sessions.update", "afterCommit");
     let capabilities = discovery;
@@ -69,6 +69,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
     const client = createFlameClient(
       createHttpTransport({
         baseUrl: fixture.baseUrl,
+        localToken: fixture.localToken,
         fetch: async (input, init) => {
           sentKeys.push(rpcCommandKey(init?.body));
           const response = await loss.fetch(input, init);
@@ -96,40 +97,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
         await realpath(destination),
       );
       await expect(command.retry()).resolves.toEqual(committed.card.session);
-      expect(sentKeys).toEqual([command.idempotencyKey, command.idempotencyKey]);
+      expect(sentKeys).toEqual([command.idempotencyKey, null]);
+      expect(loss.lookups()).toEqual([command.idempotencyKey]);
     } finally {
       await client.close();
     }
   });
 
-  it("requires the child Run opt-in when the descendant flag is true", async () => {
-    const withoutDescendants = await fixture.postRPC("runs.list", { includeChildren: false });
-    await expect(withoutDescendants.json()).resolves.toMatchObject({ result: { items: [] } });
-
-    const withDescendants = await fixture.postRPC("runs.list", { includeChildren: true });
-    await expect(withDescendants.json()).resolves.toMatchObject({
-      error: {
-        data: {
-          problem: {
-            type: "capability_unavailable",
-            requiredCapabilities: [{ type: "feature", name: "childRuns" }],
-          },
-        },
-      },
-    });
+  it("uses server capability for descendant queries across clients", async () => {
+    expect(fixture.discovery.features).toContain("childRuns");
+    for (const includeChildren of [false, true]) {
+      const response = await fixture.postRPC("runs.list", { includeChildren });
+      await expect(response.json()).resolves.toMatchObject({ result: { items: [] } });
+    }
   });
 
   it("applies the same capability admission to typed and exact JSON queries", async () => {
-    const discovery = fixture.negotiated;
-    const childRuns = discovery?.features.childRuns;
-    if (!discovery || !childRuns?.enabled) throw new Error("expected live child Run support");
+    const discovery = fixture.discovery;
+    const childRuns = discovery.features.includes("childRuns");
+    if (!childRuns) throw new Error("expected live child Run support");
     const session = await fixture.client.sessions.create({ title: "Exact query admission" });
     const sessionId = asSessionId(session.card.session.id);
     let dispatched = 0;
-    let metadataReads = 0;
     const client = createFlameClient(
       createHttpTransport({
         baseUrl: fixture.baseUrl,
+        localToken: fixture.localToken,
         fetch: (...args) => {
           dispatched++;
           return fetch(...args);
@@ -138,21 +131,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
       {
         capabilities: () => ({
           ...discovery,
-          features: { ...discovery.features, childRuns: { ...childRuns, enabled: false } },
+          features: discovery.features.filter((name) => name !== "childRuns"),
         }),
-        requestMeta: () => {
-          metadataReads++;
-          return {
-            clientCapabilities: { features: { childRuns: { enabled: true } } },
-          };
-        },
       },
     );
     try {
       const refusal = {
         data: {
-          type: "capability_unavailable",
-          requiredCapabilities: [{ type: "feature", name: "childRuns" }],
+          code: "capability_unavailable",
+          ref: { type: "feature", id: "childRuns" },
         },
       };
       await expect(
@@ -168,7 +155,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
         info: { card: { session: { id: sessionId } } },
       });
       expect(dispatched).toBe(1);
-      expect(metadataReads).toBe(3);
     } finally {
       await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
@@ -195,10 +181,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
       expect(loss.attempts()).toBe(1);
       await expect(original.retry()).rejects.toMatchObject({
         name: "RpcError",
-        data: { type: "version_conflict" },
-        recordedOutcome: true,
+        data: { code: "version_conflict", recorded: true },
       });
-      expect(loss.attempts()).toBe(2);
+      expect(loss.lookups()).toEqual([original.idempotencyKey]);
+      expect(loss.attempts()).toBe(1);
       expect((await fixture.client.sessions.get(sessionId)).card.session).toEqual(edited);
     } finally {
       await client.close();
@@ -215,7 +201,7 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
   };
 
   it("recovers the committed isolation setting after Runtime loses isolation", async () => {
-    expect(fixture.negotiated.features.isolation?.enabled).toBe(true);
+    expect(fixture.discovery.features.includes("isolation")).toBe(true);
     const created = await fixture.client.sessions.create({ title: "Before capability loss" });
     const sessionId = asSessionId(created.card.session.id);
     const params = {
@@ -226,10 +212,13 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     };
     const mutationStorage = new MemoryMutationStorage();
     const openClient = (fetch?: typeof globalThis.fetch) =>
-      createFlameClient(createHttpTransport({ baseUrl: fixture.baseUrl, fetch }), {
-        capabilities: () => fixture.negotiated,
-        mutationStorage,
-      });
+      createFlameClient(
+        createHttpTransport({ baseUrl: fixture.baseUrl, localToken: fixture.localToken, fetch }),
+        {
+          capabilities: () => fixture.discovery,
+          mutationStorage,
+        },
+      );
     const first = openClient(async (...args) => {
       const response = await fetch(...args);
       await response.arrayBuffer();
@@ -260,7 +249,7 @@ describe.skipIf(process.platform !== "darwin")("Runtime replay after capability 
     });
 
     await restartRuntime(true);
-    expect(fixture.negotiated.features.isolation?.enabled).toBe(false);
+    expect(fixture.discovery.features.includes("isolation")).toBe(false);
     const restricted = openClient();
     try {
       const replay = retryOriginal(restricted);

@@ -56,13 +56,3 @@ func ValidateLowercaseHex(value string, characters int) error {
 	}
 	return fmt.Errorf("must contain exactly %d lowercase hexadecimal characters", characters)
 }
-
-func ValidateEventIdentity(value string) error {
-	if err := ValidateResource("event", value, MaximumEventCharacters); err != nil {
-		return err
-	}
-	if !strings.HasPrefix(value, EventPrefix) {
-		return fmt.Errorf("event identity is not framed with %q", EventPrefix)
-	}
-	return nil
-}

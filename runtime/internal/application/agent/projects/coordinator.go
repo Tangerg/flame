@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -21,6 +22,7 @@ type CatalogAnchor struct {
 
 type CatalogRead struct {
 	Archived *bool
+	Search   string
 	After    *CatalogAnchor
 	Limit    int
 }
@@ -30,7 +32,7 @@ type Store interface {
 	Save(ctx context.Context, expectedRevision uint64, value project.Project) error
 	Get(ctx context.Context, id identity.ProjectID) (project.Project, error)
 	ListPage(ctx context.Context, read CatalogRead) ([]project.Project, error)
-	Background(ctx context.Context, id identity.ProjectID, now time.Time) (project.BackgroundActivity, error)
+	Background(ctx context.Context, id identity.ProjectID, now time.Time, read BackgroundRead) (BackgroundActivity, error)
 	SetBackground(ctx context.Context, id identity.ProjectID, policy project.BackgroundPolicy) (project.BackgroundPolicy, error)
 }
 
@@ -65,35 +67,30 @@ func (c *Coordinator) Create(ctx context.Context, name, instructions string, com
 	}); err != nil {
 		return err
 	}
-	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects})
+	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects, ProjectID: value.ID()})
 	return nil
 }
 
 func (c *Coordinator) Update(ctx context.Context, id identity.ProjectID, expectedRevision uint64, patch project.Patch, complete operation.Reply[project.Project]) error {
-	current, err := c.store.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	next, changed, err := current.Edit(expectedRevision, patch, c.now())
-	if err != nil {
-		return err
-	}
+	var changed bool
 	if err := complete(ctx, func(tx context.Context) (project.Project, error) {
-		if !changed {
-			return current, nil
+		current, err := c.store.Get(tx, id)
+		if err != nil {
+			return project.Project{}, err
 		}
+		next, edited, err := current.Edit(expectedRevision, patch, c.now())
+		if err != nil || !edited {
+			return next, err
+		}
+		changed = true
 		return next, c.store.Save(tx, expectedRevision, next)
 	}); err != nil {
 		return err
 	}
 	if changed {
-		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects})
+		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects, ProjectID: id})
 	}
 	return nil
-}
-
-func (c *Coordinator) Background(ctx context.Context, id identity.ProjectID) (project.BackgroundActivity, error) {
-	return c.store.Background(ctx, id, c.now())
 }
 
 func (c *Coordinator) SetBackground(ctx context.Context, id identity.ProjectID, policy project.BackgroundPolicy, complete operation.Reply[project.BackgroundPolicy]) error {
@@ -102,7 +99,7 @@ func (c *Coordinator) SetBackground(ctx context.Context, id identity.ProjectID, 
 	}); err != nil {
 		return err
 	}
-	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects})
+	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Background, ProjectID: id})
 	return nil
 }
 
@@ -110,15 +107,13 @@ func (c *Coordinator) Get(ctx context.Context, id identity.ProjectID) (project.P
 	return c.store.Get(ctx, id)
 }
 
-const (
-	pageNamespace = "projects"
-	pageLimit     = 100
-)
+const pageNamespace = "projects"
 
-func (c *Coordinator) ListPage(ctx context.Context, archived *bool, cursor string, limit pagination.RequestedLimit) (pagination.Page[project.Project], error) {
-	var filters []string
+func (c *Coordinator) ListPage(ctx context.Context, archived *bool, search, cursor string, size int) (pagination.Page[project.Project], error) {
+	search = strings.ToLower(strings.TrimSpace(search))
+	filters := []string{"search", search}
 	if archived != nil {
-		filters = []string{"archived", strconv.FormatBool(*archived)}
+		filters = append(filters, "archived", strconv.FormatBool(*archived))
 	}
 	key, err := pagination.Decode(cursor, pageNamespace, filters)
 	if err != nil {
@@ -128,11 +123,7 @@ func (c *Coordinator) ListPage(ctx context.Context, archived *bool, cursor strin
 	if err != nil {
 		return pagination.Page[project.Project]{}, err
 	}
-	size, err := limit.Resolve(pageLimit)
-	if err != nil {
-		return pagination.Page[project.Project]{}, err
-	}
-	values, err := c.store.ListPage(ctx, CatalogRead{Archived: archived, After: after, Limit: size + 1})
+	values, err := c.store.ListPage(ctx, CatalogRead{Archived: archived, Search: search, After: after, Limit: size + 1})
 	if err != nil {
 		return pagination.Page[project.Project]{}, err
 	}

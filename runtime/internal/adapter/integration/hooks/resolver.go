@@ -9,8 +9,11 @@ import (
 
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
+
 	"github.com/samber/lo"
 )
 
@@ -19,6 +22,7 @@ type Source interface {
 }
 
 type Use interface {
+	Source() extension.ContributionSource
 	Discover(context.Context, hookprovider.Discovery) ([]hook.Hook, error)
 	Evaluate(context.Context, hookprovider.Evaluation) (hookprovider.Advice, error)
 	Close() error
@@ -26,38 +30,47 @@ type Use interface {
 
 type Resolver struct {
 	home    string
-	trusted func(context.Context, string) (bool, error)
+	trust   apphooks.TrustStore
 	source  Source
 	onError func(context.Context, string, error)
 }
 
-func NewResolver(home string, trusted func(context.Context, string) (bool, error), source Source, onError func(context.Context, string, error)) (*Resolver, error) {
-	if lo.IsNil(source) || trusted == nil || onError == nil || (home != "" && !filepath.IsAbs(home)) {
+func NewResolver(home string, trust apphooks.TrustStore, source Source, onError func(context.Context, string, error)) (*Resolver, error) {
+	if lo.IsNil(source) || lo.IsNil(trust) || onError == nil || (home != "" && !filepath.IsAbs(home)) {
 		return nil, errors.New("hooks: installed source, trust, diagnostics and absolute home are required")
 	}
-	return &Resolver{home: home, trusted: trusted, source: source, onError: onError}, nil
+	return &Resolver{home: home, trust: trust, source: source, onError: onError}, nil
 }
 
 func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error) {
 	if cwd == "" {
 		return apphooks.Unbound(), nil
 	}
-	inspection, use, err := r.discover(ctx, cwd, trustedRepositoryRules)
+	use, err := r.source.AcquireHooks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if use == nil {
+	if lo.IsNil(use) {
 		return apphooks.Unbound(), nil
 	}
+	inspection, err := r.inspect(ctx, cwd, use, false)
+	if err != nil {
+		return nil, errors.Join(err, use.Close())
+	}
 	evaluate := use.Evaluate
-	if slices.ContainsFunc(inspection.Hooks, func(rule hook.Hook) bool { return rule.Scope == hook.ScopeRepository }) {
+	repositoryRule := func(rule hook.Hook) bool { return rule.Scope == hook.ScopeRepository }
+	if !inspection.Trusted() {
+		inspection.Hooks = slices.DeleteFunc(slices.Clone(inspection.Hooks), repositoryRule)
+	} else if slices.ContainsFunc(inspection.Hooks, repositoryRule) {
+		// A running turn may keep its original global rules, but cannot acquire
+		// replacement repository commands or outlive their reviewed grant.
 		evaluate = func(ctx context.Context, event hookprovider.Evaluation) (hookprovider.Advice, error) {
-			trusted, err := r.trusted(ctx, inspection.RepositoryRoot)
+			current, err := r.inspect(ctx, cwd, use, false)
 			if err != nil {
 				return hookprovider.Advice{}, err
 			}
-			if !trusted {
-				event.Rules = slices.DeleteFunc(slices.Clone(event.Rules), func(rule hook.Hook) bool { return rule.Scope == hook.ScopeRepository })
+			if !current.Trusted() || current.Version() != inspection.Version() {
+				event.Rules = slices.DeleteFunc(slices.Clone(event.Rules), repositoryRule)
 			}
 			if len(event.Rules) == 0 {
 				return hookprovider.Advice{Decision: hook.CommandDecision{Verdict: hook.CommandAllow}}, nil
@@ -76,51 +89,92 @@ func (r *Resolver) Inspect(ctx context.Context, cwd string) (_ apphooks.Inspecti
 	if cwd == "" {
 		return apphooks.Inspection{}, nil
 	}
-	inspection, use, err := r.discover(ctx, cwd, everyRepositoryRule)
-	if use != nil {
+	use, err := r.source.AcquireHooks(ctx)
+	if err != nil {
+		return apphooks.Inspection{}, err
+	}
+	if !lo.IsNil(use) {
 		defer func() { returned = errors.Join(returned, use.Close()) }()
 	}
-	return inspection, err
+	return r.inspect(ctx, cwd, use, true)
 }
 
-// Inspection lists an untrusted repository's rules so the user can decide on trust;
-// binding never loads them.
-type repositoryRuleSelection int
-
-const (
-	trustedRepositoryRules repositoryRuleSelection = iota
-	everyRepositoryRule
-)
-
-func (r *Resolver) discover(ctx context.Context, cwd string, selection repositoryRuleSelection) (_ apphooks.Inspection, _ Use, returned error) {
+func (r *Resolver) inspect(ctx context.Context, cwd string, use Use, review bool) (apphooks.Inspection, error) {
+	var empty apphooks.Inspection
 	root, err := repository.Root(cwd)
 	if err != nil {
-		return apphooks.Inspection{}, nil, fmt.Errorf("hooks: locate repository root: %w", err)
+		return empty, fmt.Errorf("hooks: locate repository root: %w", err)
 	}
-	inspection := apphooks.Inspection{RepositoryRoot: root}
-	inspection.RepositoryTrusted, err = r.trusted(ctx, root)
+	rootID, err := repository.DirectoryID(root)
 	if err != nil {
-		return apphooks.Inspection{}, nil, err
+		return empty, err
 	}
-	use, err := r.source.AcquireHooks(ctx)
-	if err != nil || lo.IsNil(use) {
-		return inspection, nil, err
+	id, err := repository.DirectoryID(cwd)
+	if err != nil {
+		return empty, err
 	}
-	defer func() {
-		if returned != nil {
-			returned = errors.Join(returned, use.Close())
-		}
-	}()
-	query := hookprovider.Discovery{CWD: cwd, RepositoryRoot: root, Home: r.home, IncludeRepository: selection == everyRepositoryRule || inspection.RepositoryTrusted}
+	grant, err := r.trust.Read(ctx, rootID)
+	if err != nil {
+		return empty, err
+	}
+	inspection := apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: id, Grant: grant}
+	if lo.IsNil(use) {
+		return inspection, nil
+	}
+	// Never load an untrusted project's configuration during normal execution.
+	query := hookprovider.Discovery{CWD: cwd, RepositoryRoot: root, Home: r.home, IncludeRepository: review || grant.Configuration != ""}
 	inspection.Hooks, err = use.Discover(ctx, query)
 	if err != nil {
-		return apphooks.Inspection{}, nil, fmt.Errorf("hooks: discover installed rules: %w", err)
+		return empty, fmt.Errorf("hooks: discover installed rules: %w", err)
 	}
 	if err := inspection.ValidateFor(cwd); err != nil {
-		return apphooks.Inspection{}, nil, err
+		return empty, err
 	}
-	if !query.IncludeRepository && slices.ContainsFunc(inspection.Hooks, func(value hook.Hook) bool { return value.Scope == hook.ScopeRepository }) {
-		return apphooks.Inspection{}, nil, errors.New("hooks: source returned untrusted repository rules")
+	var files []string
+	seen := make(map[string]bool)
+	for _, rule := range inspection.Hooks {
+		if rule.Scope != hook.ScopeRepository {
+			continue
+		}
+		if !query.IncludeRepository {
+			return empty, errors.New("hooks: source returned untrusted repository rules")
+		}
+		if seen[rule.Source] {
+			continue
+		}
+		seen[rule.Source] = true
+		version, err := sourceVersion(root, rule.Source)
+		if err != nil {
+			return empty, err
+		}
+		files = append(files, version)
 	}
-	return inspection, use, nil
+	if err := inspection.Capture(use.Source(), files); err != nil {
+		return empty, err
+	}
+	return inspection, nil
+}
+
+func sourceVersion(root, path string) (string, error) {
+	canonical, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	relative, err := filepath.Rel(root, canonical)
+	if err != nil || !filepath.IsLocal(relative) {
+		return "", apphooks.ErrNoAuthority
+	}
+	handle, opened, err := filesystem.OpenFile(canonical, hook.MaxConfigurationFileBytes)
+	if err != nil {
+		return "", err
+	}
+	defer handle.Close()
+	id, err := filesystem.FileID(handle)
+	if err != nil {
+		return "", err
+	}
+	if err := filesystem.VerifyPathVersion(handle, opened, path); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%q:%s:%d:%d", canonical, id, opened.ModTime().UnixNano(), opened.Size()), nil
 }

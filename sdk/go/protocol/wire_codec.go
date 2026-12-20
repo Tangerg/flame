@@ -5,10 +5,10 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -40,7 +40,7 @@ func decodeWire(encoded []byte, target any) (WireMembers, error) {
 }
 
 func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMembers, error) {
-	members := WireMembers{values: make(map[string]jsontext.Value)}
+	members := WireMembers{values: make(map[jsontext.Pointer]jsontext.Value)}
 	if err := members.inspect(encoded, value.Type(), ""); err != nil {
 		if violation, ok := errors.AsType[*ConstraintError](err); ok {
 			violation.Shape = wireShapeName(value.Type())
@@ -54,15 +54,15 @@ func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMemb
 }
 
 type WireMembers struct {
-	values map[string]jsontext.Value
+	values map[jsontext.Pointer]jsontext.Value
 }
 
-func (members WireMembers) Has(path string) bool {
+func (members WireMembers) Has(path jsontext.Pointer) bool {
 	_, present := members.values[path]
 	return present
 }
 
-func (members WireMembers) StringEquals(path, expected string) bool {
+func (members WireMembers) StringEquals(path jsontext.Pointer, expected string) bool {
 	encoded := members.values[path]
 	if encoded.Kind() != jsontext.KindString {
 		return false
@@ -71,19 +71,19 @@ func (members WireMembers) StringEquals(path, expected string) bool {
 	return json.Unmarshal(encoded, &actual) == nil && actual == expected
 }
 
-func (members WireMembers) IsTrue(path string) bool {
+func (members WireMembers) IsTrue(path jsontext.Pointer) bool {
 	return members.values[path].Kind() == jsontext.KindTrue
 }
 
-func (members WireMembers) inspect(encoded jsontext.Value, owner reflect.Type, path string) error {
+func (members WireMembers) inspect(encoded jsontext.Value, owner reflect.Type, path jsontext.Pointer) error {
 	for owner.Kind() == reflect.Pointer {
 		owner = owner.Elem()
 	}
 	if owner.Kind() == reflect.Interface || owner == reflect.TypeFor[jsontext.Value]() {
 		return nil
 	}
-	violation := func(field, detail string) error {
-		return &ConstraintError{Fields: []FieldError{{Field: joinWirePath("", field), Detail: detail}}}
+	violation := func(field jsontext.Pointer, detail string) error {
+		return &ConstraintError{Fields: []FieldError{{Field: field, Detail: detail}}}
 	}
 	if bytes.Equal(bytes.TrimSpace(encoded), []byte("null")) {
 		return violation(path, "must not be null")
@@ -105,39 +105,39 @@ func (members WireMembers) inspect(encoded jsontext.Value, owner reflect.Type, p
 	return nil
 }
 
-func (members WireMembers) inspectArray(encoded jsontext.Value, element reflect.Type, path string) error {
+func (members WireMembers) inspectArray(encoded jsontext.Value, element reflect.Type, path jsontext.Pointer) error {
 	var values []jsontext.Value
 	if err := json.Unmarshal(encoded, &values); err != nil {
 		return err
 	}
 	for index, child := range values {
-		if err := members.inspect(child, element, fmt.Sprintf("%s[%d]", path, index)); err != nil {
+		if err := members.inspect(child, element, path.AppendToken(strconv.Itoa(index))); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (members WireMembers) inspectMap(encoded jsontext.Value, element reflect.Type, path string) error {
+func (members WireMembers) inspectMap(encoded jsontext.Value, element reflect.Type, path jsontext.Pointer) error {
 	var object map[string]jsontext.Value
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		return err
 	}
 	for _, key := range slices.Sorted(maps.Keys(object)) {
-		if err := members.inspect(object[key], element, framevalue.MapPath(path, key)); err != nil {
+		if err := members.inspect(object[key], element, path.AppendToken(key)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (members WireMembers) inspectObject(encoded jsontext.Value, owner reflect.Type, path string) error {
+func (members WireMembers) inspectObject(encoded jsontext.Value, owner reflect.Type, path jsontext.Pointer) error {
 	var object map[string]jsontext.Value
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		return err
 	}
 	for _, field := range WireFields(owner) {
-		member := joinWirePath(path, field.Name)
+		member := path.AppendToken(field.Name)
 		child, found := object[field.Name]
 		if !found {
 			if !field.Optional {

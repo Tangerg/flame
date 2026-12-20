@@ -8,14 +8,14 @@ import {
   AgentToRendererMessageSchema,
   type AgentToRendererMessage,
 } from "@a2ui/web_core/v1_0";
-import { INSTALLATION_SCOPE, pluginMethod } from "@flame/runtime-client";
+import { INSTALLATION_SCOPE } from "@flame/runtime-client";
 import {
   isJSONObject,
   canonicalJSON,
   parseJSON,
   projectNumbers,
 } from "@frame/sdk/json";
-import type { PluginCallRoute } from "@flame/runtime-client/wire";
+import type { InvocationTarget } from "@flame/runtime-client/wire";
 import { z } from "zod/mini";
 import {
   isPresentationUpdate,
@@ -70,10 +70,23 @@ export type OperationRequest = z.infer<typeof operationSchema>;
 const capturedContributions = z
   .array(
     z.strictObject({
-      contract: z.string().check(z.minLength(1), z.maxLength(limits.bytes)),
-      contribution: routeText,
-      digest: routeText,
-      installationId: routeText,
+      source: z.strictObject({
+        installationId: routeText,
+        release: routeText,
+        contributionId: routeText,
+        contract: routeText,
+        contractDigest: routeText,
+      }),
+      operations: z
+        .array(
+          z.strictObject({
+            name: routeText,
+            kind: z.enum(["query", "command"]),
+            target: routeText,
+            delivery: z.enum(["stream", "single"]),
+          }),
+        )
+        .check(z.minLength(1), z.maxLength(limits.operations)),
     }),
   )
   .check(z.maxLength(limits.operations));
@@ -141,17 +154,21 @@ function bounded(value: unknown): unknown {
   validateContentCapacity(value);
   return normalize(value);
 }
-const bindingKey = (
-  value: Pick<CapturedContribution, "installationId" | "contribution">,
-) => JSON.stringify([value.installationId, value.contribution]);
-function binding(
-  request: OperationRequest,
-  captured: CapturedContribution,
-): PluginCallRoute {
-  const method = pluginMethod({ ...captured, method: request.method });
+const bindingKey = (value: OperationRequest | CapturedContribution) =>
+  "source" in value
+    ? JSON.stringify([value.source.installationId, value.source.contributionId])
+    : JSON.stringify([value.installationId, value.contribution]);
+function binding(request: OperationRequest, captured: CapturedContribution) {
+  const { source } = captured;
+  const methods = captured.operations.filter(
+    (method) => method.name === request.method,
+  );
+  const method = methods[0];
+  if (methods.length !== 1 || !method)
+    throw new InvalidPresentation("captured method is missing or ambiguous");
   const target =
     method.target === INSTALLATION_SCOPE
-      ? { scope: INSTALLATION_SCOPE, reference: captured.installationId }
+      ? { scope: INSTALLATION_SCOPE, reference: source.installationId }
       : request.target;
   if (
     !target ||
@@ -161,7 +178,14 @@ function binding(
         target.reference !== request.target.reference))
   )
     throw new InvalidPresentation("captured target differs from its method");
-  return { ...captured, method: request.method, target };
+  return {
+    binding: {
+      source,
+      operation: request.method,
+      target,
+    } satisfies InvocationTarget,
+    method,
+  };
 }
 // Editable controls write only below /draft, the surface's own state.
 function assertDraftBinding(value: unknown): void {
@@ -376,7 +400,7 @@ export class Presentation {
       throw new InvalidPresentation("operation is not declared");
     return {
       request: structuredClone(request),
-      binding: binding(request, entry),
+      ...binding(request, entry),
     };
   }
   operations() {

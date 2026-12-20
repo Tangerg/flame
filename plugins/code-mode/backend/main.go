@@ -29,7 +29,7 @@ func run(ctx context.Context, _ string) error {
 		Name:          "code-mode",
 		Contributions: map[string]*plugincontract.Capability{"code-mode": contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			if setup.Host == nil {
+			if !setup.Host.Valid() {
 				return backend.Prepared{}, errors.New("code mode: the Runtime host is required")
 			}
 			run, err := method.ImplementQuery(func(ctx context.Context, request codemode.Request) (codemode.Outcome, error) {

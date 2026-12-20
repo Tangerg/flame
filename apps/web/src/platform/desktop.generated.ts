@@ -9,12 +9,19 @@ interface DesktopBootstrap {
   localRuntime: LocalRuntimeConnection;
 }
 
+interface DesktopFailure {
+  code: FailureCode;
+  message: string;
+}
+
 interface DesktopNotification {
   body?: string;
   id: string;
   target?: NotificationTarget;
   title: string;
 }
+
+type FailureCode = "host_unavailable" | "invalid_args" | "host_failed" | "runtime_unavailable" | "path_unavailable" | "launch_denied" | "save_busy" | "save_missing" | "offset_invalid" | "chunk_too_large" | "size_mismatch" | "notification_denied" | "preview_unavailable" | "preview_missing" | "navigation_denied";
 
 interface LocalRuntimeConnection {
   endpoint: string;
@@ -56,18 +63,25 @@ interface WindowChrome {
   measured: boolean;
 }
 
-const DesktopBootstrapSchema: z.ZodType<DesktopBootstrap> = z.object({
+const DesktopBootstrapSchema: z.ZodType<DesktopBootstrap> = z.strictObject({
   localRuntime: z.lazy(() => LocalRuntimeConnectionSchema),
 });
 
-const DesktopNotificationSchema: z.ZodType<DesktopNotification> = z.object({
+export const DesktopFailureSchema: z.ZodType<DesktopFailure> = z.strictObject({
+  code: z.lazy(() => FailureCodeSchema),
+  message: z.string().min(1),
+});
+
+const DesktopNotificationSchema: z.ZodType<DesktopNotification> = z.strictObject({
   body: z.string().optional(),
   id: z.string().min(1),
   target: z.lazy(() => NotificationTargetSchema).optional(),
   title: z.string().min(1),
 });
 
-const LocalRuntimeConnectionSchema: z.ZodType<LocalRuntimeConnection> = z.object({
+const FailureCodeSchema: z.ZodType<FailureCode> = z.enum(["host_unavailable", "invalid_args", "host_failed", "runtime_unavailable", "path_unavailable", "launch_denied", "save_busy", "save_missing", "offset_invalid", "chunk_too_large", "size_mismatch", "notification_denied", "preview_unavailable", "preview_missing", "navigation_denied"]);
+
+const LocalRuntimeConnectionSchema: z.ZodType<LocalRuntimeConnection> = z.strictObject({
   endpoint: z.url(),
   localToken: z.string().min(1).optional(),
 });
@@ -76,22 +90,22 @@ const NotificationAuthorizationSchema: z.ZodType<NotificationAuthorization> = z.
 
 export const NotificationTargetSchema: z.ZodType<NotificationTarget> = z.string().min(1);
 
-const PreviewBoundsSchema: z.ZodType<PreviewBounds> = z.object({
-  height: z.number(),
-  width: z.number(),
+const PreviewBoundsSchema: z.ZodType<PreviewBounds> = z.strictObject({
+  height: z.number().min(0),
+  width: z.number().min(0),
   x: z.number(),
   y: z.number(),
 });
 
 const PreviewCommandSchema: z.ZodType<PreviewCommand> = z.enum(["navigate", "back", "forward", "reload", "stop", "selection", "screenshot", "find", "close"]);
 
-export const PreviewUpdateSchema: z.ZodType<PreviewUpdate> = z.object({
+export const PreviewUpdateSchema: z.ZodType<PreviewUpdate> = z.strictObject({
   back: z.boolean(),
   error: z.string().optional(),
   focusAddress: z.boolean().optional(),
   forward: z.boolean(),
   found: z.boolean().optional(),
-  id: z.string(),
+  id: z.string().min(1),
   loading: z.boolean(),
   screenshot: z.string().optional(),
   selection: z.string().optional(),
@@ -99,11 +113,11 @@ export const PreviewUpdateSchema: z.ZodType<PreviewUpdate> = z.object({
   url: z.string(),
 });
 
-export const ViewLinkSchema: z.ZodType<ViewLink> = z.object({
+export const ViewLinkSchema: z.ZodType<ViewLink> = z.strictObject({
   url: z.string().optional(),
 });
 
-const WindowChromeSchema: z.ZodType<WindowChrome> = z.object({
+const WindowChromeSchema: z.ZodType<WindowChrome> = z.strictObject({
   controlsCentreY: z.number().min(0),
   controlsInlineEnd: z.number().min(0),
   measured: z.boolean(),
@@ -113,7 +127,7 @@ export const NotificationOpenedEvent = "desktop:notification-opened";
 export const PreviewChangedEvent = "desktop:preview-changed";
 export const ViewLinkAvailableEvent = "desktop:view-link-available";
 
-interface DesktopHostMethods {
+export interface DesktopHostMethods {
   AppendFileSave: { args: [id: string, offset: number, encoded: string]; result: void };
   BeginFileSave: { args: [name: string, size: number]; result: string };
   Bootstrap: { args: []; result: DesktopBootstrap };
@@ -134,11 +148,17 @@ interface DesktopHostMethods {
   WindowChrome: { args: []; result: WindowChrome };
 }
 
-export const DesktopMethods = {
+export const DesktopMethods: {
+  [M in keyof DesktopHostMethods]: {
+    name: string;
+    args: z.ZodType<DesktopHostMethods[M]["args"]>;
+    result: z.ZodType<DesktopHostMethods[M]["result"]>;
+  };
+} = {
   AppendFileSave: {
     name: "main.DesktopHost.AppendFileSave",
     args: z.tuple([z.string(), z.int(), z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   BeginFileSave: {
     name: "main.DesktopHost.BeginFileSave",
@@ -153,7 +173,7 @@ export const DesktopMethods = {
   CancelFileSave: {
     name: "main.DesktopHost.CancelFileSave",
     args: z.tuple([z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   ChooseWorkingDirectory: {
     name: "main.DesktopHost.ChooseWorkingDirectory",
@@ -163,12 +183,12 @@ export const DesktopMethods = {
   ControlBrowserPreview: {
     name: "main.DesktopHost.ControlBrowserPreview",
     args: z.tuple([z.string(), z.lazy(() => PreviewCommandSchema), z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   FinishFileSave: {
     name: "main.DesktopHost.FinishFileSave",
     args: z.tuple([z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   NotificationAuthorization: {
     name: "main.DesktopHost.NotificationAuthorization",
@@ -183,17 +203,17 @@ export const DesktopMethods = {
   OpenPath: {
     name: "main.DesktopHost.OpenPath",
     args: z.tuple([z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   OpenTerminal: {
     name: "main.DesktopHost.OpenTerminal",
     args: z.tuple([z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   PlaceBrowserPreview: {
     name: "main.DesktopHost.PlaceBrowserPreview",
     args: z.tuple([z.string(), z.lazy(() => PreviewBoundsSchema)]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   RequestNotificationAuthorization: {
     name: "main.DesktopHost.RequestNotificationAuthorization",
@@ -203,17 +223,17 @@ export const DesktopMethods = {
   RevealPath: {
     name: "main.DesktopHost.RevealPath",
     args: z.tuple([z.string()]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   RevealWindow: {
     name: "main.DesktopHost.RevealWindow",
     args: z.tuple([]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   SendNotification: {
     name: "main.DesktopHost.SendNotification",
     args: z.tuple([z.lazy(() => DesktopNotificationSchema)]),
-    result: z.void(),
+    result: z.strictObject({}).transform(() => undefined),
   },
   TakeViewLink: {
     name: "main.DesktopHost.TakeViewLink",
@@ -225,13 +245,4 @@ export const DesktopMethods = {
     args: z.tuple([]),
     result: z.lazy(() => WindowChromeSchema),
   },
-} as const;
-
-export function callDesktop<M extends keyof DesktopHostMethods>(
-  binding: { call(method: string, ...args: unknown[]): Promise<unknown> },
-  method: M,
-  ...args: DesktopHostMethods[M]["args"]
-): Promise<unknown> {
-  const contract = DesktopMethods[method];
-  return binding.call(contract.name, ...contract.args.parse(args));
-}
+};

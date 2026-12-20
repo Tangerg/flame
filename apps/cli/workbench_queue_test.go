@@ -11,7 +11,12 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func dispatchTarget(sessionID string) protocol.StartTarget {
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: sessionID, HistoryID: "history_" + sessionID, Condition: "observed-start-condition"}
+}
 
 func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	const (
@@ -64,7 +69,7 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := queue.PrepareDispatch(sessionID, first.CommandID, replay, input); err != nil {
+	if _, err := queue.PrepareDispatch(sessionID, first.CommandID, dispatchTarget(sessionID), replay, input); err != nil {
 		t.Fatal(err)
 	}
 	if retired, err := queue.SettleDispatch(sessionID, first.CommandID); err != nil || !retired {
@@ -154,7 +159,7 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reopened.PrepareDispatch(sessionID, head.Command.CommandID, replay, prepared); err != nil {
+	if _, err := reopened.PrepareDispatch(sessionID, head.Command.CommandID, dispatchTarget(sessionID), replay, prepared); err != nil {
 		t.Fatal(err)
 	}
 	canceled, err := reopened.StageCancellation(sessionID, head.Command.CommandID, replay)

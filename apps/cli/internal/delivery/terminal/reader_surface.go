@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
@@ -18,13 +17,14 @@ import (
 
 type readerQuery struct {
 	status    string
+	watch     *protocol.Topic
 	read      func(context.Context) (readerDocument, error)
-	follows   func(changefeed.Event) bool
+	follows   func(protocol.CatalogEvent) bool
 	available func() bool
 }
 
-func followsTopic(topics ...protocol.RuntimeTopic) func(changefeed.Event) bool {
-	return func(event changefeed.Event) bool {
+func followsTopic(topics ...protocol.TopicName) func(protocol.CatalogEvent) bool {
+	return func(event protocol.CatalogEvent) bool {
 		return event.Affects(topics...)
 	}
 }
@@ -47,11 +47,14 @@ type readerSurface struct {
 
 	tasks             taskRunner
 	documentOperation operationSlot
+	watchOperation    operationSlot
+	catalog           CatalogChanges
 	status            *statusView
 	message           func(string)
 }
 
 type readerSurfaceConfig struct {
+	catalog      CatalogChanges
 	theme        kit.Theme
 	glyphs       kit.Glyphs
 	syntax       highlight.Renderer
@@ -65,7 +68,7 @@ type readerSurfaceConfig struct {
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
-	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot()}
+	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message, followShell: cfg.followShell, documentOperation: latestSlot(), watchOperation: latestSlot(), catalog: cfg.catalog}
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element()})
@@ -121,6 +124,10 @@ func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.shown = query
 	r.replace(document, &readerPlacement{})
 	r.dialog.Show()
+	if query != nil && query.watch != nil {
+		r.followCatalog(query)
+	}
+
 }
 
 func (e *transcriptEntry) watchReader(refresh func()) {
@@ -207,7 +214,7 @@ func (r *readerSurface) update(query *readerQuery, document readerDocument) {
 	}
 }
 
-func (r *readerSurface) follow(event changefeed.Event) {
+func (r *readerSurface) follow(event protocol.CatalogEvent) {
 	if r.shown != nil && r.shown.follows != nil && r.shown.follows(event) {
 		r.reload()
 	}
@@ -238,7 +245,11 @@ func (r *readerSurface) reload() {
 func (r *readerSurface) releaseDocument() {
 	r.pane.find.dismiss()
 	r.tasks.operations.Cancel(r.documentOperation)
+	r.tasks.operations.Cancel(r.watchOperation)
 	r.shown = nil
+	if r.shell != nil && r.shell.cancelDetails != nil {
+		r.shell.cancelDetails()
+	}
 	r.shell = nil
 	r.pane.mode = readerRendered
 	if r.source != nil {
@@ -363,4 +374,25 @@ func (a *app) enableReaderQuotes() {
 			a.insertQuote(value)
 		}
 	}
+}
+
+func (r *readerSurface) followCatalog(query *readerQuery) {
+	r.tasks.operations.GoSession(r.watchOperation, func(ctx context.Context, lease *operationLease) {
+		refresh := func(err error) error {
+			return r.tasks.deliver(ctx, func() {
+				if !r.tasks.operations.Current(lease) || !r.showing(query) {
+					return
+				}
+				if err != nil {
+					r.pane.RefreshFailed("watch failed: " + err.Error())
+					return
+				}
+				r.reload()
+			})
+		}
+		monitor := runtimeChangeMonitor{source: r.catalog, topics: []protocol.Topic{*query.watch}, recovery: runtimeRecoveryBackoff, applyEvent: func(protocol.CatalogEvent) error { return refresh(nil) }}
+		if err := monitor.run(ctx); err != nil && ctx.Err() == nil {
+			_ = refresh(err)
+		}
+	})
 }

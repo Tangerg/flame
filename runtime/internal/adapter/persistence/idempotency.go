@@ -30,29 +30,28 @@ const (
 type idempotencyStore struct {
 	operation.CommandChanges
 	db        *database
-	namespace operation.ReplayNamespace
+	identity  operation.StoreIdentity
 	actionKey [32]byte
 }
 
 func (i *idempotencyStore) ActionKey() [32]byte { return i.actionKey }
 
-func (i *idempotencyStore) Namespace() operation.ReplayNamespace { return i.namespace }
+func (i *idempotencyStore) StoreIdentity() operation.StoreIdentity { return i.identity }
 
 func openIdempotencyStore(ctx context.Context, db *database) (*idempotencyStore, error) {
 	return scopedValue(ctx, db.read, func(ctx context.Context) (*idempotencyStore, error) {
-		var namespace string
+		var store operation.StoreIdentity
 		var key []byte
-		if err := db.connection(ctx).QueryRowContext(ctx, `SELECT idempotency_namespace, action_key FROM runtime_identity WHERE id = 1`).Scan(&namespace, &key); err != nil {
-			return nil, fmt.Errorf("sqlite: read idempotency namespace: %w", err)
+		if err := db.connection(ctx).QueryRowContext(ctx, `SELECT store_id, generation, action_key FROM runtime_identity WHERE id = 1`).Scan(&store.ID, &store.Generation, &key); err != nil {
+			return nil, fmt.Errorf("sqlite: read store identity: %w", err)
 		}
-		parsed, err := operation.ParseReplayNamespace(namespace)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: invalid idempotency namespace: %w", err)
+		if err := store.Validate(); err != nil {
+			return nil, fmt.Errorf("sqlite: invalid store identity: %w", err)
 		}
 		if len(key) != 32 {
 			return nil, errors.New("sqlite: invalid action signing key")
 		}
-		return &idempotencyStore{db: db, namespace: parsed, actionKey: [32]byte(key)}, nil
+		return &idempotencyStore{db: db, identity: store, actionKey: [32]byte(key)}, nil
 	})
 }
 

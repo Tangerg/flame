@@ -1,4 +1,6 @@
 export const en = {
+  previousPage: "Previous page",
+  nextPage: "Next page",
   title: "Background work",
   chooseProject: "Open Background work from a project.",
   loading: "Loading background work…",

@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const es = {
+  previousPage: "Página anterior",
+  nextPage: "Página siguiente",
   title: "Trabajo en segundo plano",
   loading: "Cargando…",
   settings: "Ajustes de segundo plano",

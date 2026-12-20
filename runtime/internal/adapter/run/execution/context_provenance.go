@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	corechat "github.com/Tangerg/scope/core/chat"
 	coremetadata "github.com/Tangerg/scope/core/metadata"
 )
@@ -18,10 +17,8 @@ const (
 	contextSourceBasePrompt     contextSourceKind = "base_prompt"
 	contextSourcePinnedMemory   contextSourceKind = "pinned_memory"
 	contextSourceAgentDocument  contextSourceKind = "agent_document"
-	contextSourceSessionPlan    contextSourceKind = "session_plan"
 	contextSourceLifecycleHook  contextSourceKind = "lifecycle_hook"
 	contextSourceRecalledMemory contextSourceKind = "recalled_memory"
-	contextSourceSessionGoal    contextSourceKind = "session_goal"
 	contextSourceEnvironment    contextSourceKind = "environment"
 	// The reference names the Project revision whose instructions the Run used.
 	contextSourceProjectInstructions contextSourceKind = "project_instructions"
@@ -42,9 +39,7 @@ func (c contextSourceKind) purpose() contextPurpose {
 	switch c {
 	case contextSourcePinnedMemory,
 		contextSourceEnvironment,
-		contextSourceRecalledMemory,
-		contextSourceSessionGoal,
-		contextSourceSessionPlan:
+		contextSourceRecalledMemory:
 		return contextPurposeData
 	case contextSourceBasePrompt,
 		contextSourceAgentDocument,
@@ -94,13 +89,6 @@ func originalUserMessage(messages []corechat.Message) (*corechat.Message, error)
 	for index := len(messages) - 1; index >= 0; index-- {
 		message := messages[index]
 		if message.Role != corechat.RoleUser {
-			continue
-		}
-		reminder, err := modeladapter.IsToolResultReferenceReminder(message)
-		if err != nil {
-			return nil, err
-		}
-		if reminder {
 			continue
 		}
 		hostMessage, err := hasContextSources(message.Metadata)
@@ -182,16 +170,6 @@ func (p *promptComposition) sources() contextSources {
 		sources = append(sources, section.sources...)
 	}
 	return sources
-}
-
-// Per-call state is sent after the conversation as a User message; a System
-// message would be hoisted ahead of it.
-func (p *promptComposition) runtimeContextMessage(kind RuntimeContextKind) (corechat.Message, error) {
-	message := corechat.NewUserMessage(corechat.NewTextPart(FrameRuntimeContext(kind, p.render())))
-	if err := p.sources().attach(&message.Metadata, string(kind)+" message"); err != nil {
-		return corechat.Message{}, err
-	}
-	return message, nil
 }
 
 func (p *promptComposition) systemMessage() (corechat.Message, error) {

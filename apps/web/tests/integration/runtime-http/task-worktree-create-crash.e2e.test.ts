@@ -1,9 +1,9 @@
 import { mkdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { HTTP_HEADERS, type TaskWorktree } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type TaskTree } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { crashAfterGit, gitIn } from "./gitCrash";
+import { crashAfterGit, gitIn, taskOpening } from "./gitCrash";
 
 describe("task worktree creation after Runtime exit", () => {
   const fixture = useRuntimeFixture("creation-crash", { packages: [] });
@@ -16,17 +16,14 @@ describe("task worktree creation after Runtime exit", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "original base");
     const base = (await git("rev-parse", "HEAD")).stdout.trim();
     const registered = (await git("worktree", "list", "--porcelain")).stdout;
-    const capabilities = fixture.negotiated;
+    const capabilities = fixture.discovery;
+    const opening = await taskOpening(fixture, source);
     const call = () =>
       fixture
-        .postRPC(
-          "tasks.create",
-          { source: { path: source }, base: "HEAD" },
-          {
-            commandKey: "admitted-task-creation",
-            [HTTP_HEADERS.scope]: capabilities.scope,
-          },
-        )
+        .postRPC("tasks.create", opening, {
+          commandKey: "admitted-task-creation",
+          [HTTP_HEADERS.scope]: capabilities.scope,
+        })
         .then((response) => response.json());
 
     const writer = fixture.worktreeWriterExecutable;
@@ -34,7 +31,7 @@ describe("task worktree creation after Runtime exit", () => {
     await rename(writer, offline);
     try {
       await expect(call()).resolves.toMatchObject({
-        error: { data: { problem: { type: "command_processing" } } },
+        error: { data: { code: "command_processing" } },
       });
       expect((await git("worktree", "list", "--porcelain")).stdout).toBe(registered);
       await fixture.stopRuntimeProcess();
@@ -45,11 +42,11 @@ describe("task worktree creation after Runtime exit", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "new base");
     await fixture.startRuntimeProcess();
 
-    const completed = (await call()) as { result: { value: TaskWorktree } };
+    const completed = (await call()) as { result: { value: TaskTree } };
     expect(completed).toMatchObject({
-      result: { state: "done", value: { base, available: true } },
+      result: { state: "done", value: { baseCommit: base, state: "ready", available: true } },
     });
-    const checkout = gitIn(completed.result.value.workspace.path);
+    const checkout = gitIn(await fixture.workspacePath(completed.result.value.workspaceId));
     expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(base);
     await expect(call()).resolves.toEqual(completed);
   });
@@ -61,16 +58,23 @@ describe("task worktree creation after Runtime exit", () => {
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "baseline");
     const base = (await git("rev-parse", "HEAD")).stdout.trim();
-    const capabilities = fixture.negotiated;
+    const capabilities = fixture.discovery;
     const setupFile = "setup-count";
     const setup = `printf 'once\\n' >> ${setupFile} && printf 'setup finished\\n'`;
-    const params = { source: { path: source }, base: "HEAD", setup };
+    const opening = await taskOpening(fixture, source);
+    const sandboxed = capabilities.features.includes("isolation");
+    if (!sandboxed) {
+      await expect(fixture.client.tasks.create({ ...opening, setup })).rejects.toMatchObject({
+        data: { code: "launch_forbidden" },
+      });
+    }
+    const params = sandboxed ? { ...opening, setup } : opening;
     const call = async () => {
       const response = await fixture.postRPC("tasks.create", params, {
         commandKey: "original-task-creation",
         [HTTP_HEADERS.scope]: capabilities.scope,
       });
-      return response.json() as Promise<{ result: { value: TaskWorktree } }>;
+      return response.json() as Promise<{ result: { value: TaskTree } }>;
     };
     const registrations = async () =>
       (await git("worktree", "list", "--porcelain")).stdout
@@ -97,34 +101,32 @@ describe("task worktree creation after Runtime exit", () => {
 
     await fixture.startRuntimeProcess();
 
-    const listed = await fixture.client.workspaces.tasks.list({});
-    const created = listed.tasks.filter((task) => task.workspace.path === checkout);
+    const listed = await fixture.client.tasks.list({});
+    const workspaceId = await fixture.resolveWorkspaceId(checkout);
+    const created = listed.items.filter((task) => task.workspaceId === workspaceId);
     expect(created).toEqual([
-      expect.objectContaining({ workspace: { path: checkout }, base, available: true }),
+      expect.objectContaining({ workspaceId, baseCommit: base, state: "ready", available: true }),
     ]);
     const receipt = await call();
     expect(receipt.result.value).toEqual(created[0]);
-    if (capabilities.features.isolation?.enabled) {
+    if (capabilities.features.includes("isolation")) {
       expect(receipt.result.value.setup).toEqual({
         command: setup,
         exitCode: 0,
-        output: "setup finished\n",
+        output: [{ kind: "text", text: "setup finished\n" }],
       });
       await expect(readFile(join(checkout, setupFile), "utf8")).resolves.toBe("once\n");
     } else {
-      expect(receipt.result.value.setup).toEqual({
-        command: setup,
-        output: expect.stringContaining("command isolation is unavailable"),
-      });
+      expect(receipt.result.value.setup).toBeUndefined();
     }
 
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
-    expect(fixture.negotiated.features.git?.enabled).toBe(false);
+    expect(fixture.discovery.features.includes("git")).toBe(false);
     await expect(call()).resolves.toEqual(receipt);
     expect(await registrations()).toEqual([...original, checkout]);
-    if (capabilities.features.isolation?.enabled) {
+    if (capabilities.features.includes("isolation")) {
       await expect(readFile(join(checkout, setupFile), "utf8")).resolves.toBe("once\n");
     }
   });

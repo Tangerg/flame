@@ -1,19 +1,29 @@
+import { canonicalJSON } from "@frame/sdk/json";
 import { createPushPullChannel, type PushPullChannel } from "./channel";
 import { observeNotifications } from "./client";
 import {
-  type RuntimeEvent,
+  type Invalidation,
+  type CatalogResync,
+  type WatchRuntimeRequest,
+  type CatalogStart,
   type WatchSessionRequest,
   type WatchStart,
   type ViewChange,
   type SessionReset,
   type PreviewDelta,
   type PreviewEnd,
-  type ReadSessionShellRequest,
-  type SessionShellOutput,
+  type WatchShellRequest,
+  type ShellStart,
+  type ShellData,
+  type ShellExit,
+  type ShellGap,
 } from "@flame/runtime-client/wire";
 import {
-  NOTIFICATIONS_RUNTIME_EVENT,
-  NOTIFICATIONS_SHELL_OUTPUT,
+  CATALOG_INVALIDATE,
+  CATALOG_RESYNC,
+  SHELL_DATA,
+  SHELL_EXIT,
+  SHELL_GAP,
   SESSION_CHANGE,
   SESSION_RESET,
   SESSION_PREVIEW,
@@ -84,40 +94,98 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
   };
 }
 
-export function streamShellOutput(request: ReadSessionShellRequest, signal?: AbortSignal) {
-  const { shellId } = request;
-  let offset = request.offset ?? 0;
-  const channel = createPushPullChannel<SessionShellOutput>({ capacity: 0 });
+export type ShellEvent =
+  | { data: ShellData; exit?: never; gap?: never }
+  | { exit: ShellExit; data?: never; gap?: never }
+  | { gap: ShellGap; data?: never; exit?: never };
+
+export function streamShellOutput(request: WatchShellRequest, signal?: AbortSignal) {
+  const channel = createPushPullChannel<ShellEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
+  const mismatch = () =>
+    new RpcProtocolError("shell watch", [
+      { path: "$", detail: "inconsistent process or byte interval" },
+    ]);
   return {
     ...stream,
-    observe: () =>
-      observeNotifications(NOTIFICATIONS_SHELL_OUTPUT, {
-        async next(page, metadata) {
-          if (
-            page.shellId !== shellId ||
-            page.offset !== offset ||
-            page.nextOffset < offset ||
-            (page.hasMore && page.nextOffset === offset)
-          ) {
-            stream.fail(
-              new RpcProtocolError(
-                "Shell output",
-                [{ path: "$", detail: "does not match the requested log and offset" }],
-                metadata?.requestId,
-              ),
-            );
+    observe(start: ShellStart) {
+      const { shellId } = request;
+      if (
+        start.shell.id !== shellId ||
+        start.shell.sessionId !== request.sessionId ||
+        start.from !== (request.offset ?? start.shell.first)
+      )
+        throw mismatch();
+      let at = start.from;
+      let more = true;
+      const end = (error?: Error) =>
+        stream.fail(error ?? new RpcConnectionError("shell stream ended without an exit or gap"));
+      const data = observeNotifications(SHELL_DATA, {
+        async next(page) {
+          let bytes;
+          try {
+            bytes = atob(page.bytes);
+          } catch {
+            stream.fail(mismatch());
             return;
           }
-          offset = page.nextOffset;
-          const terminal =
-            !page.hasMore && (page.exit !== undefined || page.dropped || !!page.issue);
-          if ((await channel.send(page)) && terminal) stream.finish();
+          if (
+            page.shellId !== shellId ||
+            page.offset !== at ||
+            btoa(bytes) !== page.bytes ||
+            BigInt(page.next) - BigInt(page.offset) !== BigInt(bytes.length) ||
+            (page.hasMore && bytes.length === 0)
+          ) {
+            stream.fail(mismatch());
+            return;
+          }
+          at = page.next;
+          more = page.hasMore;
+          await channel.send({ data: page });
         },
         fail: stream.fail,
-        end: (error) =>
-          stream.fail(error ?? new RpcConnectionError("shell output ended before the final page")),
-      }),
+        end,
+      });
+      const exit = observeNotifications(SHELL_EXIT, {
+        async next(value) {
+          if (more || value.shellId !== shellId || value.next !== at) {
+            stream.fail(mismatch());
+            return;
+          }
+          if (await channel.send({ exit: value })) stream.finish();
+        },
+        fail: stream.fail,
+        end,
+      });
+      const gap = observeNotifications(SHELL_GAP, {
+        async next(value) {
+          if (
+            value.requested !== at ||
+            BigInt(value.first) <= BigInt(at) ||
+            BigInt(value.next) < BigInt(value.first)
+          ) {
+            stream.fail(mismatch());
+            return;
+          }
+          if (await channel.send({ gap: value })) stream.finish();
+        },
+        fail: stream.fail,
+        end,
+      });
+      return {
+        deliver(...args: Parameters<typeof data.deliver>) {
+          switch (args[0].method) {
+            case SHELL_EXIT:
+              return exit.deliver(...args);
+            case SHELL_GAP:
+              return gap.deliver(...args);
+            default:
+              return data.deliver(...args);
+          }
+        },
+        end,
+      };
+    },
   };
 }
 
@@ -133,30 +201,43 @@ export function streamSession(request: WatchSessionRequest, signal?: AbortSignal
   return {
     ...stream,
     observe(start: WatchStart) {
-      const snapshot =
-        start.kind === "snapshot" &&
-        !start.after &&
-        start.view?.info.card.session.id === request.sessionId &&
-        !!start.view.cursor;
-      const replay =
-        start.kind === "replay" && !!start.after && start.after === request.after && !start.view;
-      if (!snapshot && !replay) {
+      const valid =
+        start.kind === "snapshot"
+          ? start.view.info.card.session.id === request.sessionId
+          : !!start.after && start.after === request.after;
+      if (!valid) {
         throw new RpcProtocolError("session watch", [
           { path: "$", detail: "invalid initial position" },
         ]);
       }
-      let position = start.view?.cursor ?? start.after;
+      let position = start.kind === "snapshot" ? start.view.cursor : start.after;
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
       const changes = observeNotifications(SESSION_CHANGE, {
         async next(change, metadata) {
           const frame = metadata?.eventStream;
-          if (
-            (change.info && change.info.card.session.id !== request.sessionId) ||
-            change.previous !== position ||
-            change.cursor === position ||
-            (frame && (!frame.idSet || frame.cursor !== change.cursor))
-          ) {
+          if (frame && (!frame.idSet || frame.cursor !== change.cursor)) {
+            stream.fail(
+              new RpcProtocolError(
+                "session change",
+                [{ path: "$.id", detail: "must equal the committed session cursor" }],
+                metadata?.requestId,
+              ),
+            );
+            return;
+          }
+          if (change.info && change.info.card.session.id !== request.sessionId) {
+            stream.fail(
+              new RpcProtocolError(
+                "session change",
+                [{ path: "$.info.card.session.id", detail: "does not match the watched session" }],
+                metadata?.requestId,
+              ),
+            );
+            return;
+          }
+          if (change.cursor === position) return;
+          if (change.previous !== position) {
             stream.fail(
               new RpcProtocolError(
                 "session change",
@@ -186,17 +267,7 @@ export function streamSession(request: WatchSessionRequest, signal?: AbortSignal
         end,
       });
       const resets = observeNotifications(SESSION_RESET, {
-        async next(reset, metadata) {
-          if (!reset.reason || metadata?.eventStream?.idSet) {
-            stream.fail(
-              new RpcProtocolError(
-                "session reset",
-                [{ path: "$", detail: "invalid terminal position" }],
-                metadata?.requestId,
-              ),
-            );
-            return;
-          }
+        async next(reset) {
           if (await channel.send({ reset })) stream.finish();
         },
         fail: stream.fail,
@@ -221,45 +292,63 @@ export function streamSession(request: WatchSessionRequest, signal?: AbortSignal
   };
 }
 
-export const MAXIMUM_BUFFERED_RUNTIME_EVENTS = 64;
+export const MAXIMUM_BUFFERED_CATALOG_EVENTS = 64;
 
-export function streamRuntimeEvents(signal?: AbortSignal) {
-  const channel = createPushPullChannel<RuntimeEvent>({
-    capacity: MAXIMUM_BUFFERED_RUNTIME_EVENTS,
+export type CatalogEvent =
+  { invalidate: Invalidation; resync?: never } | { resync: CatalogResync; invalidate?: never };
+
+export function streamCatalog(request: WatchRuntimeRequest, signal?: AbortSignal) {
+  const channel = createPushPullChannel<CatalogEvent>({
+    capacity: MAXIMUM_BUFFERED_CATALOG_EVENTS,
   });
   const stream = eventStream(channel, signal);
-  let nextSequence = 1;
+  const topics = new Set(request.topics.map((t) => canonicalJSON(t)));
   return {
     ...stream,
-    observe: () =>
-      observeNotifications(NOTIFICATIONS_RUNTIME_EVENT, {
-        next({ event }, metadata) {
-          if (event.sequence !== nextSequence) {
-            stream.fail(
-              new RpcProtocolError(
-                "Runtime event",
-                [
-                  {
-                    path: "$.event.sequence",
-                    detail: `expected ${nextSequence}, got ${event.sequence}`,
-                  },
-                ],
-                metadata?.requestId,
-              ),
-            );
-            return;
-          }
-          nextSequence++;
-          if (!channel.tryPush(event)) {
-            stream.fail(
-              new RpcConnectionError("runtime event consumer exceeded its bounded inbox"),
-            );
-          }
-        },
+    observe(start: CatalogStart) {
+      if (canonicalJSON(start.topics) !== canonicalJSON(request.topics)) {
+        throw new RpcProtocolError("catalog start", [
+          { path: "$.topics", detail: "does not match the requested scopes" },
+        ]);
+      }
+      const end = (error?: Error) =>
+        stream.fail(error ?? new RpcConnectionError("catalog subscription ended unexpectedly"));
+      const enqueue = (event: CatalogEvent) => {
+        const scopes = event.invalidate ? [event.invalidate.topic] : event.resync.topics;
+        const keys = new Set(scopes.map((t) => canonicalJSON(t)));
+        if (
+          !scopes.length ||
+          keys.size !== scopes.length ||
+          [...keys].some((key) => !topics.has(key)) ||
+          (event.invalidate?.changedPaths && event.invalidate.topic.name !== "workspace")
+        ) {
+          stream.fail(
+            new RpcProtocolError("catalog event", [
+              { path: "$", detail: "outside the acknowledged subscription" },
+            ]),
+          );
+          return;
+        }
+        if (!channel.tryPush(event))
+          stream.fail(new RpcConnectionError("catalog event consumer exceeded its bounded inbox"));
+      };
+      const invalidate = observeNotifications(CATALOG_INVALIDATE, {
+        next: (invalidate) => enqueue({ invalidate }),
         fail: stream.fail,
-        end: (error) =>
-          stream.fail(error ?? new RpcConnectionError("runtime subscription ended unexpectedly")),
-      }),
+        end,
+      });
+      const resync = observeNotifications(CATALOG_RESYNC, {
+        next: (resync) => enqueue({ resync }),
+        fail: stream.fail,
+        end,
+      });
+      return {
+        deliver(...args: Parameters<typeof invalidate.deliver>) {
+          return (args[0].method === CATALOG_RESYNC ? resync : invalidate).deliver(...args);
+        },
+        end,
+      };
+    },
   };
 }
 

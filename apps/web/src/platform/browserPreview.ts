@@ -1,10 +1,6 @@
 import type { BrowserPreview, OpenBrowserPreview } from "@flame/component-sdk";
-import {
-  callDesktop,
-  DesktopMethods,
-  PreviewChangedEvent,
-  PreviewUpdateSchema,
-} from "@/platform/desktop.generated";
+import { callDesktop } from "@/platform/desktopCall";
+import { PreviewChangedEvent, PreviewUpdateSchema } from "@/platform/desktop.generated";
 
 type Binding = Parameters<typeof callDesktop>[0];
 type Bounds = { x: number; y: number; width: number; height: number };
@@ -124,9 +120,7 @@ export function createBrowserPreview(binding: Binding): OpenBrowserPreview {
     owner.throwIfAborted();
     const view = new AbortController();
     const signal = AbortSignal.any([owner, view.signal]);
-    const id = DesktopMethods.OpenBrowserPreview.result.parse(
-      await callDesktop(binding, "OpenBrowserPreview"),
-    );
+    const id = await callDesktop(binding, "OpenBrowserPreview");
     const close = () => callDesktop(binding, "ControlBrowserPreview", id, "close", "");
     if (signal.aborted) {
       await close();

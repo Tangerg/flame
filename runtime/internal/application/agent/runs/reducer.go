@@ -13,8 +13,6 @@ import (
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
-const reasoningStream = "reasoning"
-
 var (
 	errExecutorContract = errors.New("runs: executor contract violation")
 	errReducerInvariant = errors.New("runs: reducer invariant violation")
@@ -43,7 +41,6 @@ type reducer struct {
 	restoredToolAttempts map[string]OpenToolInvocation
 	tools                map[string]*openTool
 	errFailure           *run.Failure
-	plan                 *PlanSnapshot
 }
 
 func newReducer(cfg reducerConfig) *reducer {
@@ -79,7 +76,10 @@ func (r *reducer) clone() *reducer {
 func (r *reducer) nextItemID() (identity.ItemID, error) { return r.itemIDs.Next() }
 
 func (r *reducer) open(opening segmentOpening) (reduction, error) {
-	out := reduction{events: []ProjectionEvent{SegmentStarted{Run: r.cfg.Opened}}}
+	if r.cfg.Opened.State() != run.Running {
+		return reduction{}, fmt.Errorf("%w: opening a %s Run", errReducerInvariant, r.cfg.Opened.State())
+	}
+	var out reduction
 	var conversation *corechat.Message
 	var input []transcript.ContentBlock
 	var origin transcript.UserInputOrigin
@@ -92,9 +92,6 @@ func (r *reducer) open(opening segmentOpening) (reduction, error) {
 			}
 		}
 	case treeResumption:
-		for _, answered := range opening.Continuation.answeredQuestionsFor(r.cfg.Opened.ID()) {
-			out.events = append(out.events, QuestionAnswered{Item: answered})
-		}
 		if r.cfg.Opened.Lineage().IsRoot() {
 			input, origin = opening.Input, transcript.UserInputResume
 		}
@@ -136,9 +133,18 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	switch e := ev.(type) {
 	case MessageDelta:
-		return r.streamDelta("text", r.appendText, e.Text)
+		if r.modelBoundaryClosed || e.Text == "" {
+			return reduction{}, nil
+		}
+		if err := r.appendStreamedText(&r.text, e.Text); err != nil {
+			return reduction{}, err
+		}
+		return reduction{preview: &previewText{item: r.text.itemID(), channel: "text", text: e.Text}}, nil
 	case ReasoningDelta:
-		return r.streamDelta(reasoningStream, r.appendReasoning, e.Text)
+		if r.modelBoundaryClosed || e.Text == "" {
+			return reduction{}, nil
+		}
+		return reduction{}, r.appendStreamedText(&r.reasoning, e.Text)
 	case ToolOutputDelta:
 		return r.streamToolOutput(e)
 	case ModelCallStarted:
@@ -158,8 +164,6 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 		return r.finishToolResult(e)
 	case UserInputsApplied:
 		return r.applyUserInputs(e)
-	case PlanUpdated:
-		return r.planSnapshot(e), nil
 	case CompactionBoundary:
 		events, err := r.compaction(e)
 		if err != nil {
@@ -171,19 +175,6 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	default:
 		return reduction{}, fmt.Errorf("%w: unhandled event %T", errExecutorContract, ev)
 	}
-}
-
-// Reasoning and message are concurrent projections of one response; completing one
-// because the other emitted would duplicate it.
-func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]ProjectionEvent, error), text string) (reduction, error) {
-	if r.modelBoundaryClosed {
-		return reduction{}, nil
-	}
-	appended, err := appendDelta(text)
-	if err != nil {
-		return reduction{}, fmt.Errorf("%w: append %s: %w", errReducerInvariant, kind, err)
-	}
-	return reduction{events: appended}, nil
 }
 
 func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) {
@@ -201,14 +192,11 @@ func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) 
 			}
 			out.completeItem(ItemWrite{item: item})
 		}
-		message, err := MaterializeUserMessage(input.ItemID(), input.Input())
+		message, err := MaterializeUserMessage(input.Input())
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
 		messages[index] = message
-	}
-	if len(out.events) == 0 {
-		out.events = append(out.events, SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}})
 	}
 	out.commit.ConversationMessages = messages
 	return out, nil
@@ -239,7 +227,7 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
 	}
-	r.finishSegment(&out, SegmentFinished{Run: terminal})
+	out.commit.Run = &terminal
 	return out, nil
 }
 

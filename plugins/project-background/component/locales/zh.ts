@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const zh = {
+  previousPage: "上一页",
+  nextPage: "下一页",
   title: "后台工作",
   loading: "正在加载…",
   settings: "后台设置",

@@ -43,7 +43,7 @@ export function BrowserView(props: PluginComponentProps) {
     <BrowserPane
       key={JSON.stringify([
         context.sessionId,
-        context.workspace.ref.path,
+        context.workspace.hostPath,
         context.binding?.installationId,
       ])}
       {...props}
@@ -760,9 +760,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 
 function viewportSize(element: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = element;
-  return width > 0 && height > 0
-    ? { width, height, scale: window.devicePixelRatio }
-    : null;
+  return width > 0 && height > 0 ? { width, height } : null;
 }
 
 function modifiers(event: {

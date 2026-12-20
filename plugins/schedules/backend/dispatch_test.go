@@ -1,21 +1,23 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestCapturedRuntimeTargetSurvivesRestartAndRefusesAnotherStore(t *testing.T) {
+	original := protocol.Store{ID: "original", Generation: "first"}
 	path := filepath.Join(t.TempDir(), "schedules.db")
 	db, err := sqlite.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := pluginstorage.BindRuntimeTarget(t.Context(), db, "original"); err != nil {
+	if err := pluginstorage.BindRuntimeTarget(t.Context(), db, original); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -26,14 +28,15 @@ func TestCapturedRuntimeTargetSurvivesRestartAndRefusesAnotherStore(t *testing.T
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := pluginstorage.BindRuntimeTarget(t.Context(), db, "original"); err != nil {
+	if err := pluginstorage.BindRuntimeTarget(t.Context(), db, original); err != nil {
 		t.Fatal(err)
 	}
-	if err := pluginstorage.BindRuntimeTarget(t.Context(), db, "another"); err == nil {
-		t.Fatal("captured target was replaced")
+	for _, replaced := range []protocol.Store{{ID: "another", Generation: original.Generation}, {ID: original.ID, Generation: "second"}} {
+		if err := pluginstorage.BindRuntimeTarget(t.Context(), db, replaced); !errors.Is(err, pluginstorage.ErrRuntimeTargetConflict) {
+			t.Fatalf("replaced target %+v: %v", replaced, err)
+		}
 	}
-	var original string
-	if err := scanDatabase(t.Context(), db, `SELECT namespace FROM runtime_target WHERE id=1`, nil, &original); err != nil || original != "original" {
-		t.Fatalf("original target=%q error=%v", original, err)
+	if err := pluginstorage.CheckRuntimeTarget(t.Context(), db, original); err != nil {
+		t.Fatal(err)
 	}
 }

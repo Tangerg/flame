@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"path/filepath"
 	"sync/atomic"
@@ -22,6 +23,7 @@ import (
 // trigger verifies it again before it captures work.
 func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	cfg := testRuntimeConfig(t)
+	var discovered atomic.Pointer[protocol.DiscoverResponse]
 	var unavailable atomic.Bool
 	var withheld atomic.Int64
 	r := poMCPOpenWithHostFault(t, cfg, func(next hostEndpoint) hostEndpoint {
@@ -30,14 +32,19 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 				withheld.Add(1)
 				return framevalue.JSON{}, errors.New("Runtime discovery is unavailable")
 			}
-			return next.InvokeFrame(ctx, invocation, emit)
+			reply, err := next.InvokeFrame(ctx, invocation, emit)
+			if err == nil && invocation.Member() == "runtime.describe" {
+				var desc protocol.DiscoverResponse
+				if err := json.Unmarshal(reply.Bytes(), &desc); err != nil {
+					return framevalue.JSON{}, err
+				}
+				discovered.Store(&desc)
+			}
+			return reply, err
 		})
 	})
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{
-		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
-		Name:   "schedules",
-	}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
 	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Manual schedule", Instructions: "Run once in the verified Runtime.",
@@ -46,10 +53,10 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	request := scheduleRunRequest(r, definition.Id)
 
 	unavailable.Store(true)
-	command := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{
+	command := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{
 		IdempotencyKey: "trigger-without-runtime-discovery",
 	})
-	if withheld.Load() != 1 || command.Failure == nil && command.Value.(*protocol.CallPluginResponse).Failure == nil {
+	if withheld.Load() != 1 || command.Failure == nil {
 		t.Fatalf("manual dispatch accepted without Runtime discovery: calls=%d result=%+v", withheld.Load(), command)
 	}
 
@@ -68,16 +75,17 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 
 	unavailable.Store(false)
 	accepted := readScheduleRun(r, request, "trigger-with-verified-runtime")
-	var namespace, runID string
-	if err := db.QueryRowContext(t.Context(), "SELECT namespace, run_id FROM runtime_target CROSS JOIN manual_firings").Scan(&namespace, &runID); err != nil {
+	var scope, runID, sessionID string
+	var store protocol.Store
+	if err := db.QueryRowContext(t.Context(), `SELECT t.store_id,t.generation,json_extract(f.captured_request_json,'$.scope'), json_extract(c.reply,'$.value.runId'),json_extract(c.reply,'$.value.sessionId')
+     FROM runtime_target t JOIN manual_firings f ON f.runtime_target_id=t.id JOIN commands c ON c.id=f.command_id`).Scan(&store.ID, &store.Generation, &scope, &runID, &sessionID); err != nil {
 		t.Fatal(err)
 	}
-	if namespace != cfg.stores.Idempotency.Namespace().String() || runID != accepted.RunId {
-		t.Fatalf("capture disagrees with its accepted Run: namespace=%q run=%q receipt=%+v", namespace, runID, accepted)
+	desc := discovered.Load()
+	if desc == nil || desc.Scope == r.Endpoint().Scope(t.Context()) || desc.Actor.Kind != protocol.ActorBackend || desc.Actor.Source == nil || desc.Actor.Source.InstallationID != installed.ID || desc.Store.ID != cfg.stores.Idempotency.StoreIdentity().ID || store != desc.Store || scope != desc.Scope || runID != accepted.RunId || sessionID != accepted.SessionId {
+		t.Fatalf("capture disagrees with its accepted Run: store=%+v scope=%q run=%q receipt=%+v", store, scope, runID, accepted)
 	}
-	_, err = db.ExecContext(t.Context(), `DELETE FROM commands WHERE id = (
-		SELECT json_extract(captured_request_json, '$.commandId') FROM manual_firings WHERE run_id = ?
-	)`, runID)
+	_, err = db.ExecContext(t.Context(), `DELETE FROM commands WHERE id = (SELECT command_id FROM manual_firings)`)
 	if refusal, ok := errors.AsType[*sqlite3.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_FOREIGNKEY {
 		t.Fatalf("a manual firing could lose its original command receipt: %v", err)
 	}

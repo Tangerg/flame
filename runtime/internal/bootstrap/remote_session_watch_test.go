@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -17,11 +18,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func observeRemote(t *testing.T, ctx context.Context, client *runtimeclient.Client, id string, meta protocol.RequestMeta) *sessionObservation {
+func observeRemote(t *testing.T, ctx context.Context, client *runtimeclient.Client, id string) *sessionObservation {
 	t.Helper()
 	watching, cancel := context.WithCancel(ctx)
 	t.Cleanup(cancel)
-	start, events, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)}, protocol.SubscriptionOptions{RequestMeta: meta})
+	start, events, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
 	if err != nil || start.View == nil {
 		t.Fatalf("attach to session: %+v,%v", start, err)
 	}
@@ -36,17 +37,14 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	discovery, err := api.Discover(ctx)
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := connectRunObserver(t, host, discovery.ServerInfo)
 	options := protocol.CommandOptions{
 		IdempotencyNamespace: discovery.Scope,
-		RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-		}},
-		IdempotencyKey: "opening-receipt-session",
+		IdempotencyKey:       "opening-receipt-session",
 	}
 	session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
 	if err != nil {
@@ -57,7 +55,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "ask one question"}},
 	}
 	options.IdempotencyKey = "original-start-receipt"
-	original := observeRemote(t, ctx, client, session.ID, options.RequestMeta)
+	original := observeRemote(t, ctx, client, session.ID)
 	started, err := client.StartRun(ctx, start, options)
 	if err != nil {
 		t.Fatal(err)
@@ -68,14 +66,14 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(startReceipt, started) {
 		t.Fatalf("Start redelivery changed its receipt: %+v, %v", startReceipt, err)
 	}
-	callOptions := protocol.CallOptions{RequestMeta: options.RequestMeta}
-	pending, err := client.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID}, callOptions)
+
+	pending, err := client.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("parked question = %+v, %v", pending, err)
 	}
 	resume := replyTo(pending.Data[0], "Yes")
 	resume.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue with this context"}}
-	original = observeRemote(t, ctx, client, session.ID, options.RequestMeta)
+	original = observeRemote(t, ctx, client, session.ID)
 	original.rootID = started.RunID
 	options.IdempotencyKey = "original-resume-receipt"
 	resumed, err := client.RespondRun(ctx, resume, options)
@@ -87,7 +85,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(resumeReceipt, resumed) {
 		t.Fatalf("Resume redelivery changed its receipt: %+v, %v", resumeReceipt, err)
 	}
-	finished, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}, callOptions)
+	finished, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed || model.calls.Load() != 2 {
 		t.Fatalf("Run after redelivery = %+v, model calls = %d, error = %v", finished, model.calls.Load(), err)
 	}
@@ -98,7 +96,7 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 	host, api, _ := openProtocolRuntime(t, newReplyStub("completed before observation"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	discovery, err := api.Discover(ctx)
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +113,7 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 			client := connectRunObserver(t, host, discovery.ServerInfo)
 			options := protocol.CommandOptions{
 				IdempotencyNamespace: discovery.Scope,
-				IdempotencyKey:       test.name + "-session",
+				IdempotencyKey:       fixtureCommandKey(test.name + "-session"),
 			}
 			session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
 			if err != nil {
@@ -123,8 +121,8 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 			}
 			observer, detach := context.WithCancelCause(ctx)
 			defer detach(nil)
-			options.IdempotencyKey = test.name + "-start"
-			watch := observeRemote(t, observer, client, session.ID, options.RequestMeta)
+			options.IdempotencyKey = fixtureCommandKey(test.name + "-start")
+			watch := observeRemote(t, observer, client, session.ID)
 			started, err := client.StartRun(ctx, protocol.StartRunRequest{
 				Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "produce one reply"}},
 			}, options)
@@ -147,7 +145,7 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 			if !errors.Is(observationErr, test.kind) || test.cause != nil && !errors.Is(observationErr, test.cause) {
 				t.Fatalf("stopped observer returned %v, want %v and %v", observationErr, test.kind, test.cause)
 			}
-			run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("durable root Run = %+v, error = %v", run, err)
 			}
@@ -160,7 +158,7 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	discovery, err := api.Discover(ctx)
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +178,7 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: test.name})
+			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: test.name})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -190,8 +188,8 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 				}
 				return frame
 			})
-			observed := observeRemote(t, ctx, client, created.ID, protocol.RequestMeta{})
-			started, err := client.StartRun(ctx, protocol.StartRunRequest{Target: existingTarget(created), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "reply"}}}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: test.name + "-start"})
+			observed := observeRemote(t, ctx, client, created.ID)
+			started, err := client.StartRun(ctx, protocol.StartRunRequest{Target: existingTarget(created), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "reply"}}}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: fixtureCommandKey(test.name + "-start")})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -218,7 +216,7 @@ func TestRemoteSessionMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	discovery, err := api.Discover(ctx)
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,14 +238,14 @@ func TestRemoteSessionMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 				}
 				return prefix + "data: " + envelope + strings.Repeat(" ", test.size-len(envelope)) + "\n" + tail
 			})
-			options := protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: test.name + "-session"}
+			options := protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: fixtureCommandKey(test.name + "-session")}
 			session, err := client.CreateSession(ctx, protocol.CreateSessionRequest{}, options)
 			if err != nil {
 				t.Fatal(err)
 			}
 			watchCtx, stop := context.WithCancel(ctx)
 			defer stop()
-			watch, _, err := client.WatchSession(watchCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}, protocol.SubscriptionOptions{})
+			watch, _, err := client.WatchSession(watchCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}})
 			if test.size > limit {
 				if !errors.Is(err, protocol.ErrInvalidResponse) {
 					t.Fatalf("oversized acknowledgement: %v", err)
@@ -269,7 +267,7 @@ func connectSessionObserver(t *testing.T, host *Instance, info protocol.ServerIn
 	const token = "run-stream-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: info, Authentication: mustLocalToken(t, token),
+		Addr: "127.0.0.1:0", ServerInfo: info, LocalToken: token,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -313,4 +311,42 @@ func (w *changedSessionFrame) Write(data []byte) (int, error) {
 		return 0, err
 	}
 	return len(data), nil
+}
+
+func TestRemoteSessionWatchAppliesEachBatchOnce(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	discovery, err := api.query[*protocol.DiscoverResponse](ctx, "runtime.describe", struct{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := connectSessionObserver(t, host, discovery.ServerInfo, 0, func(frame string) string {
+		if strings.Contains(frame, `"session.change"`) {
+			return frame + frame
+		}
+		return frame
+	})
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Original"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	watch := observeRemote(t, ctx, client, created.ID)
+	next, stop := iter.Pull2(watch.changes)
+	defer stop()
+	cursor := watch.view.Cursor
+	version := created.Version
+	for _, title := range []string{"First", "Second"} {
+		updated, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{SessionID: created.ID, Version: version, Title: &title}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: fixtureCommandKey("watch-" + title)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		event, err, ok := next()
+		change := event.Change
+		if !ok || err != nil || change == nil || change.Previous != cursor || change.Info == nil || change.Info.Title != title || change.Info.Version != updated.Version {
+			t.Fatalf("wanted committed rename to %q after %s, got %+v, %v", title, cursor, change, err)
+		}
+		cursor, version = change.Cursor, updated.Version
+	}
 }

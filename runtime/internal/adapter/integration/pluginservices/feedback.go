@@ -13,7 +13,23 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error) {
+func feedbackSource(binding plugins.ContributionBinding) extension.AnnotationSource {
+	return extension.AnnotationSource{ContributionSource: binding.ContributionSource(), ContractReference: pluginsdk.FeedbackReference, ContractDigest: binding.Contract.Digest().String()}
+}
+
+func (c *CommandCalls) FeedbackSource(ctx context.Context) (extension.AnnotationSource, bool, error) {
+	contract, err := pluginsdk.FeedbackContract()
+	if err != nil {
+		return extension.AnnotationSource{}, false, err
+	}
+	binding, found, err := plugins.SelectedContribution(ctx, c.framework, c.installations, c.selections, contract)
+	if err != nil || !found {
+		return extension.AnnotationSource{}, false, err
+	}
+	return feedbackSource(binding), true, nil
+}
+
+func (c *CommandCalls) PrepareFeedback(ctx context.Context, expected extension.AnnotationSource, input extension.FeedbackDraft) (extension.AnnotationSource, framevalue.JSON, error) {
 	contract, err := pluginsdk.FeedbackContract()
 	if err != nil {
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
@@ -30,7 +46,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		if !found {
 			return binding, plugin.ErrUnavailable
 		}
-		if expected := input.Source; expected != nil && binding.ContributionSource() != *expected {
+		if feedbackSource(binding) != expected {
 			return binding, plugin.ErrStale
 		}
 		return binding, nil
@@ -41,6 +57,6 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
-	source := extension.AnnotationSource{ContributionSource: reply.binding.ContributionSource(), ContractReference: contract.Config().Reference}
+	source := feedbackSource(reply.binding)
 	return source, reply.value, nil
 }

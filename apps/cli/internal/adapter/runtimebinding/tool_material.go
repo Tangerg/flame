@@ -16,11 +16,11 @@ type argumentSummary struct {
 	command, path, query, text string
 }
 
-func summarizeToolArguments(call *conversation.ToolCall) {
+func summarizeToolArguments(call *conversation.ToolCall, target string) {
 	if call.ArgumentsText != "" {
 		return
 	}
-	summary, ok := builtinArgumentSummary(call.Builtin(), call.ArgumentsJSON)
+	summary, ok := builtinArgumentSummary(call.Builtin(), call.ArgumentsJSON, target)
 	if !ok {
 		return
 	}
@@ -30,20 +30,14 @@ func summarizeToolArguments(call *conversation.ToolCall) {
 	}
 }
 
-func builtinArgumentSummary(name builtin.Name, encoded []byte) (argumentSummary, bool) {
+func builtinArgumentSummary(name builtin.Name, encoded []byte, target string) (argumentSummary, bool) {
 	switch name {
 	case builtin.Shell:
 		return summarized(encoded, func(input builtin.ShellArguments) argumentSummary {
-			return argumentSummary{command: input.Command, text: input.Description}
+			return argumentSummary{command: target, text: input.Description}
 		})
-	case builtin.Read:
-		return summarized(encoded, func(input fs.ReadRequest) argumentSummary {
-			return argumentSummary{path: input.Path, text: input.Path}
-		})
-	case builtin.Edit:
-		return summarized(encoded, func(input fs.EditRequest) argumentSummary {
-			return argumentSummary{path: input.Path, text: input.Path}
-		})
+	case builtin.Read, builtin.Edit:
+		return argumentSummary{path: target, text: target}, true
 	case builtin.Grep:
 		return summarized(encoded, func(input fs.GrepRequest) argumentSummary {
 			return argumentSummary{query: input.Pattern, path: input.Path, text: input.Pattern}

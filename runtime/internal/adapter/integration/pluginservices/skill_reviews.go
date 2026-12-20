@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -114,6 +115,8 @@ func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p ski
 	return skills.CommandRef(p.Scope, p.Name, original), nil
 }
 
+var errDifferentLibrary = fmt.Errorf("%w: another library", skills.ErrProposalChanged)
+
 type reviewDocument struct {
 	draft  skilllearning.Draft
 	source plugins.ContributionBinding
@@ -150,7 +153,7 @@ func (s *SkillGovernance) document(ctx context.Context, root, id string) (review
 		return doc, err
 	}
 	if doc.draft.Library != library {
-		return doc, skills.ErrProposalChanged
+		return doc, errDifferentLibrary
 	}
 	doc.source.Activation = record.Activation
 	doc.record = record
@@ -193,7 +196,7 @@ func (d reviewDocument) proposal() skills.Proposal {
 
 func (d reviewDocument) review() skills.ProposalReview {
 	p := d.proposal()
-	return skills.ProposalReview{Ref: skills.CommandRef(p.Scope, p.Name, d.record.ID), Description: p.Description, Instructions: p.Instructions, Origin: p.Origin, SourceSession: p.SourceSession, Revises: p.Revises}
+	return skills.ProposalReview{Author: d.source.ContributionSource(), Status: skills.ReviewOpen, Ref: skills.CommandRef(p.Scope, p.Name, d.record.ID), Description: p.Description, Instructions: p.Instructions, Origin: p.Origin, SourceSession: p.SourceSession, Revises: p.Revises}
 }
 
 func (s *SkillGovernance) ListProposals(ctx context.Context, root string) ([]skills.ProposalReview, error) {
@@ -218,7 +221,20 @@ func (s *SkillGovernance) ListProposals(ctx context.Context, root string) ([]ski
 			result = append(result, items...)
 		}
 	}
-	return result, nil
+	decided, err := s.decided(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	open := result[:0]
+	for _, entry := range result {
+		if _, settled := decided[entry.Ref.Revision]; !settled {
+			open = append(open, entry)
+		}
+	}
+	for _, entry := range decided {
+		open = append(open, entry)
+	}
+	return open, nil
 }
 
 func (s *SkillGovernance) list(ctx context.Context, root string, source plugins.ContributionBinding) (_ []skills.ProposalReview, returned error) {
@@ -418,4 +434,60 @@ func reviewError(err error) error {
 		return errors.Join(skills.ErrProposalChanged, err)
 	}
 	return err
+}
+
+func (s *SkillGovernance) LibraryProvider(ctx context.Context) (extension.ContributionSource, error) {
+	binding, err := s.selected(ctx)
+	if err != nil {
+		return extension.ContributionSource{}, err
+	}
+	return binding.ContributionSource(), nil
+}
+
+// The provider owns the open queue. Confirmed review commands outlive those slots,
+// including approvals whose separate file publication failed.
+func (s *SkillGovernance) decided(ctx context.Context, root string) (map[string]skills.ProposalReview, error) {
+	approve, e1 := skilllearning.ApproveMethod()
+	reject, e2 := skilllearning.RejectMethod()
+	if err := errors.Join(e1, e2); err != nil {
+		return nil, err
+	}
+	result := map[string]skills.ProposalReview{}
+	for _, action := range []struct {
+		method string
+		status skills.ReviewStatus
+	}{
+		{approve.Method().Name(), skills.ReviewApproved}, {reject.Method().Name(), skills.ReviewRejected},
+	} {
+		commands, err := s.calls.routing.Succeeded(ctx, action.method)
+		if err != nil {
+			return nil, err
+		}
+		for _, record := range commands {
+			if record.Contract != s.contract.Identity() {
+				continue
+			}
+			var reference skilllearning.ReviewRef
+			if err := record.Input.Decode(&reference); err != nil {
+				return nil, err
+			}
+			doc, err := s.document(ctx, root, reference.Command)
+			if errors.Is(err, errDifferentLibrary) || errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrCommandRetired) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !doc.ownsReview(record, action.method) {
+				return nil, skills.ErrProposalChanged
+			}
+			if prev, ok := result[reference.Command]; ok && prev.Status != action.status {
+				return nil, skills.ErrConflict
+			}
+			review := doc.review()
+			review.Status = action.status
+			result[reference.Command] = review
+		}
+	}
+	return result, nil
 }

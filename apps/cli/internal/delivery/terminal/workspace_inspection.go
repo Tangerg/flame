@@ -107,7 +107,7 @@ func (w *workspaceScreens) PreviewWorkspaceFile(root, argument string) error {
 			if content.Truncated {
 				detail += format.Separator + "truncated"
 			}
-			return fileDocument("File preview", detail, content.Content, request.Path), nil
+			return fileDocument("File preview", detail, content, request.Path), nil
 		})
 	return nil
 }
@@ -127,9 +127,9 @@ func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 			if err != nil {
 				return readerDocument{}, err
 			}
-			lines := make([]string, 0, len(result.Matches))
-			for _, match := range result.Matches {
-				lines = append(lines, fmt.Sprintf("%s:%d  %s", match.Path, match.LineNumber, match.Text))
+			lines := make([]string, 0, len(result.Data))
+			for _, match := range result.Data {
+				lines = append(lines, fmt.Sprintf("%s:%d  %s", match.Path, match.Span.StartLine, match.Excerpt))
 			}
 			detail := workspaceSearchSummary(result)
 			if request.Path != "" {
@@ -140,12 +140,15 @@ func (w *workspaceScreens) SearchWorkspace(root, argument string) error {
 	return nil
 }
 
-func workspaceSearchSummary(result workspace.SearchResult) string {
-	if result.Complete {
-		return fmt.Sprintf("%d/%d matches", len(result.Matches), result.Total)
+func workspaceSearchSummary(result protocol.Search) string {
+	detail := fmt.Sprintf("%d matches", len(result.Data))
+	if result.NextCursor != "" {
+		detail += " shown · more available"
 	}
-	return fmt.Sprintf("%d shown · at least %d matches · %d paths left · %d files skipped",
-		len(result.Matches), result.Total, result.Coverage.RemainingPaths, result.Coverage.SkippedFiles)
+	if result.Partial {
+		detail += fmt.Sprintf(" · %d paths left · %d files skipped", result.RemainingPaths, result.SkippedFiles)
+	}
+	return detail
 }
 
 func (w *workspaceScreens) BrowseWorkspace(root, argument string) error {
@@ -165,14 +168,14 @@ func (w *workspaceScreens) BrowseWorkspace(root, argument string) error {
 			}
 			lines := make([]string, 0, len(listing.Entries))
 			for _, entry := range listing.Entries {
-				kind := string(entry.Type)
-				if entry.Type == protocol.FileEntryDir {
+				kind := string(entry.Kind)
+				if entry.Kind == protocol.FileEntryDirectory {
 					kind = "dir"
 				}
 				line := fmt.Sprintf("%-7s %s", kind, entry.Path)
 				var metadata []string
-				if entry.SizeBytes != nil {
-					metadata = append(metadata, fmt.Sprintf("%d B", *entry.SizeBytes))
+				if entry.Bytes != "" {
+					metadata = append(metadata, entry.Bytes+" B")
 				}
 				if !entry.ModifiedAt.IsZero() {
 					metadata = append(metadata, entry.ModifiedAt.Format(time.RFC3339Nano))
@@ -220,7 +223,7 @@ func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 			if content.Truncated {
 				detail += format.Separator + "truncated"
 			}
-			return fileDocument("Workspace file", detail, content.Content, request.Path), nil
+			return fileDocument("Workspace file", detail, content, request.Path), nil
 		})
 	return nil
 }
@@ -237,9 +240,9 @@ func paragraphDocument(title, detail string, lines []string) readerDocument {
 	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{Title: "Results", Style: toolSectionParagraph, Text: text}}}
 }
 
-func fileDocument(title, detail, content, path string) readerDocument {
+func fileDocument(title, detail string, content workspace.FileContent, path string) readerDocument {
 	return readerDocument{Title: title, Detail: detail, Sections: []toolSection{{
-		Title: contentSectionTitle, Style: toolSectionCode, Language: filepath.Base(path), Text: content, FirstLine: 1,
+		Title: contentSectionTitle, Style: toolSectionCode, Language: filepath.Base(path), Text: content.Content, FirstLine: max(1, content.StartLine),
 	}}}
 }
 

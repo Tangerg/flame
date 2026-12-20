@@ -1,12 +1,9 @@
 package authoring
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -41,32 +38,22 @@ type RunDraft struct {
 }
 
 type StartRun struct {
-	RunStartParameters
-	Input []protocol.InputBlock
+	CommandID CommandID
+	Target    protocol.StartTarget
+	Options   RunOptions
+	Input     []protocol.InputBlock
 }
 
 type SessionOpening struct {
-	RunID     identity.RunID `json:"runId"`
-	Workspace string         `json:"workspace,omitzero"`
+	DraftID   CommandID `json:"draftId"`
+	Workspace string    `json:"workspace,omitzero"`
 }
 
-func NewSessionStart(workspace string) (RunStartParameters, error) {
-	sessionID, err := identity.NewSession(rand.Text())
-	if err != nil {
-		return RunStartParameters{}, err
+func (s RunStartParameters) QueueKey() string {
+	if s.Opening != nil {
+		return string(s.Opening.DraftID)
 	}
-	runID, err := identity.NewRun(rand.Text())
-	if err != nil {
-		return RunStartParameters{}, err
-	}
-	return RunStartParameters{
-		SessionID: sessionID.String(),
-		Opening:   &SessionOpening{RunID: runID, Workspace: workspace},
-	}, nil
-}
-
-func (s RunStartParameters) MatchesRunID(runID string) bool {
-	return s.Opening == nil || s.Opening.RunID.String() == runID
+	return s.SessionID
 }
 
 func (s RunStartParameters) validate() error {
@@ -76,11 +63,15 @@ func (s RunStartParameters) validate() error {
 			problems = append(problems, err)
 		}
 	}
-	if err := protocol.ValidateSessionID(s.SessionID); err != nil {
-		problems = append(problems, err)
-	}
-	if s.Opening != nil {
-		if err := s.Opening.RunID.Validate(); err != nil {
+	if s.Opening == nil {
+		if err := protocol.ValidateSessionID(s.SessionID); err != nil {
+			problems = append(problems, err)
+		}
+	} else {
+		if s.SessionID != "" {
+			problems = append(problems, errors.New("new session draft specifies a session id"))
+		}
+		if err := s.Opening.DraftID.Validate(); err != nil {
 			problems = append(problems, err)
 		}
 	}
@@ -98,7 +89,7 @@ func (s StartRun) Validate() error {
 	if len(s.Input) == 0 {
 		return errors.New("start run: input is empty")
 	}
-	return s.RunStartParameters.validate()
+	return errors.Join(s.Options.Validate(), protocol.ValidateWireTree(s.Target))
 }
 
 func (s SteerTarget) validate() error {
@@ -146,8 +137,4 @@ func (s RunStartParameters) Clone() RunStartParameters {
 
 func (s RunDraft) Clone() RunDraft {
 	return RunDraft{RunStartParameters: s.RunStartParameters.Clone(), Message: s.Message.Clone()}
-}
-
-func (s StartRun) Clone() StartRun {
-	return StartRun{RunStartParameters: s.RunStartParameters.Clone(), Input: slices.Clone(s.Input)}
 }

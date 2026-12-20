@@ -5,7 +5,7 @@ import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { pendingRunInputTitle } from "@/features/agent/public/runPresentation";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
+import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
 import { type WorkSession } from "@/features/navigation/domain/workIndex";
@@ -19,7 +19,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
   const available = useRuntimeCommandsAvailable();
   const actions = useWorkIndexActions();
   const workspace = useWorkspace();
-  const openInterrupt = useOpenInterrupt();
+  const openRequest = useOpenRequest();
   const showTranscript = useShowTranscript();
   const [, setReveal] = useTranscriptReveal();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
@@ -37,7 +37,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
           detail: pendingRunInputTitle(t, input),
           open: (origin: HTMLElement) => {
             actions.selectSession(input.sessionId);
-            openInterrupt?.(input, origin);
+            openRequest?.(input, origin);
           },
         },
       ];

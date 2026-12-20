@@ -84,7 +84,16 @@ type Skill struct {
 	Description string
 }
 
+type Asset struct {
+	Path        string
+	ComponentID string
+	Purpose     string
+	Bytes       int64
+	Digest      framevalue.Digest
+}
+
 type Declaration struct {
+	Assets        []Asset
 	Isolated      bool
 	Name          string
 	Version       string
@@ -103,6 +112,7 @@ type Declaration struct {
 }
 
 func (d Declaration) clone() Declaration {
+	d.Assets = slices.Clone(d.Assets)
 	d.Points = slices.Clone(d.Points)
 	d.PointValues = slices.Clone(d.PointValues)
 	d.Components = slices.Clone(d.Components)
@@ -182,6 +192,7 @@ func NewRelease(digest framevalue.Digest, declaration Declaration) (Release, err
 	for _, diagnostic := range declaration.Diagnostics {
 		builder.Report(diagnostic)
 	}
+	builder.declaration.Assets = slices.Clone(declaration.Assets)
 	return builder.Release(digest)
 }
 

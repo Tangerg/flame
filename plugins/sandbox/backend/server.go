@@ -37,8 +37,8 @@ func newUnit(db sqlite.Database, scratch string) (backend.Unit, error) {
 	return backend.Unit{
 		Name:          "sandbox",
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			runner, err := newRunner(db, scratch, coreHome(setup.Runtime))
+		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+			runner, err := newRunner(db, scratch)
 			if err != nil {
 				return backend.Prepared{}, err
 			}

@@ -6,17 +6,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListAgentDocuments(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
-	result, err := r.client.ListAgentDocs(ctx, protocol.WorkspaceQuery{
-		Workspace: protocol.WorkspaceRef{Path: workspacePath},
-	}, r.callOptions())
+func (r *Connection) ListAgentDocuments(ctx context.Context, workspaceID string) ([]protocol.Guidance, error) {
+	documents, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Guidance], error) {
+		return r.client.ListGuidance(ctx, protocol.ListGuidanceRequest{WorkspaceID: workspaceID, PageQuery: q})
+	}, func(document protocol.Guidance) string { return document.Path })
 	if err != nil {
-		return nil, classifyError(err)
-	}
-	documents := result.Data
-	if err := requireUniqueIdentities("list agent documents", documents, func(document protocol.AgentDoc) string {
-		return document.Path
-	}); err != nil {
 		return nil, err
 	}
 	previousPhase := -1
@@ -33,13 +27,13 @@ func (r *Connection) ListAgentDocuments(ctx context.Context, workspacePath strin
 	return documents, nil
 }
 
-func agentDocumentRenderPhase(scope protocol.AgentDocScope) int {
+func agentDocumentRenderPhase(scope protocol.GuidanceScope) int {
 	switch scope {
-	case protocol.AgentDocScopeHome:
+	case protocol.GuidanceScopeHome:
 		return 0
-	case protocol.AgentDocScopeRepositoryRoot:
+	case protocol.GuidanceScopeRepositoryRoot:
 		return 1
-	case protocol.AgentDocScopeCWD:
+	case protocol.GuidanceScopeCWD:
 		return 2
 	default:
 		return -1

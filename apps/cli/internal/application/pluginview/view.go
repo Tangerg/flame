@@ -1,6 +1,7 @@
 package pluginview
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -10,49 +11,65 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type View struct {
 	protocol.PluginTerminalView
-	InstallationID string
-	Digest         string
-	contract       string
-	capability     *plugincontract.Capability
+	protocol.ReleaseID
+	Contribution protocol.PluginContribution
 }
 
-func Views(installations []protocol.PluginInstallation) ([]View, []error) {
+type Package struct {
+	protocol.PluginInstallation
+	Release protocol.Release
+}
+
+type Catalog interface {
+	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
+	GetPluginRelease(context.Context, protocol.ReleaseID) (*protocol.Release, error)
+}
+
+func Packages(ctx context.Context, source Catalog) ([]Package, error) {
+	installations, err := source.ListPlugins(ctx)
+	if err != nil {
+		return nil, err
+	}
+	packages := make([]Package, 0, len(installations))
+	for _, installation := range installations {
+		id := protocol.ReleaseID{InstallationID: installation.ID, Release: installation.Selected.Digest}
+		release, err := source.GetPluginRelease(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("plugin %s: %w", installation.Selected.Name, err)
+		}
+		if release == nil || release.ReleaseID != id {
+			return nil, protocol.ErrInvalidResponse
+		}
+		packages = append(packages, Package{PluginInstallation: installation, Release: *release})
+	}
+	return packages, nil
+}
+
+func Views(packages []Package) ([]View, []error) {
 	var views []View
 	var problems []error
-	for _, installation := range installations {
+	for _, installation := range packages {
 		if installation.Presentation != protocol.PluginPresentationAdmitted {
 			continue
 		}
-		release := installation.Selected
+		release := installation.Release
 		for _, declared := range release.TerminalViews {
-			view := View{PluginTerminalView: declared, InstallationID: installation.ID, Digest: release.Digest}
-			if declared.HostAction != "" || declared.Contribution == "" {
-				views = append(views, view)
-				continue
+			view := View{PluginTerminalView: declared, ReleaseID: release.ReleaseID}
+			if declared.ContributionID != "" {
+				index := slices.IndexFunc(release.Contributions, func(value protocol.PluginContribution) bool { return value.ID == declared.ContributionID })
+				if index < 0 {
+					problems = append(problems, fmt.Errorf("plugin %s view %s has no contribution %s", release.Summary.Name, declared.ID, declared.ContributionID))
+					continue
+				}
+				view.Contribution = release.Contributions[index]
 			}
-			index := slices.IndexFunc(release.Contributions, func(value protocol.PluginContribution) bool { return value.ID == declared.Contribution })
-			if index < 0 {
-				problems = append(problems, fmt.Errorf("plugin %s view %s has no contribution %s", release.Name, declared.ID, declared.Contribution))
-				continue
-			}
-			contract := release.Contributions[index].Contract
-			capability, err := plugincontract.ParseCapability([]byte(contract))
-			if err != nil {
-				problems = append(problems, fmt.Errorf("plugin %s view %s contract: %w", release.Name, declared.ID, err))
-				continue
-			}
-			view.contract, view.capability = contract, capability
 			views = append(views, view)
 		}
 	}
@@ -60,8 +77,9 @@ func Views(installations []protocol.PluginInstallation) ([]View, []error) {
 }
 
 type Context struct {
-	Workspace string
-	TimeZone  string
+	Workspace   string
+	WorkspaceID string
+	TimeZone    string
 }
 
 type Row map[string]jsontext.Value
@@ -125,8 +143,9 @@ func (v View) Action(id string) (protocol.PluginTerminalAction, bool) {
 }
 
 func (v View) Mutates(action protocol.PluginTerminalAction) bool {
-	method, found := v.capability.Method(action.Method)
-	return found && method.Kind() == frame.Command
+	return slices.ContainsFunc(v.Contribution.Operations, func(operation protocol.PluginOperation) bool {
+		return operation.Name == action.Method && operation.Kind == "command"
+	})
 }
 
 func (v View) ListInput(context Context, form map[string]string, cursor string) (jsontext.Value, error) {
@@ -136,7 +155,7 @@ func (v View) ListInput(context Context, form map[string]string, cursor string) 
 		if err != nil {
 			return nil, err
 		}
-		input = append(input, protocol.PluginTerminalInput{Path: v.List.Paging.Input, Value: protocol.PluginTerminalBinding{Source: extension.TerminalBindingValue, Value: string(literal)}})
+		input = append(input, protocol.PluginTerminalInput{Path: v.List.Paging.Input, Value: protocol.PluginTerminalBinding{Source: extension.TerminalBindingValue, Value: literal}})
 	}
 	return encodeInput(input, context, nil, form)
 }
@@ -165,28 +184,19 @@ func encodeInput(bindings []protocol.PluginTerminalInput, context Context, row R
 }
 
 func (v View) Request(method string, encoded jsontext.Value) (protocol.CallPluginRequest, error) {
-	compiled, found := v.capability.Method(method)
-	if !found {
-		return protocol.CallPluginRequest{}, fmt.Errorf("method %s is not in the contract", method)
+	for _, operation := range v.Contribution.Operations {
+		if operation.Name != method {
+			continue
+		}
+		if !operation.Callable || operation.Delivery != "single" || operation.Target != "installation" {
+			return protocol.CallPluginRequest{}, fmt.Errorf("operation %s is not available to a terminal view", method)
+		}
+		return protocol.CallPluginRequest{
+			InvocationTarget: protocol.InvocationTarget{Source: v.Contribution.Source, Operation: method, Target: framecall.Target{Scope: operation.Target, Reference: v.InstallationID}},
+			Input:            encoded,
+		}, nil
 	}
-	parsed, err := framevalue.ParseJSON(encoded)
-	if err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
-	if err := compiled.ValidateInput(parsed); err != nil {
-		return protocol.CallPluginRequest{}, err
-	}
-	return protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: v.InstallationID,
-			Digest:         v.Digest,
-			Contribution:   v.Contribution,
-			Contract:       v.contract,
-			Method:         method,
-			Target:         framecall.Target{Scope: compiled.Target(), Reference: v.InstallationID},
-		},
-		Input: string(encoded),
-	}, nil
+	return protocol.CallPluginRequest{}, fmt.Errorf("operation %s is not in the contract", method)
 }
 
 func (v View) Page(encoded jsontext.Value) (Page, error) {
@@ -262,7 +272,7 @@ func initialText(value any) string {
 func resolve(binding protocol.PluginTerminalBinding, context Context, row Row, entered string) (any, error) {
 	switch binding.Source {
 	case extension.TerminalBindingValue:
-		return jsontext.Value(binding.Value), nil
+		return binding.Value, nil
 	case extension.TerminalBindingRow:
 		value, found := row.Field(binding.Field)
 		if !found {
@@ -273,6 +283,8 @@ func resolve(binding protocol.PluginTerminalBinding, context Context, row Row, e
 		switch binding.Context {
 		case extension.TerminalContextWorkspace:
 			return context.Workspace, nil
+		case extension.TerminalContextWorkspaceID:
+			return context.WorkspaceID, nil
 		case extension.TerminalContextTimeZone:
 			return context.TimeZone, nil
 		}

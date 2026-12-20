@@ -87,16 +87,17 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
               <Modal.Description>
                 {t("interaction.reviewDescription")}
               </Modal.Description>
-              {review.description && (
-                <RecordBody>{review.description}</RecordBody>
-              )}
+              <RecordBody>
+                {review.binding.source.contract} ·{" "}
+                {review.binding.source.release}
+              </RecordBody>
               <Facts
                 values={[
                   [
                     t("interaction.installation"),
-                    review.binding.installationId,
+                    review.binding.source.installationId,
                   ],
-                  [t("interaction.method"), review.binding.method],
+                  [t("interaction.method"), review.binding.operation],
                   [
                     t("interaction.target"),
                     `${review.binding.target.scope}: ${review.binding.target.reference}`,

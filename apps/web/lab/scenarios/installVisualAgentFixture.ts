@@ -7,7 +7,6 @@ import { InstalledComponent, RenderingComponent } from "@/features/plugins/ui/In
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
-import goalWorkflowContract from "../../../../plugins/goals/package/io.github.tangerg.flame/contracts/capability.generated.json?raw";
 import { visualComponentProps } from "./installedComponentProps";
 import { visualFilePage } from "./filePage";
 import { GOAL_WORKFLOW, type WorkflowAuthor } from "@/features/plugins/public/workflows";
@@ -16,6 +15,7 @@ import { type VisualClient } from "./client";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
+  VISUAL_WORKSPACE_ID,
   VISUAL_WORKSPACE_PATH,
   type VisualFileListState,
 } from "./agentFixtureFacts";
@@ -24,11 +24,8 @@ import { type CommandResult, type ServerCapabilities } from "@flame/runtime-clie
 import { subagentsView } from "@/features/chat/message/subagents";
 import { registerApprovalPolicyDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import { contributeAgentSurfaces } from "@/features/agent/bootstrap/index";
-import { runtimeItem } from "@/features/agent/adapters/runtimeAgentFacts";
-import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
-import { selectRootRollbackBoundary } from "@/features/agent/application/view/runTree";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   AGENT_SESSIONS_KEY,
@@ -61,7 +58,9 @@ import { createProviderCatalogPlugin } from "@/features/providers/index";
 import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import { createToolRenderingPlugins } from "@/app/builtinPlugins";
-import { commitVisualInterruptResponses } from "./interruptResponses";
+import { answerVisualRequests } from "./requestAnswers";
+import { SessionPreviews } from "@/features/agent/adapters/sessionPreviews";
+import { openingDraft } from "@/features/agent/adapters/runtimeContent";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { definePlugin } from "@/extensions/definePlugin";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
@@ -78,7 +77,10 @@ import {
 import {
   projectRuntimeAgentSnapshot,
   type RuntimeAgentSessionSnapshot,
-  AGENT_SESSION_TAIL_EVENTS,
+  VISUAL_LIVE_ITEMS,
+  VISUAL_HISTORY_ID,
+  type VisualUpdate,
+  run as visualRun,
   evidenceTimeline,
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   streamedNarrationTimeline,
@@ -170,12 +172,7 @@ function visualConversationExtensions(
             placement: "transcriptSearch",
           }),
       });
-      const editor = visualComponentProps(client, ctx.contributions, "edit-objective", {
-        installationId: goalAuthor.installationId,
-        digest: goalAuthor.release,
-        contribution: goalAuthor.contribution,
-        contract: goalWorkflowContract,
-      });
+      const editor = visualComponentProps(client, ctx.contributions, "edit-objective", goalAuthor);
       contributeLayout(ctx.contributions, "goal.editor", {
         id: "edit-objective",
         component: () =>
@@ -246,17 +243,18 @@ function visualSession(
   const root = snapshot.runs.find((run) => run.id === VISUAL_ROOT_RUN_ID);
   return {
     id: VISUAL_SESSION_ID,
-    historyId: "visual-history",
+    historyId: VISUAL_HISTORY_ID,
     version: "visual_7",
     favorite: false,
     title: `Agent · ${state}`,
     status: root && root.status !== "finished" ? root.status : "idle",
     defaultModel: {
       provider: VISUAL_MODELS[0]!.provider,
-      model: VISUAL_MODELS[0]!.id,
-      reasoningEffort: VISUAL_MODELS[0]!.capabilities?.reasoningDefaultLevel,
+      model: VISUAL_MODELS[0]!.model,
+      reasoningEffort: VISUAL_MODELS[0]!.capabilities.defaultEffort,
     },
     workspace: {
+      id: VISUAL_WORKSPACE_ID,
       path: VISUAL_WORKSPACE_PATH,
       availability: state === "cwd-missing" ? "unavailable" : "available",
     },
@@ -271,11 +269,13 @@ function visualAgentRuntimeGateway(
   runtimeClient: () => FlameClient,
 ): AgentRuntimeGateway {
   return {
-    createSession: async ({ cwd, projectId }) => {
+    createSession: async ({ cwd, workspaceId, projectId }) => {
+      if (workspaceId && workspaceId !== initial.workspace.id)
+        throw new Error("This scenario has no task workspaces");
       sessions.set(initial.id, {
         ...initial,
         projectId,
-        workspace: { ...initial.workspace, path: cwd },
+        workspace: { ...initial.workspace, path: cwd ?? initial.workspace.path },
       });
       return { type: "confirmed", sessionId: initial.id };
     },
@@ -283,11 +283,11 @@ function visualAgentRuntimeGateway(
       signal?.throwIfAborted();
       return sessions.get(id) ?? null;
     },
-    loadProjectWorkspace: async (projectId) =>
+    loadProjectWorkspaceId: async (projectId) =>
       Array.from(sessions.values()).find(
         (session) =>
           session.projectId === projectId && session.workspace.availability === "available",
-      )?.workspace.path,
+      )?.workspace.id,
     deleteSession: async ({ id }) => {
       sessions.delete(id);
     },
@@ -296,14 +296,22 @@ function visualAgentRuntimeGateway(
       if (!session) throw new Error("visual session not found");
       sessions.set(sessionId, { ...session, favorite });
     },
-    updateSession: async ({ sessionId, version, title, cwd, projectId }) => {
+    updateSession: async ({ sessionId, version, title, location, projectId }) => {
       const session = sessions.get(sessionId);
       if (!session || session.version !== version) throw new Error("Visual Session changed");
       const updated = {
         ...session,
         version: crypto.randomUUID(),
         ...(title !== undefined ? { title } : {}),
-        ...(cwd !== undefined ? { workspace: { ...session.workspace, path: cwd } } : {}),
+        ...(location
+          ? {
+              workspace: {
+                ...session.workspace,
+                id: location.workspaceId ?? session.workspace.id,
+                path: location.cwd ?? session.workspace.path,
+              },
+            }
+          : {}),
         ...(projectId !== undefined ? { projectId: projectId ?? undefined } : {}),
       };
       sessions.set(sessionId, updated);
@@ -322,27 +330,31 @@ function visualAgentRuntimeGateway(
     },
     loadSessionSnapshot: async (sessionId) => ({
       snapshot: projectRuntimeAgentSnapshot(snapshot),
-      rollbackBasis: {
-        expectedLastRootRunId: snapshot.runs.findLast((run) => !run.parentRunId)?.id ?? "",
-        expectedWorkspacePath: sessions.get(sessionId)?.workspace.path ?? initial.workspace.path,
-      },
       projectAssociatedSharedMaterial: (shared) => shared,
     }),
-    loadSessionHistoryPage: async (_sessionId, cursor, signal) => {
+    loadSessionHistoryPage: async (_sessionId, _historyId, cursor, signal) => {
       signal?.throwIfAborted();
       const page = snapshot.earlierPage;
       if (!page || page.cursor !== cursor) throw new Error("Visual history page is unavailable");
-      return { items: page.items.map(runtimeItem), runs: [] };
+      return { items: page.items, runs: [], media: new Map() };
     },
-    loadOpeningItemId: async (runId) =>
-      [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(
-        (item) =>
-          item.type === "userMessage" && item.runId === runId && item.inputOrigin === "opening",
-      )?.id,
-    loadRollbackBoundary: async (_sessionId, runId) =>
-      selectRootRollbackBoundary(projectRuntimeAgentSnapshot(snapshot).runs, runId),
     loadSessionUsage: async () => VISUAL_USAGE.totals,
-    rollbackSession: async () => ({ droppedRuns: [] }),
+    rollbackSession: async ({ runId, scope, openingItemId }) => {
+      if (scope === "files") return { recovered: false };
+      const opening = [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(
+        (value) =>
+          value.runId === runId &&
+          value.body.type === "message" &&
+          value.body.delivery?.origin === "opening",
+      );
+      if (opening?.body.type !== "message" || (openingItemId && openingItemId !== opening.id))
+        return null;
+      return {
+        draftId: "visual_" + opening.id,
+        userInput: await openingDraft(runtimeClient(), opening.body.blocks),
+        recovered: false,
+      };
+    },
     prepareSteer: async (_sessionId, _historyId, runId, input) => () => {
       const mutation = mutationResult(async () => {
         document.documentElement.dataset.visualSteeredRun = runId;
@@ -363,16 +375,32 @@ function visualAgentRuntimeGateway(
               disposition: "pending",
               observation: "pending",
             },
-            blocks: input,
+            blocks: input.map((part) => {
+              if (part.kind !== "text") throw new Error("Visual steering takes text input");
+              return part;
+            }),
           },
         ];
-        return { type: "accepted" as const, userItemId };
+        return snapshot.inputs.at(-1)!.delivery;
       });
       return mutation;
     },
     isInputReceiptUnknown: () => false,
-    isRunGone: () => false,
-    isReplayLost: () => false,
+    previewAnswer: async (request) => {
+      const pending = snapshot.requests?.find((r) => r.id === request.requestId);
+      if (pending?.kind !== "approval") throw new Error("No matching visual approval");
+      const { proposal } = pending.options;
+      return {
+        conflicts: [],
+        decision: request.decision,
+        proposal: { ...proposal, arguments: request.arguments ?? proposal.arguments },
+        preview: {
+          id: "visual_preview",
+          condition: request.condition,
+          expiresAt: "2027-07-31T08:01:00.000Z",
+        },
+      };
+    },
     setApprovalMode: (request) => runtimeClient().approval.setMode(request),
     setPlanMode: (request) => runtimeClient().approval.setPlanMode(request),
     forgetApprovalRule: async () => undefined,
@@ -380,26 +408,23 @@ function visualAgentRuntimeGateway(
 }
 
 const VISUAL_WORKSPACE_FILES: readonly WorkspaceFileEntry[] = [
-  { path: "runtime/session/store.go", name: "store.go", type: "file", sizeBytes: 12_288 },
+  { path: "runtime/session/store.go", name: "store.go", kind: "file" },
   {
     path: "runtime/session/store_test.go",
     name: "store_test.go",
-    type: "file",
-    sizeBytes: 8_192,
+    kind: "file",
   },
   {
     path: "runtime/contract/openrpc.json",
     name: "openrpc.json",
-    type: "file",
-    sizeBytes: 40_960,
+    kind: "file",
   },
   {
     path: "apps/web/src/main.tsx",
     name: "main.tsx",
-    type: "file",
-    sizeBytes: 1_024,
+    kind: "file",
   },
-  { path: "README.md", name: "README.md", type: "file", sizeBytes: 2_048 },
+  { path: "README.md", name: "README.md", kind: "file" },
 ];
 
 // Literal path-fragment selection over captured presentation data; Runtime owns real search ranking.
@@ -478,21 +503,14 @@ function seedCommandOutput(
 ) {
   if (commandOutput !== undefined) {
     const command = snapshot.items.find(
-      (item) => item.type === "toolCall" && item.tool.name === "shell",
+      (item) => item.body.type === "tool" && item.body.tool.name === "shell",
     );
-    if (!command || command.type !== "toolCall")
+    if (!command || command.body.type !== "tool")
       throw new Error("The fixture needs a shell call to show command output");
-    snapshot.items = snapshot.items.map((item) =>
-      item === command
-        ? {
-            ...command,
-            tool: {
-              ...command.tool,
-              result: { ...(command.tool.result as CommandResult), output: commandOutput },
-            },
-          }
-        : item,
-    );
+    command.body.structured = {
+      ...(command.body.structured as CommandResult),
+      output: commandOutput,
+    };
   }
 }
 
@@ -512,14 +530,14 @@ function seedComposer(
   fileListState: VisualFileListState | undefined,
 ) {
   const model = VISUAL_MODELS[0]!;
-  const reasoningEffort = model.capabilities?.reasoningDefaultLevel;
+  const reasoningEffort = model.capabilities.defaultEffort;
   composer.setModel({
     provider: model.provider,
-    model: model.id,
+    model: model.model,
     ...(reasoningEffort ? { reasoningEffort } : {}),
   });
   if (state === "idle" && !fileListState) return;
-  composer.replaceDraft([{ type: "text", text: seededDraft(state, fileListState) }]);
+  composer.replaceDraft([{ kind: "text", text: seededDraft(state, fileListState) }]);
 }
 
 function seededDraft(state: VisualAgentState, fileListState: VisualFileListState | undefined) {
@@ -540,7 +558,7 @@ export async function installVisualAgentFixture(
 ) {
   const waiting =
     arrival === "question"
-      ? { runs: snapshot.runs, pendingInterruptSets: snapshot.pendingInterruptSets }
+      ? { runs: snapshot.runs, requests: snapshot.requests, items: snapshot.items }
       : undefined;
   const evidence =
     arrival === "reply" || arrival === "search"
@@ -554,12 +572,14 @@ export async function installVisualAgentFixture(
         : streamedReplyTimeline();
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
-    snapshot.pendingInterruptSets = [];
+    snapshot.requests = [];
+    snapshot.items = snapshot.items.filter((item) => item.kind !== "question");
   }
   if (stream) {
     snapshot.runs.push(...stream.before.runs);
     snapshot.items.push(...stream.before.items);
   }
+  snapshot.items.push(...structuredClone(evidence?.initial ?? VISUAL_LIVE_ITEMS[state] ?? []));
   seedCommandOutput(snapshot, commandOutput);
   const projectless = state === "empty" || state === "runtime-down";
   const initial = visualSession(state, snapshot);
@@ -567,20 +587,15 @@ export async function installVisualAgentFixture(
   const goalAuthor = {
     installationId: "ed7c6993-768d-454d-adf8-34fbdb263c87",
     release: "f".repeat(64),
-    contribution: "goal-workflow",
+    contributionId: "goal-workflow",
+    contract: GOAL_WORKFLOW,
+    contractDigest: "a".repeat(64),
   };
   const goal = VISUAL_GOALS[state];
   visual.installedPlugins.access.workflows.publish(
     state === "runtime-down" || withoutPlugins.has("goals")
       ? []
-      : [{ source: goalAuthor, roles: [GOAL_WORKFLOW] }],
-    [
-      {
-        role: GOAL_WORKFLOW,
-        installationId: goalAuthor.installationId,
-        contribution: goalAuthor.contribution,
-      },
-    ],
+      : [{ role: GOAL_WORKFLOW, candidates: [goalAuthor], selected: goalAuthor }],
   );
   queryClient.clear();
   visual.projection.store.setState({ capabilities });
@@ -649,14 +664,14 @@ export async function installVisualAgentFixture(
   seedComposer(visual.composer.store.getState(), state, fileListState);
 
   let view = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
-  for (const event of evidence?.initial ?? AGENT_SESSION_TAIL_EVENTS[state]) {
-    view = reduceAgentEvent(view, event);
-  }
   view = {
     ...view,
     shared: {
       ...view.shared,
-      [GOAL_MATERIAL]: (goal ? { ...goal, author: goalAuthor } : null) satisfies GoalMaterial,
+      [GOAL_MATERIAL]: {
+        historyId: VISUAL_HISTORY_ID,
+        current: goal ? { ...goal, author: goalAuthor } : null,
+      } satisfies GoalMaterial,
     },
   };
 
@@ -699,23 +714,18 @@ export async function installVisualAgentFixture(
           detail: "The isolated fixture stopped this Run.",
         },
       };
-      delete finished.activeSegmentId;
-      snapshot.runs = [finished];
-      snapshot.pendingInterruptSets = [];
-      const stoppedView = AGENT_SESSION_TAIL_EVENTS[state].reduce(
-        reduceAgentEvent,
-        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-      );
+      snapshot.runs = [visualRun("finished", finished)];
+      snapshot.requests = [];
+      const stoppedView = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
       publishVisualView(store, stoppedView, "Failed to publish the captured root outcome");
     }
     return true;
   });
-  store.setResume(VISUAL_SESSION_ID, (runId, responses, onSettled) => {
-    commitVisualInterruptResponses(snapshot, responses);
-    document.documentElement.dataset.visualResumedRun = runId;
-    document.documentElement.dataset.visualResumedItem = responses[0]?.itemId ?? "";
+  store.setRespond(VISUAL_SESSION_ID, (submission, onSettled) => {
+    document.documentElement.dataset.visualResumedItem = answerVisualRequests(snapshot, submission);
+    document.documentElement.dataset.visualResumedRun = submission.rootRunId;
     document.documentElement.dataset.visualResumedResponse = JSON.stringify(
-      responses[0]?.response ?? null,
+      submission.answers[0] ?? null,
     );
     onSettled?.();
     publishVisualView(
@@ -750,15 +760,9 @@ export async function installVisualAgentFixture(
           detail: "The isolated fixture canceled this run.",
         },
       };
-      delete finished.activeSegmentId;
-      return finished;
+      return visualRun("finished", finished);
     });
-    snapshot.pendingInterruptSets = snapshot.pendingInterruptSets
-      .map((pending) => ({
-        ...pending,
-        interrupts: pending.interrupts.filter((interrupt) => interrupt.runId !== runId),
-      }))
-      .filter((pending) => pending.interrupts.length > 0);
+    snapshot.requests = snapshot.requests?.filter((request) => request.runId !== runId);
     publishVisualView(
       store,
       projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
@@ -772,6 +776,31 @@ export async function installVisualAgentFixture(
     subscribe: () => () => {},
   });
 
+  const previews = new SessionPreviews();
+  const deliver = (update: VisualUpdate) => () => {
+    if ("delta" in update) {
+      previews.append(update.delta);
+      store.setPreviews(VISUAL_SESSION_ID, previews.messages());
+      return;
+    }
+    store.setPreviews(VISUAL_SESSION_ID, []);
+    for (const item of update.items) {
+      const index = snapshot.items.findIndex((value) => value.id === item.id);
+      if (index < 0) snapshot.items.push(item);
+      else snapshot.items[index] = item;
+    }
+    const finished = update.run;
+    if (finished)
+      snapshot.runs = snapshot.runs.map((value) => (value.id === finished.id ? finished : value));
+    publishVisualView(
+      store,
+      {
+        ...projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+        shared: view.shared,
+      },
+      "Failed to publish visual evidence",
+    );
+  };
   return {
     view,
     delivery: waiting
@@ -781,7 +810,8 @@ export async function installVisualAgentFixture(
           updates: [
             () => {
               snapshot.runs = waiting.runs;
-              snapshot.pendingInterruptSets = waiting.pendingInterruptSets;
+              snapshot.requests = waiting.requests;
+              snapshot.items = waiting.items;
               publishVisualView(
                 store,
                 projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
@@ -794,25 +824,12 @@ export async function installVisualAgentFixture(
         ? {
             label: "Deliver evidence updates",
             cadenceMs: 3000,
-            updates: evidence.updates.map((events) => () => {
-              if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
-                throw new Error("Failed to deliver the recorded evidence update");
-            }),
+            updates: evidence.updates.map(deliver),
           }
         : stream && {
             label: "Stream a reply in 3 seconds",
             cadenceMs: 80,
-            updates: stream.updates.map((events, index) => () => {
-              if (!store.applyRunEvents(VISUAL_SESSION_ID, events))
-                throw new Error("Failed to deliver the streamed reply");
-              // A later snapshot read must agree with what the stream delivered.
-              if (index === stream.updates.length - 1) {
-                snapshot.runs = snapshot.runs.map(
-                  (run) => stream.after.runs.find((settled) => settled.id === run.id) ?? run,
-                );
-                snapshot.items.push(...stream.after.items);
-              }
-            }),
+            updates: stream.updates.map(deliver),
           },
   };
 }

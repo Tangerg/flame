@@ -23,9 +23,9 @@ export function useSessionFork() {
       [agent],
     ),
     listWorktrees: useCallback(
-      (cwd: string, signal?: AbortSignal) => {
+      (workspaceId: string, signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.run(() => agent.runtime.listAvailableTaskWorktrees(cwd, signal));
+        return owner.run(() => agent.runtime.listAvailableTaskWorktrees(workspaceId, signal));
       },
       [agent],
     ),

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"log/slog"
 	"slices"
 	"strings"
@@ -164,10 +163,10 @@ func (d *Driver) driveRun(ctx context.Context, g *goal.Goal) (settlement runSett
 	if !started {
 		return settlement, err
 	}
-	if result.Events == nil {
+	if result.Wait == nil {
 		return runSettlement{}, nil
 	}
-	finished, observationErr := drainRootBoundary(result.Events, result.RunID)
+	finished, observationErr := result.Wait(ctx)
 	if ctx.Err() != nil {
 		if finished == nil {
 			return runSettlement{}, d.cancelRun(ctx, result.RunID)
@@ -203,6 +202,10 @@ func (d *Driver) startGoalRun(ctx context.Context, g *goal.Goal, span trace.Span
 		current, owned, err := d.observeOwned(ctx, g, span)
 		if err != nil || !owned || !current.continues() {
 			return runs.StartResult{}, runSettlement{}, false, err
+		}
+		if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
+			settlement, err := d.resolveGoalRunStartError(ctx, g, span, ErrBudgetExceeded)
+			return runs.StartResult{}, settlement, false, err
 		}
 		command, err := d.command(ctx, *g)
 		if err != nil {
@@ -353,25 +356,12 @@ func (d *Driver) command(ctx context.Context, g goal.Goal) (runs.StartCommand, e
 	if issued.Next != nil || issued.Refusal != "" || issued.Source != state.Author || strings.TrimSpace(issued.Instructions) == "" {
 		return runs.StartCommand{}, errors.New("goals: workflow did not admit this round for its original owner")
 	}
+	remaining, _ := g.RemainingCalls()
 	return runs.StartCommand{
-		SessionID: g.SessionID(), ModelSelection: g.ModelSelection(), Capabilities: g.Capabilities(),
+		MaxModelCalls: remaining, GoalRevision: g.Revision(), SessionID: g.SessionID(), ModelSelection: g.ModelSelection(), Capabilities: g.Capabilities(),
 		Input:             []transcript.ContentBlock{{Kind: transcript.TextContent, Text: issued.Instructions}},
 		GoalIncarnationID: g.IncarnationID(), Acceptance: runs.GoalRoundIdentity(g.SessionID(), g.IncarnationID(), ordinal, issued.Instructions),
 	}, nil
-}
-
-func drainRootBoundary(events iter.Seq2[runs.Event, error], rootRunID identity.RunID) (*run.Run, error) {
-	var finished *run.Run
-	for ev, err := range events {
-		if err != nil {
-			return finished, err
-		}
-		if seg, ok := ev.Payload.(runs.SegmentFinished); ok && ev.RunID == rootRunID {
-			run := seg.Run
-			finished = &run
-		}
-	}
-	return finished, nil
 }
 
 func outcomeOf(run *run.Run) (runoutcome.Kind, error) {
@@ -438,7 +428,7 @@ func (d *Driver) settleOwned(ctx context.Context, current *goal.Goal) (runSettle
 		case goal.StatusBlocked:
 			return settledAs(goal.StatusBlocked), nil
 		case goal.StatusComplete:
-			applied, err := d.goals.ClearIf(ctx, current.SessionID(), current.Version())
+			applied, err := d.goals.ClearIf(ctx, current.SessionID(), current.Version(), goal.Fulfilled, d.now())
 			if err != nil {
 				return runSettlement{}, err
 			}

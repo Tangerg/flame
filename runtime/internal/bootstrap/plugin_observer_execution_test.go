@@ -14,8 +14,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
@@ -32,7 +30,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		refusedPhase string
 		lostResponse bool
 		outcome      runoutcome.Kind
-		endpoint     protocol.ModelInvocationState
+		endpoint     protocol.AttemptState
 	}
 	var active atomic.Pointer[scenario]
 	active.Store(new(scenario))
@@ -98,32 +96,29 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	cfg.defaultSelection = testsupport.MustModelSelection(providerID, modelID)
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
-	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-		Provider: providerID,
-		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
-		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
-	}, "configure-provider")
+	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, providerID).Version,
+		Provider:   providerID,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
+		BaseURL:    protocol.Set(upstream.URL),
+	}, fixtureCommandKey("configure-provider"))
 	contract, err := pluginsdk.ModelObserverContract()
 	if err != nil {
 		t.Fatal(err)
 	}
 	observer := installCallContributor(t, runtime, fixturePath("call-contributor"), "outer", trace.URL, contract)
-	runtime.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{
-		Contract: contract.Identity().String(),
-		Members:  []protocol.PluginCompositionMember{{InstallationID: observer.ID, Contribution: "contributor"}},
-	}, "observe-model-call")
+	runtime.must(delivery.BindingsCompose, runtime.compose(contract.Config().Reference, observer.source("contributor")), fixtureCommandKey("observe-model-call"))
 
 	for _, test := range []scenario{
-		{name: "provider refused before dispatch", params: &protocol.RunOptions{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}, outcome: runoutcome.Failed},
+		{name: "provider refused before dispatch", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}, outcome: runoutcome.Failed},
 		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
-		{name: "generation observed", endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Completed},
-		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.ModelInvocationCompleted, outcome: runoutcome.Failed},
-		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.ModelInvocationUnknown, outcome: runoutcome.Failed},
+		{name: "generation observed", endpoint: protocol.AttemptSucceeded, outcome: runoutcome.Completed},
+		{name: "completion acknowledgement failed", refusedPhase: afterCall, endpoint: protocol.AttemptSucceeded, outcome: runoutcome.Failed},
+		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, endpoint: protocol.AttemptUnknown, outcome: runoutcome.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)
-			ctx := protocolLifecycleContext(t.Context())
-			session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: test.name})
+			ctx := t.Context()
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: test.name})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,7 +127,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 				t.Fatal(err)
 			}
 			awaitBoundary(t, events, "observed model call to settle")
-			settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			settled, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 			if err != nil || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != test.outcome {
 				t.Fatalf("Run = %+v, %v, want %s", settled, err, test.outcome)
 			}
@@ -143,7 +138,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if test.refusedPhase != beforeCall {
 				wantAfter = 1
 			}
-			if test.endpoint == protocol.ModelInvocationUnknown {
+			if test.endpoint == protocol.AttemptUnknown {
 				wantUnresolved = 1
 			}
 			if observedBefore, observedAfter, dispatched := before.Swap(0), after.Swap(0), generations.Swap(0); observedBefore != 1 || observedAfter != int32(wantAfter) || dispatched != int32(wantSteps) {
@@ -152,26 +147,29 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			if len(settled.Run.Outcome.Unresolved) != wantUnresolved || settled.Steps != wantSteps {
 				t.Fatalf("observer changed execution evidence: %+v, metrics = %+v", settled.Run.Outcome, settled)
 			}
-			calls, err := runtime.api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
+			calls, err := runtime.api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
 			if err != nil || len(calls.Data) != 1 {
 				t.Fatalf("logical model calls = %+v, %v", calls, err)
 			}
-			endpoints, err := runtime.api.ListModelEndpoints(ctx, protocol.ListModelEndpointsRequest{ParentCallID: calls.Data[0].CallID})
+			endpoints, err := runtime.api.query[*protocol.Page[protocol.Attempt]](ctx, "invocations.attempts", protocol.ListAttemptsRequest{CallID: calls.Data[0].ID})
 			if err != nil || len(endpoints.Data) != wantSteps {
 				t.Fatalf("physical provider calls = %+v, %v", endpoints, err)
 			}
 			if wantSteps == 1 && endpoints.Data[0].State != test.endpoint {
 				t.Fatalf("physical provider call = %+v, want %s", endpoints.Data[0], test.endpoint)
 			}
-			if test.endpoint == protocol.ModelInvocationCompleted {
-				if calls.Data[0].Usage == nil || calls.Data[0].Usage.InputTokens != 7 || calls.Data[0].Usage.OutputTokens != 3 {
+			if test.endpoint == protocol.AttemptSucceeded {
+				if calls.Data[0].Usage == nil || calls.Data[0].Usage.Input != "7" || calls.Data[0].Usage.Output != "3" {
 					t.Fatalf("original provider usage was lost: %+v", calls.Data[0])
 				}
 				if test.refusedPhase == afterCall {
-					known, knownErr := framevalue.ParseJSON([]byte(calls.Data[0].KnownResponse))
-					original, originalErr := framevalue.ParseJSON([]byte(endpoints.Data[0].Response))
-					if knownErr != nil || originalErr != nil || known != original {
-						t.Fatalf("failed observer retained response %s (%v), want %s (%v)", known, knownErr, original, originalErr)
+					response := endpoints.Data[0].Response
+					if response == nil {
+						t.Fatal("missing known physical response")
+					}
+					body, err := runtime.Endpoint().ReadContent(ctx, response.Ref)
+					if err != nil || protocol.ContentDigest(body.Data) != response.SHA256 || calls.Data[0].ObservedText != providerAnswer || !strings.Contains(string(body.Data), providerAnswer) {
+						t.Fatalf("failed observer lost original text: %+v, %v", calls.Data[0], err)
 					}
 				}
 			}
@@ -180,11 +178,11 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	t.Run("unary title uses the captured response", func(t *testing.T) {
 		activateSessionTitles(runtime)
 		active.Store(new(scenario))
-		ctx := protocolLifecycleContext(t.Context())
-		if _, err := selectModelRole(ctx, runtime.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: providerID, Model: modelID}, "utility-title-selection"); err != nil {
+		ctx := t.Context()
+		if _, err := selectModelRole(ctx, runtime.Endpoint(), protocol.RoleUtility, protocol.SessionModel{Provider: providerID, Model: modelID}, "utility-title-selection"); err != nil {
 			t.Fatal(err)
 		}
-		session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{})
+		session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +194,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		if err := runtime.lifetime.runEffectTasks.Drain(ctx); err != nil {
 			t.Fatal(err)
 		}
-		titled, err := runtime.api.GetSession(ctx, session.ID)
+		titled, err := runtime.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
 		if err != nil || titled.Title != providerAnswer {
 			t.Fatalf("generated Session title = %+v, %v, want %q", titled, err, providerAnswer)
 		}

@@ -6,15 +6,12 @@ import (
 	"errors"
 	"fmt"
 
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -53,7 +50,7 @@ func newUnit(store *store) (backend.Unit, error) {
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Requirements:  map[string]*plugincontract.Capability{slot: analyzer.Capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			service := reviewService{store: store, contracts: contracts, runtime: setup.Runtime, analyzers: setup.Requirements[slot]}
+			service := reviewService{owner: protocol.ReleaseID{InstallationID: setup.Installation, Release: setup.Release}, store: store, contracts: contracts, runtime: setup.Runtime, analyzers: setup.Requirements[slot]}
 			tools, err := service.modelTools()
 			if err != nil {
 				return backend.Prepared{}, err
@@ -75,6 +72,7 @@ func newUnit(store *store) (backend.Unit, error) {
 }
 
 type reviewService struct {
+	owner     protocol.ReleaseID
 	store     *store
 	contracts reviews.Contracts
 	// runtime is nil when the package is isolated.
@@ -102,7 +100,7 @@ func (s reviewService) analyze(ctx context.Context) (reviews.Analysis, error) {
 	if s.runtime == nil {
 		return reviews.Analysis{}, errors.New("reviews: analysis requires an installed Runtime connection")
 	}
-	return analyzeReview(ctx, s.runtime, s.analyzers, invocation.Target, current[0])
+	return analyzeReview(ctx, s.runtime, s.owner, s.analyzers, invocation.Target, current[0])
 }
 
 func modelUpdate(result reviews.UpdateResult, err error) (reviews.UpdateResult, error) {

@@ -152,7 +152,7 @@ func (t modelTool[P, R]) decode(invocation tool.Invocation) (P, error) {
 		return t.signature.Decode(invocation)
 	}
 	var input P
-	wire, err := t.input.toWire(invocation.Arguments())
+	wire, err := t.input.toWire([]byte(invocation.Arguments()))
 	if err != nil {
 		return input, err
 	}
@@ -181,7 +181,7 @@ func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation)
 	if err != nil {
 		return tool.Result{}, err
 	}
-	original, err := framevalue.ParseJSON(invocation.Arguments())
+	original, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
 		return tool.Result{}, err
 	}

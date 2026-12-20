@@ -8,13 +8,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) replayMCPAuthorization(ctx context.Context, input protocol.CreateMCPAuthorizationAttemptRequest, call keyedCall) protocol.OperationResult {
+func (s *Handler) replayMCPAuthorization(ctx context.Context, input protocol.MCPServerTarget, call keyedCall) protocol.OperationResult {
 	receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
 			return s.mcp.RecoverAuthorization(ctx, receipt)
 		}
-		server, err := mcpServerIDFromWire(input.Server)
+		server, err := mcpTarget(input)
 		if err != nil {
 			return err
 		}
@@ -25,9 +25,13 @@ func (s *Handler) replayMCPAuthorization(ctx context.Context, input protocol.Cre
 	return call.result(ctx, payload, err)
 }
 
-func EncodeMCPAuthorizationReceipt(id mcpapp.AuthorizationAttemptID, cause error) ([]byte, error) {
+func EncodeMCPAuthorizationReceipt(attempt mcpapp.AuthorizationAttempt, cause error) ([]byte, error) {
 	if cause != nil {
 		return encodeAcknowledgement(wireMCPError(cause))
 	}
-	return encodeStoredOutcome(protocol.OperationResult{Value: &protocol.MCPAuthorizationAttemptRef{AttemptID: id.String()}})
+	out, err := presentMCPAuthorization(attempt)
+	if err != nil {
+		return nil, err
+	}
+	return encodeStoredOutcome(protocol.OperationResult{Value: &out})
 }

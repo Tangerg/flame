@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -48,7 +49,7 @@ func TestAuthorizationUsesTheAdmittedRecipient(t *testing.T) {
 	if !eligible {
 		t.Fatal("the original recipient is not OAuth eligible")
 	}
-	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), recipient.Fingerprint(), func(context.Context, mcpserver.ID) (*launch, error) {
+	attempt, err := owner.beginAuthorize(t.Context(), original.ID(), mcpapp.AuthorizationGrant{Recipient: recipient.Fingerprint()}, func(context.Context, mcpserver.ID) (*launch, error) {
 		return &launch{server: current}, nil
 	})
 	if err != nil {

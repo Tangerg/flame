@@ -14,7 +14,7 @@ func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) 
 	if err := protocol.ValidateRunID(target.RunID); err != nil {
 		return nil, fmt.Errorf("get run: %w", err)
 	}
-	value, err := r.client.GetRun(ctx, target, r.callOptions())
+	value, err := r.client.GetRun(ctx, target)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -47,7 +47,7 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
 		SessionID: query.SessionID, Status: statuses, IncludeChildren: query.IncludeDescendants,
 		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
-	}, r.callOptions())
+	})
 	if err != nil {
 		return conversation.RunPage{}, classifyError(err)
 	}

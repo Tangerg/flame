@@ -1,12 +1,7 @@
+import { projectHistory } from "./sessionSnapshot";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { reduceDurableItem } from "@/features/agent/application/fold/reducer";
-import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
 import { type AgentHistoryPage } from "@/features/agent/application/runtimeGateway";
-import {
-  EMPTY_AGENT_SESSION_VIEW,
-  type AgentSessionView,
-  type Message,
-} from "@/features/agent/public/sessionView";
+import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
 
 export interface EarlierHistoryRead {
   signal?: AbortSignal;
@@ -23,7 +18,13 @@ export async function loadEarlierSessionHistory(
   const { viewEpoch } = entry;
   while (entry?.viewEpoch === viewEpoch && entry.view.beforeItems && !signal?.aborted) {
     const { beforeItems } = entry.view;
-    const page = await agent.runtime.loadSessionHistoryPage(sessionId, beforeItems, signal);
+    if (!entry.view.historyId) return;
+    const page = await agent.runtime.loadSessionHistoryPage(
+      sessionId,
+      entry.view.historyId,
+      beforeItems,
+      signal,
+    );
     if (signal?.aborted) return;
     if (page.beforeItems === beforeItems)
       throw new Error("Session history page repeated its cursor");
@@ -44,18 +45,18 @@ export function prependEarlierHistory(
       if ("itemId" in block && block.itemId) currentItems.add(block.itemId);
     }
   }
-  let earlier = EMPTY_AGENT_SESSION_VIEW;
-  for (const run of page.runs) {
-    if (!view.runsById.has(run.id)) earlier = foldRunSnapshot(earlier, run);
-  }
-  earlier = { ...earlier, runsById: new Map([...earlier.runsById, ...view.runsById]) };
-  for (const item of page.items) {
-    if (!currentItems.has(item.id)) earlier = reduceDurableItem(earlier, item);
-  }
+  const earlier = projectHistory(
+    {
+      ...page,
+      items: page.items.filter((item) => !currentItems.has(item.id)),
+      runs: page.runs.filter((run) => !view.runsById.has(run.id)),
+    },
+    null,
+  );
   return {
     ...view,
     beforeItems: page.beforeItems ?? null,
-    runsById: earlier.runsById,
+    runsById: new Map([...earlier.runsById, ...view.runsById]),
     messages: joinEarlierTurns(earlier, view.messages),
     toolCalls: { ...earlier.toolCalls, ...view.toolCalls },
   };

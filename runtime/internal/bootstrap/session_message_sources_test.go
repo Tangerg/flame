@@ -39,8 +39,8 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		indexed(2, chat.NewMediaDelta(inline)), indexed(3, chat.NewMediaDelta(referenced)),
 	}
 	host, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +53,11 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		t.Fatal(err)
 	}
 	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	run, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("reopened run outcome = %+v, %v", run.Run.Outcome, err)
 	}
-	snapshot, err := reader.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	snapshot, err := reader.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +74,13 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	if err != nil || image.SHA256 != protocol.ContentDigest([]byte("image")) || image.MediaType != "image/png" || string(value.Data) != "image" {
 		t.Fatalf("reopened image: %+v, %v", image, err)
 	}
-	archive, err := reader.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+	archive, err := reader.exportArchive(ctx, session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, raw := range archive.Artifact.Messages {
+	for _, raw := range archive.Messages {
 		var message chat.Message
-		if err := json.Unmarshal(raw, &message); err != nil {
+		if err := json.Unmarshal(raw.Payload, &message); err != nil {
 			t.Fatal(err)
 		}
 		if message.Role != chat.RoleAssistant {

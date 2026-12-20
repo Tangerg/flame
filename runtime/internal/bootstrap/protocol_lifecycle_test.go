@@ -45,15 +45,15 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	model.calls.Store(1)
 	restartedHost, restartedAPI, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{
-		t: t, home: home, ctx: protocolLifecycleContext(t.Context()), model: model,
+		t: t, home: home, ctx: t.Context(), model: model,
 		host: restartedHost, api: restartedAPI, stores: stores,
 		started: parked.Started, sessionID: parked.SessionID,
 	}
-	restarted, err := restartedAPI.GetRun(fixture.ctx, getRunRequest(t, restartedAPI, fixture.started.RunID))
+	restarted, err := restartedAPI.query[*protocol.RunDetail](fixture.ctx, "runs.get", getRunRequest(t, restartedAPI, fixture.started.RunID))
 	if err != nil {
 		t.Fatalf("runs.get after crash-like restart: %v", err)
 	}
-	pending, err := restartedAPI.ListRequests(fixture.ctx, protocol.ListRequestsRequest{
+	pending, err := restartedAPI.query[*protocol.Page[protocol.Request]](fixture.ctx, "requests.list", protocol.ListRequestsRequest{
 		RootRunID: fixture.started.RunID,
 	})
 	if err != nil {
@@ -81,7 +81,7 @@ func TestParkedProtocolCrashProcess(t *testing.T) {
 	model := newLifecycleModel()
 	host, api, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{
-		t: t, home: home, ctx: protocolLifecycleContext(t.Context()), model: model,
+		t: t, home: home, ctx: t.Context(), model: model,
 		host: host, api: api, stores: stores,
 	}
 	fixture.startAndPark(fixture.ctx)
@@ -183,23 +183,15 @@ func newProtocolLifecycleFixture(t *testing.T) *protocolLifecycleFixture {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api, stores := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	return &protocolLifecycleFixture{
 		t: t, home: home, ctx: ctx, model: model, host: host, api: api, stores: stores,
 	}
 }
 
-func protocolLifecycleContext(ctx context.Context) context.Context {
-	return delivery.WithRequestMeta(ctx, protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-		},
-	})
-}
-
 func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) protocol.Request {
 	p.t.Helper()
-	session, err := p.api.CreateSession(p.ctx, protocol.CreateSessionRequest{
+	session, err := p.api.command[*protocol.SessionInfo](p.ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(p.t, p.api, p.home), Title: "protocol lifecycle",
 	})
 	if err != nil {
@@ -221,7 +213,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	p.requireCatalogStatus(p.api, protocol.SessionStatusRunning)
 
 	commandEndpoint := p.host.Endpoint()
-	options := runCommandOptions(commandEndpoint, "protocol-lifecycle-steer", protocol.InterruptQuestion)
+	options := protocol.CommandOptions{IdempotencyNamespace: commandEndpoint.Scope(steerContext), IdempotencyKey: "protocol-lifecycle-steer"}
 
 	steer := steerRequest(p.t, steerContext, p.api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: protocolLifecycleSteeringText}})
 	steered := commandEndpoint.Invoke(steerContext, delivery.RunsSteer, steer, options)
@@ -236,7 +228,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 		query := protocol.GetCommandRequest{Key: options.IdempotencyKey}
 		lookup := func(ctx context.Context) *protocol.CommandLookup {
 			p.t.Helper()
-			evidence, err := commandEndpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, query, protocol.CallMetadata{})
+			evidence, err := commandEndpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, query, protocol.CommandOptions{})
 			if err != nil {
 				p.t.Fatal(err)
 			}
@@ -257,7 +249,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	close(p.model.releaseFirstCall)
 	awaitBoundary(p.t, startEvents, "waiting segment")
 
-	waiting, err := p.api.GetRun(p.ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	waiting, err := p.api.query[*protocol.RunDetail](p.ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		p.t.Fatalf("runs.get waiting run: %v", err)
 	}
@@ -265,7 +257,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 		p.t.Fatalf("waiting run = %+v, want waiting without outcome or active segment", waiting)
 	}
 	p.requireCatalogStatus(p.api, protocol.SessionStatusWaiting)
-	pending, err := p.api.ListRequests(p.ctx, protocol.ListRequestsRequest{
+	pending, err := p.api.query[*protocol.Page[protocol.Request]](p.ctx, "requests.list", protocol.ListRequestsRequest{
 		RootRunID: started.RunID,
 	})
 	if err != nil {
@@ -283,7 +275,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 
 func (p *protocolLifecycleFixture) requireCatalogStatus(api *protocolFixture, status protocol.SessionStatus) protocol.SessionCard {
 	p.t.Helper()
-	page, err := api.ListSessions(p.ctx, protocol.ListSessionsRequest{IDPrefix: p.sessionID, Activity: status})
+	page, err := api.query[*protocol.Page[protocol.SessionCard]](p.ctx, "sessions.list", protocol.ListSessionsRequest{IDPrefix: p.sessionID, Activity: status})
 	if err != nil {
 		p.t.Fatalf("sessions.list for %s: %v", p.sessionID, err)
 	}
@@ -327,7 +319,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 	case <-time.After(lifecycleWaitBudget(p.t)):
 		p.t.Fatalf("timed out waiting for resumed model call; ending: %s", p.domainFailureDiagnostic(p.started.RunID))
 	}
-	items, err := api.ListItems(p.ctx, protocol.ListItemsRequest{SessionKey: p.started.SessionKey, RunID: p.started.RunID, Order: protocol.ItemOrderAsc})
+	items, err := api.query[*protocol.Page[protocol.Item]](p.ctx, "items.list", protocol.ListItemsRequest{SessionKey: p.started.SessionKey, RunID: p.started.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		p.t.Fatalf("items.list after accepted answer: %v", err)
 	}
@@ -348,7 +340,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 	stop := cancelRequest(p.t, api, p.started.RunID, "conformance smoke complete")
 	cancelDone := make(chan cancelResult, 1)
 	go func() {
-		response, cancelErr := api.CancelRun(p.ctx, stop)
+		response, cancelErr := api.command[*protocol.Cancellation](p.ctx, "runs.cancel", stop)
 		cancelDone <- cancelResult{response: response, err: cancelErr}
 	}()
 	settlementDelay := time.NewTimer(50 * time.Millisecond)
@@ -372,7 +364,7 @@ func (p *protocolLifecycleFixture) resumeAndCancel(question protocol.Request) {
 func (p *protocolLifecycleFixture) assertColdState() {
 	p.t.Helper()
 	_, restartedAPI, _ := openProtocolRuntime(p.t, newReplyStub("unused"))
-	recovered, err := restartedAPI.GetRun(p.ctx, getRunRequest(p.t, restartedAPI, p.started.RunID))
+	recovered, err := restartedAPI.query[*protocol.RunDetail](p.ctx, "runs.get", getRunRequest(p.t, restartedAPI, p.started.RunID))
 	if err != nil {
 		p.t.Fatalf("runs.get after restart: %v", err)
 	}
@@ -387,7 +379,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		last.Kind != runoutcome.Canceled || !catalog.LastActivityAt.Equal(recovered.Run.FinishedAt) {
 		p.t.Fatalf("cold Session outcome = %+v, want the recovered Run outcome", last)
 	}
-	items, err := restartedAPI.ListItems(p.ctx, protocol.ListItemsRequest{
+	items, err := restartedAPI.query[*protocol.Page[protocol.Item]](p.ctx, "items.list", protocol.ListItemsRequest{
 		SessionKey: p.started.SessionKey, Order: protocol.ItemOrderAsc,
 	})
 	if err != nil {
@@ -399,7 +391,7 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	if !hasUserText(items.Data, protocolLifecycleSteeringText) {
 		p.t.Fatal("cold items do not contain the structured steering message")
 	}
-	snapshot, err := restartedAPI.GetSessionSnapshot(p.ctx, protocol.GetSessionSnapshotRequest{SessionID: p.sessionID})
+	snapshot, err := restartedAPI.query[*protocol.SessionView](p.ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: p.sessionID})
 	if err != nil || len(snapshot.Inputs.Data) != 0 {
 		p.t.Fatalf("applied input retained a pending steer projection: %+v, %v", snapshot, err)
 	}

@@ -3,10 +3,11 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -29,7 +30,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		}
 		request.WorkspaceID = resolved.ID
 	}
-	page, err := r.client.ListSessions(ctx, request, r.callOptions())
+	page, err := r.client.ListSessions(ctx, request)
 	if err != nil {
 		return conversation.SessionPage{}, classifyError(err)
 	}
@@ -102,6 +103,7 @@ func (r *Connection) projectSession(ctx context.Context, value protocol.SessionI
 		return conversation.Session{}, err
 	}
 	session := projectSessionCard(value.SessionCard, bound)
+	session.Start = value.Current.Start
 	session.DefaultsVersion = value.Defaults.Version
 	session.DefaultMaxModelCalls = value.Defaults.MaxModelCalls
 	session.PreferencesVersion = value.Preferences.Version
@@ -155,7 +157,7 @@ func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.Se
 }
 
 func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {
-	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID}, r.callOptions())
+	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID})
 	if err != nil {
 		return conversation.Session{}, fmt.Errorf("%s saved, refresh session: %w", change, classifyError(err))
 	}
@@ -193,15 +195,38 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 	return r.projectSessionResult(ctx, "update session", input.SessionID, updated, err)
 }
 
-func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession, commandID authoring.CommandID) (conversation.Session, error) {
+func (r *Connection) PreviewFork(ctx context.Context, input conversation.ForkSession) (protocol.Preview, error) {
+	info, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
+	if err != nil {
+		return protocol.Preview{}, classifyError(err)
+	}
+	source := info.Session
+	boundary := protocol.Boundary{Position: protocol.BoundaryLatest}
+	if input.FromRunID != "" {
+		boundary = protocol.Boundary{Position: protocol.BoundaryThrough, RunID: input.FromRunID}
+	}
+	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
+		SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID},
+		Boundary:   boundary, Kind: protocol.HistoryFork,
+		Destination: &protocol.CreateSessionRequest{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: source.Isolated},
+	})
+	if err != nil {
+		return protocol.Preview{}, classifyError(err)
+	}
+	return review.Preview, nil
+}
+func (r *Connection) ForkSession(ctx context.Context, approval protocol.Preview, commandID authoring.CommandID, mode mutation.Delivery) (conversation.Session, error) {
 	options, err := r.originalCommandOptions(commandID)
 	if err != nil {
 		return conversation.Session{}, err
 	}
-	forked, err := r.client.ForkSession(ctx, protocol.ForkSessionRequest{
-		SessionID: input.SessionID, FromRunID: input.FromRunID, Title: input.Title,
-	}, options)
-	return r.projectSessionResult(ctx, "fork session", "", forked, err)
+	forked, err := r.deliver(ctx, mode, "history.fork", options, func() (*protocol.Forked, error) {
+		return r.client.ForkHistory(ctx, protocol.Confirmation{Preview: approval}, options)
+	})
+	if err != nil {
+		return conversation.Session{}, err
+	}
+	return r.refreshSession(ctx, forked.Session.ID, "fork session")
 }
 
 func (r *Connection) projectSessionResult(ctx context.Context, operation, expectedID string, result *protocol.Session, err error) (conversation.Session, error) {
@@ -217,11 +242,11 @@ func (r *Connection) projectSessionResult(ctx context.Context, operation, expect
 	return r.refreshSession(ctx, result.ID, operation)
 }
 
-func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession) error {
+func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession, mode mutation.Delivery) error {
 	if err := input.Validate(); err != nil {
 		return err
 	}
-	options, err := r.commandOptionsFor(input.CommandID)
+	options, err := r.originalCommandOptions(input.CommandID)
 	if err != nil {
 		return err
 	}
@@ -229,9 +254,9 @@ func (r *Connection) DeleteSession(ctx context.Context, input conversation.Delet
 	if input.LatestRootID != "" {
 		request.ExpectedLatestRootID = &input.LatestRootID
 	}
-	removed, err := r.client.DeleteSession(ctx, request, options)
+	removed, err := r.deliver(ctx, mode, "sessions.delete", options, func() (*protocol.Removed, error) { return r.client.DeleteSession(ctx, request, options) })
 	if err != nil {
-		return classifyError(err)
+		return err
 	}
 	if removed == nil || removed.ID != input.SessionID || removed.RemovedAt.IsZero() {
 		return runtimeContractViolation("session deletion has no removal receipt for %q", input.SessionID)

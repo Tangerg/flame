@@ -1,5 +1,5 @@
 import { type Ref, type RefObject } from "react";
-import { type FileVersion } from "@flame/runtime-client/wire";
+import { type FileQuote } from "@/features/workspace/public/fileReference";
 import { PierreFile } from "@/lib/highlight/PierreFile";
 import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
 export function FileView({
@@ -18,7 +18,7 @@ export function FileView({
 }: {
   path: string;
   content: string;
-  version: FileVersion;
+  version: FileQuote;
   sessionId?: string;
   startLine: number;
   endLine: number;

@@ -31,5 +31,8 @@ func (c *Coordinator) publishAggregateMoved(sessionIDs []identity.SessionID, run
 		invalidation.InSessions(invalidation.Interrupts, sessionIDs...),
 		invalidation.InSessions(invalidation.Goals, sessionIDs...),
 		invalidation.InSessions(invalidation.Plan, sessionIDs...),
+		invalidation.InSessions(invalidation.Settings, sessionIDs...),
+		invalidation.InSessions(invalidation.Usage, sessionIDs...),
+		invalidation.InSessions(invalidation.Feedback, sessionIDs...),
 	)
 }

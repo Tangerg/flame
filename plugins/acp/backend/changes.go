@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -9,8 +10,8 @@ import (
 )
 
 // Agent updates commit outside any invocation, so session views learn of them
-// through plugins.dataChanged.
-func (c *connector) announceChanges(ctx context.Context, setup backend.Setup, contribution string) {
+// through host.invalidate.
+func (c *connector) announceChanges(ctx context.Context, setup backend.Setup, source protocol.Source) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -18,7 +19,7 @@ func (c *connector) announceChanges(ctx context.Context, setup backend.Setup, co
 		case <-c.changed:
 			call, err := setup.Background(ctx)
 			if err == nil {
-				err = setup.Runtime.NotifyPluginChange(call, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
+				err = setup.Runtime.InvalidateContribution(call, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 			}
 			if err != nil && ctx.Err() == nil {
 				slog.WarnContext(ctx, "acp: announce session change", "error", err)

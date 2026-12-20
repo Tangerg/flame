@@ -35,12 +35,12 @@ needed value. Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    payload, attachments and command identity for delivery.
 3. [Mutation policy](internal/application/mutation) checks replay eligibility.
    The [opening workflow](internal/application/agent/run/opening.go) submits
-   Start or Resume and validates the returned stream. If the acknowledgement
-   is uncertain, query the original acceptance. A receipt lookup remains
-   possible after the delivery window closes.
-4. [Steer](internal/application/agent/run/steering.go) retains the reserved user
-   Item ID. The matching committed Item proves application at a model boundary.
-   Until then the accepted instruction can still be pending.
+   `runs.start` or `runs.respond`. Recover a lost acknowledgement with
+   `commands.get` in the original scope. A receipt can outlive its result.
+4. [Steer](internal/application/agent/run/steering.go) retains the accepted
+   user Item ID. The [receipt view](internal/delivery/terminal/steering_receipts.go)
+   follows its delivery disposition and model observation. A settled Run
+   can still require a separate input lookup.
 
 A connection failure says nothing about whether a command committed. Preserve
 unconfirmed work for recovery. A fresh key could submit the same work twice.
@@ -48,17 +48,16 @@ See the [Runtime receipt contract](../../runtime/README.md#run-commands-and-stri
 
 ## Reattaching to a Run
 
-[Recovery](internal/application/agent/run/recovery.go) reads the Session and
-locates its active root. For a running root, subscribe with a snapshot. Verify
-the Session, Run and Segment before consuming that snapshot and its successor
-events together. The earlier Session read may already be stale. A waiting
-Session exposes its pending decisions without an active stream.
+[Recovery](internal/application/agent/run/recovery.go) follows a Session
+snapshot and its committed replacements through `sessions.watch`. Check
+the original Session and root. Read the full transcript when a bounded
+window cannot establish the boundary. Reconnect with a fresh baseline.
+Execution can continue while observation is disconnected.
 
-[Conversation](internal/domain/conversation) retains the accepted cursor and
-member identities. Completed Items replace previews by identity. A child
-starting while another is streaming must not displace that child's pending
-output. Interrupts retain their member Runs, while Resume addresses the root.
-The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
+[Conversation](internal/domain/conversation) retains the accepted view
+and member identities. Completed Items replace previews by identity.
+Each open Request retains its own Run. Submit the required set to the
+root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
 discards work from a retired observation when the user switches Sessions.
 
 ## Terminal interaction
@@ -68,8 +67,8 @@ discards work from a retired observation when the user switches Sessions.
   session preview. Only attaching changes the active Session.
   The dashboard can observe other Sessions and submit to
   their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
-  advances queues submitted in this terminal. Runtime waits for a closing
-  Segment to release its Session. If a competing Run wins admission, the
+  advances queues submitted in this terminal. Runtime waits for the previous
+  execution to release its Session. If a competing Run wins admission, the
   dashboard observes that Run before dispatching again. Other refusals keep
   the prompt for review, as do saved queues from earlier visits.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
@@ -127,7 +126,7 @@ discards work from a retired observation when the user switches Sessions.
   Oolong block. This preserves its scroll position even when multiple
   deliveries arrive before the next frame. The streaming preview clips
   rendered rows. It leaves the source available for search and the reader.
-  The status link checks the displayed Run, Segment and live entry again
+  The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
   built-in request and result types for inline summaries. Edit previews
@@ -135,7 +134,7 @@ discards work from a retired observation when the user switches Sessions.
   retains the recorded payload. A `tool_rejected` problem can carry
   feedback in the output field. It cannot supply a command log or file
   contents. Pending approval indicators come from the attached
-  conversation's interrupts keyed by Run and Item.
+  conversation's requests keyed by Run and Item.
 - [Shell output](internal/delivery/terminal/shell_output.go) uses Oolong's
   incremental scanner and decoder to render progress in logical rows.
   The committed result replaces the tool preview. When it carries a shell
@@ -155,7 +154,8 @@ discards work from a retired observation when the user switches Sessions.
   submission. The heading shortcut selects a one-time answer through the
   displayed form after checking the field identity and revision.
   Preview scrolling and restoring the original arguments leave
-  the interrupt open. A rule deletion carries the decision seen during review.
+  the request open. A remembered decision or argument edit requires a
+  Runtime preview. A rule deletion uses the version seen during review.
 - [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) open
   automatically at an empty prompt following the latest output. Drafts,
   transcript navigation and dialogs keep keyboard focus when a request
@@ -170,7 +170,7 @@ discards work from a retired observation when the user switches Sessions.
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.
   The queue and status panels bind actions to the presented Session and
-  queue entry or Run and Segment. A stale click cannot target the next Run.
+  queue entry or Run. A stale click cannot target the next Run.
 - [Dictation](internal/adapter/dictation) controls local recording and recognition.
   The [voice dialog](internal/delivery/terminal/voice.go) applies a successful
   result to its captured editor. Cancellation or failure leaves the draft intact.

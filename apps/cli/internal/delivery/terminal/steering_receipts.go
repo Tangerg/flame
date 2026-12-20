@@ -24,70 +24,37 @@ const (
 	steerUnconfirmed steerReceiptStatus = "unconfirmed"
 )
 
-// A finish event alone cannot prove the steer's Item is absent; only an
-// authoritative read of the finished Run can.
-type runFinishEvidence uint8
-
-const (
-	finishUnseen runFinishEvidence = iota
-	finishObserved
-	finishReadFailed
-	finishRead
-)
-
 type steerReceipt struct {
-	sessionID   string
+	key         protocol.SessionKey
 	commandID   authoring.CommandID
 	runID       string
 	userItemID  string
-	userItems   map[string]struct{}
-	finish      runFinishEvidence
+	delivery    protocol.Delivery
+	verify      bool
 	readFailure error
 	presented   steerReceiptStatus
 }
 
-func (s *steerReceipt) observeFinished() {
-	if s.finish == finishUnseen {
-		s.finish = finishObserved
-	}
-}
-
-func (s *steerReceipt) readFinished() {
-	s.finish, s.readFailure = finishRead, nil
-}
-
-func (s *steerReceipt) failRead(err error) {
-	s.finish, s.readFailure = finishReadFailed, err
-}
-
 func (s *steerReceipt) status() steerReceiptStatus {
-	if s.userItemID != "" {
-		if _, found := s.userItems[s.userItemID]; found {
-			return steerApplied
+	if s.userItemID == "" {
+		if s.verify {
+			return steerUnconfirmed
 		}
-		switch s.finish {
-		case finishUnseen:
-			return steerAccepted
-		case finishObserved:
-			return steerVerifying
-		case finishRead:
-			return steerNotApplied
-		case finishReadFailed:
-		}
+		return steerPending
 	}
-	if s.finish != finishUnseen {
+	switch s.delivery.Disposition {
+	case protocol.InputApplied:
+		return steerApplied
+	case protocol.InputNotApplied:
+		return steerNotApplied
+	}
+	if s.readFailure != nil {
 		return steerUnconfirmed
 	}
-	return steerPending
-}
-
-func (s *steerReceipt) observeBlock(block conversation.Block) {
-	if block.RunID != s.runID || block.Kind != conversation.BlockUser || block.Status != conversation.BlockStatusCompleted {
-		return
+	if s.verify {
+		return steerVerifying
 	}
-	if s.userItemID == "" || block.ID == s.userItemID {
-		s.userItems[block.ID] = struct{}{}
-	}
+	return steerAccepted
 }
 
 type steerReceipts struct {
@@ -96,14 +63,14 @@ type steerReceipts struct {
 
 func (s *steerReceipts) track(pending workbench.PendingSteer) *steerReceipt {
 	for _, entry := range s.entries {
-		if entry.sessionID == pending.SessionID() && entry.commandID == pending.CommandID() {
+		if entry.key.SessionID == pending.SessionID() && entry.commandID == pending.CommandID() {
 			return entry
 		}
 	}
 	target := pending.Target()
 	entry := &steerReceipt{
-		sessionID: pending.SessionID(), commandID: pending.CommandID(),
-		runID: target.RunID, userItems: make(map[string]struct{}),
+		key: protocol.SessionKey{SessionID: pending.SessionID(), HistoryID: target.HistoryID}, commandID: pending.CommandID(),
+		runID: target.RunID,
 	}
 	s.entries = append(s.entries, entry)
 	return entry
@@ -119,52 +86,27 @@ func (s *steerReceipts) confirm(result runworkflow.SteerResult) {
 
 func (s *steerReceipts) remove(pending workbench.PendingSteer) {
 	s.entries = slices.DeleteFunc(s.entries, func(entry *steerReceipt) bool {
-		return entry.sessionID == pending.SessionID() && entry.commandID == pending.CommandID()
+		return entry.key.SessionID == pending.SessionID() && entry.commandID == pending.CommandID()
 	})
 }
 
 func (s *steerReceipts) observeSnapshot(snapshot conversation.SessionSnapshot) {
 	for _, entry := range s.entries {
-		if entry.sessionID != snapshot.Session.ID {
+		if entry.key != snapshot.Session.Key() {
 			continue
 		}
-		for _, block := range snapshot.Transcript {
-			entry.observeBlock(block)
-		}
-		if run, found := snapshot.RunByID(entry.runID); found && run.Status == protocol.RunStatusFinished {
-			if snapshot.BeforeItems == "" {
-				entry.readFinished()
-			} else {
-				entry.observeFinished()
+		for _, delivery := range snapshot.Deliveries {
+			if delivery.RootRunID == entry.runID && delivery.UserItemID == entry.userItemID && delivery.Origin == protocol.DeliverySteer {
+				entry.delivery = delivery
 			}
 		}
-	}
-}
-
-func (s *steerReceipts) observeEvent(sessionID string, envelope conversation.RunEvent) {
-	for _, entry := range s.entries {
-		if entry.sessionID != sessionID || entry.runID != envelope.RunID {
-			continue
-		}
-		switch event := envelope.Event.(type) {
-		case conversation.BlockCompleted:
-			entry.observeBlock(event.Block)
-		case conversation.SegmentFinished:
-			if event.Run.Status == protocol.RunStatusFinished {
-				entry.observeFinished()
-			}
+		if run, found := snapshot.RunByID(entry.runID); found {
+			entry.verify = run.Status == protocol.RunStatusFinished
+		} else if entry.userItemID != "" {
+			// The run may lie outside this window. Resolve the receipt by its own key.
+			entry.verify = true
 		}
 	}
-}
-
-func (s *steerReceipts) needingRead(sessionID string) []*steerReceipt {
-	var pending []*steerReceipt
-	for _, entry := range s.entries {
-		if entry.sessionID == sessionID && entry.finish == finishObserved && entry.status() != steerApplied {
-			pending = append(pending, entry)
-		}
-	}
-	return pending
 }
 
 func (s *steerDesk) restoreSteerReceipts(snapshot conversation.SessionSnapshot) {
@@ -178,50 +120,37 @@ func (s *steerDesk) restoreSteerReceipts(snapshot conversation.SessionSnapshot) 
 
 func (s *steerDesk) refreshSteerPresentation() {
 	for _, entry := range s.receipts.entries {
-		if entry.sessionID == s.session.current.ID && entry.runID == s.runs.conversation().RunID() {
+		if entry.key == s.session.current.Key() && entry.runID == s.runs.conversation().RunID() {
 			entry.presented = steerPending
 		}
 	}
 	s.presentSteerReceipts()
 }
 
-func (s *steerDesk) observeSteerEvent(event conversation.RunEvent) {
-	s.receipts.observeEvent(s.session.current.ID, event)
-	s.presentSteerReceipts()
-	s.readSteerReceipts()
-}
-
 func (s *steerDesk) readSteerReceipts() {
-	sessionID := s.session.current.ID
-	pending := s.receipts.needingRead(sessionID)
-	if len(pending) == 0 || s.tasks.operations.Active(steerReceiptReadOperation) {
+	if s.tasks.operations.Active(steerReceiptReadOperation) {
 		return
 	}
-	s.tasks.session(steerReceiptReadOperation,
-		func(ctx context.Context) (conversation.SessionSnapshot, error) {
-			return s.readTranscript(ctx, sessionID)
-		},
-		func(snapshot conversation.SessionSnapshot, err error) {
-			if err == nil && snapshot.Session.ID != sessionID {
-				err = fmt.Errorf("steer receipt read returned session %s instead of %s", snapshot.Session.ID, sessionID)
+	for _, entry := range s.receipts.entries {
+		if entry.key != s.session.current.Key() || entry.status() != steerVerifying {
+			continue
+		}
+		req := protocol.GetInputRequest{SessionKey: entry.key, UserItemID: entry.userItemID}
+		s.tasks.session(steerReceiptReadOperation, func(ctx context.Context) (protocol.Delivery, error) {
+			return s.runtime.ReadInputDelivery(ctx, req)
+		}, func(delivery protocol.Delivery, err error) {
+			if err == nil && (delivery.RootRunID != entry.runID || delivery.Origin != protocol.DeliverySteer || delivery.Disposition == protocol.InputPending) {
+				err = fmt.Errorf("missing settled steer delivery for run %s", entry.runID)
 			}
 			if err == nil {
-				s.receipts.observeSnapshot(snapshot)
+				entry.delivery = delivery
 			}
-			for _, entry := range pending {
-				if entry.finish == finishRead || entry.status() == steerApplied {
-					continue
-				}
-				failure := err
-				if failure == nil {
-					failure = fmt.Errorf("authoritative read did not include finished run %s", entry.runID)
-				}
-				entry.failRead(failure)
-			}
+			entry.readFailure = err
 			s.presentSteerReceipts()
 			s.readSteerReceipts()
-		},
-	)
+		})
+		return
+	}
 }
 
 func (s *steerDesk) presentSteerReceipts() {
@@ -235,11 +164,17 @@ func (s *steerDesk) presentSteerReceipts() {
 	}
 	status := selected.status()
 	label := steerReceiptLabel(status)
+	if selected.delivery.Reason != "" {
+		label += format.Separator + selected.delivery.Reason
+	}
+	if selected.delivery.Observation == protocol.ObservationUnknown {
+		label += format.Separator + "model observation unknown"
+	}
 	if selected.runID != s.runs.conversation().RunID() {
 		label += format.Separator + shortIdentity(selected.runID)
 	}
 	label += format.Separator + identity
-	if selected.finish == finishReadFailed && status == steerUnconfirmed {
+	if selected.readFailure != nil && status == steerUnconfirmed {
 		label += ": " + selected.readFailure.Error()
 	}
 	s.notify(label)
@@ -248,7 +183,7 @@ func (s *steerDesk) presentSteerReceipts() {
 func (s *steerDesk) receiptToPresent() *steerReceipt {
 	var selected *steerReceipt
 	for _, entry := range s.receipts.entries {
-		if entry.sessionID != s.session.current.ID {
+		if entry.key != s.session.current.Key() {
 			continue
 		}
 		status := entry.status()
@@ -265,7 +200,7 @@ func (s *steerDesk) receiptToPresent() *steerReceipt {
 	}
 	runID := selected.runID
 	for _, entry := range s.receipts.entries {
-		if entry.sessionID == s.session.current.ID && entry.runID == runID &&
+		if entry.key == s.session.current.Key() && entry.runID == runID &&
 			steerReceiptPriority(entry.status()) >= steerReceiptPriority(selected.status()) {
 			selected = entry
 		}
@@ -276,11 +211,11 @@ func (s *steerDesk) receiptToPresent() *steerReceipt {
 func steerReceiptLabel(status steerReceiptStatus) string {
 	switch status {
 	case steerAccepted:
-		return "steer accepted · waiting to enter model context"
+		return "steer accepted · waiting to enter execution context"
 	case steerVerifying:
 		return "steer accepted · verifying application"
 	case steerApplied:
-		return "steer applied to model context"
+		return "steer applied to execution context"
 	case steerNotApplied:
 		return "steer not applied to this run"
 	case steerUnconfirmed:

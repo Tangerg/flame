@@ -27,18 +27,18 @@ import (
 type EmbeddingResolver struct {
 	providers credentialLookup
 	clients   embeddingFactory
-	journal   endpointJournal
+	journal   *EndpointJournal
 }
 
 type embeddingFactory interface {
 	OpenEmbedding(context.Context, flamemodel.Selection, modelprovider.Connection) (ResolvedEmbedding, error)
 }
 
-func NewEmbeddingResolver(providers credentialLookup, clients embeddingFactory, journal endpointJournal) (*EmbeddingResolver, error) {
+func NewEmbeddingResolver(providers credentialLookup, clients embeddingFactory, journal *EndpointJournal) (*EmbeddingResolver, error) {
 	if lo.IsNil(providers) || lo.IsNil(clients) {
 		return nil, errors.New("model: embedding provider credentials and installed adapter are required")
 	}
-	if lo.IsNil(journal) {
+	if journal == nil {
 		return nil, errors.New("model: embedding endpoint journal is required")
 	}
 	return &EmbeddingResolver{providers: providers, clients: clients, journal: journal}, nil
@@ -60,15 +60,15 @@ func (e *EmbeddingResolver) Resolve(ctx context.Context, selection flamemodel.Se
 	return created, nil
 }
 
-func (e *EmbeddingResolver) ValidateEmbeddingModel(ctx context.Context, providerID, model string) error {
-	return validateByOpening(ctx, providerID, model, e.Resolve)
+func (e *EmbeddingResolver) ValidateEmbeddingModel(ctx context.Context, selection flamemodel.Selection) error {
+	return validateByOpening(ctx, selection, e.Resolve)
 }
 
 type Embedder struct {
 	id        string
 	model     embedding.Model
 	selection flamemodel.Selection
-	journal   endpointJournal
+	journal   *EndpointJournal
 	pricing   accounting.Pricing
 	close     func(context.Context) error
 }
@@ -136,7 +136,7 @@ func (e *Embedder) start(ctx context.Context, request *embedding.Request) (model
 	if err := invocation.Validate(); err != nil {
 		return modelref.EndpointInvocation{}, err
 	}
-	if err := e.journal.StartEndpointInvocation(ctx, invocation, executionctx.EndpointOwner(ctx)); err != nil {
+	if err := e.journal.start(ctx, invocation); err != nil {
 		return modelref.EndpointInvocation{}, err
 	}
 	return invocation, nil

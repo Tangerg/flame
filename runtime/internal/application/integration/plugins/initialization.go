@@ -2,13 +2,16 @@ package plugins
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/google/uuid"
 )
 
@@ -103,7 +106,7 @@ type distributionCandidate struct {
 
 func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages) error {
 	release := entry.candidate.Release()
-	source := entry.Source
+	source := DistributionSource(release.Name(), release.Digest())
 	id, err := firstPartyID(release.Declaration().Name)
 	if err != nil {
 		return err
@@ -171,7 +174,7 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 				return nil, fmt.Errorf("plugins: distribution declares multiple defaults for role %q", role)
 			}
 			seen[role] = true
-			records = append(records, plugin.SelectionRecord{Role: role, Installation: id, Contribution: contribution})
+			records = append(records, plugin.SelectionRecord{Role: role, ContributionSource: plugin.SourceOf(id, entry.candidate.Release(), declared, contract)})
 		}
 	}
 	return records, nil
@@ -204,14 +207,19 @@ func initializeSelection(ctx context.Context, selections SelectionStore, existin
 		if current.Snapshot().Role != record.Role {
 			continue
 		}
-		if current.Snapshot() != record {
+		if current.Snapshot().ContributionSource != record.ContributionSource {
 			return errors.New("plugins: unfinished distribution provider differs from its original choice")
 		}
 		return nil
 	}
+	record.Revision = rand.Text()
 	selection, err := plugin.NewProviderSelection(record)
 	if err != nil {
 		return err
 	}
 	return selections.Save(ctx, selection)
+}
+
+func DistributionSource(name string, digest framevalue.Digest) plugin.PackageSource {
+	return plugin.PackageSource{CatalogID: releasecatalog.Distribution, EntryID: name, SHA256: digest}
 }

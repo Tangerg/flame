@@ -11,7 +11,7 @@ func DecodeRPCMessage(encoded []byte) (jsonrpc.Message, error) {
 	// The Runtime also rejects duplicate names and invalid Unicode inside
 	// opaque parameters, error data and results.
 	if !jsontext.Value(encoded).IsValid() {
-		return nil, errors.New("invalid JSON-RPC document")
+		return nil, ErrParseError
 	}
 	message, err := jsonrpc.DecodeMessage(encoded)
 	if err != nil {

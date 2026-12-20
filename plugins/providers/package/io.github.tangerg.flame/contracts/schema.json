@@ -185,7 +185,7 @@
       "type": "object"
     },
     "CallV1InputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -1136,7 +1136,7 @@
       "type": "object"
     },
     "CallV1OutputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -1196,6 +1196,19 @@
         "role",
         "parts"
       ],
+      "type": "object"
+    },
+    "CallV1OutputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/CallV1OutputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
       "type": "object"
     },
     "CallV1OutputPart": {
@@ -1343,15 +1356,26 @@
     "CallV1OutputResponse": {
       "additionalProperties": false,
       "properties": {
+        "finish_reason": {
+          "enum": [
+            "stop",
+            "length",
+            "tool_calls",
+            "content_filter",
+            "refusal",
+            "other"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/CallV1OutputMessage"
+        },
         "metadata": {
           "$ref": "#/$defs/CallV1OutputResponseMetadata"
-        },
-        "output": {
-          "$ref": "#/$defs/ChatOutput"
         }
       },
       "required": [
-        "output"
+        "finish_reason"
       ],
       "type": "object"
     },
@@ -1541,7 +1565,7 @@
           "type": "string"
         },
         "output": {
-          "$ref": "#/$defs/ToolOutput"
+          "$ref": "#/$defs/CallV1OutputOutput"
         }
       },
       "required": [
@@ -1663,29 +1687,6 @@
       },
       "required": [
         "kind"
-      ],
-      "type": "object"
-    },
-    "ChatOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "finish_reason": {
-          "enum": [
-            "stop",
-            "length",
-            "tool_calls",
-            "content_filter",
-            "refusal",
-            "other"
-          ],
-          "type": "string"
-        },
-        "message": {
-          "$ref": "#/$defs/CallV1OutputMessage"
-        }
-      },
-      "required": [
-        "finish_reason"
       ],
       "type": "object"
     },
@@ -1900,7 +1901,7 @@
       "type": "object"
     },
     "CountV1InputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -2785,7 +2786,7 @@
       "type": "object"
     },
     "EmbedV1InputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -2809,9 +2810,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "model"
-      ],
       "type": "object"
     },
     "EmbedV1InputRequest": {
@@ -2876,7 +2874,7 @@
       "type": "object"
     },
     "EmbedV1OutputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -3977,7 +3975,7 @@
       "type": "object"
     },
     "StreamV1ChunkMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -4361,7 +4359,7 @@
       "type": "object"
     },
     "StreamV1InputMap": {
-      "oneOf": [
+      "anyOf": [
         {
           "type": "object"
         },
@@ -5226,19 +5224,6 @@
         "id",
         "name"
       ],
-      "type": "object"
-    },
-    "ToolOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputBlock"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
       "type": "object"
     },
     "VerifyV1Input": {

@@ -8,13 +8,11 @@ import (
 )
 
 func registerGoalConditions(s *Shapes) {
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.StartGoalRequest](), Rules: modelSelectionRules()})
 
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.Goal](),
 		Rules: []ConditionalRule{{
-			Required: []string{"createdAt", "updatedAt"},
-		}, {
+
 			When:      whenEquals("status", string(protocol.GoalActive)),
 			Forbidden: []string{"reason"},
 		}, {
@@ -54,25 +52,14 @@ func registerGoalConditions(s *Shapes) {
 func registerGoalValues(s *Shapes) {
 	const nonBlankObjective = `\S`
 	objective := FieldConstraint{Field: "objective", Kind: ConstraintPattern, Value: nonBlankObjective}
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.GoalTarget](),
-		Constraints: append(requiredResourceIdentity("sessionId"), goalIncarnationIdentity("incarnationId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.Goal](),
-		Constraints: append([]FieldConstraint{objective}, modelSelectionIdentities()...),
-	})
-	nonNegative[protocol.GoalUsage](s, "runs", "costUsd", "steps")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.StartGoalRequest](),
-		Constraints: append(append(append(requiredResourceIdentity("sessionId"), objective),
-			goalIncarnationIdentity("replaceIncarnationId")...), modelSelectionIdentities()...),
-	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetGoalRequest](), Constraints: requiredResourceIdentity("sessionId")})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.UpdateGoalRequest](),
-		Constraints: []FieldConstraint{objective},
-	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalTarget](), Constraints: append(goalIncarnationIdentity("goalId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
+	limit := FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Goal](), Constraints: []FieldConstraint{objective, limit}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalUsage](), Constraints: []FieldConstraint{wideField("runs"), wideField("calls")}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GoalEnd](), Constraints: goalIncarnationIdentity("goalId")})
+	nonEmpty[protocol.GoalSlot](s, "version")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartGoalRequest](), Constraints: []FieldConstraint{objective, limit, {Field: "maxModelCalls", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger}, {Field: "slotVersion", Kind: ConstraintNonEmpty}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ReviseGoalRequest](), Constraints: []FieldConstraint{objective}})
 }
 
 func goalIncarnationIdentity(field string) []FieldConstraint {

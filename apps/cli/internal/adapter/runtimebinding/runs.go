@@ -3,201 +3,119 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"iter"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) GetRunAcceptance(ctx context.Context, query protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error) {
-	result, err := r.client.GetRunAcceptance(ctx, query, r.callOptions())
+func (r *Connection) GetCommand(ctx context.Context, query protocol.GetCommandRequest) (protocol.CommandLookup, error) {
+	result, err := r.client.GetCommand(ctx, query)
 	if err != nil {
-		return protocol.RunAcceptance{}, classifyError(err)
+		return protocol.CommandLookup{}, classifyError(err)
 	}
-	if result == nil {
-		return protocol.RunAcceptance{}, runtimeContractViolation("run acceptance returned nil")
+	if result == nil || result.Key != query.Key {
+		return protocol.CommandLookup{}, runtimeContractViolation("command lookup returned the wrong key")
 	}
 	return *result, nil
 }
 
-func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (conversation.SegmentStream, error) {
-	if err := input.Validate(); err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	if err := r.requireInputCapabilities(input.Input); err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	options, err := r.commandOptionsFor(input.CommandID)
-	if err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	request := protocol.StartRunRequest{
-		Input:    input.Input,
-		Provider: input.Options.Provider, Model: input.Options.Model,
-		ReasoningEffort: input.Options.ReasoningEffort,
-	}
-	if input.Options.MaxModelCalls != 0 {
-		request.MaxModelCalls = new(input.Options.MaxModelCalls)
-	}
+func (r *Connection) PrepareStart(ctx context.Context, input authoring.RunStartParameters) (protocol.StartTarget, error) {
 	if opening := input.Opening; opening != nil {
-		request.NewSession = &protocol.RunSessionOpening{SessionID: input.SessionID, RunID: opening.RunID.String()}
+		create := &protocol.CreateSessionRequest{}
 		if opening.Workspace != "" {
 			resolved, err := r.Resolve(ctx, opening.Workspace)
 			if err != nil {
-				return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+				return protocol.StartTarget{}, err
 			}
-			request.NewSession.WorkspaceID = resolved.ID
+			create.WorkspaceID = resolved.ID
 		}
-	} else {
-		request.SessionID = input.SessionID
+		return protocol.StartTarget{Kind: protocol.StartNew, Opening: create}, nil
 	}
-	if generationParamsPresent(input.Options.Generation) {
-		params := input.Options.Clone().Generation
-		request.Params = &params
-	}
-	ack, events, err := r.client.StartRun(ctx, request, options)
+	session, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
 	if err != nil {
-		return conversation.SegmentStream{}, classifyError(err)
+		return protocol.StartTarget{}, classifyError(err)
 	}
-	if ack == nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run omitted its acknowledgement"))
+	action := session.Current.Start
+	if !action.Allowed || action.Condition == nil {
+		if session.Current.Active != nil {
+			return protocol.StartTarget{}, conversation.ErrSessionBusy
+		}
+		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
 	}
-	if !input.MatchesRunID(ack.RunID) {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("start run returned a different Run for the new Session"))
-	}
-	return conversation.SegmentStream{
-		RunID: ack.RunID, SegmentID: ack.SegmentID, UserItemID: ack.UserItemID,
-		Events: projectEventStream(events, ack.SegmentID),
-	}, nil
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition.Token}, nil
 }
 
-func generationParamsPresent(value protocol.GenerationParams) bool {
-	return value.Temperature != nil || value.MaxOutputTokens != nil || value.TopP != nil || len(value.Stop) != 0
-}
-
-func (r *Connection) ResumeRun(ctx context.Context, input conversation.ResumeRun) (conversation.SegmentStream, error) {
+func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (protocol.Started, error) {
 	if err := input.Validate(); err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+		return protocol.Started{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	request := protocol.ResumeRunRequest{RunID: input.RunID, Responses: make([]protocol.InterruptResponse, 0, len(input.Answers))}
-	for _, answer := range input.Answers {
-		projected, err := projectAnswer(answer)
+	if err := r.requireInputCapabilities(input.Input); err != nil {
+		return protocol.Started{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	options, err := r.commandOptionsFor(input.CommandID)
+	if err != nil {
+		return protocol.Started{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	settings := input.Options
+	opts := protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: settings.Generation}}
+	if settings.Provider != "" || settings.Model != "" || settings.ReasoningEffort != "" {
+		opts.Model = &protocol.SessionModel{Provider: settings.Provider, Model: settings.Model, ReasoningEffort: settings.ReasoningEffort}
+	}
+	if settings.MaxModelCalls != 0 {
+		opts.MaxModelCalls = new(settings.MaxModelCalls)
+	}
+	request := protocol.StartRunRequest{Target: input.Target, Input: input.Input, Options: &opts}
+	ack, err := r.client.StartRun(ctx, request, options)
+	if err != nil {
+		return protocol.Started{}, classifyError(err)
+	}
+	if ack == nil || ack.HistoryID == "" || ack.RunID == "" || ack.SessionID == "" || ack.UserItemID == "" || ack.Delivery.RootRunID != ack.RunID || ack.UserItemID != ack.Delivery.UserItemID ||
+		input.Target.Kind == protocol.StartExisting && (input.Target.SessionID != ack.SessionID || input.Target.HistoryID != ack.HistoryID) {
+		return protocol.Started{}, conversation.ErrInvalidOpeningObservation
+	}
+	return *ack, nil
+}
+
+func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun, mode mutation.Delivery) (protocol.Cancellation, error) {
+	options, err := r.originalCommandOptions(input.CommandID)
+	if err != nil {
+		return protocol.Cancellation{}, err
+	}
+	result, err := r.deliver(ctx, mode, "runs.cancel", options, func() (*protocol.Cancellation, error) {
+		detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
 		if err != nil {
-			return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+			return nil, err
 		}
-		request.Responses = append(request.Responses, projected)
-	}
-	options, err := r.commandOptionsFor(input.CommandID)
-	if err != nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
-	}
-	ack, events, err := r.client.ResumeRun(ctx, request, options)
-	if err != nil {
-		return conversation.SegmentStream{}, classifyError(err)
-	}
-	if ack == nil {
-		return conversation.SegmentStream{}, fmt.Errorf("%w: %w", conversation.ErrInvalidOpeningObservation, runtimeContractViolation("resume run omitted its acknowledgement"))
-	}
-	stream := conversation.SegmentStream{RunID: ack.RunID, SegmentID: ack.SegmentID, Events: projectEventStream(events, ack.SegmentID)}
-	if ack.UserItemID != nil {
-		stream.UserItemID = *ack.UserItemID
-	}
-	return stream, nil
-}
-
-func projectAnswer(value conversation.InterruptAnswer) (protocol.InterruptResponse, error) {
-	response := protocol.InterruptResponse{ItemID: value.ItemID}
-	switch answer := value.Answer.(type) {
-	case conversation.ApprovalAnswer:
-		response.Response.Type = protocol.InterruptResponseApproval
-		response.Response.Decision = answer.Decision
-		response.Response.Reason = answer.Reason
-		if answer.ArgumentOverride != nil {
-			arguments, err := answer.ArgumentOverride.Object()
-			if err != nil {
-				return protocol.InterruptResponse{}, fmt.Errorf("answer for item %s: %w", value.ItemID, err)
+		action := detail.Run.Actions.Cancel
+		if !action.Allowed || action.Condition == nil {
+			if detail.Run.Status == protocol.RunStatusFinished {
+				return nil, conversation.ErrRunFinished
 			}
-			response.Response.EditedArgs = arguments
+			return nil, fmt.Errorf("run cannot be canceled: %s", action.Reason)
 		}
-		if answer.Remember != "" {
-			response.Response.Remember = &protocol.RememberScope{Scope: answer.Remember}
-		}
-	case conversation.QuestionAnswer:
-		response.Response.Type = protocol.InterruptResponseAnswer
-		response.Response.Answers = conversation.CloneAnswers(answer.Values)
-	default:
-		return protocol.InterruptResponse{}, fmt.Errorf("answer for item %s has unsupported type %T", value.ItemID, value.Answer)
-	}
-	if err := protocol.ValidateWireTree(response); err != nil {
-		return protocol.InterruptResponse{}, fmt.Errorf("answer for item %s violates runtime wire contract: %w", value.ItemID, err)
-	}
-	return response, nil
-}
-
-func (r *Connection) SubscribeRun(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, error) {
-	if err := input.Validate(); err != nil {
-		return conversation.SegmentStream{}, err
-	}
-	if input.Snapshot {
-		return r.subscribeSnapshot(ctx, input)
-	}
-	stream, _, err := r.subscribeRun(ctx, input)
-	return stream, err
-}
-
-func (r *Connection) subscribeRun(ctx context.Context, input conversation.SubscribeRun) (conversation.SegmentStream, *protocol.SessionSnapshot, error) {
-	options := protocol.RunSubscriptionOptions{RequestMeta: r.meta, AfterEventID: input.AfterEventID}
-	request := protocol.SubscribeRunRequest{RunID: input.RunID, SegmentID: input.SegmentID}
-	if input.Snapshot {
-		request.Snapshot = &protocol.ItemReadWindow{}
-	}
-	ack, events, err := r.client.SubscribeRun(ctx, request, options)
-	if err != nil {
-		return conversation.SegmentStream{}, nil, classifyError(err)
-	}
-	if ack == nil || events == nil {
-		return conversation.SegmentStream{}, nil, runtimeContractViolation("subscribe run returned an incomplete stream")
-	}
-	if (ack.Snapshot != nil) != input.Snapshot {
-		return conversation.SegmentStream{}, nil, runtimeContractViolation("subscribe run snapshot does not match the request")
-	}
-	headEventID := ""
-	if ack.HeadEventID != nil {
-		headEventID = *ack.HeadEventID
-	}
-	stream := conversation.SegmentStream{
-		RunID: ack.RunID, SegmentID: ack.SegmentID, HeadEventID: headEventID,
-		Events: projectEventStream(events, ack.SegmentID),
-	}
-	if err := stream.ValidateSubscription(); err != nil {
-		return conversation.SegmentStream{}, nil, runtimeContractViolation("subscribe run returned an invalid stream: %v", err)
-	}
-	if stream.RunID != input.RunID || stream.SegmentID != input.SegmentID {
-		return conversation.SegmentStream{}, nil, runtimeContractViolation(
-			"subscribe run returned segment %s/%s for %s/%s",
-			stream.RunID, stream.SegmentID, input.RunID, input.SegmentID,
-		)
-	}
-	return stream, ack.Snapshot, nil
-}
-
-func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun) (protocol.Cancellation, error) {
-	if err := input.Validate(); err != nil {
-		return protocol.Cancellation{}, err
-	}
-	options, err := r.commandOptionsFor(input.CommandID)
+		request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}
+		return r.client.CancelRun(ctx, request, options)
+	})
 	if err != nil {
 		return protocol.Cancellation{}, err
-	}
-	result, err := r.client.CancelRun(ctx, input.Request(), options)
-	if err != nil {
-		return protocol.Cancellation{}, classifyError(err)
 	}
 	if result == nil || result.RunID != input.RunID {
 		return protocol.Cancellation{}, runtimeContractViolation("cancel run did not acknowledge %q", input.RunID)
 	}
 	return *result, nil
+}
+
+func (r *Connection) ReadInputDelivery(ctx context.Context, req protocol.GetInputRequest) (protocol.Delivery, error) {
+	input, err := r.client.GetInput(ctx, req)
+	if err != nil {
+		return protocol.Delivery{}, classifyError(err)
+	}
+	if input == nil || input.Delivery.UserItemID != req.UserItemID {
+		return protocol.Delivery{}, runtimeContractViolation("input does not match the requested delivery")
+	}
+	return input.Delivery, nil
 }
 
 func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
@@ -221,27 +139,4 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 		return protocol.Delivery{}, fmt.Errorf("%w: %w", conversation.ErrSteerReceiptUnavailable, runtimeContractViolation("steer returned a missing or mismatched delivery"))
 	}
 	return *receipt, nil
-}
-
-func projectEventStream(source iter.Seq2[protocol.RunEvent, error], streamSegmentID string) conversation.EventStream {
-	if source == nil {
-		return nil
-	}
-	return func(yield func(conversation.RunEvent, error) bool) {
-		for value, streamErr := range source {
-			if streamErr != nil {
-				yield(conversation.RunEvent{}, classifyError(streamErr))
-				return
-			}
-			projected, include, err := projectEvent(value)
-			if err != nil {
-				yield(conversation.RunEvent{}, runtimeContractViolation("run stream returned an invalid event: %v", err))
-				return
-			}
-			projected.StreamSegmentID = streamSegmentID
-			if include && !yield(projected, nil) {
-				return
-			}
-		}
-	}
 }

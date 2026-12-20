@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,16 +10,13 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func isolatedConfig(t *testing.T) Config {
 	t.Helper()
-	t.Setenv("FLAME_PROVIDER", "anthropic")
-	t.Setenv("FLAME_MODEL", "claude-opus-5")
-	for _, name := range []string{"FLAME_APIKEY", "FLAME_BASEURL", "ANTHROPIC_API_KEY", "FLAME_MCP_SERVERS"} {
-		t.Setenv(name, "")
-	}
+	testsupport.IsolateProviderEnvironment(t)
 	return Config{
 		DataDirectory:        disttest.TempDirectory(t),
 		DefaultWorkspacePath: disttest.TempDirectory(t),
@@ -57,7 +55,7 @@ func TestNativeCancellation(t *testing.T) {
 		stopped := errors.New("caller canceled before dispatch")
 		cancel(stopped)
 
-		if _, err := rt.Discover(ctx, protocol.CallOptions{}); !errors.Is(err, context.Canceled) || !errors.Is(err, stopped) || errors.Is(err, protocol.ErrInternalError) {
+		if _, err := rt.Discover(ctx); !errors.Is(err, context.Canceled) || !errors.Is(err, stopped) || errors.Is(err, protocol.ErrInternal) {
 			t.Fatalf("native request lost its cancellation category or cause: %v", err)
 		}
 	})
@@ -66,9 +64,9 @@ func TestNativeCancellation(t *testing.T) {
 		defer stop()
 		ctx, cancel := context.WithCancelCause(deadline)
 		defer cancel(nil)
-		_, events, err := rt.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-			Topics: []protocol.RuntimeTopic{protocol.TopicSkillsChanged, protocol.TopicSessionsChanged},
-		}, protocol.SubscriptionOptions{})
+		_, events, err := rt.WatchRuntime(ctx, protocol.WatchRuntimeRequest{
+			Topics: []protocol.Topic{{Name: protocol.TopicSkills}, {Name: protocol.TopicSessions}},
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +80,7 @@ func TestNativeCancellation(t *testing.T) {
 		detached := errors.New("first skill observed")
 		for event, err := range events {
 			if context.Cause(ctx) == detached {
-				if !errors.Is(err, context.Canceled) || !errors.Is(err, detached) || errors.Is(err, protocol.ErrInternalError) {
+				if !errors.Is(err, context.Canceled) || !errors.Is(err, detached) || errors.Is(err, protocol.ErrInternal) {
 					t.Fatalf("canceled subscription delivered %+v, %v", event, err)
 				}
 				return
@@ -90,7 +88,7 @@ func TestNativeCancellation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if event.Type == protocol.RuntimeSkillsChanged {
+			if event.Invalidate != nil && event.Invalidate.Topic.Name == protocol.TopicSkills {
 				cancel(detached)
 			}
 		}
@@ -99,9 +97,9 @@ func TestNativeCancellation(t *testing.T) {
 	t.Run("read a canceled subscription after shutdown", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
-		_, events, err := rt.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
-			Topics: []protocol.RuntimeTopic{protocol.TopicSessionsChanged},
-		}, protocol.SubscriptionOptions{})
+		_, events, err := rt.WatchRuntime(ctx, protocol.WatchRuntimeRequest{
+			Topics: []protocol.Topic{{Name: protocol.TopicSessions}},
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +108,7 @@ func TestNativeCancellation(t *testing.T) {
 		if err := rt.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := rt.Discover(t.Context(), protocol.CallOptions{}); !errors.Is(err, ErrClosed) {
+		if _, err := rt.Discover(t.Context()); !errors.Is(err, ErrClosed) {
 			t.Fatalf("native request after closing the Runtime: %v", err)
 		}
 		var observationErr error
@@ -120,7 +118,7 @@ func TestNativeCancellation(t *testing.T) {
 			}
 			observationErr = err
 		}
-		if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternalError) {
+		if !errors.Is(observationErr, context.Canceled) || !errors.Is(observationErr, detached) || errors.Is(observationErr, protocol.ErrInternal) {
 			t.Fatalf("canceled subscription returned %v", observationErr)
 		}
 	})
@@ -139,24 +137,24 @@ func TestStartupProviderSourcesAndStoredClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	rt := openTestRuntime(t, config)
-	providers, err := rt.ListProviders(t.Context(), protocol.CallOptions{})
+	providers, err := rt.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	file := providerByID(t, providers.Data, "anthropic")
-	if file.BaseURL == nil || *file.BaseURL != endpoint || file.Credential == nil || file.Credential.Source != protocol.ProviderKeySourceStored {
+	if file.BaseURL == nil || *file.BaseURL != endpoint || !file.Credential.Configured || file.CredentialSource != protocol.ProviderKeySourceStored {
 		t.Errorf("file provider lost its saved connection: %+v", file)
 	}
 	process := providerByID(t, providers.Data, "deepseek")
-	if process.BaseURL != nil || process.Credential == nil || process.Credential.Source != protocol.ProviderKeySourceEnv {
+	if process.BaseURL != nil || !process.Credential.Configured || process.CredentialSource != protocol.ProviderKeySourceEnv {
 		t.Errorf("process provider received file configuration: %+v", process)
 	}
-	role, err := rt.GetModelRole(t.Context(), protocol.GetModelRoleRequest{Role: protocol.RoleUtility}, protocol.CallOptions{})
+	role, err := rt.GetModelRole(t.Context(), protocol.GetModelRoleRequest{Role: protocol.RoleUtility})
 	if err != nil || role == nil || role.Model == nil || role.Model.Provider != "anthropic" || role.Model.Model != utilityModel {
 		t.Errorf("file utility model lost its provider: %+v, %v", role, err)
 	}
-	if _, err := rt.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
-		Provider: "anthropic", APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigClear},
+	if _, err := rt.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{Version: file.Version,
+		Provider: "anthropic", Credential: &protocol.SecretEdit{Op: protocol.SecretClear},
 	}, protocol.CommandOptions{IdempotencyKey: "clear-provider-before-restart"}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,12 +162,12 @@ func TestStartupProviderSourcesAndStoredClear(t *testing.T) {
 	t.Setenv("FLAME_MODEL", "")
 	t.Setenv("FLAME_APIKEY", "")
 	reopened := restartRuntime(t, rt, config)
-	providers, err = reopened.ListProviders(t.Context(), protocol.CallOptions{})
+	providers, err = reopened.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cleared := providerByID(t, providers.Data, "anthropic")
-	if cleared.Configured || cleared.Credential != nil || cleared.BaseURL == nil || *cleared.BaseURL != endpoint {
+	if cleared.Configured || cleared.Credential.Configured || cleared.BaseURL == nil || *cleared.BaseURL != endpoint {
 		t.Fatalf("restart undid the stored key clear or changed the endpoint: %+v", cleared)
 	}
 }
@@ -182,58 +180,57 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := openTestRuntime(t, config)
-	providers, err := runtime.ListProviders(t.Context(), protocol.CallOptions{})
+	providers, err := runtime.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	configured := providerByID(t, providers.Data, "anthropic")
-	if configured.Configured || configured.Credential != nil {
+	if configured.Configured || configured.Credential.Configured {
 		t.Fatalf("provider started configured without a credential = %+v", configured)
 	}
 
 	key := "sk-stored-after-startup"
-	configured, err = runtime.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
+	configured, err = runtime.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{Version: configured.Version,
 		Provider: "anthropic",
-		APIKey: &protocol.ProviderConfigChange{
-			Type:  protocol.ProviderConfigSet,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet,
 			Value: &key,
 		},
 	}, protocol.CommandOptions{IdempotencyKey: "configure-provider-after-startup"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !configured.Configured || configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceStored {
+	if !configured.Configured || !configured.Credential.Configured || configured.CredentialSource != protocol.ProviderKeySourceStored {
 		t.Fatalf("provider update did not establish stored configuration = %+v", configured)
 	}
 	t.Setenv("FLAME_APIKEY", "test-environment-provider-key")
 	const processEndpoint = "https://process-provider.example.test"
 	t.Setenv("FLAME_BASEURL", processEndpoint)
 	reopened := restartRuntime(t, runtime, config)
-	providers, err = reopened.ListProviders(t.Context(), protocol.CallOptions{})
+	providers, err = reopened.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	configured = providerByID(t, providers.Data, "anthropic")
-	if !configured.Configured || configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceStored {
+	if !configured.Configured || !configured.Credential.Configured || configured.CredentialSource != protocol.ProviderKeySourceStored {
 		t.Fatalf("stored provider configuration did not survive restart = %+v", configured)
 	}
 
-	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
-		Provider: "anthropic", APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigClear},
+	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{Version: configured.Version,
+		Provider: "anthropic", Credential: &protocol.SecretEdit{Op: protocol.SecretClear},
 	}, protocol.CommandOptions{IdempotencyKey: "clear-stored-provider-key"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if configured.Credential != nil {
+	if configured.Credential.Configured {
 		t.Fatalf("clearing the stored key exposed a credential for another endpoint: %+v", configured)
 	}
-	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
-		Provider: "anthropic", BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new(processEndpoint)},
+	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{Version: configured.Version,
+		Provider: "anthropic", BaseURL: protocol.Set(processEndpoint),
 	}, protocol.CommandOptions{IdempotencyKey: "use-environment-provider-endpoint"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceEnv {
+	if !configured.Credential.Configured || configured.CredentialSource != protocol.ProviderKeySourceEnv {
 		t.Fatalf("the process endpoint did not receive its environment credential: %+v", configured)
 	}
 }
@@ -247,4 +244,39 @@ func providerByID(t *testing.T, providers []protocol.Provider, id string) *proto
 	}
 	t.Fatalf("provider %q is missing", id)
 	return nil
+}
+
+func TestNativeStreamCapacityReturnsOnDetach(t *testing.T) {
+	rt := openTestRuntime(t, isolatedConfig(t))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	info, err := rt.Discover(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicSessions}}}
+	_, first, err := rt.WatchRuntime(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range info.Limits.MaxStreams - 1 {
+		if _, _, err := rt.WatchRuntime(ctx, request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := rt.WatchRuntime(ctx, request); !errors.Is(err, protocol.ErrRateLimited) {
+		t.Fatalf("admitted more streams than advertised: %v", err)
+	}
+	if _, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range first {
+		if err != nil {
+			t.Fatal(err)
+		}
+		break
+	}
+	if _, _, err := rt.WatchRuntime(ctx, request); err != nil {
+		t.Fatalf("detached stream still consumes capacity: %v", err)
+	}
 }

@@ -1,7 +1,10 @@
 package terminal
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -21,7 +24,23 @@ const (
 )
 
 func (m *mcpScreens) openMCPServerForm(mode mcpFormMode, server protocol.MCPServer) {
-	m.showMCPFormStep(newMCPFormFlow(mode, server))
+	presentation := m.session.context
+	if !m.tasks.application(mcpOperation, m.service.Executables, func(programs []protocol.Executable, err error) {
+		if err != nil {
+			m.message("Load host executables failed · " + err.Error())
+			return
+		}
+		if !m.session.context.current(presentation) {
+			m.message("The active session changed. Open the form again.")
+			return
+		}
+		flow := newMCPFormFlow(mode, server)
+		flow.programs = programs
+		flow.workspaceID = m.session.current.Workspace.ID
+		m.showMCPFormStep(flow)
+	}) {
+		m.message(mcpOperation.busy().Error())
+	}
 }
 
 func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
@@ -98,7 +117,7 @@ func (f *mcpFormFlow) title() string {
 	case mcpFormProbe:
 		title = "Test MCP candidate"
 	case mcpFormUpdate:
-		title = "Configure MCP server · " + mcp.ServerLabel(f.server.ID)
+		title = "Configure MCP server · " + mcp.ServerLabel(f.server)
 	case mcpFormCreate:
 	}
 	step, total, _ := f.progress()
@@ -148,12 +167,8 @@ func (m *mcpScreens) submitMCPForm(flow *mcpFormFlow) {
 		}
 		m.message(submission.label + " complete")
 	}
-	var started bool
-	if flow.mode == mcpFormProbe {
-		started = m.tasks.application(mcpOperation, submission.work, apply)
-	} else {
-		started = m.tasks.admissionMutation(mcpOperation, submission.work, apply)
-	}
+	retained := flow.state == mcpFormUncertain
+	started := m.tasks.admissionMutation(mcpOperation, func(ctx context.Context) (mcpFormResult, error) { return submission.work(ctx, retained) }, apply)
 	if !started {
 		flow.feedback(mcpOperation.busy().Error())
 		m.message(mcpOperation.busy().Error())
@@ -225,7 +240,7 @@ func (m *mcpScreens) mcpFormFields(flow *mcpFormFlow) ([]base.Field, []*base.Tex
 	case mcpFormStdio:
 		set.stdioFields(flow)
 	case mcpFormPolicy:
-		set.text("Handshake timeout seconds", "Blank leaves the handshake unbounded", &flow.draft.timeoutSeconds, func(value string) error {
+		set.text("Handshake timeout (ms)", "Positive milliseconds", &flow.draft.timeoutMS, func(value string) error {
 			_, err := parseMCPTimeout(value)
 			return err
 		})
@@ -289,7 +304,7 @@ func (s *mcpFieldSet) generalFields(flow *mcpFormFlow) {
 		choiceField(s, "Connection change", []base.Option[bool]{{Label: "Keep current connection", Value: false}, {Label: "Replace connection", Value: true}}, &draft.replaceConnection)
 		transportLabel = "Replacement transport"
 	}
-	choiceField(s, transportLabel, []base.Option[protocol.MCPTransport]{{Label: "Streamable HTTP", Value: protocol.MCPTransportStreamableHTTP}, {Label: "stdio process", Value: protocol.MCPTransportStdio}}, &draft.transport)
+	choiceField(s, transportLabel, []base.Option[protocol.MCPTransport]{{Label: "Streamable HTTP", Value: protocol.MCPTransportHTTP}, {Label: "stdio process", Value: protocol.MCPTransportStdio}}, &draft.transport)
 }
 
 func (s *mcpFieldSet) httpFields(flow *mcpFormFlow) {
@@ -305,26 +320,48 @@ func (s *mcpFieldSet) httpFields(flow *mcpFormFlow) {
 	})
 	headersMode := choiceField(s, "Headers change", secretOptions, &draft.headersMode)
 	s.secret("Headers JSON", `{"X-Key":"secret"}`, &draft.headers, func(value string) error {
-		_, err := mcpHeadersChange(chosenChange(headersMode), value)
+		_, err := mcpSlots(chosenChange(headersMode), value, draft.currentHeaders, true)
 		return err
 	})
 }
 
 func (s *mcpFieldSet) stdioFields(flow *mcpFormFlow) {
 	draft := &flow.draft
-	s.text("stdio command", "mcp-server", &draft.command, func(value string) error {
-		return protocol.ValidateWireTree(protocol.MCPConnectionInput{Type: protocol.MCPTransportStdio, Command: value})
-	})
-	s.text("stdio args JSON", `["--stdio"]`, &draft.arguments, func(value string) error {
+	programs := []base.Option[protocol.WriteRef]{{Label: "Select an allowed program"}}
+	for _, program := range flow.programs {
+		if !program.Enabled {
+			continue
+		}
+		programs = append(programs, base.Option[protocol.WriteRef]{Label: fmt.Sprintf("%s · %.10s", program.Label, program.ID), Value: protocol.WriteRef{ID: program.ID, Version: program.Version}})
+	}
+	if len(programs) == 1 {
+		programs[0].Label = "No programs allowed. Configure mcp.executables in the Runtime data directory."
+	}
+	if !slices.ContainsFunc(programs, func(p base.Option[protocol.WriteRef]) bool { return p.Value == draft.executable }) {
+		draft.executable = protocol.WriteRef{}
+	}
+	program := choiceField(s, "Executable", programs, &draft.executable)
+	s.secret("Complete argv JSON", `["--stdio"]`, &draft.arguments, func(value string) error {
+		selected, ok := program.Chosen()
+		if !ok || selected.Value.ID == "" {
+			return errors.New("select a program allowed by the host")
+		}
 		_, err := parseMCPArguments(value)
 		return err
 	})
 	environmentMode := choiceField(s, "Environment change", mcpSecretOptions(flow.mode), &draft.environmentMode)
 	s.secret("Environment JSON", `{"TOKEN":"secret"}`, &draft.environment, func(value string) error {
-		_, err := mcpEnvironmentChange(chosenChange(environmentMode), value)
+		_, err := mcpSlots(chosenChange(environmentMode), value, draft.currentEnvironment, false)
 		return err
 	})
-	s.text("Working directory", "Optional absolute path", &draft.directory, nil)
+	directories := []base.Option[string]{{Label: "No workspace"}}
+	if flow.workspaceID != "" {
+		directories = append(directories, base.Option[string]{Label: "Current workspace", Value: flow.workspaceID})
+	}
+	if draft.workspaceID != "" && draft.workspaceID != flow.workspaceID {
+		directories = append(directories, base.Option[string]{Label: "Configured workspace", Value: draft.workspaceID})
+	}
+	choiceField(s, "Working directory", directories, &draft.workspaceID)
 }
 
 func mcpSecretOptions(mode mcpFormMode) []base.Option[formChange] {

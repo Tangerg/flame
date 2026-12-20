@@ -11,6 +11,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -23,7 +25,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := pluginstorage.BindRuntimeTarget(ctx, db, "original"); err != nil {
+	if err := pluginstorage.BindRuntimeTarget(ctx, db, protocol.Store{ID: "original", Generation: "first"}); err != nil {
 		t.Fatal(err)
 	}
 	store := sqlite.NewScheduleStore(db)
@@ -53,7 +55,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, err := definition.ManualRun(commandID, firedAt, invocation)
+		request, err := definition.ManualRun(commandID, firedAt, invocation, "manual-scope")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +102,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	accept(first)
 	assertLatest(first, 2)
 	pending, err := store.PendingManual(ctx, "", 1)
-	if err != nil || len(pending) != 1 || pending[0].CommandID() != second.CommandID() {
+	if err != nil || len(pending) != 1 || pending[0].Scope() != "manual-scope" || pending[0].CommandID() != second.CommandID() {
 		t.Fatalf("first outstanding command: %+v, %v", pending, err)
 	}
 	pending, err = store.PendingManual(ctx, pending[0].CommandID(), 1)
@@ -124,7 +126,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := current.Claim(now, invocation)
+	claim, err := current.Claim(now, invocation, "background-scope")
 	if err != nil {
 		t.Fatal(err)
 	}

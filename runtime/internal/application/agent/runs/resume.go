@@ -13,32 +13,32 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
-func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResult, error) {
+func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) error {
 	cmd = cmd.clone()
 	if cmd.Acceptance != nil {
 		if err := cmd.Acceptance.Validate(); err != nil {
-			return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
+			return fmt.Errorf("%w: %w", ErrInvalidInterruptResponse, err)
 		}
-		accepted, found, err := lookupAcceptedCommand(ctx, c.commandAcceptances, *cmd.Acceptance, CommandResumeOpening)
+		_, found, err := lookupAcceptedCommand(ctx, c.commandAcceptances, *cmd.Acceptance, CommandResumeOpening)
 		if err != nil || found {
-			return accepted, err
+			return err
 		}
 	}
 	sess, runAdmission, err := c.claimResume(ctx, cmd.RunID)
 	if err != nil {
-		return StartResult{}, err
+		return err
 	}
 	defer runAdmission.Discard()
 	if sess.ID() != cmd.SessionID {
-		return StartResult{}, ErrRunNotFound
+		return ErrRunNotFound
 	}
 	parked, err := c.readParkedTree(ctx, cmd)
 	if err != nil {
-		return StartResult{}, err
+		return err
 	}
 	prepared, err := c.prepareResume(ctx, sess, parked, cmd)
 	if err != nil {
-		return StartResult{}, err
+		return err
 	}
 	return c.openResumedSegment(ctx, sess, runAdmission, parked, prepared, cmd)
 }
@@ -141,12 +141,12 @@ func (c *Coordinator) openResumedSegment(
 	parked parkedTree,
 	prepared preparedResume,
 	cmd ResumeCommand,
-) (_ StartResult, err error) {
+) (err error) {
 	sessionID, waiting := sess.ID(), prepared.waiting
 	ref := ExecutorRef{SessionID: sessionID, ExecutorID: waiting.ExecutorID}
 	cold, err := c.continuation.StageColdContinuation(ctx, waiting)
 	if err != nil {
-		return StartResult{}, err
+		return err
 	}
 	var staged *stagedExecutionHandoff
 	var stageLive func(context.Context) error
@@ -164,7 +164,7 @@ func (c *Coordinator) openResumedSegment(
 	if prepared.input != nil {
 		input = prepared.input.Input()
 	}
-	events, err := c.segments.openSegment(ctx, segmentSpec{
+	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID:        cmd.RunID,
 		SegmentID:    prepared.segmentID,
 		SessionID:    sessionID,
@@ -186,7 +186,7 @@ func (c *Coordinator) openResumedSegment(
 		},
 	})
 	if err != nil {
-		return StartResult{}, err
+		return err
 	}
 	if len(prepared.acceptance.rememberedRules) > 0 {
 		c.segments.publications.publishApprovalsChanged()
@@ -197,11 +197,7 @@ func (c *Coordinator) openResumedSegment(
 		}
 	}
 	c.segments.publications.publishWaitingMoved(sessionID, parked.pending.Root().RunID)
-	result := StartResult{RunID: cmd.RunID, SegmentID: prepared.segmentID, Events: events}
-	if prepared.input != nil {
-		result.UserItemID = prepared.input.ItemID()
-	}
-	return result, nil
+	return nil
 }
 
 func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (session.Session, ownership.RunAdmission, error) {

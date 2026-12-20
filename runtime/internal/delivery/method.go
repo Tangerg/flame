@@ -41,14 +41,13 @@ const (
 	operationUnspecified  OperationKind = ""
 	OperationQuery        OperationKind = "query"
 	OperationCommand      OperationKind = "command"
-	OperationNotice       OperationKind = "notice"
 	OperationSubscription OperationKind = "subscription"
 	OperationExtension    OperationKind = "extension"
 )
 
 func (o OperationKind) Valid() bool {
 	switch o {
-	case OperationQuery, OperationCommand, OperationNotice, OperationSubscription, OperationExtension:
+	case OperationQuery, OperationCommand, OperationSubscription, OperationExtension:
 		return true
 	default:
 		return false
@@ -70,8 +69,7 @@ type IdempotencyPolicy string
 const (
 	idempotencyNone IdempotencyPolicy = "none"
 
-	idempotencyReplayResponse         IdempotencyPolicy = "replayResponse"
-	idempotencyRequiredReplayResponse IdempotencyPolicy = "requiredReplayResponse"
+	idempotencyOwnerRuntime IdempotencyPolicy = "ownerRuntime"
 
 	idempotencyOwnerPlugin IdempotencyPolicy = "ownerPlugin"
 
@@ -87,7 +85,7 @@ func (i IdempotencyPolicy) Replays() bool {
 }
 
 func (i IdempotencyPolicy) ReplaysResponse() bool {
-	return i == idempotencyReplayResponse || i == idempotencyRequiredReplayResponse
+	return i == idempotencyOwnerRuntime
 }
 
 func (i IdempotencyPolicy) OwnsOutcome() bool {
@@ -97,11 +95,14 @@ func (i IdempotencyPolicy) OwnsOutcome() bool {
 type PaginationKind string
 
 const (
-	paginationNone   PaginationKind = "none"
-	paginationCursor PaginationKind = "cursor"
+	paginationNone         PaginationKind = "none"
+	paginationCursor       PaginationKind = "cursor"
+	paginationNestedCursor PaginationKind = "nestedCursor"
 )
 
-func (p PaginationKind) Valid() bool { return p == paginationNone || p == paginationCursor }
+func (p PaginationKind) Valid() bool {
+	return p == paginationNone || p == paginationCursor || p == paginationNestedCursor
+}
 
 type ConditionOperator string
 
@@ -128,8 +129,6 @@ type CapabilityRule struct {
 	Requires []string
 }
 
-const includeDescendantsParameter = "includeDescendants"
-
 // Descendant Runs are child Runs, so every request field that reaches them is
 // gated on the child-runs feature.
 func descendantsRequireChildRuns(field string) []CapabilityRule {
@@ -149,7 +148,7 @@ type MethodMeta struct {
 	Idempotency IdempotencyPolicy
 	Pagination  PaginationKind
 
-	Errors []string
+	Errors []error
 
 	CapabilityRules []CapabilityRule
 	Acknowledgement []AcknowledgementMatch
@@ -178,10 +177,28 @@ func (m MethodMeta) Features() []string {
 }
 
 func (m MethodMeta) ProblemTypes() []string {
-	problems := slices.Clone(m.Errors)
-	if len(m.CapabilityRules) > 0 &&
-		!slices.Contains(problems, protocol.ErrCapabilityNotNeg.Error()) {
-		problems = append(problems, protocol.ErrCapabilityNotNeg.Error())
+	problems := make([]string, 0, len(m.Errors))
+	for _, kind := range m.Errors {
+		problems = append(problems, kind.Error())
+	}
+	if len(m.CapabilityRules) > 0 {
+		problems = append(problems, protocol.ErrCapabilityUnavailable.Error())
+	}
+	if m.Pagination != paginationNone {
+		problems = append(problems, protocol.ErrCursorInvalid.Error(), protocol.ErrCursorExpired.Error(), protocol.ErrAccessChanged.Error())
+	}
+	for _, field := range protocol.WireFields(m.Params) {
+		switch field.Name {
+		case "version":
+			// A query may select a historical version. Commands compare it.
+			if m.RequiresCommand() {
+				problems = append(problems, protocol.ErrVersionConflict.Error())
+			}
+		case "condition":
+			problems = append(problems, protocol.ErrConditionStale.Error())
+		case "preview":
+			problems = append(problems, protocol.ErrPreviewExpired.Error(), protocol.ErrPreviewChanged.Error())
+		}
 	}
 	return problems
 }
@@ -229,20 +246,15 @@ func (m MethodMeta) validateIdentity() error {
 	if !m.Idempotency.Valid() {
 		return fmt.Errorf("%s: invalid idempotency policy %q", m.Name, m.Idempotency)
 	}
-	switch m.Pagination {
-	case paginationNone, paginationCursor:
-	default:
-		return fmt.Errorf(
-			"%s: invalid pagination kind %s; expected %s or %s",
-			m.Name, m.Pagination, paginationNone, paginationCursor,
-		)
+	if !m.Pagination.Valid() {
+		return fmt.Errorf("%s: invalid pagination kind %s", m.Name, m.Pagination)
 	}
 	return nil
 }
 
 func (m MethodMeta) validateProblems() error {
 	for index, problem := range m.Errors {
-		if !protocol.IsMethodProblemType(problem) {
+		if problem == nil || protocol.ProblemScope(problem.Error()) != protocol.ProblemMethod {
 			return fmt.Errorf("%s: %q is not a declarable problem type", m.Name, problem)
 		}
 		if slices.Contains(m.Errors[:index], problem) {
@@ -259,11 +271,11 @@ func (m MethodMeta) ReturnsDecision() bool {
 }
 
 func (m MethodMeta) RequiresCommand() bool {
-	return m.Operation == OperationCommand && m.Idempotency.Replays()
+	return m.Operation == OperationCommand
 }
 
 func (m MethodMeta) validateOperationPolicy() error {
-	if m.Pagination == paginationCursor && m.Operation != OperationQuery {
+	if m.Pagination != paginationNone && m.Operation != OperationQuery {
 		return fmt.Errorf("%s: only a query may return a cursor page", m.Name)
 	}
 	return errors.Join(m.validateMaterializes(), m.validateIdempotency())
@@ -294,15 +306,14 @@ func (m MethodMeta) validateIdempotency() error {
 		if m.Idempotency != idempotencyNone {
 			return fmt.Errorf("%s: a query must not keep an idempotency replay", m.Name)
 		}
-	case OperationNotice:
-		if m.Kind != kindUnary || m.Result != nil || m.Idempotency != idempotencyNone {
-			return fmt.Errorf("%s: a notice must only acknowledge admission", m.Name)
-		}
 	case OperationSubscription:
 		if m.Kind != KindStream || m.Idempotency != idempotencyNone {
 			return fmt.Errorf("%s: a subscription must stream and must not keep an idempotency replay", m.Name)
 		}
 	case OperationCommand:
+		if !m.Idempotency.Replays() {
+			return fmt.Errorf("%s: a command must own its replay", m.Name)
+		}
 		if m.Kind == KindStream && !m.Idempotency.OwnsOutcome() {
 			return fmt.Errorf("%s: a streaming command must own its outcome", m.Name)
 		}
@@ -359,15 +370,11 @@ func (m MethodMeta) validateCapabilityRules() error {
 			}
 		}
 		for featureIndex, feature := range rule.Requires {
-			publishedFeature, published := protocol.LookupFeature(feature)
-			if !published {
+			if !slices.Contains(protocol.FeatureKeys(), feature) {
 				return fmt.Errorf(
 					"%s: capability rule %d requires unknown feature %q",
 					m.Name, ruleIndex, feature,
 				)
-			}
-			if m.Idempotency == idempotencyRequiredReplayResponse && publishedFeature.ClientOptIn {
-				return fmt.Errorf("%s: a required replay cannot depend on client opt-in feature %q", m.Name, feature)
 			}
 			if slices.Contains(rule.Requires[:featureIndex], feature) {
 				return fmt.Errorf(
@@ -378,7 +385,7 @@ func (m MethodMeta) validateCapabilityRules() error {
 		}
 	}
 	if len(m.CapabilityRules) > 0 &&
-		slices.Contains(m.Errors, protocol.ErrCapabilityNotNeg.Error()) {
+		slices.Contains(m.Errors, protocol.ErrCapabilityUnavailable) {
 		return fmt.Errorf(
 			"%s: capability_unavailable is derived from capability rules and must not be declared twice",
 			m.Name,

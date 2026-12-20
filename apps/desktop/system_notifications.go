@@ -96,11 +96,15 @@ func (d *DesktopHost) RequestNotificationAuthorization() (bridge.NotificationAut
 }
 
 func (d *DesktopHost) SendNotification(notification bridge.DesktopNotification) error {
-	if !d.notificationsReady.Load() {
-		return errors.New("desktop host: system notifications are unavailable")
-	}
 	if err := bridge.ValidateNotification(notification); err != nil {
-		return fmt.Errorf("desktop host: notification: %w", err)
+		return bridge.Reject(bridge.InvalidArgs, fmt.Errorf("desktop host: notification: %w", err))
+	}
+	status, err := d.NotificationAuthorization()
+	if err != nil {
+		return err
+	}
+	if status != bridge.NotificationsGranted {
+		return bridge.Reject(bridge.NotificationDenied, errors.New("desktop host: system notifications are not authorized"))
 	}
 	if err := d.shell.notifications.send(notification); err != nil {
 		return fmt.Errorf("desktop host: send notification: %w", err)

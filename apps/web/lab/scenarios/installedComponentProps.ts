@@ -1,5 +1,6 @@
+import type { Source } from "@flame/runtime-client/wire";
 import { type ComponentProps } from "react";
-import { type FlameClient, type PluginOperationBinding } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import {
@@ -11,7 +12,7 @@ export function visualComponentProps(
   runtime: FlameClient,
   lifetime: ContributionScope,
   componentId: string,
-  binding?: PluginOperationBinding,
+  binding?: Source,
 ): Omit<ComponentProps<typeof InstalledComponent>, "entry" | "scope"> {
   return {
     runtime,
@@ -20,7 +21,7 @@ export function visualComponentProps(
     generation: VISUAL_RUNTIME_GENERATION,
     component: {
       installationId: binding?.installationId ?? VISUAL_COMPONENT_INSTALLATION,
-      digest: binding?.digest ?? VISUAL_PLUGIN_DIGEST,
+      release: binding?.release ?? VISUAL_PLUGIN_DIGEST,
       componentId,
     },
     binding,

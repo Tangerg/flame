@@ -1,17 +1,10 @@
 package models
 
 import (
-	"errors"
 	"fmt"
-	"math"
-	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
-	"github.com/Tangerg/scope/models/catalog"
 )
 
 type ProviderAuthenticationPolicy uint8
@@ -155,115 +148,4 @@ func (p ProviderMetadata) ConfigurationSatisfied(entry provider.Provider) bool {
 		}
 	}
 	return true
-}
-
-type Model struct {
-	selection flamemodel.Selection
-	details   *Details
-}
-
-func NewModel(providerID, modelID string, details *Details) (Model, error) {
-	selection, err := flamemodel.New(providerID, modelID)
-	if err != nil {
-		return Model{}, err
-	}
-	if err := validateDetails(details); err != nil {
-		return Model{}, err
-	}
-	return Model{selection: selection, details: cloneDetails(details)}, nil
-}
-
-func (m Model) ID() string        { return m.selection.Model() }
-func (m Model) Provider() string  { return m.selection.Provider() }
-func (m Model) Details() *Details { return cloneDetails(m.details) }
-
-type Details struct {
-	DisplayName      string
-	TokenLimits      modelref.TokenLimits
-	KnowledgeCutoff  time.Time
-	Deprecated       bool
-	Reasoning        bool
-	ReasoningLevels  []string
-	ReasoningDefault string
-	Multimodal       bool
-	InputModalities  []catalog.Modality
-	OutputModalities []catalog.Modality
-	ToolUse          bool
-	StructuredOutput bool
-	Pricing          []PriceBand
-}
-
-type PriceBand struct {
-	AboveInputTokens     int64
-	InputPerMillion      float64
-	OutputPerMillion     float64
-	CacheReadPerMillion  float64
-	CacheWritePerMillion float64
-}
-
-func cloneDetails(details *Details) *Details {
-	if details == nil {
-		return nil
-	}
-	clone := *details
-	clone.ReasoningLevels = slices.Clone(details.ReasoningLevels)
-	clone.InputModalities = slices.Clone(details.InputModalities)
-	clone.OutputModalities = slices.Clone(details.OutputModalities)
-	clone.Pricing = slices.Clone(details.Pricing)
-	return &clone
-}
-
-func validateDetails(details *Details) error {
-	if details == nil {
-		return nil
-	}
-	if err := validateReasoning(details); err != nil {
-		return err
-	}
-	return validatePricing(details.Pricing)
-}
-
-func validateReasoning(details *Details) error {
-	if !details.Reasoning && (len(details.ReasoningLevels) != 0 || details.ReasoningDefault != "") {
-		return errors.New("models: non-reasoning model carries reasoning identities")
-	}
-	levels := make(map[string]struct{}, len(details.ReasoningLevels))
-	for _, level := range details.ReasoningLevels {
-		identity, err := flamemodel.NewReasoningEffortIdentity(level)
-		if err != nil {
-			return fmt.Errorf("models: reasoning level: %w", err)
-		}
-		canonical := identity.String()
-		if _, duplicate := levels[canonical]; duplicate {
-			return fmt.Errorf("models: reasoning level %q is duplicated", canonical)
-		}
-		levels[canonical] = struct{}{}
-	}
-	if details.ReasoningDefault != "" {
-		identity, err := flamemodel.NewReasoningEffortIdentity(details.ReasoningDefault)
-		if err != nil {
-			return fmt.Errorf("models: default reasoning level: %w", err)
-		}
-		if _, offered := levels[identity.String()]; !offered {
-			return fmt.Errorf("models: default reasoning level %q is not offered", details.ReasoningDefault)
-		}
-	}
-	return nil
-}
-
-func validatePricing(bands []PriceBand) error {
-	for index, band := range bands {
-		if index == 0 && band.AboveInputTokens != 0 {
-			return errors.New("models: the first price band must start at zero input tokens")
-		}
-		if index > 0 && band.AboveInputTokens <= bands[index-1].AboveInputTokens {
-			return errors.New("models: price bands must rise by input tokens")
-		}
-		for _, rate := range []float64{band.InputPerMillion, band.OutputPerMillion, band.CacheReadPerMillion, band.CacheWritePerMillion} {
-			if rate < 0 || math.IsInf(rate, 0) || math.IsNaN(rate) {
-				return fmt.Errorf("models: price band rate %v is not a finite non-negative amount", rate)
-			}
-		}
-	}
-	return nil
 }

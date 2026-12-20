@@ -2,192 +2,268 @@ package delivery
 
 import (
 	"context"
-	"fmt"
+	json "encoding/json/v2"
+	"errors"
+	"strconv"
+	"time"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-var diffFormats = wireVocabulary[diff.Format, protocol.DiffFormat]{
-	{diff.Rows, protocol.DiffFormatRows},
-	{diff.Raw, protocol.DiffFormatRaw},
-	{diff.Visual, protocol.DiffFormatVisual},
+var comparisonModes = wireVocabulary[diff.Mode, protocol.ComparisonMode]{
+	{diff.Worktree, protocol.CompareAll}, {diff.Staged, protocol.CompareStaged}, {diff.Unstaged, protocol.CompareUnstaged}, {diff.Base, protocol.CompareBase},
+}
+var changeKinds = wireVocabulary[diff.Status, protocol.ChangeKind]{
+	{diff.StatusAdded, protocol.ChangeAdded}, {diff.StatusModified, protocol.ChangeModified}, {diff.StatusDeleted, protocol.ChangeDeleted}, {diff.StatusRenamed, protocol.ChangeRenamed}, {diff.StatusUntracked, protocol.ChangeUntracked}, {diff.StatusConflict, protocol.ChangeConflict},
+}
+var rowKinds = wireVocabulary[diff.RowType, protocol.DiffRowKind]{
+	{diff.RowHunk, protocol.DiffRowHunk}, {diff.RowContext, protocol.DiffRowContext}, {diff.RowAdded, protocol.DiffRowAdded}, {diff.RowDeleted, protocol.DiffRowDeleted},
 }
 
-var diffModes = wireVocabulary[diff.Mode, protocol.DiffMode]{
-	{diff.Worktree, protocol.DiffModeWorktree},
-	{diff.Base, protocol.DiffModeBase},
-}
-
-var diffBaselines = wireVocabulary[diff.BaselineType, protocol.DiffBaselineType]{
-	{diff.BaselineHead, protocol.DiffBaselineHead},
-	{diff.BaselineMergeBase, protocol.DiffBaselineMergeBase},
-	{diff.BaselineEmptyTree, protocol.DiffBaselineEmptyTree},
-}
-
-func (s *Handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.WorkspaceCheckoutResult, error) {
-	checkout, err := s.workspaceVCS.Checkout(ctx, in.Workspace.Path)
+func (s *Handler) comparison(ctx context.Context, workspace string, mode protocol.ComparisonMode) (protocol.Comparison, *workspaceapp.Comparison, error) {
+	var out protocol.Comparison
+	kind, ok := comparisonModes.domain(mode)
+	if !ok || workspace == "" {
+		return out, nil, protocol.ErrInvalidParams
+	}
+	location, err := s.workspaceDiscovery.Require(ctx, workspace)
 	if err != nil {
-		return nil, wireWorkspaceError(err)
+		return out, nil, comparisonError(err)
 	}
-	result := &protocol.WorkspaceCheckoutResult{}
-	if checkout != nil {
-		result.Checkout = &protocol.WorkspaceCheckout{
-			Root: checkout.Root, Head: checkout.Head, Branch: checkout.Branch, Linked: checkout.Linked,
-			UpstreamBranch: checkout.UpstreamBranch, UpstreamURL: checkout.UpstreamURL,
-		}
+	value, err := s.workspaceVCS.Compare(ctx, location.Path(), kind)
+	if err != nil || value == nil {
+		return out, nil, comparisonError(err)
 	}
-	return result, nil
-}
-
-func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.List[protocol.WorkspaceFileChange], error) {
-	changes, err := s.workspaceVCS.Changes(ctx, in.Workspace.Path)
+	if _, err := s.workspaceDiscovery.Require(ctx, workspace); err != nil {
+		return out, nil, protocol.ErrWorkspaceChanged
+	}
+	out = protocol.Comparison{WorkspaceID: workspace, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head, IndexDigest: value.IndexDigest, TreeDigest: value.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead}
+	if value.Head == "" {
+		out.Before = protocol.BeforeEmpty
+	}
+	switch mode {
+	case protocol.CompareBase:
+		out.Before = protocol.BeforeMergeBase
+		out.BaseCommit = value.Baseline.Commit
+	case protocol.CompareUnstaged:
+		out.Before = protocol.BeforeIndex
+	case protocol.CompareStaged:
+		out.After = protocol.AfterIndex
+	}
+	encoded, err := json.Marshal(out, json.Deterministic(true))
 	if err != nil {
-		return nil, wireWorkspaceError(err)
+		return out, nil, err
 	}
-	out := make([]protocol.WorkspaceFileChange, 0, len(changes))
-	for _, change := range changes {
-		entry, err := presentFileChange(change)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, entry)
-	}
-	return protocol.NewList(out), nil
+	out.Revision = protocol.ContentDigest(encoded)
+	return out, value, nil
 }
 
-func (s *Handler) GetWorkspaceDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {
-	input, err := workspaceDiffInput(in)
+func comparisonError(err error) error {
+	return wireWorkspaceError(workspaceTargetError(err, protocol.ErrWorkspaceChanged))
+}
+
+func (s *Handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
+	checkout, err := s.checkout(ctx, in)
+	if errors.Is(err, protocol.ErrWorkspaceChanged) || errors.Is(err, protocol.ErrVcsUnavailable) {
+		return nil, protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "the current checkout is unavailable", err)
+	}
+	return checkout, err
+}
+
+func (s *Handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
+	comparison, state, err := s.comparison(ctx, in.WorkspaceID, protocol.CompareAll)
+	if err != nil || state == nil {
+		return nil, err
+	}
+	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: state.UpstreamBranch, UpstreamURL: state.UpstreamURL, ObservedAt: time.Now().UTC()}, nil
+}
+
+func presentChange(comparison protocol.Comparison, value diff.Change) protocol.FileChange {
+	change := protocol.FileChange{ID: protocol.ContentDigest([]byte(comparison.Revision + "\x00" + value.PreviousPath + "\x00" + value.Path)), Path: value.Path, OldPath: value.PreviousPath, Kind: changeKinds.mustWire(value.Status), Staged: value.Staged, Unstaged: value.Unstaged, Binary: value.Binary, NonUTF8: value.NonUTF8Patch, BeforeDigest: value.BeforeDigest, AfterDigest: value.AfterDigest}
+	if !value.Binary && value.Status != diff.StatusConflict {
+		change.AddedLines, change.DeletedLines = new(value.Added), new(value.Removed)
+	}
+	return change
+}
+
+func (s *Handler) ListChanges(ctx context.Context, in protocol.ListChangesRequest) (*protocol.Changes, error) {
+	size, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.workspaceVCS.Diff(ctx, input)
-	if err != nil {
-		return nil, wireWorkspaceError(err)
-	}
-	return presentDiff(result)
-}
-
-func workspaceDiffInput(in protocol.GetDiffRequest) (workspaceapp.DiffInput, error) {
-	format, known := diffFormats.domain(in.Format)
-	if !known && in.Format != "" {
-		return workspaceapp.DiffInput{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown diff format %q", in.Format))
-	}
-	mode, known := diffModes.domain(in.Mode)
-	if !known && in.Mode != "" {
-		return workspaceapp.DiffInput{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown mode %q", in.Mode))
-	}
-	return workspaceapp.DiffInput{
-		CWD: in.Workspace.Path, Path: in.Path, Mode: mode, Format: format, RowLimit: in.Limit,
-	}, nil
-}
-
-func presentDiff(result diff.Result) (*protocol.Diff, error) {
-	baseline := protocol.DiffBaseline{Type: diffBaselines.mustWire(result.Baseline.Type), Commit: result.Baseline.Commit}
-	if result.Format == diff.Raw {
-		return &protocol.Diff{Type: protocol.DiffFormatRaw, Baseline: baseline, Patch: &result.Patch}, nil
-	}
-	budget := protocol.DiffBudget{Files: result.Budget.Files, Rows: result.Budget.Rows, Bytes: result.Budget.Bytes}
-	if result.Format == diff.Visual {
-		manifest, err := presentDiffManifest(result.Files)
-		if err != nil {
-			return nil, err
-		}
-		return &protocol.Diff{Type: protocol.DiffFormatVisual, Baseline: baseline, Visual: &protocol.VisualDiff{
-			Patch: result.Patch, Manifest: manifest, Truncated: result.Truncated, Budget: budget,
-		}}, nil
-	}
-	files, err := presentDiffFiles(result.Files)
+	comparison, state, err := s.comparison(ctx, in.WorkspaceID, in.Mode)
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Diff{Type: protocol.DiffFormatRows, Baseline: baseline, Rows: &protocol.DiffRows{
-		Files: files, Truncated: result.Truncated, Budget: budget,
-	}}, nil
-}
-
-func presentDiffManifest(files []diff.File) ([]protocol.WorkspaceFileChange, error) {
-	manifest := make([]protocol.WorkspaceFileChange, 0, len(files))
-	for _, file := range files {
-		entry, err := presentFileChange(file.Change)
-		if err != nil {
-			return nil, err
-		}
-		manifest = append(manifest, entry)
+	if state == nil {
+		return nil, protocol.ErrVcsUnavailable
 	}
-	return manifest, nil
+	if in.Revision != "" && comparison.Revision != in.Revision {
+		return nil, protocol.ErrWorkspaceChanged
+	}
+	page, err := revisionPage(ctx, s, WorkspaceChangesList, position, comparison.Revision, []string{in.WorkspaceID, string(in.Mode)}, len(state.Files), size, func(i int) protocol.FileChange { return presentChange(comparison, state.Files[i].Change) })
+	if errors.Is(err, protocol.ErrCursorExpired) {
+		return nil, protocol.ErrWorkspaceChanged
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &protocol.Changes{Page: *page, Comparison: comparison}, nil
 }
 
-func presentDiffFiles(files []diff.File) ([]protocol.FileDiff, error) {
-	out := make([]protocol.FileDiff, 0, len(files))
+func revisionPage[T any](ctx context.Context, s *Handler, method Name, cursor, revision string, filters []string, count, size int, at func(int) T) (*protocol.Page[T], error) {
+	keys, err := pagination.Decode(cursor, method.String(), filters)
+	if err != nil {
+		return nil, protocol.ErrCursorInvalid
+	}
+	start := 0
+	if len(keys) != 0 {
+		if len(keys) != 2 {
+			return nil, protocol.ErrCursorInvalid
+		}
+		if keys[0] != revision {
+			return nil, protocol.ErrCursorExpired
+		}
+		start, err = strconv.Atoi(keys[1])
+		if err != nil || start <= 0 || start >= count {
+			return nil, protocol.ErrCursorInvalid
+		}
+	}
+	end := min(count, start+size)
+	rows := make([]T, end-start)
+	for i := range rows {
+		rows[i] = at(start + i)
+	}
+	var next string
+	if end < count {
+		next, err = pagination.Encode(method.String(), filters, []string{revision, strconv.Itoa(end)})
+		if err != nil {
+			return nil, wirePageError(err)
+		}
+	}
+	return protocol.NewPageWithCursor(rows, s.pageCursor(ctx, next)), nil
+}
+
+func (s *Handler) checkedComparison(ctx context.Context, expected protocol.Comparison) ([]diff.File, error) {
+	current, value, err := s.comparison(ctx, expected.WorkspaceID, expected.Mode)
+	if err != nil {
+		return nil, err
+	}
+	if value == nil || current != expected {
+		return nil, protocol.ErrWorkspaceChanged
+	}
+	return value.Files, nil
+}
+
+func (s *Handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {
+	if in.Format != protocol.DiffFormatRows && in.Format != protocol.DiffFormatUnified && in.Format != protocol.DiffFormatSummary {
+		return nil, protocol.ErrInvalidParams
+	}
+	files, err := s.checkedComparison(ctx, in.Comparison)
+	if err != nil {
+		return nil, err
+	}
+	wanted := map[string]bool{}
+	for _, id := range in.ChangeIDs {
+		if id == "" || wanted[id] {
+			return nil, protocol.ErrChangeInvalid
+		}
+		wanted[id] = true
+	}
+	out := &protocol.Diff{Comparison: in.Comparison, Format: in.Format, Files: []protocol.DiffFile{}}
 	for _, file := range files {
-		change, err := presentFileChange(file.Change)
+		change := presentChange(in.Comparison, file.Change)
+		if in.ChangeIDs != nil && !wanted[change.ID] {
+			continue
+		}
+		delete(wanted, change.ID)
+		value := protocol.DiffFile{Change: change}
+		switch {
+		case file.Status == diff.StatusConflict:
+			value.Reason = protocol.DiffReasonConflict
+		case file.Binary:
+			value.Reason = protocol.DiffReasonBinary
+		case file.NonUTF8Patch:
+			value.Reason = protocol.DiffReasonNonUTF8
+		case in.Format == protocol.DiffFormatSummary:
+			value.Reason = protocol.DiffReasonSummary
+		case file.Patch == "":
+			value.Reason = protocol.DiffReasonEmpty
+		case in.Format == protocol.DiffFormatUnified:
+			value.Text = file.Patch
+		case len(file.Rows) == 0:
+			value.Reason = protocol.DiffReasonEmpty
+		default:
+			value.Rows = make([]protocol.DiffRow, len(file.Rows))
+			for i, row := range file.Rows {
+				value.Rows[i] = protocol.DiffRow{Kind: rowKinds.mustWire(row.Type), LeftLine: row.LeftLine, RightLine: row.RightLine, Text: row.Text, NoNewline: row.NoNewline}
+			}
+		}
+		out.Files = append(out.Files, value)
+	}
+	if len(wanted) > 0 {
+		return nil, protocol.ErrChangeInvalid
+	}
+	data, err := json.Marshal(out.Files, json.Deterministic(true))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxInlineWindowBytes {
+		manifest, err := s.publishContent(ctx, "result", "diff.json", "application/json", data)
 		if err != nil {
 			return nil, err
 		}
-		rows, err := presentDiffRows(file.Rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, protocol.FileDiff{WorkspaceFileChange: change, Rows: rows})
+		out.Manifest = &manifest
+		out.Files = nil
 	}
 	return out, nil
 }
 
-func presentDiffRows(rows []diff.Row) ([]protocol.DiffRow, error) {
-	out := make([]protocol.DiffRow, 0, len(rows))
-	for _, row := range rows {
-		kind, ok := presentDiffRowType(row.Type)
-		if !ok {
-			return nil, fmt.Errorf("changes.diff: unsupported row type %q", row.Type)
+func (s *Handler) validateReviewLocation(ctx context.Context, key protocol.SessionKey, location protocol.ReviewLocation) error {
+	if location.FirstLine < 1 || location.LastLine < location.FirstLine {
+		return protocol.ErrLocationInvalid
+	}
+	session, err := sessionParameter(key.SessionID)
+	if err != nil {
+		return err
+	}
+	info, err := s.sessions.Info(ctx, session)
+	if err != nil {
+		return wireSessionErr(err)
+	}
+	if info.Session.Workspace().ID() != location.Comparison.WorkspaceID {
+		return protocol.ErrLocationInvalid
+	}
+	files, err := s.checkedComparison(ctx, location.Comparison)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		change := presentChange(location.Comparison, file.Change)
+		if change.ID != location.ChangeID {
+			continue
 		}
-		entry := protocol.DiffRow{
-			Type: kind, Text: row.Text, LeftLine: row.LeftLine, RightLine: row.RightLine, NoNewline: row.NoNewline,
+		if change.NonUTF8 || change.Binary || change.Kind == protocol.ChangeConflict {
+			return protocol.ErrLocationInvalid
 		}
-		if kind != protocol.DiffRowHunk {
-			entry.Code = new(row.Code)
+		path, lines := file.Path, file.RightLines
+		switch location.Side {
+		case protocol.SideBefore:
+			if file.PreviousPath != "" {
+				path = file.PreviousPath
+			}
+			lines = file.LeftLines
+		case protocol.SideAfter:
+		default:
+			return protocol.ErrLocationInvalid
 		}
-		out = append(out, entry)
+		if location.Path != path || location.LastLine > lines {
+			return protocol.ErrLocationInvalid
+		}
+		return nil
 	}
-	return out, nil
-}
-
-func presentFileChange(change diff.Change) (protocol.WorkspaceFileChange, error) {
-	entry := protocol.WorkspaceFileChange{
-		Path: change.Path, PreviousPath: change.PreviousPath, Binary: change.Binary, NonUTF8Patch: change.NonUTF8Patch,
-	}
-	switch change.Status {
-	case diff.StatusAdded:
-		entry.Status = protocol.FileStatusAdded
-	case diff.StatusModified:
-		entry.Status = protocol.FileStatusModified
-	case diff.StatusDeleted:
-		entry.Status = protocol.FileStatusDeleted
-	case diff.StatusRenamed:
-		entry.Status = protocol.FileStatusRenamed
-	case diff.StatusUntracked:
-		entry.Status = protocol.FileStatusUntracked
-	default:
-		return protocol.WorkspaceFileChange{}, fmt.Errorf("workspace: unsupported file status %q", change.Status)
-	}
-	if !change.Binary {
-		entry.Added, entry.Removed = new(change.Added), new(change.Removed)
-	}
-	return entry, nil
-}
-
-func presentDiffRowType(kind diff.RowType) (protocol.DiffRowType, bool) {
-	switch kind {
-	case diff.RowHunk:
-		return protocol.DiffRowHunk, true
-	case diff.RowContext:
-		return protocol.DiffRowContext, true
-	case diff.RowAdded:
-		return protocol.DiffRowAdded, true
-	case diff.RowDeleted:
-		return protocol.DiffRowDeleted, true
-	default:
-		return "", false
-	}
+	return protocol.ErrLocationInvalid
 }

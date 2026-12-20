@@ -22,6 +22,7 @@ type openrpcDocument struct {
 	Info          openrpcInfo           `json:"info"`
 	Methods       []openrpcMethod       `json:"methods"`
 	Notifications []openrpcNotification `json:"x-flame-notifications"`
+	Inherited     []errorEntry          `json:"x-flame-inheritedErrors"`
 }
 
 type openrpcNotification struct {
@@ -66,22 +67,27 @@ type openrpcResult struct {
 }
 
 type openrpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Code     int               `json:"code"`
+	Message  string            `json:"message"`
+	Recovery protocol.Recovery `json:"x-flame-recovery"`
 }
 
 func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet) openrpcDocument {
-	codes := problemCodes(registry)
 	document := openrpcDocument{
 		OpenRPC: openrpcVersion,
 		Info: openrpcInfo{
 			Title:       "Flame Runtime Protocol",
 			Version:     protocol.Version,
-			Description: "Generated from the Contract Registry. Shapes live in schema.json; this document is the method surface.",
+			Description: "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures.",
 		},
 	}
+	for _, failure := range manifestErrors(registry).Types {
+		if failure.Scope != protocol.ProblemMethod {
+			document.Inherited = append(document.Inherited, failure)
+		}
+	}
 	for _, meta := range registry.Metas() {
-		document.Methods = append(document.Methods, openrpcMethodFor(meta, set, codes))
+		document.Methods = append(document.Methods, openrpcMethodFor(meta, set))
 	}
 	for _, notification := range shapes.Notifications() {
 		document.Notifications = append(document.Notifications, openrpcNotification{
@@ -92,7 +98,7 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 	return document
 }
 
-func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet, codes map[string]int) openrpcMethod {
+func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet) openrpcMethod {
 	requestFrame := set.walk(meta.Params)
 	method := openrpcMethod{
 		Name:           meta.Name.String(),
@@ -113,10 +119,6 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet, codes map[string
 			Schema:   external(requestPropertySchema(set, requestFrame, meta.Params, field.Name)),
 		})
 	}
-	method.Params = append(method.Params, openrpcParam{
-		Name:   protocol.RequestMetaMember,
-		Schema: external(set.walk(reflect.TypeFor[protocol.RequestMeta]())),
-	})
 	if meta.Idempotency.Replays() {
 		command := external(set.walk(reflect.TypeFor[protocol.CommandIn]()))
 		method.Params = append(method.Params, openrpcParam{
@@ -137,15 +139,7 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet, codes map[string
 	if meta.ReturnsDecision() {
 		decision := &wiregen.Schema{
 			AllOf:      []*wiregen.Schema{set.walk(reflect.TypeFor[protocol.CommandDecision]())},
-			Properties: map[string]any{"state": &wiregen.Schema{Const: "done"}, "value": result},
-			Required:   []string{"value"},
-		}
-		if meta.Name == delivery.PluginsCall {
-			decision = &wiregen.Schema{AnyOf: []*wiregen.Schema{decision, {
-				AllOf:      []*wiregen.Schema{set.walk(reflect.TypeFor[protocol.CommandDecision]())},
-				Properties: map[string]any{"state": &wiregen.Schema{Const: "failed"}},
-				Required:   []string{"failure"},
-			}}}
+			Properties: map[string]any{"value": result},
 		}
 		if meta.RequiresCommand() {
 			result = decision
@@ -158,11 +152,12 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet, codes map[string
 		method.StreamEvent = external(set.walk(meta.Event))
 	}
 	for _, problem := range meta.ProblemTypes() {
-		code, ok := codes[problem]
+		code, ok := protocol.ProblemCode(problem)
 		if !ok {
 			panic("contractgen: " + meta.Name.String() + " declares problem type " + problem + ", which the error registry has no code for")
 		}
-		method.Errors = append(method.Errors, openrpcError{Code: code, Message: problem})
+		recovery, _ := protocol.RecoveryFor(problem)
+		method.Errors = append(method.Errors, openrpcError{Code: code, Message: problem, Recovery: recovery})
 	}
 	return method
 }
@@ -178,7 +173,6 @@ func (s *schemaSet) requestFrame(business *wiregen.Schema) *wiregen.Schema {
 	if frame.Properties == nil {
 		frame.Properties = make(map[string]any)
 	}
-	frame.Properties[protocol.RequestMetaMember] = external(s.walk(reflect.TypeFor[protocol.RequestMeta]()))
 	return frame
 }
 

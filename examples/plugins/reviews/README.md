@@ -22,21 +22,14 @@ go build -trimpath -ldflags='-s -w' -o "$release/bin/reviews" ./examples/plugins
 go run ./runtime/cmd/pluginpack --source "$release" --os "$(go env GOOS)" --arch "$(go env GOARCH)"
 ```
 
-Install the complete directory containing `manifest.json` on the Runtime
-machine. For a cross-build, use the Runtime host's `GOOS` and `GOARCH` for
-the executable and the same target for packaging. Select the new release
-digest explicitly after rebuilding.
+For a cross-build, use the Runtime host's `GOOS` and `GOARCH` for the
+executable and the same target for packaging. For composition, install and
+enable the [analyzer](analyzer/README.md) first.
 
-To try composition, install and enable the [analyzer](analyzer/README.md)
-**before** activating Reviews. For a local Runtime, run these commands in
-the same shell, substituting the installation ID returned by Runtime.
-
-```sh
-flame --runtime-url http://127.0.0.1:17171 plugins install --request "{\"source\":\"$release\"}"
-flame --runtime-url http://127.0.0.1:17171 plugins list
-flame --runtime-url http://127.0.0.1:17171 plugins set-enablement \
-  --request '{"installationId":"<installed-id>","enabled":true}'
-```
+With `release` still set to the complete directory containing `manifest.json`,
+[upload and enable the release](../../../apps/cli/README.md#upload-and-enable-a-release).
+To update the same installation, stage the new upload and explicitly select
+its digest.
 
 Open Reviews in the workbench or ask the Agent to list reviews and update
 the returned ID at the observed revision. Approve through the Tool prompt.
@@ -59,7 +52,8 @@ The typed operation uses `expectedRevision`. Read again after the change.
 
 The analyzer receives an inspected snapshot and returns findings for that ID
 and revision. It has no access to Reviews' database. The board offers Analyze
-for an applicable contributor and committed review status. The query uses
+when `bindings.point` returns a match for the board's installation, the
+`analyzers` point and the committed `reviewStatus`. Analysis itself uses
 `io.github.tangerg.flame.examples/reviews.analyzers` on `review-operations`,
 an installation target and `{}` input.
 
@@ -75,12 +69,13 @@ new instance before calling it.
 | --- | --- |
 | Malformed wire input | Correct the request. Structural rejection happens before command admission. |
 | `invalidUpdate` or `revisionConflict` | The decision has a receipt. Inspect current state before submitting new intent with a fresh key. |
-| `idempotency_conflict` or `invocationConflict` | Runtime or the backend detected changed input under the original identity. Recover with the original arguments. |
-| Missing reply or uncertain commit | Keep the original command, route and revision. Check for its receipt before allowing another edit. |
+| `key_conflict` or `invocationConflict` | Runtime or the backend detected changed input under the original identity. Recover with the original arguments. |
+| Missing reply or uncertain commit | Keep the original command, binding and revision. Check for its receipt before allowing another edit. |
 
 The backend commits a change and its receipt together. Replaying the same
 command returns its original decision even after restart or a later edit.
-`plugins.getCommand` reads the admitted route and input from Runtime.
+`commands.get` returns the captured source and operation on the receipt.
+The caller keeps the original input.
 The backend's [receipt query](../../../sdk/go/plugin/receipt.go) reads the
 original reply without executing the change.
 The board lists each unresolved command and keeps previous data on a failed

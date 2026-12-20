@@ -7,6 +7,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+
 	"github.com/samber/lo"
 )
 
@@ -24,14 +26,13 @@ func (a *RunActorAdmission) Admit(ctx context.Context, actor operation.Actor) er
 	if err != nil {
 		return err
 	}
-	if !found || !snapshot.Installation.Enabled() || snapshot.Selected.Digest() != actor.Release() {
+	if !found {
 		return fmt.Errorf("%w: installed Run actor was withdrawn", runs.ErrInstallationChanged)
 	}
-	if _, err := snapshot.Installation.ServerSource(snapshot.Selected, actor.Server()); err != nil {
+	if err := actor.CheckInstallation(snapshot); errors.Is(err, plugin.ErrStale) {
+		return fmt.Errorf("%w: installed Run actor was withdrawn", runs.ErrInstallationChanged)
+	} else if err != nil {
 		return err
-	}
-	if !snapshot.Installation.ServerEnabled(actor.Server()) || snapshot.Installation.ServerAuthority(actor.Server()) != actor.Authority() {
-		return fmt.Errorf("%w: installed Run actor was withdrawn", runs.ErrInstallationChanged)
 	}
 	return nil
 }

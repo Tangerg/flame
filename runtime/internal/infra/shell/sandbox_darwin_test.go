@@ -25,7 +25,7 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	t.Cleanup(func() { _ = shells.Close() })
 
 	run := func(command string) session.ShellOutput {
-		sh, launchErr := shells.Launch(t.Context(), "s1", workspace, command, 10*time.Second, false)
+		sh, launchErr := shells.Launch(t.Context(), session.ShellOrigin{SessionID: "s1"}, workspace, command, 10*time.Second, false)
 		if launchErr != nil {
 			t.Fatalf("launch: %v", launchErr)
 		}

@@ -24,10 +24,10 @@ import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { ComposerEnvironment } from "./SessionEnvironment";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
-  activeCwd: string | undefined;
+  activeWorkspaceId: string | undefined;
   loading: boolean;
   enabled: boolean;
-  onSelect: (cwd: string) => void;
+  onSelect: (workspaceId: string) => void;
   onAdd: () => void;
 }
 
@@ -71,7 +71,7 @@ const pl = stylex.create({
 
 function FolderMenuContent({
   folders,
-  activeCwd,
+  activeWorkspaceId,
   loading,
   enabled,
   onSelect,
@@ -94,11 +94,11 @@ function FolderMenuContent({
             <Dropdown.Item
               key={folder.id}
               disabled={folder.cwdMissing || !enabled}
-              aria-current={folder.id === activeCwd ? "true" : undefined}
+              aria-current={folder.id === activeWorkspaceId ? "true" : undefined}
               onClick={() => {
-                if (folder.id !== activeCwd) onSelect(folder.id);
+                if (folder.id !== activeWorkspaceId) onSelect(folder.id);
               }}
-              title={folder.id}
+              title={folder.path}
             >
               <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
               <span {...stylex.props(pl.choice)}>
@@ -109,7 +109,7 @@ function FolderMenuContent({
                   </span>
                 )}
               </span>
-              {folder.id === activeCwd ? (
+              {folder.id === activeWorkspaceId ? (
                 <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
               ) : (
                 <span aria-hidden />
@@ -143,7 +143,9 @@ export function ComposerContextPicker() {
         {session?.projectId && <ComposerProjectPicker session={session} />}
       </div>
       <ComposerEnvironment
-        path={session?.workspace.availability === "available" ? session.workspace.path : undefined}
+        workspaceId={
+          session?.workspace.availability === "available" ? session.workspace.id : undefined
+        }
       />
     </div>
   );
@@ -151,12 +153,12 @@ export function ComposerContextPicker() {
 
 function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   const t = useT();
-  const activeCwd = session?.workspace.path;
+  const activeWorkspaceId = session?.workspace.id;
+  const path = session?.workspace.path;
   const folders = useWorkspaceFolders();
-  const folderName = activeCwd
-    ? (folders.data?.find((folder) => folder.id === activeCwd)?.name ??
-      workspaceLabels([activeCwd]).get(activeCwd) ??
-      activeCwd)
+  const folderName = activeWorkspaceId
+    ? (folders.data?.find((folder) => folder.id === activeWorkspaceId)?.name ??
+      (path ? (workspaceLabels([path]).get(path) ?? path) : undefined))
     : undefined;
   const actions = useWorkIndexActions();
   const directory = useWorkingDirectory();
@@ -176,15 +178,15 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
         version: session.version,
       });
   };
-  const selectFolder = async (cwd: string) => {
+  const selectFolder = async (workspaceId: string) => {
     if (!enabled) return;
     if (!session) {
-      actions.startSessionInFolder(cwd);
+      actions.startSessionInFolder(workspaceId);
       return;
     }
     setBusy(true);
     try {
-      await relocate(session.id, session.version, cwd);
+      await relocate(session.id, session.version, { workspaceId });
     } finally {
       setBusy(false);
     }
@@ -197,7 +199,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       disabled={!canChange}
       aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
-      title={activeCwd}
+      title={path}
       onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min, !folderName && pl.choose).className}
       variant="ghost"
@@ -223,10 +225,10 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       <Dropdown.Trigger disabled={!canChange} render={trigger} />
       <FolderMenuContent
         folders={folders.data}
-        activeCwd={activeCwd}
+        activeWorkspaceId={activeWorkspaceId}
         loading={folders.isPending}
         enabled={enabled}
-        onSelect={(cwd) => void selectFolder(cwd)}
+        onSelect={(workspaceId) => void selectFolder(workspaceId)}
         onAdd={chooseFolder}
       />
     </Dropdown>
@@ -263,7 +265,10 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
       </Button>
       {moving && (
         <MoveToProjectDialog
-          session={{ ...session, workspacePath: session.workspace.path }}
+          session={{
+            ...session,
+            workspacePath: session.workspace.path,
+          }}
           finalFocus={trigger}
           onClose={() => setMoving(false)}
         />

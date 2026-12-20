@@ -11,6 +11,7 @@ export function captureWorkspaceFiles(
   workspace: WorkspaceAccess,
   messages: NotificationFeed,
   cwd: string,
+  workspaceId: string,
   signal: AbortSignal,
   track: ComponentContext["track"],
   folderVisitId?: string,
@@ -19,7 +20,10 @@ export function captureWorkspaceFiles(
   const openTerminal = workspace.local.available() && workspace.local.openTerminal;
   return Object.freeze<CapturedWorkspaceFiles>({
     useDirectory(path: string, visible: boolean) {
-      const query = useWorkspaceDirectory({ cwd, path, limit: 100 }, visible && !signal.aborted);
+      const query = useWorkspaceDirectory(
+        { workspaceId, cwd, path, limit: 100 },
+        visible && !signal.aborted,
+      );
       return {
         pages: query.data?.pages,
         isPending: query.isPending,
@@ -34,11 +38,11 @@ export function captureWorkspaceFiles(
       };
     },
     useChanges() {
-      return useWorkspaceFileChanges(signal.aborted ? undefined : cwd);
+      return useWorkspaceFileChanges(signal.aborted ? undefined : workspaceId);
     },
     refreshChanges() {
       signal.throwIfAborted();
-      void refreshWorkspaceFileChanges(cwd);
+      void refreshWorkspaceFileChanges(workspaceId);
     },
     useNavigation: () => workspace.navigation.useViewMemory(folderVisitId),
     setExpandedDirs(expandedDirs: readonly string[]) {

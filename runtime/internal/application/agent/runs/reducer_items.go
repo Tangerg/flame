@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )
@@ -48,65 +48,41 @@ func (r *reducer) itemIdentity(id flameidentity.ItemID, occurredAt time.Time) tr
 	}
 }
 
-func (r *reducer) openTextStream(
-	current *openText,
-	kind transcript.ItemKind,
-) (*openText, []ProjectionEvent, error) {
+func (r *reducer) openTextStream(current *openText) (*openText, error) {
 	if current != nil {
-		return current, nil, nil
+		return current, nil
 	}
 	id, err := r.nextItemID()
 	if err != nil {
-		return nil, nil, err
-	}
-	stream := newOpenText(r.itemIdentity(id, r.now()))
-	start, err := newTransientItemStart(stream.itemIdentity(), kind)
-	if err != nil {
-		return nil, nil, err
-	}
-	return stream, []ProjectionEvent{ItemStarted{Item: start}}, nil
-}
-
-func (r *reducer) appendText(text string) ([]ProjectionEvent, error) {
-	return appendStreamedText(r, &r.text, transcript.AgentMessage, newContentItemDelta, text)
-}
-
-func (r *reducer) appendReasoning(text string) ([]ProjectionEvent, error) {
-	return appendStreamedText(r, &r.reasoning, transcript.Reasoning, newReasoningItemDelta, text)
-}
-
-func appendStreamedText[D ItemDelta](
-	r *reducer,
-	slot **openText,
-	kind transcript.ItemKind,
-	newDelta func(string) (D, error),
-	text string,
-) ([]ProjectionEvent, error) {
-	if text == "" {
-		return nil, nil
-	}
-	delta, err := newDelta(text)
-	if err != nil {
 		return nil, err
 	}
-	stream, out, err := r.openTextStream(*slot, kind)
-	if err != nil {
+	identity := r.itemIdentity(id, r.now())
+	if err := identity.Validate(); err != nil {
 		return nil, err
+	}
+	return newOpenText(identity), nil
+}
+
+// Reasoning and text can interleave within one response. Both contribute
+// to recovery, but only assistant text can become a live public preview.
+func (r *reducer) appendStreamedText(slot **openText, text string) error {
+	stream, err := r.openTextStream(*slot)
+	if err != nil {
+		return fmt.Errorf("%w: append model output: %w", errReducerInvariant, err)
 	}
 	*slot = stream
 	stream.append(text)
-	return append(out, ItemChanged{ItemID: stream.itemID(), Delta: delta}), nil
+	return nil
 }
 
 func (r *reducer) retainIncompleteModelOutput(out *reduction, observation ModelObservation) error {
 	for _, visible := range []struct {
 		text      string
 		stream    *openText
-		kind      transcript.ItemKind
 		construct func(transcript.ItemIdentity, string) (transcript.Item, error)
 	}{
-		{observation.Reasoning, r.reasoning, transcript.Reasoning, transcript.NewIncompleteReasoning},
-		{observation.Text, r.text, transcript.AgentMessage, transcript.NewIncompleteAgentMessage},
+		{observation.Reasoning, r.reasoning, transcript.NewIncompleteReasoning},
+		{observation.Text, r.text, transcript.NewIncompleteAgentMessage},
 	} {
 		if visible.text == "" && visible.stream != nil {
 			visible.text = visible.stream.text()
@@ -114,7 +90,7 @@ func (r *reducer) retainIncompleteModelOutput(out *reduction, observation ModelO
 		if visible.text == "" {
 			continue
 		}
-		stream, started, err := r.openTextStream(visible.stream, visible.kind)
+		stream, err := r.openTextStream(visible.stream)
 		if err != nil {
 			return err
 		}
@@ -122,7 +98,6 @@ func (r *reducer) retainIncompleteModelOutput(out *reduction, observation ModelO
 		if err != nil {
 			return err
 		}
-		out.events = append(out.events, started...)
 		out.completeItem(ItemWrite{item: item})
 	}
 	r.text, r.reasoning = nil, nil
@@ -156,7 +131,7 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 	}
 
 	if reasoning.Len() > 0 {
-		stream, events, err := r.openTextStream(r.reasoning, transcript.Reasoning)
+		stream, err := r.openTextStream(r.reasoning)
 		if err != nil {
 			return err
 		}
@@ -165,11 +140,10 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 			return err
 		}
 		r.reasoning = nil
-		out.events = append(out.events, events...)
 		out.completeItem(ItemWrite{item: item})
 	}
 	if len(content) > 0 {
-		stream, events, err := r.openTextStream(r.text, transcript.AgentMessage)
+		stream, err := r.openTextStream(r.text)
 		if err != nil {
 			return err
 		}
@@ -178,7 +152,6 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 			return err
 		}
 		r.text = nil
-		out.events = append(out.events, events...)
 		out.completeItem(ItemWrite{item: item})
 	}
 	return nil
@@ -225,26 +198,15 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	return nil
 }
 
-func (r *reducer) toolStart(e ToolCallStarted) (*openTool, []ProjectionEvent, error) {
+func (r *reducer) toolStart(e ToolCallStarted) (*openTool, error) {
 	if err := r.admitToolStart(e); err != nil {
-		return nil, nil, err
-	}
-	// The step number previews the Run's accounting, so it counts the same thing
-	// the committed metrics do. Reporting the segment's own count would make a
-	// resumed Run appear to start over at step 1.
-	metrics, err := r.metrics()
-	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, SourceFingerprint: e.SourceFingerprint, Input: e.Input}
-	item, reused, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
+	item, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	step := metrics.Steps()
-	out := []ProjectionEvent{SegmentProgressed{Progress: Progress{
-		Step: &step, Activity: ToolCallActivity{ItemID: item.ID(), Tool: e.ToolName},
-	}}}
 	ref := &openTool{
 		callID: e.CallID, sourceCallID: e.SourceCallID,
 		modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex,
@@ -253,21 +215,7 @@ func (r *reducer) toolStart(e ToolCallStarted) (*openTool, []ProjectionEvent, er
 	r.toolCallIDs[e.CallID] = struct{}{}
 	r.toolPositions[toolPosition{modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex}] = e.CallID
 	r.tools[e.CallID] = ref
-	if !reused {
-		start, err := newToolItemStart(ref.item)
-		if err != nil {
-			return nil, nil, err
-		}
-		out = append(out, ItemStarted{Item: start})
-	}
-	if _, rejected := e.Input.Rejected(); !rejected {
-		delta, err := newToolArgumentsItemDelta(e.Input.Arguments().Canonical())
-		if err != nil {
-			return nil, nil, err
-		}
-		out = append(out, ItemChanged{ItemID: ref.item.ID(), Delta: delta})
-	}
-	return ref, out, nil
+	return ref, nil
 }
 
 func (r *reducer) openToolItemID(callID string) (flameidentity.ItemID, bool) {
@@ -303,22 +251,13 @@ func (r *reducer) streamToolOutput(e ToolOutputDelta) (reduction, error) {
 	if !ok {
 		return reduction{}, fmt.Errorf("%w: output for unopened tool call %q", errExecutorContract, e.CallID)
 	}
-	delta, err := newToolOutputItemDelta(e.Text)
-	if err != nil {
-		return reduction{}, err
+	if e.Text == "" {
+		return reduction{}, fmt.Errorf("%w: empty tool output delta", errExecutorContract)
 	}
-	ref.streamedOutput = true
-	return reduction{events: []ProjectionEvent{ItemChanged{ItemID: ref.item.ID(), Delta: delta}}}, nil
+	return reduction{preview: &previewText{item: ref.item.ID(), channel: "stdout", text: e.Text}}, nil
 }
 
 func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation, finishedAt time.Time) error {
-	if !ref.streamedOutput && e.OutputText != "" {
-		delta, err := newToolOutputItemDelta(e.OutputText)
-		if err != nil {
-			return err
-		}
-		out.events = append(out.events, ItemChanged{ItemID: ref.item.ID(), Delta: delta})
-	}
 	invocation := ref.attemptInvocation
 	invocation.Result = e.Result
 	var settlement transcript.Replacement
@@ -355,14 +294,4 @@ func (r *reducer) compaction(e CompactionBoundary) (reduction, error) {
 	out := r.durable()
 	out.completeItem(ItemWrite{item: item})
 	return out, nil
-}
-
-func (r *reducer) planSnapshot(e PlanUpdated) reduction {
-	snapshot := r.planState(e.State)
-	r.plan = &snapshot
-	return reduction{events: []ProjectionEvent{snapshot}}
-}
-
-func (r *reducer) planState(state plan.State) PlanSnapshot {
-	return PlanSnapshot{SessionID: r.cfg.Opened.SessionID(), State: state}
 }

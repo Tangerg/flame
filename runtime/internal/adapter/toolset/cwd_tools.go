@@ -27,7 +27,10 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 			err = errors.Join(err, release())
 		}
 	}()
-	searchTools := newRuntimeSearchTools(cwd, files)
+	searchTools, err := newRuntimeSearchTools(cwd, files)
+	if err != nil {
+		return cwdTools{}, err
+	}
 	var reader fs.Reader = fsExec
 	if tracker != nil {
 		reader = trackedReader{next: fsExec, tracker: tracker, root: root}

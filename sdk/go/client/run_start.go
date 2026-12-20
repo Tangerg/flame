@@ -18,7 +18,7 @@ type RunDestination struct {
 func (c *Client) StartCaptured(ctx context.Context, options protocol.CommandOptions, prepare func() (protocol.StartRunRequest, error)) (RunDestination, error) {
 	var result RunDestination
 	key := options.IdempotencyKey
-	lookup, err := c.GetCommand(ctx, protocol.GetCommandRequest{Key: key, IncludeResult: new(false)}, protocol.CallOptions{RequestMeta: options.RequestMeta})
+	lookup, err := c.GetCommand(ctx, protocol.GetCommandRequest{Key: key, IncludeResult: new(false)})
 	if err != nil {
 		return result, err
 	}
@@ -37,27 +37,13 @@ func (c *Client) StartCaptured(ctx context.Context, options protocol.CommandOpti
 			return result, err
 		}
 		sessionID, runID = ack.SessionID, ack.RunID
-	case "accepted":
-		receipt := lookup.Receipt
-		if lookup.Outcome != "done" || receipt == nil || receipt.Method != "runs.start" || receipt.Scope != options.IdempotencyNamespace || receipt.Key != key {
-			return result, protocol.ErrInvalidResponse
-		}
-		for _, ref := range receipt.Refs {
-			switch ref.Type {
-			case "Session":
-				if sessionID != "" {
-					return result, protocol.ErrInvalidResponse
-				}
-				sessionID = ref.ID
-			case "Run":
-				if runID != "" {
-					return result, protocol.ErrInvalidResponse
-				}
-				runID = ref.ID
-			}
+	case protocol.LookupAccepted, protocol.LookupRejected, protocol.LookupRetired:
+		sessionID, runID, _, err = lookup.RunReferences(options.IdempotencyNamespace, "runs.start", key)
+		if err != nil {
+			return result, err
 		}
 	case "processing":
-		return result, protocol.ErrIdempotencyInProgress
+		return result, protocol.ErrCommandProcessing
 	default:
 		return result, ErrAcknowledgementUnknown
 	}

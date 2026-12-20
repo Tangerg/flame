@@ -89,11 +89,6 @@ func (r *Replay) InvokeDeferred(
 	execute func(*DeferredCompletion) ([]byte, error),
 	settle func(data []byte, recoverPending bool) ([]byte, error),
 ) ([]byte, error) {
-	release, err := r.inFlight.Acquire(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 	previous, found, err := r.store.Lookup(ctx, key, fingerprint)
 	if err != nil {
 		return nil, err
@@ -119,8 +114,11 @@ func (r *Replay) InvokeDeferred(
 	if errors.Is(err, errAtomicResultExists) {
 		return r.atomicResult(ctx, key, fingerprint)
 	}
-	if err != nil {
-		return nil, err
+	workErr := err
+	// A live owner can still hold the transaction after its caller's wait
+	// expires. A second synchronous lookup here would restart that wait.
+	if errors.Is(workErr, ErrInProgress) || workErr != nil && !completion.reserved.Load() {
+		return nil, workErr
 	}
 	// The business transaction can run on the Run owner and can roll back
 	// after staging. Only the committed record may advance acknowledgement.
@@ -139,6 +137,9 @@ func (r *Replay) InvokeDeferred(
 	}
 	if committed.Settled() {
 		return settledPayload(committed)
+	}
+	if workErr != nil {
+		return nil, workErr
 	}
 	if len(committed.Settlement) == 0 {
 		return nil, ErrInProgress

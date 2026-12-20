@@ -1,21 +1,20 @@
-import type { Citation, ToolID } from "@flame/runtime-client/wire";
-import {
-  type Item,
-  type PendingInterruptSet,
-  type RunCapabilities,
-  type RunEvent,
-  type RunRef,
-  type StreamEvent,
-} from "@flame/runtime-client";
-import { type AgentEventEnvelope } from "@/features/agent/public/events";
-import {
-  runtimeAgentEvent,
-  runtimeItem,
-  runtimeRunFact,
-} from "@/features/agent/adapters/runtimeAgentFacts";
+import type {
+  Citation,
+  ToolID,
+  Item,
+  Run,
+  Request,
+  Field,
+  Action,
+  AnswerSet,
+  PreviewDelta,
+  Resolution,
+  ItemBody,
+} from "@flame/runtime-client/wire";
+import { runtimeRun } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
-import { BUILTIN_TOOLS, DEFAULT_TOOL_SAFETY } from "./toolCatalog.generated";
+import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import { VISUAL_CONTEXT_TOKENS, VISUAL_COMPONENT_INSTALLATION } from "./agentFixtureFacts";
 import { GENUI_REPORT } from "./genuiReport";
@@ -35,89 +34,101 @@ function installedSource(server: string, name: string) {
 
 type FixtureTool = BuiltinToolName | ReturnType<typeof installedSource>;
 
-function toolCall(
-  tool: FixtureTool,
-  fields: { arguments: Record<string, unknown>; result?: unknown },
-) {
-  if (typeof tool !== "string") {
-    return {
-      safetyClass: DEFAULT_TOOL_SAFETY,
-      tool: { name: tool.modelName, source: tool.source, ...fields },
-    };
-  }
-  const { safetyClass, ...presentation } = BUILTIN_TOOLS[tool];
-  const source: ToolID = {
-    origin: "builtin",
-    name: tool,
-    version: "builtin/1",
-    fingerprint: "2".repeat(64),
-  };
-  return { safetyClass, tool: { name: tool, source, ...presentation, ...fields } };
+const SESSION_ID = "ses_visual";
+export const VISUAL_HISTORY_ID = "visual-history";
+const SCOPE = { sessionId: SESSION_ID, historyId: VISUAL_HISTORY_ID };
+const ROOT_RUN_ID = "run_root";
+const CREATED_AT = "2026-07-31T08:00:00.000Z";
+const ACTION: Action = { allowed: true, condition: { token: "visual-condition" } };
+const DISABLED: Action = { allowed: false, reason: "unavailable" };
+
+export interface RuntimeAgentSessionSnapshot {
+  items: Item[];
+  runs: Run[];
+  requests?: Request[];
+  earlierPage?: { cursor: string; items: Item[] };
+  plan?: AgentSessionSnapshot["plan"];
+  inputs?: AgentSessionSnapshot["inputs"];
 }
 
-const SESSION_ID = "ses_visual";
-
-const ROOT_RUN_ID = "run_root";
-
-const CREATED_AT = "2026-07-31T08:00:00.000Z";
-
-const RUN_PROVIDER = "openai";
-
-const RUN_MODEL = "gpt-5.6-sol";
-
-const METRICS = {
-  steps: 4,
-  activeDurationMillis: 12_000,
-  usage: { inputTokens: 96_000, outputTokens: 3_100, cacheReadTokens: 64_000 },
-};
-
-const PROFILE: RunCapabilities = {
-  interruptTypes: ["approval"],
-  requiredFeatures: ["childRuns"],
-};
-
-export type RuntimeAgentSessionSnapshot = Omit<
-  AgentSessionSnapshot,
-  "items" | "pendingInterruptSets" | "runs" | "historyId"
-> & {
-  items: Item[];
-  pendingInterruptSets: PendingInterruptSet[];
-  runs: RunRef[];
-  earlierPage?: { cursor: string; items: Item[] };
-};
-
-function run(status: RunRef["status"], patch: Partial<RunRef> = {}): RunRef {
+export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
   return {
+    ...SCOPE,
     id: ROOT_RUN_ID,
-    sessionId: SESSION_ID,
-    status,
+    rootRunId: patch.id ?? ROOT_RUN_ID,
     createdAt: CREATED_AT,
-    metrics: METRICS,
-    capabilities: PROFILE,
-    provider: RUN_PROVIDER,
-    model: RUN_MODEL,
-    ...(status === "running" ? { activeSegmentId: "seg_root" } : {}),
+    model: { provider: "openai", model: "gpt-5.6-sol" },
+    stopping: false,
+    recovering: false,
     ...patch,
+    status,
+    actions: {
+      steer: status === "running" && !patch.parentRunId ? ACTION : DISABLED,
+      respond: status === "waiting" && !patch.parentRunId ? ACTION : DISABLED,
+      cancel: status !== "finished" ? ACTION : DISABLED,
+    },
+  };
+}
+
+function item(id: string, runId = ROOT_RUN_ID, createdAt = CREATED_AT) {
+  return { ...SCOPE, id, runId, createdAt, revision: "1", ordinal: "0" };
+}
+function toolBody(
+  tool: FixtureTool,
+  fields: {
+    arguments: Record<string, unknown>;
+    result?: unknown;
+    problem?: string;
+    decision?: Resolution;
+  },
+): Extract<ItemBody, { type: "tool" }> {
+  const identity: ToolID =
+    typeof tool === "string"
+      ? { origin: "builtin", name: tool, version: "builtin/1", fingerprint: "2".repeat(64) }
+      : tool.source;
+  const { command, path } = fields.arguments;
+  const title = typeof tool === "string" ? BUILTIN_TOOLS[tool].title : tool.modelName;
+  return {
+    type: "tool",
+    tool: identity,
+    title,
+    target: String(command ?? path ?? identity.name),
+    arguments: fields.arguments,
+    structured: fields.result,
+    effects: [],
+    childIds: [],
+    decisions: fields.decision ? [fields.decision] : [],
+    ...(fields.problem
+      ? { problem: { code: "tool_rejected", message: fields.problem, recovery: "review" } }
+      : {}),
   };
 }
 
 function message(
-  type: "userMessage" | "agentMessage",
+  kind: "assistant" | "user",
   id: string,
   text: string,
   runId = ROOT_RUN_ID,
-  phase: "commentary" | "finalAnswer" = "finalAnswer",
+  phase: "commentary" | "final" = "final",
 ): Item {
-  const facts = {
-    id,
-    runId,
-    status: "completed" as const,
-    createdAt: CREATED_AT,
-  };
-  const blocks = [{ type: "text" as const, text }];
-  return type === "agentMessage"
-    ? { type, phase, content: blocks, ...facts }
-    : { type, inputOrigin: "opening", input: blocks, ...facts };
+  const blocks = [{ kind: "text" as const, text }];
+  const body: ItemBody =
+    kind === "user"
+      ? {
+          type: "message",
+          blocks,
+          delivery: {
+            userItemId: id,
+            origin: "opening",
+            acceptedAt: CREATED_AT,
+            sequence: "1",
+            rootRunId: runId,
+            disposition: "applied",
+            observation: "included",
+          },
+        }
+      : { type: "message", phase, blocks };
+  return { ...item(id, runId), kind, body, state: "settled", finishedAt: CREATED_AT };
 }
 
 const NOTES_CITATIONS: Citation[] = [
@@ -148,30 +159,31 @@ const NOTES_CITATIONS: Citation[] = [
   { source: { kind: "uri", value: "https://sqlite.org/wal.html" }, title: "Write-Ahead Logging" },
 ];
 
-function cited(item: Item, citations: Citation[]): Item {
-  if (item.type !== "agentMessage") return item;
-  return {
-    ...item,
-    content: item.content?.map((block) =>
-      block.type === "text" ? { ...block, citations } : block,
-    ),
-  };
+function cited(value: Item, citations: Citation[]): Item {
+  const { body } = value;
+  if (body.type !== "message") throw new Error("Only messages may carry citations");
+  const links = citations.map(({ source, title }) =>
+    source.kind === "uri"
+      ? { kind: "link" as const, url: source.value, label: title ?? source.value }
+      : { kind: "text" as const, text: title ?? source.value },
+  );
+  return { ...value, body: { ...body, blocks: [...body.blocks, ...links] } };
 }
 
 const PROMPT = message(
-  "userMessage",
+  "user",
   "item_prompt",
   "Review the Runtime boundary and keep application-owned atomicity out of the Agent Framework.",
 );
 
 const RESPONSE = message(
-  "agentMessage",
+  "assistant",
   "item_response",
   "The boundary is clean: the framework exposes execution primitives, while the application owns persistence, idempotency, and transaction policy.",
 );
 
 const COMMENTARY_RESPONSE = message(
-  "agentMessage",
+  "assistant",
   "item_response",
   "The boundary is clean: the framework exposes execution primitives, while the application owns persistence, idempotency, and transaction policy.",
   ROOT_RUN_ID,
@@ -179,54 +191,50 @@ const COMMENTARY_RESPONSE = message(
 );
 
 const RUNNING_RESPONSE: Item = {
-  type: "agentMessage",
-  id: "item_running_response",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  createdAt: CREATED_AT,
-  content: [{ type: "text", text: "I’m tracing the ownership boundary and verifying" }],
+  ...message(
+    "assistant",
+    "item_running_response",
+    "I’m tracing the ownership boundary and verifying",
+  ),
+  state: "open",
+  finishedAt: undefined,
+};
+const OPENING_RESPONSE: Item = {
+  ...RUNNING_RESPONSE,
+  body: { type: "message", phase: "final", blocks: [] },
 };
 
-const OPENING_RESPONSE = {
-  type: "agentMessage",
-  id: "item_running_response",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  createdAt: CREATED_AT,
-  content: [],
-} satisfies Item;
-
 const RUNNING_REASONING = {
-  type: "reasoning",
-  id: "item_reasoning",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  createdAt: CREATED_AT,
-  text: [
-    "The framework must expose execution capability without knowing the application’s persistence records.",
-    "That boundary is the whole reason a Run can be replayed: the framework owns the step, the application owns what a step MEANT.",
-    "If the framework knew about records it would have to know about transactions, and then about idempotency keys, and then it would be the application.",
-    "So the seam is drawn where the knowledge stops rather than where the call stack happens to be.",
-    "Which leaves one question open — who decides a step is finished — and the answer has to be the side that can durably say so.",
-    "A step the framework calls finished is a claim; a step the application has written down is a fact, and only the second one survives a restart.",
-    "So the protocol carries the claim and the store carries the fact, and recovery is the act of reconciling the two in that order.",
-    "Everything else in this boundary follows from that ordering, including why an interrupt has to be durable before it is acknowledged.",
-    "Which also settles the compaction question: a summary is application material, so the framework may ask for one but must never assume it happened.",
-    "The same reasoning applies to a Goal, whose lifecycle is a durable fact and whose progress is a claim.",
-    "A Plan is the same shape one level down: its steps are claims the model makes, and only the Runtime can mark one done because only the Runtime watched it happen.",
-    "That is also why a steer arrives as an item rather than as an edit — an edit would rewrite a fact, and an item adds one.",
-  ].join(" "),
+  ...item("item_reasoning", ROOT_RUN_ID, CREATED_AT),
+  kind: "assistant",
+  state: "open",
+  body: {
+    type: "message",
+    blocks: [],
+    phase: "commentary",
+    summary: [
+      "The framework must expose execution capability without knowing the application’s persistence records.",
+      "That boundary is the whole reason a Run can be replayed: the framework owns the step, the application owns what a step MEANT.",
+      "If the framework knew about records it would have to know about transactions, and then about idempotency keys, and then it would be the application.",
+      "So the seam is drawn where the knowledge stops rather than where the call stack happens to be.",
+      "Which leaves one question open — who decides a step is finished — and the answer has to be the side that can durably say so.",
+      "A step the framework calls finished is a claim; a step the application has written down is a fact, and only the second one survives a restart.",
+      "So the protocol carries the claim and the store carries the fact, and recovery is the act of reconciling the two in that order.",
+      "Everything else in this boundary follows from that ordering, including why an interrupt has to be durable before it is acknowledged.",
+      "Which also settles the compaction question: a summary is application material, so the framework may ask for one but must never assume it happened.",
+      "The same reasoning applies to a Goal, whose lifecycle is a durable fact and whose progress is a claim.",
+      "A Plan is the same shape one level down: its steps are claims the model makes, and only the Runtime can mark one done because only the Runtime watched it happen.",
+      "That is also why a steer arrives as an item rather than as an edit — an edit would rewrite a fact, and an item adds one.",
+    ].join(" "),
+  },
 } satisfies Item;
 
 const RUNNING_SET_PLAN: Item = {
-  type: "toolCall",
-  id: "item_running_set_plan",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 12,
+  ...item("item_running_set_plan", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.012Z",
-  ...toolCall("set_plan", {
+  body: toolBody("set_plan", {
     arguments: {
       steps: ["Verify boundary ownership", "Review visual evidence", "Run quality gates"],
     },
@@ -248,14 +256,11 @@ const READ_STORE_RESULT = {
 };
 
 const RUNNING_READ: Item = {
-  type: "toolCall",
-  id: "item_running_read",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 36,
+  ...item("item_running_read", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.036Z",
-  ...toolCall("read", {
+  body: toolBody("read", {
     arguments: {
       path: "/Users/visual/scope/runtime/internal/session/atomicity_and_idempotency.go",
     },
@@ -264,12 +269,10 @@ const RUNNING_READ: Item = {
 };
 
 const RUNNING_TOOL = {
-  type: "toolCall",
-  id: "item_running_tool",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  startedAt: CREATED_AT,
-  ...toolCall("grep", {
+  ...item("item_running_tool", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "open",
+  body: toolBody("grep", {
     arguments: {
       pattern: "idempotency|atomicity",
       path: "runtime",
@@ -278,12 +281,10 @@ const RUNNING_TOOL = {
 } satisfies Item;
 
 const PENDING_APPROVAL_TOOL: Item = {
-  type: "toolCall",
-  id: "item_approval",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  startedAt: CREATED_AT,
-  ...toolCall("shell", {
+  ...item("item_approval", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "open",
+  body: toolBody("shell", {
     arguments: {
       description: "Run the race detector",
       command: "go test -race ./...",
@@ -298,14 +299,11 @@ function settledTool(
   result: unknown,
 ): Item {
   return {
-    type: "toolCall",
-    id,
-    runId: ROOT_RUN_ID,
-    status: "completed",
-    startedAt: CREATED_AT,
-    durationMillis: 120,
+    ...item(id, ROOT_RUN_ID, CREATED_AT),
+    kind: "tool",
+    state: "settled",
     finishedAt: "2026-07-31T08:00:00.120Z",
-    ...toolCall(tool, { arguments: args, result }),
+    body: toolBody(tool, { arguments: args, result }),
   };
 }
 
@@ -679,28 +677,22 @@ const ASK_USER_CALL = settledTool(
 );
 
 const SHELL_READ: Item = {
-  type: "toolCall",
-  id: "item_shells_read",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 42,
+  ...item("item_shells_read", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.042Z",
-  ...toolCall("read", {
+  body: toolBody("read", {
     arguments: { path: "runtime/internal/session/store.go" },
     result: READ_STORE_RESULT,
   }),
 };
 
 const SHELL_COMMAND: Item = {
-  type: "toolCall",
-  id: "item_shells_command",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 8400,
+  ...item("item_shells_command", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:08.400Z",
-  ...toolCall("shell", {
+  body: toolBody("shell", {
     arguments: {
       description: "Run the session suite",
       command: "go test ./internal/session/...",
@@ -726,14 +718,11 @@ const SHELL_COMMAND: Item = {
 // Abbreviated patch inputs have no parseable line counts; these captured
 // receipts retain the Runtime presenter's explicit zero counts.
 const PATCH_NEW_FILE: Item = {
-  type: "toolCall",
-  id: "item_shells_write",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 40,
+  ...item("item_shells_write", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.040Z",
-  ...toolCall("apply_patch", {
+  body: toolBody("apply_patch", {
     arguments: { patch: "*** Begin Patch\n*** Add File: atomicity.md\n…\n*** End Patch" },
     result: {
       changes: [
@@ -744,26 +733,22 @@ const PATCH_NEW_FILE: Item = {
 };
 
 const SHELL_FAILED: Item = {
-  type: "toolCall",
-  id: "item_shells_failed",
-  runId: ROOT_RUN_ID,
-  status: "incomplete",
-  startedAt: CREATED_AT,
-  durationMillis: 120,
+  ...item("item_shells_failed", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "failed",
   finishedAt: "2026-07-31T08:00:00.120Z",
-  ...toolCall("apply_patch", { arguments: { patch: "*** Begin Patch\n…\n*** End Patch" } }),
-  error: { type: "tool_rejected", detail: "store.go changed on disk after it was read." },
+  body: toolBody("apply_patch", {
+    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    problem: "store.go changed on disk after it was read.",
+  }),
 };
 
 const SHELL_PATCH: Item = {
-  type: "toolCall",
-  id: "item_shells_edit",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 64,
+  ...item("item_shells_edit", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.064Z",
-  ...toolCall("apply_patch", {
+  body: toolBody("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
     result: {
       changes: [
@@ -792,50 +777,53 @@ const SHELL_PATCH: Item = {
 };
 
 const SHELL_DENIED: Item = {
-  type: "toolCall",
-  id: "item_shells_denied",
-  runId: ROOT_RUN_ID,
-  status: "incomplete",
-  startedAt: CREATED_AT,
-  durationMillis: 15,
+  ...item("item_shells_denied", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "failed",
   finishedAt: "2026-07-31T08:00:00.015Z",
-  ...toolCall("apply_patch", { arguments: { patch: "*** Begin Patch\n…\n*** End Patch" } }),
-  approvalDecision: "deny",
-  error: { type: "tool_rejected" },
+  body: toolBody("apply_patch", {
+    arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
+    problem: "Denied",
+    decision: {
+      decision: "deny",
+      itemId: "item_shells_denied",
+      resolvedBy: "owner",
+      at: "2026-07-31T08:00:00.015Z",
+      requestId: "request_denied",
+    },
+  }),
 };
 
 const WAVE_REASONING_ONE: Item = {
-  type: "reasoning",
-  id: "item_w_reason_1",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: CREATED_AT,
-  text: "Find where the boundary is enforced before changing anything.",
+  ...item("item_w_reason_1", ROOT_RUN_ID, CREATED_AT),
+  kind: "assistant",
+  state: "settled",
+  finishedAt: CREATED_AT,
+  body: {
+    type: "message",
+    blocks: [],
+    phase: "commentary",
+    summary: "Find where the boundary is enforced before changing anything.",
+  },
 };
 
 const WAVE_READ: Item = {
-  type: "toolCall",
-  id: "item_w_read",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 31,
+  ...item("item_w_read", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.031Z",
-  ...toolCall("read", {
+  body: toolBody("read", {
     arguments: { path: "runtime/internal/session/store.go" },
     result: READ_STORE_RESULT,
   }),
 };
 
 const WAVE_GREP: Item = {
-  type: "toolCall",
-  id: "item_w_grep",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 88,
+  ...item("item_w_grep", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.088Z",
-  ...toolCall("grep", {
+  body: toolBody("grep", {
     arguments: { pattern: "RunInTx", path: "runtime" },
     result: {
       hits: [
@@ -855,7 +843,7 @@ const WAVE_GREP: Item = {
 };
 
 const WAVE_ANSWER_ONE = message(
-  "agentMessage",
+  "assistant",
   "item_w_answer_1",
   "The transaction seam is `RunInTx`, and every store call already goes through it.",
   ROOT_RUN_ID,
@@ -863,23 +851,24 @@ const WAVE_ANSWER_ONE = message(
 );
 
 const WAVE_REASONING_TWO: Item = {
-  type: "reasoning",
-  id: "item_w_reason_2",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: CREATED_AT,
-  text: "So the change is one call site, plus a test that proves the rollback.",
+  ...item("item_w_reason_2", ROOT_RUN_ID, CREATED_AT),
+  kind: "assistant",
+  state: "settled",
+  finishedAt: CREATED_AT,
+  body: {
+    type: "message",
+    blocks: [],
+    phase: "commentary",
+    summary: "So the change is one call site, plus a test that proves the rollback.",
+  },
 };
 
 const WAVE_PATCH: Item = {
-  type: "toolCall",
-  id: "item_w_edit",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: CREATED_AT,
-  durationMillis: 57,
+  ...item("item_w_edit", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:00.057Z",
-  ...toolCall("apply_patch", {
+  body: toolBody("apply_patch", {
     arguments: { patch: "*** Begin Patch\n…\n*** End Patch" },
     result: {
       changes: [
@@ -890,7 +879,7 @@ const WAVE_PATCH: Item = {
 };
 
 const WAVE_ANSWER_TWO = message(
-  "agentMessage",
+  "assistant",
   "item_w_answer_2",
   "Done — the write now rolls back with the transaction.",
   ROOT_RUN_ID,
@@ -898,21 +887,22 @@ const WAVE_ANSWER_TWO = message(
 );
 
 const WAVE_LIVE_REASONING: Item = {
-  type: "reasoning",
-  id: "item_w_reason_3",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  createdAt: CREATED_AT,
-  text: "Now check whether the test suite covers the rollback path.",
+  ...item("item_w_reason_3", ROOT_RUN_ID, CREATED_AT),
+  kind: "assistant",
+  state: "open",
+  body: {
+    type: "message",
+    blocks: [],
+    phase: "commentary",
+    summary: "Now check whether the test suite covers the rollback path.",
+  },
 };
 
 const WAVE_LIVE_TOOL: Item = {
-  type: "toolCall",
-  id: "item_w_live",
-  runId: ROOT_RUN_ID,
-  status: "running",
-  startedAt: CREATED_AT,
-  ...toolCall("shell", {
+  ...item("item_w_live", ROOT_RUN_ID, CREATED_AT),
+  kind: "tool",
+  state: "open",
+  body: toolBody("shell", {
     arguments: {
       description: "Run the session suite",
       command: "go test ./internal/session/...",
@@ -920,82 +910,52 @@ const WAVE_LIVE_TOOL: Item = {
   }),
 };
 
-interface TailFrame {
-  index: number;
-  event: StreamEvent;
-}
+export type VisualUpdate = { delta: PreviewDelta } | { items: Item[]; run?: Run };
 
-function tail(index: number, event: StreamEvent): TailFrame {
-  return { index, event };
-}
-
-function recordedRunEvent(index: number, event: StreamEvent): RunEvent {
+function preview(itemId: string, runId: string, offset: number, text: string): VisualUpdate {
   return {
-    event,
-    eventId: `event_visual_${index}`,
-    runId: ROOT_RUN_ID,
-    segmentId: "seg_root",
-    timestamp: CREATED_AT,
+    delta: {
+      previewId: "preview_" + itemId,
+      itemId,
+      runId,
+      channel: "text",
+      block: 0,
+      offset: String(offset),
+      text,
+    },
   };
 }
 
-function tailEvent(index: number, event: StreamEvent): AgentEventEnvelope {
-  return runtimeAgentEvent(recordedRunEvent(index, event));
-}
-
 export function evidenceTimeline(searchArrivesLater: boolean) {
-  const searching = recordedRunEvent(3, { type: "item.started", item: RUNNING_TOOL });
-  const searchDone = recordedRunEvent(4, {
-    type: "item.completed",
-    item: {
-      ...RUNNING_TOOL,
-      status: "completed",
-      finishedAt: CREATED_AT,
-      tool: { ...RUNNING_TOOL.tool, result: { matches: [] } },
-    },
-  });
+  if (RUNNING_TOOL.body.type !== "tool") throw new Error("missing visual search");
+  const search: Item = {
+    ...RUNNING_TOOL,
+    state: "settled",
+    finishedAt: CREATED_AT,
+    body: { ...RUNNING_TOOL.body, structured: { matches: [] } },
+  };
   const answer = "The recorded source confirms where the session store commits.";
+  const reply = message("assistant", OPENING_RESPONSE.id, answer);
+  const updates: VisualUpdate[] = [];
+  if (searchArrivesLater) updates.push({ items: [RUNNING_TOOL] });
+  updates.push({ items: [search] }, preview(reply.id, reply.runId, 0, answer), {
+    items: [reply],
+    run: run("finished", {
+      finishedAt: CREATED_AT,
+      outcome: { unresolved: [], kind: "completed" },
+    }),
+  });
   return {
     initial: [
-      tailEvent(1, { type: "item.completed", item: { ...RUNNING_REASONING, status: "completed" } }),
-      tailEvent(2, { type: "item.completed", item: RUNNING_READ }),
-      ...(searchArrivesLater ? [] : [runtimeAgentEvent(searching)]),
+      { ...RUNNING_REASONING, state: "settled", finishedAt: CREATED_AT } satisfies Item,
+      RUNNING_READ,
+      ...(searchArrivesLater ? [] : [RUNNING_TOOL]),
     ],
-    updates: [
-      ...(searchArrivesLater ? [[searching]] : []),
-      [searchDone],
-      [
-        recordedRunEvent(5, { type: "item.started", item: OPENING_RESPONSE }),
-        recordedRunEvent(6, {
-          type: "item.delta",
-          itemId: OPENING_RESPONSE.id,
-          delta: { type: "content", text: answer },
-        }),
-      ],
-      [
-        recordedRunEvent(7, {
-          type: "item.completed",
-          item: {
-            ...OPENING_RESPONSE,
-            status: "completed",
-            content: [{ type: "text", text: answer }],
-          },
-        }),
-        recordedRunEvent(8, {
-          type: "segment.finished",
-          run: run("finished", {
-            finishedAt: CREATED_AT,
-            outcome: { unresolved: [], kind: "completed" },
-          }),
-        }),
-      ],
-    ],
+    updates,
   };
 }
 
 const NEXT_RUN_ID = "run_next";
-
-const NEXT_SEGMENT_ID = "seg_next";
 
 const NEXT_CREATED_AT = "2026-07-31T08:01:00.000Z";
 
@@ -1056,112 +1016,67 @@ const STREAMED_REPLY_MARKDOWN = [
 function streamedMessage(
   id: string,
   runId: string,
-  segmentId: string,
-  phase: "commentary" | "finalAnswer",
+  phase: "commentary" | "final",
   createdAt: string,
+  finished?: Run,
 ) {
-  const started = {
-    type: "agentMessage",
-    id,
-    runId,
-    status: "running",
-    createdAt,
-    content: [],
-  } satisfies Item;
-  const completed: Item = {
-    ...started,
-    phase,
-    status: "completed",
-    content: [{ type: "text", text: STREAMED_REPLY_MARKDOWN }],
-  };
-  const event = (index: number, streamed: StreamEvent): RunEvent => ({
-    event: streamed,
-    eventId: `event_stream_${index}`,
-    runId,
-    segmentId,
-    timestamp: createdAt,
-  });
-  const chunks: string[] = [];
+  const updates: VisualUpdate[] = [];
   const sizes = [4, 2, 5, 84, 12, 37];
-  for (let offset = 0; offset < STREAMED_REPLY_MARKDOWN.length;) {
-    const length = sizes[chunks.length % sizes.length]!;
-    chunks.push(STREAMED_REPLY_MARKDOWN.slice(offset, offset + length));
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  const points = Array.from(STREAMED_REPLY_MARKDOWN);
+  for (let offset = 0; offset < points.length;) {
+    const length = sizes[updates.length % sizes.length]!;
+    const text = points.slice(offset, offset + length).join("");
+    updates.push(preview(id, runId, bytes, text));
+    bytes += encoder.encode(text).length;
     offset += length;
   }
-  return {
-    completed,
-    event,
-    updates: [
-      [event(0, { type: "item.started", item: started })],
-      ...chunks.map((text, index) => [
-        event(index + 1, { type: "item.delta", itemId: id, delta: { type: "content", text } }),
-      ]),
-      [event(chunks.length + 1, { type: "item.completed", item: completed })],
+  updates.push({
+    items: [
+      {
+        ...message("assistant", id, STREAMED_REPLY_MARKDOWN, runId, phase),
+        createdAt,
+        finishedAt: finished?.finishedAt ?? createdAt,
+      },
     ],
-  };
+    run: finished,
+  });
+  return updates;
 }
 
-export interface StreamedTimeline {
-  before: { runs: RunRef[]; items: Item[] };
-  updates: RunEvent[][];
-  after: { runs: RunRef[]; items: Item[] };
-}
-
-// The next turn answers in full while the previous answer stays readable above it.
-export function streamedReplyTimeline(): StreamedTimeline {
-  const stream = streamedMessage(
-    "item_next_reply",
-    NEXT_RUN_ID,
-    NEXT_SEGMENT_ID,
-    "finalAnswer",
-    NEXT_CREATED_AT,
-  );
+export function streamedReplyTimeline() {
+  const basis = { id: NEXT_RUN_ID, createdAt: NEXT_CREATED_AT };
   const finished = run("finished", {
-    id: NEXT_RUN_ID,
-    createdAt: NEXT_CREATED_AT,
+    ...basis,
     finishedAt: "2026-07-31T08:01:20.000Z",
     outcome: { unresolved: [], kind: "completed" },
   });
-  const last = stream.updates.at(-1) ?? [];
   return {
     before: {
-      runs: [
-        run("running", {
-          id: NEXT_RUN_ID,
-          createdAt: NEXT_CREATED_AT,
-          activeSegmentId: NEXT_SEGMENT_ID,
-        }),
-      ],
+      runs: [run("running", basis)],
       items: [
         message(
-          "userMessage",
+          "user",
           "item_next_prompt",
           "Now sketch the restart path, with the code and the order of owners.",
           NEXT_RUN_ID,
         ),
       ],
     },
-    updates: [
-      ...stream.updates.slice(0, -1),
-      [...last, stream.event(stream.updates.length, { type: "segment.finished", run: finished })],
-    ],
-    after: { runs: [finished], items: [stream.completed] },
+    updates: streamedMessage("item_next_reply", NEXT_RUN_ID, "final", NEXT_CREATED_AT, finished),
   };
 }
 
-// The root narrates while its delegated tasks keep running beside it.
-export function streamedNarrationTimeline(): StreamedTimeline {
-  const stream = streamedMessage(
-    "item_root_narration",
-    ROOT_RUN_ID,
-    "seg_root",
-    "commentary",
-    "2026-07-31T08:00:30.000Z",
-  );
+export function streamedNarrationTimeline() {
   return {
     before: { runs: [], items: [] },
-    updates: stream.updates,
-    after: { runs: [], items: [stream.completed] },
+    updates: streamedMessage(
+      "item_root_narration",
+      ROOT_RUN_ID,
+      "commentary",
+      "2026-07-31T08:00:30.000Z",
+    ),
   };
 }
 
@@ -1179,8 +1094,8 @@ export const LONG_RESPONSE_MARKDOWN = [
   "",
   "| Operation | Response fields |",
   "|---|---|",
-  "| `runs.start` | `runId`, `segmentId`, `userItemId` |",
-  "| `sessions.snapshot` | `runs`, `items`, `interrupts` |",
+  "| `runs.start` | `runId`, `userItemId`, `delivery` |",
+  "| `sessions.snapshot` | `info`, `items`, `inputs`, `requests`, `cursor` |",
   "",
   "![Inline architecture](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgOTYiIHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2U4ZWVmYyIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjQ4IiByPSIyMiIgZmlsbD0iIzM1NzRmMCIvPjwvc3ZnPg==) ![Inline detail](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgOTYiIHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2U4ZWVmYyIvPjxjaXJjbGUgY3g9IjEyMCIgY3k9IjQ4IiByPSIyMiIgZmlsbD0iIzM1NzRmMCIvPjwvc3ZnPg==)",
   "",
@@ -1261,15 +1176,15 @@ export const LONG_RESPONSE_MARKDOWN = [
   "长标题和正文应保持明确的间隔，嵌套层级依靠字号、字重和留白共同表达。",
 ].join("\n");
 
-const LONG_RESPONSE = message("agentMessage", "item_long_response", LONG_RESPONSE_MARKDOWN);
+const LONG_RESPONSE = message("assistant", "item_long_response", LONG_RESPONSE_MARKDOWN);
 
 // Enough exchanges that most rows sit outside the transcript reader's render window.
 const LONG_CONVERSATION = Array.from({ length: 40 }, (_, index) => {
   const turn = index + 1;
   return [
-    message("userMessage", `item_conversation_prompt_${turn}`, `Question ${turn}: what changed?`),
+    message("user", `item_conversation_prompt_${turn}`, `Question ${turn}: what changed?`),
     message(
-      "agentMessage",
+      "assistant",
       `item_conversation_answer_${turn}`,
       [
         `Checkpoint ${turn} records the change as marker${turn}.`,
@@ -1433,10 +1348,10 @@ export const CALLOUT_MARKDOWN = [
   "The answer ends with its conclusion, rather than another layer of interface chrome.",
 ].join("\n");
 
-const CALLOUT_RESPONSE = message("agentMessage", "item_callout_response", CALLOUT_MARKDOWN);
+const CALLOUT_RESPONSE = message("assistant", "item_callout_response", CALLOUT_MARKDOWN);
 
 const MATH_RESPONSE = message(
-  "agentMessage",
+  "assistant",
   "item_math_response",
   [
     "## A readable derivation",
@@ -1472,18 +1387,23 @@ const MATH_RESPONSE = message(
 );
 
 const NARRATIVE_TURN_1 = message(
-  "userMessage",
+  "user",
   "item_n_ask1",
   "Pull the retry logic out of checkout into its own hook, run the tests, then show me the tradeoffs.",
 );
 
 const NARRATIVE_REASONING: Item = {
-  type: "reasoning",
-  id: "item_n_reasoning",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: "2026-07-31T08:01:00.000Z",
-  text: "The retry loop is inlined in handleSubmit with a hardcoded ceiling and no backoff. Extracting it has two hazards: the idempotency key has to survive the whole retry cycle, and the component may unmount mid-flight.",
+  ...item("item_n_reasoning", ROOT_RUN_ID, "2026-07-31T08:01:00.000Z"),
+  kind: "assistant",
+  state: "settled",
+  finishedAt: "2026-07-31T08:01:00.000Z",
+  body: {
+    type: "message",
+    blocks: [],
+    phase: "commentary",
+    summary:
+      "The retry loop is inlined in handleSubmit with a hardcoded ceiling and no backoff. Extracting it has two hazards: the idempotency key has to survive the whole retry cycle, and the component may unmount mid-flight.",
+  },
 };
 
 function narrativeTool(
@@ -1493,19 +1413,16 @@ function narrativeTool(
   result?: unknown,
 ): Item {
   return {
-    type: "toolCall",
-    id,
-    runId: ROOT_RUN_ID,
-    status: "completed",
-    startedAt: "2026-07-31T08:01:04.000Z",
-    durationMillis: 120,
+    ...item(id, ROOT_RUN_ID, "2026-07-31T08:01:04.000Z"),
+    kind: "tool",
+    state: "settled",
     finishedAt: "2026-07-31T08:01:04.120Z",
-    ...toolCall(tool, { arguments: args, ...(result === undefined ? {} : { result }) }),
+    body: toolBody(tool, { arguments: args, ...(result === undefined ? {} : { result }) }),
   };
 }
 
 const NARRATIVE_ANSWER_1 = message(
-  "agentMessage",
+  "assistant",
   "item_n_answer1",
   [
     "## The extracted hook",
@@ -1530,13 +1447,13 @@ const NARRATIVE_ANSWER_1 = message(
 );
 
 const NARRATIVE_TURN_2 = message(
-  "userMessage",
+  "user",
   "item_n_ask2",
   "There are still a few double charges in production. Check the errors and give me two fixes.",
 );
 
 const NARRATIVE_ANSWER_2 = message(
-  "agentMessage",
+  "assistant",
   "item_n_answer2",
   [
     "## Two ways to fix it",
@@ -1549,125 +1466,187 @@ const NARRATIVE_ANSWER_2 = message(
 );
 
 const NARRATIVE_TURN_3 = message(
-  "userMessage",
+  "user",
   "item_n_ask3",
   "Go with the first one, and add a regression test for the refresh case.",
 );
 
-const CANCELED_QUESTION: Item = {
-  type: "question",
-  id: "item_canceled_question",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: "2026-07-31T08:00:08.000Z",
-  question: {
-    fields: [{ type: "text", header: "Scope", prompt: "Should the review cover the CLI too?" }],
+function prompt(id: string, text: string, createdAt: string, decision?: Resolution): Item {
+  return {
+    ...item(id, ROOT_RUN_ID, createdAt),
+    kind: "question",
+    state: decision ? "settled" : "canceled",
+    finishedAt: createdAt,
+    body: { type: "prompt", prompt: text, decisions: decision ? [decision] : [] },
+  };
+}
+const CANCELED_QUESTION = prompt(
+  "item_canceled_question",
+  "Should the review cover the CLI too?",
+  "2026-07-31T08:00:08.000Z",
+);
+const NARRATIVE_ANSWERED_QUESTION = prompt(
+  "item_n_question",
+  "Where should the idempotency key be minted?\nAnything to hold back?",
+  "2026-07-31T08:01:30.000Z",
+  {
+    requestId: "req_n_question",
+    itemId: "item_n_question",
+    at: "2026-07-31T08:01:34.000Z",
+    decision: "answer",
+    resolvedBy: "owner",
+    values: [
+      { fieldId: "lifetime", text: "At checkout" },
+      { fieldId: "rollout", text: "Ship behind the existing payments flag." },
+    ],
+  },
+);
+const NARRATIVE_COMPACTION: Item = {
+  ...item("item_n_compaction", ROOT_RUN_ID, "2026-07-31T08:02:00.000Z"),
+  kind: "compaction",
+  state: "settled",
+  finishedAt: "2026-07-31T08:02:00.000Z",
+  body: {
+    type: "compaction",
+    reason: "context_limit",
+    throughItemId: "item_n_question",
+    summary: "Earlier tool output folded into a summary.",
   },
 };
-
-const NARRATIVE_ANSWERED_QUESTION: Item = {
-  type: "question",
-  id: "item_n_question",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: "2026-07-31T08:01:30.000Z",
-  question: {
-    fields: [
-      {
-        type: "choice",
-        header: "Key lifetime",
-        prompt: "Where should the idempotency key be minted?",
-        options: [
-          { label: "At checkout", description: "One key per order, persisted with it." },
-          { label: "At send time", description: "A new key on every attempt." },
-        ],
+function request(itemId: string, runId: string, createdAt: string) {
+  return {
+    ...SCOPE,
+    id: "request_" + itemId,
+    answer: ACTION,
+    itemId,
+    runId,
+    rootRunId: ROOT_RUN_ID,
+    createdAt,
+    requiredCount: 1,
+  };
+}
+function approval(value: Item): Request {
+  if (value.body.type !== "tool") throw new Error("No tool in the visual request");
+  const { arguments: args, tool, target } = value.body;
+  return {
+    ...request(value.id, value.runId, value.createdAt),
+    kind: "approval",
+    prompt: target,
+    options: {
+      allowed: ["allow", "deny"],
+      editablePaths: ["/command"],
+      remember: [],
+      proposal: {
+        tool,
+        targetLabel: target,
+        target: { type: "command", id: target },
+        arguments: args,
+        schema: { type: "object" },
+        effects: ["command"],
+        digest: "5".repeat(64),
+        risk: { level: "high", reversible: false, reasons: ["workspaceCommand"] },
       },
+    },
+  };
+}
+function pendingQuestion(
+  id: string,
+  fields: Field[],
+): Pick<RuntimeAgentSessionSnapshot, "items" | "requests"> {
+  const createdAt = "2026-07-31T08:00:09.000Z";
+  const label = fields.map((f) => f.label).join("\n");
+  return {
+    items: [
+      PROMPT,
+      COMMENTARY_RESPONSE,
       {
-        type: "text",
-        header: "Rollout",
-        prompt: "Anything to hold back?",
+        ...item(id, ROOT_RUN_ID, createdAt),
+        kind: "question",
+        state: "open",
+        body: { type: "prompt", prompt: label, decisions: [] },
       },
     ],
-    answers: [["At checkout"], ["Ship behind the existing payments flag."]],
-  },
+    requests: [
+      {
+        ...request(id, ROOT_RUN_ID, createdAt),
+        kind: "question",
+        prompt: label,
+        options: { fields, canDecline: false },
+      },
+    ],
+  };
+}
+const CHILD_TOOL: Item = {
+  ...item("item_child_approval", "run_child", "2026-07-31T08:00:06.000Z"),
+  kind: "tool",
+  state: "open",
+  body: toolBody("shell", { arguments: { command: "go list -deps ./..." } }),
 };
-
-const NARRATIVE_COMPACTION: Item = {
-  type: "compaction",
-  id: "item_n_compaction",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  createdAt: "2026-07-31T08:02:00.000Z",
-  droppedMessages: 34,
-  summary: "Earlier tool output folded into a summary.",
+const NARRATIVE_TOOL: Item = {
+  ...item("item_n_approval", ROOT_RUN_ID, "2026-07-31T08:02:20.000Z"),
+  kind: "tool",
+  state: "open",
+  body: toolBody("shell", { arguments: { command: "rm -rf node_modules .next && pnpm install" } }),
 };
 
 const BASE: RuntimeAgentSessionSnapshot = {
   runs: [],
   items: [],
-  pendingInterruptSets: [],
 };
 
-const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: RunRef["outcome"] }> =
-  [
-    {
-      id: "run_fan_ok",
-      summary: "Check the module graph",
-      outcome: { unresolved: [], kind: "completed" },
-    },
-    {
-      id: "run_fan_err",
-      summary: "Rebuild the provider fixtures",
-      outcome: {
-        unresolved: [],
-        kind: "failed",
-        problem: {
-          code: "tool_failed",
-          recovery: "review",
-          message: "The fixture generator exited 1.",
-        },
+const FANOUT_OUTCOMES: ReadonlyArray<{ id: string; summary: string; outcome: Run["outcome"] }> = [
+  {
+    id: "run_fan_ok",
+    summary: "Check the module graph",
+    outcome: { unresolved: [], kind: "completed" },
+  },
+  {
+    id: "run_fan_err",
+    summary: "Rebuild the provider fixtures",
+    outcome: {
+      unresolved: [],
+      kind: "failed",
+      problem: {
+        code: "tool_failed",
+        recovery: "review",
+        message: "The fixture generator exited 1.",
       },
     },
-    {
-      id: "run_fan_canceled",
-      summary: "Survey the CLI surface",
-      outcome: {
-        unresolved: [],
-        kind: "canceled",
-        detail: "Stopped once the answer was already known.",
-      },
+  },
+  {
+    id: "run_fan_canceled",
+    summary: "Survey the CLI surface",
+    outcome: {
+      unresolved: [],
+      kind: "canceled",
+      detail: "Stopped once the answer was already known.",
     },
-    {
-      id: "run_fan_trace",
-      summary: "Trace every call path",
-      outcome: { unresolved: [], kind: "canceled", detail: "The user canceled this delegation." },
-    },
-  ];
+  },
+  {
+    id: "run_fan_trace",
+    summary: "Trace every call path",
+    outcome: { unresolved: [], kind: "canceled", detail: "The user canceled this delegation." },
+  },
+];
 
-const FANOUT_RUNS: RunRef[] = FANOUT_OUTCOMES.map((fan, index) => ({
-  id: fan.id,
-  sessionId: SESSION_ID,
-  status: "finished",
-  createdAt: "2026-07-31T08:00:07.000Z",
-  finishedAt: `2026-07-31T08:00:${String(8 + index).padStart(2, "0")}.000Z`,
-  outcome: fan.outcome,
-  metrics: { steps: 2 + index, activeDurationMillis: 4_000 },
-  provider: RUN_PROVIDER,
-  model: RUN_MODEL,
-  parentRunId: ROOT_RUN_ID,
-  rootRunId: ROOT_RUN_ID,
-  spawnedByItemId: "item_fanout",
-}));
+const FANOUT_RUNS: Run[] = FANOUT_OUTCOMES.map((fan, index) =>
+  run("finished", {
+    id: fan.id,
+    createdAt: "2026-07-31T08:00:07.000Z",
+    finishedAt: `2026-07-31T08:00:${String(8 + index).padStart(2, "0")}.000Z`,
+    outcome: fan.outcome,
+    parentRunId: ROOT_RUN_ID,
+    rootRunId: ROOT_RUN_ID,
+    spawnedByItemId: "item_fanout",
+  }),
+);
 
 const FANOUT_DELEGATE: Item = {
-  type: "toolCall",
-  id: "item_fanout",
-  runId: ROOT_RUN_ID,
-  status: "completed",
-  startedAt: "2026-07-31T08:00:07.000Z",
-  durationMillis: 5_000,
+  ...item("item_fanout", ROOT_RUN_ID, "2026-07-31T08:00:07.000Z"),
+  kind: "tool",
+  state: "settled",
   finishedAt: "2026-07-31T08:00:12.000Z",
-  ...toolCall("delegate_task", {
+  body: toolBody("delegate_task", {
     arguments: {
       summary: "Audit persistence boundaries across Runtime, Framework and delegated agents",
       instructions: "…",
@@ -1689,20 +1668,17 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, RESPONSE],
-    pendingInterruptSets: [],
   },
   "history-paged": {
     runs: [
       run("finished", { finishedAt: CREATED_AT, outcome: { unresolved: [], kind: "completed" } }),
     ],
     items: [RESPONSE],
-    pendingInterruptSets: [],
     earlierPage: { cursor: "visual-earlier-page", items: [PROMPT] },
   },
   "answer-opening": {
     runs: [run("running")],
     items: [PROMPT],
-    pendingInterruptSets: [],
     plan: {
       version: "visual-3",
       steps: [
@@ -1715,7 +1691,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   running: {
     runs: [run("running")],
     items: [PROMPT],
-    pendingInterruptSets: [],
     plan: {
       version: "visual-3",
       steps: [
@@ -1728,7 +1703,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   steer: {
     runs: [run("running")],
     items: [PROMPT],
-    pendingInterruptSets: [],
     plan: {
       version: "visual-3",
       steps: [
@@ -1741,135 +1715,84 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   waiting: {
     runs: [run("waiting")],
     items: [PROMPT, COMMENTARY_RESPONSE, PENDING_APPROVAL_TOOL],
-    pendingInterruptSets: [
-      {
-        rootRunId: ROOT_RUN_ID,
-        sessionId: SESSION_ID,
-        createdAt: "2026-07-31T08:00:09.000Z",
-        interrupts: [
-          {
-            type: "approval",
-            itemId: "item_approval",
-            runId: ROOT_RUN_ID,
-            payload: {
-              tool: toolCall("shell", {
-                arguments: {
-                  description: "Run the race detector",
-                  command: "go test -race ./...",
-                },
-              }).tool,
-              cause: "workspaceCommand",
-              risk: "high",
-            },
-          },
-        ],
-      },
-    ],
+    requests: [approval(PENDING_APPROVAL_TOOL)],
   },
   "question-multi": {
     runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE],
-    pendingInterruptSets: [
+    ...pendingQuestion("item_question_multi", [
       {
-        rootRunId: ROOT_RUN_ID,
-        sessionId: SESSION_ID,
-        createdAt: "2026-07-31T08:00:09.000Z",
-        interrupts: [
+        kind: "multi",
+        id: "gate",
+        required: true,
+        sensitive: false,
+        allowCustom: true,
+        description: "Gates",
+        label: "Which gates should run before the release?",
+        choices: [
           {
-            type: "question",
-            itemId: "item_question_multi",
-            runId: ROOT_RUN_ID,
-            payload: {
-              question: {
-                fields: [
-                  {
-                    type: "choice",
-                    multiple: true,
-                    allowCustom: true,
-                    header: "Gates",
-                    prompt: "Which gates should run before the release?",
-                    options: [
-                      {
-                        label: "Race detector",
-                        description: "Exercise concurrency and cancellation paths.",
-                        preview: "go test -race ./...",
-                      },
-                      {
-                        label: "Visual suite",
-                        description: "Verify light, dark, long-content, and HITL states.",
-                        preview: "npm run test:visual",
-                      },
-                      {
-                        label: "Conformance",
-                        description: "Replay the canonical wire samples against the schema.",
-                        preview: "npm run check:api-consumers",
-                      },
-                      {
-                        label:
-                          "Run all release checks for the selected workspace and include concurrency diagnostics",
-                        description: "",
-                      },
-                      {
-                        label:
-                          "Run all release checks for the selected workspace and include accessibility diagnostics",
-                        description: "Keep the full option visible before choosing a release gate.",
-                      },
-                    ],
-                  },
-                ],
-              },
-            },
+            id: "choice_280",
+            label: "Race detector",
+            description: "Exercise concurrency and cancellation paths.",
+          },
+          {
+            id: "choice_462",
+            label: "Visual suite",
+            description: "Verify light, dark, long-content, and HITL states.",
+          },
+          {
+            id: "choice_649",
+            label: "Conformance",
+            description: "Replay the canonical wire samples against the schema.",
+          },
+          {
+            id: "choice_838",
+            label:
+              "Run all release checks for the selected workspace and include concurrency diagnostics",
+            description: "",
+          },
+          {
+            id: "choice_1074",
+            label:
+              "Run all release checks for the selected workspace and include accessibility diagnostics",
+            description: "Keep the full option visible before choosing a release gate.",
           },
         ],
       },
-    ],
+    ]),
   },
 
   question: {
     runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE],
-    pendingInterruptSets: [
+    ...pendingQuestion("item_question", [
       {
-        rootRunId: ROOT_RUN_ID,
-        sessionId: SESSION_ID,
-        createdAt: "2026-07-31T08:00:09.000Z",
-        interrupts: [
+        kind: "single",
+        id: "gate",
+        required: true,
+        sensitive: false,
+        description: "Gate",
+        label: "Which gate should run next?",
+        choices: [
           {
-            type: "question",
-            itemId: "item_question",
-            runId: ROOT_RUN_ID,
-            payload: {
-              question: {
-                fields: [
-                  {
-                    type: "choice",
-                    header: "Gate",
-                    prompt: "Which gate should run next?",
-                    options: [
-                      {
-                        label: "Race detector",
-                        description: "Exercise concurrency and cancellation paths.",
-                        preview: "go test -race ./...",
-                      },
-                      {
-                        label: "Visual suite",
-                        description: "Verify light, dark, long-content, and HITL states.",
-                        preview: "npm run test:visual",
-                      },
-                    ],
-                  },
-                  {
-                    type: "text",
-                    header: "Context",
-                    prompt: "What should this gate protect?",
-                  },
-                ],
-              },
-            },
+            id: "choice_226",
+            label: "Race detector",
+            description: "Exercise concurrency and cancellation paths.",
+          },
+          {
+            id: "choice_408",
+            label: "Visual suite",
+            description: "Verify light, dark, long-content, and HITL states.",
           },
         ],
       },
-    ],
+      {
+        kind: "text",
+        id: "context",
+        required: true,
+        sensitive: false,
+        description: "Context",
+        label: "What should this gate protect?",
+      },
+    ]),
   },
   terminal: {
     runs: [
@@ -1879,7 +1802,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, RESPONSE],
-    pendingInterruptSets: [],
   },
   canceled: {
     runs: [
@@ -1894,11 +1816,10 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [
       PROMPT,
-      { ...RUNNING_REASONING, id: "item_canceled_reasoning", status: "incomplete" },
+      { ...RUNNING_REASONING, id: "item_canceled_reasoning", state: "canceled" },
       COMMENTARY_RESPONSE,
       CANCELED_QUESTION,
     ],
-    pendingInterruptSets: [],
   },
   error: {
     runs: [
@@ -1916,7 +1837,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT],
-    pendingInterruptSets: [],
   },
   "provider-error": {
     runs: [
@@ -1925,12 +1845,15 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: {
           unresolved: [],
           kind: "failed",
-          problem: { code: "provider_error", recovery: "review", message: "" },
+          problem: {
+            code: "provider_rejected",
+            recovery: "review",
+            message: "The model provider rejected the request",
+          },
         },
       }),
     ],
     items: [PROMPT],
-    pendingInterruptSets: [],
   },
   recovery: {
     runs: [
@@ -1940,7 +1863,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT],
-    pendingInterruptSets: [],
   },
   "cwd-missing": {
     runs: [
@@ -1950,109 +1872,72 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, RESPONSE],
-    pendingInterruptSets: [],
   },
   delegated: {
     runs: [
       run("running"),
-      {
+      run("waiting", {
         id: "run_child",
-        sessionId: SESSION_ID,
-        status: "waiting",
         createdAt: "2026-07-31T08:00:03.000Z",
-        metrics: { steps: 2, activeDurationMillis: 7_000 },
-        provider: RUN_PROVIDER,
-        model: RUN_MODEL,
         parentRunId: ROOT_RUN_ID,
         rootRunId: ROOT_RUN_ID,
         spawnedByItemId: "item_delegate",
-      },
+      }),
       ...FANOUT_RUNS,
-      {
+      run("running", {
         id: "run_nested",
-        sessionId: SESSION_ID,
-        status: "running",
-        activeSegmentId: "seg_nested",
         createdAt: "2026-07-31T08:00:05.000Z",
-        metrics: { steps: 1, activeDurationMillis: 3_000 },
-        provider: RUN_PROVIDER,
-        model: RUN_MODEL,
         parentRunId: "run_child",
         rootRunId: ROOT_RUN_ID,
         spawnedByItemId: "item_nested_delegate",
-      },
+      }),
     ],
     items: [
       PROMPT,
       COMMENTARY_RESPONSE,
       {
-        type: "toolCall",
-        id: "item_delegate",
-        runId: ROOT_RUN_ID,
-        status: "completed",
-        startedAt: "2026-07-31T08:00:02.000Z",
-        durationMillis: 940,
+        ...item("item_delegate", ROOT_RUN_ID, "2026-07-31T08:00:02.000Z"),
+        kind: "tool",
+        state: "settled",
         finishedAt: "2026-07-31T08:00:02.940Z",
-        ...toolCall("delegate_task", {
+        body: toolBody("delegate_task", {
           arguments: { summary: "Audit Agent Framework ownership", instructions: "…" },
         }),
       },
       message(
-        "agentMessage",
+        "assistant",
         "item_child_response",
         `The framework remains generic. I found no application persistence type in its production graph.\n\n${LONG_RESPONSE_MARKDOWN}`,
         "run_child",
         "commentary",
       ),
       {
-        type: "toolCall",
-        id: "item_nested_delegate",
-        runId: "run_child",
-        status: "completed",
-        startedAt: "2026-07-31T08:00:04.000Z",
-        durationMillis: 610,
+        ...item("item_nested_delegate", "run_child", "2026-07-31T08:00:04.000Z"),
+        kind: "tool",
+        state: "settled",
         finishedAt: "2026-07-31T08:00:04.610Z",
-        ...toolCall("delegate_task", {
+        body: toolBody("delegate_task", {
           arguments: { summary: "Verify package dependencies", instructions: "…" },
         }),
       },
       message(
-        "agentMessage",
+        "assistant",
         "item_nested_response",
         "Package graph verification is still running.",
         "run_nested",
         "commentary",
       ),
+      CHILD_TOOL,
       FANOUT_DELEGATE,
-      message("agentMessage", "item_fan_ok_answer", LONG_RESPONSE_MARKDOWN, "run_fan_ok"),
+      message("assistant", "item_fan_ok_answer", LONG_RESPONSE_MARKDOWN, "run_fan_ok"),
       {
-        type: "toolCall",
-        id: "item_nested_running",
-        runId: "run_nested",
-        status: "running",
-        startedAt: "2026-07-31T08:00:06.000Z",
-        ...toolCall("grep", { arguments: { pattern: "grid-cols-subgrid", path: "runtime" } }),
+        ...item("item_nested_running", "run_nested", "2026-07-31T08:00:06.000Z"),
+        kind: "tool",
+        state: "open",
+        body: toolBody("grep", { arguments: { pattern: "grid-cols-subgrid", path: "runtime" } }),
       },
     ],
-    pendingInterruptSets: [
-      {
-        rootRunId: ROOT_RUN_ID,
-        sessionId: SESSION_ID,
-        createdAt: "2026-07-31T08:00:06.000Z",
-        interrupts: [
-          {
-            type: "approval",
-            itemId: "item_child_approval",
-            runId: "run_child",
-            payload: {
-              tool: toolCall("shell", { arguments: { command: "go list -deps ./..." } }).tool,
-              cause: "workspaceCommand",
-              risk: "high",
-            },
-          },
-        ],
-      },
-    ],
+    requests: [approval(CHILD_TOOL)],
   },
   "long-content": {
     runs: [
@@ -2062,7 +1947,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, LONG_RESPONSE],
-    pendingInterruptSets: [],
   },
   "long-conversation": {
     runs: [
@@ -2072,7 +1956,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: LONG_CONVERSATION,
-    pendingInterruptSets: [],
   },
   "prose-blocks": {
     runs: [
@@ -2081,8 +1964,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: { unresolved: [], kind: "completed" },
       }),
     ],
-    items: [PROMPT, message("agentMessage", "item_reading_blocks", READING_BLOCKS_MARKDOWN)],
-    pendingInterruptSets: [],
+    items: [PROMPT, message("assistant", "item_reading_blocks", READING_BLOCKS_MARKDOWN)],
   },
   "code-reading": {
     runs: [
@@ -2091,8 +1973,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: { unresolved: [], kind: "completed" },
       }),
     ],
-    items: [PROMPT, message("agentMessage", "item_code_reading", CODE_READING_MARKDOWN)],
-    pendingInterruptSets: [],
+    items: [PROMPT, message("assistant", "item_code_reading", CODE_READING_MARKDOWN)],
   },
   "code-history": {
     runs: [
@@ -2103,19 +1984,18 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [
       PROMPT,
-      message("agentMessage", "item_code_history_answer", CODE_READING_MARKDOWN),
+      message("assistant", "item_code_history_answer", CODE_READING_MARKDOWN),
       message(
-        "userMessage",
+        "user",
         "item_code_history_follow_up",
         "Inspect the source behind those observations before changing anything.",
       ),
       message(
-        "agentMessage",
+        "assistant",
         "item_code_history_reply",
         "I inspected the source; every observation is still owned by the Runtime.",
       ),
     ],
-    pendingInterruptSets: [],
   },
   "table-reading": {
     runs: [
@@ -2124,8 +2004,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: { unresolved: [], kind: "completed" },
       }),
     ],
-    items: [PROMPT, message("agentMessage", "item_table_reading", TABLE_READING_MARKDOWN)],
-    pendingInterruptSets: [],
+    items: [PROMPT, message("assistant", "item_table_reading", TABLE_READING_MARKDOWN)],
   },
   "reference-notes": {
     runs: [
@@ -2136,17 +2015,16 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [
       PROMPT,
-      cited(message("agentMessage", "item_notes_1", REFERENCE_NOTES_MARKDOWN), NOTES_CITATIONS),
+      cited(message("assistant", "item_notes_1", REFERENCE_NOTES_MARKDOWN), NOTES_CITATIONS),
       cited(
         message(
-          "agentMessage",
+          "assistant",
           "item_notes_2",
           REFERENCE_NOTES_MARKDOWN.replace("A clear answer", "Another answer"),
         ),
         NOTES_CITATIONS.slice(0, 1),
       ),
     ],
-    pendingInterruptSets: [],
   },
   callouts: {
     runs: [
@@ -2156,7 +2034,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, CALLOUT_RESPONSE],
-    pendingInterruptSets: [],
   },
   "math-content": {
     runs: [
@@ -2166,7 +2043,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, MATH_RESPONSE],
-    pendingInterruptSets: [],
   },
   narrative: {
     runs: [run("waiting")],
@@ -2254,35 +2130,15 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       ),
       NARRATIVE_ANSWER_2,
       NARRATIVE_TURN_3,
+      NARRATIVE_TOOL,
     ],
-    pendingInterruptSets: [
-      {
-        rootRunId: ROOT_RUN_ID,
-        sessionId: SESSION_ID,
-        createdAt: "2026-07-31T08:02:20.000Z",
-        interrupts: [
-          {
-            type: "approval",
-            itemId: "item_n_approval",
-            runId: ROOT_RUN_ID,
-            payload: {
-              tool: toolCall("shell", {
-                arguments: { command: "rm -rf node_modules .next && pnpm install" },
-              }).tool,
-              cause: "workspaceCommand",
-              risk: "high",
-            },
-          },
-        ],
-      },
-    ],
+    requests: [approval(NARRATIVE_TOOL)],
   },
   "tool-tail": {
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:05.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 5, activeDurationMillis: 5_000 },
       }),
     ],
     items: [
@@ -2294,7 +2150,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       ASK_USER_CALL,
       RESPONSE,
     ],
-    pendingInterruptSets: [],
   },
 
   "tool-skill-pages": {
@@ -2302,7 +2157,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:06.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 7, activeDurationMillis: 6_000 },
       }),
     ],
     items: [
@@ -2314,7 +2168,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       READ_TOOL_RESULT_CALL,
       RESPONSE,
     ],
-    pendingInterruptSets: [],
   },
 
   "tool-agentic": {
@@ -2322,7 +2175,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:06.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 6, activeDurationMillis: 6_000 },
       }),
     ],
     items: [
@@ -2338,7 +2190,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       WORKSPACE_INSPECTION_CALL,
       RESPONSE,
     ],
-    pendingInterruptSets: [],
   },
 
   "tool-remote": {
@@ -2346,7 +2197,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:05.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 6, activeDurationMillis: 5_000 },
       }),
     ],
     items: [
@@ -2359,7 +2209,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SCHEDULES_CALL,
       RESPONSE,
     ],
-    pendingInterruptSets: [],
   },
 
   "tool-search": {
@@ -2367,11 +2216,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:04.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 4, activeDurationMillis: 4_000 },
       }),
     ],
     items: [PROMPT, GLOB_CALL, MEMORY_CALL, TOOL_SEARCH_CALL, RESPONSE],
-    pendingInterruptSets: [],
   },
 
   "tool-shells": {
@@ -2379,7 +2226,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 6, activeDurationMillis: 12_000 },
       }),
     ],
     items: [
@@ -2392,7 +2238,6 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SHELL_DENIED,
       RESPONSE,
     ],
-    pendingInterruptSets: [],
   },
 
   "genui-report": {
@@ -2400,43 +2245,38 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       run("finished", {
         finishedAt: "2026-07-31T08:00:01.000Z",
         outcome: { unresolved: [], kind: "completed" },
-        metrics: { steps: 3, activeDurationMillis: 1_000 },
       }),
     ],
     items: [
-      message(
-        "userMessage",
-        "item_genui_prompt",
-        "Present the plugin delivery review as a report.",
-      ),
+      message("user", "item_genui_prompt", "Present the plugin delivery review as a report."),
       {
         ...WAVE_REASONING_ONE,
-        text: "Read the package evidence before presenting the delivery review.",
-      },
-      {
-        ...WAVE_READ,
-        tool: {
-          ...WAVE_READ.tool,
-          arguments: { path: "plugins/genui/README.md" },
-          result: "Package contents and component activation were verified.",
+        body: {
+          type: "message",
+          blocks: [],
+          phase: "commentary",
+          summary: "Read the package evidence before presenting the delivery review.",
         },
       },
       {
-        type: "toolCall",
-        id: "item_genui_report",
-        runId: ROOT_RUN_ID,
-        status: "completed",
-        startedAt: CREATED_AT,
+        ...WAVE_READ,
+        body: toolBody("read", {
+          arguments: { path: "plugins/genui/README.md" },
+          result: "Package contents and component activation were verified.",
+        }),
+      },
+      {
+        ...item("item_genui_report", ROOT_RUN_ID, CREATED_AT),
+        kind: "tool",
+        state: "settled",
         finishedAt: "2026-07-31T08:00:00.069Z",
-        durationMillis: 38,
-        ...toolCall(installedSource("genui", "present"), {
+        body: toolBody(installedSource("genui", "present"), {
           arguments: GENUI_REPORT,
           result: GENUI_REPORT,
         }),
       },
-      message("agentMessage", "item_genui_answer", "The captured delivery review is ready."),
+      message("assistant", "item_genui_answer", "The captured delivery review is ready."),
     ],
-    pendingInterruptSets: [],
   },
 
   waves: {
@@ -2451,162 +2291,109 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       WAVE_PATCH,
       WAVE_ANSWER_TWO,
     ],
-    pendingInterruptSets: [],
   },
 };
 
 export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.delegated);
-  snapshot.runs = snapshot.runs.map((value): RunRef => {
-    const parked = { ...value };
-    delete parked.activeSegmentId;
-    if (value.id === ROOT_RUN_ID) return { ...parked, status: "waiting" };
+  snapshot.runs = snapshot.runs.map((value) => {
+    if (value.id === ROOT_RUN_ID) return run("waiting", value);
     if (value.id === "run_nested")
-      return {
-        ...parked,
-        status: "finished",
+      return run("finished", {
+        ...value,
         finishedAt: "2026-07-31T08:00:07.000Z",
         outcome: { unresolved: [], kind: "completed" },
-      };
+      });
     return value;
   });
-  snapshot.items = snapshot.items.map((item) =>
-    item.type === "toolCall" && item.id === "item_nested_running"
+  snapshot.items = snapshot.items.map((value) =>
+    value.body.type === "tool" && value.id === "item_nested_running"
       ? {
-          ...item,
-          status: "completed",
+          ...value,
+          state: "settled",
           finishedAt: "2026-07-31T08:00:07.000Z",
-          durationMillis: 1_000,
-          tool: { ...item.tool, result: { hits: [] } },
+          body: { ...value.body, structured: { hits: [] } },
         }
-      : item,
+      : value,
   );
   return snapshot;
 }
 
 export function projectRuntimeAgentSnapshot({
   earlierPage,
+  requests = [],
+  runs,
+  items,
   ...snapshot
 }: RuntimeAgentSessionSnapshot): AgentSessionSnapshot {
+  const root = runs.findLast((r) => !r.parentRunId);
+  const openSet: AnswerSet | null = requests.length
+    ? {
+        ...SCOPE,
+        condition: root?.actions.respond.condition?.token,
+        rootRunId: ROOT_RUN_ID,
+        requiredCount: requests.length,
+        requests,
+      }
+    : null;
   return {
     ...snapshot,
-    historyId: `history_${SESSION_ID}`,
+    historyId: SCOPE.historyId,
+    openSet,
+    start: !root || root.status === "finished" ? ACTION : DISABLED,
+    media: new Map(),
     beforeItems: earlierPage?.cursor,
-    runs: snapshot.runs.map(runtimeRunFact),
-    items: snapshot.items.map(runtimeItem),
+    runs: runs.map((value) => ({ ...runtimeRun(value), contextTokens: VISUAL_CONTEXT_TOKENS })),
+    items: items.map((value, index) => ({
+      ...value,
+      ordinal: String(index + 1 + (earlierPage?.items.length ?? 0)),
+    })),
   };
 }
 
-const RUNTIME_AGENT_SESSION_TAIL_EVENTS: Readonly<Record<VisualAgentState, TailFrame[]>> = {
-  empty: [],
-  "runtime-down": [],
-  "new-session": [],
-  idle: [],
-  running: [
-    tail(1, { type: "item.started", item: RUNNING_REASONING }),
-    tail(2, { type: "item.completed", item: RUNNING_SET_PLAN }),
-    tail(3, { type: "item.completed", item: RUNNING_READ }),
-    tail(4, { type: "item.started", item: RUNNING_TOOL }),
-    tail(5, { type: "item.started", item: RUNNING_RESPONSE }),
-    tail(6, {
-      type: "segment.progress",
-      progress: { contextTokens: VISUAL_CONTEXT_TOKENS },
-    }),
-  ],
+export const VISUAL_LIVE_ITEMS: Partial<Record<VisualAgentState, Item[]>> = {
+  running: [RUNNING_REASONING, RUNNING_SET_PLAN, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
   "answer-opening": [
-    tail(1, { type: "item.started", item: RUNNING_REASONING }),
-    tail(2, { type: "item.completed", item: RUNNING_SET_PLAN }),
-    tail(3, { type: "item.completed", item: RUNNING_READ }),
-    tail(4, { type: "item.started", item: RUNNING_TOOL }),
-    tail(5, { type: "item.started", item: OPENING_RESPONSE }),
-    tail(6, {
-      type: "segment.progress",
-      progress: { contextTokens: VISUAL_CONTEXT_TOKENS },
-    }),
+    RUNNING_REASONING,
+    RUNNING_SET_PLAN,
+    RUNNING_READ,
+    RUNNING_TOOL,
+    OPENING_RESPONSE,
   ],
-  steer: [
-    tail(1, { type: "item.started", item: RUNNING_REASONING }),
-    tail(3, { type: "item.completed", item: RUNNING_READ }),
-    tail(4, { type: "item.started", item: RUNNING_TOOL }),
-    tail(5, { type: "item.started", item: RUNNING_RESPONSE }),
-    tail(6, {
-      type: "segment.progress",
-      progress: { contextTokens: VISUAL_CONTEXT_TOKENS },
-    }),
-  ],
-  waiting: [],
-  question: [],
-  terminal: [],
-  canceled: [],
-  error: [],
-  "provider-error": [],
-  "cwd-missing": [],
-  recovery: [],
-  delegated: [],
-  "long-content": [],
-  "long-conversation": [],
-  "history-paged": [],
-  "prose-blocks": [],
-  "code-reading": [],
-  "code-history": [],
-  "table-reading": [],
-  "reference-notes": [],
-  "math-content": [],
-  callouts: [],
-  narrative: [],
-  "tool-shells": [],
-  "tool-search": [],
-  "tool-remote": [],
-  "tool-skill-pages": [],
-  "genui-report": [],
-  "tool-agentic": [],
-  "tool-tail": [],
-  "question-multi": [],
-  waves: [
-    tail(1, { type: "item.started", item: WAVE_LIVE_REASONING }),
-    tail(2, { type: "item.started", item: WAVE_LIVE_TOOL }),
-  ],
+  steer: [RUNNING_REASONING, RUNNING_READ, RUNNING_TOOL, RUNNING_RESPONSE],
+  waves: [WAVE_LIVE_REASONING, WAVE_LIVE_TOOL],
 };
-
-export const AGENT_SESSION_TAIL_EVENTS: Readonly<Record<VisualAgentState, AgentEventEnvelope[]>> =
-  Object.fromEntries(
-    Object.entries(RUNTIME_AGENT_SESSION_TAIL_EVENTS).map(([state, frames]) => [
-      state,
-      frames.map((frame) => tailEvent(frame.index, frame.event)),
-    ]),
-  ) as Record<VisualAgentState, AgentEventEnvelope[]>;
-
 export const VISUAL_GOALS: Partial<Record<VisualAgentState, GoalReadModel>> = {
   running: {
-    sessionId: SESSION_ID,
-    incarnationId: "goal-visual-running",
+    ...SCOPE,
+    version: "1",
+    goalId: "goal-visual-running",
     objective: "Get the desktop suite green on Linux without loosening any gate or skipping a test",
     status: "active",
-    used: { runs: 7, costUsd: 4.5, steps: 31 },
     createdAt: "2026-08-12T08:00:00Z",
   },
   terminal: {
-    sessionId: SESSION_ID,
-    incarnationId: "goal-visual-terminal",
+    ...SCOPE,
+    version: "1",
+    goalId: "goal-visual-terminal",
     objective: "Get the desktop suite green on Linux",
     status: "paused",
-    used: { runs: 12, costUsd: 5, steps: 58 },
     createdAt: "2026-08-12T08:00:00Z",
   },
   canceled: {
-    sessionId: SESSION_ID,
-    incarnationId: "goal-visual-canceled",
+    ...SCOPE,
+    version: "1",
+    goalId: "goal-visual-canceled",
     objective: "Get the desktop suite green on Linux",
     status: "blocked",
-    used: { runs: 4, costUsd: 1.2, steps: 18 },
     createdAt: "2026-08-12T08:00:00Z",
   },
   steer: {
-    sessionId: SESSION_ID,
-    incarnationId: "goal-visual-steer",
+    ...SCOPE,
+    version: "1",
+    goalId: "goal-visual-steer",
     objective: "Get the desktop suite green on Linux",
     status: "completing",
-    used: { runs: 19, costUsd: 4.9, steps: 96 },
     createdAt: "2026-08-12T08:00:00Z",
   },
 };

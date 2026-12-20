@@ -102,8 +102,8 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 		t.Fatal(err)
 	}
 	endpoint := host.Endpoint()
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancellation racing natural completion",
 	})
 	if err != nil {
@@ -129,7 +129,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 			END`)
 	}
 	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
-	key := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
+	key := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey}
 	original := make(chan protocol.OperationResult, 1)
 	go func() { original <- endpoint.Invoke(ctx, delivery.RunsCancel, request, key) }()
 	waitForSignal(t, reserved, "the original cancellation key reservation")
@@ -138,7 +138,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	releaseCancel()
 	select {
 	case result := <-original:
-		if !errors.Is(result.Failure, protocol.ErrInternalError) {
+		if result.Receipt != nil || result.Value != nil || !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 			t.Fatalf("the original caller did not time out while the Run transaction was open: %+v", result)
 		}
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -148,7 +148,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	releaseCommit()
 	if refuseWrite {
 		waitForSignal(t, writeFailed, "SQLite's refusal of the original cancellation response")
-		value, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+		value, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 		if err != nil || value.Run.Status != protocol.RunStatusRunning || value.Run.Outcome != nil {
 			t.Fatalf("the Run's terminal escaped the refused receipt transaction: %+v, %v", value, err)
 		}
@@ -158,7 +158,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 		questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancellation_response")
 	}
 	awaitBoundary(t, terminal, "the original natural Run completion")
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the original Run's natural completion was replaced: %+v, %v", run, err)
 	}
@@ -166,7 +166,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	if controls := waitingChildHostControls(history, history.Root.String()); controls != 0 {
 		t.Fatalf("the completed Run received %d cancellation controls", controls)
 	}
-	if result := endpoint.Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(result.Failure, protocol.ErrRunFinished) {
+	if result := endpoint.Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(result.Failure, protocol.ErrRunNotCancellable) {
 		t.Fatalf("the terminal Run did not settle the original key: %+v", result)
 	}
 	if err := host.Close(); err != nil {
@@ -174,14 +174,14 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER gate_natural_exit_before_cancel")
 	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the original Run is already completed"))
-	if _, err := cold.DeleteSession(ctx, deletionRequest(t, cold, session.ID)); err != nil {
+	if _, err := cold.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, cold, session.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if result := restarted.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(result.Failure, protocol.ErrRunFinished) {
+	if result := restarted.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(result.Failure, protocol.ErrRunNotCancellable) {
 		t.Fatalf("the original key lost its refusal across restart and Session deletion: %+v", result)
 	}
-	newKey := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey + "-after-delete"}
-	if result := restarted.Endpoint().Invoke(ctx, delivery.RunsCancel, request, newKey); !errors.Is(result.Failure, protocol.ErrRunNotFound) {
+	newKey := protocol.CommandOptions{IdempotencyKey: activeRootCancelKey + "-after-delete"}
+	if result := restarted.Endpoint().Invoke(ctx, delivery.RunsCancel, request, newKey); !errors.Is(result.Failure, protocol.ErrNotFound) {
 		t.Fatalf("a new key did not report the deleted Run: %+v", result)
 	}
 }

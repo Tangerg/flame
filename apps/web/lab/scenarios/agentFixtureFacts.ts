@@ -7,6 +7,7 @@ export const VISUAL_COMPONENT_INSTALLATION = "33333333-3333-4333-8333-3333333333
 
 export const VISUAL_CONTEXT_TOKENS = 96_000;
 
+export const VISUAL_WORKSPACE_ID = "visual_workspace";
 export const VISUAL_WORKSPACE_PATH = "/Users/visual/scope";
 
 export const VISUAL_FILE_MENTION_DRAFT = "@store";
@@ -27,47 +28,26 @@ const VISUAL_RUNTIME_FEATURES = [
   "sessionExport",
 ] as const;
 
-function visualFeatureCapabilities(): Record<
-  string,
-  { enabled: boolean; clientOptIn: boolean; requiredByRun: boolean }
-> {
-  return Object.fromEntries(
-    VISUAL_RUNTIME_FEATURES.map((name) => [
-      name,
-      { enabled: true, clientOptIn: false, requiredByRun: false },
-    ]),
-  );
-}
-
 export const VISUAL_CAPABILITIES: ServerCapabilities = {
   scope: "idp_11111111111111111111111111111111",
-  runEvents: [],
-  runtimeTopics: [
-    "files.changed",
-    "skills.changed",
-    "plugins.changed",
-    "plugins.dataChanged",
-    "mcp.changed",
-    "approvals.changed",
-  ],
-  features: visualFeatureCapabilities(),
-  streamingMethods: ["runtime.watch"],
+  features: [...VISUAL_RUNTIME_FEATURES],
+  store: { id: "visual-store", generation: "visual-generation" },
+  methods: ["runtime.watch"],
   limits: {
-    runReplay: { scope: "runtimeInstanceRootSegment", maxEvents: 2_048, maxBytes: 16_777_216 },
-    runtimeSubscription: {
-      maxTopics: 32,
-      maxWatches: 32,
-      maxPaths: 256,
-      maxDirectoryEntries: 10000,
-      maxFileBytes: 1048576,
-    },
+    responseBytes: 134217728,
+    frameBytes: 134217728,
+    pageSize: 500,
+    windowBytes: 1048576,
+    batchSize: 64,
+    maxStreams: 128,
+    heartbeatMs: 15000,
+    draftMs: 3600000,
     waitMs: 30000,
     requestBytes: 4194304,
     archiveBytes: "67108864",
     stagingMs: 3600000,
     uploadBytes: { attachment: "67108864", restore: "67108864", package: "67108864" },
     receiptMs: 86_400_000,
-    mcpAuthorizationAttempts: { retentionSeconds: 600 },
   },
 };
 

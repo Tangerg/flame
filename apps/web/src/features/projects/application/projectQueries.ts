@@ -6,7 +6,7 @@ export interface ProjectSummary {
   name: string;
   instructions: string;
   archived: boolean;
-  revision: number;
+  version: string;
   time: string;
 }
 

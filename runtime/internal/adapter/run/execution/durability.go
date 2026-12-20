@@ -18,22 +18,25 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, batch.Root.String())
+	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, batch.Root().String())
 	if err != nil {
 		return err
 	}
-	base := &executionTree{log: scoperun.Log{Root: batch.Root}}
+	base := &executionTree{log: scoperun.Log{Root: batch.Root()}}
 	if found {
-		base, err = i.treeAt(ctx, head, batch.Root)
+		base, err = i.treeAt(ctx, head, batch.Root())
 		if err != nil {
 			return err
 		}
 	}
 	history := base.log
-	var existing []scoperun.Entry
-	if batch.After < history.Head() {
-		end := min(uint64(batch.After)+uint64(len(batch.Records)), uint64(len(history.Entries)))
-		existing = history.Entries[uint64(batch.After):end]
+	var existing runs.ExecutionEntries
+	if batch.After() < history.Head() && batch.Head() <= history.Head() {
+		existing, err = i.executionTrees.ReadExecutionEntries(ctx, head, batch.After())
+		if err != nil {
+			return err
+		}
+		existing = existing[:batch.Head()-batch.After()]
 	}
 	_, retry, err := batch.Admit(history.Epoch(), history.Head(), existing)
 	if err != nil || retry {
@@ -47,7 +50,11 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err != nil {
 		return err
 	}
-	if err := i.commitTree(ctx, next, update, batch.Records); err != nil {
+	records := make([]scoperun.Record, 0, batch.Head()-batch.After())
+	for _, entry := range next.log.Entries[batch.After():] {
+		records = append(records, entry.Record)
+	}
+	if err := i.commitTree(ctx, next, update, records); err != nil {
 		return err
 	}
 	i.treeCache.Store(next)
@@ -60,7 +67,7 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 	if err := ctx.Err(); err != nil {
 		return scoperun.Log{}, false, err
 	}
-	if !root.Valid() || root.Depth() != 0 {
+	if !root.IsRoot() {
 		return scoperun.Log{}, false, scoperun.ErrInvalidIdentity
 	}
 	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, root.String())
@@ -93,7 +100,7 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 
 func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, after scoperun.LSN) iter.Seq2[scoperun.Entry, error] {
 	return func(yield func(scoperun.Entry, error) bool) {
-		if !root.Valid() || root.Depth() != 0 {
+		if !root.IsRoot() {
 			yield(scoperun.Entry{}, scoperun.ErrInvalidIdentity)
 			return
 		}
@@ -111,7 +118,11 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 		if shared {
 			entries = cached.log.Entries[after:]
 		} else {
-			entries, err = i.executionTrees.ReadExecutionEntries(ctx, head, after)
+			var encoded runs.ExecutionEntries
+			encoded, err = i.executionTrees.ReadExecutionEntries(ctx, head, after)
+			if err == nil {
+				entries, err = encoded.Decode()
+			}
 			if err != nil {
 				yield(scoperun.Entry{}, err)
 				return
@@ -160,8 +171,8 @@ func (i *interactionSession) commitTree(ctx context.Context, tree *executionTree
 		return err
 	}
 	if hasChildren {
-		i.childProjection.lock()
-		defer i.childProjection.unlock()
+		i.delegateSettlement.Lock()
+		defer i.delegateSettlement.Unlock()
 	}
 	settled := settledTree{fact: runs.ExecutionTreeSettled{Update: update, Children: children, InputAcceptances: acceptances}}
 	if i.state.observerAttached() {
@@ -208,7 +219,7 @@ func (i *interactionSession) observeSettlement(ctx context.Context, tree *execut
 		settled.fact.Context = &checkpoint
 	}
 	if containsProcessExit(records) {
-		facts, children, err := i.terminalFacts(tree.inspection)
+		facts, children, err := i.terminalFacts(tree, records)
 		if err != nil {
 			return err
 		}
@@ -346,14 +357,14 @@ func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []
 		case scoperun.Exited:
 			return true, nil
 		case scoperun.EffectSettled:
-			if record.Failure != nil || record.Outcome.Status() != scoperun.SettlementStatusSucceeded {
+			if record.Outcome.Status() != scoperun.SettlementStatusSucceeded {
 				continue
 			}
-			reference, found := capturedProgram(history, record.ID.Process)
+			start, found := capturedStart(history, record.ID.Process)
 			if !found {
 				continue
 			}
-			program, owned := i.state.deployments.interactions[reference]
+			program, owned := i.state.deployments.interactions[start.Program]
 			if !owned {
 				continue
 			}
@@ -366,22 +377,32 @@ func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []
 	return false, nil
 }
 
-func capturedProgram(history scoperun.Log, process scoperun.ProcessID) (scoperun.ProgramRef, bool) {
-	for _, entry := range history.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.Started:
-			if record.Process == process {
-				return record.Program, true
-			}
-		case scoperun.Checkpoint:
-			for _, captured := range record.Processes {
-				if captured.Started.Process == process {
-					return captured.Started.Program, true
+func processStarts(history scoperun.Log) iter.Seq[scoperun.ProcessStart] {
+	return func(yield func(scoperun.ProcessStart) bool) {
+		for index, entry := range history.Entries {
+			if start, ok := entry.Start(); ok {
+				if !yield(start) {
+					return
+				}
+			} else if checkpoint, ok := entry.Record.(scoperun.Checkpoint); index == 0 && ok {
+				for _, process := range checkpoint.Processes {
+					start := process.Started
+					if !yield(scoperun.ProcessStart{Process: start.Process, Program: start.Program, At: start.At}) {
+						return
+					}
 				}
 			}
 		}
 	}
-	return scoperun.ProgramRef{}, false
+}
+
+func capturedStart(history scoperun.Log, process scoperun.ProcessID) (scoperun.ProcessStart, bool) {
+	for start := range processStarts(history) {
+		if start.Process == process {
+			return start, true
+		}
+	}
+	return scoperun.ProcessStart{}, false
 }
 
 func (i *interactionSession) changedToolResults(tree scoperun.Log, records []scoperun.Record) ([]interaction.RoundResults, error) {
@@ -394,15 +415,8 @@ func (i *interactionSession) changedToolResults(tree scoperun.Log, records []sco
 
 func (i *interactionSession) settledToolResults(history scoperun.Log) ([]interaction.RoundResults, error) {
 	started := make(map[scoperun.ProgramRef]struct{})
-	for _, entry := range history.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.Started:
-			started[record.Program] = struct{}{}
-		case scoperun.Checkpoint:
-			for _, process := range record.Processes {
-				started[process.Started.Program] = struct{}{}
-			}
-		}
+	for start := range processStarts(history) {
+		started[start.Program] = struct{}{}
 	}
 	var results []interaction.RoundResults
 	for reference := range started {

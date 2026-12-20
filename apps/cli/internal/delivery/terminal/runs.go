@@ -23,7 +23,7 @@ type runLink interface {
 type runSession interface {
 	supersedeSessionRefresh()
 	refreshInvalidatedSession(sessionRefresh)
-	reconcileRunSnapshot(snapshot conversation.SessionSnapshot, stream conversation.SegmentStream) error
+	reconcileRunSnapshot(snapshot conversation.SessionSnapshot, previews *transcriptView, ended string) error
 }
 
 type runs struct {
@@ -71,6 +71,22 @@ func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 
 func (r *runs) adoptProjection(conversation *conversation.Conversation) {
 	r.execution.conversation = conversation
+	r.releaseObservedOpening()
+}
+
+// The start receipt is the only cancellation target between queue retirement
+// and the first authoritative session observation.
+func (r *runs) releaseObservedOpening() {
+	opening := r.execution.opening
+	if opening == nil {
+		return
+	}
+	if current := r.execution.conversation; current.Busy() && current.RunID() == "" {
+		return
+	}
+	if _, pending := r.queue.Dispatching(opening.SessionID); !pending {
+		r.execution.opening = nil
+	}
 }
 
 func (r *runs) switchProjection(conversation *conversation.Conversation) {
@@ -109,7 +125,6 @@ func (r *runs) settleOpeningForShutdown() error {
 	if err := r.attemptQueuedDispatchSettlement(opening.SessionID, opening.CommandID); err != nil {
 		return fmt.Errorf("settle acknowledged run start: %w", err)
 	}
-	r.execution.opening = nil
 	return nil
 }
 
@@ -137,39 +152,6 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 	default:
 		return nil
 	}
-}
-
-func (r *runs) resumeReconciled(snapshot conversation.SessionSnapshot) (bool, error) {
-	switch r.execution.conversation.Phase() {
-	case conversation.Running:
-		r.execution.clock.start(r.execution.conversation.Usage().Duration, time.Now())
-		active, ok := snapshot.ActiveRun()
-		if !ok {
-			return false, errors.New("reconcile run snapshot: running conversation has no active run")
-		}
-		r.showRecoveredRunStatus("reconnected", active)
-	case conversation.Waiting:
-		r.dropStream()
-		if r.prompts.review == nil {
-			r.openInterrupts(r.execution.conversation.Interrupts())
-		}
-		r.observeCurrentRunStatus()
-		r.status.note(statusWaitingForAnswers)
-	case conversation.Idle:
-		r.dropStream()
-		if r.execution.conversation.Outcome().Status != "" {
-			r.settleCurrentRunStatus()
-		}
-		if r.drainQueue() {
-			return false, nil
-		}
-		if r.execution.conversation.Outcome().Status != "" {
-			r.link.raiseAttention(outcomeAttention(r.execution.conversation.Outcome()))
-		}
-	default:
-		return false, errors.New("reconcile run snapshot: unknown conversation phase")
-	}
-	return true, nil
 }
 
 func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {

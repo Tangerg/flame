@@ -112,17 +112,16 @@ export function createBackend(): Backend {
   backend.onSetup((context) => {
     runtime = context.runtime;
   });
-  const installations = async (context: CallContext) => {
+  const operationsFor = async (
+    context: CallContext,
+    installationId?: string,
+  ) => {
     if (!runtime)
       throw new Refusal(
         "runtime_unavailable",
         "Plugin operations need the Runtime import.",
       );
-    const listed = (await runtime["plugins.list"]!(
-      {},
-      { signal: context.signal, invocation: context.invocation },
-    )) as { data: ConstructorParameters<typeof OperationCatalog>[0] };
-    return listed.data;
+    return OperationCatalog.load(runtime, context, installationId);
   };
   backend.tool(
     {
@@ -149,9 +148,7 @@ export function createBackend(): Backend {
         const request = PresentationRequest.parse(wireRequest(input));
         const operations = request.operations();
         const contributions = operations.length
-          ? new OperationCatalog(await installations(context)).capture(
-              operations,
-            )
+          ? (await operationsFor(context)).capture(operations)
           : [];
         presentation = Presentation.accept(request, contributions);
       } catch (cause) {
@@ -267,17 +264,15 @@ export function createBackend(): Backend {
             "invalid_catalog_request",
             "Method discovery requires installation_id and contribution; offset only pages an index.",
           );
-        const operations = new OperationCatalog(await installations(context));
+        const operations = await operationsFor(context, installationId);
         try {
           catalog =
             method === undefined
               ? {
-                  operations: page(
-                    operations.describe(installationId, contribution),
-                  ),
+                  operations: page(operations.describe(contribution)),
                 }
               : {
-                  operation: operations.method(
+                  operation: await operations.method(
                     installationId!,
                     contribution!,
                     method,

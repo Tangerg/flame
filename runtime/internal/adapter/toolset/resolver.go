@@ -50,7 +50,7 @@ type Resolver struct {
 	backendTools  atomic.Pointer[[]mcp.Tool]
 	externalTools atomic.Pointer[[]mcp.Tool]
 
-	listMCPExposure     func(context.Context) ([]domaintool.Ref, error)
+	listMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
 	restoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 }
 
@@ -121,7 +121,7 @@ type resolverDeps struct {
 	ProposeSkill        toolcontract.Tool
 	CodeIntel           CodeIntelligence
 	ReadTracker         *readTracker
-	ListMCPExposure     func(context.Context) ([]domaintool.Ref, error)
+	ListMCPExposure     func(context.Context) (domaintool.ExposurePolicy, error)
 	RestoreInstalledMCP func(context.Context, []domaintool.Ref, []plugin.Activation) ([]toolcontract.Tool, func() error, error)
 
 	CodingWorkspaceTools bool

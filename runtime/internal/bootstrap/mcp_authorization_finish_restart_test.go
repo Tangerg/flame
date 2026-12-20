@@ -19,10 +19,10 @@ func TestMCPAuthorizationDeliversRecordedOutcomeBeforeRetiringItsEpoch(t *testin
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := installExternalConnector(r)
-	server := r.createUserServer(protocol.MCPServerCandidate{
+	server := r.createUserServer(protocol.MCPServerDraft{
 		Name: "durable-authorization-finish", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
+		HandshakeMS: 5000,
 	}, "create-durable-finish-server")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
@@ -38,22 +38,22 @@ func TestMCPAuthorizationDeliversRecordedOutcomeBeforeRetiringItsEpoch(t *testin
 		t.Fatal(err)
 	}
 
-	request := protocol.CreateMCPAuthorizationAttemptRequest{Server: server}
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-durable-finish").(*protocol.MCPAuthorizationAttemptRef)
+	request := r.serverTarget(server)
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, fixtureCommandKey("begin-durable-finish")).(*protocol.MCPAuthorization)
 	runtimeStore, err := persistencefixture.OpenRawSQL(cfg.stores.DataDirectory)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer runtimeStore.Close()
-	awaitPrivateAuthorizationSuccess(t, runtimeStore, `SELECT outcome FROM pending_mcp_authorization_finishes WHERE attempt=?`, ref.AttemptID)
+	awaitPrivateAuthorizationSuccess(t, runtimeStore, `SELECT outcome FROM pending_mcp_authorization_finishes WHERE attempt=?`, ref.ID)
 	r.close()
 	if _, err := owner.ExecContext(t.Context(), "DROP TRIGGER postpone_test_authorization_finish"); err != nil {
 		t.Fatal(err)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	awaitPrivateAuthorizationSuccess(t, owner, `SELECT status FROM attempts WHERE id=?`, ref.AttemptID)
-	attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), ref.AttemptID)
-	if err != nil || attempt.Status.Type != protocol.MCPAuthorizationAttemptSucceeded {
+	awaitPrivateAuthorizationSuccess(t, owner, `SELECT status FROM attempts WHERE id=?`, ref.ID)
+	attempt, err := r.authorization(t.Context(), ref.ID)
+	if err != nil || attempt.State != protocol.MCPAuthorizationConnected {
 		t.Fatalf("recorded result after restart = %+v, %v", attempt, err)
 	}
 }

@@ -39,14 +39,14 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 				Arguments: fmt.Sprintf(`{"steps":[{"description":%q,"status":"in_progress"}]}`, *step),
 			}
 			message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+			return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 		}
 		return completedTextResponse("done"), nil
 	})
 	host, api, _ := openProtocolRuntime(t, model)
 	author := poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "plans"))
-	ctx := protocolLifecycleContext(t.Context())
-	parent, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	parent, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, source), Title: "Original Plans",
 	})
 	if err != nil {
@@ -64,7 +64,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		}
 		awaitBoundary(t, events, "Plan boundary")
 		waitForProtocolRunTerminal(t, ctx, api, result.RunID)
-		finished, err := api.GetRun(ctx, getRunRequest(t, api, result.RunID))
+		finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, result.RunID))
 		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Plan Run did not complete: %+v, %v", finished, err)
 		}
@@ -75,28 +75,28 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	}
 	start("")
 	start(earlierStep)
-	original, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: parent.ID})
-	if err != nil || original.Artifact == nil || original.Artifact.PlanSource == nil ||
-		original.Artifact.PlanSource.InstallationID != author.ID {
+	original, err := api.exportArchive(ctx, parent.ID)
+	if err != nil || original == nil || original.Plan == nil ||
+		original.Plan.Author.InstallationID != author.ID {
 		t.Fatalf("earlier Plan did not retain its author before the fork: %+v, %v", original, err)
 	}
-	firstVersion, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: parent.Key()})
+	firstVersion, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: parent.Key()})
 	if err != nil || firstVersion == nil || len(firstVersion.Steps) != 1 || firstVersion.Steps[0].ID == "" {
 		t.Fatalf("original step identity: %+v, %v", firstVersion, err)
 	}
 	latestRun := start(latestStep)
-	earlier, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: parent.Key(), Version: firstVersion.Version})
+	earlier, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: parent.Key(), Version: firstVersion.Version})
 	if err != nil || earlier == nil || earlier.PlanRef != firstVersion.PlanRef || len(earlier.Steps) != 1 || earlier.Steps[0] != firstVersion.Steps[0] {
 		t.Fatalf("reading the earlier immutable version after replacement: %+v, %v", earlier, err)
 	}
 
 	expectPlan := func(sessionID, step string) {
 		t.Helper()
-		info, err := api.GetSession(ctx, sessionID)
+		info, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: sessionID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: info.Key()})
+		current, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: info.Key()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,21 +111,18 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		}
 	}
 	expectPlan(parent.ID, latestStep)
-	preview, err := api.PreviewSessionFork(ctx, protocol.PreviewSessionForkRequest{SessionID: parent.ID, FromRunID: latestRun})
+	preview := reviewFork(t, host.Endpoint(), parent.ID, latestRun, "Copied Plans", true)
+	request := protocol.Confirmation{Preview: preview.Preview}
+	meta := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("copy-historical-plans")}
+	fork, err := host.Endpoint().Call[protocol.Confirmation, *protocol.Forked](ctx, forkMethod, request, meta)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.ForkSessionRequest{SessionID: parent.ID, FromRunID: latestRun, Title: "Copied Plans", Worktree: &preview.Worktree}
-	meta := protocol.CallMetadata{IdempotencyKey: "copy-historical-plans"}
-	fork, err := host.Endpoint().Call[protocol.ForkSessionRequest, *protocol.Session](ctx, forkMethod, request, meta)
-	if err != nil {
-		t.Fatal(err)
+	if fork.Session.WorkspaceID != testWorkspaceID(t, api, preview.Worktree.PlannedRoot.HostPath) {
+		t.Fatalf("fork workspace = %+v, want %+v", fork.Session.WorkspaceID, preview.Worktree.PlannedRoot)
 	}
-	if fork.WorkspaceID != testWorkspaceID(t, api, preview.Destination.Path) {
-		t.Fatalf("fork workspace = %+v, want %+v", fork.WorkspaceID, preview.Destination)
-	}
-	expectPlan(fork.ID, latestStep)
-	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, parent.ID)); err != nil {
+	expectPlan(fork.Session.ID, latestStep)
+	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, parent.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.Close(); err != nil {
@@ -133,34 +130,31 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	}
 	restarted, api, _ := openProtocolRuntime(t, model)
 	endpoint := restarted.Endpoint()
-	replayed, err := endpoint.Call[protocol.ForkSessionRequest, *protocol.Session](ctx, forkMethod, request, meta)
-	if err != nil || replayed == nil || replayed.ID != fork.ID {
+	replayed, err := endpoint.Call[protocol.Confirmation, *protocol.Forked](ctx, forkMethod, request, meta)
+	if err != nil || replayed == nil || replayed.Session.ID != fork.Session.ID {
 		t.Fatalf("copied Session receipt depended on the deleted parent: %+v, %v", replayed, err)
 	}
-	runs, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: fork.ID})
+	runs, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: fork.Session.ID})
 	if err != nil || len(runs.Data) != 3 {
 		t.Fatalf("fork must copy all three Runs: %+v, %v", runs, err)
 	}
 
-	branch, err := endpoint.Call[protocol.ForkSessionRequest, *protocol.Session](ctx, forkMethod,
-		protocol.ForkSessionRequest{SessionID: fork.ID, FromRunID: runs.Data[1].ID, Title: "Earlier Plan"},
-		protocol.CallMetadata{IdempotencyKey: "branch-from-earlier-plan"})
+	branch, err := endpoint.Call[protocol.Confirmation, *protocol.Forked](ctx, forkMethod,
+		protocol.Confirmation{Preview: reviewFork(t, endpoint, fork.Session.ID, runs.Data[1].ID, "Earlier Plan", false).Preview},
+		protocol.CommandOptions{IdempotencyKey: "branch-from-earlier-plan"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectPlan(branch.ID, earlierStep)
-	copied, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: branch.ID})
-	if err != nil || copied.Artifact == nil || copied.Artifact.PlanSource == nil ||
-		*copied.Artifact.PlanSource != *original.Artifact.PlanSource {
+	expectPlan(branch.Session.ID, earlierStep)
+	copied, err := api.exportArchive(ctx, branch.Session.ID)
+	if err != nil || copied == nil || copied.Plan == nil ||
+		copied.Plan.Author != original.Plan.Author {
 		t.Fatalf("forked Plan borrowed a different author: %+v, %v", copied, err)
 	}
-	if _, err := endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod,
-		protocol.RollbackSessionRequest{
-			SessionID: fork.ID, ToRunID: runs.Data[2].ID,
-			ExpectedLastRootRunID: runs.Data[0].ID, ExpectedWorkspacePath: testWorkspace(t, api, replayed.WorkspaceID).Root.HostPath,
-		},
-		protocol.CallMetadata{IdempotencyKey: "restore-recorded-empty-plan"}); err != nil {
+	if _, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod,
+		reviewRollback(t, endpoint, fork.Session.ID, runs.Data[2].ID, protocol.RollbackHistory),
+		protocol.CommandOptions{IdempotencyKey: "restore-recorded-empty-plan"}); err != nil {
 		t.Fatal(err)
 	}
-	expectPlan(fork.ID, "")
+	expectPlan(fork.Session.ID, "")
 }

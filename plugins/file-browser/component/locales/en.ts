@@ -6,6 +6,7 @@ export const en = {
   copy: "Copy path",
   reveal: "Show in Finder",
   added: "Added",
+  conflict: "Conflict",
   untracked: "Untracked",
   modified: "Modified",
   deleted: "Deleted",

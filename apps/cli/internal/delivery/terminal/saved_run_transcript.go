@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -14,7 +15,7 @@ func (a *app) showSavedRunTranscript(run conversation.Run) {
 	a.reader.show(&readerQuery{
 		status: "loading saved run transcript",
 		read: func(ctx context.Context) (readerDocument, error) {
-			blocks, err := a.runtime.ReadRunTranscript(ctx, run.ID)
+			blocks, err := a.runtime.ReadRunTranscript(ctx, protocol.SessionKey{SessionID: run.SessionID, HistoryID: run.HistoryID}, run.ID)
 			if err != nil {
 				return readerDocument{}, err
 			}

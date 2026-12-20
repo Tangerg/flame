@@ -7,13 +7,13 @@ import { expect } from "vitest";
 
 type UnaryCutpoint = "beforeCommit" | "afterCommit";
 
-export function replayAfterCommitLoss(
-  connect: (fetch: typeof globalThis.fetch, name: string) => FlameClient,
-  name: string,
-) {
-  return async <T>(method: string, call: (client: FlameClient) => MutationPromise<T>): Promise<T> => {
+export function replayAfterCommitLoss(connect: (fetch: typeof globalThis.fetch) => FlameClient) {
+  return async <T>(
+    method: string,
+    call: (client: FlameClient) => MutationPromise<T>,
+  ): Promise<T> => {
     const fault = faultUnaryResponse(method, "afterCommit");
-    const client = connect(fault.fetch, name);
+    const client = connect(fault.fetch);
     try {
       const original = call(client);
       await expect(original).rejects.toSatisfy(mutationSettlementIsUnknown);
@@ -21,12 +21,18 @@ export function replayAfterCommitLoss(
       const retried = original.retry();
       expect(retried.idempotencyKey).toBe(original.idempotencyKey);
       const value = await retried;
-      expect(fault.attempts()).toBe(2);
+      expect(fault.lookups()).toEqual([original.idempotencyKey]);
+      expect(fault.attempts()).toBe(1);
       return value;
     } finally {
       await client.close();
     }
   };
+}
+
+export function lookupKey(init?: RequestInit): string | undefined {
+  if (requestMethod(init) !== "commands.get") return undefined;
+  return (JSON.parse(String(init?.body)) as { params: { key: string } }).params.key;
 }
 
 function requestMethod(init?: RequestInit): string | undefined {
@@ -50,10 +56,13 @@ function lostResponse(response: Response, detail: string): Response {
 export function faultUnaryResponse(
   method: string,
   cutpoint: UnaryCutpoint,
-): { attempts: () => number; fetch: typeof fetch } {
+): { attempts: () => number; lookups: () => readonly string[]; fetch: typeof fetch } {
+  const lookedUp: string[] = [];
   let attempts = 0;
   let injected = false;
   const faultFetch: typeof fetch = async (input, init) => {
+    const inspected = lookupKey(init);
+    if (inspected) lookedUp.push(inspected);
     if (requestMethod(init) !== method) return globalThis.fetch(input, init);
     attempts += 1;
     if (injected) return globalThis.fetch(input, init);
@@ -66,26 +75,5 @@ export function faultUnaryResponse(
     await committed.arrayBuffer();
     return lostResponse(committed, "injected response body loss after Runtime commit");
   };
-  return { attempts: () => attempts, fetch: faultFetch };
-}
-
-export function faultStreamOpening(method: string): {
-  attempts: () => number;
-  fetch: typeof fetch;
-} {
-  let attempts = 0;
-  let injected = false;
-  const faultFetch: typeof fetch = async (input, init) => {
-    if (requestMethod(init) !== method) return globalThis.fetch(input, init);
-    attempts += 1;
-    const committed = await globalThis.fetch(input, init);
-    if (injected) return committed;
-    injected = true;
-    if (!(committed.headers.get("Content-Type") ?? "").includes("text/event-stream")) {
-      throw new Error(`expected ${method} to return an event stream`);
-    }
-    await committed.body?.cancel("injected opening response loss after Runtime commit");
-    return lostResponse(committed, "injected opening response loss after Runtime commit");
-  };
-  return { attempts: () => attempts, fetch: faultFetch };
+  return { attempts: () => attempts, lookups: () => lookedUp, fetch: faultFetch };
 }

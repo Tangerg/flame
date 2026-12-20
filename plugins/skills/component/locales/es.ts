@@ -10,7 +10,8 @@ export const es: Record<string, string> = {
   reading: "Leyendo Skills…",
   "read.error.available": "No se pudieron cargar las habilidades disponibles.",
   "read.error.review": "No se pudieron cargar las propuestas de habilidades.",
-  "read.error.library": "No se pudo cargar la biblioteca personal de habilidades.",
+  "read.error.library":
+    "No se pudo cargar la biblioteca personal de habilidades.",
   "read.retained": "Se muestran los últimos resultados cargados.",
   "observation.error":
     "La actualización automática no está disponible. Usa «Actualizar» para comprobar si hay cambios.",
@@ -79,6 +80,7 @@ export const es: Record<string, string> = {
   "command.reject": "Rechazar {{name}}",
   "command.restore": "Restaurar {{name}}",
   "command.archive": "Archivar {{name}}",
+  "notice.unpublished": "Aprobado. La publicación está incompleta. {{detail}}",
   "notice.completed": "{{label}} completado.",
   "notice.revisionConflict":
     "La propuesta cambió. Lee la última revisión antes de volver a decidir.",

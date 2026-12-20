@@ -21,7 +21,6 @@ type openTool struct {
 	item              transcript.Item
 	attemptInvocation transcript.ToolInvocation
 	attemptStartedAt  time.Time
-	streamedOutput    bool
 }
 
 func (t *openTool) startedAs(start ToolCallStarted) bool {
@@ -59,7 +58,7 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 		attempt.SessionID != r.cfg.Opened.SessionID() {
 		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
 	}
-	ref, _, err := r.toolStart(started)
+	ref, err := r.toolStart(started)
 	if err != nil {
 		return err
 	}
@@ -69,12 +68,11 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OpenToolInvo
 }
 
 func (r *reducer) startToolCall(started ToolCallStarted) (reduction, error) {
-	ref, events, err := r.toolStart(started)
+	ref, err := r.toolStart(started)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 	}
 	out := r.durable()
-	out.events = events
 	commit := out.commit
 	commit.Items = []ItemWrite{{item: ref.item}}
 	commit.ToolInvocations = []ToolInvocationCommit{{
@@ -144,7 +142,7 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 	} else {
 		// Rejected calls can settle without a separate dispatch admission.
 		var err error
-		ref, out.events, err = r.toolStart(start)
+		ref, err = r.toolStart(start)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: tool call start: %w", errExecutorContract, err)
 		}

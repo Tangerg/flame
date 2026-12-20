@@ -12,11 +12,15 @@ when it contains no task worktrees. Creation keeps its own source field.
 Each row names the source and task directories. Handoff and release are in
 the row's action menu.
 
-`tasks.list` accepts either the current `workspace` or an exact
-catalog `source`. Omit both to list all tasks. The response provides the
-recorded source choices and the source applied to the list. Runtime checks
-live checkout availability for the tasks in that selection. A workspace
-outside Git has no matching tasks and still receives the recorded sources.
+`tasks.list` pages trees by `sourceId`, `workspaceId` and `taskId`. Filters
+are exact and intersect. `sources` contains the recorded source workspaces.
+The SDK resolves the current source and follows catalog pages. A released
+tree remains addressable by ID and is absent from the active list.
+
+`tasks.create` pins the source ID, checkout revision and requested base.
+Setup runs only with an eligible caller and available local sandbox. A
+preparing checkout is visible but unavailable. Inspect setup output blocks,
+exit code and launch failure separately.
 
 Handoff shows the task checkout and its base commit, the destination HEAD and
 the files in the accepted preview. Open a file in the shared unified or split
@@ -26,8 +30,11 @@ from a file focuses its row. The file list identifies binary changes.
 The open handoff retains its file, layout and scroll position for the Session
 and directory during the component's lifetime. Returning reads the preview
 again and restores that position only when its digest matches. A changed
-preview requires an explicit refresh before staging. Staging sends the accepted
-digest, and the Runtime rejects stale or oversized patches.
+preview requires an explicit refresh before staging. `tasks.previewHandoff` binds a tree version and its destination. Read the
+patch from its verified content reference. `tasks.handoff` submits the exact
+preview and digest. A committed handoff returns the new ready version.
+`tasks.release` requires the current version and rejects active references
+or unhandled local files. Unconfirmed Git operations fence further writes.
 
 The Runtime owns the worktree record, Git writes and receipts. The panel reads
 the catalog after subscribing to its changes. Create, apply and release all

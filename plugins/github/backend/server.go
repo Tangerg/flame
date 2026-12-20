@@ -220,7 +220,7 @@ func newUnit(connector *connector) (backend.Unit, error) {
 				Tools:         o.tools,
 				Receipts:      pluginstorage.Receipts(connector.store.db),
 				Activate: func(context.Context) error {
-					return connector.startReviewFollow(setup)
+					return connector.startReviewFollow(setup, setup.Source(contribution, contracts.Capability))
 				},
 			}, nil
 		},

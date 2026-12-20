@@ -2,40 +2,49 @@ package delivery
 
 import (
 	"context"
+	json "encoding/json/v2"
+	"errors"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) PreviewSessionFork(ctx context.Context, in protocol.PreviewSessionForkRequest) (*protocol.SessionForkPreview, error) {
-	spec, err := forkSpec(in.SessionID, in.FromRunID, "", "")
+func (s *Handler) reviewedFork(ctx context.Context, intent historyIntent) (sessions.ForkSpec, error) {
+	proposal := intent.Proposal
+	id, err := sessionParameter(proposal.SessionID)
 	if err != nil {
-		return nil, err
+		return sessions.ForkSpec{}, err
 	}
-	preview, err := s.worktreeForks.Preview(ctx, spec)
+	draft, err := s.sessionDraft(ctx, *proposal.Destination)
+	if errors.Is(err, protocol.ErrWorkspaceUnavailable) || errors.Is(err, protocol.ErrIsolationUnavailable) {
+		return sessions.ForkSpec{}, protocol.ErrBindingInvalid
+	}
 	if err != nil {
-		return nil, wireForkError(err, spec.ParentID)
+		return sessions.ForkSpec{}, err
 	}
-	history, tree := preview.History, preview.Checkout
-	return &protocol.SessionForkPreview{
-		Worktree:  protocol.ForkWorktreeConfirmation{ID: tree.ID, Digest: preview.Digest},
-		FromRunID: history.RunID.String(), Messages: history.Messages, Runs: history.Runs,
-		Source: protocol.WorkspaceRef{Path: tree.Source}, Destination: protocol.WorkspaceRef{Path: tree.Path},
-		Head: tree.Head, Patch: tree.Patch,
-	}, nil
+	if draft.Workspace.ID() != intent.TargetID {
+		return sessions.ForkSpec{}, protocol.ErrWorkspaceChanged
+	}
+	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, s.checkReviewedWorkspace(ctx, intent)
 }
 
-func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest, call keyedCall) protocol.OperationResult {
-	if in.Worktree == nil {
+func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
+	var intent historyIntent
+	reviewErr := s.inspectPreview(ctx, sessionsFork, in.Preview, &intent)
+	if reviewErr == nil && !intent.Proposal.NewTask {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
-			spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title, in.ExpectedWorkspacePath)
+			spec, err := s.reviewedFork(ctx, intent)
 			if err != nil {
-				return outcome.commitFailure(ctx, err)
+				return err
 			}
-			err = s.sessions.Fork(ctx, spec, outcome.sessionView())
-			return outcome.settleRefusal(ctx, wireForkError(err, spec.ParentID))
+			err = s.sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
+				return encodeFork(tx, s.content, child, call.method)
+			}))
+			return forkError(err)
 		})
 	}
 	receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
@@ -43,35 +52,61 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest
 		if retained {
 			return s.worktreeForks.Resume(ctx, receipt, s.features.git)
 		}
-		spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title, in.ExpectedWorkspacePath)
+		if reviewErr != nil {
+			return reviewErr
+		}
+		spec, err := s.reviewedFork(ctx, intent)
 		if err != nil {
 			return err
 		}
-		if in.Worktree.ID == "" {
-			return protocol.NewFailure(protocol.ErrInvalidParams, "fork worktree identity is required")
-		}
-		approval := sessions.WorktreeForkApproval{ID: in.Worktree.ID, Digest: in.Worktree.Digest}
-		return wireForkError(s.worktreeForks.Fork(ctx, spec, approval, receipt), spec.ParentID)
+		return forkError(s.worktreeForks.Fork(ctx, spec, intent.Task, receipt))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }
 
-func forkSpec(parent, from, title, expectedWorkspacePath string) (sessions.ForkSpec, error) {
-	sessionID, err := sessionParameter(parent)
-	if err != nil {
-		return sessions.ForkSpec{}, err
-	}
-	fromRunID, err := wireIdentity("fromRunId", from, identity.ParseOptionalRun)
-	return sessions.ForkSpec{
-		ParentID: sessionID, FromRunID: fromRunID, Title: title, ExpectedWorkspacePath: expectedWorkspacePath,
-	}, err
-}
-
-func wireForkError(err error, parent identity.SessionID) error {
-	return wireSessionMutationErr(taskWorktreeError(wireBoundaryErr(err)), parent)
-}
-
-func EncodeWorktreeForkReceipt(child sessions.CatalogEntry) ([]byte, error) {
+// The mapping is frozen alongside the child. A later replay must not look
+// up the parent, whose history may have been replaced or removed.
+func ForkReceipt(content operation.ContentStore) sessions.ForkEncoder {
 	method, _ := contract.lookup(sessionsFork)
-	return encodeAtomicResult(method, new(presentSession(child)))
+	return func(tx context.Context, result sessions.ForkResult) ([]byte, error) {
+		return encodeFork(tx, content, result, method)
+	}
+}
+func encodeFork(tx context.Context, content operation.ContentStore, result sessions.ForkResult, method *Method) ([]byte, error) {
+	origin := result.Original
+	parent := origin.SessionID.String()
+	child := presentSession(result.Child)
+	ids := []protocol.IdentityMap{{Kind: protocol.MapSession, Original: parent, Copy: child.ID}}
+	for _, r := range origin.Runs {
+		ids = append(ids, protocol.IdentityMap{Kind: protocol.MapRun, Original: r.Original.String(), Copy: r.Copy.String()})
+	}
+	for _, item := range origin.Items {
+		ids = append(ids, protocol.IdentityMap{Kind: protocol.MapItem, Original: item.Original.String(), Copy: item.Copy.String()})
+		if item.Request {
+			ids = append(ids, protocol.IdentityMap{Kind: protocol.MapRequest, Original: requestID(item.Original), Copy: requestID(item.Copy)})
+		}
+	}
+	if origin.Plan {
+		ids = append(ids, protocol.IdentityMap{Kind: protocol.MapPlan, Original: planID(parent), Copy: planID(child.ID)})
+	}
+	data, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	mapping, err := publishFor(tx, content, origin.Owner, "result", "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
+	if err != nil {
+		return nil, err
+	}
+	return encodeAtomicResult(method, &protocol.Forked{Session: child, Source: protocol.SessionKey{SessionID: parent, HistoryID: origin.HistoryID}, ThroughRunID: origin.ThroughRunID.String(), Remap: mapping})
+}
+
+func forkError(err error) error {
+	switch {
+	case errors.Is(err, session.ErrBindingInvalid), errors.Is(err, project.ErrNotFound):
+		return protocol.ErrBindingInvalid
+	case errors.Is(err, sessions.ErrUnresolvedHistory):
+		return protocol.ErrPreviewChanged
+	default:
+		return historyError(err)
+	}
 }

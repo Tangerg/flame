@@ -10,179 +10,80 @@ import (
 )
 
 func registerMCPUnions(s *Shapes) {
-	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.MCPOrigin](), Variants: []VariantSpec{
-		{Tag: string(protocol.MCPOriginUser)},
-		{Tag: string(protocol.MCPOriginInstallation), Required: []string{"installationId"}},
+	s.union(UnionSpec{Discriminator: "transport", GoType: typeOf[protocol.MCPConnectionWrite](), Variants: []VariantSpec{
+		{Tag: string(protocol.MCPTransportHTTP), Required: []string{"url"}, Optional: []string{"headers", "authorization"}},
+		{Tag: string(protocol.MCPTransportStdio), Required: []string{"executable", "args"}, Optional: []string{"env", "workspaceId"}},
 	}})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPConnection](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPTransportStreamableHTTP), Required: []string{"url"}, Optional: []string{"authorizationMasked", "headersMasked"}},
-			{Tag: string(protocol.MCPTransportStdio), Required: []string{"command"}, Optional: []string{"args", "envMasked", "dir"}},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPConnectionInput](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPTransportStreamableHTTP), Required: []string{"url"}, Optional: []string{"authorization", "headers"}},
-			{Tag: string(protocol.MCPTransportStdio), Required: []string{"command"}, Optional: []string{"args", "env", "dir"}},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPAuthorizationChange](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
-			{Tag: string(protocol.MCPSecretClear)},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPHeadersChange](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
-			{Tag: string(protocol.MCPSecretClear)},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPEnvironmentChange](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPSecretSet), Required: []string{"value"}},
-			{Tag: string(protocol.MCPSecretClear)},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPServerState](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPServerDisabled)},
-			{Tag: string(protocol.MCPServerDisconnected)},
-			{Tag: string(protocol.MCPServerConnecting)},
-			{Tag: string(protocol.MCPServerConnected), Required: []string{"toolCount"}},
-			{Tag: string(protocol.MCPServerFailed), Required: []string{"error"}, AllowedValues: allowedMCPStatusProblems(protocol.MCPStatusConfigurationFailed, protocol.MCPStatusDialFailed, protocol.MCPStatusToolDiscoveryFailed, protocol.MCPStatusAuthorizationFailed)},
-			{Tag: string(protocol.MCPServerNeedsAuth), Required: []string{"error"}, AllowedValues: allowedMCPStatusProblems(protocol.MCPStatusAuthorizationRequired)},
-		},
-	})
-	s.union(UnionSpec{Discriminator: "type",
-		GoType: typeOf[protocol.MCPAuthorizationAttemptStatus](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.MCPAuthorizationAttemptPending)},
-			{Tag: string(protocol.MCPAuthorizationAttemptSucceeded)},
-			{Tag: string(protocol.MCPAuthorizationAttemptFailed), Required: []string{"error"}, AllowedValues: allowedMCPStatusProblems(protocol.MCPStatusAuthorizationFailed)},
-			{Tag: string(protocol.MCPAuthorizationAttemptCanceled)},
-			{Tag: string(protocol.MCPAuthorizationAttemptUnconfirmed)},
-		},
-	})
+	s.union(UnionSpec{Discriminator: "transport", GoType: typeOf[protocol.MCPConnection](), Variants: []VariantSpec{
+		{Tag: string(protocol.MCPTransportHTTP), Required: []string{"url"}, Optional: []string{"headers", "authorization"}},
+		{Tag: string(protocol.MCPTransportStdio), Required: []string{"executable"}, Optional: []string{"args", "env", "workspaceId"}},
+	}})
 }
 
 func registerMCPConditions(s *Shapes) {
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.MCPServer](),
-		Rules:  mcpRevisionRules("id.origin.type", "revision"),
-	})
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.MCPDirectoryTarget](),
-		Rules:  mcpRevisionRules("server.origin.type", "expectedRevision"),
-	})
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.MCPAuthorizationAttempt](),
-		Rules: []ConditionalRule{{
-			Required: []string{"createdAt"},
-		}, {
-			When:      whenEquals("status.type", string(protocol.MCPAuthorizationAttemptPending)),
-			Forbidden: []string{"finishedAt"},
-		}, {
-			When:     whenEquals("status.type", string(protocol.MCPAuthorizationAttemptSucceeded)),
-			Required: []string{"finishedAt"},
-		}, {
-			When:     whenEquals("status.type", string(protocol.MCPAuthorizationAttemptFailed)),
-			Required: []string{"finishedAt"},
-		}, {
-			When:     whenEquals("status.type", string(protocol.MCPAuthorizationAttemptUnconfirmed)),
-			Required: []string{"finishedAt"},
-		}, {
-			When:     whenEquals("status.type", string(protocol.MCPAuthorizationAttemptCanceled)),
-			Required: []string{"finishedAt"},
-		}},
-	})
-}
-
-func mcpRevisionRules(origin, revision string) []ConditionalRule {
-	return []ConditionalRule{
-		{When: whenEquals(origin, string(protocol.MCPOriginUser)), Required: []string{revision}},
-		{When: whenEquals(origin, string(protocol.MCPOriginInstallation)), Forbidden: []string{revision}},
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPServer](), Rules: []ConditionalRule{
+		{When: whenEquals("origin", string(protocol.MCPOriginUser)), Forbidden: []string{"release"}},
+		{When: whenEquals("origin", string(protocol.MCPOriginInstallation)), Required: []string{"release"}, Forbidden: []string{"currentAttemptId"}},
+		{When: whenEquals("state", string(protocol.MCPServerReady)), Required: []string{"toolCount"}},
+		{When: whenEquals("state", string(protocol.MCPServerFailed)), Required: []string{"problem"}},
+		{When: whenPresent("toolCount"), AllowedValues: []AllowedValueSet{{Field: "state", Values: []string{string(protocol.MCPServerReady)}}}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.UpdateMCPServerRequest](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"description", "enabled", "connection", "handshakeMs"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.TestMCPServerRequest](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"serverId", "draft"}},
+		{When: whenPresent("serverId"), Required: []string{"version"}},
+		{When: whenPresent("draft"), Forbidden: []string{"serverId", "version"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPAuthDetail](), Rules: []ConditionalRule{
+		{When: whenPresent("authorizationUrl"), AllowedValues: []AllowedValueSet{{Field: "attempt.state", Values: []string{string(protocol.MCPAuthorizationAuthorizing)}}}},
+	}})
+	rules := []ConditionalRule{
+		{When: whenEquals("state", string(protocol.MCPAuthorizationPending)), Forbidden: []string{"finishedAt"}},
+		{When: whenEquals("state", string(protocol.MCPAuthorizationAuthorizing)), Forbidden: []string{"finishedAt"}},
 	}
+	for _, state := range []protocol.MCPAuthorizationState{protocol.MCPAuthorizationConnected, protocol.MCPAuthorizationDenied, protocol.MCPAuthorizationExpired, protocol.MCPAuthorizationFailed, protocol.MCPAuthorizationCanceled} {
+		rules = append(rules, ConditionalRule{When: whenEquals("state", string(state)), Required: []string{"finishedAt"}})
+	}
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.MCPAuthorization](), Rules: rules})
 }
 
 func registerMCPValues(s *Shapes) {
-	handshake := []FieldConstraint{
-		{Field: "handshakeSeconds", Kind: ConstraintNonNegative},
-		{Field: "handshakeSeconds", Kind: ConstraintMaximum, Limit: duration.MaxSeconds},
-	}
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServer](), Constraints: append(requiredResourceIdentity("revision"), handshake...)})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateMCPServerRequest](), Constraints: handshake})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPDirectoryTarget](), Constraints: requiredResourceIdentity("expectedRevision")})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.MCPOrigin](),
-		Constraints: []FieldConstraint{{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()}},
-	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServerID](), Constraints: mcpServerName("name")})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPToolExposure](), Constraints: mcpRemoteToolItems("disabledTools")})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetMCPToolExposureRequest](), Constraints: mcpRemoteToolIdentity()})
-
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPServerState](),
-		Constraints: []FieldConstraint{
-			{Field: "toolCount", Kind: ConstraintNonNegative},
-			{Field: "toolCount", Kind: ConstraintMaximum, Limit: mcpserver.MaxRemoteToolsPerServer},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.MCPTool](),
-		Constraints: append(mcpRemoteToolIdentity(), FieldConstraint{Field: "modelName", Kind: ConstraintPattern, Value: tool.ModelNamePattern()}),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPAuthorizationAttemptRef](),
-		Constraints: []FieldConstraint{{
-			Field: "attemptId", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern(),
-		}},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPAuthorizationAttempt](),
-		Constraints: []FieldConstraint{
-			{Field: "id", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern()},
-		},
-	})
-	nonEmpty[protocol.MCPConnection](s, "url", "command")
-	nonEmpty[protocol.MCPConnectionInput](s, "url", "command")
-	nonEmpty[protocol.MCPAuthorizationChange](s, "value")
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPHeadersChange](),
-		Constraints: []FieldConstraint{
-			{Field: "value", Kind: ConstraintNonEmptyProperties},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.MCPEnvironmentChange](),
-		Constraints: []FieldConstraint{
-			{Field: "value", Kind: ConstraintNonEmptyProperties},
-		},
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.MCPServerCandidate](),
-		Constraints: append(mcpServerName("name"), handshake...),
-	})
+	nonEmpty[protocol.WriteRef](s, "id", "version")
+	nonEmpty[protocol.Executable](s, "id", "version", "label")
+	nonEmpty[protocol.MCPConnectionWrite](s, "url", "workspaceId")
+	nonEmpty[protocol.MCPConnection](s, "url", "workspaceId")
+	nonEmpty[protocol.MCPServerTarget](s, "serverId", "version")
+	nonEmpty[protocol.ListMCPServersRequest](s, "serverId")
+	nonEmpty[protocol.TestMCPServerRequest](s, "serverId", "version")
+	nonEmpty[protocol.ListMCPToolsRequest](s, "serverId")
+	nonEmpty[protocol.ListMCPExposureRequest](s, "serverId")
+	nonEmpty[protocol.MCPExposure](s, "version", "serverId", "toolId")
+	nonEmpty[protocol.SetMCPToolExposureRequest](s, "version", "serverId", "toolId")
+	nonEmpty[protocol.MCPAuthDetail](s, "authorizationUrl")
+	serverName := mcpServerName("name")
+	maxHandshake := FieldConstraint{Field: "handshakeMs", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds}
+	positive := FieldConstraint{Field: "handshakeMs", Kind: ConstraintPositive}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServerDraft](), Constraints: []FieldConstraint{serverName, positive, maxHandshake}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateMCPServerRequest](), Constraints: []FieldConstraint{positive, maxHandshake, {Field: "serverId", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPServer](), Constraints: []FieldConstraint{
+		serverName, maxHandshake, {Field: "id", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "handshakeMs", Kind: ConstraintNonNegative},
+		{Field: "toolCount", Kind: ConstraintNonNegative}, {Field: "toolCount", Kind: ConstraintMaximum, Limit: mcpserver.MaxRemoteToolsPerServer},
+		{Field: "currentAttemptId", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern()},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPTool](), Constraints: []FieldConstraint{
+		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "serverId", Kind: ConstraintNonEmpty},
+		{Field: "name", Kind: ConstraintPattern, Value: mcpserver.RemoteToolNamePattern()},
+		{Field: "modelName", Kind: ConstraintPattern, Value: tool.ModelNamePattern()},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPAuthorizationRequest](), Constraints: []FieldConstraint{{Field: "attemptId", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern()}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.MCPAuthorization](), Constraints: []FieldConstraint{
+		{Field: "id", Kind: ConstraintPattern, Value: mcpapp.AuthorizationAttemptIDPattern()},
+		{Field: "version", Kind: ConstraintNonEmpty}, {Field: "serverId", Kind: ConstraintNonEmpty},
+	}})
 }
 
-func mcpServerName(field string) []FieldConstraint {
-	return []FieldConstraint{{Field: field, Kind: ConstraintPattern, Value: identity.MCPServerNamePattern()}}
-}
-
-func mcpRemoteToolIdentity() []FieldConstraint {
-	return []FieldConstraint{{Field: "name", Kind: ConstraintPattern, Value: mcpserver.RemoteToolNamePattern()}}
-}
-
-func mcpRemoteToolItems(field string) []FieldConstraint {
-	return []FieldConstraint{
-		{Field: field, Kind: ConstraintMaxItems, Limit: mcpserver.MaxRemoteToolsPerServer},
-		{Field: field, Kind: ConstraintUniqueItems},
-		{Field: field, Kind: ConstraintPatternItems, Value: mcpserver.RemoteToolNamePattern()},
-	}
+func mcpServerName(field string) FieldConstraint {
+	return FieldConstraint{Field: field, Kind: ConstraintPattern, Value: identity.MCPServerNamePattern()}
 }

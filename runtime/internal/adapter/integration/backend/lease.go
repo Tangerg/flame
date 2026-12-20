@@ -49,7 +49,7 @@ func (l *Lease) Call(ctx context.Context, export string, call func(context.Conte
 	if !found {
 		return frame.ErrContractMismatch
 	}
-	release, err := l.backends.config.Grants.open(ctx, l.root, l.actor, scoped)
+	release, err := l.backends.config.Grants.open(ctx, l.root, l.actor.WithExport(source.Export, source.Contract.Name, source.Contract.Digest), scoped)
 	if err != nil {
 		return err
 	}

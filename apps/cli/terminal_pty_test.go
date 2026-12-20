@@ -21,8 +21,10 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -160,9 +162,9 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 		"FLAME_TEST_EDITOR_INPUT": capture,
 	})
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, environment)
+	remote := runtimefixture.StartService(t, workspace, environment)
 	const original = "  First paragraph.\n\n"
-	session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
+	session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token), "--workspace", workspace, "--mouse=false", "--notifications=false", original)
 	waitForVisibleTerminalText(t, session, "First paragraph.")
 	writeTerminalInput(t, session, "\x05")
 	waitForVisibleTerminalText(t, session, "updated prompt from external editor")
@@ -190,8 +192,8 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 		"FLAME_TEST_EDITOR_INPUT": capture,
 	})
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	remote := runtimefixture.StartService(t, workspace, environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	open := func(flags ...string) *ptytest.Session {
 		t.Helper()
 		session := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, append(flags, "--mouse=false", "--notifications=false")...)
@@ -266,7 +268,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	requireFullViewportDialog(t, narrow, "Tool approval")
 	writeTerminalInput(t, session, "\x1b")
 	waitForVisibleTerminalText(t, session, "tab approval")
-	if pending := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)).Interrupts; len(pending) != 1 {
+	if pending := readPTYSession(t, observePTYRuntime(t, hosted.remote)).Interrupts; len(pending) != 1 {
 		t.Fatalf("reading the conversation resolved the pending approval: %+v", pending)
 	}
 	writeTerminalInput(t, session, "\t")
@@ -279,7 +281,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Tool approval", "123jkz_NARROW_APPROVAL_MARKER_WIDE_MARKER")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
-	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
 	}
@@ -303,7 +305,7 @@ func TestInteractiveEscapeKeepsTheRunAndFollowUp(t *testing.T) {
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 22}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame", "enter send")
 	writeTerminalInput(t, session, "start a long run\r")
@@ -330,7 +332,7 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect this\r")
@@ -369,7 +371,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	requirePTY(t)
 	provider, dispatched := runtimefixture.HoldModelCall(t)
 	hosted := startTestRuntime(t, provider)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	config := filepath.Join(t.TempDir(), "queue.yaml")
 	if err := os.WriteFile(config, []byte("keys:\n  newline: ['f4']\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -476,7 +478,7 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "unsent edit", "tab prompt")
 	writeTerminalInput(t, session, "\t\r")
 	waitForVisibleTerminalText(t, session, "unsent edit", "Ask flame", "complete", "tab read")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -502,11 +504,11 @@ func startPausedInteractiveModel(t *testing.T) (hostedTestRuntime, func()) {
 
 func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "enter queue")
 	writeTerminalInput(t, session, "\x1b[200~follow up\nkeep draft!\x1b[201~\x1b[D\t")
 	waitForVisibleTerminalText(t, session, "tab prompt", "keep draft!")
 	writeTerminalInput(t, session, "v")
@@ -560,7 +562,7 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
-	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "enter queue")
 	writeTerminalInput(t, session, "keep draft!\x1b[D\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "esc cancel")
 	writeTerminalInput(t, session, "exercise")
@@ -600,15 +602,18 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
-func TestInteractiveSearchRevealsFinishedReasoningAndPromptReusePreservesDraft(t *testing.T) {
+func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review this change\r")
 	waitForVisibleTerminalText(t, session, "Inspecting", "enter queue")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "All clear", "collapsed", "enter send")
+	waitForVisibleTerminalText(t, session, "All clear", "Inspecting the changes", "enter send")
+	if bytes.Contains(session.Transcript().Bytes(), []byte("not-public-model-evidence")) {
+		t.Fatal("private model reasoning was displayed")
+	}
 	writeTerminalInput(t, session, "再试 !\x1b[D\x06Inspecting")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "❯ Inspecting", "1/1")
 	writeTerminalInput(t, session, "\r")
@@ -622,7 +627,7 @@ func TestInteractiveSearchRevealsFinishedReasoningAndPromptReusePreservesDraft(t
 	writeTerminalInput(t, session, "\x1f")
 	waitForVisibleTerminalText(t, session, "再试 !", "enter send", "esc clear")
 	writeTerminalInput(t, session, "\x1b[27u")
-	usage := waitForVisibleTerminalText(t, session, "再试 !", "search cleared", "collapsed", "↑400")
+	usage := waitForVisibleTerminalText(t, session, "再试 !", "search cleared", "All clear", "↑400")
 	clickTerminalLabel(t, session, usage, "↑400")
 	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
 	writeTerminalInput(t, session, "\x1b[27u")
@@ -671,7 +676,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "draft", "> item 你好", "> item two", "enter send")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Ask flame", "complete", "enter send")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Session.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -683,9 +688,9 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
-func TestInteractiveStreamingReasoningKeepsEarlierEvidenceAccessible(t *testing.T) {
+func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 20}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const prompt = "trace a long investigation"
@@ -710,7 +715,7 @@ func TestInteractiveStreamingReasoningKeepsEarlierEvidenceAccessible(t *testing.
 	writeTerminalInput(t, session, "\x1b[D")
 	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "draft")
+	waitForVisibleTerminalText(t, session, "complete", "collapsed", "draft")
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "Reader", "Initial evidence")
 	writeTerminalInput(t, session, "\x1b[F")
@@ -720,7 +725,7 @@ func TestInteractiveStreamingReasoningKeepsEarlierEvidenceAccessible(t *testing.
 
 func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 92, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review this change\r")
@@ -741,15 +746,14 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reader", "Markdown", "Inspecting the changes")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "complete", "All clear", "collapsed", "tab prompt")
+	waitForVisibleTerminalText(t, session, "complete", "collapsed", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
-	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "thinking")
-	clickTerminalLabel(t, session, screen, "thinking")
+	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "flame")
+	clickTerminalLabel(t, session, screen, "flame")
 	waitForVisibleTerminalText(t, session, "collapsed", "right expand")
 	writeTerminalInput(t, session, "\x1b[C")
 	waitForVisibleTerminalText(t, session, "Inspecting the changes")
-	writeTerminalInput(t, session, "\x1b[B\x05")
-	waitForVisibleTerminalText(t, session, "collapsed", "All clear", "alt+m source")
+	waitForVisibleTerminalText(t, session, "Inspecting the changes", "All clear", "alt+m source")
 	writeTerminalInput(t, session, "\x0b\x1bm")
 	waitForVisibleTerminalText(t, session, "Reader", "**All clear**", "    pass")
 	writeTerminalInput(t, session, "\x06")
@@ -774,7 +778,7 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 
 func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect first\r")
@@ -784,7 +788,7 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\th")
 	waitForVisibleTerminalText(t, session, "VIM", "collapsed", "l expand")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "All clear", "i prompt")
+	waitForVisibleTerminalText(t, session, "complete", "collapsed", "i prompt")
 	writeTerminalInput(t, session, "ElGr")
 	waitForVisibleTerminalText(t, session, "Reader", "**All clear**")
 	writeTerminalInput(t, session, "\x1b")
@@ -806,12 +810,12 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 
 func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 25}, nil, "--vim-mode")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/rename Code review\r")
 	waitForVisibleTerminalText(t, session, "renamed session to Code review")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
@@ -859,7 +863,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 
 func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(t *testing.T) {
 	resume := make(chan struct{})
-	model := runtimefixture.StreamReasoning(t, resume)
+	model := runtimefixture.StreamReply(t, resume)
 	entered := make(chan struct{}, 2)
 	hosted := startPTYRuntime(t, func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -870,7 +874,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 	})
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "original draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+n new")
@@ -963,7 +967,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/rename Design\r")
 	waitForVisibleTerminalText(t, session, "renamed session to Design")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	design := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "design draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
@@ -998,7 +1002,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 
 func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	local := t.TempDir()
 	for file, content := range map[string]string{
 		filepath.Join(local, "brief.txt"):            "LOCAL_BRIEF",
@@ -1009,7 +1013,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 105, Rows: 27}, nil, "--cwd", local, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
@@ -1073,9 +1077,8 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 			}
 			continue
 		}
-		if len(prompts) != 2 || !strings.Contains(prompts[0], "LOCAL_BRIEF") || strings.Contains(prompts[0], "QUEUED_NOTES") ||
-			!strings.Contains(prompts[1], "QUEUED_NOTES") || strings.Contains(prompts[1], "LOCAL_BRIEF") ||
-			strings.Contains(strings.Join(prompts, ""), "REMOTE_BRIEF") {
+		requireStoredAttachments(t, hosted.remote, item.ID, "LOCAL_BRIEF", "QUEUED_NOTES")
+		if len(prompts) != 2 || !strings.Contains(prompts[0], "Check brief") || !strings.Contains(prompts[1], "Confirm scope") || strings.Contains(strings.Join(prompts, ""), "REMOTE_BRIEF") {
 			t.Fatalf("unexpected attachment delivery: %q", prompts)
 		}
 	}
@@ -1107,7 +1110,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 			t.Fatal(err)
 		}
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	other, err := connection.CreateSession(t.Context(), project)
 	if err != nil {
 		t.Fatal(err)
@@ -1182,7 +1185,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	source := readPTYSession(t, connection).Session
@@ -1255,7 +1258,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	provider := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(provider.Close)
 	dir := t.TempDir()
-	hosted := hostedTestRuntime{workspace: dir, endpoint: runtimefixture.StartService(t, dir, terminalTestEnvironment(t, map[string]string{
+	hosted := hostedTestRuntime{workspace: dir, remote: runtimefixture.StartService(t, dir, terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": provider.URL,
 	}))}
@@ -1267,7 +1270,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	if err := os.WriteFile(path, pixel, 0600); err != nil {
 		t.Fatal(err)
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 27}, nil, "--cwd", dir, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	source := readPTYSession(t, connection).Session
@@ -1313,7 +1316,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 
 func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	project := filepath.Join(hosted.workspace, "mobile")
 	if err := os.Mkdir(project, 0700); err != nil {
 		t.Fatal(err)
@@ -1367,7 +1370,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 			t.Fatalf("prepare test repository: %v, %s", err, output)
 		}
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 26}, nil, "dashboard")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, session, "\x17")
@@ -1384,7 +1387,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	}
 	task := catalog.Tasks[0]
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
-	if err != nil || len(page.Items) != 2 || task.Workspace.Path == task.Source.Path ||
+	if err != nil || len(page.Items) != 2 || task.Workspace.ID == catalog.Source.ID ||
 		!slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
 			return item.Workspace.Path == task.Workspace.Path && item.Status == protocol.SessionStatusIdle
 		}) {
@@ -1395,7 +1398,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	writeTerminalInput(t, session, "Source")
 	waitForVisibleTerminalText(t, session, "❯ Source  ", "Source ·")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Dispatch in "+filepath.Base(task.Source.Path))
+	waitForVisibleTerminalText(t, session, "Dispatch in "+filepath.Base(catalog.Source.Path))
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	quitInteractiveSession(t, session)
@@ -1405,7 +1408,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session
 	writeTerminalInput(t, session, "untouched draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
@@ -1447,7 +1450,8 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 		t.Fatalf("reviewed root = %+v, %v", finished, err)
 	}
 	for _, item := range target.Interrupts {
-		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(item))
+		target := item.Target()
+		blocks, err := connection.ReadRunTranscript(t.Context(), target.SessionKey, target.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1455,9 +1459,7 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 			if _, approval := item.(conversation.Approval); approval {
 				return block.Tool != nil && block.Tool.Name == "shell" && strings.Contains(block.Tool.Output, "original")
 			}
-			q := block.Question
-			return q != nil && len(q.Answers) == 3 && slices.Equal(q.Answers[0], []string{"ship safely"}) &&
-				slices.Equal(q.Answers[1], []string{"Darwin"}) && slices.Equal(q.Answers[2], []string{"Unit"})
+			return block.ID == target.ItemID && reviewedChoices(block, "Unit")
 		}) {
 			t.Fatalf("missing reviewed decision for %T: %+v", item, blocks)
 		}
@@ -1469,12 +1471,12 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 
 func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 97, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "check the release\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
@@ -1547,7 +1549,7 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 			t.Fatal(err)
 		}
 	}
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	config := filepath.Join(t.TempDir(), "cli.yaml")
 	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['f2 f3', 'ctrl+n']\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -1625,7 +1627,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Listening")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "❯ 你好 world", "voice input added to draft")
-	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint)); len(snapshot.Runs) != 0 {
+	if snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote)); len(snapshot.Runs) != 0 {
 		t.Fatal("dictation submitted a Run without the user's send gesture")
 	}
 	writeTerminalInput(t, session, "\r")
@@ -1635,7 +1637,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 
 func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
 	resume := make(chan struct{})
-	hosted := startPTYRuntime(t, runtimefixture.StreamReasoning(t, resume))
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	path := filepath.Join(t.TempDir(), "speech")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf 'partial answer'\nexit 7\n"), 0700); err != nil {
 		t.Fatal(err)
@@ -1681,7 +1683,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 	if strings.Contains(strings.Join(resumed.Rows(), "\n"), protocol.ProblemProviderRejected) {
 		t.Fatal("the status report leaked into the conversation")
 	}
-	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Failed {
 		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
 	}
@@ -1704,7 +1706,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "renamed session to Morning review", "Ask flame")
 	writeTerminalInput(t, session, "\x13\r")
 	waitForVisibleTerminalText(t, session, "saved draft", "input received", "complete")
-	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if snapshot.Session.Title != "Morning review" || len(snapshot.Runs) != 1 {
 		t.Fatalf("command or original prompt was lost: %+v", snapshot)
 	}
@@ -1762,7 +1764,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, size, nil)
 
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
 
 	minimal := ptytest.Size{Cols: 1, Rows: 1}
@@ -1789,6 +1791,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if !lastIsQuestion {
 		waitForVisibleTerminalText(t, session, "╭─Tool approval", "Approve shell")
 		writeTerminalInput(t, session, "\r")
+		confirmEditedApproval(t, session)
 	}
 	waitForVisibleTerminalText(t, session, "╭─Review interrupts")
 	writeTerminalInput(t, session, "\r")
@@ -1800,13 +1803,14 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	}
 	edited, answered := false, false
 	for _, interrupt := range pending {
-		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(interrupt))
+		target := interrupt.Target()
+		blocks, err := connection.ReadRunTranscript(t.Context(), target.SessionKey, target.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, block := range blocks {
-			if q := block.Question; q != nil && len(q.Answers) == 3 {
-				answered = slices.Equal(q.Answers[0], []string{"ship safely"}) && slices.Equal(q.Answers[1], []string{"Darwin"}) && slices.Equal(q.Answers[2], []string{"Unit", "Integration"})
+			if block.ID == target.ItemID && reviewedChoices(block, "Unit, Integration") {
+				answered = true
 			}
 			if tool := block.Tool; tool != nil && tool.Name == "shell" {
 				edited = tool.Command == "printf edited" && strings.Contains(tool.Output, "edited")
@@ -1816,7 +1820,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if !edited || !answered {
 		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
 	}
-	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
 	rules := decodeCommandJSON[protocol.RuleSet](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
 	if len(rules.Data) != 1 || rules.Data[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Data[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Data)
@@ -1852,7 +1856,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	size := ptytest.Size{Cols: len(hosted.workspace) + max(len(title), len(runtimefixture.MaintenanceReply)) + 48, Rows: 28}
 	session := startTerminalPTY(t, hosted, size, nil)
 
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
 	// The parked Run can finish naming the Session after cancellation is visible.
@@ -1884,7 +1888,8 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 		t.Fatalf("root outcomes after reentry = %v", outcomes)
 	}
 	for _, interrupt := range pending {
-		blocks, err := connection.ReadRunTranscript(t.Context(), conversation.InterruptRunID(interrupt))
+		target := interrupt.Target()
+		blocks, err := connection.ReadRunTranscript(t.Context(), target.SessionKey, target.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1910,6 +1915,16 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	return pending
 }
 
+func reviewedChoices(block conversation.Block, checks string) bool {
+	return block.Kind == conversation.BlockNotice && strings.Contains(block.Text, "Describe intent · ship safely\n") && strings.Contains(block.Text, "Choose platform · Darwin\n") && strings.HasSuffix(block.Text, "Choose checks · "+checks)
+}
+
+func confirmEditedApproval(t *testing.T, session *ptytest.Session) {
+	t.Helper()
+	waitForVisibleTerminalText(t, session, "Approval preview", "printf edited", "workspace", "Confirm")
+	writeTerminalInput(t, session, "\x1b[B\r")
+}
+
 func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversation.Interrupt, edit bool) {
 	t.Helper()
 	for _, interrupt := range pending {
@@ -1930,6 +1945,9 @@ func answerPTYReview(t *testing.T, session *ptytest.Session, pending []conversat
 				writeTerminalInput(t, session, "2\x1b[C\x1b[C\x1b[C\x1b[D")
 			}
 			writeTerminalInput(t, session, "\r")
+			if edit {
+				confirmEditedApproval(t, session)
+			}
 		case conversation.Question:
 			waitForVisibleTerminalText(t, session, "╭─Question · 1/3", "Describe intent")
 			writeTerminalInput(t, session, "ship safely\r")
@@ -1968,7 +1986,7 @@ func startTerminalPTY(t *testing.T, hosted hostedTestRuntime, size ptytest.Size,
 	if environment == nil {
 		environment = map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
 	}
-	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
+	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
 	return launchTerminalPTY(t, size, env, append([]string{"--workspace", hosted.workspace}, flags...)...)
 }
 
@@ -1986,16 +2004,16 @@ func launchTerminalPTY(t *testing.T, size ptytest.Size, env []string, flags ...s
 	return session
 }
 
-func observePTYRuntime(t *testing.T, endpoint string) *runtimebinding.Connection {
+func observePTYRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *runtimebinding.Connection {
 	t.Helper()
-	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})
 	ctx := t.Context()
-	connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: endpoint})
+	connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: remote.Endpoint})
 	if err != nil {
 		t.Fatal(err)
 	}

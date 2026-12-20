@@ -3,7 +3,7 @@ import { Icon } from "@/ui/icons/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useSlashCommandStarters } from "@/features/composer/public/extensionPoints";
 import { useCanSendToAgent } from "@/features/agent/public/input";
-import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
+import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
@@ -21,9 +21,11 @@ export function StarterItems({
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const { data: providers } = useProviders();
   const available = canSend && runtimeAvailable && !needsProviderSetup(providers);
-  const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
-  const listing = useWorkspaceListFiles(available && cwd ? { cwd, limit: 32 } : undefined);
-  const files = listing.isSuccess ? listing.data.items.filter(({ type }) => type === "file") : [];
+  const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
+  const listing = useWorkspaceListFiles(
+    available && workspaceId ? { workspaceId, limit: 32 } : undefined,
+  );
+  const files = listing.isSuccess ? listing.data.items.filter(({ kind }) => kind === "file") : [];
   const material = files.some(({ name }) => /\.(csv|tsv)$/i.test(name))
     ? "compare"
     : files.some(({ name }) => /\.(md|txt)$/i.test(name))

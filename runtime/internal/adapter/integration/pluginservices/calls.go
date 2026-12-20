@@ -4,17 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -23,10 +23,6 @@ type installedCall struct {
 	calls   *CommandCalls
 	request plugins.CallRequest
 	method  frame.Method
-}
-
-func (c *CommandCalls) Command(ctx context.Context, id string) (*plugin.Command, error) {
-	return c.routing.Get(ctx, id)
 }
 
 func (c *CommandCalls) RetireCommand(ctx context.Context, id string, receipt operation.Reply[struct{}]) error {
@@ -51,10 +47,6 @@ func admitCaller(ctx context.Context) error {
 		return fmt.Errorf("%w: a backend calls collaborators through its own imports", plugin.ErrInvalid)
 	}
 	return nil
-}
-
-func (c *CommandCalls) ResolvePoint(ctx context.Context, contract *plugincontract.Point, target plugincontract.PointContext, order []plugins.PointReference) ([]plugins.PointBinding, error) {
-	return plugins.ResolvePoint(ctx, c.framework, c.installations, contract, target, order)
 }
 
 func (c *installedCall) Kind() frame.MethodKind { return c.method.Kind() }
@@ -94,28 +86,43 @@ func (c *installedCall) accepts(record plugin.CommandBinding) error {
 
 func (c *installedCall) target(identity.InstallationID) framecall.Target { return c.request.Target }
 
-func (c *installedCall) route(send frame.Send[framevalue.JSON]) commandRoute {
-	return commandRoute{send: send, method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
-}
-
-func (c *installedCall) Invoke(ctx context.Context, send frame.Send[framevalue.JSON]) (_ framevalue.JSON, returned error) {
-	if c.method.Streaming() != (send != nil) {
-		return framevalue.JSON{}, plugin.ErrInvalid
-	}
+func (c *installedCall) Open(ctx context.Context) (plugins.OpenedCall, error) {
 	if c.Kind() == frame.Command {
-		reply, err := invokeRawCommand(ctx, c.calls, c.route(send), framevalue.JSON.Validate)
-		return reply.value, err
+		route := commandRoute{streaming: c.method.Streaming(), method: c.request.Method, input: c.request.Input, resolve: c.resolve, target: c.target, accepts: c.accepts}
+		return c.calls.beginCommand(ctx, route)
 	}
 	ctx, query, err := c.openQuery(ctx)
 	if err != nil {
-		return framevalue.JSON{}, err
+		return plugins.OpenedCall{}, err
 	}
-	defer func() { returned = errors.Join(returned, query.lease.Close()) }()
 	invocation, err := frame.NewQueryInvocation(c.request.Method, c.request.Input)
 	if err != nil {
-		return framevalue.JSON{}, err
+		return plugins.OpenedCall{}, errors.Join(err, query.lease.Close())
 	}
-	return invokeExport(ctx, query.lease, query.location.ContributionID.String(), invocation, send)
+	invoke := leasedInvocation(ctx, query.lease.Close, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		return invokeExport(ctx, query.lease, query.location.ContributionID.String(), invocation, send)
+	})
+	return plugins.OpenedCall{Invoke: invoke}, nil
+}
+
+// Cancellation can arrive after admission but before a stream is consumed.
+// Only the first consumer or the cancellation callback may own the lease.
+func leasedInvocation(ctx context.Context, closeLease func() error, invoke plugins.Invocation) plugins.Invocation {
+	take := context.AfterFunc(ctx, func() {
+		if err := closeLease(); err != nil {
+			slog.ErrorContext(ctx, "release abandoned plugin invocation", telemetry.Error(err))
+		}
+	})
+	return func(send frame.Send[framevalue.JSON]) (_ framevalue.JSON, returned error) {
+		if !take() {
+			if err := context.Cause(ctx); err != nil {
+				return framevalue.JSON{}, err
+			}
+			return framevalue.JSON{}, frame.ErrConflict
+		}
+		defer func() { returned = errors.Join(returned, closeLease()) }()
+		return invoke(send)
+	}
 }
 
 func invokeExport(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, send frame.Send[framevalue.JSON], scoped ...frame.Implementation) (framevalue.JSON, error) {
@@ -124,10 +131,8 @@ func invokeExport(ctx context.Context, lease *backend.Lease, export string, invo
 		var err error
 		if send == nil {
 			result, err = service.Invoke(ctx, invocation)
-		} else if streaming, ok := service.(frame.StreamingService); ok {
-			result, err = streaming.Stream(ctx, invocation, send)
 		} else {
-			return frame.ErrContractMismatch
+			result, err = service.Stream(ctx, invocation, send)
 		}
 		return err
 	}, scoped...)
@@ -167,16 +172,16 @@ func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (f
 	}
 	method, found := request.Contract.Method(request.Method)
 	if !found {
-		return frame.Method{}, plugin.ErrInvalid
+		return frame.Method{}, plugins.ErrUnknownOperation
 	}
 	if plugins.HostOperation(request.Contract.Config().Reference, method) {
 		return frame.Method{}, plugins.ErrAudienceForbidden
 	}
 	if err := request.Target.Validate(); err != nil {
-		return frame.Method{}, errors.Join(plugin.ErrInvalid, err)
+		return frame.Method{}, errors.Join(plugins.ErrTarget, err)
 	}
 	if request.Target.Scope != method.Target() || request.Target.Scope == extension.ScopeInstallation && request.Target.Reference != request.Installation.String() {
-		return frame.Method{}, plugin.ErrInvalid
+		return frame.Method{}, plugins.ErrTarget
 	}
 	if err := request.Input.Validate(); err != nil {
 		return frame.Method{}, errors.Join(plugin.ErrInvalid, err)
@@ -191,7 +196,7 @@ func admitCallRequest(request plugins.CallRequest, delivery plugins.Delivery) (f
 		expected = plugins.Streaming
 	}
 	if delivery != expected {
-		return frame.Method{}, plugin.ErrInvalid
+		return frame.Method{}, plugins.ErrDelivery
 	}
 	return method, nil
 }

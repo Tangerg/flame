@@ -1,200 +1,115 @@
 import type { Translate } from "@flame/component-sdk";
-import type { ContentBlock, TrajectoryEntry } from "@flame/runtime-client/wire";
 import { stringifyJSON } from "@frame/sdk/json";
-import { type Tone } from "@flame/ui";
+import type { Tone } from "@flame/ui";
+import type { ObservationRow } from "./evidence";
 
-export const runId = (row: TrajectoryEntry) =>
-  row.type === "run"
-    ? row.run.id
-    : row.type === "model"
-      ? row.model.runId
-      : row.type === "endpoint"
-        ? (row.endpoint.runId ?? "")
-        : row.item.runId;
+export const runId = (row: ObservationRow) => row.trace.runId ?? "";
 
-// A denied or canceled tool call reads as a normal end but still deserves a look.
-export function needsAttention(row: TrajectoryEntry): boolean {
-  if (row.type !== "item") {
-    const tone = statusTone(row);
-    return tone === "warning" || tone === "danger";
+export function category(row: ObservationRow) {
+  if (row.kind === "item") {
+    if (row.item.kind === "tool") return "toolCall";
+    if (row.item.body.type === "message") return "message";
+    return row.item.kind;
   }
+  if (row.kind === "invocation") return "model";
+  if (row.kind === "attempt") return "endpoint";
+  return row.kind;
+}
+
+function approval(row: ObservationRow) {
+  if (row.kind !== "item" || row.item.body.type !== "tool") return;
+  const decision = row.item.body.decisions.at(-1)?.decision;
+  if (decision === "deny") return "deny";
+  if (decision === "allow") return "approve";
+}
+
+function state(row: ObservationRow) {
+  switch (row.kind) {
+    case "run":
+      return row.run.outcome?.kind ?? row.run.status;
+    case "invocation":
+      return row.call.state;
+    case "attempt":
+      switch (row.attempt.state) {
+        case "reserved":
+          return "reserved";
+        case "sent":
+          return "sent";
+        case "succeeded":
+          return "completed";
+        case "notSent":
+          return "notSent";
+        default:
+          return row.attempt.state;
+      }
+    case "item":
+      switch (row.item.state) {
+        case "open":
+          return "running";
+        case "settled":
+          return "completed";
+        default:
+          return row.item.state;
+      }
+    case "trace":
+      return;
+  }
+}
+export function statusTone(row: ObservationRow): Tone {
+  if (approval(row) === "deny") return "default";
+  switch (state(row)) {
+    case "running":
+    case "started":
+    case "sent":
+    case "reserved":
+      return "accent";
+    case "waiting":
+    case "unknown":
+    case "notSent":
+      return "warning";
+    case "failed":
+    case "lost":
+    case "timedOut":
+      return "danger";
+    default:
+      return "default";
+  }
+}
+export function needsAttention(row: ObservationRow) {
+  const tone = statusTone(row);
   return (
-    row.item.status === "incomplete" ||
-    (row.item.type === "toolCall" &&
-      (row.item.approvalDecision === "deny" || Boolean(row.item.error)))
+    tone === "danger" ||
+    tone === "warning" ||
+    approval(row) === "deny" ||
+    row.trace.effects.some(
+      (effect) => effect.state === "failed" || effect.state === "unknown",
+    ) ||
+    (row.kind === "item" &&
+      row.item.body.type === "tool" &&
+      Boolean(row.item.body.problem))
   );
 }
-
-type RunRow = Extract<TrajectoryEntry, { type: "run" }>["run"];
-type ObservationState =
-  | Extract<TrajectoryEntry, { type: "model" }>["model"]["state"]
-  | Extract<TrajectoryEntry, { type: "endpoint" }>["endpoint"]["state"];
-type ItemRow = Extract<TrajectoryEntry, { type: "item" }>["item"];
-type ItemStatus = ItemRow["status"];
-type ToolCallFailure = NonNullable<
-  Extract<ItemRow, { type: "toolCall" }>["error"]
->["type"];
-
-const RUN_TONE = {
-  running: "accent",
-  waiting: "warning",
-  failed: "danger",
-  timedOut: "danger",
-  lost: "danger",
-  completed: "default",
-  canceled: "default",
-  finished: "default",
-} as const satisfies Record<
-  NonNullable<RunRow["outcome"]>["kind"] | RunRow["status"],
-  Tone
->;
-const OBSERVATION_TONE = {
-  started: "accent",
-  completed: "default",
-  failed: "danger",
-  unknown: "warning",
-} as const satisfies Record<ObservationState, Tone>;
-const ITEM_TONE = {
-  running: "accent",
-  completed: "default",
-  incomplete: "warning",
-} as const satisfies Record<ItemStatus, Tone>;
-const CANCELED_TOOL_ENDS = new Set<ToolCallFailure>([
-  "tool_canceled",
-  "child_run_canceled",
-]);
-
-export function statusTone(row: TrajectoryEntry): Tone {
-  switch (row.type) {
-    case "run":
-      return RUN_TONE[row.run.outcome?.kind ?? row.run.status];
-    case "model":
-      return OBSERVATION_TONE[row.model.state];
-    case "endpoint":
-      return OBSERVATION_TONE[row.endpoint.state];
-  }
-  const item = row.item;
-  if (item.type === "toolCall") {
-    if (
-      item.approvalDecision === "deny" ||
-      (item.error !== undefined && CANCELED_TOOL_ENDS.has(item.error.type))
-    )
-      return "default";
-    if (item.error) return "danger";
-  }
-  return ITEM_TONE[item.status];
-}
-
-export function evidence(row: TrajectoryEntry): TrajectoryEntry {
-  if (
-    row.type !== "item" ||
-    row.item.type !== "reasoning" ||
-    !row.item.redacted
-  )
-    return row;
-  const { text: _redacted, ...item } = row.item;
-  return { ...row, item };
-}
-
-function searchable(row: TrajectoryEntry): string {
-  const recorded = evidence(row);
-  if (recorded.type !== "item") return stringifyJSON(recorded);
-  const item = recorded.item;
-  if (item.type === "userMessage")
-    return stringifyJSON({
-      ...recorded,
-      item: { ...item, input: searchableContent(item.input) },
-    });
-  if (item.type === "agentMessage" && item.content)
-    return stringifyJSON({
-      ...recorded,
-      item: { ...item, content: searchableContent(item.content) },
-    });
-  return stringifyJSON(recorded);
-}
-
-// Keep recorded tool arguments intact. Only message image bytes are opaque encoding.
-function searchableContent(blocks: readonly ContentBlock[]) {
-  return blocks.map((part) => {
-    if (part.type !== "image") return part;
-    const { data: _bytes, ...metadata } = part;
-    return metadata;
-  });
-}
-
-// The ordinary end of a record; rows name only the states that differ from it.
-const ORDINARY_END = new Set(["state.completed", "state.finished"]);
-
-// An incomplete tool call names its cause rather than its bare status.
-function itemStateKey(item: ItemRow): string {
-  if (item.type !== "toolCall" || item.status !== "incomplete" || !item.error)
-    return `state.${item.status}`;
-  if (item.approvalDecision === "deny") return "approval.deny";
-  return CANCELED_TOOL_ENDS.has(item.error.type)
-    ? "state.canceled"
-    : "state.failed";
-}
-
-export function readable(
-  row: TrajectoryEntry,
-  t: Translate,
-): {
-  state: string;
-  ordinary: boolean;
-  approval?: string;
-  approvalInline?: string;
-} {
-  const key =
-    row.type === "run"
-      ? `state.${row.run.outcome?.kind ?? row.run.status}`
-      : row.type === "model"
-        ? `state.${row.model.state}`
-        : row.type === "endpoint"
-          ? `state.${row.endpoint.state}`
-          : itemStateKey(row.item);
-  const state = t(key);
-  const ordinary = ORDINARY_END.has(key);
-  const decision =
-    row.type === "item" && row.item.type === "toolCall"
-      ? row.item.approvalDecision
-      : undefined;
-  if (!decision) return { state, ordinary };
-  const approvalKey = `approval.${decision}`;
-  const approval = t(approvalKey);
+export function readable(row: ObservationRow, t: Translate) {
+  const decision = approval(row);
+  const status = state(row);
+  const label = decision ? t(`approval.${decision}`) : undefined;
+  const denied = decision === "deny";
   return {
-    state,
-    ordinary,
-    approval,
-    // A denial already named as the state is not repeated in the summary.
+    state: denied ? label : status ? t(`state.${status}`) : undefined,
+    ordinary:
+      !denied && (!status || status === "completed" || status === "finished"),
+    approval: label,
     approvalInline:
-      approvalKey === key
-        ? undefined
-        : t("approval.inline", { decision: approval }),
+      label && !denied ? t("approval.inline", { decision: label }) : undefined,
   };
 }
-
-export function matches(
-  row: TrajectoryEntry,
-  query: string,
-  t: Translate,
-): boolean {
+export function matches(row: ObservationRow, query: string, t: Translate) {
   if (!query) return true;
   const { state, approval, approvalInline } = readable(row, t);
-  return [searchable(row), state, approval, approvalInline].some((text) =>
+  return [stringifyJSON(row), state, approval, approvalInline].some((text) =>
     text?.toLocaleLowerCase().includes(query),
   );
 }
-
-export function identity(row: TrajectoryEntry): string {
-  return row.type === "run"
-    ? row.run.id
-    : row.type === "model"
-      ? row.model.callId
-      : row.type === "endpoint"
-        ? row.endpoint.id
-        : row.item.id;
-}
-
-export function recordKey(row: TrajectoryEntry): string {
-  return `${row.type}:${identity(row)}`;
+export function recordKey(row: ObservationRow) {
+  return row.trace.id;
 }

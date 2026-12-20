@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -32,14 +33,14 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	cfg.modelProviders = testChatResolver(client)
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
-	ctx, stop := context.WithTimeout(protocolLifecycleContext(t.Context()), lifecycleWaitBudget(t))
+	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Session with committed cleanup"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Session with committed cleanup"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	archive, err := runtime.api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-	if err != nil || archive.Artifact == nil {
+	archive, err := runtime.api.exportArchive(ctx, session.ID)
+	if err != nil || archive == nil {
 		t.Fatalf("export Session before replacement: %v", err)
 	}
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_goal_retirement_completion
@@ -48,20 +49,27 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 			SELECT test_count_goal_retirement();
 			SELECT RAISE(ABORT, 'test refused retirement completion');
 		END`)
-	if _, err := callSessionImport(ctx, runtime.Endpoint(), *archive.Artifact); err != nil {
+	if _, err := restoreArchive(ctx, runtime.Endpoint(), *archive); err != nil {
 		t.Fatalf("committed replacement failed: %v", err)
+	}
+	if _, err := runtime.api.query[*protocol.GoalSlot](ctx, "goals.get", session.Key()); !errors.Is(err, protocol.ErrHistoryChanged) {
+		t.Fatalf("read old history: %v", err)
+	}
+	session, err = runtime.api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
 	}
 	id := testsupport.MustSessionID(session.ID)
 	original, pending, err := cfg.stores.ResourceRetirements.Lookup(ctx, id)
 	if err != nil || !pending || attempts.Swap(0) != 1 {
 		t.Fatalf("original cleanup did not leave a retirement: pending=%t, %v", pending, err)
 	}
-	_, changes, err := runtime.api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicGoalsChanged}})
+	_, changes, err := runtime.api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](ctx, "runtime.watch", protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicGoals}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, err := runtime.api.StartGoal(ctx, protocol.StartGoalRequest{
-		SessionID: session.ID, Objective: "Continue after cleanup is available.",
+	started, err := runtime.api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
+		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, runtime.api, session.Key()).Version, Objective: "Continue after cleanup is available.",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +79,11 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		goal, err = runtime.api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: session.ID})
+		slot, err := runtime.api.query[*protocol.GoalSlot](ctx, "goals.get", session.Key())
+		if err != nil {
+			t.Fatal(err)
+		}
+		goal = slot.Current
 		if err != nil || goal == nil {
 			t.Fatalf("read Goal after failed admission: %+v, %v", goal, err)
 		}
@@ -86,20 +98,24 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	if err != nil || !pending || current != original || attempts.Load() != 1 {
 		t.Fatalf("failed admission changed the original retirement: attempts=%d, pending=%t, %v", attempts.Load(), pending, err)
 	}
-	page, err := runtime.api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})
+	page, err := runtime.api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID})
 	if err != nil || len(page.Data) != 0 {
 		t.Fatalf("failed admission opened a Run: %+v, %v", page, err)
 	}
 
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `DROP TRIGGER refuse_goal_retirement_completion`)
-	if _, err := runtime.api.ResumeGoal(ctx, started.GoalTarget); err != nil {
+	if goal.GoalID != started.GoalID {
+		t.Fatal("changed goal identity")
+	}
+	resumed, err := runtime.api.command[*protocol.Goal](ctx, "goals.resume", goal.GoalTarget)
+	if err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.firstCallStarted, "the resumed Goal's original retirement to settle before dispatch")
 	if _, pending, err := cfg.stores.ResourceRetirements.Lookup(ctx, id); err != nil || pending {
 		t.Fatalf("resumed Goal crossed a pending retirement: pending=%t, %v", pending, err)
 	}
-	if err := runtime.api.StopGoal(ctx, started.GoalTarget); err != nil {
+	if _, err := runtime.api.command[*protocol.Goal](ctx, "goals.stop", resumed.GoalTarget); err != nil {
 		t.Fatal(err)
 	}
 }

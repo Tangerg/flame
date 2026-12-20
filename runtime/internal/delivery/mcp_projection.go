@@ -2,92 +2,87 @@ package delivery
 
 import (
 	"fmt"
+	"time"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func presentProgram(program mcpserver.Program, enabled bool) protocol.Executable {
+	return protocol.Executable{ID: program.ID, Version: program.Version, Label: program.Label, Enabled: enabled}
+}
+
 func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {
-	connection, err := presentMCPConnection(server.Connection)
-	if err != nil {
-		return protocol.MCPServer{}, err
+	out := protocol.MCPServer{
+		ID: server.ID.Key(), Name: server.ID.Name().String(), Version: server.Version, Description: server.Description,
+		Enabled: server.Enabled, Origin: protocol.MCPOriginUser, Editable: true,
+		HandshakeMS: int64(server.HandshakeMS), ToolCount: server.State.ToolCount, CurrentAttemptID: server.CurrentAttemptID,
 	}
-	status, err := presentMCPServerState(server.State)
-	if err != nil {
-		return protocol.MCPServer{}, err
-	}
-	return protocol.MCPServer{
-		ID:               presentMCPServerID(server.ID),
-		Revision:         server.Revision,
-		Description:      server.Description,
-		Connection:       connection,
-		HandshakeSeconds: server.HandshakeSeconds,
-		Status:           status,
-	}, nil
-}
-
-func presentMCPServerID(id mcpserver.ID) protocol.MCPServerID {
-	origin := protocol.MCPOrigin{Type: protocol.MCPOriginUser}
-	if installation, found := id.Origin().Installation(); found {
-		origin = protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installation.String()}
-	}
-	return protocol.MCPServerID{Origin: origin, Name: id.Name().String()}
-}
-
-func presentMCPServerIDs(ids []mcpserver.ID) []protocol.MCPServerID {
-	if len(ids) == 0 {
-		return nil
-	}
-	result := make([]protocol.MCPServerID, 0, len(ids))
-	for _, id := range ids {
-		result = append(result, presentMCPServerID(id))
-	}
-	return result
-}
-
-func presentMCPConnection(connection mcpapp.Connection) (protocol.MCPConnection, error) {
-	transport, ok := presentMCPTransport(connection.Transport)
-	if !ok {
-		return protocol.MCPConnection{}, fmt.Errorf("mcp: unsupported transport %q", connection.Transport)
-	}
-	return protocol.MCPConnection{
-		Type:                transport,
-		URL:                 connection.URL,
-		AuthorizationMasked: connection.AuthorizationMasked,
-		HeadersMasked:       connection.HeadersMasked,
-		Command:             connection.Command,
-		Args:                connection.Args,
-		EnvMasked:           connection.EnvironmentMasked,
-		Dir:                 connection.Dir,
-	}, nil
-}
-
-func presentMCPServerState(state mcpapp.ServerState) (protocol.MCPServerState, error) {
-	out := protocol.MCPServerState{ToolCount: state.ToolCount}
-	switch state.Type {
-	case mcpapp.ServerDisabled:
-		out.Type = protocol.MCPServerDisabled
-	case mcpapp.ServerDisconnected:
-		out.Type = protocol.MCPServerDisconnected
-	case mcpapp.ServerConnecting:
-		out.Type = protocol.MCPServerConnecting
-	case mcpapp.ServerConnected:
-		out.Type = protocol.MCPServerConnected
-	case mcpapp.ServerFailed:
-		problem, err := mcpFailureProblem(state.Failure)
-		if err != nil {
-			return protocol.MCPServerState{}, err
+	if installation, installed := server.ID.Origin().Installation(); installed {
+		release, _, ok := server.Source.Release()
+		if !ok {
+			return out, fmt.Errorf("mcp: missing installation release")
 		}
-		out.Type = protocol.MCPServerFailed
-		out.Error = &protocol.MCPStatusProblem{Type: problem}
-	case mcpapp.ServerNeedsAuth:
-		out.Type = protocol.MCPServerNeedsAuth
-		out.Error = &protocol.MCPStatusProblem{Type: protocol.MCPStatusAuthorizationRequired}
+		out.Origin, out.Editable = protocol.MCPOriginInstallation, false
+		out.Release = &protocol.ReleaseID{InstallationID: installation.String(), Release: release.String()}
+	}
+	connection := server.Connection
+	switch connection.Transport {
+	case mcpserver.TransportStreamableHTTP:
+		out.Connection = protocol.MCPConnection{Transport: protocol.MCPTransportHTTP, URL: connection.URL, Headers: configuredSlots(connection.Headers), Authorization: &protocol.SecretState{Configured: connection.Authorized}}
+	case mcpserver.TransportStdio:
+		executable := presentProgram(connection.Program, connection.ProgramEnabled)
+		if !out.Editable {
+			executable = protocol.Executable{ID: out.ID, Label: out.Name, Source: out.Release, Enabled: server.Enabled, Version: out.Version}
+		}
+		out.Connection = protocol.MCPConnection{Transport: protocol.MCPTransportStdio, Executable: &executable, WorkspaceID: connection.WorkspaceID, Env: configuredSlots(connection.Environment)}
 	default:
-		return protocol.MCPServerState{}, fmt.Errorf("mcp: project server state %q", state.Type)
+		return out, fmt.Errorf("mcp: unknown transport")
+	}
+	switch server.State.Type {
+	case mcpapp.ServerDisabled:
+		out.State = protocol.MCPServerDisabled
+	case mcpapp.ServerDisconnected:
+		out.State = protocol.MCPServerDisconnected
+	case mcpapp.ServerConnecting:
+		out.State = protocol.MCPServerConnecting
+	case mcpapp.ServerConnected:
+		out.State = protocol.MCPServerReady
+	case mcpapp.ServerNeedsAuth:
+		out.State = protocol.MCPServerAuthorizationRequired
+		out.Problem = &protocol.FailureData{Code: string(protocol.MCPStatusAuthorizationRequired), Message: "Sign-in required", Recovery: protocol.RecoverReauthorize}
+	case mcpapp.ServerFailed:
+		out.State = protocol.MCPServerFailed
+		code, err := mcpFailureProblem(server.State.Failure)
+		if err != nil {
+			return out, err
+		}
+		out.Problem = &protocol.FailureData{Code: string(code), Message: "MCP connection failed", Recovery: protocol.RecoverReview}
+	default:
+		return out, fmt.Errorf("mcp: unknown state")
 	}
 	return out, nil
+}
+
+func configuredSlots(names []string) map[string]protocol.SecretState {
+	if len(names) == 0 {
+		return nil
+	}
+	out := make(map[string]protocol.SecretState, len(names))
+	for _, name := range names {
+		out[name] = protocol.SecretState{Configured: true}
+	}
+	return out
+}
+
+func presentMCPServerIDs(ids []mcpserver.ID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.Key()
+	}
+	return out
 }
 
 func mcpFailureProblem(failure mcpserver.ConnectionFailure) (protocol.MCPStatusProblemType, error) {
@@ -105,61 +100,62 @@ func mcpFailureProblem(failure mcpserver.ConnectionFailure) (protocol.MCPStatusP
 	}
 }
 
-func presentMCPAuthorizationAttempt(attempt mcpapp.AuthorizationAttempt) (protocol.MCPAuthorizationAttempt, error) {
-	status := protocol.MCPAuthorizationAttemptStatus{}
+func presentMCPAuthorization(attempt mcpapp.AuthorizationAttempt) (protocol.MCPAuthorization, error) {
+	out := protocol.MCPAuthorization{ID: attempt.ID.String(), ServerID: attempt.Server.Key(), CreatedAt: attempt.CreatedAt, ExpiresAt: attempt.ExpiresAt(), FinishedAt: attempt.FinishedAt}
 	switch attempt.Status {
 	case mcpapp.AuthorizationAttemptPending:
-		status.Type = protocol.MCPAuthorizationAttemptPending
-	case mcpapp.AuthorizationAttemptSucceeded:
-		status.Type = protocol.MCPAuthorizationAttemptSucceeded
-	case mcpapp.AuthorizationAttemptFailed:
-		status.Type = protocol.MCPAuthorizationAttemptFailed
-		status.Error = &protocol.MCPStatusProblem{Type: protocol.MCPStatusAuthorizationFailed}
-	case mcpapp.AuthorizationAttemptUnconfirmed:
-		status.Type = protocol.MCPAuthorizationAttemptUnconfirmed
-	case mcpapp.AuthorizationAttemptCanceled:
-		status.Type = protocol.MCPAuthorizationAttemptCanceled
-	default:
-		return protocol.MCPAuthorizationAttempt{}, fmt.Errorf("mcp: project authorization attempt status %q", attempt.Status)
-	}
-	return protocol.MCPAuthorizationAttempt{
-		ID: attempt.ID.String(), Server: presentMCPServerID(attempt.Server), Status: status,
-		CreatedAt: attempt.CreatedAt, FinishedAt: attempt.FinishedAt,
-	}, nil
-}
-
-func presentMCPTool(tool mcpapp.ToolView) (protocol.MCPTool, error) {
-	schema, err := presentToolSchema(tool.Definition)
-	if err != nil {
-		return protocol.MCPTool{}, err
-	}
-	conflicts := make([]protocol.ToolRef, 0, len(tool.Conflicts))
-	for _, ref := range tool.Conflicts {
-		wire, err := presentToolRef(ref)
-		if err != nil {
-			return protocol.MCPTool{}, err
+		out.State = protocol.MCPAuthorizationPending
+		if attempt.URL != "" {
+			out.State = protocol.MCPAuthorizationAuthorizing
 		}
-		conflicts = append(conflicts, wire)
+	case mcpapp.AuthorizationAttemptSucceeded:
+		out.State = protocol.MCPAuthorizationConnected
+	case mcpapp.AuthorizationAttemptDenied:
+		out.State = protocol.MCPAuthorizationDenied
+	case mcpapp.AuthorizationAttemptExpired:
+		out.State = protocol.MCPAuthorizationExpired
+	case mcpapp.AuthorizationAttemptCanceled:
+		out.State = protocol.MCPAuthorizationCanceled
+	case mcpapp.AuthorizationAttemptFailed:
+		out.State = protocol.MCPAuthorizationFailed
+		out.Problem = &protocol.FailureData{Code: string(protocol.MCPStatusAuthorizationFailed), Message: "Authorization failed", Recovery: protocol.RecoverReview}
+	case mcpapp.AuthorizationAttemptUnconfirmed:
+		out.State = protocol.MCPAuthorizationFailed
+		out.Problem = new(protocol.NewFailure(protocol.ErrEffectUnresolved, "Authorization outcome could not be confirmed").Problem())
+	default:
+		return out, fmt.Errorf("mcp: unknown authorization state")
 	}
-	server, name, _ := tool.Reference.MCP()
-	return protocol.MCPTool{
-		Identity: presentToolID(tool.Reference, tool.Authority), ModelName: tool.Reference.NameForCatalog(tool.Conflicts),
-		NameConflicts: conflicts,
-		Server:        presentMCPServerID(server),
-		Name:          name.String(),
-		Title:         tool.Definition.Title,
-		Description:   tool.Definition.Description,
-		InputSchema:   schema,
-	}, nil
+	out.Version = identity.DigestStrings(out.ID, string(out.State), out.CreatedAt.Format(time.RFC3339Nano)).String()
+	return out, nil
 }
 
-func presentMCPTransport(transport mcpserver.Transport) (protocol.MCPTransport, bool) {
-	switch transport {
-	case mcpserver.TransportStdio:
-		return protocol.MCPTransportStdio, true
-	case mcpserver.TransportStreamableHTTP:
-		return protocol.MCPTransportStreamableHTTP, true
-	default:
-		return "", false
+func presentExposure(e mcpapp.Exposure) protocol.MCPExposure {
+	id, _, _ := e.Reference.MCP()
+	out := protocol.MCPExposure{Version: e.Version(), ServerID: id.Key(), ToolID: e.Reference.String(), Enabled: e.Choice.Enabled, Effective: e.Effective()}
+	if !out.Enabled {
+		out.Reason = "disabled"
+	} else if !e.Available {
+		out.Reason = "unavailable"
 	}
+	return out
+}
+
+func presentMCPTool(view mcpapp.ToolView) (protocol.MCPTool, error) {
+	server, name, _ := view.Reference.MCP()
+	out := protocol.MCPTool{
+		ID: view.Reference.String(), ServerID: server.Key(), Name: name.String(), ModelName: view.ModelName, Title: view.Definition.Title,
+		Description: view.Definition.Description, Available: view.Exposure.Available, Exposure: presentExposure(view.Exposure),
+		Conflicts: make([]protocol.ToolID, 0, len(view.Conflicts)),
+	}
+	if out.Available {
+		schema, err := presentToolSchema(view.Definition)
+		if err != nil {
+			return out, err
+		}
+		out.Input = schema
+	}
+	for _, other := range view.Conflicts {
+		out.Conflicts = append(out.Conflicts, presentToolID(other.Reference, other.Authority))
+	}
+	return out, nil
 }

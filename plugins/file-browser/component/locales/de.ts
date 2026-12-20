@@ -6,6 +6,7 @@ export const de = {
   copy: "Pfad kopieren",
   reveal: "Im Finder zeigen",
   added: "Hinzugefügt",
+  conflict: "Konflikt",
   untracked: "Nicht verfolgt",
   modified: "Geändert",
   deleted: "Gelöscht",

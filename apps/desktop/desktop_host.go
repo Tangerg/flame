@@ -46,7 +46,7 @@ type DesktopHost struct {
 	viewLink             atomic.Pointer[bridge.ViewLink]
 }
 
-var errShellUnbound = errors.New("desktop host: native shell is not bound")
+var errShellUnbound = bridge.Reject(bridge.HostUnavailable, errors.New("desktop host: native shell is not bound"))
 
 func newDesktopHost(productRoot, localRuntimeEndpoint string) (*DesktopHost, error) {
 	endpoint, err := loopbackRuntimeOrigin(localRuntimeEndpoint)
@@ -176,7 +176,7 @@ func (d *DesktopHost) OpenTerminal(directory string) error {
 	}
 	// Terminal also opens executable documents. This action can only open directories.
 	if !info.IsDir() {
-		return errors.New("desktop host: terminal requires a directory")
+		return bridge.Reject(bridge.LaunchDenied, errors.New("desktop host: terminal requires a directory"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -188,12 +188,12 @@ func (d *DesktopHost) OpenTerminal(directory string) error {
 
 func existingAbsolutePath(path string) (string, os.FileInfo, error) {
 	if !filepath.IsAbs(path) {
-		return "", nil, fmt.Errorf("%q is not absolute", path)
+		return "", nil, bridge.Reject(bridge.InvalidArgs, errors.New("path must be absolute"))
 	}
 	clean := filepath.Clean(path)
 	info, err := os.Stat(clean)
 	if err != nil {
-		return "", nil, err
+		return "", nil, bridge.Reject(bridge.PathUnavailable, err)
 	}
 	return clean, info, nil
 }
@@ -210,24 +210,20 @@ func (d *DesktopHost) ChooseWorkingDirectory() (string, error) {
 	if selected == "" {
 		return "", nil
 	}
-	absolute, err := filepath.Abs(selected)
-	if err != nil {
-		return "", fmt.Errorf("desktop host: resolve working directory: %w", err)
-	}
-	info, err := os.Stat(absolute)
+	absolute, info, err := existingAbsolutePath(selected)
 	if err != nil {
 		return "", fmt.Errorf("desktop host: inspect working directory: %w", err)
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("desktop host: working directory %q is not a directory", absolute)
+		return "", bridge.Reject(bridge.PathUnavailable, errors.New("desktop host: selection is not a directory"))
 	}
-	return filepath.Clean(absolute), nil
+	return absolute, nil
 }
 
 func (d *DesktopHost) Bootstrap() (bridge.DesktopBootstrap, error) {
 	token, err := d.localToken()
 	if err != nil {
-		return bridge.DesktopBootstrap{}, err
+		return bridge.DesktopBootstrap{}, bridge.Reject(bridge.RuntimeUnavailable, err)
 	}
 	return bridge.DesktopBootstrap{
 		LocalRuntime: bridge.LocalRuntimeConnection{Endpoint: d.localRuntimeEndpoint, LocalToken: token},

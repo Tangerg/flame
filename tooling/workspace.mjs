@@ -163,8 +163,6 @@ async function generateRuntimeContract(repository, env) {
         join(typescriptSDK, "client"),
         "--client-values",
         join(sourceRoot, "apps/web/src/foundation/protocolValues.generated.ts"),
-        "--tool-catalog-fixture",
-        join(sourceRoot, "apps/web/lab/scenarios/toolCatalog.generated.ts"),
         "--samples",
         join(sourceRoot, "runtime/contract/samples"),
         "--go-local",
@@ -302,7 +300,7 @@ export async function checkGenerated() {
     );
     const discoverySample = join(
       scratch,
-      "runtime/contract/samples/method.discover.resp.json",
+      "runtime/contract/samples/method.runtime.describe.resp.json",
     );
     const discovery = await readFile(discoverySample, "utf8");
     await writeFile(
@@ -312,8 +310,22 @@ export async function checkGenerated() {
         '$1"stale-sample-version"',
       ),
     );
+    const archiveSample = join(
+      dirname(discoverySample),
+      "session.archive.json",
+    );
+    await writeFile(
+      archiveSample,
+      (await readFile(archiveSample, "utf8")).replace(
+        /("revision"\s*:\s*)"[^"]*"/,
+        '$1"stale-archive-revision"',
+      ),
+    );
     await rm(
-      join(dirname(discoverySample), "method.sessions.export.resp.json"),
+      join(
+        scratch,
+        "sdk/typescript/client/testing/generated/samples/method.history.export.resp.json",
+      ),
     );
     await generate(scratch);
     const changed = [

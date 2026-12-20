@@ -140,7 +140,7 @@ func (p *ModelProviders) acquire(ctx context.Context, binding plugins.Contributi
 	return use, err
 }
 
-func (p *ModelProviders) Profiles(ctx context.Context) ([]modelprovider.Profile, error) {
+func (p *ModelProviders) Profiles(ctx context.Context) ([]modeladapter.BoundProfile, error) {
 	bySource := make(map[plugins.ContributionBinding][]string)
 	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
 		selected, err := p.config.Selections.List(ctx)
@@ -169,7 +169,7 @@ func (p *ModelProviders) Profiles(ctx context.Context) ([]modelprovider.Profile,
 	if err != nil {
 		return nil, err
 	}
-	var result []modelprovider.Profile
+	var result []modeladapter.BoundProfile
 	for source, ids := range bySource {
 		profiles, err := p.selectedProfiles(ctx, source, ids)
 		if errors.Is(err, plugin.ErrUnavailable) {
@@ -178,9 +178,11 @@ func (p *ModelProviders) Profiles(ctx context.Context) ([]modelprovider.Profile,
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, profiles...)
+		for _, profile := range profiles {
+			result = append(result, modeladapter.BoundProfile{Source: source.ContributionSource(), Profile: profile})
+		}
 	}
-	slices.SortFunc(result, func(a, b modelprovider.Profile) int { return cmp.Compare(a.ID, b.ID) })
+	slices.SortFunc(result, func(a, b modeladapter.BoundProfile) int { return cmp.Compare(a.ID, b.ID) })
 	if len(result) == 0 {
 		return nil, plugin.ErrUnavailable
 	}
@@ -224,13 +226,14 @@ func (u *providerUse) profiles(ctx context.Context, ids []string) ([]modelprovid
 	return profiles, nil
 }
 
-func (p *ModelProviders) Profile(ctx context.Context, id string) (_ modelprovider.Profile, returned error) {
+func (p *ModelProviders) Profile(ctx context.Context, id string) (_ modeladapter.BoundProfile, returned error) {
 	use, err := p.acquireSelected(ctx, id)
 	if err != nil {
-		return modelprovider.Profile{}, err
+		return modeladapter.BoundProfile{}, err
 	}
 	defer func() { returned = errors.Join(returned, use.Close(ctx)) }()
-	return use.profile(ctx, id)
+	profile, err := use.profile(ctx, id)
+	return modeladapter.BoundProfile{Source: use.binding.ContributionSource(), Profile: profile}, err
 }
 
 func (u *providerUse) profile(ctx context.Context, id string) (modelprovider.Profile, error) {
@@ -290,7 +293,7 @@ func (p *ModelProviders) OpenChat(ctx context.Context, selection flamemodel.Sele
 	}
 	use.handle = opened.Handle
 	if opened.Original != pluginsdk.CommandID(id) {
-		return modeladapter.ResolvedChat{}, errors.New("model providers: original construction identity changed")
+		return modeladapter.ResolvedChat{}, fmt.Errorf("%w: original construction identity changed", modelapp.ErrProviderContract)
 	}
 	return use.chat(selection, profile, opened)
 }

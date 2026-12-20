@@ -31,15 +31,14 @@ export const de: Record<string, string> = {
   "mcp.signingIn.aria": "Anmeldung läuft… {{server}}",
   "mcp.reconnect": "Neu verbinden",
   "mcp.reconnect.aria": "{{server}} neu verbinden",
-  "mcp.status.connected": "Verbunden",
+  "mcp.status.ready": "Verbunden",
   "mcp.status.disabled": "Deaktiviert",
   "mcp.status.disconnected": "Nicht verbunden",
   "mcp.status.connecting": "Verbindung wird hergestellt…",
   "mcp.status.failed": "Verbindung fehlgeschlagen",
-  "mcp.status.needsAuth": "Anmeldung erforderlich",
+  "mcp.status.authorizationRequired": "Anmeldung erforderlich",
   "mcp.form.name.aria": "Servername",
   "mcp.form.transport.aria": "Transport",
-  "mcp.form.command.aria": "Befehl",
   "mcp.form.args": "Argumente",
   "mcp.form.args.add": "Argument hinzufügen",
   "mcp.form.args.value": "Argument",
@@ -49,7 +48,6 @@ export const de: Record<string, string> = {
   "mcp.form.env.clear": "Gespeicherte Umgebung entfernen",
   "mcp.form.env.targetChanged":
     "Das Prozessziel hat sich geändert. Eine neue Umgebung eingeben oder die gespeicherten Werte entfernen.",
-  "mcp.form.dir.aria": "Arbeitsverzeichnis",
   "mcp.form.url.aria": "Server-URL",
   "mcp.form.auth.placeholder": "Autorisierungstoken (optional)",
   "mcp.form.auth.keep": "Leer lassen, um das gespeicherte Token zu behalten",
@@ -68,10 +66,6 @@ export const de: Record<string, string> = {
   "mcp.form.rows.value": "Wert",
   "mcp.form.rows.remove": "Zeile entfernen",
   "mcp.form.rows.replace": "Gespeicherte Werte ersetzen",
-  "mcp.form.timeout": "Handshake-Timeout (Sekunden)",
-  "mcp.form.timeout.none": "Kein Limit",
-  "mcp.form.timeout.invalid":
-    "Gib eine ganze Zahl von 1 bis {{maximum}} Sekunden ein. Lass das Feld leer, wenn es kein Zeitlimit geben soll.",
   "mcp.form.description.aria": "Beschreibung",
   "mcp.import": "Aus JSON importieren",
   "mcp.import.confirm": "Importieren",
@@ -90,8 +84,6 @@ export const de: Record<string, string> = {
   "mcp.import.missingCommand":
     "Füge für den Server „{{server}}“ einen Befehl hinzu.",
   "mcp.import.missingUrl": "Füge für den Server „{{server}}“ eine URL hinzu.",
-  "mcp.import.invalidTimeout":
-    "Gib für den Server „{{server}}“ eine ganze Zahl von 1 bis {{maximum}} Sekunden an oder lass das Handshake-Zeitlimit weg.",
   "mcp.import.empty": "Füge unter „mcpServers“ mindestens einen Server hinzu.",
   "mcp.tools.enabled": "Aktiviert",
   "mcp.tools.autoApprove": "Automatisch genehmigen",
@@ -100,8 +92,6 @@ export const de: Record<string, string> = {
   "mcp.tools.enable.aria": "{{tool}} aktivieren",
   "mcp.tools.autoApprove.aria": "{{tool}} automatisch genehmigen",
   "mcp.error.loadTools": "Tools konnten nicht geladen werden",
-  "mcp.error.loadToolVisibility":
-    "Tool-Sichtbarkeit konnte nicht geladen werden",
   "mcp.error.loadAutoApproveRules":
     "Regeln für automatische Genehmigung konnten nicht geladen werden",
   "mcp.testOutcome.timedOut":
@@ -127,11 +117,30 @@ export const de: Record<string, string> = {
   "command.confirmed": "Ursprüngliches Ergebnis bestätigt",
   "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
   "mcp.import.unsupportedTransport":
-    "Nicht unterstützter „type“ für Server „{{server}}“. Verwende „stdio“ oder „streamableHttp“.",
+    "Nicht unterstützter „type“ für Server „{{server}}“. Verwende „stdio“ oder „http“.",
   "mcp.import.headerConflict":
     "Server „{{server}}“ deklariert „{{header}}“ mehrfach. Behalte eine Deklaration.",
   title: "MCP-Server",
   retry: "Erneut versuchen",
   refresh: "Aktualisieren",
   reading: "Wird geladen…",
+  "mcp.form.program": "Zugelassenes Programm",
+  "mcp.form.program.none":
+    "In der Runtime-Konfiguration ist kein Programm aktiviert.",
+  "mcp.form.program.choose": "Programm wählen",
+  "mcp.form.workspace": "Arbeitsbereich",
+  "mcp.form.workspace.default": "Kein Arbeitsbereich",
+  "mcp.form.args.replace": "Gespeicherte Argumente ersetzen",
+  "mcp.form.args.required":
+    "Gib die verborgenen Argumente erneut ein, um die Starteinstellungen zu ändern.",
+  "mcp.form.clearFirst":
+    "Entferne vor dem Transportwechsel die gespeicherten Zugangsdaten.",
+  "mcp.form.timeout": "Handshake-Timeout (ms)",
+  "mcp.form.timeout.invalid":
+    "Gib eine ganze Zahl von 1 bis {{maximum}} ms ein.",
+  "mcp.import.launch":
+    "Wähle für {{server}} ein zugelassenes Programm und bei einer Verzeichnisangabe einen Arbeitsbereich.",
+  "mcp.tools.unavailable": "Derzeit nicht verfügbar",
+  "mcp.import.invalidTimeout":
+    "{{server}} · Gib eine ganze Zahl von 1 bis {{maximum}} ms ein.",
 };

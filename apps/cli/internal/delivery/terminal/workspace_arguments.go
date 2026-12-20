@@ -110,14 +110,14 @@ func nextCommandToken(value string) (string, string) {
 
 type workspaceDiffSelection struct {
 	path   string
-	mode   protocol.DiffMode
+	mode   protocol.ComparisonMode
 	format protocol.DiffFormat
 	limit  workspace.DiffRowLimit
 }
 
 func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error) {
 	selection := workspaceDiffSelection{
-		mode: protocol.DiffModeWorktree, format: protocol.DiffFormatRaw,
+		mode: protocol.CompareAll, format: protocol.DiffFormatUnified,
 		limit: workspace.DefaultDiffRowLimit(),
 	}
 	cursor := newCommandOptionCursor(argument)
@@ -137,7 +137,7 @@ func parseWorkspaceDiffSelection(argument string) (workspaceDiffSelection, error
 				return workspaceDiffSelection{}, err
 			}
 			if option == baseOption {
-				selection.mode = protocol.DiffModeBase
+				selection.mode = protocol.CompareBase
 			}
 		case rowsOption, rawOption:
 			if err := format.choose(option); err != nil {

@@ -1,5 +1,12 @@
 {
-  "type": "image",
-  "mime": "image/png",
-  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  "kind": "image",
+  "label": "Logo",
+  "content": {
+    "ref": "image01",
+    "mediaType": "image/png",
+    "purpose": "attachment",
+    "bytes": "128",
+    "sha256": "d39a7e03fd81c719bac96aa143e9707f79e85ca687c8ee5d82ab35d97fb45e6f",
+    "expiresAt": "2026-07-07T10:10:00Z"
+  }
 }

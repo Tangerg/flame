@@ -128,7 +128,7 @@ func (s *Store) loadOptional(name string, value any) error {
 func (s *Store) loadSessionStates() error {
 	return s.persistence.ScanPrefix(sessionRecordPrefix, MaxStateRecordBytes, func(key string, body []byte) error {
 		sessionID := strings.TrimPrefix(key, sessionRecordPrefix)
-		if err := protocol.ValidateSessionID(sessionID); err != nil {
+		if err := protocol.ValidateSessionID(sessionID); err != nil && authoring.CommandID(sessionID).Validate() != nil {
 			return fmt.Errorf("invalid session record %q: %w", key, err)
 		}
 		var record sessionRecord
@@ -199,7 +199,7 @@ func (s *Store) sessionUpdate(sessionID string) sessionUpdate {
 }
 
 func (u sessionUpdate) record() (RecordChange, error) {
-	if err := protocol.ValidateSessionID(u.sessionID); err != nil {
+	if err := protocol.ValidateSessionID(u.sessionID); err != nil && authoring.CommandID(u.sessionID).Validate() != nil {
 		return RecordChange{}, err
 	}
 	if err := validateSessionDraft(u.draft); err != nil {

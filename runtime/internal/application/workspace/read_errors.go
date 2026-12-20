@@ -7,7 +7,6 @@ var (
 	ErrInvalidFileListPath  = errors.New("workspace: invalid file listing path")
 	ErrInvalidFileNameQuery = errors.New("workspace: file name query exceeds its byte limit")
 	ErrInvalidFileGlob      = errors.New("workspace: invalid file glob")
-	ErrPageLimit            = errors.New("workspace: page limit invalid")
 	ErrPageCursor           = errors.New("workspace: page cursor invalid")
 	ErrVCSUnavailable       = errors.New("workspace: VCS unavailable")
 	ErrVCSBaseUnknown       = errors.New("workspace: VCS base unknown")

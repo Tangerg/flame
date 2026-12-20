@@ -6,21 +6,32 @@ type DiscoverResponse struct {
 	Revision string `json:"revision"`
 	ServerInfo
 	ServerCapabilities
-	Methods    []string  `json:"methods"`
-	ServerTime time.Time `json:"serverTime"`
+	Actor           Actor           `json:"actor"`
+	WorkspaceAccess WorkspaceAccess `json:"workspaceAccess"`
+	ServerTime      time.Time       `json:"serverTime"`
 }
 
-type ClientInfo struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-}
-
-// InstanceID is fresh for every Bootstrap instance and must never be used as a
-// durable storage or idempotency namespace.
+// InstanceID changes on restart. Store identity and command scope do not.
 type ServerInfo struct {
-	InstanceID       string       `json:"instanceId"`
-	Name             string       `json:"name"`
-	Version          string       `json:"build"`
-	DefaultWorkspace WorkspaceRef `json:"defaultWorkspace"`
-	Home             string       `json:"home"`
+	InstanceID string `json:"instanceId"`
+	Build      string `json:"build"`
+}
+
+type Store struct {
+	ID         string `json:"id"`
+	Generation string `json:"generation"`
+}
+
+//flame:enum
+type AccessMode string
+
+const (
+	AccessHostOwner AccessMode = "hostOwner"
+	AccessRoots     AccessMode = "roots"
+)
+
+type WorkspaceAccess struct {
+	Mode               AccessMode `json:"mode"`
+	Roots              []Root     `json:"roots"`
+	DefaultWorkspaceID string     `json:"defaultWorkspaceId,omitempty"`
 }

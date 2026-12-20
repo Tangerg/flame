@@ -34,49 +34,49 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "github"))
-	if len(installed.Selected.Diagnostics) != 0 {
-		t.Fatalf("GitHub release diagnostics: %+v", installed.Selected.Diagnostics)
+	if len(installed.Details.Diagnostics) != 0 {
+		t.Fatalf("GitHub release diagnostics: %+v", installed.Details.Diagnostics)
 	}
 	for _, input := range []protocol.PluginInput{
-		{ID: "token", Secret: true, Server: "github", Key: "GITHUB_TOKEN"},
-		{ID: "review-checks", Server: "github", Key: "GITHUB_REVIEW_CHECKS"},
-		{ID: "webhook-port", Server: "github", Key: "GITHUB_WEBHOOK_PORT"},
-		{ID: "webhook-secret", Secret: true, Server: "github", Key: "GITHUB_WEBHOOK_SECRET"},
+		{ID: "token", Secret: true, ServerID: "github", Key: "GITHUB_TOKEN"},
+		{ID: "review-checks", ServerID: "github", Key: "GITHUB_REVIEW_CHECKS"},
+		{ID: "webhook-port", ServerID: "github", Key: "GITHUB_WEBHOOK_PORT"},
+		{ID: "webhook-secret", Secret: true, ServerID: "github", Key: "GITHUB_WEBHOOK_SECRET"},
 	} {
-		if !slices.Contains(installed.Selected.Inputs, input) {
-			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Selected.Inputs)
+		if !slices.Contains(installed.Details.Inputs, input) {
+			t.Fatalf("GitHub input %q is invalid: %+v", input.ID, installed.Details.Inputs)
 		}
 	}
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "github"}
+	server := new(installedServerKey(installed.ID, "github"))
 	ready := func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "get_issue" }) && slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "create_issue" })
 	}
 	r.poMCPTools(server, ready)
-	configure := func(value *string, key string) *protocol.PluginInstallation {
+	configure := func(value *string, key string) *installedFixture {
 		t.Helper()
-		change := protocol.PluginValueChange{Type: protocol.PluginValueClear}
+		change := protocol.SecretEdit{Op: protocol.SecretClear}
 		if value != nil {
-			change = protocol.PluginValueChange{Type: protocol.PluginValueSet, Value: value}
+			change = protocol.SecretEdit{Op: protocol.SecretSet, Value: value}
 		}
-		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: installed.Selected.Digest, ValueChanges: map[string]protocol.PluginValueChange{"token": change}}, key)
+		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Selected.Digest}, Version: r.installation(installed.ID).Version, Inputs: map[string]protocol.SecretEdit{"token": change}}, key)
 		return r.pluginInstallation(installed.ID)
 	}
 	token := "private-github-installation-fixture-token"
 	configured := configure(&token, "configure-github-token")
 	encoded, err := json.Marshal(configured)
-	if err != nil || strings.Contains(string(encoded), token) || configured.InputStates["token"].Type != protocol.PluginInputConfigured {
+	if err != nil || strings.Contains(string(encoded), token) || configured.Inputs["token"].State != protocol.PluginInputConfigured {
 		t.Fatalf("secret inspection leaked or lost presence: %s, %v", encoded, err)
 	}
 	r.poMCPTools(server, ready)
 	empty := ""
 	configure(&empty, "configure-empty-github-token")
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
-	cleared := configure(nil, "clear-github-token")
-	if cleared.InputStates["token"].Type != protocol.PluginInputUnset {
+	cleared := configure(nil, fixtureCommandKey("clear-github-token"))
+	if cleared.Inputs["token"].State != protocol.PluginInputUnset {
 		t.Fatal("clearing the credential did not restore explicit public access")
 	}
 	tools := r.poMCPTools(server, ready)
-	makeRequest := installedCapabilityRequests(t, installed, "github-operations", testsupport.GitHubCapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "github-operations")
 	for _, test := range []struct {
 		name, method, key, code, prompt string
 		input                           any
@@ -91,23 +91,23 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 		}
 		script.name.Store(tools[index].ModelName)
 		request := makeRequest(test.method, test.input)
-		script.arguments.Store(request.Input)
+		script.arguments.Store(string(request.Input))
 		script.refusalText.Store("")
-		typed := r.must(delivery.PluginsCall, request, test.key).(*protocol.CallPluginResponse)
-		if typed.Failure == nil || typed.Failure.Code != test.code {
+		typed := r.pluginRefusal(request, test.key)
+		if typed.Code != test.code {
 			t.Fatalf("typed %s bypassed admission: %+v", test.name, typed)
 		}
 		if test.key != "" {
-			replay := r.must(delivery.PluginsCall, request, test.key).(*protocol.CallPluginResponse)
-			if replay.Failure == nil || replay.Failure.Code != typed.Failure.Code || replay.Failure.Message != typed.Failure.Message {
+			replay := r.pluginRefusal(request, test.key)
+			if replay.Code != typed.Code || replay.Message != typed.Message {
 				t.Fatalf("installed original refusal was not recoverable: %+v", replay)
 			}
 		}
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, "github-session-"+test.name).(*protocol.SessionInfo)
-		runID := r.runText(session.ID, test.prompt, "github-run-"+test.name)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, fixtureCommandKey("github-session-"+test.name)).(*protocol.SessionInfo)
+		runID := r.runText(session.ID, test.prompt, fixtureCommandKey("github-run-"+test.name))
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
-		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || script.refusalText.Load().(string) != typed.Failure.Message {
-			t.Fatalf("installed typed/Tool %s refusal diverged: outcome=%+v typed=%+v model=%s", test.name, finished.Outcome, typed.Failure, script.refusalText.Load())
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || script.refusalText.Load().(string) != typed.Message {
+			t.Fatalf("installed typed/Tool %s refusal diverged: outcome=%+v typed=%+v model=%s", test.name, finished.Outcome, typed, script.refusalText.Load())
 		}
 	}
 }
@@ -134,7 +134,7 @@ func (s *githubRefusalScript) Call(_ context.Context, request *chat.Request) (*c
 	}
 	call := deferredToolCall(request, "discover-github", chat.ToolCall{ID: "github-" + target, Name: target, Arguments: s.arguments.Load().(string)})
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+	return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 }
 
 func toolResultNamed(request *chat.Request, name string) *chat.ToolResult {

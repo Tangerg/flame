@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"database/sql/driver"
+	json "encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -28,9 +29,9 @@ const (
 	rollbackReceiptCommit = "receipt commit"
 )
 
-func callSessionRollback(ctx context.Context, endpoint *delivery.Endpoint, request protocol.RollbackSessionRequest, key string) (*protocol.RollbackSessionResponse, error) {
-	return endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](
-		ctx, rollbackCrashMethod, request, protocol.CallMetadata{IdempotencyKey: key},
+func callSessionRollback(ctx context.Context, endpoint *delivery.Endpoint, request protocol.Confirmation, key string) (*protocol.RollbackResult, error) {
+	return endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](
+		ctx, rollbackCrashMethod, request, protocol.CommandOptions{IdempotencyKey: key},
 	)
 }
 
@@ -48,7 +49,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 		}
 	}
 	home := os.Getenv("FLAME_HOME")
-	restoreType := protocol.RestoreType(os.Getenv("FLAME_TEST_ROLLBACK_CRASH_SCOPE"))
+	restoreType := protocol.RollbackScope(os.Getenv("FLAME_TEST_ROLLBACK_CRASH_SCOPE"))
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 	if err != nil {
 		t.Fatal(err)
@@ -63,8 +64,8 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	case rollbackReceiptWrite:
 		questionCrashDatabase(t, home, `CREATE TRIGGER rollback_ack_crash BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_rollback_ack(); END`)
 	case rollbackReceiptCommit:
-		if restoreType == protocol.RestoreHistory {
-			endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+		if restoreType == protocol.RollbackHistory {
+			endpoint, err = delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 				Lifetime:         t.Context(),
 				IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 				ValidateStorage:  stores.ValidateDirectory,
@@ -76,16 +77,14 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	default:
 		t.Fatalf("unknown rollback crash cut %q", cut)
 	}
-	meta := protocol.CallMetadata{IdempotencyKey: rollbackCrashKey}
-	result := endpoint.Invoke(t.Context(), rollbackCrashMethod, protocol.RollbackSessionRequest{
-		SessionID:             os.Getenv("FLAME_TEST_ROLLBACK_CRASH_SESSION"),
-		ToRunID:               os.Getenv("FLAME_TEST_ROLLBACK_CRASH_KEEP"),
-		ExpectedLastRootRunID: os.Getenv("FLAME_TEST_ROLLBACK_CRASH_LAST"),
-		ExpectedWorkspacePath: os.Getenv("FLAME_TEST_ROLLBACK_CRASH_WORKSPACE"),
-		RestoreType:           restoreType,
-	}, meta)
-	if cut == rollbackReceiptCommit && restoreType != protocol.RestoreHistory && result.Failure == nil {
-		if response, ok := result.Value.(*protocol.RollbackSessionResponse); ok && response.Session != nil {
+	meta := protocol.CommandOptions{IdempotencyKey: rollbackCrashKey}
+	var request protocol.Confirmation
+	if err := json.Unmarshal([]byte(os.Getenv("FLAME_TEST_ROLLBACK_REQUEST")), &request); err != nil {
+		t.Fatal(err)
+	}
+	result := endpoint.Invoke(t.Context(), rollbackCrashMethod, request, meta)
+	if cut == rollbackReceiptCommit && restoreType != protocol.RollbackHistory && result.Failure == nil {
+		if response, ok := result.Value.(*protocol.RollbackResult); ok && response.Maintenance.State == protocol.MaintenanceCommitted {
 			os.Exit(commandCrashExit)
 		}
 	}
@@ -93,7 +92,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 }
 
 func TestRollbackAcknowledgementSurvivesProcessCrash(t *testing.T) {
-	for _, scope := range []protocol.RestoreType{protocol.RestoreHistory, protocol.RestoreFiles, protocol.RestoreBoth} {
+	for _, scope := range []protocol.RollbackScope{protocol.RollbackHistory, protocol.RollbackFiles, protocol.RollbackHistoryAndFiles} {
 		t.Run(string(scope), func(t *testing.T) {
 			for _, cut := range []string{rollbackReceiptWrite, rollbackReceiptCommit} {
 				t.Run(cut, func(t *testing.T) { testRollbackAcknowledgementCrash(t, cut, scope) })
@@ -102,7 +101,7 @@ func TestRollbackAcknowledgementSurvivesProcessCrash(t *testing.T) {
 	}
 }
 
-func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.RestoreType) {
+func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.RollbackScope) {
 	t.Helper()
 	const discardedInput = "Original draft to return after rollback"
 	const originalFile = "Retained checkpoint\n"
@@ -113,24 +112,23 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	cfg := testRuntimeConfig(t)
 	cfg.maintenance = noMaintenance{}
 	var material string
-	if scope != protocol.RestoreHistory {
+	if scope != protocol.RollbackHistory {
 		material = prepareRollbackWorkspace(t, &cfg, originalFile)
 	}
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, completedResponsesModel)
 	runtime := poMCPOpen(t, cfg)
 	provider := activateModelProviders(runtime)
-	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-		Provider: rollbackCrashProvider,
-		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
-		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
+	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, rollbackCrashProvider).Version,
+		Provider:   rollbackCrashProvider,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
+		BaseURL:    protocol.Set(upstream.URL),
 	}, "configure-rollback-provider")
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Rollback receipt"})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Rollback receipt"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	workspace := testWorkspace(t, runtime.api, session.WorkspaceID)
 	var runIDs []string
 	for index, input := range []string{"First turn to retain", discardedInput} {
 		if material != "" && index == 1 {
@@ -146,18 +144,19 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		waitForProtocolRunTerminal(t, ctx, runtime.api, started.RunID)
 		runIDs = append(runIDs, started.RunID)
 	}
-	runtime.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{
-		InstallationID: provider.ID,
-		Enabled:        false,
-	}, "retire-fixture-provider")
+	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(provider.ID, false), "retire-fixture-provider")
+	request := reviewRollback(t, runtime.Endpoint(), session.ID, runIDs[0], scope)
+	encoded, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
 	home := cfg.stores.DataDirectory
 	runtime.close()
 	if err := cfg.stores.Close(); err != nil {
 		t.Fatal(err)
 	}
 	requireCrash(t, "TestRollbackAcknowledgementCrashHelper", "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
-		"FLAME_TEST_ROLLBACK_CRASH_SESSION="+session.ID, "FLAME_TEST_ROLLBACK_CRASH_KEEP="+runIDs[0], "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope),
-		"FLAME_TEST_ROLLBACK_CRASH_LAST="+runIDs[1], "FLAME_TEST_ROLLBACK_CRASH_WORKSPACE="+workspace.Root.HostPath)
+		"FLAME_TEST_ROLLBACK_REQUEST="+string(encoded), "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope))
 	wantRuns := runsAfterRollbackCut(cut, scope)
 	if cut == rollbackReceiptWrite {
 		questionCrashDatabase(t, home, "DROP TRIGGER rollback_ack_crash")
@@ -185,17 +184,13 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		}
 	}
 	restarted := poMCPOpen(t, cfg)
-	beforeReplay, err := restarted.api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})
+	beforeReplay, err := restarted.api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID})
 	if err != nil || len(beforeReplay.Data) != wantRuns {
 		t.Fatalf("history after %s = %+v, %v, want %d Runs", cut, beforeReplay, err, wantRuns)
 	}
-	request := protocol.RollbackSessionRequest{
-		SessionID: session.ID, ToRunID: runIDs[0], RestoreType: scope,
-		ExpectedLastRootRunID: runIDs[1], ExpectedWorkspacePath: workspace.Root.HostPath,
-	}
-	meta := protocol.CallMetadata{IdempotencyKey: rollbackCrashKey}
+	meta := protocol.CommandOptions{IdempotencyKey: rollbackCrashKey}
 	wantDropped := 1
-	if scope == protocol.RestoreFiles {
+	if scope == protocol.RollbackFiles {
 		wantDropped = 0
 	}
 	if material != "" {
@@ -208,19 +203,30 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 			}
 		}
 	}
+	var firstID string
 	for range 2 {
-		receipt, err := restarted.Endpoint().Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, request, meta)
+		receipt, err := restarted.Endpoint().Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request, meta)
 		if err != nil {
 			t.Fatalf("rollback could not recover its original receipt: %v", err)
 		}
 		checkRollbackReceipt(t, receipt, session.ID, wantDropped, runIDs[1], discardedInput)
+		if receipt.Draft != nil {
+			if firstID != "" && firstID != receipt.Draft.ID {
+				t.Fatal("replay created a second editor draft")
+			}
+			firstID = receipt.Draft.ID
+		}
+		operation, err := restarted.Endpoint().Call[protocol.HistoryOperationRequest, *protocol.Maintenance](ctx, "history.operation", protocol.HistoryOperationRequest{SessionID: session.ID, OperationID: receipt.Maintenance.ID}, protocol.CommandOptions{})
+		if err != nil || operation.State != protocol.MaintenanceCommitted || operation.HistoryID != receipt.Maintenance.HistoryID {
+			t.Fatalf("public rollback operation: %+v, %v", operation, err)
+		}
 	}
 	changed := request
-	changed.ToRunID = runIDs[1]
-	if response, err := restarted.Endpoint().Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod, changed, meta); response != nil || !errors.Is(err, protocol.ErrIdempotencyConflict) {
+	changed.Preview.ID = "another-preview"
+	if response, err := restarted.Endpoint().Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, changed, meta); response != nil || !errors.Is(err, protocol.ErrKeyConflict) {
 		t.Fatalf("changed rollback reused the committed key: %+v, %v", response, err)
 	}
-	remaining, err := restarted.api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID})
+	remaining, err := restarted.api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID})
 	if err != nil || len(remaining.Data) != 2-wantDropped || remaining.Data[len(remaining.Data)-1].ID != runIDs[0] {
 		t.Fatalf("replayed rollback changed the retained timeline: %+v, %v", remaining, err)
 	}
@@ -249,8 +255,8 @@ func prepareRollbackWorkspace(t *testing.T, cfg *assemblyConfig, original string
 
 // runsAfterRollbackCut is the number of Runs the restarted Runtime must list
 // before the original rollback is replayed.
-func runsAfterRollbackCut(cut string, scope protocol.RestoreType) int {
-	if scope == protocol.RestoreFiles || cut == rollbackReceiptWrite && scope == protocol.RestoreHistory {
+func runsAfterRollbackCut(cut string, scope protocol.RollbackScope) int {
+	if scope == protocol.RollbackFiles || cut == rollbackReceiptWrite && scope == protocol.RollbackHistory {
 		return 2
 	}
 	return 1
@@ -258,16 +264,19 @@ func runsAfterRollbackCut(cut string, scope protocol.RestoreType) int {
 
 // checkRollbackReceipt requires the replayed receipt to name the original
 // session and, when a Run was dropped, the dropped Run with its exact input.
-func checkRollbackReceipt(t *testing.T, receipt *protocol.RollbackSessionResponse, sessionID string, wantDropped int, droppedRunID, droppedInput string) {
+func checkRollbackReceipt(t *testing.T, receipt *protocol.RollbackResult, sessionID string, wantDropped int, droppedRunID, droppedInput string) {
 	t.Helper()
-	if receipt == nil || receipt.Session == nil || receipt.Session.ID != sessionID || len(receipt.DroppedRuns) != wantDropped {
+	if receipt == nil || receipt.Maintenance.State != protocol.MaintenanceCommitted || receipt.Maintenance.SessionID != sessionID {
 		t.Fatalf("rollback could not recover its original receipt: %+v", receipt)
 	}
 	if wantDropped == 0 {
+		if receipt.Draft != nil || receipt.Maintenance.HistoryID != "" {
+			t.Fatalf("files-only rollback changed history: %+v", receipt)
+		}
 		return
 	}
-	dropped := receipt.DroppedRuns[0]
-	if dropped.Run.ID != droppedRunID || len(dropped.UserInput) != 1 || dropped.UserInput[0].Text != droppedInput {
-		t.Fatalf("rollback receipt changed the dropped original input: %+v", dropped)
+	draft := receipt.Draft
+	if receipt.Maintenance.HistoryID == "" || draft == nil || draft.RunID != droppedRunID || len(draft.Blocks) != 1 || draft.Blocks[0].Text != droppedInput {
+		t.Fatalf("rollback receipt changed the dropped original input: %+v", draft)
 	}
 }

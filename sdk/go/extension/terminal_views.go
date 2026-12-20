@@ -45,12 +45,13 @@ func (s TerminalBindingSource) Valid() bool { return slices.Contains(s.Values(),
 type TerminalContext string
 
 const (
-	TerminalContextWorkspace TerminalContext = "workspace"
-	TerminalContextTimeZone  TerminalContext = "timeZone"
+	TerminalContextWorkspace   TerminalContext = "workspace"
+	TerminalContextWorkspaceID TerminalContext = "workspaceId"
+	TerminalContextTimeZone    TerminalContext = "timeZone"
 )
 
 func (TerminalContext) Values() []string {
-	return []string{string(TerminalContextWorkspace), string(TerminalContextTimeZone)}
+	return []string{string(TerminalContextWorkspace), string(TerminalContextWorkspaceID), string(TerminalContextTimeZone)}
 }
 
 func (c TerminalContext) Valid() bool { return slices.Contains(c.Values(), string(c)) }

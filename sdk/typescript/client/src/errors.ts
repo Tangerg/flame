@@ -1,25 +1,39 @@
-import type { ProblemData } from "@flame/runtime-client/wire";
+import {
+  PROBLEM_CODES,
+  PROBLEM_RECOVERY,
+  type FailureData,
+  type HTTPProblem,
+  type PluginFailure,
+} from "@flame/runtime-client/wire";
 import type { WireViolation } from "./validation/wireCheck";
 
-type ProblemOf<Type extends ProblemData["type"]> = Type extends `plugin:${string}/${string}`
-  ? Extract<ProblemData, { type: `plugin:${string}/${string}` }>
-  : Extract<ProblemData, { type: Type }>;
+type RpcFailureCode = keyof typeof PROBLEM_CODES;
+
+export function isRpcFailure(data: FailureData): data is FailureData & { code: RpcFailureCode } {
+  return (
+    Object.hasOwn(PROBLEM_CODES, data.code) &&
+    data.recovery === PROBLEM_RECOVERY[data.code as RpcFailureCode] &&
+    (data.plugin === undefined || data.code === "plugin_refused") &&
+    (data.code !== "auth_in_progress" || data.ref !== undefined)
+  );
+}
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function isErrorType<Type extends ProblemData["type"]>(
+export function isErrorType<Code extends RpcFailureCode>(
   error: unknown,
-  type: Type,
-): error is RpcError & { readonly data: ProblemOf<Type> } {
-  return error instanceof RpcError && error.data.type === type;
+  code: Code,
+): error is RpcError & { readonly data: { code: Code } } {
+  return error instanceof RpcError && error.data.code === code;
 }
 
 export class OperationFailure extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly plugin?: PluginFailure,
   ) {
     super(message);
     this.name = "OperationFailure";
@@ -27,36 +41,46 @@ export class OperationFailure extends Error {
 }
 
 export class RpcError extends Error {
-  readonly code?: number;
-  readonly data: ProblemData;
-  readonly requestId?: string;
-  readonly recordedOutcome: boolean;
-
-  constructor(payload: BusinessErrorPayload, requestId?: string) {
-    super(payload.message);
+  constructor(
+    readonly data: FailureData & { code: RpcFailureCode },
+    readonly requestId = data.requestId,
+  ) {
+    super(data.message);
     this.name = "RpcError";
-    this.code = payload.code;
-    this.data = payload.data;
-    this.requestId = requestId;
-    this.recordedOutcome = payload.recordedOutcome === true;
+  }
+
+  get code() {
+    return PROBLEM_CODES[this.data.code];
   }
 }
 
-interface BusinessErrorPayload {
-  code?: number;
-  message: string;
-  data: ProblemData;
-  recordedOutcome?: boolean;
+export class RpcStreamError extends RpcError {
+  constructor(
+    data: FailureData & { code: RpcFailureCode },
+    readonly reconnect: boolean,
+    requestId?: string,
+  ) {
+    super(data, requestId);
+    this.name = "RpcStreamError";
+  }
 }
 
 export class RpcTransportError extends Error {
   readonly status?: number;
   readonly requestId?: string;
 
-  constructor(message: string, status?: number, requestId?: string, options?: ErrorOptions) {
+  readonly problem?: HTTPProblem;
+
+  constructor(
+    message: string,
+    status?: number,
+    requestId?: string,
+    options?: ErrorOptions & { problem?: HTTPProblem },
+  ) {
     super(message, options);
     this.name = "RpcTransportError";
     this.status = status;
+    this.problem = options?.problem;
     this.requestId = requestId;
   }
 }

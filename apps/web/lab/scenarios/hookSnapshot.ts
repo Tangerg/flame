@@ -1,10 +1,13 @@
-import { type HooksListResult } from "@flame/runtime-client/wire";
+import { type Hooks } from "@flame/runtime-client/wire";
 
-export const VISUAL_HOOKS: HooksListResult = {
-  repositoryRoot: "/Users/visual/scope",
-  repositoryTrusted: false,
-  hooks: [
+export const VISUAL_HOOKS: Hooks = {
+  version: "snapshot",
+  root: { id: "scope", label: "scope", hostPath: "/Users/visual/scope" },
+  trusted: false,
+  items: [
     {
+      id: "PreToolUse",
+      timeoutMs: 0,
       event: "PreToolUse",
       scope: "global",
       source: "/Users/visual/.flame/hooks.json",
@@ -14,6 +17,8 @@ export const VISUAL_HOOKS: HooksListResult = {
       active: true,
     },
     {
+      id: "PostToolUse",
+      timeoutMs: 0,
       event: "PostToolUse",
       scope: "global",
       source: "/Users/visual/.flame/hooks.json",
@@ -23,13 +28,18 @@ export const VISUAL_HOOKS: HooksListResult = {
       active: true,
     },
     {
+      id: "SessionStart",
+      timeoutMs: 0,
       event: "SessionStart",
       scope: "repository",
       source: "/Users/visual/scope/.flame/hooks.json",
+      failurePolicy: "advisory",
       inject: "Read DEVELOPMENT.md before changing a module.",
       active: false,
     },
     {
+      id: "Stop",
+      timeoutMs: 0,
       event: "Stop",
       scope: "repository",
       source: "/Users/visual/scope/.flame/hooks.json",

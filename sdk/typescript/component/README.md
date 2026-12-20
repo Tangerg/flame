@@ -129,7 +129,12 @@ and render the public explanation with `failureText`.
   `views.reference` creates a shareable link. Use `openRelatedMaterial`
   for a declared dependency. `openSession` reports `opened`, `missing` or
   `superseded`. Use `captureFocusReturn` when opening a temporary surface.
+- Use `workspace.workspaceId` for Runtime operations. The Host resolves a
+  newly selected directory once. Its `hostPath` is a display or local Host
+  path and cannot establish the identity of the captured directory.
 - `workspaceFiles` exposes Host file actions for the captured workspace.
+  A file renderer receives the immutable `file.source` with its workspace
+  ID, relative path, and version.
   `saveFile({ filename, mime, bytes })` reports `requested` for a browser
   download request, `saved` for a confirmed write or `canceled`. A transfer
   cannot change the producer's revision or approval.
@@ -144,11 +149,19 @@ and render the public explanation with `failureText`.
 
 ## Compose installed components
 
-The consumer declares a point and calls `context.compose({ contract, target,
+The consumer declares a point and calls `context.compose({ pointId, target,
 attributes, order, input, children })`. Contributors supply `{ component,
 props }` through `pointValues`. The component ID names a local `export`.
 `PluginComponent<Input, Props>` receives the consumer's `input`, the point
 value's props as `contribution` and any React `children`.
+
+Use `context.runtime.bindings.point({ owner, pointId, target, attributes })` to
+read eligible contributions in stable source order. The owner is the component's
+own `{ installationId, release }`. Re-read after a `bindings` invalidation.
+Omit `order` for canonical collections. For explicit composition pass the
+returned `Source` objects, including their release and contract digest. Choose
+one for selection (`[]` clears an optional choice) or supply every eligible
+source exactly once for an ordered collection or decoration.
 
 Runtime resolves applicability, membership, release and order. Collections
 append contributions after children. Selection renders the chosen contribution

@@ -12,17 +12,23 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (c *Coordinator) ReconnectServer(ctx context.Context, name mcpserver.ID, complete operation.Reply[struct{}]) error {
+func (c *Coordinator) ReconnectServer(ctx context.Context, input DirectoryTarget, complete operation.Reply[Server]) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
 	}
 	defer write.close()
-	target, err := c.connectionTarget(write.requestCtx, name)
+	name := input.Server
+	target, err := c.connectionTarget(write.requestCtx, input)
 	if err != nil {
 		return err
 	}
-	if err := complete(write.requestCtx, func(context.Context) (struct{}, error) { return struct{}{}, nil }); err != nil {
+	if name.Origin().Kind() == mcpserver.OriginUser {
+		if err := c.connections.CheckLaunch(write.requestCtx, target); err != nil {
+			return err
+		}
+	}
+	if err := complete(write.requestCtx, func(context.Context) (Server, error) { return AcceptedServer(target), nil }); err != nil {
 		return err
 	}
 	start := make(chan struct{})
@@ -49,16 +55,20 @@ func (c *Coordinator) realizeServer(ctx context.Context, server mcpserver.Server
 	return c.dispatchConnection(ctx, server.ID(), begin, start, nil)
 }
 
-func (c *Coordinator) connectionTarget(ctx context.Context, name mcpserver.ID) (mcpserver.Server, error) {
+func (c *Coordinator) connectionTarget(ctx context.Context, input DirectoryTarget) (mcpserver.Server, error) {
 	if ctx == nil {
 		return mcpserver.Server{}, errors.New("mcp: connection context is required")
 	}
+	name := input.Server
 	srv, ok, err := c.registry.Definition(ctx, name)
 	if err != nil {
 		return mcpserver.Server{}, fmt.Errorf("mcp: read MCP server %q: %w", name, err)
 	}
 	if !ok {
 		return mcpserver.Server{}, ErrUnknownServer
+	}
+	if srv.Version() != input.Version {
+		return mcpserver.Server{}, ErrDirectoryRevisionConflict
 	}
 	if !srv.Enabled {
 		return mcpserver.Server{}, ErrServerDisabled
@@ -72,6 +82,8 @@ const (
 	connectionSucceeded connectionOutcome = iota + 1
 	connectionFailed
 	connectionCanceled
+	connectionDenied
+	connectionExpired
 )
 
 func (c *Coordinator) dispatchConnection(
@@ -106,6 +118,10 @@ func (c *Coordinator) dispatchConnection(
 		switch {
 		case err == nil:
 			outcome = connectionSucceeded
+		case errors.Is(err, ErrAuthorizationDenied):
+			outcome = connectionDenied
+		case errors.Is(err, context.DeadlineExceeded):
+			outcome = connectionExpired
 		case errors.Is(err, context.Canceled), errors.Is(err, mcpserver.ErrOAuthSessionSuperseded):
 			outcome = connectionCanceled
 		default:

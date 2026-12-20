@@ -1,74 +1,102 @@
 package protocol
 
-import flamemodel "github.com/Tangerg/flame/sdk/go/model"
+import (
+	"time"
 
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+)
+
+type ListProvidersRequest struct {
+	PageQuery
+	Provider string `json:"provider,omitempty"`
+	Enabled  *bool  `json:"enabled,omitzero"`
+}
 type TestProviderRequest struct {
 	Provider string `json:"provider"`
-}
-
-type Provider struct {
-	ID                    string                        `json:"id"`
-	BaseURL               *string                       `json:"baseUrl,omitzero"`
-	Credential            *ProviderCredential           `json:"credential,omitzero"`
-	Configured            bool                          `json:"configured"`
-	CredentialRequirement ProviderCredentialRequirement `json:"credentialRequirement"`
-	Endpoint              flamemodel.EndpointPolicy     `json:"endpoint,omitzero"`
-	RequiresBaseURL       bool                          `json:"requiresBaseUrl,omitzero"`
-	EmbeddingCapable      bool                          `json:"embeddingCapable,omitzero"`
-	DefaultEmbeddingModel *string                       `json:"defaultEmbeddingModel,omitzero"`
+	Version  string `json:"version"`
+	Model    string `json:"model,omitempty"`
 }
 
 //flame:enum
-type ProviderCredentialRequirement string
+type ProviderEndpoint string
 
 const (
-	ProviderAPIKeyRequired ProviderCredentialRequirement = "apiKeyRequired"
-	ProviderAPIKeyOptional ProviderCredentialRequirement = "apiKeyOptional"
+	EndpointFixed        ProviderEndpoint = "fixed"
+	EndpointConfigurable ProviderEndpoint = "configurable"
+	EndpointRequired     ProviderEndpoint = "required"
 )
 
-type ProviderCredential struct {
-	Masked string            `json:"masked"`
-	Source ProviderKeySource `json:"source"`
+type Provider struct {
+	ID                    string                     `json:"id"`
+	Version               string                     `json:"version"`
+	Name                  string                     `json:"name"`
+	Source                Source                     `json:"source"`
+	Enabled               bool                       `json:"enabled"`
+	BaseURL               *string                    `json:"baseUrl,omitzero"`
+	Endpoint              ProviderEndpoint           `json:"endpoint"`
+	EndpointPolicy        *flamemodel.EndpointPolicy `json:"endpointPolicy,omitzero"`
+	Credential            SecretState                `json:"credential"`
+	CredentialSource      ProviderKeySource          `json:"credentialSource,omitzero"`
+	CredentialRequired    bool                       `json:"credentialRequired"`
+	Configured            bool                       `json:"configured"`
+	EmbeddingCapable      bool                       `json:"embeddingCapable"`
+	DefaultEmbeddingModel *string                    `json:"defaultEmbeddingModel,omitzero"`
 }
 
 //flame:enum
 type ProviderKeySource string
 
 const (
-	ProviderKeySourceStored ProviderKeySource = "stored"
-	ProviderKeySourceEnv    ProviderKeySource = "env"
+	ProviderKeySourceStored  ProviderKeySource = "stored"
+	ProviderKeySourceEnv     ProviderKeySource = "env"
+	ProviderKeySourceManaged ProviderKeySource = "managed"
 )
-
-//flame:enum
-type ProviderConfigChangeType string
-
-const (
-	ProviderConfigSet   ProviderConfigChangeType = "set"
-	ProviderConfigClear ProviderConfigChangeType = "clear"
-)
-
-type ProviderConfigChange struct {
-	Type  ProviderConfigChangeType `json:"type"`
-	Value *string                  `json:"value,omitzero"`
-}
 
 type UpdateProviderRequest struct {
-	Provider string                `json:"provider"`
-	BaseURL  *ProviderConfigChange `json:"baseUrl,omitzero"`
-	APIKey   *ProviderConfigChange `json:"apiKey,omitzero"`
+	Provider   string             `json:"provider"`
+	Version    string             `json:"version"`
+	Enabled    *bool              `json:"enabled,omitzero"`
+	BaseURL    PatchValue[string] `json:"baseUrl,omitzero"`
+	Credential *SecretEdit        `json:"credential,omitzero"`
 }
 
 //flame:enum
-type ProviderTestOutcome string
+type SecretOperation string
 
 const (
-	ProviderTestReachable          ProviderTestOutcome = "reachable"
-	ProviderTestNotConfigured      ProviderTestOutcome = "notConfigured"
-	ProviderTestInvalidCredentials ProviderTestOutcome = "invalidCredentials"
-	ProviderTestTimedOut           ProviderTestOutcome = "timedOut"
-	ProviderTestFailed             ProviderTestOutcome = "failed"
+	SecretSet       SecretOperation = "set"
+	SecretReference SecretOperation = "reference"
+	SecretClear     SecretOperation = "clear"
 )
 
-type ProviderTestResult struct {
-	Outcome ProviderTestOutcome `json:"outcome"`
+type SecretEdit struct {
+	Op       SecretOperation `json:"op"`
+	Value    *string         `json:"value,omitzero"`
+	SecretID string          `json:"secretId,omitempty"`
+}
+type SecretState struct {
+	Configured bool       `json:"configured"`
+	Version    string     `json:"version,omitempty"`
+	ChangedAt  *time.Time `json:"changedAt,omitzero"`
+}
+
+//flame:enum
+type ProbeState string
+
+const (
+	ProbeReachable          ProbeState = "reachable"
+	ProbeNotConfigured      ProbeState = "notConfigured"
+	ProbeInvalidCredentials ProbeState = "invalidCredentials"
+	ProbeTimedOut           ProbeState = "timedOut"
+	ProbeFailed             ProbeState = "failed"
+	ProbeUnknown            ProbeState = "unknown"
+)
+
+type Probe struct {
+	Target       Ref          `json:"target"`
+	State        ProbeState   `json:"state"`
+	CheckedAt    time.Time    `json:"checkedAt"`
+	LatencyMS    *int64       `json:"latencyMs,omitzero"`
+	Capabilities []string     `json:"capabilities"`
+	Problem      *FailureData `json:"problem,omitzero"`
 }

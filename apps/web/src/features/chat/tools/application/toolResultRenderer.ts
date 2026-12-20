@@ -13,16 +13,16 @@ export function toolRenderers(
     return {
       target: tupleKey(ref.origin, ref.serverId, ref.name, ref.fingerprint),
       candidates: renderers.filter(
-        ({ installationId, selector }) =>
-          selector.type === "mcpTool" &&
-          ref.serverId === `installation:${installationId}:${selector.server}` &&
+        ({ selector }) =>
+          selector.kind === "mcpTool" &&
+          ref.serverId === selector.serverId &&
           selector.name === ref.name,
       ),
     };
   }
   if (ref.origin !== "builtin") return;
   const exact = renderers.filter(
-    ({ selector }) => selector.type === "builtInTool" && selector.name === ref.name,
+    ({ selector }) => selector.kind === "builtInTool" && selector.name === ref.name,
   );
   return {
     target: ref.name,
@@ -31,7 +31,7 @@ export function toolRenderers(
         ? exact
         : renderers.filter(
             ({ selector }) =>
-              selector.type === "resultShape" && selector.shape === tool.resultShape,
+              selector.kind === "resultShape" && selector.shape === tool.resultShape,
           ),
   };
 }

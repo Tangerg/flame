@@ -41,11 +41,11 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "guardrails"))
 	requireDisconnectedBackend(t, r, installed.ID)
-	makeRequest := installedCapabilityRequests(t, installed, "guardrails-policy", testsupport.GuardrailsCapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "guardrails-policy")
 	request := makeRequest(testsupport.GuardrailsReplacePolicyV1Method, testsupport.GuardrailsReplacePolicyV1Input{
 		ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected},
 	})
-	if output := r.mustPluginCall(request, "protect-phrase"); strings.Contains(output, protected) {
+	if output := r.mustPluginCall(request, fixtureCommandKey("protect-phrase")); strings.Contains(output, protected) {
 		t.Fatal("policy response disclosed the protected phrase")
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -54,11 +54,11 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: installed.ID, Contribution: "guardrails-input"}}}, "guard-input")
+	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, installed.source("guardrails-input")), fixtureCommandKey("guard-input"))
 	for index, text := range []string{"Public fixture input.", protected} {
 		key := strconv.Itoa(index)
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, "session-"+key).(*protocol.SessionInfo)
-		runID := r.runText(session.ID, text, "start-"+key)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		runID := r.runText(session.ID, text, fixtureCommandKey("start-"+key))
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		want := runoutcome.Completed
 		if text == protected {
@@ -85,5 +85,5 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if protectedCalls.Load() != 0 || publicCalls.Load() == 0 {
 		t.Fatalf("provider admission: protected=%d public=%d", protectedCalls.Load(), publicCalls.Load())
 	}
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 }

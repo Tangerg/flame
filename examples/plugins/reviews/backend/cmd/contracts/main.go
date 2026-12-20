@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strconv"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 )
@@ -65,10 +64,6 @@ func writeJSON(value any) error {
 }
 
 func writeBoard() error {
-	contract, err := reviews.NewAnalyzerPoint()
-	if err != nil {
-		return err
-	}
 	methods, err := reviews.NewContracts()
 	if err != nil {
 		return err
@@ -77,6 +72,6 @@ func writeBoard() error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(os.Stdout, "// Code generated from the Reviews contract. DO NOT EDIT.\nexport const ANALYZERS_JSON = %s;\nexport const listMethod = %q;\nexport const updateMethod = %q;\nexport const analyzeMethod = %q;\nexport const reviewStatuses = %s as const;\n", strconv.Quote(string(contract.Identity().Bytes())), methods.List.Method().Name(), methods.Update.Method().Name(), methods.Analyzers.Method().Name(), statuses)
+	_, err = fmt.Fprintf(os.Stdout, "// Code generated from the Reviews contract. DO NOT EDIT.\nexport const analyzerPoint = %q;\nexport const listMethod = %q;\nexport const updateMethod = %q;\nexport const analyzeMethod = %q;\nexport const reviewStatuses = %s as const;\n", reviews.AnalyzerPoint, methods.List.Method().Name(), methods.Update.Method().Name(), methods.Analyzers.Method().Name(), statuses)
 	return err
 }

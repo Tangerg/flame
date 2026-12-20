@@ -40,29 +40,37 @@
       "title": "MCP servers",
       "list": {
         "method": "mcp.servers",
-        "refresh": "mcp.changed",
+        "refresh": "mcp",
         "rows": "items",
-        "key": "id/name",
+        "paging": {
+          "input": "cursor",
+          "output": "next"
+        },
+        "key": "id",
         "columns": [
           {
+            "title": "Name",
+            "field": "name"
+          },
+          {
             "title": "State",
-            "field": "status/type"
+            "field": "state"
           },
           {
             "title": "Tools",
-            "field": "status/toolCount"
+            "field": "toolCount"
           },
           {
             "title": "Problem",
-            "field": "status/error/type"
+            "field": "problem/message"
           },
           {
             "title": "Origin",
-            "field": "id/origin/type"
+            "field": "origin"
           },
           {
             "title": "Installation",
-            "field": "id/origin/installationId"
+            "field": "release/installationId"
           },
           {
             "title": "Description",
@@ -70,39 +78,35 @@
           },
           {
             "title": "Transport",
-            "field": "connection/type"
+            "field": "connection/transport"
           },
           {
             "title": "URL",
             "field": "connection/url"
           },
           {
-            "title": "Command",
-            "field": "connection/command"
+            "title": "Executable",
+            "field": "connection/executable/label"
           },
           {
-            "title": "Arguments",
-            "field": "connection/args"
-          },
-          {
-            "title": "Directory",
-            "field": "connection/dir"
+            "title": "Workspace",
+            "field": "connection/workspaceId"
           },
           {
             "title": "Headers",
-            "field": "connection/headersMasked"
+            "field": "connection/headers"
           },
           {
             "title": "Environment",
-            "field": "connection/envMasked"
+            "field": "connection/env"
           },
           {
             "title": "Authorization",
-            "field": "connection/authorizationMasked"
+            "field": "connection/authorization/configured"
           },
           {
-            "title": "Handshake timeout (s)",
-            "field": "handshakeSeconds"
+            "title": "Handshake timeout (ms)",
+            "field": "handshakeMs"
           }
         ]
       }

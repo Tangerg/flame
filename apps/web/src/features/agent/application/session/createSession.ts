@@ -3,16 +3,18 @@ import { type AgentDependencies } from "@/features/agent/application/agentDepend
 import { t } from "@/lib/i18n/index";
 import { tupleKey } from "@/lib/tupleKey";
 import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
-import { type AgentSessionCreation } from "@/features/agent/application/runtimeGateway";
+import {
+  type AgentSessionCreation,
+  type SessionLocation,
+} from "@/features/agent/application/runtimeGateway";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { isEmptySession } from "@/features/agent/application/session/sessionAccess";
-export interface CreateSessionOptions {
-  cwd: string;
+export type CreateSessionOptions = SessionLocation & {
   projectId?: string;
   beforeSelect?(sessionId: string): void;
   failureTarget?: "notification" | "caller";
-}
+};
 
 function observeSessionCreation(
   agentAccess: AgentDependencies,
@@ -61,9 +63,9 @@ export function createSessionInWorkspace(
   agentAccess: AgentDependencies,
   { beforeSelect, failureTarget, ...opts }: CreateSessionOptions,
 ): Promise<string | null> {
-  if (opts.cwd.trim() === "") return Promise.resolve(null);
+  if ((opts.workspaceId ?? opts.cwd).trim() === "") return Promise.resolve(null);
   const owner = agentAccess.commands.current();
-  const key = tupleKey("create", opts.cwd, opts.projectId ?? "");
+  const key = tupleKey("create", opts.workspaceId ?? "", opts.cwd ?? "", opts.projectId ?? "");
   return observeSessionCreation(
     agentAccess,
     owner,
@@ -88,10 +90,10 @@ export async function createSession(
   const owner = agentAccess.commands.current();
   let projectId = target.projectId;
   try {
-    let cwd: string | undefined;
+    let workspaceId: string | undefined;
     if (projectId) {
       const requested = projectId;
-      cwd = await owner.run(() => agentAccess.runtime.loadProjectWorkspace(requested));
+      workspaceId = await owner.run(() => agentAccess.runtime.loadProjectWorkspaceId(requested));
       owner.assertCurrent();
       if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
     } else {
@@ -100,16 +102,16 @@ export async function createSession(
       if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
       projectId = active?.projectId;
       if (active?.workspace.availability === "available") {
-        cwd = active.workspace.path;
+        workspaceId = active.workspace.id;
         if (isEmptySession(agentAccess.view.getSession(sessionId))) {
           return { kind: "selected", sessionId };
         }
       }
     }
 
-    if (!cwd) return { kind: "needsWorkspace", projectId };
+    if (!workspaceId) return { kind: "needsWorkspace", projectId };
     const created = await createSessionInWorkspace(agentAccess, {
-      cwd,
+      workspaceId,
       projectId,
       beforeSelect: target.beforeSelect,
       failureTarget: "caller",

@@ -22,6 +22,7 @@ type Draft struct {
 	SegmentID         identity.SegmentID
 	ModelSelection    flamemodel.Selection
 	GoalIncarnationID goalref.IncarnationID
+	GoalRevision      uint64
 	// Admission is its only writer, which keeps it immutable for the Run's life by
 	// construction.
 	Capabilities  Capabilities

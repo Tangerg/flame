@@ -1,23 +1,23 @@
-import type { Model } from "@flame/runtime-client/wire";
+import type { ModelInfo } from "@flame/runtime-client/wire";
 import type { FlameClient } from "./sdk";
 
-export interface ModelCatalog<T = Model> {
+export interface ModelCatalog<T = ModelInfo> {
   models: T[];
   failures: { provider: string; error: unknown }[];
 }
 
 export async function readConfiguredModelCatalog(
-  client: FlameClient,
+  client: Pick<FlameClient, "providers" | "models">,
   signal?: AbortSignal,
 ): Promise<ModelCatalog> {
-  const { items: providers } = await client.providers.list(signal);
+  const providers = await client.providers.list({ enabled: true }, signal).autoPagingToArray();
   const catalogs = await Promise.all(
     providers
       .filter((provider) => provider.configured)
       .map(async ({ id }): Promise<ModelCatalog> => {
         try {
-          const list = await client.models.list(id, signal);
-          return { models: list.items, failures: [] };
+          const models = await client.models.list({ provider: id }, signal).autoPagingToArray();
+          return { models: models.filter((m) => m.enabled), failures: [] };
         } catch (error) {
           signal?.throwIfAborted();
           return { models: [], failures: [{ provider: id, error }] };

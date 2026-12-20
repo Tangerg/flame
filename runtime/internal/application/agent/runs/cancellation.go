@@ -23,6 +23,7 @@ func (e *CancellationSettlementError) Error() string {
 
 func (e *CancellationSettlementError) Unwrap() error { return e.Cause }
 
+var ErrCancellationPending = errors.New("runs: cancellation still processing")
 var ErrCancellationTargetChanged = errors.New("runs: cancellation history changed")
 
 type CancellationTarget struct {
@@ -141,8 +142,8 @@ func (c *Cancellations) Cancel(ctx context.Context, cmd CancelCommand) (CancelRe
 			return CancelResult{}, ErrCancellationTargetChanged
 		}
 	}
-	if child && !cmd.AllowChildRun {
-		return CancelResult{}, fmt.Errorf("%w: %q", ErrChildRunNotAllowed, cmd.RunID)
+	if child && cmd.Address == nil {
+		return CancelResult{}, ErrRunNotFound
 	}
 	if target.Run.State().IsTerminal() || c.segments.ControlState(target.Run).Stopping {
 		return CancelResult{Run: target.Run}, nil
@@ -213,7 +214,7 @@ func (c *Cancellations) awaitLiveCancellation(
 	case result := <-response:
 		return result.result, result.err
 	case <-waitCtx.Done():
-		return CancelResult{}, &CancellationSettlementError{Cause: context.Cause(waitCtx)}
+		return CancelResult{}, errors.Join(ErrCancellationPending, context.Cause(waitCtx))
 	}
 }
 

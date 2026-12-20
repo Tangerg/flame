@@ -6,26 +6,33 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"strconv"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+type actionKey [32]byte
+
 // Bind a decision to its principal and the facts that can invalidate it.
 // Counters, progress and read-window positions never enter the condition.
-func (v *sessionViews) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
-	mac := hmac.New(sha256.New, v.actionKey[:])
+func (key actionKey) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
+	mac := hmac.New(sha256.New, key[:])
 	mac.Write([]byte("action\x00"))
 	for _, part := range append([]string{operation.ScopedKey(ctx, string(method))}, parts...) {
 		mac.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
 		mac.Write([]byte(part))
 	}
 	return protocol.Action{Allowed: true, Condition: &protocol.Condition{Token: base64.RawURLEncoding.EncodeToString(mac.Sum(nil))}}
+}
+
+func (key actionKey) respondAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
+	return key.allow(ctx, RunsRespond, root.SessionID().String(), root.HistoryID, root.ID().String(), root.RequestVersion)
 }
 
 func (v *sessionViews) steerAction(ctx context.Context, key protocol.SessionKey, rootID, segment string) protocol.Action {
@@ -67,7 +74,7 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 		current.Latest = new(s.presentWork(ctx, *entry.LastRoot, runs.ControlState{}))
 	}
 	if entry.Goal != nil {
-		goal, err := presentGoal(*entry.Goal)
+		goal, err := presentGoal(*entry.Goal, entry.HistoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -80,8 +87,8 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 		}
 		current.Plan = &ref
 	}
-	if entry.MaintenanceID != "" {
-		current.Maintenance = &protocol.Maintenance{ID: entry.MaintenanceID, SessionID: card.ID, PriorHistoryID: entry.HistoryID, State: protocol.MaintenanceRestoring, Effects: []protocol.Effect{}}
+	if entry.Maintenance != nil {
+		current.Maintenance = new(presentMaintenance(*entry.Maintenance))
 	}
 	return &protocol.SessionInfo{SessionCard: card, Preferences: protocol.Preferences(entry.Preferences), Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
 }
@@ -93,17 +100,20 @@ func presentTrigger(source project.BackgroundSource) protocol.TriggerRef {
 	}
 }
 
+func presentSessionModel(model flamemodel.Selection) protocol.SessionModel {
+	return protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()}
+}
+
 func (s *Handler) presentWork(ctx context.Context, record sessions.RunRecord, control runs.ControlState) protocol.Run {
 	value := record.Run
 	lineage := value.Lineage()
-	model := value.ModelSelection()
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), GoalID: value.GoalIncarnationID().String(),
 		Status: presentRunStatus(value.State()), Stopping: control.Stopping, Recovering: control.Recovering,
 		CreatedAt: value.CreatedAt(), FinishedAt: value.FinishedAt(),
-		Model: protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()},
+		Model: presentSessionModel(value.ModelSelection()),
 	}
 	if record.Background != nil {
 		out.Background = new(presentTrigger(*record.Background))
@@ -130,19 +140,18 @@ func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	}
 	actions := protocol.RunActions{Cancel: s.views.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
 	if record.Lineage().IsChild() {
-		actions.Steer = unavailableAction(protocol.ErrRunNotRoot)
-		actions.Respond = unavailableAction(protocol.ErrRunNotRoot)
+		actions.Steer = unavailableAction(protocol.ErrInvalidParams)
+		actions.Respond = unavailableAction(protocol.ErrInvalidParams)
 		return actions
 	}
 	if record.State() == run.Waiting {
 		actions.Steer = unavailableAction(protocol.ErrRunWaiting)
-		caller, err := s.negotiateCapabilities(ctx)
-		if err != nil || !record.Capabilities().MissingFrom(caller).IsEmpty() {
-			actions.Respond = unavailableAction(protocol.ErrCapabilityNotNeg)
+		if !record.Capabilities().MissingFrom(s.runCapabilities()).IsEmpty() {
+			actions.Respond = unavailableAction(protocol.ErrCapabilityUnavailable)
 		} else if record.RequiredCount == 0 || record.RequestVersion == "" {
 			actions.Respond = unavailableAction(protocol.ErrNotResumable)
 		} else {
-			actions.Respond = s.views.allow(ctx, RunsRespond, work.SessionID, work.HistoryID, work.ID, record.RequestVersion)
+			actions.Respond = s.views.respondAction(ctx, record)
 		}
 		return actions
 	}
@@ -150,3 +159,5 @@ func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
 	return actions
 }
+
+func ownerActor() protocol.Actor { return protocol.Actor{Kind: protocol.ActorOwner, ID: "local"} }

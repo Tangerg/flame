@@ -41,7 +41,7 @@ const (
 	pendingBatch = schedule.MaximumDispatchBatch / 2
 )
 
-func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.Invocation) ([]schedule.RunRequest, error) {
+func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.Invocation, scope string) ([]schedule.RunRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -83,7 +83,7 @@ func (s *Scanner) Scan(ctx context.Context, now time.Time, invocation framecall.
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		claim, err := scheduled.Claim(now, invocation)
+		claim, err := scheduled.Claim(now, invocation, scope)
 		if err != nil {
 			return nil, err
 		}

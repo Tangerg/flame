@@ -19,17 +19,6 @@ type treeContinuation struct {
 	items          map[identity.ItemID]transcript.Item
 }
 
-func (t *treeContinuation) answeredQuestionsFor(runID identity.RunID) []transcript.Item {
-	var answered []transcript.Item
-	for _, open := range t.answered {
-		item := t.items[open.ItemID]
-		if open.Approval == nil && item.RunID() == runID {
-			answered = append(answered, item)
-		}
-	}
-	return answered
-}
-
 func (t *treeContinuation) sessionID() identity.SessionID {
 	return t.runs[t.rootRunID].SessionID()
 }

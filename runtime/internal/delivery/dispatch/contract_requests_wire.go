@@ -33,6 +33,7 @@ func registerRequestUnions(s *Shapes) {
 		{Field: "rootRunId", Kind: ConstraintNonEmpty},
 		{Field: "condition", Kind: ConstraintNonEmpty},
 		{Field: "answers", Kind: ConstraintNonEmptyItems},
+		{Field: "answers", Kind: ConstraintMaxItems, Limit: protocol.MaxAnswerBatch},
 		{Field: "input", Kind: ConstraintNonEmptyItems},
 	}})
 }

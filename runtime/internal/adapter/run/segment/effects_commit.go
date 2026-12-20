@@ -301,7 +301,9 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 				return err
 			}
 		}
-		return nil
+		// A checkpoint is indivisible. Validate the complete projection in
+		// the writing transaction before the tree can become visibly parked.
+		return e.checkRequests(ctx, barrier.SessionID(), pending.Root().RunID)
 	})
 	if err == nil {
 		return nil

@@ -14,18 +14,14 @@ import (
 	"testing"
 	"time"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -147,7 +143,7 @@ func assertRecoveredShellIncomplete(t *testing.T, runtime *flameruntime.Runtime,
 	items, err := runtime.ListItems(ctx, protocol.ListItemsRequest{
 		SessionKey: run.Key(), RunID: run.ID, IncludeChildren: new(false),
 		PageQuery: protocol.PageQuery{Limit: &limit},
-	}, protocol.CallOptions{})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,12 +182,12 @@ func (f *liveDeepSeekFixture) restart(t *testing.T) {
 func (f *liveDeepSeekFixture) pendingQuestion(
 	t *testing.T,
 	sessionID, runID string,
-	requestMeta protocol.RequestMeta,
+
 ) protocol.Request {
 	t.Helper()
 	interrupts, err := f.runtime.ListRequests(f.ctx, protocol.ListRequestsRequest{RootRunID: runID,
 		SessionID: sessionID,
-	}, protocol.CallOptions{RequestMeta: requestMeta})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +200,7 @@ func (f *liveDeepSeekFixture) pendingQuestion(
 
 func (f liveDeepSeekFixture) createSession(t *testing.T, title string) *protocol.SessionInfo {
 	t.Helper()
-	workspace, err := f.runtime.ResolveWorkspace(f.ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: f.workspace}}, protocol.CallOptions{})
+	workspace, err := f.runtime.ResolveWorkspace(f.ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: f.workspace}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,11 +220,11 @@ type liveTurn struct {
 	run            *protocol.RunDetail
 }
 
-func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string, meta protocol.RequestMeta) (*protocol.SessionInfo, iter.Seq2[protocol.SessionEvent, error]) {
+func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.SessionInfo, iter.Seq2[protocol.SessionEvent, error]) {
 	t.Helper()
 	ctx, stop := context.WithCancel(f.ctx)
 	t.Cleanup(stop)
-	start, events, err := f.runtime.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: sessionID}, Previews: new(false)}, protocol.SubscriptionOptions{RequestMeta: meta})
+	start, events, err := f.runtime.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: sessionID}, Previews: new(false)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +260,7 @@ func liveBoundary(t *testing.T, events iter.Seq2[protocol.SessionEvent, error], 
 
 func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liveTurn {
 	t.Helper()
-	info, events := f.observe(t, sessionID, protocol.RequestMeta{})
+	info, events := f.observe(t, sessionID)
 	started, err := f.runtime.StartRun(f.ctx, protocol.StartRunRequest{
 		Target: liveTarget(info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}},
 	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
@@ -284,7 +280,7 @@ func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liv
 
 func (f liveDeepSeekFixture) runTarget(t *testing.T, sessionID, runID string) protocol.GetRunRequest {
 	t.Helper()
-	info, err := f.runtime.GetSession(f.ctx, protocol.GetSessionRequest{SessionID: sessionID}, protocol.CallOptions{})
+	info, err := f.runtime.GetSession(f.ctx, protocol.GetSessionRequest{SessionID: sessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +289,7 @@ func (f liveDeepSeekFixture) runTarget(t *testing.T, sessionID, runID string) pr
 
 func (f liveDeepSeekFixture) getCompletedRun(t *testing.T, sessionID, runID string) *protocol.RunDetail {
 	t.Helper()
-	run, err := f.runtime.GetRun(f.ctx, f.runTarget(t, sessionID, runID), protocol.CallOptions{})
+	run, err := f.runtime.GetRun(f.ctx, f.runTarget(t, sessionID, runID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +305,7 @@ func (f liveDeepSeekFixture) finalAnswer(t *testing.T, run protocol.Run) string 
 	items, err := f.runtime.ListItems(f.ctx, protocol.ListItemsRequest{
 		SessionKey: run.Key(), RunID: run.ID, IncludeChildren: new(false), Order: protocol.ItemOrderAsc,
 		PageQuery: protocol.PageQuery{Limit: &limit},
-	}, protocol.CallOptions{})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,54 +339,32 @@ func assertDeepSeekRun(t *testing.T, run *protocol.RunDetail) {
 
 func fixtureScheduleRunRequest(t *testing.T, fixture *liveDeepSeekFixture, id string) protocol.CallPluginRequest {
 	t.Helper()
-	providers, err := fixture.runtime.ListPluginProviders(fixture.ctx, protocol.CallOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	installations, err := fixture.runtime.ListPlugins(fixture.ctx, protocol.CallOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	contracts, err := plugincontract.ParseCapability([]byte(testsupport.SchedulesCapabilityJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := json.Marshal(testsupport.SchedulesRunNowV2Input{Id: id})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, provider := range providers.Data {
-		if provider.Role != "schedules" {
-			continue
-		}
-		for _, installation := range installations.Data {
-			if installation.ID == provider.InstallationID {
-				return protocol.CallPluginRequest{
-					Route: protocol.PluginCallRoute{
-						InstallationID: installation.ID,
-						Digest:         installation.Selected.Digest,
-						Contribution:   provider.Contribution,
-						Contract:       string(contracts.Identity().Bytes()),
-						Method:         testsupport.SchedulesRunNowV2Method,
-						Target:         framecall.Target{Scope: extension.ScopeInstallation, Reference: installation.ID},
-					},
-					Input: string(input),
-				}
-			}
-		}
-	}
-	t.Fatal("selected schedules contribution unavailable")
-	return protocol.CallPluginRequest{}
+	return fixture.scheduleRequest(t, testsupport.SchedulesRunNowV2Method, testsupport.SchedulesRunNowV2Input{Id: id})
 }
 
-func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*testsupport.SchedulesRunNowV2Output, error) {
+func (f *liveDeepSeekFixture) scheduleRequest(t *testing.T, method string, input any) protocol.CallPluginRequest {
+	t.Helper()
+	roles, err := f.runtime.ListRoles(f.ctx, protocol.ListRolesRequest{Role: "schedules"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles.Data) != 1 || roles.Data[0].Selected == nil {
+		t.Fatal("selected schedules contribution unavailable")
+	}
+	source := *roles.Data[0].Selected
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return protocol.CallPluginRequest{InvocationTarget: protocol.InvocationTarget{Source: source, Operation: method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: source.InstallationID}}, Input: data}
+}
+
+func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.CommandOptions) (*testsupport.SchedulesRunNowV2Output, error) {
 	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, options)
 	if err != nil {
 		return nil, err
 	}
-	if reply.Failure != nil {
-		return nil, &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
-	}
+
 	var value testsupport.SchedulesRunNowV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
@@ -405,18 +379,16 @@ func fixtureScheduleCreateRequest(t *testing.T, fixture *liveDeepSeekFixture, dr
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.Route.Method, request.Input = testsupport.SchedulesCreateV2Method, string(input)
+	request.Operation, request.Input = testsupport.SchedulesCreateV2Method, input
 	return request
 }
 
 func fixtureScheduleCreate(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest) (*testsupport.SchedulesCreateV2Output, error) {
-	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, protocol.PluginCallOptions{IdempotencyKey: "live-deepseek-create-schedule"})
+	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, protocol.CommandOptions{IdempotencyKey: "live-deepseek-create-schedule"})
 	if err != nil {
 		return nil, err
 	}
-	if reply.Failure != nil {
-		return nil, &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
-	}
+
 	var value testsupport.SchedulesCreateV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err

@@ -22,7 +22,7 @@ type OAuthTarget struct {
 func (o OAuthTarget) ID() ID { return o.Source.ID(o.Name) }
 
 func (o OAuthTarget) Fingerprint() framevalue.Digest {
-	fields := []string{string(o.Source.Origin().Kind()), o.Source.origin.installation.String(), o.Name.String(), o.Source.connector.String(), o.URL}
+	fields := []string{string(o.Source.Origin().Kind()), o.Source.origin.installation.String(), o.Name.String(), o.Source.connector.String(), o.Source.release.String(), o.URL}
 	for _, name := range slices.Sorted(maps.Keys(o.Headers)) {
 		fields = append(fields, name, o.Headers[name])
 	}

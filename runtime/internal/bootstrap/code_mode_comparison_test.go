@@ -39,16 +39,16 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	}
 	base, key := server.URL+"/v1", "isolated-comparison"
 	for _, name := range []string{"openai-compatible", "openai"} {
-		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: name,
-			BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &base},
-			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key},
-		}, "comparison-"+name)
+		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, name).Version, Provider: name,
+			BaseURL:    protocol.Set(base),
+			Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &key},
+		}, fixtureCommandKey("comparison-"+name))
 	}
-	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.ModelChoice{Provider: "openai", Model: "text-embedding-3-small"}, "comparison-embedding"); err != nil {
+	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.SessionModel{Provider: "openai", Model: "text-embedding-3-small"}, fixtureCommandKey("comparison-embedding")); err != nil {
 		r.t.Fatal(err)
 	}
 	kb := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	read := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: kb.ID}, Name: "knowledgebase"}
+	read := new(installedServerKey(kb.ID, "knowledgebase"))
 	for _, tool := range r.poMCPTools(read, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
 	}) {
@@ -77,7 +77,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		ExpectedRevision: generatedNumber(t, "0"),
 		Content:          &testsupport.KnowledgebaseContent{Id: "records", Title: "Archived events", Source: "archived-events.csv", Text: material},
 	}
-	pluginOutput[testsupport.KnowledgebaseImportV1Output](r, request(testsupport.KnowledgebaseImportV1Method, source), "comparison-source")
+	pluginOutput[testsupport.KnowledgebaseImportV1Output](r, request(testsupport.KnowledgebaseImportV1Method, source), fixtureCommandKey("comparison-source"))
 
 	durations := make([]time.Duration, 0, 2)
 	var scriptRun string
@@ -85,9 +85,9 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		provider.mu.Lock()
 		provider.variant = variant
 		provider.mu.Unlock()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, "compare-session-"+key).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, fixtureCommandKey("compare-session-"+key)).(*protocol.SessionInfo)
 		startedAt := time.Now()
-		runID := r.runText(session.ID, "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID.", "compare-run-"+key)
+		runID := r.runText(session.ID, "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID.", fixtureCommandKey("compare-run-"+key))
 		durations = append(durations, time.Since(startedAt))
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {

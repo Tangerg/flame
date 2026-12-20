@@ -192,7 +192,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
     void track(() =>
       watchRuntimeTopics(
         runtime,
-        { topics: ["sessions.changed"] },
+        { topics: [{ name: "sessions" }] },
         watching,
         refresh,
       ),

@@ -45,20 +45,20 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`,`+refusalRule+`]}`)
 	runtime := poMCPOpen(t, cfg)
 	activateHookProvider(t, runtime.api)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, "create-hook-session").(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, fixtureCommandKey("create-hook-session")).(*protocol.SessionInfo)
 	start := func(key, prompt string) protocol.OperationResult {
 		watch := observeBefore(t, t.Context(), runtime.api, session.ID)
 		result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			Target: existingTarget(&watch.view.Info),
 			Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}},
-		}, protocol.CallMetadata{IdempotencyKey: key})
+		}, protocol.CommandOptions{IdempotencyKey: key})
 		if result.Failure == nil {
 			watch.rootID = result.Value.(*protocol.Started).RunID
 			awaitBoundary(t, watch, "admitted model input")
 		}
 		return result
 	}
-	if rejected := start("refused-opening", "The original prompt"); !strings.Contains(fmt.Sprint(errors.Unwrap(rejected.Failure)), refusal) {
+	if rejected := start(fixtureCommandKey("refused-opening"), "The original prompt"); !strings.Contains(fmt.Sprint(errors.Unwrap(rejected.Failure)), refusal) {
 		t.Fatalf("first opening did not reach the prompt hook: %v", rejected.Failure)
 	}
 	page := runtime.must(delivery.RunsList, protocol.ListRunsRequest{SessionID: session.ID}, "").(*protocol.Page[protocol.Run])
@@ -72,7 +72,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 		t.Fatalf("first admitted model input = %q, want the startup hook and prompt", first)
 	}
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
-	if later := admittedModelInput(t, start("opening-after-restart", nextPrompt), inputs); later != nextPrompt {
+	if later := admittedModelInput(t, start(fixtureCommandKey("opening-after-restart"), nextPrompt), inputs); later != nextPrompt {
 		t.Fatalf("later model input = %q, want %q", later, nextPrompt)
 	}
 }

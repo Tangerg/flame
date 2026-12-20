@@ -1,7 +1,8 @@
 export const ko: Record<string, string> = {
   "providers.connection.remove": "저장된 연결 삭제",
   "providers.connection.remove.title": "저장된 연결을 삭제할까요?",
-  "providers.connection.remove.body": "Flame이 {{provider}}의 저장된 기본 URL과 API 키를 삭제합니다.",
+  "providers.connection.remove.body":
+    "Flame이 {{provider}}의 저장된 기본 URL과 API 키를 삭제합니다.",
   "providers.connection.removed": "저장된 연결을 삭제했습니다.",
   "providers.apiKey.replace": "API 키 교체…",
   "providers.apiKey.clear": "저장된 키 제거",
@@ -20,7 +21,8 @@ export const ko: Record<string, string> = {
   "providers.baseUrl.invalid":
     "인증 정보, 쿼리 또는 프래그먼트가 없는 HTTP(S) URL을 입력하세요.",
   "providers.baseUrl.aria": "{{provider}} 기본 URL",
-  "providers.key": "키 {{masked}}",
+  "providers.key": "API 키 설정됨",
+  "providers.testOutcome.unknown": "연결 테스트 결과를 확인할 수 없습니다.",
   "providers.save": "저장",
   "providers.saving": "저장 중…",
   "providers.test": "테스트",

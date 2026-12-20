@@ -5,11 +5,6 @@ import (
 	"time"
 )
 
-type interactionChildProjection struct{ mu sync.Mutex }
-
-func (i *interactionChildProjection) lock()   { i.mu.Lock() }
-func (i *interactionChildProjection) unlock() { i.mu.Unlock() }
-
 type interactionSegmentClock struct {
 	mu        sync.Mutex
 	startedAt time.Time

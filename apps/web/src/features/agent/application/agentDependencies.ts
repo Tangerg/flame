@@ -6,7 +6,7 @@ import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGa
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { type createAgentSessionUsage } from "@/features/agent/application/session/sessionUsage";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { type InterruptResponseCoordinator } from "@/features/agent/application/hitl/interruptResponseCoordinator";
+import { type AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
 import { type ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 export interface AgentDependencies {
@@ -18,6 +18,6 @@ export interface AgentDependencies {
   readonly commands: AgentCommands;
   readonly usage: ReturnType<typeof createAgentSessionUsage>;
   readonly sharedMaterial: AgentSharedMaterial;
-  readonly interrupts: InterruptResponseCoordinator;
+  readonly answers: AnswerDrafts;
   readonly approvalActions: ApprovalActionRegistry;
 }

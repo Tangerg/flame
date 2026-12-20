@@ -1,13 +1,12 @@
 package protocol
 
 import (
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type wireValidator interface {
@@ -54,7 +53,7 @@ func wireShapeName(owner reflect.Type) string {
 	return "wire value"
 }
 
-func validateWireValue(value reflect.Value, path string, members WireMembers) []FieldError {
+func validateWireValue(value reflect.Value, path jsontext.Pointer, members WireMembers) []FieldError {
 	for value.Kind() == reflect.Pointer {
 		if value.IsNil() {
 			return nil
@@ -70,7 +69,7 @@ func validateWireValue(value reflect.Value, path string, members WireMembers) []
 	if value.CanInterface() {
 		if validator, ok := value.Interface().(wireValidator); ok {
 			for _, violation := range validator.validateWire(object) {
-				violation.Field = joinWirePath(path, violation.Field)
+				violation.Field = path + violation.Field
 				fields = append(fields, violation)
 			}
 		}
@@ -81,7 +80,7 @@ func validateWireValue(value reflect.Value, path string, members WireMembers) []
 		for _, field := range WireFields(value.Type()) {
 			if object.present(field.Name) {
 				child := wireMemberValue(value, field.GoName)
-				name := joinWirePath(path, field.Name)
+				name := path.AppendToken(field.Name)
 				fields = append(fields, validateWireValue(child, name, members)...)
 			}
 		}
@@ -90,40 +89,40 @@ func validateWireValue(value reflect.Value, path string, members WireMembers) []
 			return fields
 		}
 		for index := range value.Len() {
-			name := fmt.Sprintf("%s[%d]", path, index)
+			name := path.AppendToken(strconv.Itoa(index))
 			fields = append(fields, validateWireValue(value.Index(index), name, members)...)
 		}
 	case reflect.Map:
 		keys := value.MapKeys()
 		slices.SortFunc(keys, func(left, right reflect.Value) int { return strings.Compare(left.String(), right.String()) })
 		for _, key := range keys {
-			name := framevalue.MapPath(path, key.String())
+			name := path.AppendToken(key.String())
 			fields = append(fields, validateWireValue(value.MapIndex(key), name, members)...)
 		}
 	case reflect.String:
-		if field := enumViolation(value, path); field.Field != "" {
+		if field := enumViolation(value, path); field.Detail != "" {
 			fields = append(fields, field)
 		}
 	}
 	return fields
 }
 
-func enumViolation(value reflect.Value, path string) FieldError {
+func enumViolation(value reflect.Value, path jsontext.Pointer) FieldError {
 	values, closed := WireEnumValues(value.Type())
 	if !closed || slices.Contains(values, value.String()) {
 		return FieldError{}
 	}
-	return FieldError{Field: joinWirePath(path, ""), Detail: "must be one of " + strings.Join(values, ", ")}
+	return FieldError{Field: path, Detail: "must be one of " + strings.Join(values, ", ")}
 }
 
 type wireObject struct {
 	value   reflect.Value
-	path    string
+	path    jsontext.Pointer
 	members WireMembers
 }
 
 func (o wireObject) present(field string) bool {
-	return o.members.Has(joinWirePath(o.path, field))
+	return o.members.Has(o.path + WirePointer(field))
 }
 
 func (o wireObject) field(path string) reflect.Value {
@@ -157,17 +156,14 @@ func wireMemberValue(object reflect.Value, name string) reflect.Value {
 	return v
 }
 
-func joinWirePath(prefix, field string) string {
-	switch {
-	case prefix == "" && field == "":
-		return "$"
-	case prefix == "":
-		return field
-	case field == "":
-		return prefix
-	default:
-		return prefix + "." + field
+// WirePointer resolves a declared field path. Runtime map keys are
+// individual tokens even when they contain dots, slashes or brackets.
+func WirePointer(field string) jsontext.Pointer {
+	var p jsontext.Pointer
+	for name := range strings.SplitSeq(field, ".") {
+		p = p.AppendToken(name)
 	}
+	return p
 }
 
 func uniqueFieldErrors(fields []FieldError) []FieldError {
@@ -191,24 +187,20 @@ type ConstraintError struct {
 func (c *ConstraintError) Error() string {
 	parts := make([]string, 0, len(c.Fields))
 	for _, f := range c.Fields {
-		path := f.Field
+		path := string(f.Field)
 		if c.Shape != "" {
-			path = c.Shape + "." + path
+			path = c.Shape + path
 		}
 		parts = append(parts, path+": "+f.Detail)
 	}
 	return strings.Join(parts, "; ")
 }
 
-func (c *ConstraintError) Enrich(data *ProblemData) {
-	data.Errors = append(data.Errors, c.Fields...)
-}
-
 type wireViolations []FieldError
 
 func (v *wireViolations) add(violations ...FieldError) {
 	for _, violation := range violations {
-		if violation.Field != "" {
+		if violation.Detail != "" {
 			*v = append(*v, violation)
 		}
 	}

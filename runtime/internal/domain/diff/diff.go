@@ -10,6 +10,7 @@ import (
 type Status string
 
 const (
+	StatusConflict  Status = "conflict"
 	StatusAdded     Status = "added"
 	StatusModified  Status = "modified"
 	StatusDeleted   Status = "deleted"
@@ -18,13 +19,15 @@ const (
 )
 
 type Change struct {
-	Path         string
-	Status       Status
-	PreviousPath string
-	Binary       bool
-	NonUTF8Patch bool
-	Added        int
-	Removed      int
+	BeforeDigest, AfterDigest string
+	Staged, Unstaged          bool
+	Path                      string
+	Status                    Status
+	PreviousPath              string
+	Binary                    bool
+	NonUTF8Patch              bool
+	Added                     int
+	Removed                   int
 }
 
 type RowType string
@@ -41,11 +44,12 @@ type Row struct {
 	Text      string
 	LeftLine  int
 	RightLine int
-	Code      string
 	NoNewline bool
 }
 
 type File struct {
+	Patch                 string
+	LeftLines, RightLines int
 	Change
 	Rows []Row
 }
@@ -82,16 +86,10 @@ func (b Baseline) Validate() error {
 type Mode string
 
 const (
-	Worktree Mode = "worktree"
+	Worktree Mode = "all"
+	Staged   Mode = "staged"
+	Unstaged Mode = "unstaged"
 	Base     Mode = "base"
-)
-
-type Format string
-
-const (
-	Rows   Format = "rows"
-	Raw    Format = "raw"
-	Visual Format = "visual"
 )
 
 type Budget struct {
@@ -101,10 +99,7 @@ type Budget struct {
 }
 
 type Result struct {
-	Format    Format
-	Baseline  Baseline
-	Patch     string
-	Files     []File
-	Truncated bool
-	Budget    Budget
+	Baseline                Baseline
+	IndexDigest, TreeDigest string
+	Files                   []File
 }

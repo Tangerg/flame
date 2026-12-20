@@ -22,8 +22,8 @@ range. Use a complete trajectory export for a single consistent document.
 | Need | Choose |
 | --- | --- |
 | Readable history | Markdown from the selected renderer, including recorded Tool calls and results |
-| Portable Session | JSON from `history.export`, accepted by `history.restore` |
-| Investigation or evaluation | `sessions.exportTrajectory` from an idle Session, with child evidence when negotiated |
+| Portable Session | Choose `archive` with `history.export`, stage the file for `restore`, then review and confirm `history.previewRestore` |
+| Investigation or evaluation | `history.export` with `trajectory` from an idle Session, with child evidence when negotiated |
 
 The [Runtime guide](../../runtime/README.md#portable-session-transfer)
 describes size limits and busy-Session refusals. The
@@ -34,10 +34,10 @@ Runtime verifies the complete output before returning it. Removing the
 renderer leaves portable JSON available.
 
 Use the installed commands in the graphical client or type
-`/export <markdown|json> [filename]` and `/import <path>` in the terminal.
+`/export <markdown|archive|trajectory> [filename]` and `/import <path>` in the terminal.
 The client owns local file access and confirmation. If an import reply is
 lost, check the original command. After a graphical component reload, select
-the same archive against the same store to recover its identity.
+the same archive and workspace against the same store to recover its identity.
 
 ## Installed contributions
 

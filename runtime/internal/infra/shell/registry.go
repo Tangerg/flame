@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -104,7 +106,7 @@ type Shell struct {
 	cancel      context.CancelFunc
 	process     *shellProcessOwner
 	started     time.Time
-	sessionID   string
+	origin      session.ShellOrigin
 	cwd         string
 	command     string
 	done        chan struct{}
@@ -116,6 +118,7 @@ type Shell struct {
 	logBytes    int64
 	spoolBytes  *atomic.Int64
 	logReleased bool
+	stopping    bool
 	outputErr   error
 	exit        session.ShellExit
 	cleanup     error
@@ -162,7 +165,7 @@ func exitStatus(cmd *exec.Cmd, err error) (string, int) {
 	return err.Error(), noExitStatus
 }
 
-func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, timeout time.Duration, isolated bool) (*Shell, error) {
+func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, command string, timeout time.Duration, isolated bool) (*Shell, error) {
 	if cause := context.Cause(ctx); cause != nil {
 		return nil, cause
 	}
@@ -186,7 +189,7 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sh := &Shell{
-		sessionID: sessionID, cwd: treeIdentity, command: command,
+		origin: origin, cwd: treeIdentity, command: command,
 		done: make(chan struct{}),
 	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
@@ -230,11 +233,17 @@ func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, t
 		// Serialize exit with retention so a finished foreground command
 		// cannot publish a second change just as Collect exposes its log.
 		s.mu.Lock()
-		sh.finish(info, code, killed, cleanupErr)
+		var signal string
+		if cmd.ProcessState != nil {
+			if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+				signal = status.Signal().String()
+			}
+		}
+		sh.finish(info, code, signal, killed, cleanupErr)
 		retained := sh.retained && s.shells[sh.id] == sh
 		s.mu.Unlock()
 		if retained {
-			s.notify(sh.sessionID)
+			s.notify(sh.origin.SessionID)
 		}
 	}()
 	return sh, nil
@@ -275,7 +284,7 @@ func (s *Registry) collect(sh *Shell, keep bool) (session.ShellOutput, error) {
 	}
 	sh.retained = true
 	s.mu.Unlock()
-	s.notify(sh.sessionID)
+	s.notify(sh.origin.SessionID)
 	return output, err
 }
 
@@ -287,7 +296,7 @@ func (s *Registry) Retained(sessionID, id string) (*Shell, error) {
 
 func (s *Registry) retainedLocked(sessionID, id string) (*Shell, error) {
 	sh := s.shells[id]
-	if sh == nil || !sh.retained || sh.sessionID != sessionID {
+	if sh == nil || !sh.retained || sh.origin.SessionID != sessionID {
 		return nil, fmt.Errorf("%w: %q", session.ErrShellNotFound, id)
 	}
 	return sh, nil
@@ -297,21 +306,37 @@ func (s *Registry) RetainedForSession(sessionID string) []session.Shell {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []session.Shell
-	for id, sh := range s.shells {
-		if sh.retained && sh.sessionID == sessionID {
-			out = append(out, session.Shell{ID: id, Command: sh.command, Directory: sh.cwd, StartedAt: sh.started.UTC(), Exit: sh.observedExit()})
+	for _, sh := range s.shells {
+		if sh.retained && sh.origin.SessionID == sessionID {
+			out = append(out, sh.snapshot())
 		}
 	}
 	slices.SortFunc(out, func(a, b session.Shell) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 
-func (s *Registry) Stop(sessionID, id string) (bool, error) {
+func (s *Shell) snapshot() session.Shell {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.snapshotLocked()
+}
+
+func (s *Shell) snapshotLocked() session.Shell {
+	exit := s.observedExit()
+	version := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s:%d:%t:%t", s.id, s.logBytes, s.stopping, exit != nil)))
+	return session.Shell{ShellOrigin: s.origin, ID: s.id, Version: version, Command: s.command, Next: s.logBytes, Stopping: s.stopping, Exit: exit}
+}
+
+func (s *Registry) Stop(sessionID, id string) (session.Shell, bool, error) {
 	sh, err := s.Retained(sessionID, id)
 	if err != nil {
-		return false, err
+		return session.Shell{}, false, err
 	}
-	return sh.RequestStop()
+	requested, err := sh.RequestStop()
+	if requested {
+		s.notify(sessionID)
+	}
+	return sh.snapshot(), requested, err
 }
 
 func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput, error) {
@@ -324,10 +349,10 @@ func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput
 	return sh.ReadOutput(offset)
 }
 
-func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.ShellOutput, <-chan struct{}, error) {
+func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.Shell, session.ShellOutput, <-chan struct{}, error) {
 	sh, err := s.Retained(sessionID, id)
 	if err != nil {
-		return session.ShellOutput{}, nil, err
+		return session.Shell{}, session.ShellOutput{}, nil, err
 	}
 	// Arm the wakeup at the same boundary as the read. Otherwise a write
 	// between reading the last page and waiting could be missed forever.
@@ -335,14 +360,17 @@ func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.Sh
 	defer sh.mu.Unlock()
 	page, err := sh.readOutputLocked(offset)
 	if err != nil || page.Exit != nil || page.HasMore {
-		return page, nil, err
+		return sh.snapshotLocked(), page, nil, err
 	}
-	return page, sh.outputChangedLocked(), nil
+	return sh.snapshotLocked(), page, sh.outputChangedLocked(), nil
 }
 
-func (s *Registry) Release(sessionID, id string) error {
+func (s *Registry) Release(sessionID, id, version string) error {
 	s.mu.Lock()
 	sh, err := s.retainedLocked(sessionID, id)
+	if err == nil && sh.finished() && version != "" && sh.snapshot().Version != version {
+		err = session.ErrShellChanged
+	}
 	if err == nil {
 		err = sh.release()
 	}
@@ -358,7 +386,7 @@ func (s *Registry) Release(sessionID, id string) error {
 
 func (s *Registry) StopSession(sessionID string) error {
 	return s.stopMatching("for Session "+strconv.Quote(sessionID), func(sh *Shell) (bool, error) {
-		return sh.sessionID == sessionID, nil
+		return sh.origin.SessionID == sessionID, nil
 	})
 }
 
@@ -407,7 +435,7 @@ func (s *Registry) stopMatching(action string, matches func(*Shell) (bool, error
 	s.mu.Lock()
 	for _, id := range stopped {
 		if sh := s.shells[id]; sh != nil && sh.retained {
-			changed[sh.sessionID] = struct{}{}
+			changed[sh.origin.SessionID] = struct{}{}
 		}
 		delete(s.shells, id)
 	}
@@ -485,9 +513,10 @@ func (s *shellProcessOwner) stop() error {
 	return s.err
 }
 
-func (s *Shell) finish(info string, code int, killed bool, cleanup error) {
+func (s *Shell) finish(info string, code int, signal string, killed bool, cleanup error) {
 	s.mu.Lock()
-	s.exit = session.ShellExit{Info: info, Code: code, Killed: killed, Duration: time.Since(s.started)}
+	ended := time.Now()
+	s.exit = session.ShellExit{Info: info, Code: code, Signal: signal, Killed: killed, Duration: ended.Sub(s.started), EndedAt: ended.UTC()}
 	s.cleanup = cleanup
 	close(s.done)
 	s.signalOutputLocked()
@@ -497,9 +526,13 @@ func (s *Shell) finish(info string, code int, killed bool, cleanup error) {
 func (s *Shell) Done() <-chan struct{} { return s.done }
 
 func (s *Shell) RequestStop() (bool, error) {
+	s.mu.Lock()
 	if s.finished() {
+		s.mu.Unlock()
 		return false, nil
 	}
+	s.stopping = true
+	s.mu.Unlock()
 	s.cancel()
 	if err := s.process.stop(); err != nil {
 		return true, fmt.Errorf("shell: stop %q: %w", s.id, err)

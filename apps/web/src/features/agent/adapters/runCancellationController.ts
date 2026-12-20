@@ -3,7 +3,6 @@ import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
 import { type RunCancellationAccess } from "@/features/agent/application/session/sessionAccess";
 interface RunCancellationControllerOptions {
-  markInteracted: () => void;
   readHistory: (runId: string) => string | null;
   execute: (runId: string, historyId: string) => Promise<void>;
   revalidateTerminal: (runId: string) => Promise<boolean>;
@@ -17,7 +16,6 @@ interface RunCancellationController extends RunCancellationAccess {
 }
 
 export function createRunCancellationController({
-  markInteracted,
   readHistory,
   execute,
   revalidateTerminal,
@@ -43,7 +41,6 @@ export function createRunCancellationController({
       if (!historyId || pending.has(runId)) return false;
       pending.add(runId);
       notify();
-      markInteracted();
 
       void cohort
         .run(() => execute(runId, historyId))
@@ -57,7 +54,7 @@ export function createRunCancellationController({
             if (revalidationError === retiredError) return;
             onSynchronizationFailed(revalidationError);
           }
-          if (isErrorType(error, "run_finished") && superseded) {
+          if (isErrorType(error, "run_not_cancellable") && superseded) {
             return onSettled();
           }
           onFailure(runId, error);

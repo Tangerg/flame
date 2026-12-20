@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { join } from "node:path";
-import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type Forked, type Session } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
@@ -32,9 +32,9 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
         void (async () => {
           let document = "";
           for await (const chunk of reply.setEncoding("utf8")) document += chunk;
-          const { result } = JSON.parse(document) as { result?: { value: Session } };
+          const { result } = JSON.parse(document) as { result?: { value: Forked } };
           if (!result) throw new Error("the original fork did not commit: " + document);
-          committed.resolve(result.value);
+          committed.resolve(result.value.session);
         })().catch(committed.reject);
       });
       incoming.pipe(forwarded);

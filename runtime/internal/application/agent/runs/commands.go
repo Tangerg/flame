@@ -1,26 +1,27 @@
 package runs
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"iter"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/sdk/go/hook"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )
@@ -29,7 +30,6 @@ var (
 	ErrRunAdmissionBusy         = fmt.Errorf("%w: run admission busy", run.ErrSessionBusy)
 	ErrIsolationUnavailable     = errors.New("runs: sandbox isolation unavailable")
 	ErrRunNotFound              = errors.New("runs: run not found")
-	ErrChildRunNotAllowed       = errors.New("runs: child run access is not allowed")
 	ErrRunWaiting               = errors.New("runs: run is waiting for a response")
 	ErrRunFinished              = errors.New("runs: run has finished")
 	ErrRunStopping              = errors.New("runs: run is stopping")
@@ -100,6 +100,7 @@ type StartCommand struct {
 	MaxModelCalls     int64
 	Input             []transcript.ContentBlock
 	GoalIncarnationID goalref.IncarnationID
+	GoalRevision      uint64
 	Acceptance        *CommandIdentity
 	restrictedTools   *tool.Restrictions
 	backgroundLimit   int64
@@ -134,11 +135,7 @@ func renderReference(block transcript.ContentBlock) string {
 	return "[Reference attached by the user: " + strconv.Quote(block.Label) + "]\n" + block.Text + "\n[End reference]"
 }
 
-// Correlate the exact user turn with a physical request, even when two
-// identical texts were accepted or the context has been compacted.
-const InputItemMetadata = "flame/input_item"
-
-func MaterializeUserMessage(itemID identity.ItemID, input []transcript.ContentBlock) (corechat.Message, error) {
+func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, error) {
 	parts := make([]corechat.Part, 0, len(input))
 	for index, block := range input {
 		if err := block.ValidateUserInput(); err != nil {
@@ -148,6 +145,15 @@ func MaterializeUserMessage(itemID identity.ItemID, input []transcript.ContentBl
 		case transcript.TextContent:
 			parts = append(parts, corechat.NewTextPart(block.Text))
 			continue
+		case transcript.AttachmentContent:
+			if flamemodel.IsTextAttachment(block.MediaType) {
+				if !utf8.Valid(block.Bytes) || bytes.IndexByte(block.Bytes, 0) >= 0 {
+					return corechat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: "text attachment must be UTF-8 without NUL", Cause: ErrUnsupportedMedia}
+				}
+				text := "--- attached file: " + strconv.Quote(cmp.Or(block.DisplayLabel(), block.Name)) + " ---\n" + string(block.Bytes) + "\n--- end attached file ---"
+				parts = append(parts, corechat.NewTextPart(text))
+				continue
+			}
 		case transcript.ReferenceContent:
 			parts = append(parts, corechat.NewTextPart(renderReference(block)))
 			continue
@@ -166,11 +172,6 @@ func MaterializeUserMessage(itemID identity.ItemID, input []transcript.ContentBl
 		return corechat.Message{}, ErrInputRequired
 	}
 	message := corechat.NewUserMessage(parts...)
-	if !itemID.IsZero() {
-		if err := message.Metadata.Set(InputItemMetadata, itemID.String()); err != nil {
-			return corechat.Message{}, err
-		}
-	}
 	if err := message.Validate(); err != nil {
 		return corechat.Message{}, fmt.Errorf("runs: materialized user message: %w", err)
 	}
@@ -207,7 +208,7 @@ func NewResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (
 	if err := itemID.Validate(); err != nil {
 		return ResumeInput{}, err
 	}
-	if _, err := MaterializeUserMessage(itemID, content); err != nil {
+	if _, err := MaterializeUserMessage(content); err != nil {
 		return ResumeInput{}, err
 	}
 	return ResumeInput{itemID: itemID, content: transcript.CloneContent(content)}, nil
@@ -250,11 +251,10 @@ type CancellationAddress struct {
 }
 
 type CancelCommand struct {
-	Address       *CancellationAddress
-	RunID         identity.RunID
-	Reason        string
-	AllowChildRun bool
-	Receipt       CancellationReceipt
+	Address *CancellationAddress
+	RunID   identity.RunID
+	Reason  string
+	Receipt CancellationReceipt
 }
 
 type CancellationReceipt interface {
@@ -316,28 +316,11 @@ type SteerCommand struct {
 	Input             []transcript.ContentBlock
 }
 
-type SubscriptionTarget struct {
-	RunID              identity.RunID
-	SegmentID          identity.SegmentID
-	CallerCapabilities run.Capabilities
-}
-
-func (s SubscriptionTarget) clone() SubscriptionTarget {
-	s.CallerCapabilities = s.CallerCapabilities.Clone()
-	return s
-}
-
-type Subscription struct {
-	Record     Record
-	HeadCursor string
-	Events     iter.Seq2[Event, error]
-}
-
 type StartResult struct {
-	RunID      identity.RunID
-	SegmentID  identity.SegmentID
-	UserItemID identity.ItemID
-	Events     iter.Seq2[Event, error]
+	RunID identity.RunID
+	// Only the original starter can wait on its execution. A replay carries
+	// the Run identity even when a new execution has since resumed that Run.
+	Wait func(context.Context) (*run.Run, error)
 }
 
 func (r RootExecutionStart) Validate() error {

@@ -1,8 +1,14 @@
 package delivery
 
 import (
+	"cmp"
 	"context"
+	json "encoding/json/v2"
 	"errors"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
@@ -10,22 +16,73 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	"github.com/Tangerg/scope/jsonschema"
 	"github.com/Tangerg/scope/models/catalog"
 )
 
-func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.List[protocol.Model], error) {
+func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error) {
+	if value.Options != nil {
+		schema, err := jsonschema.For[flamemodel.SelectionOptions]()
+		if err != nil {
+			return flamemodel.Selection{}, err
+		}
+		if err := schema.Validate(value.Options); err != nil {
+			return flamemodel.Selection{}, protocol.NewFailure(protocol.ErrInvalidParams, "model options do not match the published schema", err)
+		}
+	}
+	selection, err := flamemodel.NewWithReasoningEffort(value.Provider, value.Model, value.ReasoningEffort)
+	if err != nil {
+		return flamemodel.Selection{}, protocol.InvalidParameters(err)
+	}
+	if !selection.Configured() {
+		return flamemodel.Selection{}, protocol.ErrInvalidParams
+	}
+	return selection, nil
+}
+
+func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
 	models, err := s.models.ListModels(ctx, in.Provider)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
-	defaultSelection := s.sessions.DefaultModelSelection()
-	out := make([]protocol.Model, 0, len(models))
-	for _, model := range models {
-		presented := presentModel(model)
-		presented.Default = model.Provider() == defaultSelection.Provider() && model.ID() == defaultSelection.Model()
+	schema, err := jsonschema.For[flamemodel.SelectionOptions]()
+	if err != nil {
+		return nil, err
+	}
+	var options map[string]any
+	if err := json.Unmarshal(schema.JSON(), &options); err != nil {
+		return nil, err
+	}
+	selected := s.sessions.DefaultModelSelection()
+	out := make([]protocol.ModelInfo, 0, len(models.Models))
+	search := strings.ToLower(in.Search)
+	for _, model := range models.Models {
+		if search != "" && !strings.Contains(strings.ToLower(model.ID), search) && !strings.Contains(strings.ToLower(model.DisplayName), search) {
+			continue
+		}
+		presented := presentModel(in.Provider, model, models.Enabled, options)
+		if !supports(presented.Capabilities, in.Capability) {
+			continue
+		}
+		presented.Default = selected.Provider() == in.Provider && selected.Model() == model.ID
 		out = append(out, presented)
 	}
-	return protocol.NewList(out), nil
+	return catalogPage(ctx, s, out, modelsList, in.PageQuery, []string{in.Provider, in.Capability, in.Search}, func(m protocol.ModelInfo) string { return m.Model })
+}
+
+func supports(c protocol.ModelCapabilities, capability string) bool {
+	switch capability {
+	case "":
+		return true
+	case "reasoning":
+		return c.Reasoning
+	case "tools":
+		return c.Tools
+	case "structured":
+		return c.Structured
+	default:
+		return slices.Contains(c.Input, protocol.Modality(capability))
+	}
 }
 
 func (s *Handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
@@ -39,32 +96,35 @@ func (s *Handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequ
 func (s *Handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
 	next := modelref.RoleSetting{Version: in.Version}
 	if in.Model != nil {
-		role, err := modelref.NewRole(in.Model.Provider, in.Model.Model)
-		if err != nil || !role.Configured() {
-			return outcome.settleRefusal(ctx, protocol.ErrInvalidParams)
+		role, err := selectionFromWire(*in.Model)
+		if err != nil {
+			return err
 		}
-		next.Role = role
+		if in.Role == protocol.RoleEmbedding && role.ReasoningEffort() != "" {
+			return protocol.ErrInvalidParams
+		}
+		next.Selection = role
 	}
 	reply := atomicReply(outcome.complete, func(setting modelref.RoleSetting) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
 	err := s.models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
 	if unavailable := modelSelectionProblem(err); unavailable != nil {
-		return outcome.settleRefusal(ctx, unavailable)
+		return unavailable
 	}
-	return outcome.settleRefusal(ctx, mapModelError(err))
+	return mapModelError(err)
 }
 
 func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *protocol.RoleModel {
 	result := &protocol.RoleModel{Role: kind, Version: setting.Version}
-	if setting.Role.Configured() {
-		result.Model = &protocol.ModelChoice{Provider: setting.Role.Provider(), Model: setting.Role.Model()}
+	if setting.Selection.Configured() {
+		result.Model = new(presentSessionModel(setting.Selection))
 	}
 	return result
 }
 
 func modelSelectionProblem(err error) error {
-	if errors.Is(err, flamemodel.ErrUnsupported) || errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, modelapp.ErrEmbeddingUnsupported) || errors.Is(err, modelapp.ErrProviderUnconfigured) {
+	if errors.Is(err, modelapp.ErrProviderDisabled) || errors.Is(err, modelapp.ErrProviderContract) || errors.Is(err, flamemodel.ErrUnsupported) || errors.Is(err, modelapp.ErrProviderUnsupported) || errors.Is(err, modelapp.ErrEmbeddingUnsupported) || errors.Is(err, modelapp.ErrProviderUnconfigured) {
 		return protocol.NewFailure(protocol.ErrModelUnavailable, "the selected model, provider or options are unavailable", err)
 	}
 	return nil
@@ -74,18 +134,22 @@ func mapModelError(err error) error {
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, modelapp.ErrProviderChanged) {
+		return protocol.ErrSourceChanged
+	}
+	if errors.Is(err, modelapp.ErrProviderBaseURLRequired) || errors.Is(err, flamemodel.ErrEndpointOverride) {
+		return protocol.ErrEndpointForbidden
+	}
 	if errors.Is(err, modelref.ErrRoleChanged) {
-		return protocol.ErrRevisionConflict
+		return protocol.ErrVersionConflict
 	}
 	if errors.Is(err, modelapp.ErrUnknownRole) {
 		return protocol.ErrInvalidParams
 	}
 	if errors.Is(err, modelapp.ErrModelDiscoveryFailed) {
-		return protocol.NewFailure(protocol.ErrProviderError, "the provider could not supply a valid model catalog; check its configuration and availability", err)
+		return protocol.NewFailure(protocol.ErrCatalogUnavailable, "the provider could not supply a valid model catalog; check its configuration and availability", err)
 	}
 	if errors.Is(err, modelapp.ErrProviderUnsupported) ||
-		errors.Is(err, modelapp.ErrProviderBaseURLRequired) ||
-		errors.Is(err, flamemodel.ErrEndpointOverride) ||
 		errors.Is(err, modelapp.ErrProviderUnconfigured) ||
 		errors.Is(err, modelapp.ErrProviderUpdateRequired) ||
 		flamemodel.IsInvalid(err) {
@@ -94,52 +158,44 @@ func mapModelError(err error) error {
 	return err
 }
 
-func presentModel(model modelapp.Model) protocol.Model {
-	details := model.Details()
-	if details == nil {
-		return protocol.Model{ID: model.ID(), Provider: model.Provider()}
-	}
-	out := protocol.Model{
-		ID:          model.ID(),
-		Provider:    model.Provider(),
-		DisplayName: details.DisplayName,
-		Deprecated:  details.Deprecated,
-		Capabilities: &protocol.ModelCapabilities{
-			Reasoning:             details.Reasoning,
-			ReasoningLevels:       details.ReasoningLevels,
-			ReasoningDefaultLevel: details.ReasoningDefault,
-			Multimodal:            details.Multimodal,
-			InputModalities:       presentModalities(details.InputModalities),
-			OutputModalities:      presentModalities(details.OutputModalities),
-			ToolUse:               details.ToolUse,
-			StructuredOutput:      details.StructuredOutput,
+func presentModel(provider string, model catalog.Model, enabled bool, options map[string]any) protocol.ModelInfo {
+	info := protocol.ModelInfo{
+		Provider: provider, Model: model.ID, Name: cmp.Or(model.DisplayName, model.ID), Enabled: enabled, Deprecated: model.Deprecated,
+		Capabilities: protocol.ModelCapabilities{
+			Reasoning: model.Reasoning.Supported, Efforts: append([]string{}, model.Reasoning.Levels...), DefaultEffort: model.Reasoning.DefaultLevel,
+			Input: presentModalities(model.Modalities.Input), Output: presentModalities(model.Modalities.Output),
+			Tools: model.ToolCall, Structured: model.StructuredOutput,
 		},
+		Options: maps.Clone(options),
+		Pricing: make([]protocol.PriceBand, 0, len(model.Pricing)),
 	}
-	if !details.TokenLimits.Unknown() {
-		out.TokenLimits = &protocol.ModelTokenLimits{}
-		if value, present := details.TokenLimits.ContextWindow(); present {
-			out.TokenLimits.ContextWindow = &value
-		}
-		if value, present := details.TokenLimits.MaxInputTokens(); present {
-			out.TokenLimits.MaxInputTokens = &value
-		}
-		if value, present := details.TokenLimits.MaxOutputTokens(); present {
-			out.TokenLimits.MaxOutputTokens = &value
-		}
+	if !enabled {
+		info.UnavailableReason = "provider_disabled"
 	}
-	if !details.KnowledgeCutoff.IsZero() {
-		out.KnowledgeCutoff = details.KnowledgeCutoff.Format(time.DateOnly)
+	if !model.KnowledgeCutoff.IsZero() {
+		info.KnowledgeCutoff = model.KnowledgeCutoff.Format(time.DateOnly)
 	}
-	for _, band := range details.Pricing {
-		out.Pricing = append(out.Pricing, protocol.ModelPriceBand{
-			AboveInputTokens:              band.AboveInputTokens,
-			InputUSDPerMillionTokens:      band.InputPerMillion,
-			OutputUSDPerMillionTokens:     band.OutputPerMillion,
-			CacheReadUSDPerMillionTokens:  band.CacheReadPerMillion,
-			CacheWriteUSDPerMillionTokens: band.CacheWritePerMillion,
+	limit := func(tokens int64) string {
+		if tokens == 0 {
+			return ""
+		}
+		return strconv.FormatInt(tokens, 10)
+	}
+	info.Limits = protocol.TokenLimits{Context: limit(model.Limits.ContextWindow), MaxInput: limit(model.Limits.MaxInputTokens), MaxOutput: limit(model.Limits.MaxOutputTokens)}
+	price := func(value *float64) string {
+		if value == nil {
+			return ""
+		}
+		return strconv.FormatFloat(*value, 'f', -1, 64)
+	}
+	for _, band := range model.Pricing {
+		info.Pricing = append(info.Pricing, protocol.PriceBand{
+			AboveInput: strconv.FormatInt(band.Threshold, 10), Currency: "USD",
+			Input: price(&band.InputPer1M), Output: price(&band.OutputPer1M),
+			CacheRead: price(band.CacheReadPer1M), CacheWrite: price(band.CacheWritePer1M),
 		})
 	}
-	return out
+	return info
 }
 
 var modalities = wireVocabulary[catalog.Modality, protocol.Modality]{
@@ -151,9 +207,7 @@ var modalities = wireVocabulary[catalog.Modality, protocol.Modality]{
 }
 
 func presentModalities(in []catalog.Modality) []protocol.Modality {
-	if len(in) == 0 {
-		return nil
-	}
+
 	out := make([]protocol.Modality, len(in))
 	for i, modality := range in {
 		out[i] = modalities.mustWire(modality)

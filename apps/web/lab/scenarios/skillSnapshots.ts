@@ -1,27 +1,33 @@
 import {
   type ManagedSkill,
-  type List,
+  type Page,
   type SkillDetail,
-  type SkillDiscovery,
+  type Discovered,
   type SkillProposal,
 } from "@flame/runtime-client/wire";
 import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
-import { VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 export const VISUAL_SKILL_DOCUMENTS: SkillDetail[] = [
   {
+    id: "risk",
+    rootId: "user-root",
+    version: "v1",
     name: "risk-first-review",
     description: "Review the riskiest change first.",
     scope: "user",
     path: "/Users/visual/.flame/skills/risk-first-review/SKILL.md",
-    revision: "1".repeat(64),
+    digest: "1".repeat(64),
     instructions: "Start from the riskiest hunk.",
   },
   {
+    id: "boundaries",
+    rootId: "repository-root",
+    version: "v2",
     name: "runtime-boundaries",
     description: "Keep durable decisions with their Runtime owner.",
     scope: "repository",
     path: "/Users/visual/scope/.flame/skills/runtime-boundaries/SKILL.md",
-    revision: "2".repeat(64),
+    digest: "2".repeat(64),
     instructions: [
       "Trace each fact to its semantic owner before editing.",
       "",
@@ -44,6 +50,9 @@ export const VISUAL_LONG_SKILL_DOCUMENTS: SkillDetail[] = Array.from(
     const project = index % 2 === 1;
     const name = `${project ? "runtime" : "workspace"}-review-${String(index).padStart(3, "0")}`;
     return {
+      id: name,
+      rootId: project ? "repository-root" : "user-root",
+      version: String(index),
       name,
       description: project
         ? `Review Runtime ownership boundary ${index}.`
@@ -52,31 +61,60 @@ export const VISUAL_LONG_SKILL_DOCUMENTS: SkillDetail[] = Array.from(
       path: project
         ? `${VISUAL_WORKSPACE_PATH}/.flame/skills/${name}/SKILL.md`
         : `/Users/visual/.flame/skills/${name}/SKILL.md`,
-      revision: index.toString(16).padStart(64, "0"),
+      digest: index.toString(16).padStart(64, "0"),
       instructions: VISUAL_SKILL_DOCUMENTS[1]!.instructions,
     };
   },
 );
 
-export function visualSkillDiscovery(documents: readonly SkillDetail[]): SkillDiscovery {
+export function visualSkillDiscovery(documents: readonly SkillDetail[]): Discovered {
   return {
-    skills: documents.map(({ name, description, scope }) => ({ name, description, scope })),
+    items: documents.map(({ id, rootId, release, version, name, description, scope }) => ({
+      id,
+      rootId,
+      release,
+      version,
+      name,
+      description,
+      scope,
+    })),
     diagnostics: [],
   };
 }
 
-export const VISUAL_SKILL_LIBRARY: List<ManagedSkill> = {
+const provider = {
+  installationId: "skills",
+  release: "a".repeat(64),
+  contract: "flame.skill-learning.v2",
+  contractDigest: "b".repeat(64),
+  contributionId: "skill-learning",
+};
+export const VISUAL_SKILL_LIBRARY: Page<ManagedSkill> = {
   items: [
     {
       name: "risk-first-review",
       description: "Review the riskiest change first.",
-      lifecycle: "active",
+      state: "active",
+      provider,
+      scope: "user",
+      id: "risk",
+      rootId: "user-root",
+      version: "v1",
     },
-    { name: "old-format-notes", description: "Retained personal notes.", lifecycle: "archived" },
+    {
+      name: "old-format-notes",
+      description: "Retained personal notes.",
+      state: "archived",
+      provider,
+      scope: "user",
+      id: "notes",
+      rootId: "user-root",
+      version: "v2",
+    },
   ],
 };
 
-export const VISUAL_SKILL_PROPOSALS: List<SkillProposal> = {
+export const VISUAL_SKILL_PROPOSALS: Page<SkillProposal> = {
   items: [
     {
       name: "risk-first-review",
@@ -84,8 +122,13 @@ export const VISUAL_SKILL_PROPOSALS: List<SkillProposal> = {
       scope: "repository",
       origin: "requested",
       revises: true,
-      revision: "3".repeat(64),
-      sourceSession: VISUAL_SESSION_ID,
+      id: "proposal_3",
+      version: "v3",
+      digest: "3".repeat(64),
+      status: "open",
+      workspaceId: VISUAL_WORKSPACE_ID,
+      author: provider,
+      sourceSessionId: VISUAL_SESSION_ID,
       instructions: "Start from the riskiest hunk.",
     },
     {
@@ -94,8 +137,13 @@ export const VISUAL_SKILL_PROPOSALS: List<SkillProposal> = {
       scope: "repository",
       origin: "mined",
       revises: false,
-      revision: "4".repeat(64),
-      sourceSession: VISUAL_SESSION_ID,
+      id: "proposal_4",
+      version: "v4",
+      digest: "4".repeat(64),
+      status: "open",
+      workspaceId: VISUAL_WORKSPACE_ID,
+      author: provider,
+      sourceSessionId: VISUAL_SESSION_ID,
       instructions: "Describe the final behavior and its verification.",
     },
   ],

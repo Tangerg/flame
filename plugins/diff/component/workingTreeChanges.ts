@@ -13,13 +13,13 @@ export function summarizeWorkingTreeChanges(
     (sum, file) => ({
       files: sum.files,
       added:
-        sum.added === undefined || file.added === undefined
+        sum.added === undefined || file.addedLines === undefined
           ? undefined
-          : sum.added + file.added,
+          : sum.added + file.addedLines,
       removed:
-        sum.removed === undefined || file.removed === undefined
+        sum.removed === undefined || file.deletedLines === undefined
           ? undefined
-          : sum.removed + file.removed,
+          : sum.removed + file.deletedLines,
     }),
     { files: data.length, added: 0, removed: 0 },
   );

@@ -12,7 +12,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -121,7 +120,7 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 	if err != nil || f.Zone == "Local" || instant.Validate(f.From, f.Until) != nil {
 		return report, ErrUsageRange
 	}
-	filters := []string{operation.ScopedKey(ctx, namespace), f.SessionID.String(), f.ProjectID.String(), f.RunID.String(), f.Provider, f.Model, f.From.UTC().Format(time.RFC3339Nano), f.Until.UTC().Format(time.RFC3339Nano), f.Zone}
+	filters := []string{f.SessionID.String(), f.ProjectID.String(), f.RunID.String(), f.Provider, f.Model, f.From.UTC().Format(time.RFC3339Nano), f.Until.UTC().Format(time.RFC3339Nano), f.Zone}
 	filters = append(filters, f.GroupBy...)
 	key, err := pagination.Decode(cursor, namespace, filters)
 	if err != nil {

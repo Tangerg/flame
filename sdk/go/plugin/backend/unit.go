@@ -217,7 +217,7 @@ func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (fra
 	}
 	method, err := pluginsdk.ReceiptMethod()
 	if err != nil {
-		return nil, err
+		return frame.Service{}, err
 	}
 	implementation, err := method.ImplementQuery(func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
 		if err := request.Validate(); err != nil {
@@ -226,7 +226,7 @@ func serveReceipts(contract frame.Capability, read pluginsdk.ReceiptReader) (fra
 		return read(ctx, request)
 	})
 	if err != nil {
-		return nil, err
+		return frame.Service{}, err
 	}
 	return frame.Implement(contract, implementation)
 }

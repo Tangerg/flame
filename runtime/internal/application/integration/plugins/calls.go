@@ -4,26 +4,29 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
-	"github.com/Tangerg/frame/sdk/go"
-
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+var (
+	ErrUnknownOperation = errors.New("plugin: unknown operation")
+	ErrDelivery         = errors.New("plugin: method delivery mismatch")
+	ErrTarget           = errors.New("plugin: invalid target")
+)
 var ErrAudienceForbidden = errors.New("plugin operation requires a trusted host")
 
 // Discovery and invocation use the same authorization boundary. Some
@@ -46,33 +49,7 @@ func HostOperation(reference string, method frame.Method) bool {
 	return false
 }
 
-type ContributionSource struct {
-	Installation   identity.InstallationID
-	Release        framevalue.Digest
-	Contribution   plugin.ContributionID
-	Contract       string
-	ContractDigest framevalue.Digest
-}
-
-func (s ContributionSource) match(release plugin.Release) (plugin.Contribution, *plugincontract.Capability, error) {
-	if release.Digest() != s.Release {
-		return plugin.Contribution{}, nil, plugin.ErrStale
-	}
-	declared, found := release.Contribution(s.Contribution)
-	if !found || declared.Contract.Digest() != s.ContractDigest {
-		return plugin.Contribution{}, nil, plugin.ErrStale
-	}
-	contract, err := plugincontract.ParseCapability(declared.Contract.Bytes())
-	if err != nil {
-		return plugin.Contribution{}, nil, err
-	}
-	if contract.Config().Reference != s.Contract {
-		return plugin.Contribution{}, nil, plugin.ErrStale
-	}
-	return declared, contract, nil
-}
-
-func (c *Coordinator) Contract(ctx context.Context, source ContributionSource) (*plugincontract.Capability, error) {
+func (c *Coordinator) Contract(ctx context.Context, source plugin.ContributionSource) (*plugincontract.Capability, error) {
 	release, err := c.Release(ctx, plugin.Dependency{InstallationID: source.Installation, Digest: source.Release})
 	if errors.Is(err, plugin.ErrNotFound) {
 		return nil, plugin.ErrStale
@@ -80,7 +57,7 @@ func (c *Coordinator) Contract(ctx context.Context, source ContributionSource) (
 	if err != nil {
 		return nil, err
 	}
-	_, contract, err := source.match(release)
+	_, contract, err := source.Match(release)
 	return contract, err
 }
 
@@ -103,6 +80,26 @@ const (
 
 type Call interface {
 	Kind() frame.MethodKind
-	// Invoke returns the terminal result after releasing the backend. Only streaming calls accept a chunk sender.
-	Invoke(context.Context, frame.Send[framevalue.JSON]) (framevalue.JSON, error)
+	// Open performs durable command admission before any stream acknowledgement.
+	Open(context.Context) (OpenedCall, error)
+}
+
+// Dispatched identifies the one invocation that owns external execution.
+// Re-observing a durable route can only read the original receipt.
+type OpenedCall struct {
+	Invoke     Invocation
+	Dispatched bool
+}
+
+type Invocation func(frame.Send[framevalue.JSON]) (framevalue.JSON, error)
+
+// A retained release can describe an earlier contract. Only an active source
+// can still publish new invalidations for that contract.
+func (c *Coordinator) CheckActive(ctx context.Context, source plugin.ContributionSource) error {
+	snapshot, err := c.installationSnapshot(ctx, source.Installation)
+	if err != nil {
+		return err
+	}
+	_, err = source.Active(snapshot)
+	return err
 }

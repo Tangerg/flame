@@ -10,7 +10,7 @@ import (
 	"math"
 	"mime"
 	"net/http"
-	"reflect"
+	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/go-sdk/jsonrpc"
@@ -21,7 +21,7 @@ import (
 
 type TransportError struct {
 	StatusCode int
-	Type       string
+	Problem    *protocol.HTTPProblem
 	RequestID  string
 }
 
@@ -29,39 +29,53 @@ func (e *TransportError) Error() string {
 	return fmt.Sprintf("runtime: transport returned http %d", e.StatusCode)
 }
 
-func (e *TransportError) Is(target error) bool {
-	switch target {
-	case protocol.ErrIdempotencyConflict, protocol.ErrIdempotencyStoreMismatch, protocol.ErrRevisionMismatch:
-		return knownTransportRefusal(e) && e.Type == protocol.HTTPProblemNamespace+target.Error()
+func (e *TransportError) Unwrap() error {
+	if e.Problem == nil {
+		return nil
 	}
-	return false
+	return e.Problem.Kind()
 }
 
 func (r *Client) ensureScope(ctx context.Context) error {
 	if r.scope.Load() != nil {
 		return nil
 	}
-	_, err := r.Discover(ctx, protocol.CallOptions{})
+	_, err := r.Discover(ctx)
 	return err
 }
 
-func (r *Client) invokeOperation(ctx context.Context, name string, parameters any, options protocol.CallMetadata) (result protocol.OperationResult, err error) {
+func (r *Client) invokeOperation(ctx context.Context, name string, parameters any, options protocol.CommandOptions) (result protocol.OperationResult, err error) {
 	meta, found := lookupMethod(name)
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "unknown runtime operation")
 	}
-	operation, err := invocationOperation(meta, parameters)
-	if err != nil {
-		return protocol.OperationResult{}, err
-	}
-	if r.runtime != nil {
-		return r.invokeFrame(ctx, meta, name, parameters, options, operation)
-	}
-	if name != "runtime.describe" {
+	operation := invocationOperation(meta, options)
+	if name != "runtime.describe" && (r.runtime == nil || options.IdempotencyNamespace != "") {
 		if err := r.ensureScope(ctx); err != nil {
 			return protocol.OperationResult{}, err
 		}
 	}
+	if r.runtime != nil {
+		if _, err := r.boundScope(options.IdempotencyNamespace); err != nil {
+			return protocol.OperationResult{}, err
+		}
+		result, err = r.invokeFrame(ctx, meta, name, parameters, options, operation)
+	} else {
+		result, err = r.invokeHTTP(ctx, meta, name, parameters, options, operation)
+	}
+	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok && err == nil {
+		scope := discovery.Scope
+		if discovery.Revision != protocol.Version || scope == "" {
+			return protocol.OperationResult{}, invalidRemote("incompatible runtime discovery")
+		}
+		if !r.scope.CompareAndSwap(nil, &scope) && *r.scope.Load() != scope {
+			return protocol.OperationResult{}, invalidRemote("connection scope changed")
+		}
+	}
+	return result, err
+}
+
+func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (result protocol.OperationResult, err error) {
 	call, err := r.begin(ctx)
 	if err != nil {
 		return protocol.OperationResult{}, err
@@ -72,7 +86,7 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 		if result.Events == nil {
 			call.finish(body)
 		}
-		if dispatched && operation == commandOperation && err != nil && !knownTransportRefusal(err) {
+		if dispatched && operation == commandOperation && err != nil && !knownTransportRefusal(err) && !errors.Is(err, ErrAcknowledgementUnknown) {
 			err = errors.Join(ErrAcknowledgementUnknown, err)
 		}
 	}()
@@ -111,11 +125,8 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 	}
 	result, err = r.readAcknowledgement(call, response, id, meta, parameters, operation, options.IdempotencyKey)
 	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok {
-		if discovery.Revision != protocol.Version || discovery.Scope != confirmed {
+		if discovery.Scope != confirmed {
 			return protocol.OperationResult{}, invalidRemote("discovery disagrees with the HTTP connection")
-		}
-		if !r.scope.CompareAndSwap(nil, &confirmed) && *r.scope.Load() != confirmed {
-			return protocol.OperationResult{}, invalidRemote("connection scope changed")
 		}
 	}
 	return result, err
@@ -155,7 +166,7 @@ func (r *Client) checkRevision(ctx context.Context) error {
 	return nil
 }
 
-func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CallMetadata) (*http.Request, error) {
+func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CommandOptions) (*http.Request, error) {
 	name := meta.Name
 	body, err := encodeRemoteRequest(id, name, parameters, options)
 	if err != nil {
@@ -217,14 +228,20 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Resp
 		if err != nil {
 			return protocol.OperationResult{}, call.readError(err)
 		}
-		if frame.ID != "" || frame.Event != rpcSSEEvent {
+		if frame.IDSet || frame.ID != "" || frame.Event != rpcSSEEvent {
 			return protocol.OperationResult{}, invalidRemote("stream acknowledgement has invalid sse metadata")
 		}
 		result, err := decodeRemoteResponse(frame.Data, id, meta, parameters, key, response.Header.Get(headerScope))
 		if err != nil || result.Failure != nil {
 			return result, err
 		}
-		result.Events = remoteEvents(call, body, reader, meta.Event, operation, parameters, result.Value)
+		if request, ok := parameters.(protocol.WatchRuntimeRequest); ok {
+			start, ok := result.Value.(*protocol.CatalogStart)
+			if !ok || start.ReadyAt.IsZero() || !slices.EqualFunc(start.Topics, request.Topics, protocol.Topic.Equal) {
+				return protocol.OperationResult{}, invalidRemote("catalog acknowledgement differs from requested topics")
+			}
+		}
+		result.Events = remoteEvents(call, body, reader, response.Header.Get(headerRequestID), meta.Event, operation, parameters, result.Value)
 		return result, nil
 	}
 	return protocol.OperationResult{}, call.readError(io.ErrUnexpectedEOF)
@@ -236,8 +253,8 @@ func setOptionalHeader(headers http.Header, name, value string) {
 	}
 }
 
-func encodeRemoteRequest(id jsonrpc.ID, name string, parameters any, metadata protocol.CallMetadata) ([]byte, error) {
-	encoded, err := protocol.JoinRequest(parameters, metadata.RequestMeta, metadata.IdempotencyKey)
+func encodeRemoteRequest(id jsonrpc.ID, name string, parameters any, metadata protocol.CommandOptions) ([]byte, error) {
+	encoded, err := protocol.JoinRequest(parameters, metadata)
 	if err != nil {
 		return nil, err
 	}
@@ -262,10 +279,13 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 		if err != nil {
 			return protocol.OperationResult{}, invalidRemote("invalid operation problem")
 		}
-		problemType := failure.Problem().Type
+		problemType := failure.Problem().Code
 		code, known := protocol.ProblemCode(problemType)
-		if !known || int64(code) != rpcError.Code || rpcError.Message != problemType {
+		if !known || int64(code) != rpcError.Code || rpcError.Message == "" {
 			return protocol.OperationResult{}, invalidRemote("operation problem does not match its envelope")
+		}
+		if key != "" && failure.Problem().Recorded == nil {
+			return protocol.OperationResult{}, errors.Join(ErrAcknowledgementUnknown, failure)
 		}
 		return protocol.OperationResult{Failure: failure}, nil
 	}
@@ -276,33 +296,51 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 			return protocol.OperationResult{}, err
 		}
 		receipt = &decision.Receipt
-		if receipt.Method != method.Name || receipt.Key != key || receipt.Scope != scope || receipt.RequestID == "" {
+		var binding *protocol.InvocationTarget
+		if request, ok := parameters.(protocol.CallPluginRequest); ok {
+			binding = &request.InvocationTarget
+		}
+		if !receipt.Matches(scope, method.Name, key, binding) {
 			return protocol.OperationResult{}, invalidRemote("command decision has a different identity")
 		}
 		if request, ok := parameters.(protocol.CallPluginRequest); ok {
-			route, source := request.Route, receipt.Source
-			if source == nil || source.InstallationID != route.InstallationID || source.Release != route.Digest ||
-				source.ContributionID != route.Contribution || receipt.Operation != route.Method || source.Contract == "" || source.ContractDigest == "" {
-				return protocol.OperationResult{}, invalidRemote("command receipt does not match its provider")
+			output, err := decision.PluginOutput(request.InvocationTarget)
+			if failure, ok := errors.AsType[protocol.Failure](err); ok {
+				return protocol.OperationResult{Receipt: receipt, Failure: failure}, nil
 			}
-			if decision.State == "failed" {
-				failure := decision.Failure
-				if len(decision.Value) != 0 || failure == nil || failure.Code != protocol.PluginRefused || failure.Recovery != "review" ||
-					failure.Plugin.Source != *source || failure.Plugin.Operation != receipt.Operation ||
-					failure.Plugin.Code == "" || failure.Plugin.Message == "" {
-					return protocol.OperationResult{}, invalidRemote("invalid plugin command refusal")
-				}
-				return protocol.OperationResult{Receipt: receipt, Value: &protocol.CallPluginResponse{Failure: &failure.Plugin.PluginCallFailure}}, nil
+			switch {
+			case err == nil:
+				return protocol.OperationResult{Value: output, Receipt: receipt}, nil
+			case errors.Is(err, protocol.ErrPluginRefused):
+				return protocol.OperationResult{Receipt: receipt, Failure: protocol.NewFailure(protocol.ErrPluginRefused, "the original provider refused the operation")}, nil
+			case errors.Is(err, protocol.ErrDispatchUnconfirmed):
+				return protocol.OperationResult{Receipt: receipt}, ErrAcknowledgementUnknown
+			default:
+				return protocol.OperationResult{}, invalidRemote("invalid plugin command decision")
 			}
 		}
-		if decision.State != "done" || decision.Failure != nil || len(decision.Value) == 0 {
+		value, err := decision.ResultValue()
+		if errors.Is(err, protocol.ErrOutcomeUnknown) {
+			return protocol.OperationResult{Receipt: receipt}, errors.Join(ErrAcknowledgementUnknown, err)
+		}
+		if failure, ok := errors.AsType[protocol.Failure](err); ok {
+			return protocol.OperationResult{Receipt: receipt, Failure: failure}, nil
+		}
+		if err != nil {
 			return protocol.OperationResult{}, invalidRemote("invalid command outcome")
 		}
-		response.Result = decision.Value
+		response.Result = value
 	}
 	value, err := method.decodeResult(response.Result)
 	if err != nil {
 		return protocol.OperationResult{}, invalidRemote("response violates the runtime contract")
+	}
+	if start, ok := value.(*protocol.PluginStart); ok {
+		request := parameters.(protocol.CallPluginRequest)
+		ack := start.Receipt
+		if start.InvocationTarget != request.InvocationTarget || key == "" && ack != nil || key != "" && (ack == nil || !ack.Matches(scope, method.Name, key, &request.InvocationTarget)) {
+			return protocol.OperationResult{}, invalidRemote("plugin stream acknowledged another invocation")
+		}
 	}
 	if start, ok := value.(*protocol.WatchStart); ok {
 		watch := parameters.(protocol.WatchSessionRequest)
@@ -313,8 +351,15 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 			return protocol.OperationResult{}, invalidRemote("session watch did not acknowledge the requested position")
 		}
 	}
-	if reply, ok := value.(*protocol.CallPluginResponse); ok && receipt != nil && reply.Failure != nil {
-		return protocol.OperationResult{}, invalidRemote("successful plugin command carried a refusal")
+	if start, ok := value.(*protocol.ShellStart); ok {
+		query := parameters.(protocol.WatchShellRequest)
+		from := query.Offset
+		if from == "" {
+			from = start.Shell.First
+		}
+		if start.Shell.SessionID != query.SessionID || start.Shell.ID != query.ShellID || start.From != from {
+			return protocol.OperationResult{}, invalidRemote("shell watch acknowledged another process or position")
+		}
 	}
 	if check := method.AcknowledgementMismatch; check != nil {
 		if field := check(parameters, value); field != "" {
@@ -322,14 +367,6 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 		}
 	}
 	return protocol.OperationResult{Value: value, Receipt: receipt}, nil
-}
-
-func decodeRemoteValue(encoded []byte, valueType reflect.Type) (any, error) {
-	value := reflect.New(valueType)
-	if err := protocol.DecodeResponse(encoded, value.Interface()); err != nil {
-		return nil, invalidRemote("invalid typed response")
-	}
-	return value.Elem().Interface(), nil
 }
 
 func decodeRemote[T any](encoded []byte) (T, error) {
@@ -364,8 +401,8 @@ func decodeTransportError(response *http.Response, mediaType string, limit int) 
 		return errors.Join(failure, err)
 	}
 	var problem protocol.HTTPProblem
-	if err := protocol.DecodeResponse(encoded, &problem); err == nil && problem.Status == response.StatusCode {
-		failure.Type = problem.Type
+	if err := protocol.DecodeResponse(encoded, &problem); err == nil && problem.Matches(response.StatusCode, failure.RequestID) {
+		failure.Problem = &problem
 	}
 	return failure
 }
@@ -375,11 +412,22 @@ func knownTransportRefusal(err error) bool {
 	if !ok {
 		return false
 	}
-	return refusalProblems[problem.Type] == problem.StatusCode
+	return problem.Problem != nil && problem.StatusCode < 500 &&
+		problem.Problem.Failure.Recorded != nil && !*problem.Problem.Failure.Recorded
 }
 
 func invalidRemote(detail string) error {
 	return fmt.Errorf("runtime: %s: %w", detail, protocol.ErrInvalidResponse)
+}
+
+func (r *Client) boundScope(scope string) (string, error) {
+	if bound := r.scope.Load(); bound != nil {
+		if scope != "" && scope != *bound {
+			return "", protocol.NewFailure(protocol.ErrScopeMismatch, "command belongs to a different runtime scope")
+		}
+		scope = *bound
+	}
+	return scope, nil
 }
 
 func (r *Client) authorize(request *http.Request, scope string) error {
@@ -387,13 +435,18 @@ func (r *Client) authorize(request *http.Request, scope string) error {
 	if r.token != "" {
 		request.Header.Set(headerAuthorization, "Bearer "+r.token)
 	}
-	if bound := r.scope.Load(); bound != nil {
-		if scope != "" && scope != *bound {
-			return protocol.NewFailure(protocol.ErrIdempotencyStoreMismatch, "command belongs to a different runtime scope")
-		}
-		scope = *bound
+	scope, err := r.boundScope(scope)
+	if err != nil {
+		return err
 	}
 	setOptionalHeader(request.Header, headerScope, scope)
+	if principal, ok := request.Context().Value(browserKey{}).(browserPrincipal); ok {
+		if principal.client != r || scope == "" {
+			return protocol.ErrForbidden
+		}
+		setOptionalHeader(request.Header, headerRealmCredential, principal.credential)
+		setOptionalHeader(request.Header, headerUse, principal.use)
+	}
 	for name, values := range request.Header {
 		for _, value := range values {
 			if err := validateHeaderValue(name, value); err != nil {
@@ -410,4 +463,26 @@ func (r *Client) confirmResponse(request *http.Request, response *http.Response)
 		return "", invalidRemote("response does not confirm revision and scope")
 	}
 	return confirmed, nil
+}
+
+type browserKey struct{}
+type browserPrincipal struct {
+	client          *Client
+	credential, use string
+}
+
+// BrowserContext confines an original Realm credential to the connection
+// that opened it. A control call has no use. During module preparation
+// the trusted loader supplies "plan." followed by the plan approval token.
+func (r *Client) BrowserContext(ctx context.Context, credential, use string) (context.Context, error) {
+	if r.runtime != nil || r.scope.Load() == nil || credential == "" {
+		return nil, protocol.ErrForbidden
+	}
+	if err := validateHeaderValue(headerRealmCredential, credential); err != nil {
+		return nil, err
+	}
+	if err := validateHeaderValue(headerUse, use); err != nil {
+		return nil, err
+	}
+	return context.WithValue(ctx, browserKey{}, browserPrincipal{client: r, credential: credential, use: use}), nil
 }

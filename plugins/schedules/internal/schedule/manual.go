@@ -13,13 +13,13 @@ type ManualRun struct {
 	commandID  string
 }
 
-func (s Schedule) ManualRun(commandID string, firedAt time.Time, invocation framecall.Invocation) (ManualRun, error) {
+func (s Schedule) ManualRun(commandID string, firedAt time.Time, invocation framecall.Invocation, scope string) (ManualRun, error) {
 	firedAt = canonicalTime(firedAt)
 	if firedAt.Before(s.createdAt) {
 		return ManualRun{}, errRunBeforeCreation
 	}
 	return newManualRun(s.id, commandID, runCapture{
-		execution: s.execution(), firedAt: firedAt, invocation: invocation,
+		execution: s.execution(), firedAt: firedAt, invocation: invocation, scope: scope,
 	})
 }
 
@@ -44,6 +44,7 @@ type ManualSnapshot struct {
 	ScheduleID string               `json:"scheduleId"`
 	Execution  ExecutionSnapshot    `json:"execution"`
 	FiredAt    time.Time            `json:"firedAt"`
+	Scope      string               `json:"scope"`
 	Invocation framecall.Invocation `json:"invocation"`
 	CommandID  string               `json:"commandId"`
 }
@@ -51,7 +52,7 @@ type ManualSnapshot struct {
 func (m ManualRun) Snapshot() ManualSnapshot {
 	return ManualSnapshot{
 		ScheduleID: m.ScheduleID(), Execution: m.execution.snapshot(),
-		FiredAt: m.firedAt, Invocation: m.invocation, CommandID: m.commandID,
+		FiredAt: m.firedAt, Invocation: m.invocation, Scope: m.scope, CommandID: m.commandID,
 	}
 }
 
@@ -66,6 +67,6 @@ func RestoreManual(snapshot ManualSnapshot) (ManualRun, error) {
 	}
 	return newManualRun(id, snapshot.CommandID, runCapture{
 		execution: execution, firedAt: canonicalTime(snapshot.FiredAt),
-		invocation: snapshot.Invocation,
+		invocation: snapshot.Invocation, scope: snapshot.Scope,
 	})
 }

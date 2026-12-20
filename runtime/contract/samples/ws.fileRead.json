@@ -1,0 +1,15 @@
+{
+  "path": "main.go",
+  "version": "file_2",
+  "sha256": "df1d036cbbf3df46e2045071e082245ece204c7f53ecf0a4e022bff9bb228f47",
+  "mediaType": "text/plain",
+  "bytes": "13",
+  "range": {
+    "start": "0",
+    "end": "13"
+  },
+  "text": "package main\n",
+  "firstLine": 1,
+  "lastLine": 2,
+  "truncated": false
+}

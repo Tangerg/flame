@@ -6,27 +6,25 @@ import (
 	"fmt"
 	"iter"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/sdk/go/goalworkflow"
-	"github.com/Tangerg/flame/sdk/go/planworkflow"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/planworkflow"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -43,7 +41,7 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, sequence, "Plan-changing compacting Run")
-	finished, err := api.GetRun(ctx, getRunRequest(t, api, started.RunID))
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, started.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +59,7 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 			currentSeen,
 		)
 	}
-	currentPlan, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: finished.Run.Key()})
+	currentPlan, err := api.query[*protocol.Plan](ctx, "plans.get", protocol.GetPlanRequest{SessionKey: finished.Run.Key()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,11 +76,13 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 	api := runtime.api
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "goals"), "compaction-goal", goalworkflow.Reference, "goal-workflow")
 	sessionID := createSessionWithInitialPlan(t, stores, runtime, ctx, home, "Goal and Plan compaction ownership")
-	startedGoal, err := api.StartGoal(ctx, protocol.StartGoalRequest{
-		SessionID: sessionID,
-		Objective: goalAcrossCompactionObjective,
-		Provider:  "anthropic",
-		Model:     "claude-test",
+	initialSession, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: sessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := initialSession.Key()
+	startedGoal, err := api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
+		SessionKey: key, SlotVersion: emptyGoalSlot(t, api, key).Version, Objective: goalAcrossCompactionObjective, Model: &protocol.SessionModel{Provider: "anthropic", Model: "claude-test"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -102,8 +102,8 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 	}
 	settlementCtx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()
-	_, changes, err := api.SubscribeRuntime(settlementCtx, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicGoalsChanged},
+	_, changes, err := api.subscribe[*protocol.CatalogStart, protocol.CatalogEvent](settlementCtx, "runtime.watch", protocol.WatchRuntimeRequest{
+		Topics: []protocol.Topic{{Name: protocol.TopicGoals}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -115,21 +115,24 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 		if eventErr != nil {
 			t.Fatal(eventErr)
 		}
-		if event.Type != protocol.RuntimeGoalsChanged || !slices.Contains(event.SessionIDs, sessionID) {
+		if !event.Affects(protocol.TopicGoals) || event.Invalidate == nil || event.Invalidate.Ref == nil || *event.Invalidate.Ref != (protocol.Ref{Type: "Session", ID: sessionID}) {
 			continue
 		}
-		current, getErr := api.GetGoal(settlementCtx, protocol.GetGoalRequest{SessionID: sessionID})
+		current, getErr := api.query[*protocol.GoalSlot](settlementCtx, "goals.get", key)
 		if getErr != nil {
 			t.Fatal(getErr)
 		}
-		if current == nil {
+		if current.Current == nil {
+			if current.Last == nil || current.Last.GoalID != startedGoal.GoalID || current.Last.Cause != protocol.GoalEndFulfilled {
+				t.Fatalf("goal not fulfilled: %+v", current.Last)
+			}
 			cleared = true
 			break
 		}
 	}
 	if !cleared {
-		current, readErr := api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: sessionID})
-		runs, listErr := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: sessionID})
+		current, readErr := api.query[*protocol.GoalSlot](ctx, "goals.get", key)
+		runs, listErr := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: sessionID})
 		var outcome *protocol.Outcome
 		if listErr == nil && len(runs.Data) > 0 {
 			outcome = runs.Data[0].Outcome
@@ -175,7 +178,7 @@ func newSessionStateE2ERuntime(
 	t.Setenv("FLAME_HOME", home)
 	host, api, stores := openLongContextRuntime(t, model)
 	fixture := &poMCPRuntime{t: t, Instance: host, api: api}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
+	ctx := t.Context()
 	return stores, fixture, ctx, home
 }
 
@@ -189,10 +192,8 @@ func createSessionWithInitialPlan(
 ) string {
 	t.Helper()
 	plans := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "compaction-plan", planworkflow.Reference, "plan-workflow")
-	runtime.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{
-		Role: pluginsdk.CompactionReference, InstallationID: plans.ID, Contribution: "plan-compaction",
-	}, "select-plan-compaction")
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{
+	runtime.must(delivery.BindingsChoose, runtime.choose(pluginsdk.CompactionReference, plans.ID, "plan-compaction"), "select-plan-compaction")
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, runtime.api, home), Title: title,
 	})
 	if err != nil {
@@ -425,9 +426,7 @@ func toolCallResponse(call chat.ToolCall, text ...string) *chat.Response {
 	}
 	parts = append(parts, chat.NewToolCallPart(call))
 	message := chat.NewAssistantMessage(parts...)
-	return &chat.Response{Output: &chat.Output{
-		Message: &message, FinishReason: chat.FinishReasonToolCalls,
-	}}
+	return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}
 }
 
 func TestPlanChangeKeepsEveryEarlierMessageACachePrefix(t *testing.T) {

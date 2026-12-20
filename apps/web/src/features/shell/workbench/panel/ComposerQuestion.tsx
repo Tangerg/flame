@@ -24,11 +24,9 @@ export interface ComposerQuestionHandle {
 }
 
 export function ComposerQuestion({
-  sessionId,
   request,
   ref,
 }: {
-  sessionId: string;
   request: PendingQuestionRequest;
   ref?: Ref<ComposerQuestionHandle>;
 }) {
@@ -71,10 +69,8 @@ export function ComposerQuestion({
       }}
     >
       <QuestionCard
-        sessionId={sessionId}
+        request={request.request}
         status={request.block.status}
-        resumeRunId={request.resumeRunId}
-        itemId={request.itemId}
         questions={request.block.questions}
         answered={request.block.answered}
         answers={request.block.answers}

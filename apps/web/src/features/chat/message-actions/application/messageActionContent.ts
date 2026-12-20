@@ -1,19 +1,27 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { Message } from "@/features/agent/public/sessionView";
 
-export function messageDraftContent(message: Message): InputBlock[] {
-  const parts: InputBlock[] = [];
+export function messageDraftContent(message: Message): DraftPart[] {
+  const parts: DraftPart[] = [];
   for (const block of message.blocks) {
     switch (block.kind) {
       case "text":
       case "reasoning":
-        if (block.text) parts.push({ type: "text", text: block.text });
+        if (block.text) parts.push({ kind: "text", text: block.text });
         break;
       case "image":
-        parts.push({ type: "image", mime: block.mime, data: block.data });
+        parts.push({ kind: "image", mime: block.mime, data: block.data, label: block.label });
+        break;
+      case "attachment":
+        parts.push({
+          kind: "attachment",
+          label: block.label,
+          content: block.content,
+          data: block.data,
+        });
         break;
       case "reference":
-        parts.push({ type: "reference", label: block.label, text: block.text });
+        parts.push({ kind: "reference", label: block.label, text: block.text });
         break;
     }
   }

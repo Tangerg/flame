@@ -1,8 +1,5 @@
 import type { Provider } from "@flame/runtime-client/wire";
-import type {
-  ProviderConfigChange,
-  UpdateProviderRequest,
-} from "@flame/runtime-client/wire";
+import type { UpdateProviderRequest } from "@flame/runtime-client/wire";
 export class ProviderCredentialsDraft {
   private constructor(
     readonly apiKey: string,
@@ -67,7 +64,7 @@ export class ProviderCredentialsDraft {
   }
 
   endpointPath(
-    provider: Pick<Provider, "baseUrl" | "endpoint">,
+    provider: Pick<Provider, "baseUrl" | "endpointPolicy">,
   ): string | undefined {
     const raw = this.baseURL(provider).trim();
     if (!/^https?:\/\//i.test(raw) || /[\s\\]/u.test(raw)) return undefined;
@@ -83,7 +80,7 @@ export class ProviderCredentialsDraft {
         return undefined;
       return (
         url.pathname.replace(/\/+$/, "") +
-          (provider.endpoint?.appendsPath ?? "") || "/"
+          (provider.endpointPolicy?.appendsPath ?? "") || "/"
       );
     } catch {
       return undefined;
@@ -91,13 +88,13 @@ export class ProviderCredentialsDraft {
   }
 
   endpointError(
-    provider: Pick<Provider, "baseUrl" | "requiresBaseUrl" | "endpoint">,
+    provider: Pick<Provider, "baseUrl" | "endpointPolicy" | "endpoint">,
   ): "required" | "invalid" | "suffix" | undefined {
     const raw = this.baseURL(provider).trim();
-    if (!raw) return provider.requiresBaseUrl ? "required" : undefined;
+    if (!raw) return provider.endpoint === "required" ? "required" : undefined;
     const pathname = this.endpointPath(provider);
     if (pathname === undefined) return "invalid";
-    const suffix = provider.endpoint?.requiredSuffix;
+    const suffix = provider.endpointPolicy?.requiredSuffix;
     if (!suffix) return undefined;
     try {
       return decodeURIComponent(pathname).endsWith(suffix)
@@ -109,28 +106,28 @@ export class ProviderCredentialsDraft {
   }
 
   valid(
-    provider: Pick<Provider, "baseUrl" | "requiresBaseUrl" | "endpoint">,
+    provider: Pick<Provider, "baseUrl" | "endpointPolicy" | "endpoint">,
   ): boolean {
     return this.endpointError(provider) === undefined;
   }
 
-  toUpdate(provider: { id: string; baseUrl?: string }): UpdateProviderRequest {
-    const input: UpdateProviderRequest = { provider: provider.id };
+  toUpdate(
+    provider: Pick<Provider, "id" | "version" | "baseUrl">,
+  ): UpdateProviderRequest {
+    const input: UpdateProviderRequest = {
+      provider: provider.id,
+      version: provider.version,
+    };
     if (this.apiKey.trim() !== "") {
-      input.apiKey = setProviderSetting(this.apiKey);
+      input.credential = { op: "set", value: this.apiKey };
     }
     if (
       this.endpoint.type === "edited" &&
       this.endpoint.value !== (provider.baseUrl ?? "")
     ) {
       const baseUrl = this.endpoint.value.trim();
-      input.baseUrl =
-        baseUrl === "" ? { type: "clear" } : setProviderSetting(baseUrl);
+      input.baseUrl = baseUrl === "" ? null : baseUrl;
     }
     return input;
   }
-}
-
-function setProviderSetting(value: string): ProviderConfigChange {
-  return { type: "set", value };
 }

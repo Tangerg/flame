@@ -27,9 +27,9 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 		}
 		tree := intent.Checkout
 		row, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_worktree_forks(
-			checkout_id, checkout_path, source_path, repository, base, patch, backend, writer_id, receipt_key, history
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
-			tree.ID, tree.Path, tree.Source, tree.Repository, tree.Head, tree.Patch, tree.Backend, intent.WriteID, intent.Receipt.Key, history)
+			checkout_id, checkout_path, source_id, source_path, repository, base, patch, backend, writer_id, receipt_key, history
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
+			tree.ID, tree.Path, tree.SourceID, tree.Source, tree.Repository, tree.Head, tree.Patch, tree.Backend, intent.WriteID, intent.Receipt.Key, history)
 		if err != nil {
 			return fmt.Errorf("sqlite: admit worktree fork: %w", err)
 		}
@@ -44,7 +44,7 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 	})
 }
 
-const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_path, f.repository, f.base, f.patch, f.backend,
+const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_id, f.source_path, f.repository, f.base, f.patch, f.backend,
 	f.writer_id, f.receipt_key, r.fingerprint
 	FROM pending_worktree_forks f JOIN idempotency_records r ON r.key = f.receipt_key`
 
@@ -81,7 +81,7 @@ func (s *SessionStores) PendingWorktreeForks(ctx context.Context) ([]sessions.Wo
 func scanWorktreeFork(row scanRow) (sessions.WorktreeForkIntent, error) {
 	var intent sessions.WorktreeForkIntent
 	tree := &intent.Checkout
-	err := row.Scan(&tree.ID, &tree.Path, &tree.Source, &tree.Repository, &tree.Head, &tree.Patch, &tree.Backend,
+	err := row.Scan(&tree.ID, &tree.Path, &tree.SourceID, &tree.Source, &tree.Repository, &tree.Head, &tree.Patch, &tree.Backend,
 		&intent.WriteID, &intent.Receipt.Key, &intent.Receipt.Fingerprint)
 	return intent, err
 }
@@ -95,7 +95,7 @@ func (s *SessionStores) WorktreeForkPending(ctx context.Context, checkoutID stri
 	})
 }
 
-func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, bound session.Workspace, refusal []byte, encode func(sessions.CatalogEntry) ([]byte, error)) (*sessions.ForkPublication, error) {
+func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, bound session.Workspace, refusal []byte, encode sessions.ForkEncoder) (*sessions.ForkPublication, error) {
 	var publication *sessions.ForkPublication
 	err := s.tx(ctx, func(tx context.Context) error {
 		// The draft is consumed in the transaction that makes the child and
@@ -121,7 +121,7 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 			if err != nil {
 				return err
 			}
-			payload, err = encode(entry)
+			payload, err = encode(tx, sessions.ForkResult{Child: entry, Original: draft.Origin})
 			if err != nil {
 				return err
 			}

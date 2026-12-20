@@ -139,7 +139,7 @@ func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.Sess
 	if err != nil {
 		return sessionInstallation{}, fmt.Errorf("session attachments: %w", err)
 	}
-	projection, err := l.projectSession(snapshot, nil)
+	projection, err := l.projectSession(snapshot)
 	if err != nil {
 		return sessionInstallation{}, fmt.Errorf("install session: %w", err)
 	}

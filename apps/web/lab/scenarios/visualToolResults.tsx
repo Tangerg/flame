@@ -13,21 +13,26 @@ import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolCompone
 import declaration from "../../../../plugins/tool-results/package/io.github.tangerg.flame/declaration.json";
 import webDeclaration from "../../../../plugins/web/package/io.github.tangerg.flame/declaration.json";
 import genuiDeclaration from "../../../../plugins/genui/package/io.github.tangerg.flame/declaration.json";
-import { type PluginClientComponent } from "@flame/runtime-client/wire";
+import { type ResultShape } from "@flame/runtime-client/wire";
 import { visualComponentProps } from "./installedComponentProps";
 const released = import.meta.glob<Record<string, PluginComponent | ComponentDefinition>>(
   "../../../../plugins/{tool-results,web,genui}/package/**/components/component.js",
 );
 
 export async function visualToolResults(runtimeClient: () => FlameClient, genui = false) {
-  const sources = new Map<string, PluginClientComponent[]>([
-    ["tool-results", declaration.components as PluginClientComponent[]],
-    ["web", webDeclaration.components as PluginClientComponent[]],
+  type Entry = (
+    | typeof declaration.components
+    | typeof webDeclaration.components
+    | typeof genuiDeclaration.components
+  )[number];
+  const sources = new Map<string, Entry[]>([
+    ["tool-results", declaration.components],
+    ["web", webDeclaration.components],
   ]);
-  if (genui) sources.set("genui", genuiDeclaration.components as PluginClientComponent[]);
+  if (genui) sources.set("genui", genuiDeclaration.components);
   const renderers: {
     key: string;
-    declaration: PluginClientComponent;
+    declaration: Entry;
     component: PluginComponent | ComponentDefinition;
   }[] = [];
   for (const [name, entries] of sources) {
@@ -52,6 +57,17 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
           continue;
         const lifetime = ctx.contributions.child(renderer.key);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
+        const declared = entry.selector;
+        const selector =
+          "server" in declared
+            ? {
+                kind: "mcpTool" as const,
+                name: declared.name,
+                serverId: `installation:${sources.component.installationId}:${declared.server}`,
+              }
+            : "shape" in declared
+              ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
+              : { kind: "builtInTool" as const, name: declared.name };
         const component = isComponentDefinition(renderer.component)
           ? renderer.component.create({
               runtimeIdentity: sources.runtime,
@@ -77,9 +93,9 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
           {
             id: `visual:${renderer.key}`,
             title: { text: entry.title },
-            inlineResult: entry.inlineResult,
+            inlineResult: "inlineResult" in entry && entry.inlineResult,
             installationId: sources.component.installationId,
-            selector: entry.selector,
+            selector,
             component: (props) =>
               createElement(RecordedToolComponent, {
                 ...props,

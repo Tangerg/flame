@@ -12,7 +12,7 @@ import { type AgentDependencies } from "@/features/agent/application/agentDepend
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { createAgentSessionUsage } from "@/features/agent/application/session/sessionUsage";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { InterruptResponseCoordinator } from "@/features/agent/application/hitl/interruptResponseCoordinator";
+import { AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
 import { ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
 import { createAgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
 import { createAgentStore } from "@/features/agent/adapters/agentStore";
@@ -57,7 +57,7 @@ export function composeAgent(
   commands.replace();
   usage.replace(gateway);
   const runOpenings = new RuntimeRunOpenings(client);
-  const interrupts = new InterruptResponseCoordinator(state.view);
+  const answers = new AnswerDrafts(state.view);
   const approvalActions = new ApprovalActionRegistry();
   const sessionDependencies = () => ({
     agentAccess: dependencies,
@@ -82,7 +82,7 @@ export function composeAgent(
     commands,
     usage,
     sharedMaterial,
-    interrupts,
+    answers,
     approvalActions,
   };
   let access = createAgentAccess(dependencies);
@@ -124,7 +124,7 @@ export function composeAgent(
       if (disposed) return;
       disposed = true;
       for (const stop of stops.splice(0).reverse()) stop();
-      interrupts.retire();
+      answers.retire();
       sharedMaterial.dispose();
       commands.dispose();
       usage.dispose();

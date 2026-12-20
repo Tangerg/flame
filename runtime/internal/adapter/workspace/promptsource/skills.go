@@ -12,7 +12,9 @@ import (
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/identity"
+
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -102,10 +104,18 @@ func (s *resolvedSkills) get(ctx context.Context, name string) (workspaceapp.Ski
 	if err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}
+	path := selected.source.documentPath(name)
+	var rootID string
+	if _, installed := selected.origin.Installation(); !installed {
+		rootID, err = repository.DirectoryID(filepath.Dir(filepath.Dir(path)))
+		if err != nil {
+			return workspaceapp.SkillDetail{}, err
+		}
+	}
 	digest := sha256.Sum256(content)
 	return workspaceapp.SkillDetail{
-		SkillSummary: workspaceapp.SkillSummary{Name: skill.Name, Description: skill.Description, Source: selected.origin},
-		Path:         selected.source.documentPath(name), Revision: fmt.Sprintf("%x", digest), Instructions: skill.Instructions,
+		SkillSummary: workspaceapp.SkillSummary{Name: skill.Name, Description: skill.Description, Source: selected.origin, RootID: rootID, Revision: fmt.Sprintf("%x", digest)},
+		Path:         path, Instructions: skill.Instructions,
 	}, nil
 }
 

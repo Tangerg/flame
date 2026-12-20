@@ -10,15 +10,15 @@ import (
 )
 
 type PendingSessionRollback struct {
-	CommandID             authoring.CommandID               `json:"commandId"`
-	SessionID             string                            `json:"sessionId"`
-	ToRunID               string                            `json:"toRunId,omitzero"`
-	Scope                 protocol.RestoreType              `json:"scope"`
-	ExpectedLastRootRunID string                            `json:"expectedLastRootRunId"`
-	ExpectedWorkspacePath string                            `json:"expectedWorkspacePath"`
-	StagedAt              time.Time                         `json:"stagedAt"`
-	Replay                authoring.ReplayGuard             `json:"replay"`
-	Restoration           *conversation.RollbackRestoration `json:"restoration,omitzero"`
+	CommandID   authoring.CommandID               `json:"commandId"`
+	SessionID   string                            `json:"sessionId"`
+	ToRunID     string                            `json:"toRunId,omitzero"`
+	Scope       protocol.RollbackScope            `json:"scope"`
+	Preview     protocol.Preview                  `json:"preview"`
+	Removed     int                               `json:"removed"`
+	StagedAt    time.Time                         `json:"stagedAt"`
+	Replay      authoring.ReplayGuard             `json:"replay"`
+	Restoration *conversation.RollbackRestoration `json:"restoration,omitzero"`
 }
 
 func (p PendingSessionRollback) Validate() error {
@@ -46,16 +46,16 @@ func (p PendingSessionRollback) Validate() error {
 
 func (p PendingSessionRollback) Request() conversation.RollbackSession {
 	return conversation.RollbackSession{
-		RollbackTarget:        conversation.RollbackTarget{SessionID: p.SessionID, ToRunID: p.ToRunID, Scope: p.Scope},
-		CommandID:             p.CommandID,
-		ExpectedLastRootRunID: p.ExpectedLastRootRunID,
-		ExpectedWorkspacePath: p.ExpectedWorkspacePath,
+		RollbackTarget: conversation.RollbackTarget{SessionID: p.SessionID, ToRunID: p.ToRunID, Scope: p.Scope},
+		CommandID:      p.CommandID,
+		Preview:        p.Preview, Removed: p.Removed,
 	}
 }
 
 func (p PendingSessionRollback) clone() PendingSessionRollback {
 	if p.Restoration != nil {
 		p.Restoration = new(*p.Restoration)
+		p.Restoration.Opening = p.Restoration.Opening.Clone()
 	}
 	return p
 }
@@ -66,9 +66,9 @@ func pendingSessionRollbackEqual(left, right PendingSessionRollback) bool {
 }
 
 type SessionRollbackRecovery struct {
-	DroppedCount  int
-	OpeningImages int
-	Merged        bool
+	DroppedCount int
+	Attachments  int
+	Merged       bool
 }
 
 func (s *Store) PendingSessionRollback(sessionID string) (PendingSessionRollback, bool) {
@@ -113,12 +113,13 @@ func (s *Store) ConfirmSessionRollback(sessionID string, commandID authoring.Com
 		return errors.New("session rollback journal does not match the confirmed command")
 	}
 	if pending.Restoration != nil {
-		if *pending.Restoration != restoration {
+		if pending.Restoration.DraftID != restoration.DraftID || pending.Restoration.DroppedCount != restoration.DroppedCount || !pending.Restoration.Opening.Equal(restoration.Opening) {
 			return errors.New("session rollback already carries another restoration")
 		}
 		return nil
 	}
 	confirmed := *pending
+	restoration.Opening = restoration.Opening.Clone()
 	confirmed.Restoration = &restoration
 	if err := confirmed.Validate(); err != nil {
 		return err

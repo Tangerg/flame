@@ -13,6 +13,7 @@ export function createComposer(
   stream: RuntimeStream,
 ) {
   const owner = createComposerStore();
+  const recoveredDrafts = new Set<string>();
   const useComposerStore = owner.store;
   let stopSessionSync: (() => void) | null = null;
   let disposed = false;
@@ -214,8 +215,10 @@ export function createComposer(
     },
     captureDraftRecovery: (sessionId) => {
       const { recover } = useComposerStore.getState().captureDraft(sessionId);
-      return (input) => {
+      return (input, draftId) => {
+        if (draftId && recoveredDrafts.has(draftId)) return true;
         const outcome = recover(input, "preserveCurrent");
+        if (outcome !== "retired" && draftId) recoveredDrafts.add(draftId);
         if (outcome === "active") presentDraft();
         return outcome !== "retired";
       };
@@ -237,9 +240,11 @@ export function createComposer(
         requestConfirmation,
         ({ recover }) => {
           const target = focusTarget;
-          const started = begin((input) => {
+          const started = begin((input, draftId) => {
+            if (draftId && recoveredDrafts.has(draftId)) return true;
             const outcome = recover(input, "replaceCaptured");
             if (outcome === "retired") return false;
+            if (draftId) recoveredDrafts.add(draftId);
             if (outcome === "stored") return true;
             presentDraft();
             // A fast rollback can settle before the original presentation request.

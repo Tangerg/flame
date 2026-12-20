@@ -1,44 +1,40 @@
 import { useMemo, type ComponentProps } from "react";
 import type { CapturedMessage } from "@flame/component-sdk";
-import { pluginContract } from "@flame/runtime-client";
+import { sourceKey } from "../application/workflowProviders";
 import {
   useCurrentMessage,
   useCurrentMessageSessionId,
 } from "@/features/chat/public/messageContext";
-import { usePluginProviders } from "@/features/plugins/adapters/packages";
 import { RenderingComponent } from "./InstalledComponent";
 
 export function InstalledMessageAction(props: ComponentProps<typeof RenderingComponent>) {
   const message = useCurrentMessage();
   const sessionId = useCurrentMessageSessionId();
-  const choices = usePluginProviders();
-  const input = useMemo<CapturedMessage>(
+  const { evidence } = message;
+  const input = useMemo<CapturedMessage | undefined>(
     () =>
+      evidence &&
       Object.freeze({
         sessionId,
-        itemId: message.id,
+        historyId: evidence.historyId,
+        itemId: evidence.id,
+        feedback: evidence.feedback,
         runId: message.runId || undefined,
         role: message.role,
       }),
-    [sessionId, message.id, message.runId, message.role],
+    [sessionId, evidence, message.runId, message.role],
   );
   const binding = props.binding;
-  if (binding) {
-    const descriptor = pluginContract(binding.contract);
-    if (
-      descriptor.composition === "selection" &&
-      !choices.data?.some(
-        (choice) =>
-          choice.role === descriptor.reference &&
-          choice.installationId === binding.installationId &&
-          choice.contribution === binding.contribution,
-      )
-    )
-      return null;
-  }
+  if (!input) return null;
+  if (
+    binding &&
+    input.feedback &&
+    !input.feedback.sources.some((source) => sourceKey(source) === sourceKey(binding))
+  )
+    return null;
   return (
     <RenderingComponent
-      key={JSON.stringify([sessionId, message.id, message.runId])}
+      key={JSON.stringify([sessionId, input.historyId, input.itemId])}
       {...props}
       message={input}
       sessionId={sessionId}

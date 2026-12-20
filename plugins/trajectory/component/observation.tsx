@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import type { Translate } from "@flame/component-sdk";
+import type { Translate, ComponentContext } from "@flame/component-sdk";
 import { Activity, Cpu, FileText, Server, Wrench } from "@flame/icons/react";
-import type { TrajectoryEntry } from "@flame/runtime-client/wire";
+import type { Content } from "@flame/runtime-client/wire";
 import { prettyJSON } from "@frame/sdk/json";
 import {
   CodeBlock,
@@ -14,51 +14,56 @@ import {
   RecordBody,
   RecordMeta,
   RecordSummary,
-  imageSizeFromBase64,
   Chip,
 } from "@flame/ui";
-import { evidence, readable, statusTone } from "./recordFacts";
+import type { ObservationRow } from "./evidence";
+import { readable, statusTone } from "./recordFacts";
 import { observationFindings } from "./findings";
 
 export function title(
-  row: TrajectoryEntry,
+  row: ObservationRow,
   t: Translate,
   clock: Intl.DateTimeFormat,
 ) {
   const title =
-    row.type === "run"
-      ? t("title.run", { provider: row.run.provider, model: row.run.model })
-      : row.type === "model"
+    row.kind === "run"
+      ? t("title.run", {
+          provider: row.run.model.provider,
+          model: row.run.model.model,
+        })
+      : row.kind === "invocation"
         ? t("title.model")
-        : row.type === "endpoint"
+        : row.kind === "attempt"
           ? t("title.endpoint", {
-              provider: row.endpoint.provider,
-              model: row.endpoint.model,
+              provider: row.attempt.actual.provider,
+              model: row.attempt.actual.model,
             })
-          : row.item.type === "toolCall"
-            ? row.item.tool.name
-            : t(`item.${row.item.type}`);
+          : row.kind === "trace"
+            ? row.trace.summary
+            : row.item.body.type === "tool"
+              ? row.item.body.tool.name
+              : t(`item.${row.item.kind}`);
   const tone = statusTone(row);
   const { state: label, ordinary, approvalInline } = readable(row, t);
   return (
     <RecordSummary
       icon={
-        row.type === "run"
+        row.kind === "run"
           ? Activity
-          : row.type === "model"
+          : row.kind === "invocation"
             ? Cpu
-            : row.type === "endpoint"
+            : row.kind === "attempt"
               ? Server
-              : row.item.type === "toolCall"
+              : row.kind === "item" && row.item.kind === "tool"
                 ? Wrench
                 : FileText
       }
       title={title}
       description={
         <RecordMeta>
-          {row.type === "run" && <code>{row.run.id}</code>}
-          <time dateTime={row.occurredAt}>
-            {clock.format(new Date(row.occurredAt))}
+          {row.kind === "run" && <code>{row.run.id}</code>}
+          <time dateTime={row.trace.occurredAt}>
+            {clock.format(new Date(row.trace.occurredAt))}
           </time>
           {approvalInline && <span>{approvalInline}</span>}
         </RecordMeta>
@@ -69,26 +74,51 @@ export function title(
 }
 
 function RecordedImage({
-  mime,
-  data,
+  context,
+  content,
   t,
 }: {
-  mime: string;
-  data: string;
+  context: ComponentContext;
+  content: Content;
   t: Translate;
 }) {
-  const src = `data:${mime};base64,${data}`;
-  const size = useMemo(() => imageSizeFromBase64(data), [data]);
-  const alt = t("image.alt", { mime });
-  const [failedSource, setFailedSource] = useState<string>();
-  if (failedSource === src)
+  const [image, setImage] = useState<{ ref: string; url?: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | undefined;
+    void context
+      .track((signal) =>
+        context.runtime.content.read(
+          content,
+          AbortSignal.any([controller.signal, signal]),
+        ),
+      )
+      .then(
+        (bytes) => {
+          if (controller.signal.aborted || context.signal.aborted) return;
+          url = URL.createObjectURL(
+            new Blob([bytes], { type: content.mediaType }),
+          );
+          setImage({ ref: content.ref, url });
+        },
+        () => {
+          if (!controller.signal.aborted) setImage({ ref: content.ref });
+        },
+      );
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [context, content]);
+  const alt = t("image.alt", { mime: content.mediaType });
+  if (image?.ref !== content.ref)
+    return <Metadata>{t("status.reading")}</Metadata>;
+  if (!image.url)
     return <ImageNotice label={alt} detail={t("image.unavailable")} />;
   return (
-    <span onErrorCapture={() => setFailedSource(src)}>
+    <span onErrorCapture={() => setImage({ ref: content.ref })}>
       <EvidenceImage
-        src={src}
-        width={size?.width}
-        height={size?.height}
+        src={image.url}
         decoding="async"
         alt={alt}
         labels={{
@@ -105,7 +135,7 @@ function RecordedImage({
 }
 
 interface EvidenceScrollPosition {
-  row: TrajectoryEntry;
+  row: ObservationRow;
   left: number;
   top: number;
 }
@@ -118,7 +148,7 @@ export interface ExpandedRecord {
 // A scroll position belongs to the record it was taken from, so returning to
 // the same record restores it and opening another record starts at the top.
 function useEvidenceScrollRestoration(
-  recorded: TrajectoryEntry,
+  recorded: ObservationRow,
   sourcePosition: RefObject<EvidenceScrollPosition | null> | undefined,
 ) {
   return useCallback(
@@ -144,49 +174,67 @@ function useEvidenceScrollRestoration(
   );
 }
 
-function recordedBody(row: TrajectoryEntry, t: Translate): ReactNode[] {
-  if (row.type !== "item") return [];
-  const item = row.item;
-  if (item.type === "userMessage" || item.type === "agentMessage")
-    return (
-      item.type === "userMessage" ? item.input : (item.content ?? [])
-    ).flatMap((part, index) =>
-      part.type === "image" ? (
-        <RecordedImage key={index} mime={part.mime} data={part.data} t={t} />
-      ) : part.type === "reference" ? (
-        <RecordBody key={index}>{`${part.label}\n\n${part.text}`}</RecordBody>
-      ) : part.text ? (
-        <RecordBody key={index}>{part.text}</RecordBody>
-      ) : (
-        []
-      ),
-    );
+function recordedBody(
+  row: ObservationRow,
+  t: Translate,
+  context: ComponentContext,
+): ReactNode[] {
+  if (row.kind !== "item") return [];
+  const body = row.item.body;
+  if (body.type === "message")
+    return body.blocks.map((part, index) => {
+      if (part.kind === "image")
+        return (
+          <RecordedImage
+            key={index}
+            context={context}
+            content={part.content}
+            t={t}
+          />
+        );
+      const text =
+        part.kind === "restricted"
+          ? part.reason
+          : part.kind === "attachment"
+            ? (part.label ?? part.content.name ?? part.content.mediaType)
+            : part.kind === "link"
+              ? part.label + " " + part.url
+              : part.text;
+      return <RecordBody key={index}>{text}</RecordBody>;
+    });
   const text =
-    item.type === "reasoning"
-      ? item.text
-      : item.type === "compaction"
-        ? item.summary
-        : undefined;
+    body.type === "prompt"
+      ? body.prompt
+      : body.type === "notice"
+        ? body.message
+        : body.type === "compaction"
+          ? body.summary
+          : body.type === "deferred"
+            ? body.preview
+            : body.type === "restricted"
+              ? body.reason
+              : undefined;
   return text ? [<RecordBody key="text">{text}</RecordBody>] : [];
 }
 
 export function Observation({
-  row: recorded,
+  row,
+  context,
   t,
   occurred,
   expansion,
   onEvidenceOpenChange,
 }: {
-  row: TrajectoryEntry;
+  row: ObservationRow;
+  context: ComponentContext;
   t: Translate;
   occurred: Intl.DateTimeFormat;
   expansion?: ExpandedRecord;
   onEvidenceOpenChange: (open: boolean) => void;
 }) {
   const sourcePosition = expansion?.sourcePosition;
-  const sourceBodyRef = useEvidenceScrollRestoration(recorded, sourcePosition);
-  const row = evidence(recorded);
-  const body = recordedBody(row, t);
+  const sourceBodyRef = useEvidenceScrollRestoration(row, sourcePosition);
+  const body = expansion ? recordedBody(row, t, context) : [];
   const { facts, notes } = observationFindings(row, t, (iso) => (
     <time dateTime={iso}>{occurred.format(new Date(iso))}</time>
   ));
@@ -210,6 +258,8 @@ export function Observation({
   );
   return (
     <>
+      <Metadata>{row.trace.summary}</Metadata>
+      {row.kind !== "trace" && <Metadata>{t("evidence.related")}</Metadata>}
       <Facts values={facts} />
       {notes.map((note, index) => (
         <Metadata key={index}>{note}</Metadata>

@@ -4,6 +4,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   useTranslator,
+  contributionTopic,
   observeRuntimeSnapshot,
   type PluginComponentProps,
 } from "@flame/component-sdk";
@@ -115,7 +116,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
     };
     const stop = observeRuntimeSnapshot(
       context,
-      { topics: ["plugins.dataChanged", "runs.changed"] },
+      { topics: [contributionTopic(context), { name: "runs" }] },
       load,
       (error) => setObservationError(failureText(error)),
     );
@@ -137,7 +138,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
       if (reader.signal.aborted) return;
       setDetails({ id: inspected, observation });
       if (!observation.destination) return;
-      const {runId,sessionId}=observation.destination;
+      const { runId, sessionId } = observation.destination;
       const runs = await context.track((signal) =>
         context.runtime.runs.list(
           {
@@ -183,39 +184,26 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
   }
 
   const session = context.sessionId;
-  const workspace = context.workspace?.ref.path;
+  const workspace = context.workspace;
   const locked = busy || !!recover;
-  const begin = async () => {
-    if (!session || !workspace || !settings) return;
-    setBusy(true);
-    try {
-      const { id: workspaceId } = await context.track((signal) =>
-        context.runtime.workspaces.resolve(
-          { kind: "hostPath", path: workspace },
-          signal,
-        ),
-      );
-      if (context.signal.aborted) return;
-      const same =
-        current?.targetSessionId === session &&
-        current.workspaceId === workspaceId;
-      const draft = same
-        ? { ...current, projectId: context.project?.id }
-        : {
-            title: "",
-            instructions: "",
-            paths: [],
-            targetSessionId: session,
-            projectId: context.project?.id,
-            workspaceId,
-            workspace,
-          };
-      setEditor({ revision: settings.revision, draft });
-    } catch (error) {
-      if (!context.signal.aborted) setMutationError(failureText(error));
-    } finally {
-      setBusy(false);
-    }
+  const begin = () => {
+    if (!session || !workspace || !settings || context.signal.aborted) return;
+    const { workspaceId, hostPath } = workspace;
+    const same =
+      current?.targetSessionId === session &&
+      current.workspaceId === workspaceId;
+    const draft = same
+      ? { ...current, projectId: context.project?.id }
+      : {
+          title: "",
+          instructions: "",
+          paths: [],
+          targetSessionId: session,
+          projectId: context.project?.id,
+          workspaceId,
+          workspace: hostPath,
+        };
+    setEditor({ revision: settings.revision, draft });
   };
   const observed = details?.id === inspected ? details : undefined;
   const time = (value: string) => new Date(value).toLocaleString(locale);

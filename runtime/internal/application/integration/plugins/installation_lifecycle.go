@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -21,8 +20,9 @@ import (
 // transition. Frame hands it unchanged to the owner projection, which runs it
 // in the transaction that commits the change.
 type InstallationIntent struct {
-	release plugin.Release
-	settle  func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
+	ExpectedVersion string
+	release         plugin.Release
+	settle          func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
 }
 
 // Release is the declaration from which Frame admitted a new installation; the
@@ -42,24 +42,14 @@ func (i InstallationIntent) Settle(ctx context.Context, change framehost.Install
 	return i.settle(ctx, change, released)
 }
 
-func (c *Coordinator) SetEnablement(ctx context.Context, id identity.InstallationID, enabled bool, reply operation.Reply[bool]) error {
-	before, err := c.installationSnapshot(ctx, id)
+func (c *Coordinator) SetEnablement(ctx context.Context, target InstallationTarget, release framevalue.Digest, enabled bool, reply operation.Reply[Inspection]) error {
+	before, err := c.target(ctx, target, release)
 	if err != nil {
 		return err
 	}
 	if before.Installation.Enabled() == enabled {
-		return reply(ctx, func(tx context.Context) (bool, error) {
-			current, err := c.installationSnapshot(tx, id)
-			if err != nil {
-				return false, err
-			}
-			if current.Installation.Enabled() != enabled {
-				return false, plugin.ErrStale
-			}
-			return enabled, nil
-		})
+		return c.unchanged(ctx, before, reply)
 	}
-
 	installation := before.Installation
 	if enabled {
 		installation, err = installation.Enable(before.Selected)
@@ -69,31 +59,44 @@ func (c *Coordinator) SetEnablement(ctx context.Context, id identity.Installatio
 	} else {
 		installation = installation.Disable()
 	}
-	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
-		if change.After == nil || change.After.ID != id.Host() || change.After.Enabled != enabled {
-			return plugin.ErrStale
-		}
-		return reply(tx, func(context.Context) (bool, error) {
-			return change.After.Enabled, nil
-		})
-	}}
-	reconcile, err := c.commitInstallationChange(ctx, before, installation, before.Selected, intent)
-	if framehost.InstallationConclusion(err) != framehost.Committed {
-		return err
-	}
-
-	c.reconcileCommittedInstallation(ctx, id, reconcile, err)
-	return nil
+	return c.commitReleaseChange(ctx, before, installation, before.Selected, reply)
 }
 
-func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID, reply operation.Reply[struct{}]) error {
+func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, reply operation.Reply[struct{}]) error {
+	id := target.ID
+	before, err := c.target(ctx, target, framevalue.Digest{})
+	if err != nil {
+		return err
+	}
+	unresolved, err := c.store.UnresolvedEffects(ctx, id)
+	if err != nil {
+		return err
+	}
+	if unresolved {
+		return plugin.ErrEffectUnresolved
+	}
+	if before.Installation.Enabled() {
+		return plugin.ErrInUse
+	}
+	// A disabled installation cannot acquire new uses. A different activation
+	// invalidates the captured version, but a restart does not prove old uses exited.
+	retained, err := c.catalog.ProtectsInstallation(ctx, id)
+	if err != nil {
+		return err
+	}
+	if retained {
+		return plugin.ErrInUse
+	}
 	var servers []mcpserver.ID
 	var released []framevalue.Digest
-	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{ExpectedVersion: target.Version, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
 			return plugin.ErrStale
 		}
 		return reply(tx, func(tx context.Context) (struct{}, error) {
+			if err := c.bindings.checkRemoval(tx, before); err != nil {
+				return struct{}{}, err
+			}
 			release, err := c.catalog.Get(tx, change.Before.Release)
 			if err != nil {
 				return struct{}{}, err

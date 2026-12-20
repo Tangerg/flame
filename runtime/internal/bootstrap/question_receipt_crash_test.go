@@ -62,7 +62,7 @@ func acceptedQuestionModel() chat.Model {
 				chat.NewToolCallPart(chat.ToolCall{ID: "left", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Left","instructions":"question on the left"}`}),
 				chat.NewToolCallPart(chat.ToolCall{ID: "right", Name: string(builtin.DelegateTask), Arguments: `{"summary":"Right","instructions":"question on the right"}`}),
 			)
-			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+			return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 		}
 		if len(results) != 2 || results[0].IsError || results[1].IsError {
 			return nil, errors.New("parent did not receive both child outcomes")
@@ -92,11 +92,10 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
-	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
+	options := runCommandOptions(host.Endpoint(), acceptedCommandKey)
 
-	options.RequestMeta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
-	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +104,7 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "parallel questions")
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("pending questions = %+v, %v", pending, err)
 	}
@@ -165,13 +164,13 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 			accepted := bindings[0]
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 			waitForProtocolRunTerminal(t, t.Context(), api, accepted.RootRunID().String())
-			meta := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}}}}
+			meta := protocol.CommandOptions{}
 			result := host.Endpoint().Invoke(t.Context(), delivery.Name("sessions.snapshot"), protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String(), IncludeChildren: new(true)}, meta)
 			snapshot, err := result.Response[*protocol.SessionView]("sessions.snapshot")
 			if err != nil {
 				t.Fatal(err)
 			}
-			tree, err := api.ListRuns(delivery.WithRequestMeta(t.Context(), meta.RequestMeta), protocol.ListRunsRequest{SessionID: snapshot.Info.ID, IncludeChildren: true})
+			tree, err := api.query[*protocol.Page[protocol.Run]](t.Context(), "runs.list", protocol.ListRunsRequest{SessionID: snapshot.Info.ID, IncludeChildren: true})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -7,13 +7,13 @@ require (
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.7 // indirect
-	github.com/buger/jsonparser v1.6.1 // indirect
+	github.com/buger/jsonparser v1.7.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/google/jsonschema-go v0.4.3 // indirect
+	github.com/google/jsonschema-go v0.4.4 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.2.0 // indirect
@@ -45,19 +45,19 @@ require (
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.24.0
+	github.com/Tangerg/frame v0.25.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.14
-	github.com/Tangerg/scope/agent v0.78.0
-	github.com/Tangerg/scope/core v0.78.0
-	github.com/Tangerg/scope/httpguard v0.78.0
-	github.com/Tangerg/scope/jsonschema v0.78.0
-	github.com/Tangerg/scope/mcp v0.78.0
-	github.com/Tangerg/scope/models/catalog v0.78.0
-	github.com/Tangerg/scope/otel v0.78.0
-	github.com/Tangerg/scope/otel/agent v0.78.0
-	github.com/Tangerg/scope/skills v0.78.0
-	github.com/Tangerg/scope/tools v0.78.0
-	github.com/Tangerg/scope/tools/skills v0.78.0
+	github.com/Tangerg/scope/agent v0.80.0
+	github.com/Tangerg/scope/core v0.80.0
+	github.com/Tangerg/scope/httpguard v0.80.0
+	github.com/Tangerg/scope/jsonschema v0.80.0
+	github.com/Tangerg/scope/mcp v0.80.0
+	github.com/Tangerg/scope/models/catalog v0.80.0
+	github.com/Tangerg/scope/otel v0.80.0
+	github.com/Tangerg/scope/otel/agent v0.80.0
+	github.com/Tangerg/scope/skills v0.80.0
+	github.com/Tangerg/scope/tools v0.80.0
+	github.com/Tangerg/scope/tools/skills v0.80.0
 	github.com/Tangerg/sse v0.4.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0

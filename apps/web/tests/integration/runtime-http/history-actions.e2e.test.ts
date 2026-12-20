@@ -1,5 +1,9 @@
+import { readArchive, restoreArchive } from "./transfer";
+
+import type { DraftPart } from "@/features/agent/public/contentBlock";
+import { stageInput } from "@/features/agent/adapters/runtimeContent";
 import { asItemId, asRunId, asSessionId } from "@flame/runtime-client";
-import { HTTP_HEADERS, type InputBlock } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
@@ -10,7 +14,7 @@ import {
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
+import { awaitRun, within } from "./observation";
 import { openWebComposer, openWebSession } from "./webSessionFixture";
 
 describe("Web history actions through Runtime", () => {
@@ -20,20 +24,21 @@ describe("Web history actions through Runtime", () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const run = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: "The oldest message in this transcript." }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "The oldest message in this transcript." }],
     });
-    await collectRunEvents(originalOpeningEvents(run));
-    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
-    const reply = artifact?.items.find((item) => item.type === "agentMessage");
-    if (!artifact || !reply || !run.result.userItemId) throw new Error("expected a persisted turn");
-    await fixture.client.sessions.import({
+    await awaitRun(fixture.client, run);
+    const artifact = await readArchive(fixture.client, sessionId);
+    const reply = artifact.items.find((item) => item.kind === "assistant");
+    if (!artifact || !reply || !run.userItemId) throw new Error("expected a persisted turn");
+    await restoreArchive(fixture.client, fixture.workspaceId, {
       ...artifact,
       items: [
         ...artifact.items,
         ...Array.from({ length: 420 }, (_, index) => ({
           ...reply,
           id: asItemId(`history-${index}`),
+          ordinal: String(BigInt(artifact.items.at(-1)!.ordinal) + BigInt(index + 1)),
         })),
       ],
     });
@@ -41,7 +46,7 @@ describe("Web history actions through Runtime", () => {
     const firstPageReady = Promise.withResolvers<void>();
     const publishFirstPage = Promise.withResolvers<void>();
     let pages = 0;
-    const client = fixture.createSharedClient(async (input, init) => {
+    const client = fixture.createRuntimeClient(async (input, init) => {
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "items.list" || ++pages !== 1)
         return fetch(input, init);
       const response = await fetch(input, init);
@@ -54,7 +59,7 @@ describe("Web history actions through Runtime", () => {
     try {
       expect(await access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
       const conversation = () => access.activeAgentConversation()?.messages ?? [];
-      expect(conversation().some(({ id }) => id === run.result.userItemId)).toBe(false);
+      expect(conversation().some(({ id }) => id === run.userItemId)).toBe(false);
 
       let requestedComplete = false;
       const complete = access.loadEarlierSessionHistory(sessionId, {
@@ -65,12 +70,12 @@ describe("Web history actions through Runtime", () => {
         await within(firstPageReady.promise, "the complete transcript reader's first page");
         requestedComplete = true;
         await access.loadEarlierSessionHistory(sessionId);
-        expect(conversation().some(({ id }) => id === run.result.userItemId)).toBe(false);
+        expect(conversation().some(({ id }) => id === run.userItemId)).toBe(false);
       } finally {
         publishFirstPage.resolve();
       }
       await within(complete, "the complete transcript reader reaching the oldest page");
-      expect(conversation().filter(({ id }) => id === run.result.userItemId)).toHaveLength(1);
+      expect(conversation().filter(({ id }) => id === run.userItemId)).toHaveLength(1);
       expect(web.agent.dependencies.view.getCurrentView().beforeItems).toBeNull();
     } finally {
       web.dispose();
@@ -84,28 +89,28 @@ describe("Web history actions through Runtime", () => {
     const earlierRuns: string[] = [];
     for (const prompt of ["An older turn.", "The preceding turn."]) {
       const earlier = await fixture.client.runs.start({
-        sessionId,
-        input: [{ type: "text", text: prompt }],
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: prompt }],
       });
-      earlierRuns.push(earlier.result.runId);
-      await collectRunEvents(originalOpeningEvents(earlier));
+      earlierRuns.push(earlier.runId);
+      await awaitRun(fixture.client, earlier);
     }
     const opening = "E2E_HISTORY_PAGE open the Run.";
     const gate = createProviderGate("E2E_HISTORY_PAGE");
     fixture.providerGate = gate;
     const started = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: opening }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: opening }],
     });
-    const runId = asRunId(started.result.runId);
-    const finished = collectRunEvents(originalOpeningEvents(started));
+    const runId = asRunId(started.runId);
+    const finished = awaitRun(fixture.client, started);
     void finished.catch(() => {});
     let appliedId: string;
     try {
       await within(gate.arrived.promise, "the Run waiting for its provider");
       const accepted = await fixture.client.runs.steer({
         ...(await fixture.steerTarget(session.card.session, runId)),
-        input: [{ type: "text", text: "Apply only this later instruction." }],
+        input: [{ kind: "text", text: "Apply only this later instruction." }],
       });
       appliedId = accepted.userItemId;
     } finally {
@@ -114,23 +119,24 @@ describe("Web history actions through Runtime", () => {
     }
     await within(finished, "the Run applying its later instruction");
 
-    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    const artifact = await readArchive(fixture.client, sessionId);
     if (!artifact) throw new Error("expected the steered Run to be exportable");
-    const openingId = started.result.userItemId;
+    const openingId = started.userItemId;
     if (!openingId) throw new Error("expected the committed opening item");
-    await fixture.client.sessions.import({
+    const blocks = [{ kind: "text" as const, text: opening + "Earlier content. ".repeat(70_000) }];
+    await restoreArchive(fixture.client, fixture.workspaceId, {
       ...artifact,
+      inputs: artifact.inputs.map((entry) =>
+        entry.delivery.userItemId === openingId ? { ...entry, blocks } : entry,
+      ),
       items: artifact.items.map((item) =>
-        item.type === "userMessage" && item.id === openingId
-          ? {
-              ...item,
-              input: [{ type: "text", text: opening + "Earlier content. ".repeat(70_000) }],
-            }
+        item.id === openingId && item.body.type === "message"
+          ? { ...item, body: { ...item.body, blocks } }
           : item,
       ),
     });
     let historyQueries = 0;
-    const client = fixture.createSharedClient((input, init) => {
+    const client = fixture.createRuntimeClient((input, init) => {
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "items.list") historyQueries++;
       return fetch(input, init);
     });
@@ -176,7 +182,11 @@ describe("Web history actions through Runtime", () => {
         access.rollbackSessionFromMessage(sessionId, { id: appliedId, runId }),
       ).resolves.toEqual({ status: "unavailable" });
       const beforeRollback = await fixture.client.sessions.snapshot({ sessionId });
-      const firstPage = { scope: { type: "session" as const, sessionId }, limit: 1 };
+      const firstPage = {
+        sessionId,
+        historyId: beforeRollback.info.card.session.historyId,
+        limit: 1,
+      };
       const { next } = await fixture.client.items.list(firstPage);
       expect(next).toBeTruthy();
       await expect(
@@ -188,28 +198,28 @@ describe("Web history actions through Runtime", () => {
       );
       await expect(
         fixture.client.items.list({ ...firstPage, cursor: next! }),
-      ).rejects.toMatchObject({ data: { type: "invalid_params" } });
+      ).rejects.toMatchObject({ data: { code: "history_changed" } });
       await expect(
         fixture.client.items.get({
           sessionId,
           historyId: beforeRollback.info.card.session.historyId,
           itemId: openingId,
         }),
-      ).rejects.toMatchObject({ data: { type: "history_changed" } });
+      ).rejects.toMatchObject({ data: { code: "history_changed" } });
       await expect(
         fixture.client.inputs.get({
           sessionId,
           historyId: beforeRollback.info.card.session.historyId,
           userItemId: openingId,
         }),
-      ).rejects.toMatchObject({ data: { type: "history_changed" } });
+      ).rejects.toMatchObject({ data: { code: "history_changed" } });
       await expect(
         fixture.client.inputs.get({
           sessionId,
           historyId: afterRollback.info.card.session.historyId,
           userItemId: openingId,
         }),
-      ).rejects.toMatchObject({ data: { type: "input_unavailable" } });
+      ).rejects.toMatchObject({ data: { code: "input_unavailable" } });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: earlierRuns.toReversed().map((id) => ({ id })),
       });
@@ -227,54 +237,71 @@ describe("Web history actions through Runtime", () => {
     });
 
     const first = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: "Keep this turn." }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "Keep this turn." }],
     });
-    await collectRunEvents(originalOpeningEvents(first));
+    await awaitRun(fixture.client, first);
 
     const marker = "E2E_STEER_HISTORY";
     const openingText = marker + " Open the second turn.";
     const steerText = "This instruction joins the second turn.";
-    const steerInput: InputBlock[] = [
-      { type: "reference", label: "Review notes", text: "Read the preceding turn first." },
-      { type: "text", text: steerText },
+    const steerInput: DraftPart[] = [
+      { kind: "reference", label: "Review notes", text: "Read the preceding turn first." },
+      { kind: "text", text: steerText },
     ];
     const gate = createProviderGate(marker);
     fixture.providerGate = gate;
     const second = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: openingText }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: openingText }],
     });
-    const secondRunId = asRunId(second.result.runId);
-    const events = collectRunEvents(originalOpeningEvents(second));
+    const secondRunId = asRunId(second.runId);
+    const events = awaitRun(fixture.client, second);
     void events.catch(() => {});
     try {
       await within(gate.arrived.promise, "the second Run reaching its model");
       await fixture.client.runs.steer({
         ...(await fixture.steerTarget(session.card.session, secondRunId)),
-        input: steerInput,
+        input: await stageInput(fixture.client, steerInput),
       });
     } finally {
       gate.release.resolve();
     }
     await within(events, "the steered Run finishing");
 
-    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    const artifact = await readArchive(fixture.client, sessionId);
     if (!artifact || artifact.runs.length !== 2) throw new Error("missing the two original Runs");
     const secondOfSession = artifact.session.createdAt.slice(0, 19);
     const createdAt = (runId: string) => secondOfSession + (runId === secondRunId ? ".11Z" : ".1Z");
     const finishedAt = secondOfSession + ".9Z";
-    await fixture.client.sessions.import({
+    await restoreArchive(fixture.client, fixture.workspaceId, {
       ...artifact,
       runs: artifact.runs.map((run) => ({
         ...run,
-        createdAt: createdAt(run.id),
-        finishedAt,
-        updatedAt: finishedAt,
+        startedAt: createdAt(run.id),
+        endedAt: finishedAt,
       })),
-      items: artifact.items.map((item) =>
-        "createdAt" in item ? { ...item, createdAt: createdAt(item.runId) } : item,
-      ),
+      inputs: artifact.inputs.map((entry) => ({
+        ...entry,
+        delivery: {
+          ...entry.delivery,
+          acceptedAt: createdAt(entry.delivery.rootRunId),
+          resolvedAt: createdAt(entry.delivery.rootRunId),
+        },
+      })),
+      items: artifact.items.map((item) => {
+        const at = createdAt(item.runId);
+        const body = item.body;
+        return {
+          ...item,
+          createdAt: at,
+          finishedAt: at,
+          body:
+            body.type === "message" && body.delivery
+              ? { ...body, delivery: { ...body.delivery, acceptedAt: at, resolvedAt: at } }
+              : body,
+        };
+      }),
     });
 
     const web = openWebSession(fixture.client, sessionId);
@@ -311,8 +338,8 @@ describe("Web history actions through Runtime", () => {
       await expect(
         access.rollbackSessionFromMessage(sessionId, { id: steer.id, runId: secondRunId }),
       ).resolves.toEqual({ status: "unavailable" });
-      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
-        runs: [{ id: first.result.runId }, { id: secondRunId }],
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
+        items: [{ id: secondRunId }, { id: first.runId }],
       });
 
       const unsent = "These notes have not been sent.";
@@ -336,7 +363,7 @@ describe("Web history actions through Runtime", () => {
       });
       expect(composer.access.captureSubmission().draft.toInput()).toEqual([
         ...steerInput,
-        { type: "reference", ...personalNote },
+        { kind: "reference", ...personalNote },
       ]);
       expect(replaceWithDifferentAttachments?.()).toBe(true);
       expect(composer.access.captureSubmission().draft.toInput()).toEqual(steerInput);
@@ -353,13 +380,13 @@ describe("Web history actions through Runtime", () => {
         },
       );
       expect(composer.access.captureSubmission().draft.value).toBe(steerText);
-      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
-        runs: [{ id: first.result.runId }, { id: secondRunId }],
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
+        items: [{ id: secondRunId }, { id: first.runId }],
       });
       expect(rewind?.()).toBe(true);
       await expect.poll(() => composer.access.captureSubmission().draft.value).toBe(openingText);
-      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
-        runs: [{ id: first.result.runId }],
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
+        items: [{ id: first.runId }],
       });
     } finally {
       composer.dispose();

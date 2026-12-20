@@ -1,13 +1,9 @@
 package protocol
 
-import (
-	"time"
+import "time"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-)
-
-type ListModelEndpointsRequest struct {
-	ParentCallID string `json:"parentCallId"`
+type ListAttemptsRequest struct {
+	CallID string `json:"callId"`
 	PageQuery
 }
 
@@ -19,24 +15,6 @@ const (
 	ModelEndpointEmbedding ModelEndpointKind = "embedding"
 )
 
-type ModelEndpointInvocation struct {
-	CostUSD   *float64             `json:"costUsd,omitzero"`
-	ID        string               `json:"id"`
-	Kind      ModelEndpointKind    `json:"kind"`
-	SessionID string               `json:"sessionId,omitzero"`
-	RunID     string               `json:"runId,omitzero"`
-	SegmentID string               `json:"segmentId,omitzero"`
-	Caller    framecall.Invocation `json:"caller"`
-	Provider  string               `json:"provider"`
-	Model     string               `json:"model"`
-	Request   string               `json:"request"`
-	Response  string               `json:"response,omitzero"`
-	Failure   string               `json:"failure,omitzero"`
-	State     ModelInvocationState `json:"state"`
-	StartedAt time.Time            `json:"startedAt"`
-	SettledAt time.Time            `json:"settledAt,omitzero"`
-}
-
 //flame:enum
 type ModelInvocationState string
 
@@ -47,27 +25,63 @@ const (
 	ModelInvocationUnknown   ModelInvocationState = "unknown"
 )
 
-type ModelInvocationUsage struct {
-	InputTokens      int64  `json:"inputTokens"`
-	OutputTokens     int64  `json:"outputTokens"`
-	CacheReadTokens  *int64 `json:"cacheReadTokens,omitzero"`
-	CacheWriteTokens *int64 `json:"cacheWriteTokens,omitzero"`
-	ReasoningTokens  *int64 `json:"reasoningTokens,omitzero"`
-}
+//flame:enum
+type AttemptState string
 
-type ModelInvocation struct {
-	KnownResponse            string                `json:"knownResponse,omitzero"`
-	FirstOutputLatencyMillis *int64                `json:"firstOutputLatencyMillis,omitzero"`
-	Usage                    *ModelInvocationUsage `json:"usage,omitzero"`
-	CallID                   string                `json:"callId"`
-	RunID                    string                `json:"runId"`
-	SegmentID                string                `json:"segmentId"`
-	State                    ModelInvocationState  `json:"state"`
-	StartedAt                time.Time             `json:"startedAt"`
-	SettledAt                time.Time             `json:"settledAt,omitzero"`
-}
+const (
+	AttemptReserved  AttemptState = "reserved"
+	AttemptSent      AttemptState = "sent"
+	AttemptSucceeded AttemptState = "succeeded"
+	AttemptFailed    AttemptState = "failed"
+	AttemptUnknown   AttemptState = "unknown"
+	AttemptNotSent   AttemptState = "notSent"
+)
 
-type ListModelInvocationsRequest struct {
+//flame:enum
+type Pricing string
+
+const (
+	PriceReported  Pricing = "reported"
+	PriceBilled    Pricing = "billed"
+	PriceEstimated Pricing = "estimated"
+)
+
+type Attempt struct {
+	ID            string            `json:"id"`
+	CallID        string            `json:"callId"`
+	Index         int               `json:"index"`
+	Kind          ModelEndpointKind `json:"kind"`
+	Actual        SessionModel      `json:"actual"`
+	Caller        Actor             `json:"caller"`
+	Endpoint      string            `json:"endpoint"`
+	State         AttemptState      `json:"state"`
+	StartedAt     time.Time         `json:"startedAt"`
+	SentAt        time.Time         `json:"sentAt,omitzero"`
+	EndedAt       time.Time         `json:"endedAt,omitzero"`
+	FirstOutputMS *int64            `json:"firstOutputMs,omitzero"`
+	Usage         *TokenUsage       `json:"usage,omitzero"`
+	Pricing       Pricing           `json:"pricing,omitzero"`
+	Request       *Content          `json:"request,omitzero"`
+	Response      *Content          `json:"response,omitzero"`
+	Problem       *FailureData      `json:"problem,omitzero"`
+}
+type Invocation struct {
+	SessionKey
+	ID            string               `json:"id"`
+	RunID         string               `json:"runId"`
+	ItemID        string               `json:"itemId,omitempty"`
+	Origin        string               `json:"origin"`
+	Requested     SessionModel         `json:"requested"`
+	StartedAt     time.Time            `json:"startedAt"`
+	EndedAt       time.Time            `json:"endedAt,omitzero"`
+	State         ModelInvocationState `json:"state"`
+	FirstOutputMS *int64               `json:"firstOutputMs,omitzero"`
+	Usage         *TokenUsage          `json:"usage,omitzero"`
+	ObservedText  string               `json:"observedText,omitempty"`
+	Problem       *FailureData         `json:"problem,omitzero"`
+}
+type ListInvocationsRequest struct {
+	SessionKey
 	RunID string `json:"runId"`
 	PageQuery
 }

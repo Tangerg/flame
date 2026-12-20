@@ -1,5 +1,12 @@
+import { PackageSourceField } from "./PackageSourceField";
+import { type PackageChoice, preparePackageSource } from "../adapters/packageSource";
+import { installationTarget } from "../adapters/packages";
+import type { PluginInstallation, UninstallPluginRequest } from "@flame/runtime-client/wire";
+import { stringifyJSON } from "@frame/sdk/json";
+
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useInstalledPlugins } from "@/features/plugins/context";
-import { mutationSettlementIsUnknown, pluginContract } from "@flame/runtime-client";
+import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import {
   use,
   useEffect,
@@ -11,15 +18,8 @@ import {
   type RefObject,
 } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  type PluginClientComponent,
-  type PluginDiagnostic,
-  type PluginInstallation,
-  type PluginRealization,
-  type PluginReleaseRef,
-  type PluginRequest,
-} from "@flame/runtime-client/wire";
-import { useLocale, useT, type MessageKey, type Translate } from "@/lib/i18n/index";
+import { type PluginClientComponent, type PluginDiagnostic } from "@flame/runtime-client/wire";
+import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useRuntime } from "@/features/connection/public/runtime";
@@ -43,9 +43,7 @@ import {
   Disclosure,
   Facts,
   FilterBar,
-  FormField,
   isConcealed,
-  isImeKey,
   Metadata,
   PanelSection,
   PinnedList,
@@ -56,8 +54,6 @@ import {
   TextEditorDialog,
   useContentVisible,
   Alert,
-  Input,
-  vocab,
   Label,
   Modal,
   ListRow,
@@ -86,7 +82,6 @@ import {
   packageConfigurationEdit,
   type PackageConfigurationEdit,
 } from "@/features/plugins/ui/PackageConfigurationDialog";
-import { pointMetadata } from "@/features/plugins/adapters/pointContracts";
 const styles = stylex.create({
   // Warnings stay visible below a collapsed release, on the row's text edge.
   notices: {
@@ -118,29 +113,12 @@ const styles = stylex.create({
 
 type PackageEditDraft =
   | { type: "configure"; draft: PackageConfigurationEdit }
-  | { type: "tracking"; target: PluginReleaseRef; value: string }
-  | { type: "stage"; target: PluginRequest; value: string };
+  | { type: "tracking"; target: ReturnType<typeof installationTarget>; value: string }
+  | { type: "stage"; target: UninstallPluginRequest; value?: PackageChoice };
 
 // The dialog presents the identity captured when the edit opened, so a live
 // catalog replacement cannot relabel a task that still submits the old target.
 type PackageEdit = PackageEditDraft & { name: string; version?: string; signal: AbortSignal };
-
-type TextEdit = Exclude<PackageEdit, { type: "configure" }>;
-
-const EDIT_LABEL: Record<TextEdit["type"], MessageKey> = {
-  tracking: "packages.releaseTracking",
-  stage: "packages.stage",
-};
-
-const EDIT_INPUT: Record<TextEdit["type"], MessageKey> = {
-  tracking: "packages.releaseCatalog",
-  stage: "packages.source",
-};
-
-const EDIT_SAVE: Record<TextEdit["type"], MessageKey> = {
-  tracking: "packages.save",
-  stage: "packages.stage",
-};
 
 function IsolationPreference({
   checked,
@@ -163,13 +141,13 @@ function IsolationPreference({
   );
 }
 
-function packagePresentation(installation: PluginInstallation, locale: string) {
+function packagePresentation(installation: InstalledPackage, locale: string) {
   const only = (placement: PluginClientComponent["placement"]) => {
-    const entries = installation.selected.components.filter((item) => item.placement === placement);
+    const entries = installation.release.components.filter((item) => item.placement === placement);
     return entries.length === 1 ? entries[0] : undefined;
   };
   const view = only("workspaceView");
-  const { components, locales } = installation.selected;
+  const { components, locales } = installation.release;
   const component =
     only("settingsPane") ?? view ?? (components.length === 1 ? components[0] : undefined);
   const language = locales.length === 1 ? locales[0] : undefined;
@@ -227,7 +205,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const visible = useContentVisible();
   const attention = use(SettingsFieldFocus);
   const installTrigger = useRef<HTMLButtonElement>(null);
-  const sourceRef = useRef<HTMLInputElement>(null);
+  const sourceRef = useRef<HTMLButtonElement>(null);
   const installedTrigger = useRef<HTMLButtonElement>(null);
   const targetTrigger = useRef<HTMLButtonElement>(null);
   const revealedPackage = useRef<string | null>(null);
@@ -264,9 +242,13 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
     trigger.focus({ preventScroll: true });
     if (trigger.ownerDocument.activeElement === trigger) revealedPackage.current = targetId;
   }, [needle, operations, targetId, targetRelease, visible]);
-  const [draft, setDraft] = useState({ signal: operations?.signal, source: "", isolated: false });
+  const [draft, setDraft] = useState<{
+    signal?: AbortSignal;
+    source?: PackageChoice;
+    isolated: boolean;
+  }>({ signal: operations?.signal, isolated: false });
   if (draft.signal !== operations?.signal)
-    setDraft({ signal: operations?.signal, source: "", isolated: false });
+    setDraft({ signal: operations?.signal, isolated: false });
   const { source, isolated } = draft;
   const [installed, setInstalled] = useState<{ signal: AbortSignal; installationId: string }>();
   const installedId =
@@ -278,16 +260,18 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
   const install = () => {
-    if (!operations || busy || !source.trim()) return;
+    if (!operations || busy || !source) return;
     return run(async () => {
       const finish = messages.beginOperation(
         "packages",
         t("packages.installProgress"),
         operations.signal,
       );
-      let receipt: PluginReleaseRef;
+      let receipt: PluginInstallation;
       try {
-        receipt = await operations.install({ source, isolated });
+        const prepared = await preparePackageSource(operations, source);
+        operations.signal.throwIfAborted();
+        receipt = await operations.plugins.install({ source: prepared, isolated });
       } catch (cause) {
         const message = t(
           mutationSettlementIsUnknown(cause)
@@ -298,31 +282,20 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
         throw cause;
       }
       if (operations.signal.aborted) return { ok: true };
-      setInstalled({ signal: operations.signal, installationId: receipt.installationId });
-      setDraft({ signal: operations.signal, source: "", isolated: false });
-      let completedName: string | undefined;
-      try {
-        // The installation can outlive the settings query's visible observer.
-        const { items } = await operations.track((signal) => operations.list(signal));
-        const release = items.find(({ id }) => id === receipt.installationId);
-        if (release) completedName = packagePresentation(release, locale).name;
-      } finally {
+      setInstalled({ signal: operations.signal, installationId: receipt.id });
+      setDraft({ signal: operations.signal, isolated: false });
+      await catalog.refetch().finally(() => {
         finish?.({
           level: "info",
           message: t("packages.installSucceeded"),
-          detail: completedName,
+          detail: receipt.selected.name,
           action: {
             label: t("packages.showInstalled"),
             open: (origin) =>
-              openWorkspaceSettingsPane(
-                workspace,
-                PLUGINS_PANE,
-                origin,
-                packageId(receipt.installationId),
-              ),
+              openWorkspaceSettingsPane(workspace, PLUGINS_PANE, origin, packageId(receipt.id)),
           },
         });
-      }
+      });
       return { ok: true };
     }, t("packages.install"));
   };
@@ -492,27 +465,19 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                 </Modal.Header>
                 <Modal.Body>
                   <Modal.Description>{t("packages.trust")}</Modal.Description>
-                  <FormField label={t("packages.source")}>
-                    <Input
-                      ref={sourceRef}
+                  {operations && (
+                    <PackageSourceField
+                      operations={operations}
                       value={source}
-                      onChange={(event) => {
+                      fileTrigger={sourceRef}
+                      disabled={busy}
+                      onChange={(source) => {
                         reset();
                         setInstalled(undefined);
-                        setDraft({ ...draft, source: event.target.value });
+                        setDraft({ ...draft, source });
                       }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && isImeKey(event.nativeEvent))
-                          event.preventDefault();
-                      }}
-                      readOnly={busy}
-                      aria-disabled={busy || undefined}
-                      spellCheck={false}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      {...stylex.props(vocab.mono)}
                     />
-                  </FormField>
+                  )}
                   <IsolationPreference
                     checked={isolated}
                     disabled={busy || !operations}
@@ -549,7 +514,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                 <Modal.Footer>
                   <Button
                     type="submit"
-                    disabled={!source.trim() || !operations}
+                    disabled={!source || !operations}
                     variant="primary"
                     isPending={busy}
                   >
@@ -565,53 +530,27 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   );
 }
 
-function PackageProvenance({ installation }: { installation: PluginInstallation }) {
+function PackageProvenance({ installation }: { installation: InstalledPackage }) {
   const t = useT();
   const codeLabels = useCodeActionLabels();
-  const selected = installation.selected;
   const manifestLabel = t("packages.manifest");
-  const manifest = JSON.stringify(
-    {
-      contributions: selected.contributions.map((value) => ({
-        id: value.id,
-        server: value.server,
-        contract: pluginContract(value.contract).reference,
-        composition: pluginContract(value.contract).composition,
-        requires: value.requires.map((required) => ({
-          id: required.id,
-          contract: pluginContract(required.contract).reference,
-          optional: required.optional,
-        })),
-      })),
-      components: selected.components,
-      locales: selected.locales,
-      points: selected.points.map((value) => ({
-        id: value.id,
-        ...pointMetadata(value.contract),
-      })),
-      pointValues: selected.pointValues.map((value) => ({
-        id: value.id,
-        contract: pointMetadata(value.contract).reference,
-      })),
-      servers: selected.servers,
-      inputs: selected.inputs,
-      skills: selected.skills,
-      inputStates: installation.inputStates,
-      disabledServers: installation.disabledServers,
-      disabledSkills: installation.disabledSkills,
-    },
-    null,
-    2,
-  );
+  const manifest = stringifyJSON(installation);
   return (
     <>
       <Facts
         values={[
           [
             t("packages.source.label"),
-            <span {...stylex.props(face.mono)}>{installation.source}</span>,
+            <span {...stylex.props(face.mono)}>
+              {installation.source.kind === "catalog"
+                ? `${installation.source.catalogId} · ${installation.source.entryId}`
+                : installation.source.sha256}
+            </span>,
           ],
-          [t("packages.digest"), <span {...stylex.props(face.mono)}>{selected.digest}</span>],
+          [
+            t("packages.digest"),
+            <span {...stylex.props(face.mono)}>{installation.selected.digest}</span>,
+          ],
         ]}
       />
       <CodeBlock label={manifestLabel} caption={manifestLabel} language="json" labels={codeLabels}>
@@ -642,7 +581,7 @@ function PackageRow({
 }: {
   triggerRef?: Ref<HTMLButtonElement>;
   hidden: boolean;
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   name: string;
   onOpen?: (origin: HTMLElement) => void;
   operations: PackageOperations;
@@ -657,22 +596,25 @@ function PackageRow({
       : undefined;
   if (capturedEdit && !edit) setEdit(undefined);
   const configuration = edit?.type === "configure" ? edit : undefined;
-  const textEdit = edit?.type !== "configure" ? edit : undefined;
+  const trackingEdit = edit?.type === "tracking" ? edit : undefined;
+  const stage = edit?.type === "stage" ? edit : undefined;
   const editTrigger = useRef<HTMLButtonElement>(null);
   const { feedback, reset, run: runFeedback } = useAsyncFeedback(operations.signal);
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
-  const request = { installationId: installation.id, digest: installation.selected.digest };
+  const request = installationTarget(installation);
+  const target = { installationId: installation.id, version: installation.version };
   const identity = { name, version: installation.selected.packageVersion };
   const configureLabel = t("packages.configure");
   const actionsMenuLabel = packageActionLabel(t, t("packages.actions"), identity);
-  const { followCatalog, staged } = installation;
+  const { followCatalogId: followCatalog, staged } = installation;
   const tracking = followCatalog
     ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
     : t("packages.releasePinned");
   const enabled = installation.enabled;
   const status = t(enabled ? "packages.enabled" : "packages.disabled");
-  const { description, inputs, servers, skills } = installation.selected;
+  const { description } = installation.selected;
+  const { inputs, servers, skills } = installation.release;
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
   const openEdit = (next: PackageEditDraft) => {
@@ -697,20 +639,18 @@ function PackageRow({
       setEdit((current) => (current === edit ? undefined : current));
       return { ok: true };
     }, label);
-  const save = () => {
-    if (!textEdit) return;
-    if (textEdit.type === "stage")
-      return run(t("packages.stage"), () =>
-        operations.stage({ ...textEdit.target, source: textEdit.value }),
-      );
-    const catalog = textEdit.value.trim() || undefined;
-    return run(t("packages.releaseTracking"), () =>
-      operations.setReleaseTracking({ ...textEdit.target, catalog }),
-    );
+  const saveStage = () => {
+    const choice = stage?.value;
+    if (!stage || !choice || busy) return;
+    return run(t("packages.stage"), async () => {
+      const source = await preparePackageSource(operations, choice);
+      operations.signal.throwIfAborted();
+      return operations.plugins.stage({ ...stage.target, source });
+    });
   };
   const notices = [
-    ...realizationMessages(t, installation.realization),
-    ...installation.selected.diagnostics.map((diagnostic) => describeDiagnostic(t, diagnostic)),
+    ...realizationMessages(t, installation),
+    ...installation.release.diagnostics.map((diagnostic) => describeDiagnostic(t, diagnostic)),
     ...(!edit && error ? [error] : []),
   ];
   return (
@@ -762,10 +702,7 @@ function PackageRow({
                   <Dropdown.Item
                     onClick={() =>
                       void run(t(enablementLabel), () =>
-                        operations.setEnablement({
-                          installationId: installation.id,
-                          enabled: !enabled,
-                        }),
+                        operations.plugins.setEnabled({ ...request, enabled: !enabled }),
                       )
                     }
                   >
@@ -775,8 +712,7 @@ function PackageRow({
                     onClick={() =>
                       openEdit({
                         type: "stage",
-                        target: { installationId: installation.id },
-                        value: installation.source,
+                        target,
                       })
                     }
                   >
@@ -786,10 +722,7 @@ function PackageRow({
                     <Dropdown.Item
                       onClick={() =>
                         void run(t("packages.select"), () =>
-                          operations.select({
-                            installationId: installation.id,
-                            digest: staged.digest,
-                          }),
+                          operations.plugins.select({ ...target, release: staged.digest }),
                         )
                       }
                     >
@@ -807,14 +740,18 @@ function PackageRow({
                   >
                     {t("packages.releaseTracking")}
                   </Dropdown.Item>
-                  <Dropdown.Item
-                    variant="danger"
-                    onClick={() =>
-                      void run(t("packages.uninstall"), () => operations.uninstall(installation.id))
-                    }
-                  >
-                    {t("packages.uninstall")}
-                  </Dropdown.Item>
+                  {!enabled && (
+                    <Dropdown.Item
+                      variant="danger"
+                      onClick={() =>
+                        void run(t("packages.uninstall"), () =>
+                          operations.plugins.uninstall(target),
+                        )
+                      }
+                    >
+                      {t("packages.uninstall")}
+                    </Dropdown.Item>
+                  )}
                 </Dropdown.Menu>
               </Dropdown.Popover>
             </Dropdown>
@@ -878,57 +815,109 @@ function PackageRow({
             reset();
             setEdit((current) => (current?.type === "configure" ? { ...current, draft } : current));
           }}
-          onSave={(request) => void run(configureLabel, () => operations.configure(request))}
+          onSave={(request) =>
+            void run(configureLabel, () => operations.plugins.configure(request))
+          }
         />
       )}
       <TextEditorDialog
-        open={textEdit !== undefined}
+        open={!!trackingEdit}
         onOpenChange={(open) => {
           if (!open) setEdit(undefined);
         }}
-        title={textEdit ? packageActionLabel(t, t(EDIT_LABEL[textEdit.type]), textEdit) : ""}
-        description={
-          textEdit &&
-          t(
-            textEdit.type === "tracking"
-              ? "packages.releaseTrackingContext"
-              : "packages.stageContext",
-          )
+        title={
+          trackingEdit ? packageActionLabel(t, t("packages.releaseTracking"), trackingEdit) : ""
         }
+        description={t("packages.releaseTrackingContext")}
         closeLabel={t("common.close")}
         finalFocus={editTrigger}
-        label={textEdit ? t(EDIT_INPUT[textEdit.type]) : ""}
-        value={textEdit?.value ?? ""}
+        label={t("packages.releaseCatalog")}
+        value={trackingEdit?.value ?? ""}
         onChange={(value) => {
           reset();
-          setEdit((current) =>
-            current && current.type !== "configure" ? { ...current, value } : current,
-          );
+          setEdit((current) => (current?.type === "tracking" ? { ...current, value } : current));
         }}
         cancelLabel={t("common.cancel")}
-        saveLabel={textEdit ? t(EDIT_SAVE[textEdit.type]) : ""}
+        saveLabel={t("packages.save")}
         savingLabel={t("packages.loading")}
         busy={busy}
-        error={textEdit ? error : ""}
-        onSave={() => void save()}
+        error={trackingEdit ? error : ""}
+        onSave={() => {
+          if (trackingEdit)
+            void run(t("packages.releaseTracking"), () =>
+              operations.plugins.track({
+                ...trackingEdit.target,
+                catalogId: trackingEdit.value.trim() || null,
+              }),
+            );
+        }}
         font="mono"
       />
+      <Modal
+        open={!!stage}
+        onOpenChange={(open) => {
+          if (!open) setEdit(undefined);
+        }}
+      >
+        <Modal.Backdrop>
+          <Modal.Container finalFocus={editTrigger}>
+            <Modal.Dialog>
+              <Modal.CloseTrigger aria-label={t("common.close")} />
+              <Modal.Header>
+                <Modal.Heading>
+                  {stage && packageActionLabel(t, t("packages.stage"), stage)}
+                </Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <Modal.Description>{t("packages.stageContext")}</Modal.Description>
+                {stage && (
+                  <PackageSourceField
+                    operations={operations}
+                    value={stage.value}
+                    disabled={busy}
+                    onChange={(value) => {
+                      reset();
+                      setEdit((current) =>
+                        current?.type === "stage" ? { ...current, value } : current,
+                      );
+                    }}
+                  />
+                )}
+                {error && (
+                  <Alert status="warning">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                )}
+              </Modal.Body>
+              <Modal.Footer>
+                <Button
+                  variant="primary"
+                  disabled={!stage?.value}
+                  isPending={busy}
+                  onClick={() => void saveStage()}
+                >
+                  {t("packages.stage")}
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </div>
   );
 }
 
 function describeDiagnostic(t: Translate, diagnostic: PluginDiagnostic): string {
-  const { component } = diagnostic;
-  const name = "name" in component ? component.name : "";
-  const label = t(`packages.component.${component.type}`, { name });
+  const label = t(`packages.component.${diagnostic.kind}`, { name: diagnostic.componentId ?? "" });
   return t(`packages.diagnostic.${diagnostic.code}`, { component: label });
 }
 
-function realizationMessages(t: Translate, realization: PluginRealization): string[] {
-  if (realization.type === "releaseUnavailable") return [t("packages.releaseUnavailable")];
-  return (realization.unavailableBackends ?? []).map((name) =>
-    t("packages.backendUnavailable", { name }),
-  );
+function realizationMessages(t: Translate, installation: InstalledPackage): string[] {
+  if (installation.realization === "unavailable") return [t("packages.releaseUnavailable")];
+  return installation.unavailableBackends.map((name) => t("packages.backendUnavailable", { name }));
 }
 
 function RealizationFailure({ failure }: { failure: PackageRealizationFailure }) {

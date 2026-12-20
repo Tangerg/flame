@@ -14,6 +14,7 @@ import (
 )
 
 type RequestFilter struct {
+	Through   int64
 	SessionID identity.SessionID
 	HistoryID string
 	RootRunID identity.RunID
@@ -46,7 +47,7 @@ type RequestRow struct {
 func (c *QueryCoordinator) OpenRequests(ctx context.Context, sessionID identity.SessionID, historyID string, rootID identity.RunID) (RequestSet, error) {
 	var set RequestSet
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		root, err := c.RunDetail(ctx, RunQuery{ID: rootID, AllowChildRun: true}, sessionID, historyID)
+		root, err := c.RunDetail(ctx, rootID, sessionID, historyID)
 		if err != nil {
 			return err
 		}
@@ -131,7 +132,7 @@ func (c *QueryCoordinator) Requests(ctx context.Context, filter RequestFilter, c
 		}
 		var after *RequestPosition
 		if len(anchor) > 0 {
-			if len(anchor) != 2 {
+			if len(anchor) != 3 {
 				return pagination.ErrInvalidCursor
 			}
 			nanos, err := strconv.ParseInt(anchor[0], 10, 64)
@@ -142,14 +143,24 @@ func (c *QueryCoordinator) Requests(ctx context.Context, filter RequestFilter, c
 			if err != nil {
 				return pagination.ErrInvalidCursor
 			}
+			filter.Through, err = strconv.ParseInt(anchor[2], 10, 64)
+			if err != nil || filter.Through <= 0 {
+				return pagination.ErrInvalidCursor
+			}
 			after = &RequestPosition{CreatedAt: time.Unix(0, nanos), ItemID: itemID}
 		}
 		positions, err := c.interrupts.RequestIndex(ctx, filter, after, size+1)
 		if err != nil {
 			return err
 		}
+		if filter.Through == 0 && len(positions) > size {
+			filter.Through, err = c.transcript.LastOrdinal(ctx, filter.SessionID)
+			if err != nil {
+				return err
+			}
+		}
 		page, err := pagination.PageOf(positions, size, requestPageNamespace, scope, func(value RequestPosition) []string {
-			return []string{strconv.FormatInt(value.CreatedAt.UnixNano(), 10), value.ItemID.String()}
+			return []string{strconv.FormatInt(value.CreatedAt.UnixNano(), 10), value.ItemID.String(), strconv.FormatInt(filter.Through, 10)}
 		})
 		if err != nil {
 			return err

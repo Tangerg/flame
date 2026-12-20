@@ -30,10 +30,14 @@ type PluginBrowserExecution struct {
 	Generation string "json:\"generation\""
 }
 
+type PluginBrowserExportDeclaration struct {
+	Name     string                   "json:\"name\""
+	Contract PluginBrowserContractRef "json:\"contract\""
+}
+
 type PluginBrowserLocalExport struct {
-	InstanceID string                   "json:\"instanceId\""
-	Name       string                   "json:\"name\""
-	Contract   PluginBrowserContractRef "json:\"contract\""
+	InstanceID string "json:\"instanceId\""
+	PluginBrowserExportDeclaration
 }
 
 type PluginBrowserObjectRef struct {

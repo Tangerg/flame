@@ -11,6 +11,8 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+const AnalyzerPoint = "analyzers"
+
 type Analysis struct {
 	Review   Snapshot  `json:"review"`
 	Findings []Finding `json:"findings"`

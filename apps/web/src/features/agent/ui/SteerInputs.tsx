@@ -65,7 +65,11 @@ export function SteerInputs() {
                   />
                 );
               const text =
-                block.kind === "text" ? block.text : block.kind === "reference" ? block.label : "";
+                block.kind === "text"
+                  ? block.text
+                  : block.kind === "reference" || block.kind === "attachment"
+                    ? block.label
+                    : "";
               return text ? (
                 <span key={index} {...stylex.props(vocab.truncate)}>
                   {text}

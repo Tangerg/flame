@@ -1,0 +1,10 @@
+{
+  "topics": [
+    {
+      "name": "workspace",
+      "workspaceId": "ws_01",
+      "watchId": "w_01"
+    }
+  ],
+  "reason": "gap"
+}

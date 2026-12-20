@@ -1,0 +1,13 @@
+{
+  "sessionId": "ses_01",
+  "historyId": "history01",
+  "boundary": {
+    "position": "through",
+    "runId": "run_02"
+  },
+  "kind": "fork",
+  "destination": {
+    "title": "Review",
+    "workspaceId": "ws_01"
+  }
+}

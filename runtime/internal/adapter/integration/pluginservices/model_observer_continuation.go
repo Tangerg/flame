@@ -171,11 +171,7 @@ func (a *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
 
 func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
 	return lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
-		streaming, ok := service.(frame.StreamingService)
-		if !ok {
-			return frame.ErrContractMismatch
-		}
-		_, err := streaming.Stream(ctx, invocation, func(_ context.Context, encoded framevalue.JSON) error {
+		_, err := service.Stream(ctx, invocation, func(_ context.Context, encoded framevalue.JSON) error {
 			chunk, err := a.matchChunk(encoded)
 			if err != nil {
 				return err

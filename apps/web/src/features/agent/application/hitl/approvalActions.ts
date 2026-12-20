@@ -1,5 +1,3 @@
-import { type InterruptRef } from "@/features/agent/domain/hitl";
-
 export interface ApprovalActions {
   approve: () => void;
   decline: () => void;
@@ -10,20 +8,15 @@ export interface ApprovalActions {
 export class ApprovalActionRegistry {
   readonly #entries = new Map<string, { actions: ApprovalActions }>();
 
-  register(owner: InterruptRef, actions: ApprovalActions): () => void {
-    const key = this.#key(owner);
+  register(requestId: string, actions: ApprovalActions): () => void {
     const entry = { actions };
-    this.#entries.set(key, entry);
+    this.#entries.set(requestId, entry);
     return () => {
-      if (this.#entries.get(key) === entry) this.#entries.delete(key);
+      if (this.#entries.get(requestId) === entry) this.#entries.delete(requestId);
     };
   }
 
-  find(owner: InterruptRef): ApprovalActions | undefined {
-    return this.#entries.get(this.#key(owner))?.actions;
-  }
-
-  #key(owner: InterruptRef): string {
-    return JSON.stringify([owner.sessionId, owner.rootRunId, owner.itemId]);
+  find(requestId: string): ApprovalActions | undefined {
+    return this.#entries.get(requestId)?.actions;
   }
 }

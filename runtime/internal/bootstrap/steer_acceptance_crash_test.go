@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-const steerCrashKey = "original-steer-crash"
+const steerCrashKey = "test-command-original-steer-crash"
 
 // steerCrashStep is the helper process's role, passed through FLAME_TEST_STEER_CRASH:
 // the first process dies after committing the steer, the second reads it cold.
@@ -76,11 +76,11 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
-	options := runCommandOptions(endpoint, steerCrashKey, protocol.InterruptApproval)
+	options := runCommandOptions(endpoint, steerCrashKey)
 	requestPath := filepath.Join(home, "steer-request.json")
 	if phase == steerCommitCrash {
 		client := connectRuntimeHTTP(t, host, api, 1<<20)
-		upload, err := client.StageContent(t.Context(), protocol.Upload{Key: "steer-image", Scope: endpoint.StoreNamespace(), Purpose: "attachment", MediaType: "image/png", Data: []byte("f")})
+		upload, err := client.StageContent(t.Context(), protocol.Upload{Key: fixtureCommandKey("steer-image"), Scope: endpoint.Scope(t.Context()), Purpose: "attachment", MediaType: "image/png", Data: []byte("f")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 			{Kind: protocol.InputText, Text: "retain this original steer"},
 			{Kind: protocol.InputImage, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256, Alt: "captured reference"},
 		}
-		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,11 +123,11 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := protocol.GetInputRequest{SessionKey: request.SessionKey, UserItemID: receipt.UserItemID}
-	saved, err := api.GetInput(t.Context(), query)
+	saved, err := api.query[*protocol.InputRecord](t.Context(), "inputs.get", query)
 	if err != nil || saved.Delivery.RootRunID != request.RootRunID || saved.Delivery.Disposition != protocol.InputNotApplied || saved.Delivery.Reason == "" || len(saved.Blocks) != 2 || saved.Blocks[0].Text != request.Input[0].Text || saved.Blocks[1].Kind != protocol.BlockImage || saved.Blocks[1].Label != request.Input[1].Alt || saved.Blocks[1].Content == nil || saved.Blocks[1].Content.SHA256 != request.Input[1].SHA256 {
 		t.Fatalf("cold input=%+v,%v", saved, err)
 	}
-	snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: request.SessionID})
+	snapshot, err := api.query[*protocol.SessionView](t.Context(), "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: request.SessionID})
 	if err != nil || len(snapshot.Inputs.Data) != 0 || snapshot.Info.Current.Latest == nil || snapshot.Info.Current.Latest.ID != request.RootRunID || snapshot.Info.Current.Latest.Status != protocol.RunStatusFinished {
 		t.Fatalf("unapplied input left its original Run live: %+v, %v", snapshot, err)
 	}
@@ -141,7 +141,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		}
 	}
 	request.Input[0].Text = "changed draft"
-	if err := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options).Failure; !errors.Is(err, protocol.ErrIdempotencyConflict) {
+	if err := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options).Failure; !errors.Is(err, protocol.ErrKeyConflict) {
 		t.Fatalf("changed original command=%v", err)
 	}
 	db, err := persistencefixture.OpenRawSQL(home)
@@ -158,7 +158,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	if rows, err := changed.RowsAffected(); err != nil || rows != 1 {
 		t.Fatalf("damaged receipt rows=%d, %v", rows, err)
 	}
-	if received, err := api.GetInput(t.Context(), query); err == nil {
+	if received, err := api.query[*protocol.InputRecord](t.Context(), "inputs.get", query); err == nil {
 		t.Fatalf("corrupt original input was reported as readable: %+v", received)
 	}
 }

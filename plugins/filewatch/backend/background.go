@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 )
 
 type observationNotice struct {
-	event protocol.RuntimeEvent
+	event protocol.CatalogEvent
 	err   error
 }
 
@@ -75,18 +76,18 @@ type watcher struct {
 	status       filewatch.Status
 	store        *store
 	host         *runHost
-	namespace    string
+	scope        string
 	setup        backend.Setup
 	target       framecall.Target
 	contribution string
 }
 
-func newWatcher(store *store, host *runHost, namespace string, setup backend.Setup, contribution string) (*watcher, error) {
+func newWatcher(store *store, host *runHost, scope string, setup backend.Setup, contribution string) (*watcher, error) {
 	invocation, err := setup.BackgroundInvocation()
 	if err != nil {
 		return nil, err
 	}
-	return &watcher{store: store, host: host, namespace: namespace, setup: setup, target: invocation.Target, contribution: contribution, status: filewatch.Status{Phase: filewatch.Inactive}}, nil
+	return &watcher{store: store, host: host, scope: scope, setup: setup, target: invocation.Target, contribution: contribution, status: filewatch.Status{Phase: filewatch.Inactive}}, nil
 }
 
 func (w *watcher) snapshot() filewatch.Status {
@@ -146,11 +147,11 @@ func (w *watcher) run(ctx context.Context) {
 		default:
 		}
 	}
-	go w.host.client.WatchRuntimeTopics(watch, []protocol.RuntimeTopic{protocol.TopicPluginDataChanged, protocol.TopicRunsChanged}, func(event protocol.RuntimeEvent) {
-		if event.Type != protocol.RuntimeRunsChanged {
+	go w.host.client.WatchRuntimeTopics(watch, []protocol.Topic{{Name: protocol.TopicContribution, Source: &w.host.source}, {Name: protocol.TopicRuns}}, func(event protocol.CatalogEvent) {
+		if event.Affects(protocol.TopicContribution) {
 			signal(configured)
 		}
-		if event.Type != protocol.RuntimePluginDataChanged {
+		if event.Affects(protocol.TopicRuns) {
 			signal(progressed)
 		}
 	}, func(err error) {
@@ -193,7 +194,7 @@ type observationLoop struct {
 	notices    <-chan observationNotice
 	current    filewatch.Configuration
 	generation string
-	cursor     filewatch.Cursor
+	sequence   uint64
 	// stale means a failed read closed the stream, so the current revision
 	// must be reopened rather than recognized as already watched.
 	stale bool
@@ -230,11 +231,7 @@ func (l *observationLoop) refresh(ctx context.Context) {
 		return
 	}
 	l.generation = uuid.NewString()
-	l.cursor, err = filewatch.NewCursor(l.generation)
-	if err != nil {
-		l.fail(ctx, err)
-		return
-	}
+	l.sequence = 0
 	invocation, err := l.watcher.setup.Background(ctx)
 	if err == nil {
 		l.stream, err = openStream(invocation, l.watcher.host, l.generation, trigger)
@@ -253,22 +250,17 @@ func (l *observationLoop) observe(ctx context.Context, notice observationNotice)
 		l.fail(ctx, notice.err)
 		return
 	}
-	position, err := l.cursor.Advance(notice.event.Sequence)
-	if err != nil {
-		l.fail(ctx, err)
-		return
-	}
-	if position == filewatch.AlreadyObserved {
-		return
-	}
-	observation, relevant, err := l.watcher.captureNotice(l.current, l.generation, notice.event, position == filewatch.ObservationGap)
+	// Catalog delivery has no replay cursor. Captures are ordered only within
+	// this independently armed filewatch generation.
+	l.sequence++
+	observation, relevant, err := l.watcher.captureNotice(l.current, l.generation, notice.event, l.sequence)
 	if err != nil || !relevant {
 		if err != nil {
 			l.fail(ctx, err)
 		}
 		return
 	}
-	inserted, err := l.watcher.store.capture(ctx, observation)
+	inserted, err := l.watcher.store.capture(ctx, observation, l.watcher.scope)
 	if err != nil {
 		if errors.Is(err, filewatch.ErrRevision) {
 			l.refresh(ctx)
@@ -283,33 +275,43 @@ func (l *observationLoop) observe(ctx context.Context, notice observationNotice)
 	}
 }
 
-func (w *watcher) captureNotice(configuration filewatch.Configuration, generation string, event protocol.RuntimeEvent, gap bool) (filewatch.Observation, bool, error) {
+func (w *watcher) captureNotice(configuration filewatch.Configuration, generation string, event protocol.CatalogEvent, sequence uint64) (filewatch.Observation, bool, error) {
 	trigger, enabled := configuration.Trigger()
 	if !enabled {
 		return filewatch.Observation{}, false, filewatch.ErrInvalid
 	}
 	draft := trigger.Draft()
-	kind, paths := filewatch.Changed, event.Paths
+	belongs := func(t protocol.Topic) bool {
+		return t.Name == protocol.TopicWorkspace && t.WatchID == generation && t.WorkspaceID == draft.WorkspaceID
+	}
+	kind, paths := filewatch.Resync, draft.Paths
 	switch {
-	case gap:
-		kind, paths = filewatch.Resync, draft.Paths
-	case event.Type == protocol.RuntimeResync:
-		if !slices.Contains(event.Topics, protocol.TopicFilesChanged) || (len(event.WatchIDs) > 0 && !slices.Contains(event.WatchIDs, generation)) {
+	case event.Resync != nil:
+		if !slices.ContainsFunc(event.Resync.Topics, belongs) {
 			return filewatch.Observation{}, false, nil
 		}
-		kind, paths = filewatch.Resync, draft.Paths
-	case event.Type == protocol.RuntimeFilesChanged && event.WatchID == generation:
-		if event.Workspace == nil || event.Workspace.Path != draft.Workspace {
-			return filewatch.Observation{}, false, errors.New("filewatch: observation workspace differs from configured source")
+	case event.Invalidate != nil && belongs(event.Invalidate.Topic):
+		if len(event.Invalidate.ChangedPaths) > 0 {
+			kind, paths = filewatch.Changed, nil
+			for _, path := range draft.Paths {
+				if slices.ContainsFunc(event.Invalidate.ChangedPaths, func(changed string) bool {
+					return changed == path || path == "." || strings.HasPrefix(changed, path+"/")
+				}) {
+					paths = append(paths, path)
+				}
+			}
+			if len(paths) == 0 {
+				return filewatch.Observation{}, false, nil
+			}
 		}
 	default:
-		return filewatch.Observation{}, false, nil
+		return filewatch.Observation{}, false, errors.New("filewatch: observation scope differs from configured source")
 	}
 	invocation, err := w.invocation()
 	if err != nil {
 		return filewatch.Observation{}, false, err
 	}
-	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, Invocation: invocation}
+	capture := filewatch.Capture{Generation: generation, Sequence: sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, Invocation: invocation}
 	observation, err := filewatch.NewObservation(capture)
 	return observation, true, err
 }
@@ -323,11 +325,15 @@ func (w *watcher) reconcile(ctx context.Context) {
 		return
 	}
 	var failures error
-	for _, observation := range pending {
+	for _, retained := range pending {
 		if ctx.Err() != nil {
 			return
 		}
-		capture := observation.Capture()
+		if retained.scope != w.scope {
+			failures = errors.Join(failures, protocol.ErrScopeMismatch)
+			continue
+		}
+		capture := retained.observation.Capture()
 		if capture.Invocation.Target != w.target {
 			failures = errors.Join(failures, errors.New("filewatch: capture belongs to another installation"))
 			continue
@@ -336,7 +342,7 @@ func (w *watcher) reconcile(ctx context.Context) {
 		admission, err := framecall.WithInvocation(admission, capture.Invocation)
 		if err == nil {
 			var destination filewatch.Destination
-			destination, err = w.host.Admit(admission, w.namespace, observation)
+			destination, err = w.host.Admit(admission, retained.scope, retained.observation)
 			if err == nil {
 				err = w.store.recordAcceptedRun(admission, capture, destination)
 			}

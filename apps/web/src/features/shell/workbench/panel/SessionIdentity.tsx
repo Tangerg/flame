@@ -101,7 +101,11 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
   return (
     <SessionActionsMenu
       key={session.id}
-      session={{ ...session, workspacePath: session.workspace.path }}
+      session={{
+        ...session,
+        workspaceId: session.workspace.id,
+        workspacePath: session.workspace.path,
+      }}
       renderTarget={header}
       renderTrigger={(ref, name) => (
         <Button ref={ref} aria-label={name} variant="ghost" size="sm" {...stylex.props(si.trigger)}>

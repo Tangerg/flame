@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/samber/lo"
@@ -14,7 +13,7 @@ import (
 )
 
 type roleSource interface {
-	Load(context.Context) (modelref.Role, bool, error)
+	Load(context.Context) (flamemodel.Selection, bool, error)
 }
 
 type ChatModelResolver interface {
@@ -50,7 +49,7 @@ func LiveUtilityModel(
 		}
 		selection := defaultSelection
 		if role.Configured() {
-			selection = role.Selection()
+			selection = role
 		}
 		if selector != nil {
 			selected, err := selector.SelectModel(ctx, modelapp.SelectionInput{
@@ -111,6 +110,6 @@ func (r *RoleEmbedder) Resolve(ctx context.Context) (*Embedder, bool, error) {
 	if !role.Configured() {
 		return nil, false, nil
 	}
-	embedder, err := r.resolver.Resolve(ctx, role.Selection())
+	embedder, err := r.resolver.Resolve(ctx, role)
 	return embedder, err == nil, err
 }

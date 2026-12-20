@@ -1,9 +1,11 @@
 package main
 
 import (
-	"encoding/json/jsontext"
+	"encoding/base64"
+	json "encoding/json/v2"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -11,8 +13,10 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -28,8 +32,8 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		"XDG_CONFIG_HOME": t.TempDir(),
 	})
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, environment)
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: endpoint})
+	remote := runtimefixture.StartService(t, workspace, environment)
+	client, err := runtimeclient.Connect(t.Context(), remote)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,104 +48,90 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	const childID = "run_z_timeline_child"
 	createdAt := time.Date(2026, time.July, 7, 10, 0, 0, 0, time.UTC)
 	const runCount = 3
-	artifact := protocol.SessionArtifact{
-		Version: protocol.SessionArtifactVersion,
-		Session: protocol.ArtifactSession{
-			ID: sessionID, Title: "Long timeline", Provider: provider, Model: model,
-			Workspace: protocol.WorkspaceRef{Path: workspace}, CreatedAt: createdAt, UpdatedAt: createdAt.Add(runCount * time.Second),
-		},
-		Messages: []jsontext.Value{}, ToolResults: []protocol.ArtifactToolResult{},
+	ctx := t.Context()
+	destination, err := client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: workspace}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for index := range runCount {
+	// The recorded delegate may be unavailable in today's tool catalog.
+	name := string(builtin.DelegateTask)
+	tool := protocol.ToolID{Origin: protocol.ToolBuiltin, Name: name, Version: "builtin/1", Fingerprint: identity.DigestStrings("builtin/1", "builtIn:"+name).String()}
+	pixel, err := base64.StdEncoding.DecodeString(transparentPixel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := protocol.ContentDigest(pixel)
+	image := protocol.Block{Kind: protocol.BlockImage, Content: &protocol.Content{Ref: hash, SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Purpose: "attachment"}}
+	selection := protocol.SessionModel{Provider: provider, Model: model}
+	finished := createdAt.Add(runCount * time.Second)
+	artifact := protocol.Archive{Format: protocol.ArchiveFormat, Revision: protocol.ArchiveRevision, ExportedAt: finished,
+		Session: protocol.ArchiveSession{ID: sessionID, Title: "Long timeline", Model: &selection, CreatedAt: createdAt, UpdatedAt: finished},
+		Blobs:   []protocol.ArchiveBlob{{SHA256: hash, MediaType: "image/png", Bytes: strconv.Itoa(len(pixel)), Data: pixel}},
+	}
+	usage := protocol.TokenUsage{Completeness: protocol.UsageUnknown}
+	outcome := protocol.Outcome{Kind: runoutcome.Completed}
+	appendItem := func(id, runID string, kind protocol.ItemKind, created, ended time.Time, body protocol.ItemBody) {
+		artifact.Items = append(artifact.Items, protocol.ArchiveItem{ID: id, RunID: runID, Kind: kind, State: protocol.ItemSettled, CreatedAt: created, FinishedAt: ended, Body: body, Ordinal: strconv.Itoa(len(artifact.Items) + 1), Revision: "1"})
+	}
+	for index, request := range []string{firstRequest, middleRequest, latestRequest} {
 		id := fmt.Sprintf("run_%d_timeline", index+1)
+		opening := fmt.Sprintf("item_timeline_%d", index+1)
 		openedAt := createdAt.Add(time.Duration(index) * time.Second)
 		closedAt := openedAt.Add(time.Second)
-		artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
-			ID: id, SessionID: sessionID, Provider: provider, Model: model,
-			Outcome: protocol.ArtifactOutcome{Type: runoutcome.Completed},
-			Capabilities: &protocol.RunCapabilities{
-				RequiredFeatures: []protocol.RunCapabilityFeature{}, InterruptTypes: []protocol.InterruptType{},
-			},
-			MessageMark: new(0), CreatedAt: openedAt, FinishedAt: closedAt, UpdatedAt: closedAt,
-		})
-		request := latestRequest
-		switch index {
-		case 0:
-			request = firstRequest
-		case 1:
-			request = middleRequest
-		}
-		content := []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: request}}
+		artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: id, RootRunID: id, OpeningItemID: opening, Model: selection, Outcome: outcome, Usage: usage, MessageMark: "0", StartedAt: openedAt, EndedAt: closedAt})
+		blocks := []protocol.Block{{Kind: protocol.BlockText, Text: request}}
 		if index == 1 {
-			pixel := protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: "image/png", Data: transparentPixel}
-			content = append(content, pixel, protocol.InputBlock{Type: protocol.ContentBlockReference, Label: evidenceLabel, Text: "Captured excerpt."}, pixel)
+			blocks = append(blocks, image, protocol.Block{Kind: protocol.BlockLink, Label: evidenceLabel, URL: "https://example.invalid/evidence"}, image)
 		}
-		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-			ItemFields: protocol.ItemFields{
-				ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
-				Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
-				InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt, Input: content,
-			},
-		})
+		delivery := protocol.Delivery{UserItemID: opening, RootRunID: id, Origin: protocol.DeliveryOpening, Sequence: strconv.Itoa(index + 1), AcceptedAt: openedAt, Disposition: protocol.InputApplied, ResolvedAt: openedAt, Observation: protocol.ObservationNotIncluded}
+		artifact.Inputs = append(artifact.Inputs, protocol.InputRecord{Blocks: blocks, Delivery: delivery})
+		appendItem(opening, id, protocol.ItemUser, openedAt, openedAt, protocol.ItemBody{Type: protocol.BodyMessage, Delivery: &delivery, Blocks: blocks})
 		if index == 0 {
-			artifact.Runs[0].Capabilities.RequiredFeatures = []protocol.RunCapabilityFeature{protocol.RunCapabilityFeatureChildRuns}
-			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-				ItemFields: protocol.ItemFields{
-					ID: spawnItem, RunID: id, Type: protocol.ItemTypeToolCall,
-					Status: protocol.ItemStatusCompleted, StartedAt: openedAt, FinishedAt: closedAt,
-					DurationMillis: new(closedAt.Sub(openedAt).Milliseconds()), SafetyClass: protocol.SafetyClassSafe,
-				},
-				Tool: &protocol.RecordedToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: jsontext.Value(`"Finished"`)},
-			})
-			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-				ItemFields: protocol.ItemFields{
-					ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
-					Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
-					Content: []protocol.ContentBlock{{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: firstAnswer}}},
-				},
-			})
+			artifact.Runs[0].RequiredFeatures = []string{protocol.FeatureChildRuns}
+			appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Title: name, Target: &name, Arguments: []byte("{}"), Decisions: []protocol.Resolution{}, ChildIDs: []string{childID}, Effects: []protocol.Effect{}, Result: []protocol.Block{{Kind: protocol.BlockText, Text: "Finished"}}})
+			artifact.ToolResults = []protocol.ArchiveResult{{ItemID: spawnItem, Tool: tool, Invocation: []byte(`{"name":"delegate_task","arguments":{},"safety":"safe","durationNs":"1000000000"}`), Result: []byte(`"Finished"`)}}
+			appendItem("item_timeline_first_answer", id, protocol.ItemAssistant, closedAt, closedAt, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseFinalAnswer, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: firstAnswer}}})
 		}
 		if index == 1 {
 			for update := range 205 {
-				artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-					ItemFields: protocol.ItemFields{
-						ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeReasoning,
-						Status:    protocol.ItemStatusCompleted,
-						CreatedAt: openedAt.Add(time.Duration(update+1) * time.Millisecond),
-						Text:      fmt.Sprintf("Progress update %d", update+1),
-					},
-				})
+				at := openedAt.Add(time.Duration(update+1) * time.Millisecond)
+				appendItem(fmt.Sprintf("item_timeline_update_%d", update), id, protocol.ItemAssistant, at, at, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseCommentary, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: fmt.Sprintf("Progress update %d", update+1)}}})
 			}
 		}
 	}
 	// A child finishing at the root boundary can share the next root's opening timestamp.
 	boundary := createdAt.Add(time.Second)
-	artifact.Runs = append(artifact.Runs, protocol.ArtifactRun{
-		ID: childID, SessionID: sessionID, Provider: provider, Model: model,
-		SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID,
-		Outcome:   protocol.ArtifactOutcome{Type: runoutcome.Completed},
-		CreatedAt: boundary, UpdatedAt: boundary, FinishedAt: boundary,
-	})
-	discovery, err := client.Discover(t.Context(), protocol.CallOptions{})
+	artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID, Model: selection, Outcome: outcome, Usage: usage, StartedAt: boundary, EndedAt: boundary})
+	discovery, err := client.Discover(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = client.ImportSession(t.Context(), protocol.ImportSessionRequest{Artifact: artifact}, protocol.CommandOptions{
-		IdempotencyNamespace: discovery.Scope, IdempotencyKey: "timeline-history",
-	})
+	data, err := json.Marshal(artifact)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recent, err := client.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: sessionID}, protocol.CallOptions{})
-	if err != nil || recent.BeforeItems == "" || len(recent.Runs) != runCount-1 {
+	staged, err := client.StageContent(ctx, protocol.Upload{Purpose: "restore", Key: "timeline-restore-stage-attachment", Scope: discovery.Scope, Data: data, MediaType: "application/json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := client.PreviewRestore(ctx, protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, WorkspaceID: destination.ID, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	imported, err := client.RestoreHistory(ctx, protocol.Confirmation{Preview: review.Preview}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-timeline-history"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recent, err := client.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: sessionID})
+	if err != nil || recent.Items.NextCursor == "" || slices.ContainsFunc(recent.Items.Data, func(item protocol.Item) bool { return item.RunID == artifact.Runs[0].ID }) {
 		t.Fatalf("fixture did not exclude the oldest Run from its initial snapshot: %v", err)
 	}
-	if slices.ContainsFunc(recent.Items, func(item protocol.Item) bool { return item.ID == "item_timeline_2" }) ||
-		!slices.ContainsFunc(recent.Items, func(item protocol.Item) bool { return item.RunID == "run_2_timeline" }) {
+	if slices.ContainsFunc(recent.Items.Data, func(item protocol.Item) bool { return item.ID == "item_timeline_2" }) ||
+		!slices.ContainsFunc(recent.Items.Data, func(item protocol.Item) bool { return item.RunID == "run_2_timeline" }) {
 		t.Fatal("expected the middle Run to span the snapshot boundary")
 	}
 
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	terminal := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, "--mouse=false", "--notifications=false", "--session", sessionID)
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/timeline\r")
@@ -162,15 +152,13 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/feedback {\"rating\":\"positive\"}\r")
 	waitForVisibleTerminalText(t, terminal, "feedback recorded")
-	childRuns := protocol.CallOptions{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
-		Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-	}}}
-	trajectory, err := client.ExportTrajectory(t.Context(), protocol.ExportTrajectoryRequest{SessionID: sessionID}, childRuns)
+
+	trajectory, err := client.ListTrajectory(ctx, protocol.ListTrajectoryRequest{SessionKey: imported.Session.Key(), Kind: "item", ItemID: "item_timeline_first_answer"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if notes := trajectory.Trajectory.Annotations; len(notes) != 1 || notes[0].ItemID != "item_timeline_first_answer" || notes[0].RunID != "run_1_timeline" {
-		t.Fatalf("feedback did not reach the saved reply: %+v", notes)
+	if len(trajectory.Data) != 1 || trajectory.Data[0].RunID != "run_1_timeline" || len(trajectory.Data[0].Annotations) != 1 || trajectory.Data[0].Annotations[0].Target.ID != "item_timeline_first_answer" {
+		t.Fatalf("feedback did not reach the saved reply: %+v", trajectory.Data)
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last assistant response")
@@ -180,8 +168,8 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatalf("rollback did not describe the later roots: %s", dialog)
 	}
 	writeTerminalInput(t, terminal, "\x1b[B\r")
-	waitForVisibleTerminalText(t, terminal, "2 runs removed", "reattach 2 inline images", evidenceLabel)
-	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true}, childRuns)
+	waitForVisibleTerminalText(t, terminal, "2 runs removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
+	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}

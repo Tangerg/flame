@@ -1,7 +1,9 @@
+import { readDiff } from "@flame/runtime-client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   bindOperations,
   failureText,
+  contributionTopic,
   watchRuntimeTopics,
   type PluginComponentProps,
 } from "@flame/component-sdk";
@@ -103,7 +105,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       },
     );
   }, [context]);
-  const [directory, setDirectory] = useState(context.workspace?.ref.path ?? "");
+  const [directory, setDirectory] = useState(context.workspace?.hostPath ?? "");
   const [selectedAgentId, setAgentID] = useState<string>();
   const [catalog, setCatalog] = useState<MethodOutputs[typeof agents]>();
   const profiles = catalog?.agents ?? [];
@@ -175,7 +177,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       .track(() =>
         watchRuntimeTopics(
           context.runtime,
-          { topics: ["plugins.dataChanged"] },
+          { topics: [contributionTopic(context)] },
           watching,
           read,
         ),
@@ -235,12 +237,26 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   async function showDiff(session: Session) {
     setError("");
     try {
-      const result = await context.track((signal) =>
-        context.runtime
-          .workspace({ path: session.cwd })
-          .diff.get({ format: "raw" }, signal),
+      const { runtime } = context;
+      const result = await context.track(async (signal) => {
+        const { id: workspaceId } = await runtime.workspaces.resolve(
+          { kind: "hostPath", path: session.cwd },
+          signal,
+        );
+        const { comparison } = await runtime.changes.list(
+          { workspaceId, mode: "all" },
+          signal,
+        );
+        return readDiff(runtime, { comparison, format: "unified" }, signal);
+      });
+      setDiff(
+        result.files
+          .map(
+            ({ change, text, reason }) =>
+              text ?? `${change.path} (${reason})\n`,
+          )
+          .join(""),
       );
-      setDiff(result.type === "raw" ? result.patch : "");
     } catch (cause) {
       setError(failureText(cause) ?? t.error);
     }

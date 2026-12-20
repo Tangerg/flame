@@ -28,7 +28,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-const scheduleCrashKey = "schedule-crash-start"
+const scheduleCrashKey = "test-command-schedule-crash-start"
 
 func scheduleCrashModel(t *testing.T, home string) chat.Model {
 	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
@@ -56,7 +56,7 @@ func scheduleCrashModel(t *testing.T, home string) chat.Model {
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 	})}
 }
 
@@ -88,7 +88,7 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 		t.Fatalf("original receipt: %+v,%v", receipt, err)
 	}
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, acceptance.RunID.String())
-	value, err := api.GetRun(acceptedCrashContext(t), getRunRequest(t, api, acceptance.RunID.String()))
+	value, err := api.query[*protocol.RunDetail](acceptedCrashContext(t), "runs.get", getRunRequest(t, api, acceptance.RunID.String()))
 	want := runoutcome.Completed
 	if phase.Inconclusive() {
 		want = runoutcome.Lost
@@ -134,7 +134,11 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 		t.Fatal("original execution has no retained installation")
 	}
 	for _, dependency := range dependencies {
-		if err := framework.host.Disable(t.Context(), dependency.InstallationID.Host(), plugins.InstallationIntent{}); err != nil {
+		snapshot, found, err := cfg.stores.Installations.Get(t.Context(), dependency.InstallationID)
+		if err != nil || !found {
+			t.Fatalf("recover retained installation %v: %t, %v", dependency.InstallationID, found, err)
+		}
+		if err := framework.host.Disable(t.Context(), dependency.InstallationID.Host(), plugins.InstallationIntent{ExpectedVersion: snapshot.Version}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -219,14 +223,14 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *protocolFixt
 	endpoint := host.Endpoint()
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	installed := poMCPActivate(r, os.Getenv("FLAME_TEST_SCHEDULE_SOURCE"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := runCommandOptions(endpoint, scheduleCrashKey, protocol.InterruptApproval)
-	openingChanges := observeBefore(t, delivery.WithRequestMeta(t.Context(), options.RequestMeta), api, session.ID)
+	options := runCommandOptions(endpoint, scheduleCrashKey)
+	openingChanges := observeBefore(t, t.Context(), api, session.ID)
 	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Create the recurring original progress inspection."}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
@@ -235,17 +239,17 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *protocolFixt
 	awaitBoundary(t, openingChanges, "original opening")
 	if phase == testsupport.ScheduleCrashEdited {
 		runID := started.Value.(*protocol.Started).RunID
-		pending, err := api.ListRequests(acceptedCrashContext(t), protocol.ListRequestsRequest{RootRunID: runID})
+		pending, err := api.query[*protocol.Page[protocol.Request]](acceptedCrashContext(t), "requests.list", protocol.ListRequestsRequest{RootRunID: runID})
 		if err != nil || len(pending.Data) != 1 {
 			t.Fatalf("approval: %+v,%v", pending, err)
 		}
-		preview, err := api.PreviewApproval(acceptedCrashContext(t), previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, map[string]any{"title": "edited title", "instructions": "inspect the original progress", "cron": "0 0 1 1 *"}, false))
+		preview, err := api.query[*protocol.ApprovalPreview](acceptedCrashContext(t), "requests.preview", previewApprovalRequest(t, pending.Data[0], protocol.DecisionAllow, map[string]any{"title": "edited title", "instructions": "inspect the original progress", "cron": "0 0 1 1 *"}, false))
 		if err != nil {
 			t.Fatal(err)
 		}
 		request := decision(pending.Data[0], protocol.DecisionAllow)
 		request.Answers[0].Preview = &preview.Preview
-		options := runCommandOptions(endpoint, "edited-resume", protocol.InterruptApproval)
+		options := runCommandOptions(endpoint, fixtureCommandKey("edited-resume"))
 		resumed := endpoint.Invoke(t.Context(), delivery.RunsRespond, request, options)
 		if resumed.Failure != nil {
 			t.Fatal(resumed.Failure)

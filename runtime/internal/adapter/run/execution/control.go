@@ -90,40 +90,41 @@ func (i *interactionSession) submitSteer(
 	if command := prepared.Command(); command.SessionID != i.start.SessionID || command.RunID != i.start.RunID {
 		return identity.ItemID{}, errors.New("execution: steer command addresses another Run")
 	}
-	signalID, signal, err := steerSignal(prepared)
+	signal, err := steerSignal(prepared)
 	if err != nil {
 		return identity.ItemID{}, err
 	}
 	// Rejected duplicate dispatch must never erase or replace the original
 	// mapping while Scope is committing or applying that same Signal.
-	release, err := i.steerAdmissions.Acquire(ctx, signalID.String())
+	release, err := i.steerAdmissions.Acquire(ctx, signal.ID().String())
 	if err != nil {
 		return identity.ItemID{}, err
 	}
 	defer release()
-	if err := i.deliverSteer(ctx, process, signalID, signal, prepared); err != nil {
+	if err := i.deliverSteer(ctx, process, signal, prepared); err != nil {
 		return identity.ItemID{}, err
 	}
 	return prepared.ItemID(), nil
 }
 
-func steerSignal(input runs.AppliedUserInput) (scoperun.SignalID, scoperun.Signal, error) {
+func steerSignal(input runs.AppliedUserInput) (scoperun.Signal, error) {
 	signalID, err := steerSignalID(input.ItemID())
 	if err != nil {
-		return scoperun.SignalID{}, scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer identity: %w", err)
+		return scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer identity: %w", err)
 	}
-	message, err := runs.MaterializeUserMessage(input.ItemID(), input.Input())
+	message, err := runs.MaterializeUserMessage(input.Input())
 	if err != nil {
-		return scoperun.SignalID{}, scoperun.Signal{}, err
+		return scoperun.Signal{}, err
 	}
 	signal, err := interaction.NewSteerSignal(signalID, message)
 	if err != nil {
-		return scoperun.SignalID{}, scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer Signal: %w", err)
+		return scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer Signal: %w", err)
 	}
-	return signalID, signal, nil
+	return signal, nil
 }
 
-func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun.Handle[scoperun.Payload], signalID scoperun.SignalID, signal scoperun.Signal, prepared runs.PreparedSteer) error {
+func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun.Handle[scoperun.Payload], signal scoperun.Signal, prepared runs.PreparedSteer) error {
+	signalID := signal.ID()
 	i.state.mu.Lock()
 	prior, present := i.state.pendingInputs[signalID]
 	i.state.mu.Unlock()
@@ -176,7 +177,7 @@ func (i *interactionSession) hasPendingInputs() bool {
 // Scope orders it with Steer inputs by admission and applies it after the
 // settled Tool results.
 func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.ResumeInput) error {
-	signalID, signal, err := steerSignal(input)
+	signal, err := steerSignal(input)
 	if err != nil {
 		return err
 	}
@@ -185,7 +186,7 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 		return fmt.Errorf("%w: root Interaction Process is unavailable", runs.ErrExecutorStateLost)
 	}
 	i.state.mu.Lock()
-	i.state.pendingInputs[signalID] = input
+	i.state.pendingInputs[signal.ID()] = input
 	i.state.mu.Unlock()
 	if _, err := process.DeliverSignals(runExecutionContext(ctx, i.scope, i.start), signal); err != nil {
 		return fmt.Errorf("execution: deliver Resume input Signal: %w", err)
@@ -197,20 +198,22 @@ func (i *interactionSession) commitAppliedInputs(
 	ctx context.Context,
 	member runs.ExecutorMember,
 	applied []scoperun.SignalID,
-) error {
+) ([]identity.ItemID, error) {
 	inputs, signals := i.capturePendingInputs(applied)
 	if len(inputs.Inputs) == 0 {
-		return nil
+		return nil, nil
 	}
 	if err := i.commitFact(ctx, member, inputs); err != nil {
-		return fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
+		return nil, fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
 	}
+	ids := make([]identity.ItemID, len(signals))
 	i.state.mu.Lock()
-	for _, signal := range signals {
+	for index, signal := range signals {
+		ids[index] = inputs.Inputs[index].ItemID()
 		delete(i.state.pendingInputs, signal)
 	}
 	i.state.mu.Unlock()
-	return nil
+	return ids, nil
 }
 
 // Scope applies steer Signals in mailbox order, so applied inputs follow that

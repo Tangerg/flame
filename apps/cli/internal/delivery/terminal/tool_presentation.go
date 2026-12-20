@@ -261,7 +261,7 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 }
 
 func toolRejected(call conversation.ToolCall) bool {
-	return call.Problem != nil && call.Problem.Type == protocol.ProblemToolRejected
+	return call.Problem != nil && call.Problem.Code == protocol.ProblemToolRejected
 }
 
 func rejectionSection(call conversation.ToolCall) toolSection {
@@ -269,7 +269,7 @@ func rejectionSection(call conversation.ToolCall) toolSection {
 	if call.Status == conversation.ToolCanceled {
 		title = "Feedback"
 	}
-	return toolSection{Title: title, Style: toolSectionParagraph, Text: call.Problem.Detail}
+	return toolSection{Title: title, Style: toolSectionParagraph, Text: call.Problem.Message}
 }
 
 func hasCommandOutput(call conversation.ToolCall) bool {

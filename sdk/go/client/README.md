@@ -19,21 +19,24 @@ Authenticated calls carry that compiled revision in `Flame-Revision`. The client
 binds to the scope confirmed by `runtime.describe` for its lifetime, even if
 the caller already supplied an intended command scope.
 
-Use `SubscribeSessionShell` with a `protocol.ReadSessionShellRequest` and
-`protocol.SubscriptionOptions`. The first page covers the requested byte
-offset. Break after a snapshot or keep iterating to follow the command.
-Resume an interrupted observation at the last consumed `NextOffset`.
-Decode each base64 page separately before joining its bytes. An exit can
-precede the last page. Cancel the context if abandoning an unstarted iterator.
+Use `WatchShell` with a `protocol.WatchShellRequest`. The acknowledgement
+identifies the original shell and starting byte position. Read the first
+`Data` page for a snapshot, or follow the stream until `Exit` or `Gap`.
+The Go decoder returns raw bytes. Resume an interrupted observation at the
+`Next` of the last consumed page. Cancel the context if abandoning an
+unstarted iterator. Stop and release use separate command keys. Releasing
+requires the current version from `ListShells` after exit.
 
-A plugin command requires a caller-retained `PluginCallOptions.IdempotencyKey`
-for receipt recovery. Plugin queries omit the command identity.
-Compose `CallPluginRequest` with a `PluginCallRoute` and the original input
-text. Command lookup returns that same division between route and input.
-Browser realm, component, and Shell controls take `CallOptions`. Reuse Frame's
-original operation ID to recover a lost creation reply, and seal with the
-issued realm credential. Use `GetCommand` with the original key to inspect
-published evidence. `RetireCommand` takes a `RetireCommandRequest` naming the
+Build `protocol.CallPluginRequest` with the captured `InvocationTarget`
+(source, operation and target) and `Input` as JSON. Both `CallPlugin`
+and `StreamPlugin` take `protocol.CommandOptions`. Leave it empty for a
+query. Retain a unique `IdempotencyKey` per command. Query `GetCommand`
+under the same scope and verify the original operation and source. A stream
+can recover its final decision without repeating intermediate chunks.
+
+`OpenRealm`, `AcquireComponent`, `SealRealm` and shell controls are commands.
+Give each its own key. Retain the issued realm credential for the lifetime
+of that realm. `RetireCommand` takes a `RetireCommandRequest` naming the
 target key and separate `CommandOptions` for the retirement.
 
 `StageContent` takes a `protocol.Upload` with scope, key, purpose, media type
@@ -63,17 +66,22 @@ HTTP metadata must retain its exact value. Invalid field bytes and surrounding
 HTTP whitespace are refused before dispatch, rather than changing a command's
 identity or reporting an unknown acknowledgement for a local encoding failure.
 
-A Run's acknowledgement binds both its root Run and Segment. The stream
-delivers child events independently and completes when the acknowledged pair
-publishes its terminal event. A notification matching just one of the two
-identities fails observation before delivery. Keyed Start and Resume
-redelivery returns the original acknowledgement with a nil event iterator.
-Use `SubscribeRun` to open another observation of that Segment.
+`StartRun`, `RespondRun` and `SteerRun` return an admission. Use
+`GetCommand` after a lost response. `CommandLookup.Result[T]` verifies
+the scope, method and key before decoding the original typed value.
+`RunReferences` can still identify an admitted Run if the result expired.
+Check the current history before reattaching. `WatchSession` acknowledges
+a snapshot or a replay position. The SDK ignores a repeated current cursor
+and rejects gaps. Apply each delivered change atomically before saving its
+cursor. Reopen without `After` when a reset allows a fresh snapshot.
+`CancelRun` requests cancellation. Read the Run outcome to confirm it.
 
 `WatchRuntimeTopics` reports a resync of the watched topics each time its
 subscription opens and then each change on those topics, so a background worker
-reacts to committed Runtime changes instead of polling. A failed subscription
-reopens with backoff until the context ends.
+reacts to committed Runtime changes instead of polling. A `stream.error` ends the stream with a
+`*protocol.StreamError`. The watcher backs off after connection loss or a
+retryable error, and stops when the server denies reconnection. A plugin
+command on an interrupted stream still requires a receipt lookup.
 
 Backend implementations use `sdk/go/plugin`. Add this client only when
 they need a Runtime callback; the backend SDK does not depend on the client.

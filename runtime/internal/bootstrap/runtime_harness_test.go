@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -21,6 +20,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/managed"
 	"github.com/Tangerg/scope/core/chat"
@@ -119,7 +119,7 @@ func startTestRuntime(t *testing.T, host *Instance, api *protocolFixture, stores
 
 func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
 	t.Helper()
-	if err := host.bindEndpoint(api.Handler, replayStore, stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.handler, replayStore, stores.ValidateDirectory); err != nil {
 		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
 	}
 	if err := host.publishHostServices(); err != nil {
@@ -152,19 +152,12 @@ func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instan
 
 func protocolHandler(host *Instance, cwd string) (*protocolFixture, error) {
 	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
-		Name: "conformance-test", Version: "0.0.0-test", InstanceID: delivery.NewInstanceID(),
-		DefaultWorkspace: protocol.WorkspaceRef{Path: cwd}, Home: cwd,
+		Build: "0.0.0-test", InstanceID: delivery.NewInstanceID(),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &protocolFixture{Handler: handler, host: host}, nil
-}
-
-func callSessionImport(ctx context.Context, endpoint *delivery.Endpoint, artifact protocol.SessionArtifact) (*protocol.ImportSessionResponse, error) {
-	return endpoint.Call[protocol.ImportSessionRequest, *protocol.ImportSessionResponse](
-		ctx, delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: artifact}, protocol.CallMetadata{IdempotencyKey: rand.Text()},
-	)
+	return &protocolFixture{handler: handler, host: host}, nil
 }
 
 func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
@@ -179,10 +172,10 @@ func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
 func requireRestoredSession(t *testing.T, ctx context.Context, api *protocolFixture, previous protocol.SessionView) {
 	t.Helper()
 	window := protocol.GetSessionSnapshotRequest{SessionID: previous.Info.ID}
-	if _, _, err := api.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: window, After: previous.Cursor}); !errors.Is(err, protocol.ErrReplayUnavailable) {
+	if _, _, err := api.subscribe[*protocol.WatchStart, protocol.SessionEvent](ctx, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: window, After: previous.Cursor}); !errors.Is(err, protocol.ErrCursorExpired) {
 		t.Fatalf("subscription with a previous runtime position: want cursor_expired, got %v", err)
 	}
-	restored, err := api.GetSessionSnapshot(ctx, window)
+	restored, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", window)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,15 +188,15 @@ func requireRestoredSession(t *testing.T, ctx context.Context, api *protocolFixt
 	}
 }
 
-func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limit int) *runtimeclient.Client {
+func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limit int, roots ...string) *runtimeclient.Client {
 	t.Helper()
-	discovery, err := api.Discover(t.Context())
+	discovery, err := api.query[*protocol.DiscoverResponse](t.Context(), "runtime.describe", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const token = "runtime-http-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
+		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token, WorkspaceRoots: roots,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -229,9 +222,14 @@ func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limi
 
 func steerRequest(t *testing.T, ctx context.Context, api *protocolFixture, key protocol.SessionKey, root string, input []protocol.InputBlock) protocol.SteerRunRequest {
 	t.Helper()
-	current, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: root})
+	current, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: key, RunID: root})
 	if err != nil || !current.Run.Actions.Steer.Allowed || current.Run.Actions.Steer.Condition == nil {
 		t.Fatalf("missing steer condition for %s: %+v, %v", root, current, err)
 	}
 	return protocol.SteerRunRequest{SessionKey: key, RootRunID: root, Condition: current.Run.Actions.Steer.Condition.Token, Input: input}
+}
+
+// Stable labels let independent processes refer to the same original test command.
+func fixtureCommandKey(label string) string {
+	return identity.DigestStrings("runtime-test", label).String()
 }

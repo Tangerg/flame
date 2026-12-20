@@ -8,7 +8,16 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
+type storedAsset struct {
+	Path        string            `json:"path"`
+	ComponentID string            `json:"componentId,omitempty"`
+	Purpose     string            `json:"purpose"`
+	Bytes       int64             `json:"bytes"`
+	Digest      framevalue.Digest `json:"digest"`
+}
+
 type storedDeclaration struct {
+	Assets        []storedAsset        `json:"assets"`
 	Isolated      bool                 `json:"isolated,omitzero"`
 	Name          string               `json:"name"`
 	Version       string               `json:"version"`
@@ -204,6 +213,7 @@ func convertEach[T, U any](values []T, convert func(T) U) []U {
 
 func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	return storedDeclaration{
+		Assets:      convertEach(declaration.Assets, func(v plugin.Asset) storedAsset { return storedAsset(v) }),
 		Isolated:    declaration.Isolated,
 		Name:        declaration.Name,
 		Version:     declaration.Version,
@@ -234,6 +244,7 @@ func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 
 func (s storedDeclaration) declaration() plugin.Declaration {
 	return plugin.Declaration{
+		Assets:      convertEach(s.Assets, func(v storedAsset) plugin.Asset { return plugin.Asset(v) }),
 		Isolated:    s.Isolated,
 		Name:        s.Name,
 		Version:     s.Version,

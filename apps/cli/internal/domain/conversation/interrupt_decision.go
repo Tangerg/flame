@@ -28,19 +28,15 @@ func (d InterruptDecisions) Interrupts() []Interrupt {
 	return items
 }
 
-func (d InterruptDecisions) Responses() []InterruptAnswer {
-	responses := make([]InterruptAnswer, len(d))
-	for i, decision := range d {
-		responses[i] = InterruptAnswer{ItemID: InterruptItemID(decision.Interrupt), Answer: CloneAnswer(decision.Answer)}
-	}
-	return responses
-}
-
 func (d InterruptDecisions) Validate() error {
 	if err := ValidateInterrupts(d.Interrupts()); err != nil {
 		return err
 	}
 	for i, decision := range d {
+		target, first := decision.Interrupt.Target(), d[0].Interrupt.Target()
+		if target.SessionKey != first.SessionKey || target.RootRunID != first.RootRunID || target.Condition != first.Condition || target.RequestID == "" || target.Condition == "" {
+			return fmt.Errorf("request %d is outside the reviewed set", i+1)
+		}
 		if err := ValidateAnswer(decision.Interrupt, decision.Answer); err != nil {
 			return fmt.Errorf("interrupt decision %d: %w", i+1, err)
 		}

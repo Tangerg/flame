@@ -217,19 +217,19 @@ func mergeSteerAttachments(current Draft, rejected []authoring.PlacedAttachment)
 	seenPaths := make(map[string]struct{}, len(current.Attachments)+len(rejected))
 	for _, attachment := range current.Attachments {
 		seenIDs[attachment.ID] = struct{}{}
-		seenPaths[attachment.Path] = struct{}{}
+		seenPaths[attachment.SourceKey()] = struct{}{}
 	}
 	for _, attachment := range rejected {
 		if _, duplicate := seenIDs[attachment.ID]; duplicate {
 			continue
 		}
-		if _, duplicate := seenPaths[attachment.Path]; duplicate {
+		if _, duplicate := seenPaths[attachment.SourceKey()]; duplicate {
 			continue
 		}
 		attachment.Offset = len(current.Text)
 		current.Attachments = append(current.Attachments, attachment)
 		seenIDs[attachment.ID] = struct{}{}
-		seenPaths[attachment.Path] = struct{}{}
+		seenPaths[attachment.SourceKey()] = struct{}{}
 	}
 	return current
 }

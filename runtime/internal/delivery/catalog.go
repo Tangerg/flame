@@ -16,7 +16,7 @@ func buildContract() *Registry {
 	registerWorkspace(registry)
 	registerRuntimeSubscription(registry)
 	registerSkills(registry)
-	registerAgentDocs(registry)
+	registerGuidance(registry)
 	registerMCP(registry)
 	registerPlugins(registry)
 	registerHooks(registry)
@@ -27,7 +27,6 @@ func buildContract() *Registry {
 	registerTools(registry)
 	registerUsage(registry)
 	registerFeedback(registry)
-	registry.requireReplayOwners()
 	return registry
 }
 

@@ -1,9 +1,11 @@
+import { readArchive, restoreArchive } from "./transfer";
+
 import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RpcError, asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
+import { RpcError, asRunId, asSessionId } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
+import { awaitRun, within, answerText, sessionKey, initialView } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
@@ -43,7 +45,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       const before = await sessionIDs();
       const expectedWorkspace = useWorkspaceFlag
         ? fixture.root
-        : fixture.serverInfo.defaultWorkspace.path;
+        : await fixture.workspacePath(fixture.discovery.workspaceAccess.defaultWorkspaceId);
       const command = fixture.startCLI([
         "run",
         "--json",
@@ -106,7 +108,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     await expect(
       fixture.client.sessions.list({ idPrefix: prefix, cursor: broad.next }),
     ).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "invalid_params",
+      (error: unknown) => error instanceof RpcError && error.data.code === "cursor_invalid",
     );
 
     const command = fixture.startCLI(["__complete", "sessions", "show", prefix]);
@@ -130,29 +132,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const runIds: string[] = [];
     for (const prompt of [originalPrompt, "E2E_RUN another turn.", "E2E_RUN most recent turn."]) {
       const opened = await fixture.client.runs.start({
-        sessionId,
-        input: [{ type: "text", text: prompt }],
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: prompt }],
       });
-      runIds.push(opened.result.runId);
-      await collectRunEvents(originalOpeningEvents(opened));
+      runIds.push(opened.runId);
+      await awaitRun(fixture.client, opened);
     }
 
-    const { artifact } = await fixture.client.sessions.export(sessionId, "json");
+    const artifact = await readArchive(fixture.client, sessionId);
     if (!artifact) throw new Error("expected the completed transcript");
     const largeReply = "Retained reply\n".repeat(100_000);
     const newest = runIds.at(-1);
-    await fixture.client.sessions.import({
+    await restoreArchive(fixture.client, fixture.workspaceId, {
       ...artifact,
       items: artifact.items.map((item) =>
-        item.type === "agentMessage" && item.runId === newest
-          ? { ...item, content: [{ type: "text", text: largeReply }] }
+        item.kind === "assistant" && item.body.type === "message" && item.runId === newest
+          ? { ...item, body: { ...item.body, blocks: [{ kind: "text", text: largeReply }] } }
           : item,
       ),
     });
-    const recent = await fixture.client.sessions.snapshot({ sessionId });
-    expect(recent.beforeItems).toBeDefined();
-    expect(recent.items).toHaveLength(0);
-    expect(recent.runs.map(({ id }) => id)).toEqual(runIds.slice(1));
+    const recent = await fixture.client.sessions.snapshot({ sessionId, itemLimit: 1 });
+    expect(recent.items.next).toBeDefined();
+    expect(recent.items.items).toMatchObject([{ runId: newest, body: { type: "deferred" } }]);
+    expect(recent.info.current.latest?.id).toEqual(newest);
 
     const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
     try {
@@ -170,14 +172,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   }, 30_000);
 
   it("joins a CLI-owned run from independent views without canceling it when a view closes", async () => {
-    const observer = fixture.createSharedClient();
-    const retiringView = fixture.createSharedClient();
+    const observer = fixture.createRuntimeClient();
+    const retiringView = fixture.createRuntimeClient();
     const gate = createProviderGate("E2E_SHARED_CLI");
     fixture.providerGate = gate;
     const session = await observer.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "Shared CLI run",
     });
+    const target = await fixture.startTarget(asSessionId(session.card.session.id));
     const command = fixture.startCLI([
       "run",
       "--session",
@@ -202,19 +205,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       if (!run || !run.actions.steer.allowed) throw new Error("CLI run is not accepting input");
       const runId = asRunId(run.id);
       const view = await observer.sessions.snapshot({ sessionId: asSessionId(run.sessionId) });
-      const position = view.runs.find((work) => work.id === runId);
-      if (!position?.activeSegmentId) throw new Error("missing observation position");
-      const segmentId = asSegmentId(position.activeSegmentId);
-      const attached = await retiringView.runs.subscribe({ runId, segmentId, snapshot: {} });
-      expect(attached.result.snapshot?.runs).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            id: run.id,
-            activeSegmentId: segmentId,
-            status: "running",
-          }),
-        ]),
-      );
+      expect(view.info.current.active?.id).toBe(run.id);
+      const attached = await retiringView.sessions.watch({ sessionId: run.sessionId });
+      expect(initialView(attached.result).info.current.active).toMatchObject({
+        id: run.id,
+        status: "running",
+      });
       await retiringView.close();
       await expect(
         observer.runs
@@ -230,29 +226,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       });
       await expect(
         observer.runs.start({
-          sessionId: asSessionId(session.card.session.id),
-          input: [{ type: "text", text: "must not duplicate the shared run" }],
+          target,
+          input: [{ kind: "text", text: "must not duplicate the shared run" }],
         }),
       ).rejects.toSatisfy(
-        (error: unknown) =>
-          error instanceof RpcError && error.data.type === "session_has_active_run",
+        (error: unknown) => error instanceof RpcError && error.data.code === "session_busy",
       );
-      const successor = await observer.runs.subscribe({ runId, segmentId, snapshot: {} });
+      const successor = awaitRun(observer, { ...sessionKey(run), runId });
       await observer.runs.steer({
         ...(await fixture.steerTarget(session.card.session, runId)),
-        input: [{ type: "text", text: "Shared view steering instruction." }],
+        input: [{ kind: "text", text: "Shared view steering instruction." }],
       });
       gate.release.resolve();
       const [events, result] = await within(
-        Promise.all([collectRunEvents(successor.events), command.done]),
+        Promise.all([successor, command.done]),
         "shared Run completion",
       );
       expect(result).toMatchObject({ code: 0 });
       expect(result.stdout).toContain(run.id);
-      expect(events.at(-1)?.event).toMatchObject({
-        type: "segment.finished",
-        run: { status: "finished", outcome: { kind: "completed" } },
-      });
+      expect(events).toMatchObject({ status: "finished", outcome: { kind: "completed" } });
       await expect(
         observer.runs.list({ sessionId: asSessionId(session.card.session.id) }),
       ).resolves.toMatchObject({ items: [{ id: run.id, status: "finished" }] });
@@ -268,7 +260,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   }, 30_000);
 
   it("interrupts the one-shot CLI by canceling its Run while preserving the shared Runtime", async () => {
-    const observer = fixture.createSharedClient();
+    const observer = fixture.createRuntimeClient();
     const gate = createProviderGate("E2E_SHARED_CANCEL");
     fixture.providerGate = gate;
     const session = await observer.sessions.create({ workspaceId: fixture.workspaceId });
@@ -320,8 +312,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
   }, 30_000);
 
   it("keeps a CLI question after process exit and consumes one answer from competing views", async () => {
-    const first = fixture.createSharedClient();
-    const second = fixture.createSharedClient();
+    const first = fixture.createRuntimeClient();
+    const second = fixture.createRuntimeClient();
     const session = await first.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "Shared CLI waiting",
@@ -341,16 +333,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       if (!run) throw new Error("CLI did not publish its run");
       expect(run.status).toBe("waiting");
       const runId = asRunId(run.id);
-      const pending = await first.interrupts.list({ rootRunId: runId });
-      const question = pending.items[0]?.interrupts[0];
-      if (!question || question.type !== "question")
-        throw new Error("CLI question was not retained");
-      const resume = {
-        runId,
-        responses: [
-          { itemId: question.itemId, response: { type: "answer" as const, answers: [["Yes"]] } },
-        ],
-      };
+      const set = await first.requests.openSet({ ...sessionKey(run), rootRunId: runId });
+      if (!set.condition) throw new Error("missing answer condition");
+      const resume = answerText({ ...set, condition: set.condition }, "Yes");
       const attempts = await Promise.allSettled([
         first.runs.respond(resume),
         second.runs.respond(resume),
@@ -362,18 +347,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       expect(rejected[0]?.reason).toSatisfy(
         (error: unknown) =>
           error instanceof RpcError &&
-          ["interrupt_not_open", "session_busy"].includes(error.data.type),
+          error.data.recovery === "refresh" &&
+          ["request_closed", "condition_stale", "run_finished"].includes(error.data.code),
       );
       const winner = accepted[0];
       if (!winner) throw new Error("no view acquired the waiting continuation");
-      const events = await collectRunEvents(originalOpeningEvents(winner.value));
-      expect(events.at(-1)?.event).toMatchObject({
-        type: "segment.finished",
-        run: { status: "finished", outcome: { kind: "completed" } },
+      expect(winner.value.rootRunId).toBe(runId);
+      await expect(awaitRun(first, { ...sessionKey(run), runId })).resolves.toMatchObject({
+        outcome: { kind: "completed" },
       });
-      await expect(first.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-        items: [],
-      });
+      expect((await first.requests.list({ ...sessionKey(run), rootRunId: runId })).items).toEqual(
+        [],
+      );
       await expect(
         first.runs.list({ sessionId: asSessionId(session.card.session.id) }),
       ).resolves.toMatchObject({

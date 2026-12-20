@@ -57,21 +57,24 @@ func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, co
 		})
 }
 
-func (c *Coordinator) RestorePortableSession(ctx context.Context, portable PortableSnapshot, complete operation.Reply[CatalogEntry]) error {
-	sessionID := portable.Session.ID
+func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, expected RestoreBasis, complete operation.Reply[Info]) error {
+	sessionID := snapshot.Session.ID()
 	releaseSession, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}
 	defer releaseSession()
-	workspace, release, err := c.bindWorkspace(portable.Session.CWD)
+	release, err := c.claimWorkspace(snapshot.Session.Workspace())
 	if err != nil {
 		return err
 	}
 	defer release()
-	snapshot, err := portable.CanonicalSnapshot(workspace)
+	current, err := c.CheckRestore(ctx, snapshot)
 	if err != nil {
 		return err
+	}
+	if current != expected {
+		return ErrRestoreChanged
 	}
 	planReplacement, err := c.prepareRestoredPlanReplacement(ctx, sessionID, plan.Document{Steps: snapshot.Plan, Source: snapshot.PlanSource})
 	if err != nil {
@@ -87,14 +90,14 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 				if err != nil {
 					return err
 				}
-				restore, err = newRestorePlan(snapshot, replacement, planReplacement)
+				restore, err = newRestorePlan(snapshot, expected, replacement, planReplacement)
 				if err != nil {
 					return err
 				}
 				if err := c.transientState.QuiesceSession(sessionID); err != nil {
 					return fmt.Errorf("sessions: quiesce process-local Session state before restore: %w", err)
 				}
-				return complete(ctx, func(tx context.Context) (CatalogEntry, error) {
+				return complete(ctx, func(tx context.Context) (Info, error) {
 					return c.writes.ApplyRestore(tx, restore)
 				})
 			})

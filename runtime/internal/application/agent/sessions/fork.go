@@ -14,10 +14,30 @@ import (
 )
 
 type ForkSpec struct {
-	ParentID              identity.SessionID
-	FromRunID             identity.RunID
-	Title                 string
-	ExpectedWorkspacePath string
+	ParentID    identity.SessionID
+	FromRunID   identity.RunID
+	Destination session.Draft
+	Basis       RestoreBasis
+}
+
+type ForkResult struct {
+	Child    CatalogEntry
+	Original ForkOrigin
+}
+
+type ForkOrigin struct {
+	Owner        string
+	SessionID    identity.SessionID
+	HistoryID    string
+	ThroughRunID identity.RunID
+	Runs         []RunCopy
+	Items        []ItemCopy
+	Plan         bool
+}
+type RunCopy struct{ Original, Copy identity.RunID }
+type ItemCopy struct {
+	Original, Copy identity.ItemID
+	Request        bool
 }
 
 type ForkSource struct {
@@ -54,6 +74,8 @@ type RunPlanBoundary struct {
 }
 
 type ForkMaterial struct {
+	Basis  RestoreBasis
+	Origin ForkOrigin
 	HistorySnapshot
 	PlanBoundaries []RunPlanBoundary
 }
@@ -85,7 +107,7 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 			return ForkBoundary{}, fmt.Errorf("sessions: terminal run %q has invalid message watermark %s", run.ID(), run.MessageMark())
 		}
 	}
-	boundary, err := transcript.TimelineFromRuns(runs).PortableBoundaryAt(fromRunID)
+	boundary, err := transcript.TimelineFromRuns(runs).BoundaryAt(fromRunID)
 	if err != nil {
 		return ForkBoundary{}, err
 	}
@@ -93,24 +115,29 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 	if !known {
 		return ForkBoundary{}, fmt.Errorf("sessions: fork boundary at %q has no message watermark", boundary.KeepRunID)
 	}
+	ids, err := transcript.TimelineFromRuns(runs).KeptRuns(fromRunID)
+	if err != nil {
+		return ForkBoundary{}, err
+	}
 	return ForkBoundary{
 		Messages: cloneSnapshotMessages(msgs[:keep]),
-		RunIDs:   boundary.RunIDs,
+		RunIDs:   ids,
 		RunID:    boundary.KeepRunID,
 	}, nil
 }
 
-func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operation.Reply[CatalogEntry]) error {
+func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operation.Reply[ForkResult]) error {
 	basis, err := c.readForkBasis(ctx, spec.ParentID, spec.FromRunID)
 	if err != nil {
 		return err
 	}
-	fork, err := c.prepareFork(spec, basis, false)
+	fork, err := c.prepareFork(ctx, spec, basis)
 	if err != nil {
 		return err
 	}
-	if err := complete(ctx, func(tx context.Context) (CatalogEntry, error) {
-		return c.writes.ApplyFork(tx, fork)
+	if err := complete(ctx, func(tx context.Context) (ForkResult, error) {
+		child, err := c.writes.ApplyFork(tx, fork)
+		return ForkResult{Child: child, Original: fork.Origin()}, err
 	}); err != nil {
 		return err
 	}
@@ -118,28 +145,29 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	return nil
 }
 
-func (c *Coordinator) prepareFork(spec ForkSpec, basis forkBasis, checkout bool) (ForkPlan, error) {
+func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis forkBasis) (ForkPlan, error) {
 	source, boundary := basis.material, basis.boundary
-	if spec.ExpectedWorkspacePath != "" && spec.ExpectedWorkspacePath != source.Session.Workspace().Path() {
+	if err := c.requireProject(ctx, spec.Destination.Project); err != nil {
+		return ForkPlan{}, err
+	}
+	if spec.Basis != source.Basis {
 		return ForkPlan{}, session.ErrRevisionConflict
 	}
 	planReplacement, err := c.prepareInitialPlanReplacement(source.planAt(boundary.RunID))
 	if err != nil {
 		return ForkPlan{}, err
 	}
-	child, err := source.Session.Fork(c.newID(), spec.Title, c.now())
+	child, err := source.Session.Fork(c.newID(), spec.Destination, c.now())
 	if err != nil {
 		return ForkPlan{}, err
-	}
-	var expectedRevision uint64
-	if checkout {
-		expectedRevision = source.Session.Revision()
 	}
 	forked, err := c.copyForkMaterial(source, child, boundary)
 	if err != nil {
 		return ForkPlan{}, err
 	}
-	return newForkPlan(source.Session, expectedRevision, forked, planReplacement)
+	forked.Origin.Owner = operation.ContentOwner(ctx)
+	forked.Origin.Plan = planReplacement != nil
+	return newForkPlan(source.Session, forked, planReplacement)
 }
 
 func (c *Coordinator) publishFork(forked HistorySnapshot, hasPlan bool) {

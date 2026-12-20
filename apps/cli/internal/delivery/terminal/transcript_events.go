@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -10,46 +11,113 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 )
 
-func (t *transcriptView) Apply(event conversation.Event) error {
-	return t.apply("", event)
-}
-
-func (t *transcriptView) ApplyRunEvent(envelope conversation.RunEvent) error {
-	if started, ok := envelope.Event.(conversation.SegmentStarted); ok {
-		t.history.Observe(started.Run)
+func acceptsTextPreview(snapshot conversation.SessionSnapshot, runID, itemID string) bool {
+	for _, block := range snapshot.Transcript {
+		if block.ID == itemID {
+			return false
+		}
 	}
-	return t.apply(envelope.RunID, envelope.Event)
+	run, ok := snapshot.RunByID(runID)
+	return ok && run.Status == protocol.RunStatusRunning
 }
 
-func (t *transcriptView) apply(runID string, event conversation.Event) error {
-	switch e := event.(type) {
-	case conversation.BlockStarted:
-		if e.Block.Kind == conversation.BlockAssistant || e.Block.Kind == conversation.BlockReasoning {
-			return t.begin(e.Block)
+// Only carry unfinished previews within a single watch. Other commits (including
+// a sibling finishing) replace the session window without restarting the output.
+func (t *transcriptView) retainPreviews(snapshot conversation.SessionSnapshot, previous *transcriptView, ended string) error {
+	for key, live := range t.tools {
+		old, ok := previous.tools[key]
+		if !ok || old.previewID == "" || old.previewID == ended {
+			continue
 		}
-		if e.Block.Kind == conversation.BlockTool {
-			return t.beginTool(e.Block)
+		from, to := old.block.rows[old.index], &live.block.rows[live.index]
+		to.log, to.call.Output = from.log, from.call.Output
+		live.offset, live.previewID, live.frozen = old.offset, old.previewID, old.frozen
+		t.tools[key] = live
+		live.block.refresh(to)
+		t.projectEntry(live.id)
+	}
+	for _, id := range previous.content.BlockIDs() {
+		entry := previous.entries[id]
+		old := entry.stream
+		if old == nil || old.previewID == ended || !acceptsTextPreview(snapshot, entry.origin.run, entry.origin.block) {
+			continue
 		}
-		t.sealToolGroup()
-	case conversation.BlockDelta:
-		key := conversation.BlockKey(runID, e.BlockID)
-		if live, ok := t.tools[key]; ok {
-			live.block.appendOutput(live.index, e.Text)
-			t.projectEntry(live.id)
-			return nil
+		if err := t.preview(protocol.PreviewDelta{
+			RunID: entry.origin.run, ItemID: entry.origin.block, PreviewID: old.previewID,
+			Channel: old.channel, Offset: "0", Text: old.block.source,
+		}); err != nil {
+			return err
 		}
-		return t.delta(key, e)
-	case conversation.ToolArgumentsDelta, conversation.RunProgress:
-	case conversation.BlockCompleted:
-		return t.complete(e.Block)
-	case conversation.SegmentFinished:
-		if e.Run.Status == protocol.RunStatusFinished {
-			t.settleRun(runID)
-		} else if len(e.Interrupts) != 0 {
-			t.sealToolGroup()
-		}
+		live := t.textStreams[conversation.BlockKey(entry.origin.run, entry.origin.block)]
+		live.frozen = old.frozen
 	}
 	return nil
+}
+
+func (t *transcriptView) hasPreview(id string) bool {
+	for _, tool := range t.tools {
+		if tool.previewID == id {
+			return true
+		}
+	}
+	for _, live := range t.textStreams {
+		if live.previewID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *transcriptView) preview(delta protocol.PreviewDelta) error {
+	key := conversation.BlockKey(delta.RunID, delta.ItemID)
+	if delta.Channel == "stdout" || delta.Channel == "stderr" {
+		live, ok := t.tools[key]
+		if !ok || live.frozen {
+			return nil
+		}
+		if live.previewID == "" {
+			live.previewID = delta.PreviewID
+		}
+		if live.previewID != delta.PreviewID || delta.Offset != strconv.Itoa(live.offset) {
+			live.frozen = true
+		} else {
+			live.block.appendOutput(live.index, delta.Text)
+			live.offset += len(delta.Text)
+			t.projectEntry(live.id)
+		}
+		t.tools[key] = live
+		return nil
+	}
+	if delta.Channel != "text" && delta.Channel != "summary" {
+		return nil
+	}
+	live := t.textStreams[key]
+	if live == nil {
+		if delta.Offset != "0" {
+			return nil
+		}
+		kind := conversation.BlockAssistant
+		if delta.Channel == "summary" {
+			kind = conversation.BlockReasoning
+		}
+		if err := t.begin(conversation.Block{ID: delta.ItemID, RunID: delta.RunID, Kind: kind, Status: conversation.BlockStatusRunning}); err != nil {
+			return err
+		}
+		live = t.textStreams[key]
+		live.previewID, live.channel = delta.PreviewID, delta.Channel
+	}
+	if live.frozen || live.previewID != delta.PreviewID || live.channel != delta.Channel {
+		return nil
+	}
+	if delta.Offset != strconv.Itoa(live.offset) {
+		live.frozen = true
+		return nil
+	}
+	if err := live.document.Append([]byte(delta.Text)); err != nil {
+		return err
+	}
+	live.offset += len(delta.Text)
+	return live.prepare(live.document.Snapshot())
 }
 
 func (t *transcriptView) begin(block conversation.Block) error {
@@ -67,11 +135,9 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
-	if block.Kind == conversation.BlockReasoning {
-		live.block.details = disclosureStreaming
-		if t.search.Query() != "" {
-			live.block.details = disclosureStreamingSearch
-		}
+	live.block.details = disclosureStreaming
+	if t.search.Query() != "" {
+		live.block.details = disclosureStreamingSearch
 	}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err
@@ -84,20 +150,6 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	}, liveEntry)
 	t.textStreams[key] = live
 	return nil
-}
-
-func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error {
-	live, ok := t.textStreams[key]
-	if !ok {
-		return fmt.Errorf("terminal transcript: delta for inactive text block %s", delta.BlockID)
-	}
-	if delta.Text == "" {
-		return fmt.Errorf("terminal transcript: stream text block %s: empty delta", delta.BlockID)
-	}
-	if err := live.document.Append([]byte(delta.Text)); err != nil {
-		return fmt.Errorf("terminal transcript: stream text block %s: %w", delta.BlockID, err)
-	}
-	return live.prepare(live.document.Snapshot())
 }
 
 func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
@@ -115,62 +167,6 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	*live.block = next
 	if live.onChange != nil {
 		live.onChange()
-	}
-	return nil
-}
-
-func (t *transcriptView) complete(block conversation.Block) error {
-	key := conversation.BlockKey(block.RunID, block.ID)
-	if _, live := t.textStreams[key]; live {
-		return t.completeStream(block)
-	}
-	if live, ok := t.tools[key]; ok {
-		if block.Kind != conversation.BlockTool || block.Tool == nil {
-			return fmt.Errorf("terminal transcript: tool block %s completed without its call", block.ID)
-		}
-		expanded := live.block.showingDetails()
-		live.block.update(live.index, *block.Tool)
-		t.projectEntry(live.id)
-		if expanded && !live.block.showingDetails() && t.Focused() && t.isSelected(live.id) {
-			t.revealSelected()
-		}
-		if live.toolEntry != t.activeToolGroup && !live.block.running() {
-			t.content.Complete(live.id)
-		}
-		delete(t.tools, key)
-		return nil
-	}
-	if block.Kind == conversation.BlockQuestion && t.revealAnsweredQuestion(block) {
-		return nil
-	}
-	return t.appendCompleted(block)
-}
-
-func (t *transcriptView) completeStream(block conversation.Block) error {
-	key := conversation.BlockKey(block.RunID, block.ID)
-	live, ok := t.textStreams[key]
-	if !ok {
-		return fmt.Errorf("terminal transcript: completion for inactive text block %s", block.ID)
-	}
-	if err := live.document.Finish(block.Text); err != nil {
-		return err
-	}
-	if live.block.details.automatic() {
-		live.block.details = disclosureCollapsed
-		if t.keepsSelection() || block.Status == conversation.BlockStatusIncomplete {
-			live.block.details = disclosureExpanded
-		} else if t.search.Query() != "" {
-			live.block.details = disclosureSearching
-		}
-	}
-	if err := live.prepare(live.document.Snapshot()); err != nil {
-		return err
-	}
-	t.finishMarkdown(live.id, live.block)
-	delete(t.textStreams, key)
-	for index, image := range block.Images {
-		id := t.append(t.presentImage(image))
-		t.entries[id].origin = entryOrigin{run: block.RunID, block: block.ID, part: index + 1}
 	}
 	return nil
 }
@@ -195,11 +191,4 @@ func (t *transcriptView) rejectLivePresentation() {
 	}
 	clear(t.tools)
 	t.finishPendingQuestions("")
-}
-
-func (t *transcriptView) settleRun(runID string) {
-	t.finishPendingQuestions(runID)
-	if t.activeToolGroup != nil && t.activeToolGroup.runID == runID {
-		t.sealToolGroup()
-	}
 }

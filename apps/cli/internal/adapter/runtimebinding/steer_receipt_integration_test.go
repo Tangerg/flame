@@ -24,14 +24,14 @@ import (
 
 func TestSteerReceiptNamesTheUserItemCommittedAtTheNextModelBoundary(t *testing.T) {
 	for _, mode := range []protocol.ApprovalMode{protocol.ApprovalModeYolo, protocol.ApprovalModeSafe} {
-		t.Run(string(mode), func(t *testing.T) { testSteerReceiptAtModelBoundary(t, mode, protocol.RunAcceptanceAccepted) })
+		t.Run(string(mode), func(t *testing.T) { testSteerReceiptAtModelBoundary(t, mode, "included") })
 	}
 	t.Run("retired", func(t *testing.T) {
-		testSteerReceiptAtModelBoundary(t, protocol.ApprovalModeYolo, protocol.RunAcceptanceRetired)
+		testSteerReceiptAtModelBoundary(t, protocol.ApprovalModeYolo, "expired")
 	})
 }
 
-func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, recoveryType protocol.RunAcceptanceType) {
+func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, recoveryType protocol.BodyState) {
 	configureIntegrationRuntime(t)
 	boundary := newSteerBoundaryProvider()
 	defer boundary.release()
@@ -80,12 +80,12 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		}
 	}()
 	mark("start requested")
-	opened, err := connection.StartRun(ctx, testStartRequest(session.ID, "steer admission probe"))
+	opened, err := connection.StartRun(ctx, testStartRequest(t, connection, session.ID, "steer admission probe"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	mark("start acknowledged; waiting for first provider")
-	t.Logf("steer accepted start: session=%s run=%s segment=%s", session.ID, opened.RunID, opened.SegmentID)
+	t.Logf("steer accepted start: session=%s run=%s", session.ID, opened.RunID)
 	select {
 	case <-boundary.firstEntered:
 	case <-ctx.Done():
@@ -102,11 +102,11 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		Message:     authoring.Message{Text: instruction},
 	})
 	receipt := unacknowledged.receipt
-	if recoveryType == protocol.RunAcceptanceAccepted {
+	if recoveryType == "included" {
 		unacknowledged.checkExpiredRecovery(t, ctx, connection, recoveryType)
 	}
 	mark("steer acknowledged")
-	t.Logf("steer accepted input: session=%s run=%s segment=%s item=%s", session.ID, opened.RunID, opened.SegmentID, receipt.UserItemID)
+	t.Logf("steer accepted input: session=%s run=%s item=%s", session.ID, opened.RunID, receipt.UserItemID)
 	accepted, err := connection.GetSession(ctx, session.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -120,30 +120,21 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	boundary.finishFirst.Do(func() { close(boundary.releaseFirst) })
 	if mode == protocol.ApprovalModeSafe {
 		mark("first provider released; waiting for approval stream")
-		for _, err := range opened.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		waiting, err := connection.GetSession(ctx, session.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		waiting := awaitRunBoundary(t, ctx, connection, session.ID, opened.RunID)
 		root, active := waiting.ActiveRun()
 		if !active || root.Status != protocol.RunStatusWaiting || len(waiting.Interrupts) != 1 ||
 			slices.ContainsFunc(waiting.Transcript, findReceiptItem) {
 			t.Fatalf("accepted steer crossed the model boundary before approval: %+v", waiting)
 		}
-		previousSegment := opened.SegmentID
-		mark("waiting snapshot validated; resume requested")
-		opened, err = connection.ResumeRun(ctx, conversation.ResumeRun{RunID: opened.RunID, Answers: []conversation.InterruptAnswer{{
-			ItemID: conversation.InterruptItemID(waiting.Interrupts[0]), Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove},
+		mark("waiting snapshot validated; response requested")
+		response, err := connection.RespondRun(ctx, conversation.RespondRun{CommandID: mutation.NewCommandID(), Decisions: conversation.InterruptDecisions{{
+			Interrupt: waiting.Interrupts[0], Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},
 		}}})
-		if err != nil || opened.SegmentID == previousSegment {
-			t.Fatalf("resume after accepted steer: segment=%s err=%v", opened.SegmentID, err)
+		if err != nil || response.RootRunID != opened.RunID || len(response.Resolutions) != 1 || response.Resolutions[0].RequestID != waiting.Interrupts[0].Target().RequestID {
+			t.Fatalf("response after accepted steer: %+v err=%v", response, err)
 		}
-		mark("resume acknowledged")
-		t.Logf("steer accepted resume: session=%s run=%s previous_segment=%s segment=%s", session.ID, opened.RunID, previousSegment, opened.SegmentID)
+		mark("response acknowledged")
+
 	}
 	mark("waiting for second provider")
 	select {
@@ -163,17 +154,13 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	}
 	boundary.finishSecond.Do(func() { close(boundary.releaseSecond) })
 	mark("second provider released; waiting for final stream")
-	for _, err := range opened.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	awaitRunBoundary(t, ctx, connection, session.ID, opened.RunID)
 	finished, err := connection.GetSession(ctx, session.ID)
 	if err != nil || !slices.ContainsFunc(finished.Transcript, findReceiptItem) {
 		t.Fatalf("finished Run lost its applied steer Item: %v", err)
 	}
-	if recoveryType == protocol.RunAcceptanceRetired {
-		if err := connection.DeleteSession(ctx, finished.Session.Deletion(mutation.NewCommandID())); err != nil {
+	if recoveryType == "expired" {
+		if err := connection.DeleteSession(ctx, finished.Session.Deletion(mutation.NewCommandID()), mutation.Initial); err != nil {
 			t.Fatal(err)
 		}
 		unacknowledged.checkExpiredRecovery(t, ctx, connection, recoveryType)
@@ -201,7 +188,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	t.Helper()
 	directory := t.TempDir()
 	now := time.Now()
-	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), func() time.Time { return now })
+	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,21 +216,23 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	return unacknowledgedSteer{pending: pending, receipt: receipt, directory: directory, policy: policy}
 }
 
-func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Context, connection *Connection, wantType protocol.RunAcceptanceType) {
+func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Context, connection *Connection, wantType protocol.BodyState) {
 	t.Helper()
 	sessionID, itemID := s.pending.SessionID(), s.receipt.UserItemID
-	query := protocol.GetRunAcceptanceRequest{
-		Namespace: s.pending.Replay().Namespace(), Key: string(s.pending.CommandID()), Operation: protocol.RunCommandSteer,
+	query := protocol.GetCommandRequest{Key: string(s.pending.CommandID())}
+	original, err := connection.GetCommand(ctx, query)
+	if err != nil {
+		t.Fatal(err)
 	}
-	original, err := connection.GetRunAcceptance(ctx, query)
-	if err != nil || original.Type != wantType || original.UserItemID != itemID {
-		t.Fatalf("Runtime acceptance after client expiry = %+v, %v; want %s Item %q", original, err, wantType, itemID)
+	sid, rootID, item, err := original.RunReferences(s.pending.Replay().Namespace(), "runs.steer", query.Key)
+	if err != nil || sid != sessionID || rootID != s.pending.Target().RunID || item != itemID || original.Body == nil || original.Body.State != wantType {
+		t.Fatalf("runtime evidence after client expiry = %+v, %v; want %s item %q", original, err, wantType, itemID)
 	}
 	reopened := openTestWorkbench(t, s.directory)
 	runtime := &steerRecoveryConnection{Connection: connection}
 	recovered, err := runworkflow.RecoverSteer(ctx, runtime, reopened, sessionID, s.policy)
 	result, accepted := recovered, recovered.Outcome() == mutation.Confirmed
-	if err != nil || !accepted || result.UserItemID() != itemID || result.Retired() != (wantType == protocol.RunAcceptanceRetired) || runtime.dispatches != 0 {
+	if err != nil || !accepted || result.UserItemID() != itemID || result.Retired() != (wantType == "expired") || runtime.dispatches != 0 {
 		t.Fatalf("recovered steer = %+v, %v; want %s Item %q with no dispatch (got %d)", result, err, wantType, itemID, runtime.dispatches)
 	}
 	if _, exists := reopened.PendingSteer(sessionID); exists {
@@ -295,8 +284,8 @@ func (d *steerDiagnostics) capture(phase string, inspection context.Context) {
 	observed, err := d.connection.GetSession(inspection, d.sessionID)
 	d.t.Logf("steer deadline session: snapshot=%+v error=%v", observed, err)
 	for _, run := range observed.Runs {
-		d.t.Logf("steer deadline run: id=%s segment=%s status=%s outcome=%s explanation=%s",
-			run.ID, run.ActiveSegmentID, run.Status, run.Outcome.Status, run.Outcome.Explanation())
+		d.t.Logf("steer deadline run: id=%s status=%s outcome=%s explanation=%s",
+			run.ID, run.Status, run.Outcome.Status, run.Outcome.Explanation())
 	}
 }
 

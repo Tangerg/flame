@@ -48,14 +48,18 @@ import {
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { type PlanStep } from "@/features/agent/public/sessionView";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
-import { ImageBlock, ReferenceBlock } from "@/features/chat/public/message/rendering";
+import {
+  AttachmentBlock,
+  ImageBlock,
+  ReferenceBlock,
+} from "@/features/chat/public/message/rendering";
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
+import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import {
   collapseWorkspaceDock,
@@ -74,6 +78,7 @@ export const TASK_OVERVIEW_ICON = "clipboard-list";
 const RESULT_BATCH = 3;
 
 function sourceRow({ id, block, imageNumber }: TaskSource) {
+  if (block.kind === "attachment") return <AttachmentBlock key={id} file={block} />;
   return block.kind === "image" ? (
     <ImageBlock key={id} mime={block.mime} data={block.data} imageNumber={imageNumber} record />
   ) : (
@@ -182,10 +187,10 @@ export function TaskOverview() {
     };
   }, []);
   const plan = useActiveSessionPlan();
-  const goal = useActiveGoalMaterial().value;
+  const goal = useActiveGoalMaterial().value?.current;
   const context = useContextUsage();
   const [, setReveal] = useTranscriptReveal();
-  const openInterrupt = useOpenInterrupt();
+  const openRequest = useOpenRequest();
   const showTranscript = useShowTranscript();
   const resolveRenderer = useStandaloneToolResult();
   const rendererTitle = useRendererTitle();
@@ -276,10 +281,7 @@ export function TaskOverview() {
       : undefined;
 
   return (
-    <Panel
-      label={t("taskOverview.title")}
-      className={stylex.props(styles.summary).className}
-    >
+    <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
       <Metadata role="status" aria-atomic="true" className={readStatus ? undefined : "sr-only"}>
         {readStatus}
       </Metadata>
@@ -296,9 +298,7 @@ export function TaskOverview() {
               <RecordButton
                 key={input.itemId}
                 disabled={!inputs.isCurrent}
-                onClick={({ currentTarget }) =>
-                  openInterrupt?.(input, currentTarget)
-                }
+                onClick={({ currentTarget }) => openRequest?.(input, currentTarget)}
               >
                 <RecordSummary title={<bdi>{title}</bdi>} />
               </RecordButton>
@@ -343,9 +343,9 @@ export function TaskOverview() {
               <RecordSummary
                 title={outcomeTitle}
                 description={
-                  outcomeReason && outcomeReason !== t("runError.unknown")
-                    ? <bdi>{outcomeReason}</bdi>
-                    : undefined
+                  outcomeReason && outcomeReason !== t("runError.unknown") ? (
+                    <bdi>{outcomeReason}</bdi>
+                  ) : undefined
                 }
               />
             </RecordButton>
@@ -478,17 +478,23 @@ export function TaskOverview() {
       )}
       {folder?.path && (
         <PanelSection title={t("session.environment.label")}>
-          <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
+          <EnvironmentDetails
+            workspaceId={folder.id}
+            path={folder.path}
+            available={folder.availability === "available"}
+          />
         </PanelSection>
       )}
       {context && (
         <dl {...stylex.props(styles.usage, typeStep.uiSm)}>
           <dt {...stylex.props(vocab.muted)}>{t("taskOverview.context")}</dt>
           <dd {...stylex.props(styles.usageValue, vocab.figures)}>
-            <bdi title={t("context.usage.statusLeft", {
-              percent: context.percent,
-              remaining: context.remainingPercent,
-            })}>
+            <bdi
+              title={t("context.usage.statusLeft", {
+                percent: context.percent,
+                remaining: context.remainingPercent,
+              })}
+            >
               {context.percent}%
             </bdi>
             <span {...stylex.props(vocab.muted)}>

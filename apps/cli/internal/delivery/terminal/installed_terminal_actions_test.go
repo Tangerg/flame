@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -30,14 +31,14 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	const changed = "Updated after export"
 	invokeTerminalAction(t, host, "/rename "+original)
 	host.Shows(t, "renamed session to "+original)
-	invokeTerminalAction(t, host, "/export json original.json")
+	invokeTerminalAction(t, host, "/export archive original.json")
 	host.Shows(t, "exported session")
 	data, err := os.ReadFile(filepath.Join(localDirectory, "original.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var archive protocol.SessionArtifact
-	if _, err := protocol.DecodeRequest(data, &archive); err != nil {
+	var archive protocol.Archive
+	if err := json.Unmarshal(data, &archive); err != nil {
 		t.Fatal(err)
 	}
 	if archive.Session.ID != source.ID || archive.Session.Title != original {
@@ -48,13 +49,14 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 
 	invokeTerminalAction(t, host, "/import original.json")
 	host.Shows(t, "Import and replace")
-	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
-		InstallationID: trajectory.ID, Enabled: false,
-	}, ""); err != nil {
+	disabled, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
+		ReleaseID: protocol.ReleaseID{InstallationID: trajectory.ID, Release: trajectory.Selected.Digest}, Version: trajectory.Version, Enabled: false,
+	}, "")
+	if err != nil {
 		t.Fatal(err)
 	}
 	host.Hides(t, "Import and replace")
-	invokeTerminalAction(t, host, "/export json withdrawn.json")
+	invokeTerminalAction(t, host, "/export archive withdrawn.json")
 	host.Shows(t, "unknown command: /export")
 	if _, err := os.Stat(filepath.Join(localDirectory, "withdrawn.json")); !os.IsNotExist(err) {
 		t.Fatalf("withdrawn export created a file: %v", err)
@@ -67,7 +69,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	host.Press(input.Esc)
 	host.Press(input.Esc)
 	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
-		InstallationID: trajectory.ID, Enabled: true,
+		ReleaseID: protocol.ReleaseID{InstallationID: trajectory.ID, Release: trajectory.Selected.Digest}, Version: disabled.Version, Enabled: true,
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -133,44 +135,46 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	host.Shows(t, "feedback recorded")
 	close(notifications)
 
-	request, err := json.Marshal(protocol.ExportTrajectoryRequest{SessionID: source.ID})
+	request, err := json.Marshal(protocol.ListTrajectoryRequest{SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID}, ItemID: reply.ID, Kind: "item"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := connection.QueryJSON(ctx, "sessions.exportTrajectory", request)
+	data, err := connection.QueryJSON(ctx, "trajectory.list", request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var result protocol.ExportTrajectoryResponse
+	var result protocol.Page[protocol.Trace]
 	if err := json.Unmarshal(data, &result); err != nil {
 		t.Fatal(err)
 	}
-	notes := result.Trajectory.Annotations
+	if len(result.Data) != 1 || result.Data[0].RunID != reply.RunID || result.Data[0].ItemID != reply.ID {
+		t.Fatalf("unexpected trace: %+v", result)
+	}
+	notes := result.Data[0].Annotations
 	if len(notes) != 1 {
 		t.Fatalf("expected one annotation, got %+v", notes)
 	}
 	vote := notes[0]
-	contribution := feedback.Selected.TerminalViews[0].Contribution
-	expected := extension.ContributionSource{InstallationID: feedback.ID, Release: feedback.Selected.Digest, Contribution: contribution}
-	if vote.SessionID != source.ID || vote.RunID != reply.RunID || vote.ItemID != reply.ID || vote.Source.ContributionSource != expected {
+	contribution := feedback.Release.TerminalViews[0].ContributionID
+	if vote.SessionID != source.ID || vote.Target.ID != reply.ID || vote.Source.InstallationID != feedback.ID || vote.Source.Release != feedback.Selected.Digest || vote.Source.ContributionID != contribution {
 		t.Fatalf("feedback attached to the wrong source or item: %+v", vote)
 	}
 	var signal map[string]string
-	if err := json.Unmarshal(vote.Content, &signal); err != nil || signal["text"] != note || signal["rating"] != "positive" {
+	if err := json.Unmarshal(vote.Payload, &signal); err != nil || signal["text"] != note || signal["rating"] != "positive" {
 		t.Fatalf("invalid annotation: %+v, %v", signal, err)
 	}
 }
 
-func terminalActionInstallation(t *testing.T, connection *runtimebinding.Connection, name string) protocol.PluginInstallation {
+func terminalActionInstallation(t *testing.T, connection *runtimebinding.Connection, name string) pluginview.Package {
 	t.Helper()
-	installations, err := connection.ListPlugins(t.Context())
+	installations, err := pluginview.Packages(t.Context(), connection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	index := slices.IndexFunc(installations, func(installation protocol.PluginInstallation) bool {
+	index := slices.IndexFunc(installations, func(installation pluginview.Package) bool {
 		return installation.Selected.Name == name && installation.Presentation == protocol.PluginPresentationAdmitted
 	})
-	if index < 0 || len(installations[index].Selected.TerminalViews) == 0 {
+	if index < 0 || len(installations[index].Release.TerminalViews) == 0 {
 		t.Fatalf("the distribution did not admit terminal views for %s", name)
 	}
 	return installations[index]

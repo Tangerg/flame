@@ -5,7 +5,9 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/layout"
 )
 
@@ -15,25 +17,26 @@ type worktreeChoice struct {
 }
 
 type worktreeCreation struct {
-	commandID authoring.CommandID
-	guard     authoring.ReplayGuard
-	request   protocol.CreateTaskWorktreeRequest
+	commandID  authoring.CommandID
+	guard      authoring.ReplayGuard
+	sourcePath string
+	request    protocol.CreateTaskRequest
 }
 
 func (a *app) chooseAgentWorktree(d *agentDashboard) {
 	b := a.sessions
-	workspace := d.workspace
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.TaskWorktreeCatalog, error) {
-		return b.runtime.ListTaskWorktrees(ctx, workspace)
-	}, func(catalog protocol.TaskWorktreeCatalog, err error) {
-		if !b.dashboardOpen() || b.pane.dashboard != d || d.workspace != workspace {
+	location := d.workspace
+	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (workspace.TaskCatalog, error) {
+		return b.runtime.ListTaskWorktrees(ctx, location)
+	}, func(catalog workspace.TaskCatalog, err error) {
+		if !b.dashboardOpen() || b.pane.dashboard != d || d.workspace != location {
 			return
 		}
 		if err != nil {
 			b.catalogNotice(err.Error())
 			return
 		}
-		if catalog.Source == nil {
+		if catalog.Source.ID == "" {
 			b.catalogNotice("choose a Git workspace with ctrl+l first")
 			return
 		}
@@ -43,9 +46,9 @@ func (a *app) chooseAgentWorktree(d *agentDashboard) {
 	}
 }
 
-func (a *app) showAgentWorktrees(d *agentDashboard, catalog protocol.TaskWorktreeCatalog) {
+func (a *app) showAgentWorktrees(d *agentDashboard, catalog workspace.TaskCatalog) {
 	b := a.sessions
-	source := *catalog.Source
+	source := catalog.Source
 	create := worktreeChoice{
 		label: "+ New worktree from HEAD", detail: source.Path,
 		selectTarget: func() {
@@ -58,16 +61,16 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog protocol.TaskWorktre
 				}
 				b.createAgentWorktree(d, worktreeCreation{
 					commandID: mutation.NewCommandID(), guard: guard,
-					request: protocol.CreateTaskWorktreeRequest{Source: source, Base: "HEAD"},
+					sourcePath: source.Path, request: protocol.CreateTaskRequest{SourceID: source.ID, Revision: catalog.Revision, Base: "HEAD"},
 				})
 			})
 		},
 	}
-	if pending := b.pendingWorktree; pending != nil && b.replayPolicy.Replayable(pending.guard) {
+	if pending := b.pendingWorktree; pending != nil && b.replayPolicy.SameStore(pending.guard) {
 		create = worktreeChoice{
-			label: "Resolve previous worktree creation", detail: pending.request.Source.Path,
+			label: "Resolve previous worktree creation", detail: pending.sourcePath,
 			selectTarget: func() {
-				a.confirm.ask("Pending worktree", "Retry the same creation request?", "Retry", pending.request.Source.Path, func() {
+				a.confirm.ask("Pending worktree", "Check the original worktree request?", "Check", pending.sourcePath, func() {
 					b.createAgentWorktree(d, *pending)
 				})
 			},
@@ -78,12 +81,11 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog protocol.TaskWorktre
 		selectTarget: func() { d.dispatchIn(source.Path) },
 	}}
 	for _, task := range catalog.Tasks {
-		if task.Available && task.Source.Path == source.Path {
-			items = append(items, worktreeChoice{
-				label: "Worktree · " + shortIdentity(task.ID) + " · " + task.Base, detail: task.Workspace.Path,
-				selectTarget: func() { d.dispatchIn(task.Workspace.Path) },
-			})
-		}
+
+		items = append(items, worktreeChoice{
+			label: "Worktree · " + shortIdentity(task.ID) + " · " + task.BaseCommit, detail: task.Workspace.Path,
+			selectTarget: func() { d.dispatchIn(task.Workspace.Path) },
+		})
 	}
 	b.worktrees = newPickerDialog(pickerDialogConfig[worktreeChoice]{
 		stack: b.stack, theme: b.theme, glyphs: b.glyphs, title: "Task worktrees", search: "search worktrees",
@@ -96,13 +98,16 @@ func (a *app) showAgentWorktrees(d *agentDashboard, catalog protocol.TaskWorktre
 }
 
 func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktreeCreation) {
-	workspace, target := d.workspace, d.target
+	location, target := d.workspace, d.target
 	draft := d.editor.Controller().Text()
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.TaskWorktree, error) {
-		return mutation.Submit(ctx, b.replayPolicy, creation.guard, func(ctx context.Context) (protocol.TaskWorktree, error) {
-			return b.runtime.CreateTaskWorktree(ctx, creation.commandID, creation.request)
-		})
-	}, func(task protocol.TaskWorktree, err error) {
+	retained := b.pendingWorktree != nil && b.pendingWorktree.commandID == creation.commandID
+	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (workspace.TaskDirectory, error) {
+		mode, err := b.replayPolicy.Delivery(creation.guard, retained)
+		if err != nil {
+			return workspace.TaskDirectory{}, err
+		}
+		return b.runtime.CreateTaskWorktree(ctx, creation.commandID, creation.request, mode)
+	}, func(task workspace.TaskDirectory, err error) {
 		b.pendingWorktree = nil
 		if mutation.OutcomeUnknown(err) {
 			b.pendingWorktree = &creation
@@ -113,11 +118,11 @@ func (b *sessionBrowser) createAgentWorktree(d *agentDashboard, creation worktre
 			b.catalogNotice(err.Error())
 			return
 		}
-		if !task.Available {
+		if !task.Workspace.IsAvailable() {
 			b.catalogNotice("created worktree unavailable · " + task.Workspace.Path)
 			return
 		}
-		if b.dashboardOpen() && b.pane.dashboard == d && workspace == d.workspace && target == d.target && draft == d.editor.Controller().Text() {
+		if b.dashboardOpen() && b.pane.dashboard == d && location == d.workspace && target == d.target && draft == d.editor.Controller().Text() {
 			d.dispatchIn(task.Workspace.Path)
 		}
 		b.catalogNotice("worktree ready · " + task.Workspace.Path)

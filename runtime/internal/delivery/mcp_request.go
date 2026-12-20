@@ -1,140 +1,114 @@
 package delivery
 
 import (
-	"fmt"
+	"context"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func mcpServerInputFromCandidate(in protocol.MCPServerCandidate) (mcpapp.ServerInput, error) {
-	name, err := parseMCPServerName(in.Name)
+func parseMCPServerID(key string) (mcpserver.ID, error) {
+	id, err := mcpserver.ParseKey(key)
 	if err != nil {
-		return mcpapp.ServerInput{}, err
-	}
-	connection, err := mcpConnectionInputFromWire(in.Connection)
-	if err != nil {
-		return mcpapp.ServerInput{}, err
-	}
-	return mcpapp.ServerInput{
-		Name:             name,
-		Enabled:          in.Enabled,
-		Description:      in.Description,
-		Connection:       connection,
-		HandshakeSeconds: in.HandshakeSeconds,
-	}, nil
-}
-
-func parseMCPServerName(raw string) (mcpserver.ServerName, error) {
-	name, err := mcpserver.ParseServerName(raw)
-	if err != nil {
-		return mcpserver.ServerName{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	}
-	return name, nil
-}
-
-func mcpServerIDFromWire(in protocol.MCPServerID) (mcpserver.ID, error) {
-	var origin mcpserver.Origin
-	switch in.Origin.Type {
-	case protocol.MCPOriginUser:
-		if in.Origin.InstallationID != "" {
-			return mcpserver.ID{}, protocol.NewFailure(protocol.ErrInvalidParams, "user MCP origin carries no installation")
-		}
-		origin = mcpserver.UserOrigin()
-	case protocol.MCPOriginInstallation:
-		installation, err := identity.ParseInstallation(in.Origin.InstallationID)
-		if err != nil {
-			return mcpserver.ID{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-		}
-		if origin, err = mcpserver.InstallationOrigin(installation); err != nil {
-			return mcpserver.ID{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-		}
-	default:
-		return mcpserver.ID{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown MCP origin %q", in.Origin.Type))
-	}
-	name, err := parseMCPServerName(in.Name)
-	if err != nil {
-		return mcpserver.ID{}, err
-	}
-	id, err := mcpserver.NewID(origin, name)
-	if err != nil {
-		return mcpserver.ID{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+		return mcpserver.ID{}, protocol.ErrInvalidParams
 	}
 	return id, nil
 }
 
-func mcpDirectoryTargetFromWire(in protocol.MCPDirectoryTarget) (mcpapp.DirectoryTarget, error) {
-	server, err := mcpServerIDFromWire(in.Server)
+func mcpTarget(in protocol.MCPServerTarget) (mcpapp.DirectoryTarget, error) {
+	id, err := parseMCPServerID(in.ServerID)
+	if err != nil || in.Version == "" {
+		return mcpapp.DirectoryTarget{}, protocol.ErrInvalidParams
+	}
+	return mcpapp.DirectoryTarget{Server: id, Version: in.Version}, nil
+}
+
+func (s *Handler) mcpDraft(ctx context.Context, in protocol.MCPServerDraft) (mcpapp.ServerInput, error) {
+	name, err := mcpserver.ParseServerName(in.Name)
 	if err != nil {
-		return mcpapp.DirectoryTarget{}, err
+		return mcpapp.ServerInput{}, protocol.InvalidParameters(err)
 	}
-	return mcpapp.DirectoryTarget{Server: server, Revision: in.ExpectedRevision}, nil
+	connection, err := s.mcpConnection(ctx, in.Connection)
+	if err != nil {
+		return mcpapp.ServerInput{}, err
+	}
+	return mcpapp.ServerInput{Name: name, Enabled: in.Enabled, Description: in.Description, Connection: connection, HandshakeMS: in.HandshakeMS}, nil
 }
 
-func mcpServerPatchFromRequest(in protocol.UpdateMCPServerRequest) (mcpapp.ServerPatch, error) {
-	patch := mcpapp.ServerPatch{
-		Enabled:          in.Enabled,
-		Description:      in.Description,
-		HandshakeSeconds: in.HandshakeSeconds,
-	}
-	if in.Connection != nil {
-		connection, err := mcpConnectionInputFromWire(*in.Connection)
+func (s *Handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWrite) (mcpserver.ConnectionChange, error) {
+	var change mcpserver.ConnectionChange
+	switch in.Transport {
+	case protocol.MCPTransportHTTP:
+		change.Transport = mcpserver.TransportStreamableHTTP
+		change.URL = in.URL
+		if in.Authorization != nil {
+			slot, err := mcpSlot(*in.Authorization)
+			if err != nil {
+				return change, err
+			}
+			change.Authorization = &slot
+		}
+		slots, err := mcpSlots(in.Headers)
 		if err != nil {
-			return mcpapp.ServerPatch{}, err
+			return change, err
 		}
-		patch.Connection = &connection
-	}
-	return patch, nil
-}
-
-func mcpConnectionInputFromWire(in protocol.MCPConnectionInput) (mcpapp.ConnectionInput, error) {
-	transport, ok := mcpTransportFromWire(in.Type)
-	if !ok {
-		return mcpapp.ConnectionInput{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown MCP transport %q", in.Type))
-	}
-	var input mcpapp.ConnectionInput
-	var err error
-	if in.Authorization != nil {
-		if input.Authorization, err = secretChangeFromWire("authorization", in.Authorization.Type, in.Authorization.Value); err != nil {
-			return mcpapp.ConnectionInput{}, err
-		}
-	}
-	if in.Headers != nil {
-		if input.Headers, err = secretChangeFromWire("headers", in.Headers.Type, in.Headers.Value); err != nil {
-			return mcpapp.ConnectionInput{}, err
-		}
-	}
-	if in.Env != nil {
-		if input.Environment, err = secretChangeFromWire("environment", in.Env.Type, in.Env.Value); err != nil {
-			return mcpapp.ConnectionInput{}, err
-		}
-	}
-	input.Transport, input.URL, input.Command, input.Args, input.Dir = transport, in.URL, in.Command, in.Args, in.Dir
-	return input, nil
-}
-
-func secretChangeFromWire[T any](name string, kind protocol.MCPSecretChangeType, value T) (*mcpapp.SecretChange[T], error) {
-	change := mcpapp.SecretChange[T]{Value: value}
-	switch kind {
-	case protocol.MCPSecretSet:
-		change.Kind = mcpapp.SecretSet
-	case protocol.MCPSecretClear:
-		change.Kind = mcpapp.SecretClear
-	default:
-		return nil, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown MCP %s change %q", name, kind))
-	}
-	return &change, nil
-}
-
-func mcpTransportFromWire(transport protocol.MCPTransport) (mcpserver.Transport, bool) {
-	switch transport {
+		change.Headers = slots
 	case protocol.MCPTransportStdio:
-		return mcpserver.TransportStdio, true
-	case protocol.MCPTransportStreamableHTTP:
-		return mcpserver.TransportStreamableHTTP, true
+		if _, delegated := operation.ActorFrom(ctx); delegated {
+			return change, protocol.ErrLaunchForbidden
+		}
+		if in.Executable == nil || in.Args == nil {
+			return change, protocol.ErrInvalidParams
+		}
+		change.Transport = mcpserver.TransportStdio
+		var dir string
+		if in.WorkspaceID != "" {
+			workspace, err := s.workspaceDiscovery.Require(ctx, in.WorkspaceID)
+			if err != nil {
+				return change, protocol.ErrLaunchForbidden
+			}
+			dir = workspace.Path()
+		}
+		process, err := s.mcp.Process(ctx, in.Executable.ID, in.Executable.Version, in.Args, in.WorkspaceID, dir)
+		if err != nil {
+			return change, wireMCPError(err)
+		}
+		change.Process = process
+		slots, err := mcpSlots(in.Env)
+		if err != nil {
+			return change, err
+		}
+		change.Environment = slots
 	default:
-		return "", false
+		return change, protocol.ErrInvalidParams
 	}
+	return change, nil
+}
+
+func mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit, error) {
+	edits := make(map[string]mcpserver.SlotEdit, len(in))
+	for name, edit := range in {
+		slot, err := mcpSlot(edit)
+		if err != nil {
+			return nil, err
+		}
+		edits[name] = slot
+	}
+	return edits, nil
+}
+
+func mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
+	switch edit.Op {
+	case protocol.SecretSet:
+		if edit.Value != nil && edit.SecretID == "" {
+			return mcpserver.SlotEdit{Value: edit.Value}, nil
+		}
+	case protocol.SecretClear:
+		if edit.Value == nil && edit.SecretID == "" {
+			return mcpserver.SlotEdit{}, nil
+		}
+	}
+	return mcpserver.SlotEdit{}, protocol.ErrSecretInvalid
 }

@@ -16,6 +16,7 @@ type RunRequest interface {
 	Execution() Execution
 	FiredAt() time.Time
 	Invocation() framecall.Invocation
+	Scope() string
 	validateCapture() error
 }
 
@@ -23,11 +24,15 @@ type runCapture struct {
 	execution  Execution
 	firedAt    time.Time
 	invocation framecall.Invocation
+	scope      string
 }
 
 func (c runCapture) validateCapture() error {
 	if err := extension.ValidateInvocation(c.invocation); err != nil {
 		return err
+	}
+	if c.scope == "" {
+		return errors.New("schedule: missing command scope")
 	}
 	if c.firedAt.IsZero() {
 		return errors.New("schedule: firing time is required")
@@ -35,6 +40,7 @@ func (c runCapture) validateCapture() error {
 	return nil
 }
 
+func (c runCapture) Scope() string                    { return c.scope }
 func (c runCapture) Execution() Execution             { return c.execution }
 func (c runCapture) FiredAt() time.Time               { return c.firedAt }
 func (c runCapture) Invocation() framecall.Invocation { return c.invocation }

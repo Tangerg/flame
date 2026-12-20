@@ -20,6 +20,10 @@ type StagedContent struct {
 }
 
 type ContentStore interface {
-	PublishContent(context.Context, StagedContent, time.Time) error
+	PublishContent(context.Context, string, StagedContent, time.Time) error
 	ReadContent(context.Context, string, time.Time) (StagedContent, bool, error)
 }
+
+// Recovery can run without the original principal in its context. Capture
+// this namespace with the accepted intent, before any external write.
+func ContentOwner(ctx context.Context) string { return ScopedKey(ctx, "content") }

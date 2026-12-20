@@ -1,7 +1,8 @@
 export const de: Record<string, string> = {
   "providers.connection.remove": "Gespeicherte Verbindung entfernen",
   "providers.connection.remove.title": "Gespeicherte Verbindung entfernen?",
-  "providers.connection.remove.body": "Flame entfernt die gespeicherte Basis-URL und den API-Schlüssel für {{provider}}.",
+  "providers.connection.remove.body":
+    "Flame entfernt die gespeicherte Basis-URL und den API-Schlüssel für {{provider}}.",
   "providers.connection.removed": "Gespeicherte Verbindung entfernt.",
   "providers.apiKey.replace": "API-Schlüssel ersetzen…",
   "providers.apiKey.clear": "Gespeicherten Schlüssel entfernen",
@@ -19,7 +20,9 @@ export const de: Record<string, string> = {
   "providers.baseUrl.invalid":
     "Verwende eine HTTP(S)-URL ohne Zugangsdaten, Abfrage oder Fragment.",
   "providers.baseUrl.aria": "{{provider}} Basis-URL",
-  "providers.key": "Schlüssel {{masked}}",
+  "providers.key": "API-Schlüssel konfiguriert",
+  "providers.testOutcome.unknown":
+    "Das Ergebnis des Verbindungstests ist unbekannt.",
   "providers.save": "Speichern",
   "providers.saving": "Wird gespeichert…",
   "providers.test": "Testen",

@@ -8,14 +8,15 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/go-sdk/jsonrpc"
 	"github.com/Tangerg/sse"
 	"go.opentelemetry.io/otel/trace"
 )
-
-const heartbeatInterval = 15 * time.Second
 
 // ctx cancellation cannot interrupt an in-flight net/http Write, so a stalled
 // client would park this goroutine and block shutdown; a per-frame deadline makes
@@ -68,7 +69,7 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 		<-settled
 	}()
 
-	ticker := time.NewTicker(heartbeatInterval)
+	ticker := time.NewTicker(delivery.StreamHeartbeat)
 	defer ticker.Stop()
 
 	for {
@@ -110,6 +111,9 @@ func writeSSEMessage(sw *sse.Writer, eventID string, message jsonrpc.Message) er
 	body, err := jsonrpc.EncodeMessage(message)
 	if err != nil {
 		return err
+	}
+	if len(body) > protocol.MaximumMessageBytes {
+		return fmt.Errorf("stream: frame exceeds %d bytes", protocol.MaximumMessageBytes)
 	}
 	event := sse.Message{Data: body, Event: "rpc"}
 	if eventID != "" {

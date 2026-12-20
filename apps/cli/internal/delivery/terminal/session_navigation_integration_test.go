@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,11 +14,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -136,7 +137,7 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 	host.Shows(t, "Ask flame")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	changes, err := connection.Subscribe(ctx, changefeed.Subscription{Topics: []protocol.RuntimeTopic{protocol.TopicSessionsChanged}})
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicSessions}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slices.Contains(event.SessionIDs, source.ID) {
+		if event.Invalidate != nil && event.Invalidate.Ref != nil && *event.Invalidate.Ref == (protocol.Ref{Type: "Session", ID: source.ID}) {
 			break
 		}
 	}
@@ -224,7 +225,7 @@ type delayedSessionNotifications struct {
 	resume <-chan struct{}
 }
 
-func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription changefeed.Subscription) (changefeed.EventStream, error) {
+func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription protocol.WatchRuntimeRequest) (iter.Seq2[protocol.CatalogEvent, error], error) {
 	select {
 	case <-s.resume:
 		return s.Connection.Subscribe(ctx, subscription)
@@ -233,31 +234,31 @@ func (s delayedSessionNotifications) Subscribe(ctx context.Context, subscription
 	}
 }
 
-func openSessionNavigationRuntime(t *testing.T) (*runtimebinding.Connection, conversation.Session) {
+func openSessionNavigationRuntime(t *testing.T, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("session navigation called the model provider")
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(provider.Close)
-	return openTerminalIntegrationRuntime(t, provider.URL)
+	return openTerminalIntegrationRuntime(t, provider.URL, executables...)
 }
 
-func openTerminalIntegrationRuntime(t *testing.T, providerURL string) (*runtimebinding.Connection, conversation.Session) {
+func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", "deepseek-chat")
 	t.Setenv("FLAME_APIKEY", "integration-key")
 	t.Setenv("FLAME_BASEURL", providerURL)
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
-	owner := runtimebinding.NewOwner(runtimebinding.Config{ClientVersion: "test"})
+	remote := runtimefixture.StartService(t, workspace, os.Environ(), executables...)
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)
 		}
 	})
-	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
+	connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 	if err != nil {
 		t.Fatal(err)
 	}

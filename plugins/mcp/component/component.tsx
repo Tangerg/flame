@@ -30,7 +30,7 @@ import { ServerRow } from "./serverRow";
 import { ServerForm } from "./serverForm";
 import { JsonImport } from "./jsonImport";
 import { ReadStatus } from "./feedback";
-import { serverKey } from "./model";
+
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -72,18 +72,16 @@ function McpServersPane({
   const needle = filter.trim().toLowerCase();
   const rows = (servers ?? []).map((server) => ({
     server,
-    matches: server.id.name.toLowerCase().includes(needle),
+    matches: server.name.toLowerCase().includes(needle),
   }));
   const groups = [
     {
       title: "mcp.group.user",
-      rows: rows.filter(({ server }) => server.id.origin.type === "user"),
+      rows: rows.filter(({ server }) => server.origin === "user"),
     },
     {
       title: "mcp.group.plugin",
-      rows: rows.filter(
-        ({ server }) => server.id.origin.type === "installation",
-      ),
+      rows: rows.filter(({ server }) => server.origin === "installation"),
     },
   ];
   const hasMatches = rows.some(({ matches }) => matches);
@@ -185,11 +183,7 @@ function McpServersPane({
                   style={serverList}
                 >
                   {entries.map(({ server, matches }) => (
-                    <div
-                      key={serverKey(server.id)}
-                      role="listitem"
-                      hidden={!matches}
-                    >
+                    <div key={server.id} role="listitem" hidden={!matches}>
                       <ServerRow
                         context={context}
                         settings={settings}

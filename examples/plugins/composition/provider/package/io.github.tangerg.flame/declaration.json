@@ -72,6 +72,16 @@
           "label": "Provider summary"
         }
       }
+    },
+    {
+      "id": "overview",
+      "contract": "io.github.tangerg.flame/contracts/summary.json",
+      "value": {
+        "component": "summary",
+        "props": {
+          "label": "Provider overview"
+        }
+      }
     }
   ]
 }

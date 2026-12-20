@@ -316,3 +316,10 @@ type CommandDecision struct {
 	InjectContext    string         `json:"injectContext,omitempty"`
 	RewriteArguments string         `json:"rewriteArguments,omitempty"`
 }
+
+func (h Hook) EffectiveTimeoutMillis() int {
+	if h.Command != "" && h.TimeoutMillis == 0 {
+		return 30_000
+	}
+	return h.TimeoutMillis
+}

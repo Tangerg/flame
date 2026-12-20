@@ -20,9 +20,9 @@ function toProjectSummary(project: Project): ProjectSummary {
   return {
     id: project.id,
     name: project.name,
-    instructions: project.instructions ?? "",
-    archived: project.archived ?? false,
-    revision: project.revision,
+    instructions: project.instructions,
+    archived: project.archived,
+    version: project.version,
     time: project.updatedAt,
   };
 }
@@ -67,7 +67,7 @@ export function createRuntimeProjectCommands(runtimeClient: () => FlameClient): 
     async update(project, patch) {
       await runtimeClient().projects.update({
         projectId: project.id,
-        expectedRevision: project.revision,
+        version: project.version,
         ...patch,
       });
       await invalidateProjects();

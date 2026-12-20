@@ -35,7 +35,7 @@ func pluginCLIInvocation(t *testing.T, runtime *poMCPRuntime) func(...string) ([
 	const token = "cli-plugin-acceptance-token"
 	discovery := runtime.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
+		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,17 +67,17 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
+	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
 	runCLI := pluginCLICommand(t, r)
 	call := func(request protocol.CallPluginRequest, key string) string {
 		t.Helper()
 		output := runCLI("plugins", "call", "--request", generatedJSON(t, request).String(), "--command-id", key)
-		var reply protocol.CallPluginResponse
-		if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil || reply.Failure != nil || reply.Output == "" {
+		var reply protocol.PluginOutput
+		if err := json.Unmarshal(output, &reply, json.RejectUnknownMembers(true)); err != nil || len(reply.Output) == 0 {
 			t.Fatalf("CLI lost the private business result: %s, %v", output, err)
 		}
-		return reply.Output
+		return string(reply.Output)
 	}
 	creation := call(scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Title: "CLI callback", Instructions: "Complete the original captured work.", Cwd: cfg.defaultWorkspacePath, Cron: "0 0 1 1 *", TimeZone: "UTC"}), "cli_"+strings.Repeat("8", 32))
 	var saved testsupport.SchedulesCreateV2Output
@@ -98,13 +98,4 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	if accepted.ID != handle.RunId || accepted.SessionID != handle.SessionId {
 		t.Fatalf("private callback receipt differs from the Runtime owner: %+v", accepted)
 	}
-}
-
-func mustLocalToken(t testing.TB, token string) runtimehttp.Authentication {
-	t.Helper()
-	authentication, err := runtimehttp.LocalTokenAuthentication(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return authentication
 }

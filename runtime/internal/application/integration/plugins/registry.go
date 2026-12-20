@@ -70,28 +70,33 @@ func (r *Registry) WithExternalDirectory(user userServers) *Registry {
 	return &copied
 }
 
-func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, id identity.InstallationID, digest framevalue.Digest, component plugin.ContributionID) (framehost.BindingPlan, error) {
+func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, id identity.InstallationID, digest framevalue.Digest, component plugin.ContributionID, scope extension.ComponentScope) (framehost.BindingPlan, plugin.ContributionID, error) {
 	snapshot, found, err := r.installations.Get(ctx, id)
 	if err != nil {
-		return framehost.BindingPlan{}, err
+		return framehost.BindingPlan{}, "", err
 	}
 	if !found {
-		return framehost.BindingPlan{}, plugin.ErrNotFound
+		return framehost.BindingPlan{}, "", plugin.ErrNotFound
 	}
-	if _, err := snapshot.Installation.AuthorizeComponent(snapshot.Selected, digest, component); err != nil {
-		return framehost.BindingPlan{}, err
+	entry, err := snapshot.Installation.AuthorizeComponent(snapshot.Selected, digest, component)
+	if err == nil && entry.Scope != scope {
+		err = plugin.ErrInvalid
+	}
+	if err != nil {
+		return framehost.BindingPlan{}, "", err
 	}
 	contract, err := ComponentContract()
 	if err != nil {
-		return framehost.BindingPlan{}, err
+		return framehost.BindingPlan{}, "", err
 	}
-	return r.framework.PlanWith(ctx, realm, nil, framehost.ExportRef{
+	plan, err := r.framework.PlanWith(ctx, realm, nil, framehost.ExportRef{
 		InstallationID: id.Host(),
 		Release:        digest,
 		UnitID:         ComponentUnit(component),
 		Export:         extension.ComponentExport,
 		Contract:       contract.Ref(),
 	})
+	return plan, entry.Contribution, err
 }
 
 func (r *Registry) Definitions(ctx context.Context) ([]mcpserver.Server, error) {

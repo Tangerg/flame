@@ -1,10 +1,6 @@
-import {
-  readProblemDetail,
-  readResponseDocument,
-  responseDocumentLimit,
-} from "./transports/document";
+import { httpFailure, readResponseDocument, responseDocumentLimit } from "./transports/document";
 import { requireRuntimeEndpoint } from "./endpoint";
-import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "./errors";
+import { errorMessage, RpcConnectionError, RpcProtocolError } from "./errors";
 import { parseJSON } from "@frame/sdk/json";
 import {
   projectHTTPSidecarResponse,
@@ -67,12 +63,7 @@ export function createSidecarClient(config: SidecarClientConfig): SidecarClient 
       signal,
     );
     if (!specification.responseStatuses.some((status) => status === res.status)) {
-      const detail = readProblemDetail(text, res) || res.statusText || "sidecar request failed";
-      throw new RpcTransportError(
-        `sidecar ${path}: http ${res.status}: ${detail}`,
-        res.status,
-        requestId,
-      );
+      throw httpFailure(text, res);
     }
     let json: unknown;
     try {

@@ -19,7 +19,7 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
-	// Automatic reasoning follows the tail. A search temporarily requires all rows.
+	// A streaming message follows the tail. A search temporarily requires all rows.
 	disclosureStreaming
 	disclosureStreamingSearch
 	// Search releases only folds that it opened itself.
@@ -61,7 +61,7 @@ func (t *transcriptView) ensureSelection() {
 	if !t.scroll.FollowingEnd() && t.selectVisibleEdge(true) {
 		return
 	}
-	t.content.SetCurrent(t.content.BlockAt(t.content.Len() - 1))
+	t.content.SetCurrent(t.content.ItemAt(t.content.Len() - 1).ID())
 }
 
 func (t *transcriptView) selectVisibleEdge(bottom bool) bool {
@@ -87,7 +87,7 @@ func (t *transcriptView) moveTurn(direction int, atTop bool) bool {
 	}
 	start := t.content.BlockIndex(selected)
 	for i := start + direction; i >= 0 && i < t.content.Len(); i += direction {
-		id := t.content.BlockAt(i)
+		id := t.content.ItemAt(i).ID()
 		if _, user := t.userTurn(id); user {
 			if atTop {
 				t.alignTurn(id)

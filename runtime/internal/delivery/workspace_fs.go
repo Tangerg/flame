@@ -3,137 +3,153 @@ package delivery
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
+	"net/http"
 	"path"
+	"strconv"
+	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	"github.com/samber/lo"
 )
 
-func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.FileListPage, error) {
-	limit, err := pagination.ParseLimit(in.Limit)
-	if err != nil {
-		return nil, wireWorkspaceError(wirePageError(err))
-	}
-	page, err := s.workspaceFiles.List(ctx, workspaceapp.FileListInput{
-		CWD: in.Workspace.Path,
-		FileCatalogSelection: workspaceapp.FileCatalogSelection{
-			Path: in.Path, Glob: in.Glob, IncludeIgnored: in.IncludeIgnored,
-		},
-		NameQuery: in.NameQuery,
-		Recursive: in.Recursive,
-		Cursor:    in.Cursor,
-		Limit:     limit,
-	})
-	if err != nil {
-		return nil, wireWorkspaceError(err)
-	}
-	data := make([]protocol.FileEntry, 0, len(page.Entries))
-	for _, entry := range page.Entries {
-		kind, ok := presentFileEntryType(entry.Kind)
-		if !ok {
-			return nil, fmt.Errorf("files.list: unsupported entry kind %q", entry.Kind)
-		}
-		var sizeBytes *int64
-		if entry.Kind == workspaceapp.FileEntryFile {
-			sizeBytes = &entry.SizeBytes
-		}
-		data = append(data, protocol.FileEntry{
-			Path: entry.Path, Name: path.Base(entry.Path), Type: kind, SizeBytes: sizeBytes,
-			ModifiedAt: entry.ModifiedAt,
-		})
-	}
-	return &protocol.FileListPage{
-		Data:             data,
-		PageContinuation: protocol.PageContinuation{NextCursor: page.NextCursor},
-		Coverage: protocol.FileListCoverage{
-			ScannedEntries:  page.ScannedEntries,
-			ExcludedEntries: page.ExcludedEntries,
-			BudgetExhausted: page.BudgetExhausted,
-		},
-	}, nil
+var fileKinds = wireVocabulary[workspace.FileEntryKind, protocol.FileKind]{
+	{workspace.FileEntryFile, protocol.FileEntryFile},
+	{workspace.FileEntryDir, protocol.FileEntryDirectory},
+	{workspace.FileEntrySymlink, protocol.FileEntrySymlink},
 }
 
-func presentFileEntryType(kind workspaceapp.FileEntryKind) (protocol.FileEntryType, bool) {
-	switch kind {
-	case workspaceapp.FileEntryFile:
-		return protocol.FileEntryFile, true
-	case workspaceapp.FileEntryDir:
-		return protocol.FileEntryDir, true
-	case workspaceapp.FileEntrySymlink:
-		return protocol.FileEntrySymlink, true
-	default:
-		return "", false
+func (s *Handler) fileRoot(ctx context.Context, id, name string) (session.Workspace, error) {
+	if id == "" {
+		return session.Workspace{}, protocol.ErrInvalidParams
 	}
+	if name != "" && (!fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\\x00")) {
+		return session.Workspace{}, protocol.ErrPathForbidden
+	}
+	source, err := s.workspaceDiscovery.Require(ctx, id)
+	if err != nil {
+		return session.Workspace{}, wireWorkspaceError(err)
+	}
+	return source, nil
 }
 
-func (s *Handler) ReadWorkspaceFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileContent, error) {
-	lineRange, err := fileLineRangeFromWire(in.StartLine, in.EndLine)
-	if err != nil {
-		return nil, wireWorkspaceError(err)
-	}
-	byteLimit := workspaceapp.DefaultFileReadByteLimit()
-	if in.MaxBytes != nil {
-		explicit, limitErr := workspaceapp.NewFileReadByteLimit(*in.MaxBytes)
-		if limitErr != nil {
-			return nil, wireWorkspaceError(limitErr)
-		}
-		byteLimit = explicit
-	}
-	read, err := s.workspaceFiles.Read(ctx, in.Workspace.Path, workspaceapp.FileReadInput{
-		Path: in.Path, Range: lineRange, ByteLimit: byteLimit, FromEnd: in.FromEnd,
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, protocol.NewFailure(protocol.ErrWorkspaceFileNotFound, "the requested workspace file is missing", err)
-	}
-	if err != nil {
-		return nil, wireWorkspaceError(err)
-	}
-	out := &protocol.FileContent{
-		Content: read.Content, TotalLines: read.TotalLines, Truncated: read.Truncated,
-		Version: protocol.FileVersion{Path: read.CanonicalPath, SHA256: read.SHA256},
-	}
-	if read.EndLine > read.StartLine {
-		out.StartLine = read.StartLine + 1
-		out.EndLine = read.EndLine
-	}
-	return out, nil
-}
-
-func (s *Handler) GrepWorkspace(ctx context.Context, in protocol.GrepRequest) (*protocol.GrepResult, error) {
-	limit := workspaceapp.DefaultGrepResultLimit()
-	if in.Limit != nil {
-		explicit, err := workspaceapp.NewGrepResultLimit(*in.Limit)
-		if err != nil {
-			return nil, wireWorkspaceError(err)
-		}
-		limit = explicit
-	}
-	result, err := s.workspaceFiles.Grep(ctx, in.Workspace.Path, workspaceapp.GrepInput{Path: in.Path, Query: in.Query, Limit: limit, ScanAll: in.ScanAll})
-	if err != nil {
-		return nil, wireWorkspaceError(err)
-	}
-	matches := make([]protocol.GrepMatch, 0, len(result.Matches))
-	for _, match := range result.Matches {
-		matches = append(matches, protocol.GrepMatch{Path: match.Path, LineNumber: match.LineNumber, Text: match.Text})
-	}
-	return &protocol.GrepResult{Matches: matches, Total: result.Total, Complete: result.Coverage.Complete(), Coverage: protocol.GrepCoverage{
-		ScannedFiles: result.Coverage.ScannedFiles, SkippedFiles: result.Coverage.SkippedFiles,
-		RemainingPaths: result.Coverage.RemainingPaths, SourceBytes: result.Coverage.SourceBytes,
-	}}, nil
-}
-
-func fileLineRangeFromWire(start, end *int) (workspaceapp.FileLineRange, error) {
+func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) error {
 	switch {
-	case start == nil && end == nil:
-		return workspaceapp.WholeFileRange(), nil
-	case start != nil && end == nil:
-		return workspaceapp.NewFileTailRange(*start)
-	case start != nil && end != nil:
-		return workspaceapp.NewFileLineRange(*start, *end)
-	default:
-		return workspaceapp.FileLineRange{}, workspaceapp.ErrInvalidFileRange
+	case errors.Is(err, filesystem.ErrChanged):
+		return protocol.ErrWorkspaceChanged
+	case errors.Is(err, fs.ErrNotExist):
+		return protocol.ErrWorkspaceUnavailable
+	case err != nil:
+		return wireWorkspaceError(err)
 	}
+	if _, err := s.workspaceDiscovery.Require(ctx, id); err != nil {
+		return wireWorkspaceError(err)
+	}
+	return nil
+}
+
+func (s *Handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.Files, error) {
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	if err != nil {
+		return nil, err
+	}
+	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+	if err != nil {
+		return nil, err
+	}
+	page, err := s.workspaceFiles.List(ctx, root, workspace.FileListInput{
+		FileCatalogSelection: workspace.FileCatalogSelection{Path: in.Directory, Glob: in.Glob, IncludeIgnored: in.IncludeIgnored},
+		NameQuery:            in.NameQuery, Recursive: in.Recursive, Cursor: position, Limit: limit, Revision: in.Revision,
+	})
+	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+		return nil, err
+	}
+	entries := make([]protocol.FileEntry, len(page.Entries))
+	for i, entry := range page.Entries {
+		value := protocol.FileEntry{Path: entry.Path, Version: entry.Version, Kind: fileKinds.mustWire(entry.Kind), Ignored: entry.Ignored, ModifiedAt: entry.ModifiedAt.UTC()}
+		if entry.Kind == workspace.FileEntryFile {
+			value.Bytes = strconv.FormatInt(entry.SizeBytes, 10)
+		}
+		entries[i] = value
+	}
+	return &protocol.Files{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, page.NextCursor)), Revision: page.Revision, Directory: in.Directory, Scanned: page.ScannedEntries, Excluded: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}, nil
+}
+
+func (s *Handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
+	mode := workspace.ReadText
+	switch in.Mode {
+	case protocol.ReadText:
+		if in.FirstLine != nil && (*in.FirstLine <= 0 || in.FromEnd) || in.LineCount != nil && *in.LineCount <= 0 || in.ByteLimit != nil && *in.ByteLimit <= 0 {
+			return nil, protocol.ErrInvalidParams
+		}
+	case protocol.ReadRaw:
+		mode = workspace.ReadRaw
+		if in.FirstLine != nil || in.LineCount != nil || in.ByteLimit != nil || in.FromEnd {
+			return nil, protocol.ErrInvalidParams
+		}
+	default:
+		return nil, protocol.ErrInvalidParams
+	}
+	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Path)
+	if err != nil {
+		return nil, err
+	}
+	read, err := s.workspaceFiles.Read(ctx, root, workspace.FileReadPlan{
+		Path: in.Path, Version: in.Version, Mode: mode,
+		FirstLine: lo.FromPtr(in.FirstLine), LineCount: lo.FromPtr(in.LineCount), MaxBytes: lo.FromPtr(in.ByteLimit), FromEnd: in.FromEnd,
+	})
+	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+		return nil, err
+	}
+	out := protocol.FileRead{Path: read.Path, Version: read.Version, Bytes: strconv.FormatInt(read.Size, 10), Range: protocol.Range{Start: strconv.FormatInt(read.Start, 10), End: strconv.FormatInt(read.End, 10)}}
+	if in.Mode == protocol.ReadRaw {
+		file, err := s.publishContent(ctx, "file", path.Base(read.Path), http.DetectContentType(read.Raw), read.Raw)
+		if err != nil {
+			return nil, err
+		}
+		out.SHA256, out.MediaType, out.File = file.SHA256, file.MediaType, &file
+	} else {
+		out.SHA256, out.MediaType, out.Text = read.SHA256, "text/plain; charset=utf-8", &read.Content
+		out.FirstLine, out.LastLine, out.Truncated = read.FirstLine, read.LastLine, read.Truncated
+	}
+	return &out, nil
+}
+
+func (s *Handler) SearchFiles(ctx context.Context, in protocol.SearchFilesRequest) (*protocol.Search, error) {
+	if in.In != protocol.SearchName && in.In != protocol.SearchContent {
+		return nil, protocol.ErrInvalidParams
+	}
+	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	if err != nil {
+		return nil, err
+	}
+	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.workspaceFiles.Search(ctx, root, workspace.SearchInput{
+		Path: in.Directory, Query: in.Query, Names: in.In == protocol.SearchName, CaseSensitive: in.CaseSensitive, IncludeIgnored: in.IncludeIgnored, Limit: limit, ScanAll: in.ScanAll, Cursor: position, Revision: in.Revision,
+	})
+	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+		return nil, err
+	}
+	entries := make([]protocol.Match, len(result.Matches))
+	for i, match := range result.Matches {
+		entries[i] = protocol.Match{Path: match.Path, Version: match.Version, Excerpt: match.Text}
+		if match.LineNumber > 0 {
+			entries[i].Span = &protocol.Span{StartLine: match.LineNumber, EndLine: match.LineNumber, StartColumn: match.StartColumn, EndColumn: match.EndColumn}
+		}
+	}
+	coverage := result.Coverage
+	out := protocol.Search{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, result.NextCursor)), Revision: result.Revision, ScannedPaths: coverage.ScannedFiles + coverage.SkippedFiles, SkippedFiles: coverage.SkippedFiles, SourceBytes: strconv.FormatInt(coverage.SourceBytes, 10), RemainingPaths: coverage.RemainingPaths, Partial: !coverage.Complete()}
+	if coverage.RemainingPaths != 0 {
+		out.Reason = protocol.PartialBudget
+	} else if coverage.SkippedFiles != 0 {
+		out.Reason = protocol.PartialSkipped
+	}
+	return &out, nil
 }

@@ -65,13 +65,15 @@ func (i InputRecord) RejectionReason() string {
 }
 
 type InputQuery struct {
-	SessionID   identity.SessionID
-	HistoryID   string
-	RootRunID   identity.RunID
-	ItemID      identity.ItemID
-	Disposition InputDisposition
-	After       int64
-	Limit       int
+	IncludeBlocks bool
+	SessionID     identity.SessionID
+	HistoryID     string
+	RootRunID     identity.RunID
+	ItemID        identity.ItemID
+	Disposition   InputDisposition
+	After         int64
+	Through       int64
+	Limit         int
 }
 
 func (c *QueryCoordinator) Input(ctx context.Context, sessionID identity.SessionID, historyID string, itemID identity.ItemID) (InputRecord, error) {
@@ -99,19 +101,37 @@ func (c *QueryCoordinator) Inputs(ctx context.Context, query InputQuery, size in
 	if err != nil {
 		return empty, err
 	}
+
 	if key != nil {
-		if len(key) != 1 {
+		if len(key) != 2 {
 			return empty, pagination.ErrInvalidCursor
 		}
 		query.After, err = strconv.ParseInt(key[0], 10, 64)
 		if err != nil || query.After <= 0 {
 			return empty, pagination.ErrInvalidCursor
 		}
+		query.Through, err = strconv.ParseInt(key[1], 10, 64)
+		if err != nil || query.Through <= query.After {
+			return empty, pagination.ErrInvalidCursor
+		}
 	}
 	query.Limit = size + 1
-	records, err := c.material.ReadInputs(ctx, query)
+	var records []InputRecord
+	err = c.readSnapshot(ctx, func(tx context.Context) error {
+		rows, err := c.material.ReadInputs(tx, query)
+		if err != nil {
+			return err
+		}
+		records = rows
+		if len(records) > size && query.Through == 0 {
+			query.Through, err = c.material.LastInputSequence(tx, query.SessionID)
+		}
+		return err
+	})
 	if err != nil {
 		return empty, err
 	}
-	return pagination.PageOf(records, size, namespace, filters, func(i InputRecord) []string { return []string{strconv.FormatInt(i.Sequence, 10)} })
+	return pagination.PageOf(records, size, namespace, filters, func(i InputRecord) []string {
+		return []string{strconv.FormatInt(i.Sequence, 10), strconv.FormatInt(query.Through, 10)}
+	})
 }

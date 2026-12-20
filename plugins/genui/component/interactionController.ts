@@ -2,13 +2,9 @@ import type {
   ComponentContext,
   InteractionSubmission,
 } from "@flame/component-sdk";
-import {
-  OperationFailure,
-  pluginMethod,
-  type PluginCommand,
-} from "@flame/runtime-client";
-import { parseJSON, stringifyJSON } from "@frame/sdk/json";
-import type { PluginCallRoute } from "@flame/runtime-client/wire";
+import { type PluginCommand } from "@flame/runtime-client";
+import { stringifyJSON } from "@frame/sdk/json";
+import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
 import { BUILTIN_ACTIONS, Presentation, limits } from "../contracts/document";
@@ -27,9 +23,8 @@ export interface OperationObservation {
 }
 
 type Review = {
-  binding: PluginCallRoute;
+  binding: InvocationTarget;
   input: string;
-  description: string;
   approve(): void;
   cancel(): void;
 };
@@ -161,7 +156,7 @@ export class InteractionController {
     try {
       const commands = this.#presentation
         .operations()
-        .filter(({ binding }) => pluginMethod(binding).kind === "command");
+        .filter(({ method }) => method.kind === "command");
       const intents = await Promise.all(
         commands.map(
           async ({ request: { id } }) =>
@@ -318,11 +313,7 @@ export class InteractionController {
     );
   }
 
-  async #review(
-    binding: PluginCallRoute,
-    input: string,
-    description: string,
-  ): Promise<void> {
+  async #review(binding: InvocationTarget, input: string): Promise<void> {
     const approved = await new Promise<boolean>((resolve) => {
       const abort = () => resolve(false);
       this.#context.signal.addEventListener("abort", abort, { once: true });
@@ -335,7 +326,6 @@ export class InteractionController {
         review: {
           binding,
           input,
-          description,
           approve: () => decide(true),
           cancel: () => decide(false),
         },
@@ -351,18 +341,17 @@ export class InteractionController {
     inputValue: Record<string, unknown>,
   ): Promise<Outcome> {
     this.#context.signal.throwIfAborted();
-    const { binding: route } = this.#presentation.operation(id);
-    const method = pluginMethod(route);
-    const streaming = method.delivery === "plugins.stream";
-    const input = stringifyJSON(inputValue);
+    const { binding: route, method } = this.#presentation.operation(id);
+    const streaming = method.delivery === "stream";
+    const input = inputValue;
     if (method.kind === "command") {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)
         throw new Error("genui: the captured command intent is unavailable");
-      await this.#review(route, input, method.description);
+      await this.#review(route, stringifyJSON(input));
       if (this.#commands().length) return "idle";
-      const { contract, method: name, ...binding } = route;
-      const command = { contract, method: name, input };
+      const { operation, ...binding } = route;
+      const command = { operation, input };
       return this.#observeOperation(id, (consume) =>
         this.#context.track((signal) =>
           streaming
@@ -388,20 +377,16 @@ export class InteractionController {
       this.#context.track(async (signal) => {
         if (streaming)
           return this.#context.runtime.plugins.queryStream(
-            { route, input },
+            { ...route, input },
             consume,
             (value) => value,
             signal,
           );
         const reply = await this.#context.runtime.plugins.call(
-          { route, input },
+          { ...route, input },
           { signal },
         );
-        if (reply.failure)
-          throw new OperationFailure(reply.failure.code, reply.failure.message);
-        if (reply.output === undefined)
-          throw new Error("genui: query omitted its output");
-        return parseJSON(reply.output);
+        return reply.output;
       }),
     );
   }

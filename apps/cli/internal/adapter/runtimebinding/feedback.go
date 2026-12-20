@@ -11,5 +11,6 @@ func (r *Connection) RecordFeedback(ctx context.Context, request protocol.Feedba
 		return err
 	}
 	options := r.commandOptions()
-	return classifyError(r.client.CreateFeedback(ctx, request, options))
+	_, err := r.client.RecordFeedback(ctx, request, options)
+	return classifyError(err)
 }

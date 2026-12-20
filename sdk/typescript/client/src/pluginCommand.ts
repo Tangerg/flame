@@ -1,10 +1,4 @@
-import { isErrorType, OperationFailure } from "./errors";
-import {
-  createMutationPromise,
-  MutationLookupError,
-  mutationSettlementIsUnknown,
-} from "./mutation";
-import { MutationJournalError } from "./mutationJournalErrors";
+import { createMutationPromise, MutationLookupError, type MutationPromise } from "./mutation";
 import type {
   PluginCommandInput,
   PluginCommandBinding,
@@ -13,11 +7,9 @@ import type {
   ActivePluginCommand,
   MutationReservation,
 } from "./mutationJournal";
-import type { CallPluginRequest } from "@flame/runtime-client/wire";
+import type { CallPluginRequest, PluginOutput } from "@flame/runtime-client/wire";
 import type { WireCallPath } from "./wireCallPath";
-import { deliverPluginStream } from "./pluginStream";
-import { pluginMethod } from "./request";
-import { parseJSON } from "@frame/sdk/json";
+import { lookupPluginCommand, pluginError } from "./pluginResult";
 
 export interface PluginCommandRecovery extends PluginCommandIdentity {
   readonly state: "recoverable";
@@ -29,57 +21,29 @@ export type PluginCommand = ActivePluginCommand | PluginCommandRecovery;
 
 export function pluginCommandRecovery(
   command: PluginCommandReservation,
-  wire: Pick<WireCallPath, "callUnkeyed" | "dispatchCommand" | "call">,
+  wire: Pick<WireCallPath, "callDirect" | "call">,
 ): PluginCommandRecovery {
   return {
     idempotencyKey: command.idempotencyKey,
     binding: command.binding,
+    method: command.method,
     state: command.state,
     matchesIntent: command.matchesIntent,
     recover: async <T>(decode: (output: unknown) => T, signal?: AbortSignal) => {
       const reservation = command.reserve("recover");
       return reservation
         .track(() =>
-          createMutationPromise<unknown>(
-            async (key, attempt) => {
-              let request: CallPluginRequest;
-              try {
-                reservation.authorizeDispatch();
-                request = await wire.callUnkeyed(
-                  "plugins.getCommand",
-                  {
-                    namespace: command.namespace,
-                    key,
-                  },
-                  { signal: attempt.signal },
-                );
-                command.validate(request);
-              } catch (error) {
-                if (
-                  isErrorType(error, "command_retired") ||
-                  error instanceof MutationJournalError ||
-                  mutationSettlementIsUnknown(error)
-                )
-                  throw error;
-                throw new MutationLookupError(error);
-              }
-              if (pluginMethod(request.route).delivery === "plugins.stream")
-                return deliverPluginStream(
+          createMutationPromise(
+            async (_, attempt) =>
+              (
+                await lookupPluginCommand(
                   wire,
-                  request,
+                  command.method,
+                  command.binding,
                   reservation,
-                  () => undefined,
-                  (output) => output,
                   attempt.signal,
-                );
-              return deliverPluginCommand(
-                wire,
-                request,
-                reservation,
-                (output) => output,
-                attempt.signal,
-              );
-            },
+                )
+              ).output,
             command.idempotencyKey,
             { signal },
           ),
@@ -91,8 +55,15 @@ export function pluginCommandRecovery(
       return reservation.track(() =>
         createMutationPromise<void>(
           async (key, attempt) => {
+            reservation.authorizeDispatch();
             try {
-              await wire.call("commands.retire", { key }, { signal: attempt.signal });
+              const retired = await wire.call(
+                "commands.retire",
+                { key },
+                { signal: attempt.signal },
+              );
+              if (retired.key !== key)
+                throw new Error("retirement does not identify original command");
             } catch (error) {
               throw new MutationLookupError(error);
             }
@@ -105,54 +76,50 @@ export function pluginCommandRecovery(
   };
 }
 
+export interface InvokePluginOptions {
+  signal?: AbortSignal;
+  idempotencyKey?: string;
+  waitMs?: number;
+}
+export function invokePluginCommand(
+  wire: WireCallPath,
+  request: CallPluginRequest,
+  options?: InvokePluginOptions,
+  original?: MutationReservation,
+): MutationPromise<PluginOutput> {
+  return wire.openMutation(
+    "plugins.call",
+    request,
+    (prepared, reservation, signal) => {
+      if (reservation.lookup().delivery !== "reserved")
+        return lookupPluginCommand(wire, "plugins.call", prepared, reservation, signal);
+      return wire
+        .dispatchCommand("plugins.call", prepared, reservation, { signal, waitMs: options?.waitMs })
+        .catch((error: unknown) => {
+          throw pluginError(error, prepared);
+        });
+    },
+    original
+      ? { signal: options?.signal, original: { reserve: () => original } }
+      : { signal: options?.signal, requestedKey: options?.idempotencyKey },
+  );
+}
+
 export async function callPluginCommand<T>(
-  wire: Pick<WireCallPath, "dispatchCommand" | "openMutation" | "capturePluginCommand">,
+  wire: WireCallPath,
   intent: string,
   input: PluginCommandInput,
   prepare: () => Promise<PluginCommandBinding>,
   decode: (output: unknown) => T,
   signal?: AbortSignal,
 ): Promise<T> {
-  const method = pluginMethod(input);
-  if (method.delivery !== "plugins.call" || method.kind !== "command")
-    throw new TypeError("Plugin command requires a unary command method");
-  parseJSON(input.input);
-  const { request, reservation } = await wire.capturePluginCommand(intent, input, prepare, signal);
-  return wire.openMutation(
+  const { request, reservation } = await wire.capturePluginCommand(
     "plugins.call",
-    request,
-    (prepared, original, attemptSignal) =>
-      deliverPluginCommand(wire, prepared, original, decode, attemptSignal),
-    {
-      signal,
-      original: { reserve: () => reservation },
-    },
+    intent,
+    input,
+    prepare,
+    signal,
   );
-}
-
-async function deliverPluginCommand<T>(
-  wire: Pick<WireCallPath, "dispatchCommand">,
-  request: CallPluginRequest,
-  reservation: MutationReservation,
-  decode: (output: unknown) => T,
-  signal?: AbortSignal,
-): Promise<T> {
-  let reply;
-  try {
-    reply = await wire.dispatchCommand("plugins.call", request, reservation, { signal });
-  } catch (error) {
-    if (
-      isErrorType(error, "command_retired") ||
-      error instanceof MutationJournalError ||
-      mutationSettlementIsUnknown(error)
-    )
-      throw error;
-    throw new MutationLookupError(error);
-  }
-  if (reply.failure) throw new OperationFailure(reply.failure.code, reply.failure.message);
-  try {
-    return await decode(parseJSON(reply.output!));
-  } catch (error) {
-    throw new MutationLookupError(error);
-  }
+  const reply = await invokePluginCommand(wire, request, { signal }, reservation);
+  return decode(reply.output);
 }

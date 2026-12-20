@@ -59,7 +59,10 @@ export function SkillReviewForm({
               values={[
                 [t("fact.workspace"), workspacePath],
                 [t("fact.scope"), t(`scope.${review.proposal.scope}`)],
-                [t("fact.revision"), review.proposal.revision],
+                [t("fact.revision"), review.proposal.version],
+                ["SHA-256", review.proposal.digest],
+                [t("fact.installation"), review.proposal.author.installationId],
+                [t("fact.release"), review.proposal.author.release],
               ]}
             />
           </Disclosure.Body>

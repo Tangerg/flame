@@ -1,75 +1,29 @@
 package delivery
 
 import (
-	"context"
+	"reflect"
 
-	"github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
-	SkillsDiscoveredGet    Name = "skills.get"
-	SkillsDiscoveredList   Name = "skills.discover"
-	SkillsLibraryList      Name = "skills.library"
-	SkillsLibraryArchive   Name = "skills.library.archive"
-	SkillsLibraryRestore   Name = "skills.library.restore"
-	SkillsProposalsList    Name = "skills.proposals"
-	SkillsProposalsApprove Name = "skills.proposals.approve"
-	SkillsProposalsReject  Name = "skills.proposals.reject"
+	SkillsDiscoveredList Name = "skills.discover"
+	SkillsDiscoveredGet  Name = "skills.get"
+	SkillsLibraryList    Name = "skills.library"
+	SkillsSetState       Name = "skills.setState"
+	SkillsProposalsList  Name = "skills.proposals"
+	SkillsReview         Name = "skills.review"
 )
 
 func registerSkills(registry *Registry) {
-	registry.query(MethodMeta{
-		Name: SkillsDiscoveredList, GoName: "ListDiscoveredSkills",
-		Errors:          []string{protocol.ErrWorkspaceUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureSkills),
-	}, func(service interface {
-		ListDiscoveredSkills(context.Context, protocol.WorkspaceQuery) (*protocol.SkillDiscovery, error)
-	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.SkillDiscovery, error) {
-		return service.ListDiscoveredSkills(ctx, request)
-	})
+	registry.query(MethodMeta{Name: SkillsDiscoveredList, GoName: "ListDiscoveredSkills", Errors: []error{protocol.ErrWorkspaceUnavailable, protocol.ErrWorkflowUnavailable}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).ListDiscoveredSkills)
+	registry.query(MethodMeta{Name: SkillsDiscoveredGet, GoName: "GetDiscoveredSkill", Errors: []error{protocol.ErrSourceChanged, protocol.ErrPathForbidden}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).GetDiscoveredSkill)
+	registry.query(MethodMeta{Name: SkillsLibraryList, GoName: "ListManagedSkills", Errors: []error{protocol.ErrWorkflowUnavailable}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).ListManagedSkills)
+	registry.query(MethodMeta{Name: SkillsProposalsList, GoName: "ListSkillProposals", Errors: []error{protocol.ErrNotFound, protocol.ErrWorkflowUnavailable}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).ListSkillProposals)
 
-	registry.query(MethodMeta{
-		Name: SkillsDiscoveredGet, GoName: "GetDiscoveredSkill",
-		Errors:          []string{protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrSkillNotFound.Error(), protocol.ErrSkillUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureSkills),
-	}, func(service interface {
-		GetDiscoveredSkill(context.Context, protocol.SkillDetailRequest) (*protocol.SkillDetail, error)
-	}, ctx context.Context, request protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
-		return service.GetDiscoveredSkill(ctx, request)
-	})
-
-	registry.query(MethodMeta{
-		Name: SkillsLibraryList, GoName: "ListManagedSkills",
-		CapabilityRules: requires(protocol.FeatureSkills),
-	}, func(service interface {
-		ListManagedSkills(context.Context) (*protocol.List[protocol.ManagedSkill], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.ManagedSkill], error) {
-		return service.ListManagedSkills(ctx)
-	})
-
-	registerSkillMove(registry, SkillsLibraryArchive, "ArchiveSkill", skills.Archived)
-	registerSkillMove(registry, SkillsLibraryRestore, "RestoreSkill", skills.Active)
-
-	registry.query(MethodMeta{
-		Name: SkillsProposalsList, GoName: "ListSkillProposals",
-		Errors:          []string{protocol.ErrWorkspaceUnavailable.Error()},
-		CapabilityRules: requires(protocol.FeatureSkills),
-	}, func(service interface {
-		ListSkillProposals(context.Context, protocol.WorkspaceQuery) (*protocol.List[protocol.SkillProposal], error)
-	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.List[protocol.SkillProposal], error) {
-		return service.ListSkillProposals(ctx, request)
-	})
-
-	registerSkillReview(registry, SkillsProposalsApprove, "ApproveSkillProposal", (*workspace.Skills).ApproveProposal)
-	registerSkillReview(registry, SkillsProposalsReject, "RejectSkillProposal", (*workspace.Skills).RejectProposal)
-}
-
-func registerSkillMove(registry *Registry, method Name, goName string, destination skills.Lifecycle) {
-	registry.requiredReplayCommand(MethodMeta{
-		Name: method, GoName: goName,
-		Errors:          []string{protocol.ErrSkillNotFound.Error()},
-		CapabilityRules: requires(protocol.FeatureSkills),
-	}, skillMoveReplay(destination))
+	registry.command(MethodMeta{Name: SkillsSetState, GoName: "SetSkillState", Result: reflect.TypeFor[*protocol.ManagedSkill](), Errors: []error{protocol.ErrSourceChanged, protocol.ErrWorkflowRefused, protocol.ErrEffectUnresolved}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).replaySkillMove)
+	registry.command(MethodMeta{Name: SkillsReview, GoName: "ReviewSkill", Result: reflect.TypeFor[*protocol.Publication](), Errors: []error{
+		protocol.ErrProposalChanged, protocol.ErrWorkflowRefused,
+		protocol.ErrPathForbidden, protocol.ErrEffectUnresolved,
+	}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).replaySkillReview)
 }

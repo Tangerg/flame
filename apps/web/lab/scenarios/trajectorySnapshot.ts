@@ -1,44 +1,76 @@
-import { type TrajectoryEntry } from "@flame/runtime-client/wire";
-import { type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
-export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): TrajectoryEntry[] {
-  const run = snapshot.runs[0]!;
-  const entries: TrajectoryEntry[] = [
-    ...snapshot.runs.map((value): TrajectoryEntry => ({
-      type: "run",
-      occurredAt: value.createdAt,
-      run: value,
-    })),
-    ...snapshot.items.map((item): TrajectoryEntry => ({
-      type: "item",
-      occurredAt: item.type === "toolCall" ? item.startedAt : item.createdAt,
-      item,
-    })),
+import type { Trace, Invocation } from "@flame/runtime-client/wire";
+import type { RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
+export function visualCalls(snapshot: RuntimeAgentSessionSnapshot): Invocation[] {
+  const run = snapshot.runs[0];
+  if (!run) return [];
+  const base = {
+    runId: run.id,
+    sessionId: run.sessionId,
+    historyId: run.historyId,
+    requested: run.model,
+    origin: "run",
+  };
+  return [
     {
-      type: "model",
-      occurredAt: "2026-07-31T08:00:01.000Z",
-      model: {
-        callId: "call_visual_inspect",
-        runId: run.id,
-        segmentId: "segment_visual",
-        state: "completed",
-        startedAt: "2026-07-31T08:00:01.000Z",
-        settledAt: "2026-07-31T08:00:02.420Z",
-        firstOutputLatencyMillis: 320,
-        usage: { inputTokens: 24_000, outputTokens: 310, cacheReadTokens: 18_000 },
-      },
+      ...base,
+      id: "call_visual_inspect",
+      state: "completed",
+      startedAt: "2026-07-31T08:00:01.000Z",
+      endedAt: "2026-07-31T08:00:02.420Z",
+      firstOutputMs: 320,
+      usage: { input: "24000", output: "310", cacheRead: "18000", completeness: "complete" },
     },
     {
-      type: "model",
-      occurredAt: "2026-07-31T08:00:06.000Z",
-      model: {
-        callId: "call_visual_recovered",
-        runId: run.id,
-        segmentId: "segment_visual",
-        state: "unknown",
-        startedAt: "2026-07-31T08:00:06.000Z",
-        settledAt: "2026-07-31T08:01:00.000Z",
-      },
+      ...base,
+      id: "call_visual_recovered",
+      state: "unknown",
+      startedAt: "2026-07-31T08:00:06.000Z",
+      endedAt: "2026-07-31T08:01:00.000Z",
     },
   ];
-  return entries.sort((left, right) => Date.parse(right.occurredAt) - Date.parse(left.occurredAt));
+}
+export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[] {
+  function recorded(
+    type: string,
+    id: string,
+    sessionId: string,
+    occurredAt: string,
+    summary: string,
+  ): Trace {
+    return {
+      id: type + ":" + id,
+      kind: type.toLowerCase(),
+      sessionId,
+      occurredAt,
+      summary,
+      evidence: [{ type, id }],
+      effects: [],
+      annotations: [],
+    };
+  }
+  const entries: Trace[] = [
+    ...snapshot.runs.map((run) => ({
+      ...recorded("Run", run.id, run.sessionId, run.createdAt, run.status),
+      runId: run.id,
+    })),
+    ...snapshot.items.map((item) => ({
+      ...recorded("Item", item.id, item.sessionId, item.createdAt, item.kind + " · " + item.state),
+      runId: item.runId,
+      itemId: item.id,
+    })),
+    ...visualCalls(snapshot).map((call) => ({
+      ...recorded(
+        "Invocation",
+        call.id,
+        call.sessionId,
+        call.startedAt,
+        call.origin + " · " + call.state,
+      ),
+      runId: call.runId,
+      callId: call.id,
+    })),
+  ];
+  return entries.sort(
+    (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id),
+  );
 }

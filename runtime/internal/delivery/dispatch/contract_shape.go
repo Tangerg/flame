@@ -16,18 +16,10 @@ import (
 // against the struct at startup.
 
 type UnionSpec struct {
-	Discriminator  string
-	GoType         reflect.Type
-	Variants       []VariantSpec
-	PatternVariant *PatternVariantSpec
-	Forbidden      []string
-}
-
-type PatternVariantSpec struct {
-	TagPattern     string
-	TypeScriptType string
-	Required       []string
-	Optional       []string
+	Discriminator string
+	GoType        reflect.Type
+	Variants      []VariantSpec
+	Forbidden     []string
 }
 
 type VariantSpec struct {
@@ -126,12 +118,6 @@ func cloneUnionSpec(spec UnionSpec) UnionSpec {
 		spec.Variants[index].Required = slices.Clone(spec.Variants[index].Required)
 		spec.Variants[index].Optional = slices.Clone(spec.Variants[index].Optional)
 		spec.Variants[index].AllowedValues = cloneAllowedValueSets(spec.Variants[index].AllowedValues)
-	}
-	if spec.PatternVariant != nil {
-		pattern := *spec.PatternVariant
-		pattern.Required = slices.Clone(pattern.Required)
-		pattern.Optional = slices.Clone(pattern.Optional)
-		spec.PatternVariant = &pattern
 	}
 	return spec
 }

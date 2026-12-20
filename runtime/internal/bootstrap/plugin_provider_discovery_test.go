@@ -31,18 +31,18 @@ func TestProviderVerificationAcceptsAnEmptyAuthoritativeCatalog(t *testing.T) {
 	cfg.modelProviders = nil
 	runtime := poMCPOpen(t, cfg)
 	activateModelProviders(runtime)
-	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{
-		Provider: providerID,
-		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new(apiKey)},
-		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new(upstream.URL + "/v1")},
+	runtime.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(runtime, providerID).Version,
+		Provider:   providerID,
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new(apiKey)},
+		BaseURL:    protocol.Set(upstream.URL + "/v1"),
 	}, "configure-empty-catalog")
 
-	ctx := protocolLifecycleContext(t.Context())
-	result, err := runtime.api.TestProvider(ctx, providerID)
-	if err != nil || result.Outcome != protocol.ProviderTestReachable {
+	ctx := t.Context()
+	result, err := runtime.api.command[*protocol.Probe](ctx, "providers.test", protocol.TestProviderRequest{Provider: providerID, Version: providerConfig(runtime, providerID).Version})
+	if err != nil || result.State != protocol.ProbeReachable {
 		t.Fatalf("provider verification = %+v, %v", result, err)
 	}
-	catalog, err := runtime.api.ListModels(ctx, protocol.ListModelsRequest{Provider: providerID})
+	catalog, err := runtime.api.query[*protocol.Page[protocol.ModelInfo]](ctx, "models.list", protocol.ListModelsRequest{Provider: providerID})
 	if err != nil || len(catalog.Data) != 0 || modelReads.Load() != 2 {
 		t.Fatalf("provider catalog = %+v, %v, reads = %d", catalog, err, modelReads.Load())
 	}

@@ -30,7 +30,7 @@ import (
 
 func TestRuntimeClients(t *testing.T) {
 	rt := openTestRuntime(t, isolatedConfig(t))
-	discovery, err := rt.Discover(t.Context(), protocol.CallOptions{})
+	discovery, err := rt.Discover(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRuntimeClients(t *testing.T) {
 	}
 	host, err := runtimehttp.NewServer(runtimehttp.Config{
 		Endpoint: endpoint, PluginControl: http.NotFoundHandler(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo,
-		Authentication: mustLocalToken(t, "test-local-token"),
+		LocalToken: "test-local-token",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		changed := upload
 		changed.Data = []byte("different content")
-		if _, err := remote.StageContent(t.Context(), changed); !errors.Is(err, protocol.ErrIdempotencyConflict) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
+		if _, err := remote.StageContent(t.Context(), changed); !errors.Is(err, protocol.ErrKeyConflict) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
 			t.Fatalf("changing upload bytes under one command key: %v", err)
 		}
 		for _, read := range []func(context.Context, string) ([]byte, error){rt.ReadContent, remote.ReadContent} {
@@ -166,7 +166,7 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		request := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}
-		start, events, err := rt.WatchSession(ctx, request, protocol.SubscriptionOptions{})
+		start, events, err := rt.WatchSession(ctx, request)
 		if err != nil || start.Kind != protocol.WatchSnapshot || start.View == nil || start.View.Info.ID != session.ID || start.View.Cursor == "" {
 			t.Fatalf("session baseline = %+v, %v", start, err)
 		}
@@ -192,10 +192,10 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		wrong := request
 		wrong.ItemLimit = new(1)
-		if _, _, err := remote.WatchSession(ctx, wrong, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrReplayCursorInvalid) {
+		if _, _, err := remote.WatchSession(ctx, wrong); !errors.Is(err, protocol.ErrCursorInvalid) {
 			t.Fatalf("reused position for a different window: %v", err)
 		}
-		resumed, stream, err := remote.WatchSession(ctx, request, protocol.SubscriptionOptions{})
+		resumed, stream, err := remote.WatchSession(ctx, request)
 		if err != nil || resumed.Kind != protocol.WatchReplay || resumed.View != nil || resumed.After != request.After {
 			t.Fatalf("session replay = %+v, %v", resumed, err)
 		}
@@ -205,7 +205,7 @@ func TestRuntimeClients(t *testing.T) {
 		if err != nil || !ok || pin.Change == nil || pin.Change.Previous != request.After || pin.Change.Info.Preferences != *pinned {
 			t.Fatalf("missed offline favorite = %+v, %v", pin, err)
 		}
-		current, err := remote.GetSessionSnapshot(ctx, request.GetSessionSnapshotRequest, protocol.CallOptions{})
+		current, err := remote.GetSessionSnapshot(ctx, request.GetSessionSnapshotRequest)
 		if err != nil || current.Cursor != pin.Change.Cursor {
 			t.Fatalf("snapshot and watch diverged: %+v, %v", current, err)
 		}
@@ -224,9 +224,9 @@ func TestRuntimeClients(t *testing.T) {
 	t.Run("command lookup and retirement share one key across delivery paths", func(t *testing.T) {
 		ctx := t.Context()
 		remote := remoteTestClient(t, server.URL)
-		query := func(key string, expected string) *protocol.CommandLookup {
+		query := func(key string, expected protocol.LookupState) *protocol.CommandLookup {
 			t.Helper()
-			result, err := remote.GetCommand(ctx, protocol.GetCommandRequest{Key: key}, protocol.CallOptions{})
+			result, err := remote.GetCommand(ctx, protocol.GetCommandRequest{Key: key})
 			if err != nil || result.State != expected {
 				t.Fatalf("lookup %q = %+v, %v; want %s", key, result, err, expected)
 			}
@@ -241,7 +241,7 @@ func TestRuntimeClients(t *testing.T) {
 		defer cancel()
 		waiter := make(chan error, 1)
 		go func() {
-			lookup, err := remote.GetCommand(waitCtx, protocol.GetCommandRequest{Key: options.IdempotencyKey, WaitMs: discovery.Limits.WaitMs}, protocol.CallOptions{})
+			lookup, err := remote.GetCommand(waitCtx, protocol.GetCommandRequest{Key: options.IdempotencyKey, WaitMs: discovery.Limits.WaitMs})
 			if err == nil && (lookup == nil || lookup.State != "accepted" || lookup.Receipt == nil || lookup.Receipt.Key != options.IdempotencyKey) {
 				err = fmt.Errorf("unexpected lookup after commit: %+v", lookup)
 			}
@@ -266,7 +266,7 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatalf("lost original result: %+v", result)
 		}
 		omitted := false
-		metadata, err := remote.GetCommand(ctx, protocol.GetCommandRequest{Key: options.IdempotencyKey, IncludeResult: &omitted}, protocol.CallOptions{})
+		metadata, err := remote.GetCommand(ctx, protocol.GetCommandRequest{Key: options.IdempotencyKey, IncludeResult: &omitted})
 		if err != nil || metadata.Decision != nil || metadata.Body.State != "notRequested" || metadata.Receipt.RequestID != result.Receipt.RequestID {
 			t.Fatalf("metadata-only lookup = %+v, %v", metadata, err)
 		}
@@ -282,7 +282,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		query(late.Key, "retired")
 		options.IdempotencyKey = late.Key
-		if _, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{}, options); !errors.Is(err, protocol.ErrIdempotencyConflict) {
+		if _, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{}, options); !errors.Is(err, protocol.ErrCommandRetired) {
 			t.Fatalf("late dispatch = %v", err)
 		}
 		if _, err := remote.StageContent(ctx, protocol.Upload{Scope: discovery.Scope, Key: late.Key, Purpose: "attachment", MediaType: "text/plain", Data: []byte("late")}); err == nil {
@@ -297,20 +297,20 @@ func TestRuntimeClients(t *testing.T) {
 		scope := discovery.Scope
 		for _, tc := range []struct {
 			path, revision, scope, body, accept string
-			status                              int
+			status, rpcCode                     int
 		}{
-			{"/rpc", protocol.Version, "", describe, "application/json", 200},
-			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","id":"unkeyed","method":"sessions.create","params":{}}`, "application/json", 200},
-			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","id":"keyed","method":"sessions.list","params":{"_command":{"key":"query-with-command-key"}}}`, "application/json", 200},
-			{"/rpc", "", "", describe, "application/json", 409},
-			{"/rpc", "old", "", describe, "application/json", 409},
-			{"/rpc", protocol.Version, "", create, "application/json", 409},
-			{"/rpc", protocol.Version, testsupport.AlternateIdempotencyNamespace, create, "application/json", 409},
-			{"/rpc", protocol.Version, scope, create, "text/event-stream, application/json", 406},
-			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","method":"sessions.create","params":{}}`, "application/json", 400},
-			{"/rpc", protocol.Version, scope, "[" + create + "]", "application/json", 400},
-			{"/rpc?unused=1", protocol.Version, scope, create, "application/json", 400},
-			{"/v2/rpc", protocol.Version, scope, create, "application/json", 404},
+			{"/rpc", protocol.Version, "", describe, "application/json", 200, 0},
+			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","id":"unkeyed","method":"sessions.create","params":{}}`, "application/json", 200, -32602},
+			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","id":"keyed","method":"sessions.list","params":{"_command":{"key":"query-with-command-key"}}}`, "application/json", 200, -32602},
+			{"/rpc", "", "", describe, "application/json", 409, 0},
+			{"/rpc", "old", "", describe, "application/json", 409, 0},
+			{"/rpc", protocol.Version, "", create, "application/json", 409, 0},
+			{"/rpc", protocol.Version, testsupport.AlternateIdempotencyNamespace, create, "application/json", 409, 0},
+			{"/rpc", protocol.Version, scope, create, "text/event-stream, application/json", 406, 0},
+			{"/rpc", protocol.Version, scope, `{"jsonrpc":"2.0","method":"sessions.create","params":{}}`, "application/json", 200, -32600},
+			{"/rpc", protocol.Version, scope, "[" + create + "]", "application/json", 200, -32600},
+			{"/rpc?unused=1", protocol.Version, scope, create, "application/json", 400, 0},
+			{"/v2/rpc", protocol.Version, scope, create, "application/json", 404, 0},
 		} {
 			request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+tc.path, strings.NewReader(tc.body))
 			if err != nil {
@@ -329,13 +329,13 @@ func TestRuntimeClients(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.status == 200 && tc.body != describe {
+			if tc.rpcCode != 0 {
 				var reply struct {
 					Error struct {
 						Code int `json:"code"`
 					} `json:"error"`
 				}
-				if err := json.UnmarshalRead(response.Body, &reply); err != nil || reply.Error.Code != -32602 {
+				if err := json.UnmarshalRead(response.Body, &reply); err != nil || reply.Error.Code != tc.rpcCode {
 					t.Errorf("invalid command envelope: %+v, %v", reply, err)
 				}
 			}
@@ -349,7 +349,7 @@ func TestRuntimeClients(t *testing.T) {
 				t.Errorf("missing connection identity on discovery: %v", response.Header)
 			}
 		}
-		page, err := rt.ListSessions(t.Context(), protocol.ListSessionsRequest{}, protocol.CallOptions{})
+		page, err := rt.ListSessions(t.Context(), protocol.ListSessionsRequest{})
 		if err != nil || len(page.Data) != 0 {
 			t.Fatalf("refused requests wrote sessions: %v, %v", page, err)
 		}
@@ -357,8 +357,7 @@ func TestRuntimeClients(t *testing.T) {
 
 	t.Run("embedded and remote queries", func(t *testing.T) {
 		remote := remoteTestClient(t, server.URL)
-		options := protocol.CallOptions{}
-		expected, err := rt.ListProviders(t.Context(), options)
+		expected, err := rt.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -371,10 +370,10 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		for name, query := range map[string]func(string, jsontext.Value) (jsontext.Value, error){
 			"embedded": func(name string, input jsontext.Value) (jsontext.Value, error) {
-				return rt.QueryJSON(t.Context(), name, input, options)
+				return rt.QueryJSON(t.Context(), name, input)
 			},
 			"remote": func(name string, input jsontext.Value) (jsontext.Value, error) {
-				return remote.QueryJSON(t.Context(), name, input, options)
+				return remote.QueryJSON(t.Context(), name, input)
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -396,11 +395,14 @@ func TestRuntimeClients(t *testing.T) {
 		if err := os.Symlink(link, filepath.Join(workspace, link)); err != nil {
 			t.Fatal(err)
 		}
-		request := protocol.ListFilesRequest{Workspace: protocol.WorkspaceRef{Path: workspace}, Path: link}
-		options := protocol.CallOptions{}
+		resolved, err := rt.ResolveWorkspace(t.Context(), protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: workspace}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := protocol.ListFilesRequest{WorkspaceID: resolved.ID, Directory: link}
 
-		_, err := rt.ListWorkspaceFiles(t.Context(), request, options)
-		if !errors.Is(err, protocol.ErrInternalError) || !errors.Is(err, syscall.ELOOP) {
+		_, err = rt.ListFiles(t.Context(), request)
+		if !errors.Is(err, protocol.ErrInternal) || !errors.Is(err, syscall.ELOOP) {
 			t.Fatalf("local file listing lost the filesystem cause: %v", err)
 		}
 		localFailure, ok := errors.AsType[protocol.Failure](err)
@@ -408,16 +410,16 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatalf("local file listing did not return a protocol failure: %v", err)
 		}
 		public := localFailure.Problem()
-		if public.Type != protocol.ProblemInternalError || strings.Contains(public.Detail, link) {
+		if public.Code != protocol.ProblemInternalError || strings.Contains(public.Message, link) {
 			t.Fatalf("local file listing projected an invalid public problem: %+v", public)
 		}
 
-		_, err = remote.ListWorkspaceFiles(t.Context(), request, options)
+		_, err = remote.ListFiles(t.Context(), request)
 		wireFailure, ok := errors.AsType[protocol.Failure](err)
-		if !ok || !errors.Is(err, protocol.ErrInternalError) || errors.Is(err, syscall.ELOOP) {
+		if !ok || !errors.Is(err, protocol.ErrInternal) || errors.Is(err, syscall.ELOOP) {
 			t.Fatalf("remote file listing did not return the public failure: %v", err)
 		}
-		if wire := wireFailure.Problem(); wire.Type != public.Type || wire.Detail != public.Detail {
+		if wire := wireFailure.Problem(); wire.Code != public.Code || wire.Message != public.Message {
 			t.Fatalf("remote file listing changed the public problem: %+v", wire)
 		}
 	})
@@ -427,7 +429,7 @@ func TestRuntimeClients(t *testing.T) {
 		_, err := remote.CreateSession(t.Context(), protocol.CreateSessionRequest{}, protocol.CommandOptions{
 			IdempotencyKey: "a-command-for-another-runtime", IdempotencyNamespace: testsupport.AlternateIdempotencyNamespace,
 		})
-		if !errors.Is(err, protocol.ErrIdempotencyStoreMismatch) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
+		if !errors.Is(err, protocol.ErrScopeMismatch) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
 			t.Fatalf("scope mismatch: %v", err)
 		}
 	})
@@ -442,7 +444,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		defer client.Close()
 		_, err = client.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "refused before admission"}, protocol.CommandOptions{
-			IdempotencyKey:       "refused-command",
+			IdempotencyKey:       "fixture-command-refused-command",
 			IdempotencyNamespace: discovery.Scope,
 		})
 		var refusal *runtimeclient.TransportError
@@ -466,7 +468,7 @@ func TestRuntimeClients(t *testing.T) {
 			})
 			request := make(chan error, 1)
 			go func() {
-				_, err := client.Discover(ctx, protocol.CallOptions{})
+				_, err := client.Discover(ctx)
 				request <- err
 			}()
 			<-entered
@@ -494,7 +496,7 @@ func TestRuntimeClients(t *testing.T) {
 	t.Run("independent ownership and shared receipts", func(t *testing.T) {
 		first := remoteTestClient(t, server.URL)
 		second := remoteTestClient(t, server.URL)
-		options := protocol.CommandOptions{IdempotencyKey: "shared-create", IdempotencyNamespace: discovery.Scope}
+		options := protocol.CommandOptions{IdempotencyKey: "fixture-command-shared-create", IdempotencyNamespace: discovery.Scope}
 		request := protocol.CreateSessionRequest{Title: "shared session"}
 		invalid := options
 		invalid.IdempotencyKey = "shared create"
@@ -504,7 +506,7 @@ func TestRuntimeClients(t *testing.T) {
 		if _, err := rt.CreateSession(t.Context(), request, invalid); !errors.Is(err, protocol.ErrInvalidParams) {
 			t.Fatalf("local command key = %v, want refusal", err)
 		}
-		sessions, err := rt.ListSessions(t.Context(), protocol.ListSessionsRequest{}, protocol.CallOptions{})
+		sessions, err := rt.ListSessions(t.Context(), protocol.ListSessionsRequest{})
 		if err != nil || len(sessions.Data) != 0 {
 			t.Fatalf("invalid command key changed Sessions = (%+v, %v)", sessions, err)
 		}
@@ -516,9 +518,9 @@ func TestRuntimeClients(t *testing.T) {
 		if err != nil || replayed.ID != created.ID {
 			t.Fatalf("cross-client replay = (%+v, %v), want %s", replayed, err, created.ID)
 		}
-		_, events, err := first.SubscribeRuntime(t.Context(), protocol.RuntimeSubscribeRequest{
-			Topics: []protocol.RuntimeTopic{protocol.TopicSessionsChanged},
-		}, protocol.SubscriptionOptions{})
+		_, events, err := first.WatchRuntime(t.Context(), protocol.WatchRuntimeRequest{
+			Topics: []protocol.Topic{{Name: protocol.TopicSessions}},
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -530,26 +532,22 @@ func TestRuntimeClients(t *testing.T) {
 				t.Fatalf("closed client stream error = %v", err)
 			}
 		}
-		if _, err := first.Discover(t.Context(), protocol.CallOptions{}); !errors.Is(err, runtimeclient.ErrClosed) {
+		if _, err := first.Discover(t.Context()); !errors.Is(err, runtimeclient.ErrClosed) {
 			t.Fatalf("closed client discovery = %v", err)
 		}
-		if _, err := rt.Discover(t.Context(), protocol.CallOptions{}); err != nil {
+		if _, err := rt.Discover(t.Context()); err != nil {
 			t.Fatalf("closing client stopped Runtime: %v", err)
 		}
-		if got, err := second.GetSession(t.Context(), protocol.GetSessionRequest{SessionID: created.ID}, protocol.CallOptions{}); err != nil || got.ID != created.ID {
+		if got, err := second.GetSession(t.Context(), protocol.GetSessionRequest{SessionID: created.ID}); err != nil || got.ID != created.ID {
 			t.Fatalf("surviving client = (%+v, %v)", got, err)
 		}
 
 		options.IdempotencyNamespace = testsupport.AlternateIdempotencyNamespace
-		if _, err := second.CreateSession(t.Context(), request, options); !errors.Is(err, protocol.ErrIdempotencyStoreMismatch) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
+		if _, err := second.CreateSession(t.Context(), request, options); !errors.Is(err, protocol.ErrScopeMismatch) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
 			t.Fatalf("store fence = %v", err)
 		}
-		_, err = second.ListRuns(t.Context(), protocol.ListRunsRequest{IncludeChildren: true}, protocol.CallOptions{
-			RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{}},
-		})
-		var problem protocol.Failure
-		if !errors.Is(err, protocol.ErrCapabilityNotNeg) || !errors.As(err, &problem) || len(problem.Problem().RequiredCapabilities) == 0 {
-			t.Fatalf("capability metadata = %v", err)
+		if _, err = second.ListRuns(t.Context(), protocol.ListRunsRequest{IncludeChildren: true}); err != nil {
+			t.Fatalf("child enumeration on the verified connection: %v", err)
 		}
 	})
 }
@@ -585,7 +583,7 @@ func testResponseAcknowledgements(t *testing.T, host http.Handler, scope string)
 					Result  protocol.CommandDecision `json:"result"`
 				}{"2.0", request.ID, protocol.CommandDecision{
 					State: "done", Value: value, Receipt: protocol.Receipt{
-						Scope: scope, Method: "runs.respond", Key: "resume-response", RequestID: "test-original", DecidedAt: time.Unix(10, 0).UTC(),
+						Scope: scope, Method: "runs.respond", Key: "fixture-command-resume-response", RequestID: "test-original", DecidedAt: time.Unix(10, 0).UTC(),
 					},
 				}})
 				if err != nil {
@@ -606,7 +604,7 @@ func testResponseAcknowledgements(t *testing.T, host http.Handler, scope string)
 				request.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: "additional input"}}
 			}
 			result, err := client.RespondRun(t.Context(), request, protocol.CommandOptions{
-				IdempotencyKey: "resume-response", IdempotencyNamespace: scope,
+				IdempotencyKey: "fixture-command-resume-response", IdempotencyNamespace: scope,
 			})
 			if result != nil || !errors.Is(err, protocol.ErrInvalidResponse) || !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
 				t.Fatalf("Resume acknowledgement = (%+v, %v)", result, err)
@@ -642,7 +640,7 @@ func TestClientDoesNotFollowRedirectsOrTransmitCredentials(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client := remoteTestClient(t, server.URL)
-	_, err := client.Discover(t.Context(), protocol.CallOptions{})
+	_, err := client.Discover(t.Context())
 	var failure *runtimeclient.TransportError
 	if !errors.As(err, &failure) || failure.StatusCode != http.StatusTemporaryRedirect || forwarded.Load() != 0 {
 		t.Fatalf("redirect = %v, forwarded = %d", err, forwarded.Load())
@@ -664,13 +662,4 @@ func remoteTestClient(t *testing.T, endpoint string) *runtimeclient.Client {
 		}
 	})
 	return client
-}
-
-func mustLocalToken(t testing.TB, token string) runtimehttp.Authentication {
-	t.Helper()
-	authentication, err := runtimehttp.LocalTokenAuthentication(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return authentication
 }

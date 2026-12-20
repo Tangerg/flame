@@ -1,9 +1,10 @@
+import { visualPackage } from "./componentSnapshots";
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import { type ComponentContext } from "@flame/component-sdk";
-import { type PluginClientComponent, type PluginInstallation } from "@flame/runtime-client/wire";
+import { type PluginClientComponent } from "@flame/runtime-client/wire";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { loadPluginsForTest } from "@/test/kernel";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
@@ -30,38 +31,45 @@ export async function createCompositionFixture(
   const sample = COMPOSITION_SAMPLES.find((sample) => sample.id === state);
   if (!sample) throw new Error(`Unknown composition sample: ${state}`);
   const entry = declaration.components.find((row) => row.id === "frame") as PluginClientComponent;
-  const installation: PluginInstallation = {
-    id: "11111111-1111-4111-8111-111111111111",
-    source: "composition-lab-fixture",
-    enabled: true,
-    inputStates: {},
-    disabledServers: [],
-    disabledSkills: [],
-    realization: { type: "available", unavailableBackends: [] },
-    presentation: "admitted",
-    selected: {
-      digest: "a".repeat(64),
-      name: "composition-provider",
-      packageVersion: "1.0.0",
-      isolated: false,
-      description: "",
-      terminalViews: [],
-      components: [entry],
-      contributions: [],
-      points: [],
-      pointValues: [],
-      servers: [],
-      inputs: [],
-      skills: [],
-      locales: [],
-      themes: [],
-      diagnostics: [],
-    },
+  const reference = {
+    installationId: "22222222-2222-4222-8222-222222222222",
+    release: "b".repeat(64),
+    componentId: "composition-consumer",
   };
+  const provider = visualPackage(
+    "11111111-1111-4111-8111-111111111111",
+    "composition-provider",
+    "a".repeat(64),
+    { components: [entry] },
+  );
+  const consumer = visualPackage(
+    reference.installationId,
+    "composition-consumer",
+    reference.release,
+    {
+      points: [
+        {
+          id: "frames",
+          contract: frames.reference,
+          composition: frames.composition,
+          scope: frames.scope,
+          optional: frames.optional,
+          ordering: frames.ordering,
+          value: frames.value,
+          attributes: frames.applicability,
+        },
+      ],
+    },
+  );
+  const rows = [provider, consumer].map(({ installation, release }) => ({
+    ...installation,
+    release,
+  }));
+  const installation = provider.installation;
   const count = sample.frames;
   const transport = await createCompositionTransport(installation, entry);
   const runtime = transport.client;
-  const modules = new ComponentModules(() => runtime, wrap);
+  const modules = new ComponentModules(async () => runtime, wrap);
   let lifetime!: ContributionScope;
   await loadPluginsForTest(
     definePlugin({
@@ -70,7 +78,7 @@ export async function createCompositionFixture(
         lifetime = ctx.contributions.child("browser-modules");
         ctx.contributions.add(DATA_PROVIDER, {
           key: PACKAGES_KEY,
-          fetcher: async () => [installation],
+          fetcher: async () => rows,
         });
         ctx.lifetime.defer(async () => {
           try {
@@ -82,26 +90,24 @@ export async function createCompositionFixture(
       },
     }),
   );
-  queryClient.setQueryData([PACKAGES_KEY], [installation]);
+  queryClient.setQueryData([PACKAGES_KEY], rows);
   const generation = RuntimeConnectionGeneration.forProcess(
     "composition-lab",
     VISUAL_RUNTIME_GENERATION.storeNamespace,
     location.origin,
   );
   const compositions = new ComponentCompositions(runtime, modules, generation, lifetime);
-  const reference = {
-    installationId: "22222222-2222-4222-8222-222222222222",
-    digest: "b".repeat(64),
-    componentId: "composition-consumer",
-  };
   function Board({ context }: { context: ComponentContext }) {
     return context.compose({
-      contract: JSON.stringify(frames),
+      pointId: "frames",
       target: { scope: "installation", reference: reference.installationId },
       attributes: {},
       order: Array.from({ length: count }, (_, index) => ({
         installationId: installation.id,
-        contribution: `frame-${index}`,
+        release: installation.selected.digest,
+        contributionId: `frame-${index}`,
+        contract: frames.reference,
+        contractDigest: "f".repeat(64),
       })),
       children: <p>Consumer payload</p>,
     });

@@ -28,7 +28,10 @@ func (r DiagnosticRegistry) openDirectTools(root string) (_ Manifest, err error)
 	if err != nil {
 		return Manifest{}, err
 	}
-	search := newRuntimeSearchTools(root, r.files)
+	search, err := newRuntimeSearchTools(root, r.files)
+	if err != nil {
+		return Manifest{}, err
+	}
 	return Manifest{Visible: []toolcontract.Tool{withWorkspacePath(readTool, authority), withWorkspacePath(search.glob, authority), withWorkspacePath(search.grep, authority)}, close: release}, nil
 }
 
@@ -78,7 +81,7 @@ func normalizeDirectArguments(root, name string, invocation toolcontract.Invocat
 
 func decodeToolArguments[T any](invocation toolcontract.Invocation) (T, error) {
 	var request T
-	err := json.Unmarshal(invocation.Arguments(), &request, json.RejectUnknownMembers(true))
+	err := json.Unmarshal([]byte(invocation.Arguments()), &request, json.RejectUnknownMembers(true))
 	return request, err
 }
 

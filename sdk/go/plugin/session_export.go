@@ -28,7 +28,7 @@ func (d DocumentIdentity) Validate() error {
 	if _, err := framevalue.ParseDigest(d.Digest); err != nil {
 		return err
 	}
-	if d.Bytes < 0 || d.Bytes > protocol.MaximumSessionArtifactBytes {
+	if d.Bytes < 0 || d.Bytes > protocol.MaximumArchiveBytes {
 		return errors.New("session export: document exceeds its allowed range")
 	}
 	return nil
@@ -63,7 +63,7 @@ var sessionMarkdownContract = plugincontract.DeclareCapability(plugincontract.Ca
 func SessionMarkdownContract() (*plugincontract.Capability, error) { return sessionMarkdownContract() }
 
 func ValidateRenderedChunk(previous, size int) error {
-	if previous < 0 || size <= 0 || size > SessionDocumentChunkBytes || size > protocol.MaximumSessionArtifactBytes-previous {
+	if previous < 0 || size <= 0 || size > SessionDocumentChunkBytes || size > protocol.MaximumArchiveBytes-previous {
 		return errors.New("session export: invalid rendered chunk")
 	}
 	return nil

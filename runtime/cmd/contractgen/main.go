@@ -7,21 +7,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
 	samplesDirectory = "samples"
 	schemaBundleFile = "schema.json"
-)
-
-var (
-	runtimeEventType = reflect.TypeFor[protocol.RuntimeEvent]()
 )
 
 func main() {
@@ -30,7 +24,6 @@ func main() {
 	validator := flag.String("validator", "", "generated Go wire validator file")
 	ts := flag.String("ts", "", "directory the TypeScript protocol binding is written to; skipped when empty")
 	clientValues := flag.String("client-values", "", "file for consumer-neutral client scalar contracts; skipped when empty")
-	toolCatalogFixture := flag.String("tool-catalog-fixture", "", "file for the tool catalog used by client fixtures")
 	localBinding := flag.String("go-local", "", "local typed Go binding output directory")
 	remoteBinding := flag.String("go-client", "", "remote typed Go client output directory")
 	protocolBinding := flag.String("go-protocol", "", "Go protocol directory the Runtime Frame capability is written to")
@@ -40,9 +33,6 @@ func main() {
 	err := writeGoBindings(*localBinding, *remoteBinding, *protocolBinding)
 	if err == nil {
 		err = run(*out, *validator, *ts, *sampleSource, *clientValues, *manifestFile)
-	}
-	if err == nil && *toolCatalogFixture != "" {
-		err = writeToolCatalogFixture(*toolCatalogFixture)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "contractgen:", err)

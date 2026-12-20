@@ -3,6 +3,7 @@ import {
   type ComponentContext,
   type PluginComponentProps,
   type SessionReview,
+  contributionTopic,
   watchRuntimeTopics,
   useTranslator,
   type Translate,
@@ -39,44 +40,45 @@ async function readReviews(
   } while (before !== undefined);
   if (!heads.size) return [];
 
-  const server = {
-    origin: {
-      type: "installation",
-      installationId: context.component.installationId,
-    },
-    name: "deliverables",
-  } as const;
+  const directory = await context.runtime.mcp
+    .servers({ origin: "installation" }, signal)
+    .autoPagingToArray();
+  const server = directory.find(
+    (entry) =>
+      entry.release?.installationId === context.component.installationId &&
+      entry.release.release === context.component.release &&
+      entry.name === "deliverables",
+  );
+  if (!server) return [];
+  const tools = await context.runtime.tools
+    .list({}, signal)
+    .autoPagingToArray();
   const matched = await Promise.all(
     REVISION_TOOLS.map(async (name) => {
       const reviews: Review[] = [];
-      const results = context.runtime.items.list(
-        {
-          scope: {
-            type: "toolResults",
-            tool: { type: "mcp", name, server },
-          },
-          includeChildren,
-          order: "desc",
-        },
+      const tool = tools.find(
+        ({ identity }) =>
+          identity.origin === "mcp" &&
+          identity.serverId === server.id &&
+          identity.name === name,
+      )?.identity;
+      if (!tool) return reviews;
+      const results = context.runtime.items.results(
+        { tool, includeChildren, order: "desc" },
         signal,
       );
       for await (const page of results.pages()) {
-        const sessions = new Map(
-          page.runs.map(({ id, sessionId }) => [id, sessionId]),
-        );
-        for (const item of page.items) {
-          if (
-            item.type !== "toolCall" ||
-            item.status !== "completed" ||
-            item.error
-          )
-            continue;
-          const revision = producedRevision(item.tool.result);
+        for (const { sessionId, content, blocks, structured } of page.items) {
+          let payload = structured;
+          if (content)
+            payload = new TextDecoder("utf-8", { fatal: true }).decode(
+              await context.runtime.content.read(content, signal),
+            );
+          else if (blocks[0]?.kind === "text") payload = blocks[0].text;
+          const revision = producedRevision(payload);
           if (!revision || revision.operation !== name) continue;
           const document = heads.get(revision.id);
-          const sessionId = sessions.get(item.runId);
-          if (!document || document.id !== revision.documentId || !sessionId)
-            continue;
+          if (!document || document.id !== revision.documentId) continue;
           const action = outstanding(document, t);
           reviews.push({
             id: revision.id,
@@ -134,14 +136,20 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
     void context
       .track(async () => {
         const capabilities = await context.runtime.runtime.describe(signal);
-        if (!capabilities.features.toolResultHistory?.enabled || signal.aborted)
+        if (
+          !capabilities.features.includes("toolResultHistory") ||
+          signal.aborted
+        )
           return;
-        const includeChildren =
-          capabilities.features.childRuns?.enabled === true;
+        const includeChildren = capabilities.features.includes("childRuns");
         await watchRuntimeTopics(
           context.runtime,
           {
-            topics: ["plugins.dataChanged", "sessions.changed", "runs.changed"],
+            topics: [
+              contributionTopic(context),
+              { name: "sessions" },
+              { name: "runs" },
+            ],
           },
           signal,
           () => {

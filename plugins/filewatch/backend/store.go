@@ -37,13 +37,14 @@ func openStore(ctx context.Context, path string) (*store, error) {
 			id TEXT PRIMARY KEY,
 			generation TEXT NOT NULL,
 			sequence INTEGER NOT NULL CHECK(sequence > 0),
+			command_scope TEXT NOT NULL CHECK(command_scope <> ''),
 			capture TEXT NOT NULL CHECK(json_valid(capture)),
 			admitted_session_id TEXT CHECK(admitted_session_id <> ''),
             admitted_run_id TEXT CHECK(admitted_run_id <> ''),
             CHECK ((admitted_run_id IS NULL)=(admitted_session_id IS NULL)),
 			UNIQUE(generation, sequence)
 		)`,
-		`CREATE TRIGGER IF NOT EXISTS immutable_capture BEFORE UPDATE OF id,generation,sequence,capture ON events BEGIN SELECT RAISE(ABORT,'observation capture is immutable'); END`,
+		`CREATE TRIGGER IF NOT EXISTS immutable_capture BEFORE UPDATE OF id,generation,sequence,command_scope,capture ON events BEGIN SELECT RAISE(ABORT,'observation capture is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_admitted_run BEFORE UPDATE OF admitted_run_id,admitted_session_id ON events
 			WHEN OLD.admitted_run_id IS NOT NULL AND (NEW.admitted_run_id IS NOT OLD.admitted_run_id OR NEW.admitted_session_id IS NOT OLD.admitted_session_id)
 			BEGIN SELECT RAISE(ABORT,'admitted Run is immutable'); END`,
@@ -86,7 +87,7 @@ func (s *store) prepareConfiguration(ctx context.Context, expected int64, draft 
 	return pluginstorage.Replace(s.settings, next.Snapshot(), next.Snapshot())
 }
 
-func (s *store) capture(ctx context.Context, observation filewatch.Observation) (bool, error) {
+func (s *store) capture(ctx context.Context, observation filewatch.Observation, scope string) (bool, error) {
 	capture := observation.Capture()
 	encoded, err := json.Marshal(capture, json.Deterministic(true))
 	if err != nil {
@@ -95,10 +96,10 @@ func (s *store) capture(ctx context.Context, observation filewatch.Observation) 
 	var inserted bool
 	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
 		connection := s.db.Executor(ctx)
-		var previous string
-		err := connection.QueryRowContext(ctx, `SELECT capture FROM events WHERE generation=? AND sequence=?`, capture.Generation, capture.Sequence).Scan(&previous)
+		var previous, priorScope string
+		err := connection.QueryRowContext(ctx, `SELECT capture,command_scope FROM events WHERE generation=? AND sequence=?`, capture.Generation, capture.Sequence).Scan(&previous, &priorScope)
 		if err == nil {
-			if previous != string(encoded) {
+			if priorScope != scope || previous != string(encoded) {
 				return errStored
 			}
 			return nil
@@ -137,17 +138,17 @@ func (s *store) capture(ctx context.Context, observation filewatch.Observation) 
 		)`, maxEvents-1); err != nil {
 			return err
 		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO events(id,generation,sequence,capture) VALUES(?,?,?,?)`, capture.Invocation.ID, capture.Generation, capture.Sequence, string(encoded))
+		_, err = connection.ExecContext(ctx, `INSERT INTO events(id,generation,sequence,capture,command_scope) VALUES(?,?,?,?,?)`, capture.Invocation.ID, capture.Generation, capture.Sequence, string(encoded), scope)
 		inserted = err == nil
 		return err
 	})
 	return inserted, err
 }
 
-func (s *store) pending(ctx context.Context) ([]filewatch.Observation, error) {
-	result := make([]filewatch.Observation, 0)
+func (s *store) pending(ctx context.Context) ([]retainedObservation, error) {
+	result := make([]retainedObservation, 0)
 	err := s.visitEvents(ctx, pendingEvents, func(retained retainedObservation) {
-		result = append(result, retained.observation)
+		result = append(result, retained)
 	})
 	return result, err
 }
@@ -181,7 +182,7 @@ type eventSelection struct {
 	limit int
 }
 
-const observationColumns = `id, generation, sequence, capture, admitted_session_id,admitted_run_id`
+const observationColumns = `id, generation, sequence, capture,command_scope, admitted_session_id,admitted_run_id`
 
 var (
 	pendingEvents = eventSelection{`SELECT ` + observationColumns + ` FROM events WHERE admitted_run_id IS NULL ORDER BY rowid LIMIT ?`, maxPending}
@@ -216,6 +217,7 @@ func (s *store) visitEvents(ctx context.Context, selection eventSelection, visit
 }
 
 type retainedObservation struct {
+	scope       string
 	observation filewatch.Observation
 	destination *filewatch.Destination
 }
@@ -225,10 +227,10 @@ func (o retainedObservation) event() filewatch.Event {
 }
 
 func scanObservation(scan func(...any) error) (retainedObservation, error) {
-	var id, generation, raw string
+	var id, generation, raw, scope string
 	var destination filewatch.Destination
 	var sequence uint64
-	if err := scan(&id, &generation, &sequence, &raw, &destination.SessionID, &destination.RunID); err != nil {
+	if err := scan(&id, &generation, &sequence, &raw, &scope, &destination.SessionID, &destination.RunID); err != nil {
 		return retainedObservation{}, err
 	}
 	var capture filewatch.Capture
@@ -239,7 +241,7 @@ func scanObservation(scan func(...any) error) (retainedObservation, error) {
 	if err != nil || id != capture.Invocation.ID || generation != capture.Generation || sequence != capture.Sequence {
 		return retainedObservation{}, errors.Join(errStored, err)
 	}
-	retained := retainedObservation{observation: observation}
+	retained := retainedObservation{observation: observation, scope: scope}
 	if !destination.RunID.IsZero() {
 		if !matchesTarget(capture, destination) {
 			return retainedObservation{}, errStored

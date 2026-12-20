@@ -25,6 +25,9 @@ func (f *WorktreeForks) Preview(ctx context.Context, spec ForkSpec) (WorktreeFor
 	if err != nil {
 		return WorktreeForkPreview{}, err
 	}
+	if basis.material.Basis != spec.Basis {
+		return WorktreeForkPreview{}, ErrRestoreChanged
+	}
 	history := basis.source()
 	checkout, err := f.worktrees.PreviewFork(ctx, history.Path, "")
 	if err != nil {

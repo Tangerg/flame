@@ -16,9 +16,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+
 	"github.com/google/uuid"
 )
 
@@ -78,38 +80,46 @@ const (
 )
 
 type releaseWrite struct {
-	Manifest string           `json:"manifest"`
-	Removal  *checkoutRemoval `json:"removal,omitzero"`
+	Change  taskChange       `json:"change"`
+	Removal *checkoutRemoval `json:"removal,omitzero"`
 }
 
 type checkoutRemoval struct {
 	GitDirectory string `json:"gitDirectory"`
 	Checkout     string `json:"checkout"`
 	ExpectedHead string `json:"expectedHead"`
+	WorkspaceID  string `json:"workspaceId"`
 }
 
 func (w releaseWrite) run(ctx context.Context, git taskGit) error {
-	root, err := os.OpenRoot(filepath.Dir(w.Manifest))
-	if err != nil {
-		return err
+	r := w.Removal
+	if r == nil {
+		return nil
 	}
-	defer root.Close()
-	removed := false
-	if r := w.Removal; r != nil {
-		repository := filepath.Dir(filepath.Dir(r.GitDirectory))
-		removed, err = git.RemoveWorktree(ctx, repository, r.GitDirectory, r.Checkout, r.ExpectedHead)
+	if _, err := os.Lstat(r.Checkout); err == nil {
+		id, err := repository.DirectoryID(r.Checkout)
+		if err != nil || id != r.WorkspaceID {
+			return work.ErrTaskWorktreeChanged
+		}
+		status, err := git.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
 		if err != nil {
-			if removed {
-				return errors.Join(operation.ErrOutcomePending, err)
-			}
 			return errors.Join(work.ErrTaskWorktreeChanged, err)
 		}
+		if len(status) != 0 {
+			return work.ErrTaskWorktreeBusy
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	err = root.Remove(filepath.Base(w.Manifest))
-	if removed && err != nil {
+	common := filepath.Dir(filepath.Dir(r.GitDirectory))
+	removed, err := git.RemoveWorktree(ctx, common, r.GitDirectory, r.Checkout, r.ExpectedHead)
+	if err == nil {
+		return nil
+	}
+	if removed {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}
-	return err
+	return errors.Join(work.ErrTaskWorktreeChanged, err)
 }
 
 func (w *taskWriter) prepare(kind taskWriteKind, action any) (operation.ExternalExecution, error) {
@@ -302,20 +312,24 @@ func (p taskWritePlan) execution(git taskGit, scratch string, control *bufio.Rea
 		if !filepath.IsAbs(write.Destination) || !filepath.IsAbs(write.CommonDir) || !validTaskSHA(write.Head.Commit) {
 			return nil, errors.New("workspace: handoff requires an absolute destination, an absolute Git directory, and an approved HEAD")
 		}
-		return p.replyAfter(func(ctx context.Context) error { return write.run(ctx, git) }), nil
+		return p.replyAfter(func(ctx context.Context) error {
+			return write.Change.commit(work.HandingOff, func() error { return write.run(ctx, git) })
+		}), nil
 	case writeRelease:
 		var write releaseWrite
 		if err := json.Unmarshal(p.Action, &write, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
-		if !filepath.IsAbs(write.Manifest) {
+		if !filepath.IsAbs(write.Change.Manifest) {
 			return nil, errors.New("workspace: release requires an absolute catalog path")
 		}
 		if r := write.Removal; r != nil &&
 			(!isLinkedGitDirectory(r.GitDirectory) || !filepath.IsAbs(r.Checkout) || !validTaskSHA(r.ExpectedHead)) {
 			return nil, errors.New("workspace: checkout removal requires a linked Git directory, an absolute checkout and an expected HEAD")
 		}
-		return p.replyAfter(func(ctx context.Context) error { return write.run(ctx, git) }), nil
+		return p.replyAfter(func(ctx context.Context) error {
+			return write.Change.commit(work.Releasing, func() error { return write.run(ctx, git) })
+		}), nil
 	case writeFork:
 		var fork work.WorktreeFork
 		if err := json.Unmarshal(p.Action, &fork, json.RejectUnknownMembers(true)); err != nil {

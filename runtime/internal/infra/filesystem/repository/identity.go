@@ -3,6 +3,7 @@ package repository
 import (
 	"crypto/sha256"
 	"fmt"
+	"os"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -15,6 +16,10 @@ func DirectoryID(canonical string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
+	return OpenedDirectoryID(canonical, file)
+}
+
+func OpenedDirectoryID(canonical string, file *os.File) (string, error) {
 	id, err := filesystem.FileID(file)
 	if err != nil {
 		return "", err

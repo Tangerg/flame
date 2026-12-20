@@ -24,6 +24,10 @@ type Rule struct {
 func Rules() []Rule {
 	chrome, connection, notification := typeName[WindowChrome](), typeName[LocalRuntimeConnection](), typeName[DesktopNotification]()
 	return []Rule{
+		{Type: typeName[DesktopFailure](), Field: "Message", Kind: Nonempty},
+		{Type: typeName[PreviewUpdate](), Field: "ID", Kind: Nonempty},
+		{Type: typeName[PreviewBounds](), Field: "Width", Kind: Nonnegative},
+		{Type: typeName[PreviewBounds](), Field: "Height", Kind: Nonnegative},
 		{Type: chrome, Field: "ControlsCentreY", Kind: Nonnegative},
 		{Type: chrome, Field: "ControlsInlineEnd", Kind: Nonnegative},
 		{Type: connection, Field: "Endpoint", Kind: URL},

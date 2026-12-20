@@ -71,7 +71,7 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 		deps.lifetime.resources = append(deps.lifetime.resources, installed.Close)
 		providerAdapters = installed
 	}
-	modelServices, err := buildModelEnvironment(ctx, cfg, providerAdapters)
+	modelServices, err := buildModelEnvironment(ctx, cfg, providerAdapters, deps.publish)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: load initial MCP definitions: %w", err)
 	}
-	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, servers, cfg.stores.MCPAuthorization(), deps.registry, deps.publish)
+	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, servers, cfg.stores.MCPAuthorization(), deps.registry, cfg.mcpExecutables, deps.publish)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}

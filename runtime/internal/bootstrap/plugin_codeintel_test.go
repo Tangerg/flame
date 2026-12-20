@@ -42,7 +42,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 			call = chat.ToolCall{ID: "edit-source", Name: "edit", Arguments: `{"path":"` + target.Load().(string) + `","old_string":"1","new_string":"2"}`}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})})
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "codeintel"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "codeintel"}
+	server := new(installedServerKey(installed.ID, "codeintel"))
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "lsp" })
 	runEdit := func(name string) string {
 		t.Helper()
@@ -61,8 +61,8 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 		if err := os.WriteFile(path, []byte(`{"value":1}`), 0600); err != nil {
 			t.Fatal(err)
 		}
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: name}, "session-"+name).(*protocol.SessionInfo)
-		runID := r.runText(session.ID, "Change the value.", "run-"+name)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: name}, fixtureCommandKey("session-"+name)).(*protocol.SessionInfo)
+		runID := r.runText(session.ID, "Change the value.", fixtureCommandKey("run-"+name))
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("edit outcome: %+v", run)
@@ -76,7 +76,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 	if content := runEdit("active.json"); content != "{\n  \"value\": 2\n}\n" {
 		t.Fatalf("selected formatter: %q, result: %s", content, observed.Load())
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-codeintel")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-codeintel"))
 	if content := runEdit("disabled.json"); content != `{"value":2}` {
 		t.Fatalf("disabled plugin still formatted: %q", content)
 	}

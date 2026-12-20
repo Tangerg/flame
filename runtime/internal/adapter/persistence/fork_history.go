@@ -13,6 +13,8 @@ import (
 )
 
 type forkHistory struct {
+	Origin         sessions.ForkOrigin
+	Inputs         []sessions.InputRecord
 	Child          forkChild
 	Messages       []chat.Message
 	Runs           []runRow
@@ -37,7 +39,7 @@ type forkChild struct {
 func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
 	history := fork.History()
 	child := history.Session.Snapshot()
-	staged := forkHistory{
+	staged := forkHistory{Origin: fork.Origin(), Inputs: history.Inputs,
 		Child: forkChild{
 			ID: child.ID, ParentID: child.ParentID, Project: child.Project, Title: child.Title,
 			Defaults: child.Defaults, CreatedAt: child.CreatedAt, UpdatedAt: child.UpdatedAt,
@@ -74,7 +76,7 @@ func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnaps
 	if err != nil {
 		return sessions.HistorySnapshot{}, nil, err
 	}
-	history := sessions.HistorySnapshot{Session: child, Messages: f.Messages, ToolResults: f.ToolResults}
+	history := sessions.HistorySnapshot{Session: child, Inputs: f.Inputs, Messages: f.Messages, ToolResults: f.ToolResults}
 	for _, stored := range f.Runs {
 		snapshot, err := stored.snapshot()
 		if err != nil {

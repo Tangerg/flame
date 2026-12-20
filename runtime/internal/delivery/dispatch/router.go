@@ -5,8 +5,10 @@ import (
 	"errors"
 	"iter"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 
@@ -27,43 +29,34 @@ type Reply struct {
 }
 
 func (r *Router) Call(ctx context.Context, request *jsonrpc.Request) Reply {
+	requestID := operation.RequestID(ctx)
 	parameters, options, err := protocol.SplitRequest(request.Params)
 	if err != nil {
-		return errorReply(request.ID, errorToRPC(err))
+		return errorReply(request.ID, Error(requestID, protocol.WithRegistration(protocol.ProjectError(err), false)))
 	}
 	name := delivery.Name(request.Method)
-	return adaptResult(request.ID, r.endpoint.InvokeWire(ctx, name, parameters, options))
+	return adaptResult(requestID, request.ID, r.endpoint.InvokeWire(ctx, name, parameters, options))
 }
 
-func adaptResult(id jsonrpc.ID, result protocol.OperationResult) Reply {
-	if result.Failure != nil {
-		return errorReply(id, errorToRPC(result.Failure))
-	}
-	response, err := protocol.NewRPCResult(id, result.Value)
-	if err != nil {
-		return errorReply(id, problemError(protocol.ErrInternalError, "the runtime could not encode the response"))
-	}
-	if result.Receipt != nil {
-		decision := protocol.CommandDecision{State: "done", Receipt: *result.Receipt, Value: response.Result}
-		if reply, ok := result.Value.(*protocol.CallPluginResponse); ok && reply.Failure != nil {
-			if decision.Receipt.Source == nil || decision.Receipt.Operation == "" {
-				return errorReply(id, problemError(protocol.ErrInternalError, "missing provider identity for a command refusal"))
-			}
-			decision.State = "failed"
-			decision.Value = nil
-			decision.Failure = &protocol.FailureData{
-				Code: protocol.PluginRefused, Message: "the original provider refused the command", Recovery: protocol.RecoverReview,
-				Plugin: &protocol.PluginFailure{Source: *decision.Receipt.Source, Operation: decision.Receipt.Operation, PluginCallFailure: *reply.Failure},
-			}
-		}
-		response, err = protocol.NewRPCResult(id, decision)
+func adaptResult(requestID string, id jsonrpc.ID, result protocol.OperationResult) Reply {
+
+	var value any = result.Value
+	if receipt := result.Receipt; receipt != nil {
+		decision, err := delivery.CommandDecision(*receipt, result.Value, result.Failure)
 		if err != nil {
-			return errorReply(id, problemError(protocol.ErrInternalError, "the runtime could not encode the command decision"))
+			return errorReply(id, Error(requestID, err))
 		}
+		value = decision
+	} else if result.Failure != nil {
+		return errorReply(id, Error(requestID, result.Failure))
+	}
+	response, err := protocol.NewRPCResult(id, value)
+	if err != nil {
+		return errorReply(id, Error(requestID, protocol.ErrInternal))
 	}
 	reply := Reply{Response: *response}
 	if result.Events != nil {
-		reply.EventStream = adaptOperationEvents(result.Events)
+		reply.EventStream = adaptOperationEvents(requestID, result.Events)
 	}
 	return reply
 }
@@ -72,17 +65,27 @@ func errorReply(id jsonrpc.ID, failure *jsonrpc.Error) Reply {
 	return Reply{Response: *protocol.NewRPCErrorResponse(id, failure)}
 }
 
-// Close on a missing frame so the client can detect a discontinuity.
-func adaptOperationEvents(events iter.Seq2[any, error]) iter.Seq[StreamFrame] {
+func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.Seq[StreamFrame] {
 	return func(yield func(StreamFrame) bool) {
 		for event, err := range events {
-			if err != nil {
-				return
+			if err == nil {
+				if frame, ok := frameOperationEvent(event); ok {
+					if !yield(frame) {
+						return
+					}
+					continue
+				}
+				err = protocol.ErrInternal
 			}
-			frame, publishable := frameOperationEvent(event)
-			if !publishable || !yield(frame) {
-				return
+			failure, ok := errors.AsType[*protocol.StreamError](err)
+			if !ok {
+				failure = protocol.NewStreamError(protocol.ProjectError(err), requestID, false)
 			}
+			notification, err := protocol.NewRPCNotification(NotificationStreamError, failure)
+			if err == nil {
+				yield(StreamFrame{Notification: notification})
+			}
+			return
 		}
 	}
 }

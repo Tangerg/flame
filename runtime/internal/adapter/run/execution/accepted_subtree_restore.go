@@ -44,7 +44,7 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 func survivedScopeResume(cut interactionHandoff, retired retiredSubtrees, afterExit []scoperun.Entry) bool {
 	for _, entry := range afterExit {
 		control, ok := entry.Record.(scoperun.ControlRequested)
-		if !ok || control.Origin != scoperun.ControlOriginHost || control.Kind != scoperun.ControlResume || retired.contains(control.Process) {
+		if !ok || control.Kind != scoperun.ControlResume || retired.contains(control.Process) {
 			continue
 		}
 		if prior, ok := cut.progress[control.Process]; ok && prior.Status == scoperun.StatusPaused {

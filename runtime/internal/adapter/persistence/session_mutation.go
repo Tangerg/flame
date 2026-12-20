@@ -27,15 +27,15 @@ func (s *SessionStore) Insert(ctx context.Context, value session.Session) error 
 	})
 }
 
-// Preferences share the row lifetime, but never participate in a Session
-// replacement. A concurrent title update cannot undo a pin or advance its version.
+// The preference version is also the catalog insertion position. Moving
+// between pinned and unpinned lists must not duplicate an already seen row.
 func (s *SessionStore) SetFavorite(ctx context.Context, id identity.SessionID, next sessions.Preferences) (sessions.Preferences, error) {
 	return scopedValue(ctx, s.db.write, func(ctx context.Context) (sessions.Preferences, error) {
 		var saved sessions.Preferences
-		err := s.db.connection(ctx).QueryRowContext(ctx, `UPDATE sessions
-			SET favorite=?, preferences_version=lower(hex(randomblob(16)))
-			WHERE id=? AND preferences_version=? RETURNING favorite,preferences_version`,
-			boolToInt(next.Favorite), id, next.Version).Scan(&saved.Favorite, &saved.Version)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO session_preferences(session_id,favorite)
+            SELECT session_id,? FROM session_preferences WHERE session_id=? AND CAST(version AS TEXT)=?
+            ON CONFLICT(session_id) DO UPDATE SET favorite=excluded.favorite,version=excluded.version
+            RETURNING favorite,version`, boolToInt(next.Favorite), id, next.Version).Scan(&saved.Favorite, &saved.Version)
 		if errors.Is(err, sql.ErrNoRows) {
 			found, err := s.Exists(ctx, id)
 			if err != nil {
@@ -133,6 +133,9 @@ func (s *SessionStore) execInsert(ctx context.Context, executor sqlite.Executor,
 	_, err = executor.ExecContext(ctx, `INSERT INTO sessions(`+sessionInsertColumns+`) VALUES (?, ?, ?, NULLIF(?,''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, snapshot.ID, snapshot.Title, titleSearch, snapshot.Workspace.ID(), storedProject(snapshot.Project), snapshot.ParentID, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Defaults.Selection.Provider(), snapshot.Defaults.Selection.Model(), snapshot.Defaults.Selection.ReasoningEffort(), boolToInt(snapshot.Isolated), snapshot.Revision, snapshot.Defaults.MaxModelCalls)
 	if err != nil {
 		return fmt.Errorf("sqlite: insert Session: %w", err)
+	}
+	if _, err := executor.ExecContext(ctx, `INSERT INTO session_preferences(session_id) VALUES (?)`, snapshot.ID); err != nil {
+		return fmt.Errorf("sqlite: initialize session preferences: %w", err)
 	}
 	return nil
 }

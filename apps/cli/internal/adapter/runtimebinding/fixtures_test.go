@@ -1,14 +1,18 @@
 package runtimebinding
 
 import (
+	"context"
 	"os"
 	"testing"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -24,10 +28,10 @@ func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 	return connectTestRuntime(t, runtimefixture.StartService(t, workspace, os.Environ()))
 }
 
-func connectTestRuntime(t *testing.T, endpoint string) *Connection {
+func connectTestRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *Connection {
 	t.Helper()
-	owner := NewOwner(Config{ClientVersion: "test"})
-	runtime, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: endpoint})
+	owner := NewOwner(Config{RemoteToken: remote.Token})
+	runtime, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,11 +43,23 @@ func connectTestRuntime(t *testing.T, endpoint string) *Connection {
 	return runtime
 }
 
-func testStartRequest(sessionID, text string) authoring.StartRun {
-	return authoring.StartRun{
-		RunStartParameters: authoring.RunStartParameters{SessionID: sessionID},
-		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
+func testStartRequest(t *testing.T, connection *Connection, sessionID, text string) authoring.StartRun {
+	t.Helper()
+	target, err := connection.PrepareStart(t.Context(), authoring.RunStartParameters{SessionID: sessionID})
+	if err != nil {
+		t.Fatal(err)
 	}
+	return authoring.StartRun{Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}}
+}
+
+func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, sessionID, runID string) conversation.SessionSnapshot {
+	t.Helper()
+	follower := runworkflow.Follow{Source: c, SessionID: sessionID, RootRunID: runID, Update: func(conversation.SessionUpdate) error { return nil }}
+	snapshot, err := follower.UntilBoundary(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return snapshot
 }
 
 func openTestWorkbench(t *testing.T, directory string) *workbench.Store {

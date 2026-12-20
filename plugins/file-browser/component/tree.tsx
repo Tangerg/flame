@@ -4,7 +4,7 @@ import {
   type DirectoryEntry,
   type Translate,
 } from "@flame/component-sdk";
-import type { WorkspaceFileChange } from "@flame/runtime-client/wire";
+import type { FileChange } from "@flame/runtime-client/wire";
 import {
   ChevronDown,
   ChevronRight,
@@ -134,7 +134,7 @@ class FileTreeLayout extends ListLayout<unknown> {
 type TreeContext = {
   files: CapturedWorkspaceFiles;
   t: Translate;
-  changes: ReadonlyMap<string, Readonly<WorkspaceFileChange>>;
+  changes: ReadonlyMap<string, Readonly<FileChange>>;
   changedFolders: ReadonlySet<string>;
   restoreFileFocus: RefObject<((path: string) => boolean) | null>;
 };
@@ -195,7 +195,7 @@ function DirectoryLoader({
   if (
     (!firstPage && !directory.hasNextPage) ||
     directory.isError ||
-    directory.last?.coverage.budgetExhausted
+    directory.last?.budgetExhausted
   ) {
     return null;
   }
@@ -234,7 +234,7 @@ function DirectoryFeedback({
     directory;
   const action = isError
     ? "retry"
-    : hasNextPage && last?.coverage.budgetExhausted
+    : hasNextPage && last?.budgetExhausted
       ? "more"
       : undefined;
   if (
@@ -312,17 +312,17 @@ function Item({
   const origin = useRef<HTMLDivElement>(null);
   const changeId = useId();
   const previousId = `${changeId}-previous`;
-  const folder = entry.type === "dir";
+  const folder = entry.kind === "directory";
   const open = folder && ancestorsExpanded && expanded.has(entry.path);
   const directory = useDirectory(entry.path, open);
   const change = changes.get(entry.path);
   const changedBelow = folder && !change && changedFolders.has(entry.path);
   const status = change
-    ? t(change.status)
+    ? t(change.kind)
     : changedBelow
       ? t("below")
       : undefined;
-  const previous = change?.previousPath;
+  const previous = change?.oldPath;
   const previousPath = previous && (
     <>
       {t("previousPath")}{" "}
@@ -414,7 +414,7 @@ function Item({
             <span style={styles.firstLine}>
               <FileIcon
                 path={entry.path}
-                type={entry.type}
+                type={entry.kind}
                 expanded={isExpanded}
               />
             </span>
@@ -478,14 +478,12 @@ function Item({
   );
 }
 
-function workingTree(
-  data: readonly Readonly<WorkspaceFileChange>[] | undefined,
-) {
-  const changes = new Map<string, Readonly<WorkspaceFileChange>>();
+function workingTree(data: readonly Readonly<FileChange>[] | undefined) {
+  const changes = new Map<string, Readonly<FileChange>>();
   const changedFolders = new Set<string>();
   for (const change of data ?? []) {
     changes.set(change.path, change);
-    for (const path of [change.path, change.previousPath]) {
+    for (const path of [change.path, change.oldPath]) {
       if (!path) continue;
       const parts = path.split("/");
       for (let depth = 1; depth < parts.length; depth++)
@@ -692,8 +690,7 @@ function TreeViewport() {
             }
             selectionMode="none"
             renderEmptyState={() =>
-              directory.isError ||
-              directory.last?.coverage.budgetExhausted ? null : (
+              directory.isError || directory.last?.budgetExhausted ? null : (
                 <div
                   role="status"
                   style={{ paddingInline: layout.compactGutter }}

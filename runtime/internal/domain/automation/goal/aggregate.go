@@ -48,6 +48,8 @@ type Snapshot struct {
 	ModelSelection    flamemodel.Selection
 	Capabilities      run.Capabilities
 	Used              Usage
+	CurrentRunID      identity.RunID
+	MaxModelCalls     int64
 	IncarnationID     goalref.IncarnationID
 	Revision          uint64
 	CreatedAt         time.Time
@@ -63,6 +65,8 @@ type Goal struct {
 	selection     flamemodel.Selection
 	capabilities  run.Capabilities
 	used          Usage
+	currentRunID  identity.RunID
+	maxModelCalls int64
 	incarnationID goalref.IncarnationID
 	revision      exactint.Counter
 	createdAt     time.Time
@@ -84,7 +88,8 @@ type Version struct {
 
 var (
 	errSessionRequired          = errors.New("goal: session ID is required")
-	errObjectiveRequired        = errors.New("goal: objective is required")
+	ErrObjectiveRequired        = errors.New("goal: objective is required")
+	ErrStale                    = errors.New("goal: decision no longer current")
 	ErrInvalid                  = errors.New("goal: invalid Goal")
 	ErrNotResumable             = errors.New("goal: status is not resumable")
 	ErrNotEditable              = errors.New("goal: status is not editable")
@@ -127,13 +132,13 @@ func Restore(snapshot Snapshot) (Goal, error) {
 		return Goal{}, fmt.Errorf("%w: revision: %w", ErrInvalid, err)
 	}
 	value := Goal{author: snapshot.Author,
-		sessionID:     snapshot.SessionID,
-		objective:     snapshot.Objective,
-		status:        snapshot.Status,
-		reason:        Reason{code: snapshot.ReasonCode, runOutcome: snapshot.ReasonRunOutcome, explanation: snapshot.ReasonExplanation},
-		selection:     snapshot.ModelSelection,
-		capabilities:  snapshot.Capabilities.Clone(),
-		used:          snapshot.Used,
+		sessionID:    snapshot.SessionID,
+		objective:    snapshot.Objective,
+		status:       snapshot.Status,
+		reason:       Reason{code: snapshot.ReasonCode, runOutcome: snapshot.ReasonRunOutcome, explanation: snapshot.ReasonExplanation},
+		selection:    snapshot.ModelSelection,
+		capabilities: snapshot.Capabilities.Clone(),
+		used:         snapshot.Used, currentRunID: snapshot.CurrentRunID, maxModelCalls: snapshot.MaxModelCalls,
 		incarnationID: snapshot.IncarnationID,
 		revision:      revision,
 		createdAt:     snapshot.CreatedAt.UTC(),
@@ -147,7 +152,7 @@ func Restore(snapshot Snapshot) (Goal, error) {
 
 func validateObjective(objective string) error {
 	if strings.TrimSpace(objective) == "" {
-		return errObjectiveRequired
+		return ErrObjectiveRequired
 	}
 	if objective != strings.TrimSpace(objective) {
 		return fmt.Errorf("%w: objective has surrounding whitespace", ErrInvalid)
@@ -156,10 +161,11 @@ func validateObjective(objective string) error {
 }
 
 func (g Goal) validate() error {
-	if g.author != (extension.ContributionSource{}) {
-		if err := g.author.Validate(); err != nil {
-			return fmt.Errorf("%w: author: %w", ErrInvalid, err)
-		}
+	if err := g.author.Validate(); err != nil {
+		return fmt.Errorf("%w: author: %w", ErrInvalid, err)
+	}
+	if g.maxModelCalls < 0 || g.maxModelCalls > exactint.Maximum {
+		return fmt.Errorf("%w: invalid call budget", ErrInvalid)
 	}
 
 	if err := validateSessionIdentity(g.sessionID); err != nil {
@@ -212,7 +218,7 @@ func (g Goal) Snapshot() Snapshot {
 		SessionID: g.sessionID, Objective: g.objective, Status: g.status,
 		ReasonCode: g.reason.code, ReasonRunOutcome: g.reason.runOutcome, ReasonExplanation: g.reason.explanation,
 		ModelSelection: g.selection, Capabilities: g.capabilities.Clone(),
-		Used: g.used, IncarnationID: g.incarnationID,
+		Used: g.used, CurrentRunID: g.currentRunID, MaxModelCalls: g.maxModelCalls, IncarnationID: g.incarnationID,
 		Revision: g.revision.Value(), CreatedAt: g.createdAt, UpdatedAt: g.updatedAt,
 	}
 }
@@ -300,4 +306,14 @@ func validateSessionIdentity(value identity.SessionID) error {
 		return errSessionRequired
 	}
 	return nil
+}
+
+func (g Goal) RemainingCalls() (int64, bool) {
+	if g.maxModelCalls == 0 {
+		return 0, false
+	}
+	return max(0, g.maxModelCalls-g.used.Calls), true
+}
+func (g Goal) DecisionTag() string {
+	return identity.DigestStrings("goal", g.Version().String()).String()
 }

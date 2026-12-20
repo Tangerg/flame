@@ -78,7 +78,8 @@ type ReplayStore interface {
 	ContentStore
 	CommandReader
 	CommandsChanged()
-	Namespace() ReplayNamespace
+	TrackDispatch(string) func()
+	StoreIdentity() StoreIdentity
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
 	Transact(context.Context, func(context.Context) error) error
 	// An existing claim never authorizes the business write to run again.
@@ -99,16 +100,17 @@ func NewReplay(store ReplayStore) (*Replay, error) {
 	return &Replay{store: store, inFlight: keylock.NewSet()}, nil
 }
 
-func (r *Replay) Serialize(ctx context.Context, key string) (func(), error) {
-	return r.inFlight.Acquire(ctx, key)
+// Serialize holds the scoped command through the observation of its receipt.
+// The client's wait deadline must never govern the admitted transaction.
+func (r *Replay) Serialize(ctx context.Context, key string, wait time.Duration) (func(), error) {
+	release, err := r.inFlight.AcquireFor(ctx, key, wait)
+	if errors.Is(err, keylock.ErrBusy) {
+		return nil, ErrInProgress
+	}
+	return release, err
 }
 
 func (r *Replay) InvokeRecoverable(ctx context.Context, key, fingerprint string, admit ReplayAdmission, execute func(retained bool) error, refuse func(error) ([]byte, error)) ([]byte, error) {
-	release, err := r.inFlight.Acquire(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 	record, found, err := r.store.Lookup(ctx, key, fingerprint)
 	if err != nil {
 		return nil, err
@@ -197,11 +199,6 @@ func (c *AtomicCompletion) Attempted() bool { return c.attempted }
 var errAtomicResultExists = errors.New("idempotency: another writer committed the outcome")
 
 func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admit ReplayAdmission, execute func(*AtomicCompletion) error) ([]byte, error) {
-	release, err := r.inFlight.Acquire(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 	previous, found, err := r.store.Lookup(ctx, key, fingerprint)
 	if err != nil {
 		return nil, err
@@ -262,9 +259,16 @@ func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, wri
 	return payload, replayed, nil
 }
 
+// A refusal restored from a matching record has a different meaning from
+// declining an attempt before its key has been claimed.
+type StoredRefusal struct{ Cause error }
+
+func (r *StoredRefusal) Error() string { return r.Cause.Error() }
+func (r *StoredRefusal) Unwrap() error { return r.Cause }
+
 func settledPayload(record ReplayRecord) ([]byte, error) {
 	if record.Refusal != nil {
-		return nil, record.Refusal
+		return nil, &StoredRefusal{Cause: record.Refusal}
 	}
 	if len(record.Payload) == 0 {
 		return nil, ErrInProgress

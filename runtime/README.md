@@ -36,6 +36,30 @@ starts graceful shutdown. A second interrupt exits immediately. Wait for gracefu
 shutdown before replacing the distribution. macOS users can install the packaged
 per-user service with [the repository instructions](../README.md#connect-to-a-runtime).
 
+### Choose the HTTP authority
+
+Every RPC and content transfer requires a bearer token. Owner mode binds
+only to a loopback IP address. Its token defaults to `runtime/local-token`.
+The server checks the requested host and browser origin even for loopback
+calls. Configure exact trusted origins in `server.corsOrigins`.
+
+To grant read-only access, set `server.workspaceRoots` to absolute directories
+in `$FLAME_HOME/runtime/config.yaml` or supply `FLAME_SERVER_WORKSPACEROOTS`
+as a comma-separated list. The data directory configuration takes precedence
+over the launch directory's `config/config.yaml`. A checkout cannot grant roots.
+Reader mode uses the separate `runtime/local-token.reader` file. Leave
+`server.localTokenPath` and `server.webDirectory` unset in this mode.
+A non-loopback listener requires at least one root. Use a protected transport
+and the listener's IP and port as the upstream HTTP authority.
+
+All callers on that listener, including local ones, receive the same restricted
+discovery, workspace and file operations. The first configured root is the
+default. An explicit empty list grants no roots. Use the disclosed root IDs
+and relative paths. Git, session operations, uploads, process launch, plugin
+control and the host application remain unavailable. The server captures
+directory identities on startup and rechecks them on use. The reader can
+download its own published file content until expiry.
+
 ## First-party initialization
 
 Ship the complete built distribution under `out/runtime/<platform>/`.
@@ -48,6 +72,11 @@ enablement, provider choices, distribution instructions, workspace Tool policy
 and native adapters. Runtime preflights the preset before exposing operations.
 Interrupted initialization reuses its admitted installation identities. Restart
 preserves the user's later selections and uninstall decisions.
+
+To remove an enabled installation, call `plugins.setEnabled` with `enabled: false`
+and use the returned installation ID and version for `plugins.uninstall`.
+Unresolved effects, outstanding uses or required dependencies prevent removal.
+Uninstalling retains the plugin's private data.
 
 ## Serve the browser application
 
@@ -80,13 +109,13 @@ defer rt.Close()
 
 root, err := rt.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{
     Locator: protocol.Locator{Kind: protocol.LocatorDefault},
-}, protocol.CallOptions{})
+})
 if err != nil {
     return err
 }
 _, err = rt.CreateSession(ctx, protocol.CreateSessionRequest{
     WorkspaceID: root.ID,
-}, protocol.CommandOptions{IdempotencyKey: requestID + ":session"})
+}, protocol.CommandOptions{IdempotencyKey: sessionKey})
 if err != nil {
     return err
 }
@@ -132,12 +161,14 @@ new connection and cannot establish the outcome of a previous command.
 Streaming calls also accept `text/event-stream` and consume `event: rpc`
 records. A stream can fail with a JSON response before the first record.
 
-Every durable command requires a caller-retained key. Pass it through
+Every durable command requires a caller-retained key. Generate one key
+per intent with at least 128 random bits (for example, `crypto/rand.Text()`
+in Go) and keep it with the original input and scope. Use 22 to 128 ASCII
+letters, digits, underscores or hyphens. Pass it through
 `CommandOptions.IdempotencyKey` or `params._command.key` on the wire. A
 successful unary command or run admission returns `state: "done"`, the
-original `receipt`, and the typed `value`. This also applies to the first
-record of an opening event stream. Admission says nothing about the final
-run outcome. The Go and TypeScript clients verify the scope, method,
+original `receipt` and the typed `value`. A Run can still fail after
+admission. The Go and TypeScript clients verify the scope, method,
 and key before exposing the value. An invalid acknowledgement leaves the
 outcome unresolved.
 `commands.get` reads the key under the same authority. It accepts
@@ -155,8 +186,9 @@ It remains bound to this source across upgrades. A confirmed command
 refusal has `state: "failed"` with `failure.code: "plugin_refused"`. The
 provider's own code and message are carried by `failure.plugin`. A different
 installed server cannot look up or retire that delegated key.
-The provider retains the private
-reply. The public lookup only exposes the outcome and receipt.
+Runtime asks the original provider for the final reply when requested.
+Check `body.state` before consuming `decision`. A redacted or expired body
+can leave only the receipt and outcome available.
 
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is
@@ -178,30 +210,31 @@ new store.
   exact request, caller metadata, idempotency key, and store namespace. The
   [client SDKs](../docs/reference/consumers.md#first-party-clients-and-sdk-releases)
   own retry and acknowledgement recovery.
-- Start commits a Run, Segment, and opening Item. Resume commits accepted answers
-  and the new Segment opening. Redelivery of a keyed opening returns the original
-  receipt. Use its Run and Segment with `runs.subscribe` to attach again.
-- A positive `maxModelCalls` bounds physical model calls for the root and its
-  descendants. Resume keeps the original budget. Unknown attempts consume a
-  slot. An attempt proved unexecuted frees it.
-- Steer reserves a user Item in the addressed active Segment. The matching
-  committed Item proves that a model boundary applied the input. The Session
-  snapshot exposes unresolved and unconsumed inputs through `inputs`. Use
-  `inputs.list` or `inputs.get` with `session.historyId` to inspect delivery
-  in admission order. `items.get` resolves only a committed Item under the
-  same Session and history. Rollback and history replacement invalidate that identity.
-  Only Runtime classifies inputs as pending, applied, or not applied. A committed
-  message alone does not prove that a provider received it.
-  Resume creates its Item at acceptance. Steer and Resume inputs share the root
-  model mailbox and enter the durable model conversation in acceptance order.
-- `runs.getAcceptance` reads the original receipt and its disposition. A missing
-  receipt leaves the outcome unknown. Retired material retains its original
-  identifiers without admitting new execution.
-- Cancel success proves a canceled Run. A natural completion that wins the race
-  returns `run_finished`. Read the Run for its terminal outcome.
-- Goal commands name the observed incarnation. A replacement supplies
-  `replaceIncarnationId`. Usage changes within the same incarnation preserve
-  that target. Plan replacements compare the original version.
+- `runs.start` accepts ordered input and a `target`. Use `kind: "new"`
+  with an `opening` to create the Session and admit the root together.
+  For `kind: "existing"` use the Session ID, history ID and the current
+  `start.condition.token` from `sessions.get`. Use only allowed actions.
+- A positive `maxModelCalls` bounds physical model calls across the tree.
+  Responding keeps the original budget. Unknown attempts consume a slot.
+  An attempt proved unexecuted frees it.
+- `runs.steer` takes the active root, its steer condition and the input.
+  Retain the returned `userItemId`. Use `inputs.get` or `inputs.list` to
+  distinguish pending, applied and unapplied input. Check `observation`
+  separately for model inclusion. An Item alone cannot establish delivery.
+- `requests.openSet` identifies the required answers across a Run tree.
+  Send the whole set with its condition and root to `runs.respond`.
+  Include any new input in the same command. The result reports each
+  resolution and whether the Run is resuming, stopping or finished.
+- Start, Steer and Respond are unary admissions. After a lost reply,
+  inspect `commands.get` under the original scope, method and key. Verify
+  the history before following the admitted Run through `sessions.watch`.
+  A receipt can survive removal of the work it originally identified.
+- `runs.cancel` takes the targeted Run and its current cancel condition.
+  `requested` and `alreadyStopping` still require observation. Inspect
+  the outcome for `alreadyEnded` or read the settled Run with `runs.get`.
+- `goals.start` compares `slotVersion` and requires the observed `GoalTarget`
+  in `replace` when replacing a Goal. Subsequent Goal commands target its
+  ID and version under the same history. Plan edits compare the Plan version.
 
 Use the machine-readable contract for request shapes and limits. Transport
 problems are separate from operation failures. For recovery, use structured
@@ -210,75 +243,70 @@ error data and the original command identity. See
 
 ## Read history and evidence
 
-`sessions.list` orders favorites first, followed by the most recently updated
-Sessions and then descending Session IDs. Its cursor continues that order
-within the original filters. Search matches literal text in the Session title
-or stored workspace path, ignoring case. Activity follows committed Run state.
+`sessions.list` returns cards ordered by favorite, descending
+`lastActivityAt` and descending Session ID. Activity starts at creation
+and follows committed work in the tree. Title edits and pinning leave
+activity unchanged. Each card distinguishes the latest root outcome,
+current activity, open requests and child failure. Continue with `next`
+and the original filters. A moved row can disappear from a continuation.
+Refresh from the first page to include new or reordered Sessions.
 
-`sessions.setDefaults` updates `model` and `maxModelCalls` with the version
-from `session.defaults`. An omitted field keeps its override. Explicit null
-clears it. Only new roots inherit changes. Per-run overrides apply to that
-tree alone and survive continuation without modifying Session metadata.
-The selection exposed on the Session is the effective choice for the next
-root. The defaults object contains only explicit overrides.
+`sessions.get` returns the card, current state, defaults and preferences.
+`sessions.setDefaults` compares `defaults.version` and changes the overrides
+for new roots. Omit `model` or `maxModelCalls` to preserve that override.
+Explicit null clears it. A per-Run choice stays with that execution tree.
+The admitted Run identifies its selected model.
 
-`usage.report` reads accounting evidence for a half-open time range. Filter
-by project, Session, Run, provider or model and group by one dimension. Daily
-buckets use the requested time zone. Decimal strings preserve token counts and
-estimated charges. Missing measurements stay absent. A continuation refuses
-changed evidence so totals and buckets cannot silently span two observations.
+`sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
+and the desired `favorite` boolean. The preference and command receipt
+commit together. A stale version fails with `version_conflict`. The choice
+is included in a Session archive.
 
-`sessions.setFavorite` takes `sessionId`, `preferences.version` as `version` and
-the desired `favorite` boolean. The owner compares the version and commits the
-new preferences and command receipt together. Stale preferences fail with
-`version_conflict`. Pinning does not edit the title, change the Session
-revision or advance activity. Preferences stay local across export and fork.
+`sessions.snapshot` returns a coherent recent window with `info`, `items`,
+`inputs`, `requests` and a watch cursor. Use the Session and history IDs
+from `info.card.session`. Continue `items.next` with `items.list` in
+descending order and the original `includeChildren` choice. Read earlier
+pages by cursor and merge by Item ID. `itemLimit` and `itemBytes` bound
+the Item window independently of pending input and requests. Follow their
+own continuations with `inputs.list` and `requests.list`.
 
-A Session reports `lastRootOutcome` when its latest root Run has settled.
-Status reflects activity across the tree. Failed child references
-retain delegation labels even when the transcript window omits their Items.
-`lastActivityAt` starts at creation and advances with committed work in the
-tree. Editing metadata does not move a Session. The catalog orders favorites
-first, then by decreasing activity time and ID. Its continuation is bound to
-the original filters, including `favorite`, `activity` and `hasFailedChild`.
+`sessions.watch` subscribes before reading the view. Omit `after` for
+a snapshot. Reconnect with the same Session, window and last applied
+cursor to resume. Ignore a redelivery of the current cursor. Check each
+new change’s `previous`, invalidate the named
+projections and apply the new window before saving `cursor`. A watch may
+coalesce several commits. After `cursor_expired` or a reset with
+`canReload`, resubscribe without `after`. Deletion ends observation and
+invalidates cached material. Leaving the stream leaves execution running.
 
-`sessions.snapshot` returns a coherent recent history window and open
-interrupts. Continue older Items using `beforeItems` with a Session-scoped
-`items.list` in descending order. Repeat the original `includeChildren`
-choice. Both operations include child Items by default when negotiated.
-Setting it to false limits history to root Items before applying count and
-byte bounds. Pending decisions and failure references remain visible.
-Merge by Item ID. `runs.list` reads the
-whole Run catalog. `itemLimit` and `itemBytes` bound the snapshot window.
-The byte limit applies to encoded Items separately from Run references,
-interrupts, and framing.
+Optional `preview` deltas and `previewEnd` events describe assistant text
+and streamed tool output in flight.
+Track UTF-8 byte offsets separately for each `previewId`, block and channel.
+Freeze on a gap and replace the preview with the committed Item. Previews have no replay cursor.
+Pass `previews: false` to omit them.
 
-`sessions.watch` subscribes before reading that window. The first response
-contains either a snapshot or the accepted `after` position. Supply the
-original Session, `includeChildren` and window bounds on reconnect. A
-`session.change` carries a complete replacement window. Check `previous`,
-invalidate old pages and apply the replacement before storing its cursor.
-Several commits may coalesce while a reader is disconnected. The position is
-bound to this instance, principal and history. On `cursor_expired` or
-a reloadable `session.reset`, discard the position and subscribe afresh.
-A deletion ends the stream and invalidates cached material.
+`runtime.watch` invalidates catalog topics separately. Subscribe before
+reading the corresponding projection. Refetch affected topics after
+invalidation, resync or reconnect. A topic never advances Session history.
+A contribution watch requires the exact selected, enabled source. Retaining
+a release for a previous receipt does not grant a live subscription.
 
-The optional `session.preview` and `session.previewEnd` notifications carry
-public assistant text while an Item is being written. The offset counts UTF-8
-bytes. A slow reader can miss previews. Discard incomplete text on a gap and
-always replace it with the committed Item. Preview notifications carry no
-position and are never replayed. Pass `previews: false` to omit them.
+After acknowledgement, `stream.error` ends any of the four streams. Honor
+`reconnect` and `failure.retryAfterMs` when reopening an observation.
+On loss of access, discard the protected projection. An interrupted plugin
+command is resolved through `commands.get` using its original key.
+
+`usage.report` reads a half-open time range. Filter by project, Session,
+Run, provider or model and supply the dimensions in `groupBy`. Daily
+buckets use the requested time zone. Decimal strings preserve token counts
+and charges. Missing measurements stay absent. A continuation refuses
+changed evidence so totals and buckets cannot span two observations.
 
 `models.role` reads one `utility` or `embedding` selection. `models.setRole`
 requires its current version and an explicit `model`. Use a provider/model
 pair to replace it or `null` to clear it. Each selection advances its own
 version in the transaction that commits the command receipt. Re-read after a
 `version_conflict` before deciding whether to submit a new command.
-
-`runs.subscribe` can attach with a snapshot or replay from a retained event
-cursor. A snapshot and replay position describe the same attachment.
-`cursor_expired` calls for a fresh snapshot. Client observation can stop
-while the Run continues.
 
 `trajectory.list` pages durable evidence by source and identity. It joins
 Run, Item, and model evidence without maintaining another history store. The
@@ -291,25 +319,32 @@ throughput nor a proved provider completion. A reported zero, absent usage,
 and unknown cost are distinct. Physical endpoint evidence and logical attempts
 can overlap, so sum usage from a single accounting owner.
 
-### Portable Session transfer
+### Reviewing and changing history
 
-`history.export` and `history.restore` transfer the current portable JSON
-artifact, with a 64 MiB artifact limit. Direct HTTP callers send
-`X-Method: history.restore` for the large request budget and use the same
-method in the envelope. The SDKs set the header. The selected Markdown
-renderer reads the same JSON artifact. For each `toolResults` entry, its
-`itemId` identifies the call. The body replaces the preview for text output.
-A `modelOnly` body accompanies the recorded result as separate evidence.
-See [the Trajectory package](../plugins/trajectory/README.md).
-Archived tool calls carry the recorded invocation. Runtime derives the tool
-category and result shape when it presents live items and approvals.
+`history.preview` binds the session's history generation, root boundary,
+operation and any workspace evidence to a short-lived preview.
+`history.fork` remaps retained identities and returns the mapping as content.
+`history.rollback` accepts one of the reviewed scopes (`history`, `files`
+or `historyAndFiles`). A files-only change leaves the transcript intact.
+Read the public operation state via `history.operation`. Recover a draft
+through the original command receipt. A restored input is never sent
+automatically. Uncertain file effects block further writes until reconciled.
 
-`sessions.exportTrajectory` reads all retained evidence from one idle
-Session snapshot. An active or waiting Run returns `session_busy`. Child
-evidence requires the negotiated capability. The export admits at most
-100,000 source records and 64 MiB of stored input, and separately limits the
-encoded document to 64 MiB. `export_too_large` produces no partial document.
-This evidence export has its own format and is for inspection or evaluation.
+`history.export` freezes an idle session and returns a content reference.
+The `archive` format (`flame.session`, revision `flame.archive.1`) contains
+the complete continuation graph. It retains item-specific fields, proposals,
+citations and usage evidence needed by the original owners. The selected
+[Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
+Markdown. The `trajectory` format is evidence for inspection only. It admits
+up to 100,000 source records and 64 MiB of stored input. Oversize exports
+produce no partial document.
+
+Stage archive bytes as `restore` content. `history.previewRestore` verifies
+the digest, archive, destination workspace and identity constraints.
+Creating requires free identities. Replacing requires the current session
+key. Confirm that exact review with `history.restore`. Restored sessions
+retain archive IDs and receive a new local history generation. Refresh the
+view and discard previous conditions after a rewrite.
 
 ## Workspace and installed Tools
 
@@ -338,26 +373,20 @@ exit removes the restriction without accepting a proposal, editing the
 steps or starting work. Agent-initiated exit still requires approval of
 the current revision. Skipping review keeps Plan mode active and leaves the
 proposal undecided. Both exit paths resume the latest Runtime default.
-Clients refresh their projections on `approvals.changed`.
+Both policy commands compare the version of the state they change. Refresh
+the default and effective mode on the `policy` topic of `runtime.watch`.
 
-Use a fresh `FLAME_HOME` for the current schema. The stored transcript and
-waiting checkpoints carry argument objects and grouped approval decisions.
-A waiting checkpoint now keys its progress by the Scope process path. Finish
-pending work with its original distribution and keep the previous directory
-separate.
+An approval Request points at its tool Item. Inspect `options.proposal` for
+the tool, arguments, digest, risk and effects. Respect `allowed` and
+`editablePaths`. To change arguments or remember a decision, call
+`requests.preview` with the Request condition, decision and any edited
+`arguments` or selected `rememberId`. Review the returned proposal and rule
+before including the exact `preview` in the answer. A denial can include
+a reason. Question answers use field IDs and typed `values`.
 
-An approval interrupt carries the original tool invocation, a required `cause`
-and its derived `risk`. Clients localize the cause. Every approval accepts an
-optional remember scope. An approval's `editedArgs` replaces the proposed
-arguments in full. Omit it to keep the proposal. Only a denial response can
-include the user's `reason`.
-A decision settles the original tool Item. The pending prompt ends with the
-interrupt and the Item retains the verdict.
-
-A Tool Item reports `tool_rejected` when Scope refused the call and `tool_failed`
-when Scope recorded a definite unsuccessful outcome. Only a recorded
-`approvalDecision: "deny"` attributes a refusal to the user. A denial without
-a reason leaves the error detail empty, even when the model receives feedback.
+Commit the reviewed set through `runs.respond`. A Resolution identifies
+the decision and who settled it. Use that evidence for attribution. A
+failed tool invocation alone does not establish a user denial.
 
 ### Tool discovery
 
@@ -411,42 +440,24 @@ results, including after a later history change.
 
 ### Shell output
 
-While an approved foreground shell runs, `toolOutput` Item deltas preview
-stdout and stderr in their combined log order. A `read_shell_output` call
-with `wait` enabled streams from the requested byte offset while it waits.
-Each observer has an independent offset. Canceling a wait or reaching its
-timeout leaves the retained command running.
-
-Append deltas only to the running Item. The completed Item replaces its
-preview. Deltas are transient and can be missed on a slow connection or
-reconnect. The command result preserves the original bytes, including
-binary output. When the model receives an offloaded text preview, the
-Item keeps the structured command page, exit status and any retained handle.
-The full model result is stored as `modelOnly` evidence.
-
 A command started in the background or transferred there after the foreground
-deadline returns its shell ID and the first available output page. Continue at
-`next_offset` with `read_shell_output`. A running foreground command stays
-private until Runtime returns a retained handle.
+deadline returns its shell ID and the first available output page. A running
+foreground command stays private until Runtime returns a retained handle.
+The model can continue at `next_offset` with `read_shell_output`.
 
-Subscribe to `shells.changed` before calling `shells.list`. Read the
-affected Session again on retention, exit, release or resync. Output writes
-go only to readers of the corresponding log.
-
-Protocol `flame.rpc.1` replaces the single-page shell query with
-`shells.watch`. Supply the owning Session, shell ID and an
-optional byte offset. After acknowledgement, the first notification gives
-the current page, even at an empty live tail. Return after one page for a
-snapshot or keep reading for subsequent writes and exit. Each page carries
-up to 256 KiB of original bytes as base64. Continue through `hasMore` even
-when exit is known. At the tail, exit, dropped output or an issue ends the
-stream. Reconnect from the last consumed `nextOffset`. A reader that leaves
+Subscribe to the `shells` topic of `runtime.watch` before calling
+`shells.list`. Refresh the affected catalog on invalidation or resync.
+Use `shells.watch` with the owning Session, shell ID and optional byte
+offset to observe one log. The first data page is sent even at a live
+tail. Decode `data.bytes` as base64 and keep a decoder per channel.
+Continue through `hasMore`, even after process exit. Resume from the last
+consumed `data.next`. Exit or a gap ends observation. Leaving a stream
 has no effect on the process or other readers.
 
-Use `shells.stop` to stop a command and `shells.release`
-to discard its log after settlement and successful cleanup. Both address
-the captured Session and shell ID. Handles end with the serving Runtime.
-Recorded Tool Items remain in history.
+Use independent command keys for `shells.stop` and `shells.release`.
+Release requires the shell version observed after exit and successful
+cleanup. Handles end with the serving Runtime. Recorded Tool Items
+remain in history.
 
 ### Instructions and installed packages
 
@@ -465,10 +476,11 @@ An external MCP call that asks for more input remains incomplete. Runtime
 does not advertise external form support, convert a remote form into a Run
 prompt or repeat the call on the server's request for load shedding.
 
-Browser realm creation and component acquisition use Frame's original
-operation ID. Seal a realm using its issued credential, including after loss of
-the seal reply. Plugin-command retirement uses the captured namespace and key
-in the request. These operations and Shell control accept ordinary call options.
+Use separate command keys for `host.openRealm`, `host.acquire` and
+`host.seal`. Keep the issued realm credential private. Frame calls carry
+`Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
+command replies with their original keys. Sealing ends access to that
+realm. An acquired component cannot retarget its captured source.
 
 ## Module instructions
 

@@ -98,7 +98,7 @@ func (m *RunMaintenance) Capture(ctx context.Context, sessionID identity.Session
 		id := snapshot.Installation.ID()
 		for _, contribution := range snapshot.Selected.Declaration().Contributions {
 			if !contribution.AfterRun || !snapshot.Installation.ServerEnabled(contribution.Server) ||
-				!selectedMaintainer(id, contribution, selections) {
+				!selectedMaintainer(snapshot, contribution, selections) {
 				continue
 			}
 			plan.Maintainers = append(plan.Maintainers, runs.Maintainer{
@@ -205,11 +205,11 @@ func (m *RunMaintenance) invoke(ctx context.Context, source runs.Maintainer, pla
 	return handler(ctx, binding, plan, work)
 }
 
-func selectedMaintainer(id identity.InstallationID, contribution plugin.Contribution, selections []plugin.ProviderSelection) bool {
+func selectedMaintainer(snapshot plugin.Snapshot, contribution plugin.Contribution, selections []plugin.ProviderSelection) bool {
 	roles := contribution.SelectionRoles()
 	return len(roles) == 0 || slices.ContainsFunc(selections, func(selection plugin.ProviderSelection) bool {
 		current := selection.Snapshot()
-		return current.Installation == id && current.Contribution == contribution.ID && slices.Contains(roles, current.Role)
+		return current.Matches(snapshot, contribution) && slices.Contains(roles, current.Role)
 	})
 }
 

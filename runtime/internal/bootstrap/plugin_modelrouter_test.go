@@ -25,7 +25,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
 	requireDisconnectedBackend(t, r, installed.ID)
-	makeRequest := installedCapabilityRequests(t, installed, "modelrouter-policy", testsupport.ModelrouterCapabilityJSON)
+	makeRequest := installedCapabilityRequests(t, installed, "modelrouter-policy")
 	selected, err := model.New("openai", "gpt-5-mini")
 	if err != nil {
 		t.Fatal(err)
@@ -37,34 +37,32 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 		})
 		pluginOutput[testsupport.ModelrouterReplacePolicyV1Output](r, request, key)
 	}
-	replace("1", "route-interaction", &testsupport.ModelrouterReplacePolicyV1InputRule{
+	replace("1", fixtureCommandKey("route-interaction"), &testsupport.ModelrouterReplacePolicyV1InputRule{
 		Use:       testsupport.ModelrouterReplacePolicyV1InputRuleUseInteraction,
 		Selection: &testsupport.ModelrouterReplacePolicyV1InputSelection{Provider: selected.Provider(), Model: selected.Model()},
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, "router-session").(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, fixtureCommandKey("router-session")).(*protocol.SessionInfo)
 	input := protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CallMetadata{IdempotencyKey: "routed-run"})
+		result := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("routed-run")})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
 		return result
 	}
+	watch := observeBefore(t, t.Context(), r.api, session.ID)
 	opening := start()
-	if opening.Events == nil {
-		t.Fatal("new routed Run did not open an observation")
-	}
-	for _, err := range opening.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
+	if opening.Events != nil {
+		t.Fatal("runs.start unexpectedly opened a stream")
 	}
 	started := opening.Value.(*protocol.Started)
-	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	replace("2", "clear-routing")
+	watch.rootID = started.RunID
+	awaitBoundary(t, watch, "routed run")
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
+	replace("2", fixtureCommandKey("clear-routing"))
 	retried := start()
 	if retried.Events != nil || *retried.Value.(*protocol.Started) != *started {
 		t.Fatalf("routed Run redelivery returned %+v, want the original receipt %+v without an observation", retried.Value, started)

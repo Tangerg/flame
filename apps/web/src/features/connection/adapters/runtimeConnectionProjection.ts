@@ -35,34 +35,23 @@ export function createRuntimeConnectionProjection() {
 
   function useServerFeature(feature: WireFeature): boolean {
     return (
-      useRuntimeConnectionStore((state) => state.capabilities?.features[feature]?.enabled) === true
+      useRuntimeConnectionStore((state) => state.capabilities?.features.includes(feature)) === true
     );
   }
 
   function serverFeature(feature: WireFeature): boolean {
-    return useRuntimeConnectionStore.getState().capabilities?.features[feature]?.enabled === true;
+    return useRuntimeConnectionStore.getState().capabilities?.features.includes(feature) === true;
   }
 
   function runtimeSupportsStreamingMethod(method: string): boolean {
-    return (
-      useRuntimeConnectionStore.getState().capabilities?.streamingMethods?.includes(method) ?? false
-    );
-  }
-
-  function runtimeSupportsTopic(topic: string): boolean {
-    return (
-      useRuntimeConnectionStore
-        .getState()
-        .capabilities?.runtimeTopics.some((advertised) => advertised === topic) ?? false
-    );
+    return useRuntimeConnectionStore.getState().capabilities?.methods.includes(method) ?? false;
   }
 
   const capabilities = {
     useCapability: useServerFeature,
     hasCapability: serverFeature,
     supportsStreamingMethod: runtimeSupportsStreamingMethod,
-    supportsRuntimeTopic: runtimeSupportsTopic,
-    negotiated: () => useRuntimeConnectionStore.getState().capabilities,
+    current: () => useRuntimeConnectionStore.getState().capabilities,
   };
 
   interface RuntimeConnectionOwner extends RuntimeServerScope {

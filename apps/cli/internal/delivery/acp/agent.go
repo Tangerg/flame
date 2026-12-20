@@ -81,8 +81,8 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	view := newProjection(context.WithoutCancel(turn), session)
 	err = runworkflow.Execute(turn, runworkflow.Invocation{
 		Runtime: a.runtime, Renderer: view, ReplayPolicy: a.replay,
-		Start: authoring.StartRun{RunStartParameters: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input},
-		AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) ([]conversation.InterruptAnswer, error) {
+		Start: authoring.RunStartParameters{SessionID: id, Options: a.options}, Input: input,
+		AnswerInterrupts: func(ctx context.Context, interrupts []conversation.Interrupt) (conversation.InterruptDecisions, error) {
 			answers, err := view.answerInterrupts(ctx, interrupts)
 			if errors.Is(err, errPermissionCancelled) {
 				cancel(err)
@@ -123,13 +123,13 @@ func promptInput(prompt []acp.ContentBlock) ([]protocol.InputBlock, error) {
 		var block protocol.InputBlock
 		switch value := part.(type) {
 		case *acp.TextContent:
-			block = protocol.InputBlock{Type: protocol.ContentBlockText, Text: value.Text}
+			block = protocol.InputBlock{Kind: protocol.InputText, Text: value.Text}
 		case *acp.ResourceLink:
-			block = protocol.InputBlock{Type: protocol.ContentBlockReference, Label: value.Name, Text: value.URI}
+			block = protocol.InputBlock{Kind: protocol.InputText, Text: "Reference: " + value.Name + "\n" + value.URI}
 		default:
 			return nil, invalidParams("unsupported prompt content")
 		}
-		size += len(block.Label) + len(block.Text)
+		size += len(block.Text)
 		if size > authoring.MaxMessageTextBytes {
 			return nil, invalidParams(fmt.Sprintf("prompt exceeds the %d-byte limit", authoring.MaxMessageTextBytes))
 		}
@@ -147,13 +147,13 @@ func invalidParams(message string) error {
 
 func runtimeError(err error) error {
 	switch {
-	case errors.Is(err, conversation.ErrSessionNotFound):
-		return &acp.Error{Code: acp.ErrorCodeResourceNotFound, Message: "session not found"}
-	case errors.Is(err, conversation.ErrSessionHasActiveRun), errors.Is(err, conversation.ErrSessionBusy):
+	case errors.Is(err, conversation.ErrNotFound):
+		return &acp.Error{Code: acp.ErrorCodeResourceNotFound, Message: "resource not found"}
+	case errors.Is(err, conversation.ErrSessionBusy):
 		return &acp.Error{Code: acp.ErrorCodeInvalidRequest, Message: "session has pending work"}
 	case errors.Is(err, errQuestionRequiresFlame):
 		return &acp.Error{Code: acp.ErrorCodeInvalidRequest, Message: errQuestionRequiresFlame.Error()}
-	case errors.Is(err, conversation.ErrReplayCursorInvalid):
+	case errors.Is(err, protocol.ErrCursorInvalid), errors.Is(err, protocol.ErrCursorExpired):
 		return invalidParams("invalid or expired Flame session cursor")
 	case errors.Is(err, protocol.ErrInvalidParams):
 		return invalidParams("runtime rejected the request parameters")

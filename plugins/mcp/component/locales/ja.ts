@@ -30,15 +30,14 @@ export const ja: Record<string, string> = {
   "mcp.signingIn.aria": "{{server}} にサインイン中…",
   "mcp.reconnect": "再接続",
   "mcp.reconnect.aria": "{{server}} に再接続",
-  "mcp.status.connected": "接続済み",
+  "mcp.status.ready": "接続済み",
   "mcp.status.disabled": "無効",
   "mcp.status.disconnected": "未接続",
   "mcp.status.connecting": "接続中…",
   "mcp.status.failed": "接続に失敗しました",
-  "mcp.status.needsAuth": "サインインが必要です",
+  "mcp.status.authorizationRequired": "サインインが必要です",
   "mcp.form.name.aria": "サーバー名",
   "mcp.form.transport.aria": "トランスポート",
-  "mcp.form.command.aria": "コマンド",
   "mcp.form.args": "引数",
   "mcp.form.args.add": "引数を追加",
   "mcp.form.args.value": "引数",
@@ -48,7 +47,6 @@ export const ja: Record<string, string> = {
   "mcp.form.env.clear": "保存済みの環境変数を削除",
   "mcp.form.env.targetChanged":
     "プロセスの対象が変わりました。新しい環境変数を入力するか、保存済みの値を削除してください。",
-  "mcp.form.dir.aria": "作業ディレクトリ",
   "mcp.form.url.aria": "サーバー URL",
   "mcp.form.auth.placeholder": "認証トークン（任意）",
   "mcp.form.auth.keep": "空欄のままにすると保存済みのトークンを保持します",
@@ -66,10 +64,6 @@ export const ja: Record<string, string> = {
   "mcp.form.rows.value": "値",
   "mcp.form.rows.remove": "行を削除",
   "mcp.form.rows.replace": "保存済みの値を置き換え",
-  "mcp.form.timeout": "ハンドシェイクのタイムアウト（秒）",
-  "mcp.form.timeout.none": "無制限",
-  "mcp.form.timeout.invalid":
-    "1～{{maximum}} の整数で秒数を入力してください。時間制限を設けない場合は空欄にします。",
   "mcp.form.description.aria": "説明",
   "mcp.import": "JSON からインポート",
   "mcp.import.confirm": "インポート",
@@ -87,8 +81,6 @@ export const ja: Record<string, string> = {
   "mcp.import.missingCommand":
     "サーバー「{{server}}」にコマンドを追加してください。",
   "mcp.import.missingUrl": "サーバー「{{server}}」に URL を追加してください。",
-  "mcp.import.invalidTimeout":
-    "サーバー「{{server}}」のハンドシェイクのタイムアウトは、1～{{maximum}} の整数秒で指定するか、省略してください。",
   "mcp.import.empty":
     "「mcpServers」の下にサーバーを 1 つ以上追加してください。",
   "mcp.tools.enabled": "有効",
@@ -99,7 +91,6 @@ export const ja: Record<string, string> = {
   "mcp.tools.enable.aria": "{{tool}} を有効化",
   "mcp.tools.autoApprove.aria": "{{tool}} を自動承認",
   "mcp.error.loadTools": "ツールを読み込めませんでした",
-  "mcp.error.loadToolVisibility": "ツールの表示設定を読み込めませんでした",
   "mcp.error.loadAutoApproveRules": "自動承認ルールを読み込めませんでした",
   "mcp.testOutcome.timedOut":
     "接続テストがタイムアウトしました。サーバーとハンドシェイクのタイムアウト設定を確認してください。",
@@ -124,11 +115,30 @@ export const ja: Record<string, string> = {
   "command.confirmed": "元の結果を確認済み",
   "read.retained": "最後に受け入れた読み取りを保持しています。",
   "mcp.import.unsupportedTransport":
-    "サーバー「{{server}}」の「type」は未対応です。「stdio」か「streamableHttp」を使ってください。",
+    "サーバー「{{server}}」の「type」は未対応です。「stdio」か「http」を使ってください。",
   "mcp.import.headerConflict":
     "サーバー「{{server}}」で「{{header}}」が重複しています。宣言を一つにしてください。",
   title: "MCP サーバー",
   retry: "再試行",
   refresh: "更新",
   reading: "読み込み中…",
+  "mcp.form.program": "許可されたプログラム",
+  "mcp.form.program.none":
+    "Runtime の設定で有効になっているプログラムがありません。",
+  "mcp.form.program.choose": "プログラムを選択",
+  "mcp.form.workspace": "ワークスペース",
+  "mcp.form.workspace.default": "指定しない",
+  "mcp.form.args.replace": "保存された引数を置き換える",
+  "mcp.form.args.required":
+    "起動設定の変更には非表示の引数の再入力が必要です。",
+  "mcp.form.clearFirst":
+    "転送方式を切り替える前に保存された認証情報を削除してください。",
+  "mcp.form.timeout": "ハンドシェイクのタイムアウト（ミリ秒）",
+  "mcp.form.timeout.invalid":
+    "1 ～ {{maximum}} ミリ秒の整数を入力してください。",
+  "mcp.import.launch":
+    "{{server}} に許可されたプログラムを選択し、ディレクトリ指定時はワークスペースも選択してください。",
+  "mcp.tools.unavailable": "現在利用できません",
+  "mcp.import.invalidTimeout":
+    "{{server}} · 1 ～ {{maximum}} ミリ秒の整数を入力してください。",
 };

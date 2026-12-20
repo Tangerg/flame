@@ -34,11 +34,13 @@ component and projects the source metadata into Frame's `manifest.json`; the
 source directories are not installable releases. These packages contain only
 portable component resources, so no native build target is required.
 
-Install the built `out/plugins/composition/consumer` and
-`out/plugins/composition/provider` directories with the ordinary Plugins UI or
-`plugins install`, then enable them. Open **CompositionBoard**. The board shows the
+[Upload and enable](../../../apps/cli/README.md#upload-and-enable-a-release)
+each built directory in turn. Use `release="$PWD/out/plugins/composition/consumer"`
+and `release="$PWD/out/plugins/composition/provider"`. Open **CompositionBoard**.
+The board shows the
 Provider panel containing Consumer's inspector, wrapped by two actual Provider
-frames. **Use contributed summary** selects the independent summary. The board
+frames. **Use summary** and **Use overview** choose one of
+two contributions returned by `bindings.point`. The board
 owns that local selection and explicit frame order; it does not persist another
 installation/provider decision. The example creates no backend or model call.
 
@@ -51,9 +53,8 @@ to the window: after resource retirement or evaluated-version replacement, reloa
 when requested to establish the current graph. Uninstalling either package does
 not run the other's business operations.
 
-Runtime's public lifecycle test covers both installation orders, reverse
+Runtime's public lifecycle test covers candidate discovery, reverse
 contributions, exact selection/decoration order, disable/reenable, staged versus
-selected upgrade, stale/disabled resource refusal, and uninstall. Graphical tests
-exercise actual component composition, cancellation/join, late imports, failed
-resolution/loading/rendering and cycle detection. Build, Runtime and browser
-verification have distinct scopes.
+selected upgrade, stale/disabled resource refusal, and uninstall. Inspect the
+nested components in the Plugins UI and switch between summary and overview
+to verify rendering.

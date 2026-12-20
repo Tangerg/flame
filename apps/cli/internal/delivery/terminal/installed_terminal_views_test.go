@@ -4,28 +4,30 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
 func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	connection, session := openSessionNavigationRuntime(t)
-	installed, err := connection.ListPlugins(t.Context())
+	installed, err := pluginview.Packages(t.Context(), connection)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for pkg, command := range map[string]string{"flame.providers": "providers", "flame.mcp": "mcp", "flame.skills": "skill-library", "flame.hooks": "hooks"} {
-		index := slices.IndexFunc(installed, func(installation protocol.PluginInstallation) bool { return installation.Selected.Name == pkg })
+		index := slices.IndexFunc(installed, func(installation pluginview.Package) bool { return installation.Selected.Name == pkg })
 		if index < 0 {
 			t.Fatalf("distribution has no %s package", pkg)
 		}
 		installation := installed[index]
 		if installation.Presentation != protocol.PluginPresentationAdmitted ||
-			!slices.ContainsFunc(installation.Selected.TerminalViews, func(view protocol.PluginTerminalView) bool { return view.ID == command }) {
-			t.Fatalf("%s did not provide its %q view: presentation %v, views %+v, diagnostics %+v", pkg, command, installation.Presentation, installation.Selected.TerminalViews, installation.Selected.Diagnostics)
+			!slices.ContainsFunc(installation.Release.TerminalViews, func(view protocol.PluginTerminalView) bool { return view.ID == command }) {
+			t.Fatalf("%s did not provide its %q view: presentation %v, views %+v, diagnostics %+v", pkg, command, installation.Presentation, installation.Release.TerminalViews, installation.Release.Diagnostics)
 		}
 	}
-	hooks := slices.IndexFunc(installed, func(installation protocol.PluginInstallation) bool {
+	hooks := slices.IndexFunc(installed, func(installation pluginview.Package) bool {
 		return installation.Selected.Name == "flame.hooks"
 	})
 	if hooks < 0 {
@@ -55,7 +57,7 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	command("/hooks")
 	host.Shows(t, "Repository trusted false")
 	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
-		InstallationID: installed[hooks].ID, Enabled: false,
+		ReleaseID: installed[hooks].Release.ReleaseID, Version: installed[hooks].Version, Enabled: false,
 	}, ""); err != nil {
 		t.Fatal(err)
 	}

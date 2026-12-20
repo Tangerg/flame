@@ -34,6 +34,7 @@ import {
 import {
   goalCanChangeStatus,
   goalCanEdit,
+  goalCanResume,
   goalIsActive,
   type GoalReadModel,
 } from "@/features/goal/application/goalReadModel";
@@ -111,7 +112,7 @@ const gs = stylex.create({
 
 export function GoalStatusSurface() {
   const material = useActiveGoalMaterial();
-  const goal = material.value;
+  const goal = material.value?.current;
   const authorAvailable = useGoalAuthorAvailable(goal?.author);
   const capability = useRuntimeCapability(GOAL_RUNTIME_FEATURE);
 
@@ -151,7 +152,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   const readerRef = useRef<HTMLDivElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
-  const [confirmingIncarnation, setConfirmingIncarnation] = useState<string>();
+  const [confirmingVersion, setConfirmingVersion] = useState<string>();
   const [openEditor, setOpenEditor] = useState<(() => void) | null>(null);
   const registerEditor = useCallback((open: () => void) => {
     setOpenEditor(() => open);
@@ -172,7 +173,8 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   });
   const busy = clearAction.busy || statusAction.busy;
   const controlsDisabled = busy || !runtimeAvailable;
-  const confirmingCurrentGoal = confirmingIncarnation === goal.incarnationId;
+  const canClear = goalCanResume(goal) && !goal.currentRunId;
+  const confirmingCurrentGoal = canClear && confirmingVersion === goal.version;
   const createdAt = goalCreatedAtMillis(goal.createdAt);
 
   const admitted = (fallback: string) => {
@@ -188,7 +190,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
   const clear = () => {
     if (!confirmingCurrentGoal || busy || !admitted(t("goal.error.clear"))) return;
-    setConfirmingIncarnation(undefined);
+    setConfirmingVersion(undefined);
     clearAction.run(() => clearGoal(goal));
   };
 
@@ -264,8 +266,8 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                   )}
                   <Dropdown.Item
                     variant="danger"
-                    disabled={busy}
-                    onClick={() => setConfirmingIncarnation(goal.incarnationId)}
+                    disabled={busy || !canClear}
+                    onClick={() => setConfirmingVersion(goal.version)}
                   >
                     {t("goal.action.clear")}
                   </Dropdown.Item>
@@ -300,7 +302,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
         cancelLabel={t("common.cancel")}
         destructive
         finalFocus={actionsTrigger}
-        onDismiss={() => setConfirmingIncarnation(undefined)}
+        onDismiss={() => setConfirmingVersion(undefined)}
         onConfirm={clear}
       />
       <Modal open={readerOpen} onOpenChange={setReaderOpen}>

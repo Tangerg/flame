@@ -25,9 +25,9 @@ func (e EnvironmentCredential) DefaultProvider() Provider {
 }
 
 func (e EnvironmentCredential) Apply(p Provider) Provider {
-	// An explicit process endpoint binds the key to that destination, even after
+	// The default endpoint is also a destination. Never forward its key after
 	// a user edits the stored endpoint or clears its saved credential.
-	if p.id == e.provider && !p.credential.Configured() && (!e.endpoint.Present() || p.baseURL == e.endpoint) {
+	if p.id == e.provider && !p.credential.Configured() && p.baseURL == e.endpoint {
 		p.credential = environmentCredential(e.key)
 	}
 	return p

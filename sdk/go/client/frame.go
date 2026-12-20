@@ -18,9 +18,8 @@ type frameBinding struct {
 	service frame.Service
 }
 
-// NewFrame reaches Runtime through a plugin backend's host imports. The host
-// owns the idempotency namespace and replay cursor of every call it carries, so
-// a caller cannot choose them.
+// NewFrame reaches Runtime through a backend's host imports. A caller's
+// scope is a precondition on the host binding, never a routing instruction.
 func NewFrame(services map[string]frame.Service) (*Client, error) {
 	imports, err := protocol.RuntimeCapabilities()
 	if err != nil {
@@ -32,8 +31,8 @@ func NewFrame(services map[string]frame.Service) (*Client, error) {
 	bindings := make(map[string]frameBinding)
 	for slot, capability := range imports {
 		service := services[slot]
-		if service == nil {
-			return nil, fmt.Errorf("runtime: missing host import %q", slot)
+		if !service.Implements(capability) {
+			return nil, fmt.Errorf("runtime: missing or mismatched host import %q", slot)
 		}
 		for _, method := range capability.Methods() {
 			bindings[method.Name()] = frameBinding{method: method, service: service}
@@ -42,15 +41,15 @@ func NewFrame(services map[string]frame.Service) (*Client, error) {
 	return &Client{runtime: bindings, calls: make(map[*remoteCall]struct{})}, nil
 }
 
-func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CallMetadata, operation operation) (protocol.OperationResult, error) {
-	if options.IdempotencyNamespace != "" {
-		return protocol.OperationResult{}, protocol.InvalidParameters(errors.New("runtime: the host owns the namespace and replay cursor of a plugin's calls"))
-	}
+func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (protocol.OperationResult, error) {
 	binding, found := r.runtime[name]
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "runtime operation is not available to plugins")
 	}
-	encoded, err := protocol.JoinRequest(parameters, options.RequestMeta, "")
+	if options.WaitMs != nil {
+		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrInvalidParams, "Frame host calls use the native invocation lifetime")
+	}
+	encoded, err := protocol.JoinRequest(parameters, protocol.CommandOptions{})
 	if err != nil {
 		return protocol.OperationResult{}, protocol.InvalidParameters(err)
 	}
@@ -62,6 +61,9 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 	if binding.method.Kind() == frame.Command {
 		id := options.IdempotencyKey
 		if id == "" {
+			if meta.ReturnsDecision {
+				return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrInvalidParams, "a durable command requires an idempotency key")
+			}
 			id = rand.Text()
 		}
 		invocation, err = frame.NewCommandInvocation(id, name, input)
@@ -87,12 +89,7 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 		}
 		return protocol.OperationResult{Value: value}, nil
 	}
-	streaming, ok := binding.service.(frame.StreamingService)
-	if !ok {
-		call.finish(nil)
-		return protocol.OperationResult{}, frame.ErrContractMismatch
-	}
-	return streamFrame(call, meta, streaming, invocation, operation)
+	return streamFrame(call, meta, binding.service, invocation, operation)
 }
 
 type streamPart struct {
@@ -105,7 +102,7 @@ type framePart struct {
 	err   error
 }
 
-func streamFrame(call *remoteCall, meta methodMeta, service frame.StreamingService, invocation frame.Invocation, operation operation) (protocol.OperationResult, error) {
+func streamFrame(call *remoteCall, meta methodMeta, service frame.Service, invocation frame.Invocation, operation operation) (protocol.OperationResult, error) {
 	acknowledged := make(chan any, 1)
 	parts := make(chan framePart)
 	go func() {

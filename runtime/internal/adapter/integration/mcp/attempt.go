@@ -8,10 +8,11 @@ import (
 	"runtime/debug"
 	"sync"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+
 	"github.com/Tangerg/go-sdk/auth"
 )
 
@@ -32,6 +33,7 @@ type launch struct {
 }
 
 type connectionPlan struct {
+	authorization mcpapp.AuthorizationGrant
 	id            mcpserver.ID
 	accepts       func(mcpserver.Server) bool
 	launch        func(*connections, *attempt, *launch) error
@@ -40,6 +42,7 @@ type connectionPlan struct {
 }
 
 type attempt struct {
+	flow      *oauthFlow
 	owner     *connections
 	target    *server
 	ctx       context.Context
@@ -67,15 +70,15 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 	})
 }
 
-func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest, resolve launchSource) (*attempt, error) {
-	if recipient.IsZero() {
+func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, grant mcpapp.AuthorizationGrant, resolve launchSource) (*attempt, error) {
+	if grant.Recipient.IsZero() {
 		return nil, errors.New("mcp: authorization requires an admitted recipient")
 	}
 	return c.begin(ctx, connectionPlan{
-		id: name,
+		id: name, authorization: grant,
 		accepts: func(server mcpserver.Server) bool {
 			target, eligible := server.OAuthTarget()
-			return eligible && target.Fingerprint() == recipient
+			return eligible && target.Fingerprint() == grant.Recipient
 		},
 		launch:        (*connections).authorize,
 		superseded:    errors.Join(errSourceWithdrawn, mcpserver.ErrOAuthSessionSuperseded),

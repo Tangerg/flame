@@ -1,4 +1,4 @@
-import { canonicalJSON, cloneJSON, parseJSON } from "@frame/sdk/json";
+import { canonicalJSON, cloneJSON } from "@frame/sdk/json";
 import {
   WIRE_METHOD_POLICY,
   wireMethodRequiresIdempotency,
@@ -6,13 +6,8 @@ import {
   type WireMutationMethodName,
 } from "@flame/runtime-client/methods";
 import { z } from "zod";
-import type { CallPluginRequest, PluginCallRoute, RequestMeta } from "@flame/runtime-client/wire";
-import {
-  checkRequest,
-  isPluginDeliveryMethod,
-  pluginMethod,
-  type PluginMethodReference,
-} from "./request";
+import type { CallPluginRequest, Confirmation, InvocationTarget } from "@flame/runtime-client/wire";
+import { checkRequest } from "./request";
 import { validateWire } from "./generated/wire.validate.generated";
 import { MutationJournalError } from "./mutationJournalErrors";
 import { isIdempotencyKey } from "./idempotencyKey";
@@ -96,9 +91,20 @@ const journalCommand = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("run"), request: runCommand }),
   z.strictObject({ kind: z.literal("worktree"), request: worktreeCommand }),
   z.strictObject({
+    kind: z.literal("history"),
+    intent: boundedText,
+    request: z.strictObject({
+      method: z.enum(["history.restore", "history.fork", "history.rollback"]),
+      params: z.custom<Confirmation>((value) => validateWire("Confirmation", value).length === 0),
+    }),
+  }),
+  z.strictObject({
     kind: z.literal("plugin"),
     intentFingerprint: digest.nullable(),
-    route: z.custom<PluginCallRoute>(isInstalledCommandRoute),
+    method: z.enum(["plugins.call", "plugins.stream"]),
+    binding: z.custom<InvocationTarget>(
+      (value) => validateWire("InvocationTarget", value).length === 0,
+    ),
   }),
   z.strictObject({
     kind: z.literal("method"),
@@ -117,18 +123,13 @@ const entrySchema = z.strictObject({
   createdAt: z.number(),
   expiresAt: z.number(),
   command: journalCommand,
-  requestMeta: z
-    .custom<RequestMeta>(
-      (value) => value !== undefined && validateWire("RequestMeta", value).length === 0,
-    )
-    .nullable(),
 });
 
 export type JournalEntry = z.infer<typeof entrySchema>;
 
-export type PluginCommandInput = PluginMethodReference & Pick<CallPluginRequest, "input">;
+export type PluginCommandInput = Pick<CallPluginRequest, "operation" | "input">;
 
-export type PluginCommandBinding = Omit<PluginCallRoute, keyof PluginMethodReference>;
+export type PluginCommandBinding = Omit<InvocationTarget, "operation">;
 
 export interface CapturedPluginCommand {
   identity: DurableMutationIdentity;
@@ -147,7 +148,8 @@ function commandMethod(command: JournalCommand): WireMethodName {
     case "run":
       return `runs.${command.request.operation}`;
     case "plugin":
-      return pluginMethod(command.route).delivery;
+      return command.method;
+    case "history":
     case "worktree":
       return command.request.method;
     case "method":
@@ -159,6 +161,7 @@ export function runtimeCommandMethod(command: JournalCommand): RuntimeCommandMet
   switch (command.kind) {
     case "method":
       return command.method;
+    case "history":
     case "worktree":
       return command.request.method;
     default:
@@ -170,28 +173,16 @@ export function validText(value: unknown, maximum: number): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= maximum;
 }
 
-function isInstalledCommandRoute(value: unknown): value is PluginCallRoute {
-  if (validateWire("PluginCallRoute", value).length !== 0) return false;
-  try {
-    return pluginMethod(value as PluginCallRoute).kind === "command";
-  } catch {
-    return false;
-  }
-}
-
 export function decodeJournalEntry(value: unknown): JournalEntry | undefined {
   const admission = entrySchema.safeParse(value);
   if (!admission.success) return undefined;
   const entry = admission.data;
   if (entry.expiresAt <= entry.createdAt) return undefined;
   if (
-    (entry.command.kind === "run" || entry.command.kind === "worktree") &&
-    !matchesCommand(
-      entry,
-      commandMethod(entry.command),
-      entry.command.request.params,
-      entry.requestMeta,
-    )
+    (entry.command.kind === "run" ||
+      entry.command.kind === "history" ||
+      entry.command.kind === "worktree") &&
+    !matchesCommand(entry, commandMethod(entry.command), entry.command.request.params)
   )
     return undefined;
   return entry;
@@ -204,6 +195,15 @@ export function captureJournalCommand(
   intent: string | null,
 ): JournalCommand {
   switch (method) {
+    case "history.fork":
+    case "history.rollback":
+    case "history.restore":
+      if (!intent) return { kind: "method", method };
+      return {
+        kind: "history",
+        intent,
+        request: { method, params: checkRequest(method, cloneJSON(params)) },
+      };
     case "runs.start":
       return {
         kind: "run",
@@ -236,14 +236,12 @@ export function captureJournalCommand(
       };
     case "plugins.call":
     case "plugins.stream": {
-      const { route } = checkRequest(method, cloneJSON(params));
-      const declaration = pluginMethod(route);
-      if (declaration.kind !== "command" || declaration.delivery !== method)
-        throw new MutationJournalError("plugin command requires its declared delivery method");
+      const { source, operation, target } = checkRequest(method, cloneJSON(params));
       return {
         kind: "plugin",
+        method,
+        binding: { source, operation, target },
         intentFingerprint: intent === null ? null : pluginIntentFingerprint(salt, intent),
-        route,
       };
     }
     default:
@@ -274,47 +272,33 @@ function fingerprint(value: string): string {
 }
 
 function pluginIntentFingerprint(salt: string, intent: string): string {
-  return fingerprint([salt, "plugins.call", intent].join(FINGERPRINT_FIELD_SEPARATOR));
+  return fingerprint([salt, "plugin", intent].join(FINGERPRINT_FIELD_SEPARATOR));
 }
 
-export function pluginRouteForIntent(
+export function pluginBindingForIntent(
   entry: DurableMutationIdentity,
   intent: string,
-): PluginCallRoute | undefined {
+): InvocationTarget | undefined {
   const { command } = entry;
   if (
     command.kind === "plugin" &&
     command.intentFingerprint === pluginIntentFingerprint(entry.salt, intent)
   )
-    return command.route;
+    return command.binding;
   return undefined;
 }
 
-export function fingerprintCommand(
-  salt: string,
-  method: WireMethodName,
-  params: unknown,
-  requestMeta: RequestMeta | null,
-): string {
-  let request = params;
-  if (isPluginDeliveryMethod(method)) {
-    // The original route and exact feature JSON identify the command across encodings.
-    const { route, input } = params as CallPluginRequest;
-    request = { ...route, contract: parseJSON(route.contract), input: parseJSON(input) };
-  }
-  return fingerprint(
-    [salt, method, canonicalJSON({ request, requestMeta })].join(FINGERPRINT_FIELD_SEPARATOR),
-  );
+export function fingerprintCommand(salt: string, method: WireMethodName, params: unknown): string {
+  return fingerprint([salt, method, canonicalJSON(params)].join(FINGERPRINT_FIELD_SEPARATOR));
 }
 
 export function matchesCommand(
   identity: DurableMutationIdentity,
   method: WireMethodName,
   params: unknown,
-  requestMeta: RequestMeta | null,
 ): boolean {
   return (
     commandMethod(identity.command) === method &&
-    identity.fingerprint === fingerprintCommand(identity.salt, method, params, requestMeta)
+    identity.fingerprint === fingerprintCommand(identity.salt, method, params)
   );
 }

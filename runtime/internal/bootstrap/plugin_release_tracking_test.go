@@ -64,24 +64,24 @@ func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
 	publish(major, preview, update)
 
 	cfg := testRuntimeConfig(t)
+	cfg.pluginCatalogs = map[string]string{"test": server.URL + "/catalog.json"}
 	cfg.releaseCatalog.Transport = server.Client().Transport
 	cfg.releaseCheckEvery = 150 * time.Millisecond
 	r := poMCPOpen(t, cfg)
 	installed := r.installAndInspect(first, "install-release-tracking-fixture")
 	watch := watchInstallationChanges(t, r)
 	startTrackedRuntime(t, r)
-	request := protocol.SetPluginReleaseTrackingRequest{
-		InstallationID: installed.ID, Digest: installed.Selected.Digest,
-		Catalog: new(server.URL + "/catalog.json"),
-	}
-	followed := r.must(delivery.PluginsSetReleaseTracking, request, "follow-original-catalog").(*protocol.PluginReleaseTracking)
-	if followed.Catalog != *request.Catalog {
+
+	request := protocol.SetPluginReleaseTrackingRequest{ReleaseID: selectedRelease(installed.PluginInstallation), Version: installed.Version, CatalogID: new("test")}
+	followed := r.must(delivery.PluginsSetReleaseTracking, request, "follow-original-catalog").(*protocol.PluginInstallation)
+	if followed.FollowCatalogID != *request.CatalogID {
 		t.Fatalf("catalog authorization: %+v", followed)
 	}
-	watch(installed.ID, installed.Selected.Digest, update.entry.Digest.String(), followed.Catalog)
-	chosen := protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: update.entry.Digest.String()}
-	r.must(delivery.PluginsSelect, chosen, "select-reviewed-update")
-	request.Digest = chosen.Digest
+	watch(installed.ID, installed.Selected.Digest, update.entry.Digest.String(), followed.FollowCatalogID)
+
+	chosen := r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), "select-reviewed-update").(*protocol.PluginInstallation)
+	request.ReleaseID = selectedRelease(chosen)
+	request.Version = chosen.Version
 	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
 
 	publish(major, preview, mismatch, next)
@@ -98,16 +98,16 @@ func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
 		t.Fatal("the restored authorization did not fetch the newest catalog entry")
 	}
 	publish(major, preview, next)
-	watch(installed.ID, chosen.Digest, next.entry.Digest.String(), followed.Catalog)
+	watch(installed.ID, chosen.Selected.Digest, next.entry.Digest.String(), followed.FollowCatalogID)
 
-	staged := r.must(delivery.PluginsStage, protocol.StagePluginRequest{InstallationID: installed.ID, Source: manual}, "stage-manual-release").(*protocol.PluginReleaseRef)
+	staged := r.must(delivery.PluginsStage, r.stage(installed.ID, manual), fixtureCommandKey("stage-manual-release")).(*protocol.PluginInstallation)
 	publish(later, preview, major)
-	r.must(delivery.PluginsSelect, *staged, "pin-manual-release")
+	r.must(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("pin-manual-release"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	startTrackedRuntime(t, r)
 	r.must(delivery.PluginsSetReleaseTracking, request, "follow-reviewed-release")
 	if current := r.pluginInstallation(installed.ID); current.Selected.Digest != pinned.entry.Digest.String() ||
-		current.Staged != nil || current.FollowCatalog != "" {
+		current.Staged != nil || current.FollowCatalogID != "" {
 		t.Fatalf("manual selection or receipt replay changed tracking: %+v", current)
 	}
 }
@@ -150,8 +150,8 @@ func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeSubscribe,
-		protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicPluginsChanged}}, protocol.CallMetadata{})
+	subscription := r.Endpoint().Invoke(ctx, delivery.RuntimeWatch,
+		protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicPlugins}}}, protocol.CommandOptions{})
 	if subscription.Failure != nil {
 		t.Fatal(subscription.Failure)
 	}
@@ -166,7 +166,7 @@ func watchInstallationChanges(t *testing.T, r *poMCPRuntime) func(string, string
 			if current.Selected.Digest != selected {
 				t.Fatalf("tracking switched the selected release without approval: %+v", current)
 			}
-			if current.Staged != nil && current.Staged.Digest == candidate && current.FollowCatalog == catalog {
+			if current.Staged != nil && current.Staged.Digest == candidate && current.FollowCatalogID == catalog {
 				return
 			}
 		}

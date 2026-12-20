@@ -47,6 +47,8 @@ type hookUse struct {
 	captureID string
 }
 
+func (u *hookUse) Source() extension.ContributionSource { return u.binding.ContributionSource() }
+
 func (u *hookUse) Discover(ctx context.Context, input hookprovider.Discovery) ([]hook.Hook, error) {
 	method, err := hookprovider.DiscoverMethod()
 	if err != nil {

@@ -7,14 +7,15 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
-
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
 func (s *Server) instrumentRequests(next http.Handler) http.Handler {
@@ -56,7 +57,7 @@ func (s *Server) instrumentRequests(next http.Handler) http.Handler {
 				span.RecordError(err)
 				span.SetStatus(codes.Error, err.Error())
 				if !response.wroteHeader {
-					writeProblem(response, problemInternalError, "the transport failed to process the request")
+					writeProblem(response, protocol.ErrInternal, "the transport failed to process the request")
 				}
 			}
 		}()

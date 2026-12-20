@@ -2,32 +2,38 @@ package delivery
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
-func (s *Handler) OpenPluginBrowserRealm(ctx context.Context, in protocol.OpenPluginBrowserRealmRequest) (*protocol.PluginBrowserSession, error) {
-	value, err := s.pluginBrowser.Open(ctx, pluginbrowser.OpenRequest{
-		OperationID: in.OperationID, ResumeToken: in.ResumeToken, Resume: (*framehost.RealmID)(in.Resume),
-	})
-	if err != nil {
-		return nil, wirePluginError(err)
+func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (*protocol.RealmOpened, error) {
+	var resume *framehost.RealmID
+	if in.ResumeRealmID != "" {
+		resume = new(framehost.RealmID(in.ResumeRealmID))
 	}
-	return &protocol.PluginBrowserSession{
-		Authority: wireBrowserAuthority(value.Authority), Realm: protocol.PluginBrowserRealmID(value.Realm), Credential: value.Credential,
-		ControlEndpoint: value.ControlEndpoint, MaximumMessageBytes: value.MaximumMessageBytes,
-		ProofCapacity: value.ProofCapacity, PreparationCapacity: value.PreparationCapacity,
-		ComponentContract: wireBrowserContract(value.ComponentContract),
-	}, nil
+	value, err := s.pluginBrowser.Open(ctx, pluginbrowser.OpenRequest{OperationID: operation.Identity(ctx), ResumeToken: in.ResumeToken, Resume: resume})
+	if err != nil {
+		return nil, browserError(err)
+	}
+	return &protocol.RealmOpened{Credential: value.Credential, Realm: protocol.Realm{
+		ID: protocol.PluginBrowserRealmID(value.Realm), Protocol: framebrowser.Protocol, Authority: wireBrowserAuthority(value.Authority),
+		ControlEndpoint: value.ControlEndpoint, MaximumMessageBytes: value.MaximumMessageBytes, PreparationCapacity: value.PreparationCapacity,
+		ProofCapacity: value.ProofCapacity, ComponentContract: wireBrowserContract(value.ComponentContract),
+	}}, nil
 }
 
-func (s *Handler) AcquirePluginComponent(ctx context.Context, in protocol.AcquirePluginComponentRequest) (*protocol.PluginBrowserUseGrant, error) {
-	installation, digest, err := parseInstallationRelease(in.InstallationID, in.Digest)
+func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireComponentRequest) (*protocol.Use, error) {
+	installation, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return nil, err
 	}
@@ -35,15 +41,85 @@ func (s *Handler) AcquirePluginComponent(ctx context.Context, in protocol.Acquir
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	value, err := s.pluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{OperationID: in.OperationID, ParentUseID: in.ParentUseID, Realm: framehost.RealmID(in.Realm), Installation: installation, Digest: digest, Component: component})
-	if err != nil {
-		return nil, wirePluginError(err)
+	target := pluginbrowser.ComponentContext(in.Context)
+	if err := s.verifyComponentContext(ctx, in.InstallationID, target); err != nil {
+		return nil, err
 	}
-	return new(wireBrowserUse(value)), nil
+	value, err := s.pluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{
+		OperationID: operation.Identity(ctx), ParentUseID: in.ParentUseID, Realm: framehost.RealmID(in.RealmID),
+		Installation: installation, Digest: digest, Component: component, Context: target})
+	if err != nil {
+		return nil, browserError(err)
+	}
+	return &protocol.Use{RealmID: in.RealmID, ReleaseID: in.ReleaseID, ComponentID: in.ComponentID, Context: in.Context, Grant: wireBrowserUse(value)}, nil
 }
 
-func (s *Handler) ClosePluginBrowserRealm(ctx context.Context, in protocol.ClosePluginBrowserRealmRequest) error {
-	return wirePluginError(s.pluginBrowser.Close(ctx, in.Credential))
+func (s *Handler) verifyComponentContext(ctx context.Context, installation string, target pluginbrowser.ComponentContext) error {
+	switch target.Scope {
+	case extension.ComponentScopeClient:
+		if target.ClientID != "" {
+			return nil
+		}
+	case extension.ComponentScopeInstallation:
+		if target.InstallationID == installation {
+			return nil
+		}
+	case extension.ComponentScopeWorkspace:
+		if _, err := s.workspaceDiscovery.Require(ctx, target.WorkspaceID); err == nil {
+			return nil
+		}
+	case extension.ComponentScopeFile:
+		root, err := s.fileRoot(ctx, target.WorkspaceID, target.Path)
+		if err == nil && target.Version != "" {
+			_, err = s.workspaceFiles.Read(ctx, root, workspace.FileReadPlan{Path: target.Path, Version: target.Version, Mode: workspace.VerifyFile})
+			if s.verifyFileRead(ctx, target.WorkspaceID, err) == nil {
+				return nil
+			}
+		}
+	case extension.ComponentScopeSession:
+		id, err := sessionParameter(target.SessionID)
+		if err != nil {
+			return protocol.ErrComponentInvalid
+		}
+		session, err := s.sessions.Info(ctx, id)
+		if err == nil && session.HistoryID == target.HistoryID {
+			return nil
+		}
+	case extension.ComponentScopeToolResult:
+		row, err := s.readItem(ctx, protocol.GetItemRequest{SessionKey: protocol.SessionKey{SessionID: target.SessionID, HistoryID: target.HistoryID}, ItemID: target.ItemID})
+		if err == nil {
+			if call, ok := row.ToolCall(); ok && !call.FinishedAt.IsZero() {
+				return nil
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return protocol.ErrComponentInvalid
+}
+
+func (s *Handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (*protocol.RealmClosure, error) {
+	outstanding, err := s.pluginBrowser.Seal(ctx, framehost.RealmID(in.RealmID))
+	if err != nil {
+		return nil, browserError(err)
+	}
+	return &protocol.RealmClosure{RealmID: in.RealmID, Sealed: true, Outstanding: outstanding}, nil
+}
+
+func browserError(err error) error {
+	switch {
+	case errors.Is(err, pluginbrowser.ErrRealm):
+		return protocol.ErrRealmInvalid
+	case errors.Is(err, pluginbrowser.ErrComponent), errors.Is(err, plugin.ErrInvalid), errors.Is(err, plugin.ErrNotFound):
+		return protocol.ErrComponentInvalid
+	case errors.Is(err, pluginbrowser.ErrRecovery):
+		return protocol.ErrRecoveryRequired
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+		return protocol.ErrBindingStale
+	default:
+		return err
+	}
 }
 
 func wireBrowserAuthority(value framebrowser.Authority) protocol.PluginBrowserAuthority {
@@ -78,18 +154,41 @@ func wireBrowserUse(value framebrowser.UseGrant) protocol.PluginBrowserUseGrant 
 	}
 }
 
-func (s *Handler) ListPluginBrowserRetention(ctx context.Context) (*protocol.List[protocol.PluginBrowserRetention], error) {
-	retained, err := s.pluginBrowser.Retained(ctx)
+func (s *Handler) ListRetention(ctx context.Context, in protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {
+	size, err := pagination.PageSize(in.Limit)
 	if err != nil {
-		return nil, wirePluginError(err)
+		return nil, wirePageError(err)
 	}
-	items := make([]protocol.PluginBrowserRetention, 0, len(retained))
-	for _, item := range retained {
-		releases := make([]protocol.PluginReleaseRef, 0, len(item.Releases))
-		for _, release := range item.Releases {
-			releases = append(releases, *presentPluginReleaseRef(release.InstallationID.String(), release.Release))
+	return frozenPage(ctx, s, PluginsRetention, []string{in.InstallationID, string(in.RealmID)}, in.Cursor, size, func() ([]protocol.Retention, error) {
+		retained, err := s.pluginBrowser.Retained(ctx)
+		if err != nil {
+			return nil, err
 		}
-		items = append(items, protocol.PluginBrowserRetention{Realm: protocol.PluginBrowserRealmID(item.Realm), ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases})
-	}
-	return protocol.NewList(items), nil
+		items := make([]protocol.Retention, 0, len(retained))
+		for _, item := range retained {
+			realm := protocol.PluginBrowserRealmID(item.Realm)
+			if in.RealmID != "" && in.RealmID != realm {
+				continue
+			}
+			matched := in.InstallationID == ""
+			releases := make([]protocol.ReleaseID, 0, len(item.Releases))
+			for _, release := range item.Releases {
+				ref := protocol.ReleaseID{InstallationID: release.InstallationID.String(), Release: release.Release.String()}
+				releases = append(releases, ref)
+				matched = matched || ref.InstallationID == in.InstallationID
+			}
+			if !matched {
+				continue
+			}
+			status := protocol.RetentionActive
+			if item.Closing {
+				status = protocol.RetentionClosing
+			}
+			if item.Unconfirmed {
+				status = protocol.RetentionUnconfirmed
+			}
+			items = append(items, protocol.Retention{RealmID: realm, ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases, Status: status})
+		}
+		return items, nil
+	})
 }

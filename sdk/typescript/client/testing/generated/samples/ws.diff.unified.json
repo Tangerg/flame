@@ -1,0 +1,33 @@
+{
+  "comparison": {
+    "workspaceId": "ws_01",
+    "repositoryId": "repo_01",
+    "mode": "all",
+    "revision": "2b214ddf3326016519afcb268f63623b80b91a65265277668e4d020d87dd9078",
+    "head": "1111111111111111111111111111111111111111",
+    "before": "head",
+    "after": "worktree",
+    "indexDigest": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+    "treeDigest": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622"
+  },
+  "format": "unified",
+  "files": [
+    {
+      "change": {
+        "id": "9e84869d369b2a5336f6aa599b6e91116cc3d761827ef5f4b90841b8848ec35e",
+        "path": "new.txt",
+        "oldPath": "old.txt",
+        "kind": "renamed",
+        "staged": true,
+        "unstaged": true,
+        "binary": false,
+        "nonUtf8": false,
+        "beforeDigest": "01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee",
+        "afterDigest": "73e05aa5de9252890baa260baeea3c13cdecc703a0df36aa1c91c664f27cbebd",
+        "addedLines": 1,
+        "deletedLines": 1
+      },
+      "text": "diff --git a/old.txt b/new.txt\nrename from old.txt\nrename to new.txt\n--- a/old.txt\n+++ b/new.txt\n@@ -1 +1 @@\n-old\n+新🙂\n\\ No newline at end of file\n"
+    }
+  ]
+}

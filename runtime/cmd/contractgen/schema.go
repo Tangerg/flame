@@ -312,7 +312,7 @@ func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wirege
 	tagValues := discriminatorValues(t, union.Discriminator)
 	roots := protocol.WireFieldNames(t)
 
-	out := make([]*wiregen.Schema, 0, len(union.Variants)+1)
+	out := make([]*wiregen.Schema, 0, len(union.Variants))
 	for _, variant := range union.Variants {
 		if tagValues != nil && !slices.Contains(tagValues, variant.Tag) {
 			panic(fmt.Sprintf("contractgen: %s variant %q is not a value of its discriminator type", t.Name(), variant.Tag))
@@ -325,20 +325,6 @@ func (s *schemaSet) variants(t reflect.Type, union dispatch.UnionSpec) []*wirege
 		forbiddenFields := append(forbidden(t, union.Discriminator, roots, claimed), union.Forbidden...)
 		constrain(branch, t, variant.Required, forbiddenFields)
 		restrictAllowedValues(branch, t, variant.AllowedValues)
-		normalize(branch)
-		out = append(out, branch)
-	}
-	if pattern := union.PatternVariant; pattern != nil {
-		claimed := slices.Concat(pattern.Required, pattern.Optional)
-		branch := &wiregen.Schema{
-			Properties: map[string]any{union.Discriminator: &wiregen.Schema{
-				Type: wiregen.SchemaTypeString, Pattern: pattern.TagPattern,
-				TypeScriptType: pattern.TypeScriptType,
-			}},
-			Required: []string{union.Discriminator},
-		}
-		forbiddenFields := append(forbidden(t, union.Discriminator, roots, claimed), union.Forbidden...)
-		constrain(branch, t, pattern.Required, forbiddenFields)
 		normalize(branch)
 		out = append(out, branch)
 	}

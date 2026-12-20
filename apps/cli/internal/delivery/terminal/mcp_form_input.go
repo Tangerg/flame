@@ -8,94 +8,90 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/sdk/go/duration"
-
-	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type mcpFormDraft struct {
-	name              string
-	enabled           bool
-	description       string
-	replaceConnection bool
-	transport         protocol.MCPTransport
-	url               string
-	authorizationMode formChange
-	authorization     string
-	headersMode       formChange
-	headers           string
-	command           string
-	arguments         string
-	environmentMode   formChange
-	environment       string
-	directory         string
-	timeoutSeconds    string
+	name                               string
+	enabled                            bool
+	description                        string
+	replaceConnection                  bool
+	transport                          protocol.MCPTransport
+	url                                string
+	authorizationMode                  formChange
+	authorization                      string
+	headersMode                        formChange
+	headers                            string
+	executable                         protocol.WriteRef
+	currentHeaders, currentEnvironment map[string]protocol.SecretState
+	arguments                          string
+	environmentMode                    formChange
+	environment                        string
+	workspaceID                        string
+	timeoutMS                          string
 }
 
 func newMCPFormDraft(mode mcpFormMode, server protocol.MCPServer) mcpFormDraft {
 	draft := mcpFormDraft{
-		enabled: true, replaceConnection: true, transport: protocol.MCPTransportStreamableHTTP,
+		enabled: true, replaceConnection: true, timeoutMS: "30000", transport: protocol.MCPTransportHTTP,
 		authorizationMode: formChangeKeep, headersMode: formChangeKeep, environmentMode: formChangeKeep,
 	}
 	if mode != mcpFormUpdate {
 		return draft
 	}
-	draft.name = server.ID.Name
-	if server.Status.Type == protocol.MCPServerDisabled {
-		draft.enabled = false
-	}
+	draft.name = server.Name
+	draft.enabled = server.Enabled
 	draft.description = server.Description
 	draft.replaceConnection = false
-	draft.transport = server.Connection.Type
+	draft.transport = server.Connection.Transport
 	draft.url = server.Connection.URL
-	draft.command = server.Connection.Command
-	if len(server.Connection.Args) > 0 {
-		encoded, _ := json.Marshal(server.Connection.Args)
-		draft.arguments = string(encoded)
+	if exec := server.Connection.Executable; exec != nil {
+		draft.executable = protocol.WriteRef{ID: exec.ID, Version: exec.Version}
 	}
-	draft.directory = server.Connection.Dir
-	if server.HandshakeSeconds > 0 {
-		draft.timeoutSeconds = strconv.FormatInt(int64(server.HandshakeSeconds), 10)
-	}
+	draft.workspaceID = server.Connection.WorkspaceID
+	draft.currentHeaders = server.Connection.Headers
+	draft.currentEnvironment = server.Connection.Env
+	draft.timeoutMS = strconv.FormatInt(server.HandshakeMS, 10)
 	return draft
 }
 
-func (m mcpFormDraft) candidate() (protocol.MCPServerCandidate, error) {
+func (m mcpFormDraft) candidate() (protocol.MCPServerDraft, error) {
 	connection, err := m.connection()
 	if err != nil {
-		return protocol.MCPServerCandidate{}, err
+		return protocol.MCPServerDraft{}, err
 	}
-	timeout, err := parseMCPTimeout(m.timeoutSeconds)
+	timeout, err := parseMCPTimeout(m.timeoutMS)
 	if err != nil {
-		return protocol.MCPServerCandidate{}, err
+		return protocol.MCPServerDraft{}, err
 	}
-	candidate := protocol.MCPServerCandidate{
+	candidate := protocol.MCPServerDraft{
 		Name: strings.TrimSpace(m.name), Enabled: m.enabled,
 		Description: strings.TrimSpace(m.description), Connection: connection,
-		HandshakeSeconds: timeout,
+		HandshakeMS: timeout,
 	}
 	return candidate, protocol.ValidateWireTree(candidate)
 }
 
 func (m mcpFormDraft) update(original protocol.MCPServer) (protocol.UpdateMCPServerRequest, bool, error) {
-	timeout, err := parseMCPTimeout(m.timeoutSeconds)
+	timeout, err := parseMCPTimeout(m.timeoutMS)
 	if err != nil {
 		return protocol.UpdateMCPServerRequest{}, false, err
 	}
 	update := protocol.UpdateMCPServerRequest{
-		MCPDirectoryTarget: protocol.MCPDirectoryTarget{Server: original.ID, ExpectedRevision: original.Revision},
+		MCPServerTarget: mcp.Target(original),
 	}
 	enabled := m.enabled
-	if enabled != (original.Status.Type != protocol.MCPServerDisabled) {
+	if enabled != original.Enabled {
 		update.Enabled = &enabled
 	}
 	description := strings.TrimSpace(m.description)
 	if description != original.Description {
 		update.Description = &description
 	}
-	if timeout != original.HandshakeSeconds {
-		update.HandshakeSeconds = &timeout
+	if int64(timeout) != original.HandshakeMS {
+		update.HandshakeMS = &timeout
 	}
 	if m.replaceConnection {
 		connection, err := m.connection()
@@ -104,48 +100,54 @@ func (m mcpFormDraft) update(original protocol.MCPServer) (protocol.UpdateMCPSer
 		}
 		update.Connection = &connection
 	}
-	changed := update.Enabled != nil || update.Description != nil || update.Connection != nil || update.HandshakeSeconds != nil
+	changed := update.Enabled != nil || update.Description != nil || update.Connection != nil || update.HandshakeMS != nil
+	if !changed {
+		return update, false, nil
+	}
 	return update, changed, protocol.ValidateWireTree(update)
 }
 
-func (m mcpFormDraft) connection() (protocol.MCPConnectionInput, error) {
-	connection := protocol.MCPConnectionInput{Type: m.transport}
+func (m mcpFormDraft) connection() (protocol.MCPConnectionWrite, error) {
+	connection := protocol.MCPConnectionWrite{Transport: m.transport}
 	switch m.transport {
-	case protocol.MCPTransportStreamableHTTP:
+	case protocol.MCPTransportHTTP:
 		connection.URL = strings.TrimSpace(m.url)
 		authorization, err := mcpAuthorizationChange(m.authorizationMode, m.authorization)
 		if err != nil {
-			return protocol.MCPConnectionInput{}, err
+			return protocol.MCPConnectionWrite{}, err
 		}
 		connection.Authorization = authorization
-		headers, err := mcpHeadersChange(m.headersMode, m.headers)
+		headers, err := mcpSlots(m.headersMode, m.headers, m.currentHeaders, true)
 		if err != nil {
-			return protocol.MCPConnectionInput{}, err
+			return protocol.MCPConnectionWrite{}, err
 		}
 		connection.Headers = headers
 	case protocol.MCPTransportStdio:
-		connection.Command = m.command
+		if m.executable.ID == "" {
+			return connection, errors.New("select an allowed MCP program")
+		}
+		connection.Executable = &m.executable
 		arguments, err := parseMCPArguments(m.arguments)
 		if err != nil {
-			return protocol.MCPConnectionInput{}, err
+			return protocol.MCPConnectionWrite{}, err
 		}
 		connection.Args = arguments
-		connection.Dir = m.directory
-		environment, err := mcpEnvironmentChange(m.environmentMode, m.environment)
+		connection.WorkspaceID = m.workspaceID
+		environment, err := mcpSlots(m.environmentMode, m.environment, m.currentEnvironment, false)
 		if err != nil {
-			return protocol.MCPConnectionInput{}, err
+			return protocol.MCPConnectionWrite{}, err
 		}
 		connection.Env = environment
 	}
 	return connection, nil
 }
 
-func mcpAuthorizationChange(mode formChange, value string) (*protocol.MCPAuthorizationChange, error) {
+func mcpAuthorizationChange(mode formChange, value string) (*protocol.SecretEdit, error) {
 	switch mode {
 	case formChangeSet:
-		return &protocol.MCPAuthorizationChange{Type: protocol.MCPSecretSet, Value: value}, nil
+		return &protocol.SecretEdit{Op: protocol.SecretSet, Value: &value}, nil
 	case formChangeClear:
-		return &protocol.MCPAuthorizationChange{Type: protocol.MCPSecretClear}, nil
+		return &protocol.SecretEdit{Op: protocol.SecretClear}, nil
 	case formChangeKeep:
 		return nil, nil
 	default:
@@ -153,40 +155,37 @@ func mcpAuthorizationChange(mode formChange, value string) (*protocol.MCPAuthori
 	}
 }
 
-func mcpHeadersChange(mode formChange, value string) (*protocol.MCPHeadersChange, error) {
-	switch mode {
-	case formChangeKeep:
+func mcpSlots(mode formChange, text string, current map[string]protocol.SecretState, header bool) (map[string]protocol.SecretEdit, error) {
+	if mode == formChangeKeep {
 		return nil, nil
-	case formChangeClear:
-		return &protocol.MCPHeadersChange{Type: protocol.MCPSecretClear}, nil
-	case formChangeSet:
-		values, err := parseMCPStringMap(value)
+	}
+	edits := make(map[string]protocol.SecretEdit)
+	if mode == formChangeSet {
+		values, err := parseMCPStringMap(text)
 		if err != nil {
 			return nil, err
 		}
-		change := &protocol.MCPHeadersChange{Type: protocol.MCPSecretSet, Value: values}
-		return change, protocol.ValidateWireTree(change)
-	default:
-		return nil, mode.Validate()
-	}
-}
-
-func mcpEnvironmentChange(mode formChange, value string) (*protocol.MCPEnvironmentChange, error) {
-	switch mode {
-	case formChangeKeep:
-		return nil, nil
-	case formChangeClear:
-		return &protocol.MCPEnvironmentChange{Type: protocol.MCPSecretClear}, nil
-	case formChangeSet:
-		values, err := parseMCPStringMap(value)
-		if err != nil {
-			return nil, err
+		for key, value := range values {
+			if header {
+				key = strings.ToLower(key)
+			}
+			if _, duplicate := edits[key]; duplicate {
+				return nil, errors.New("duplicate HTTP header")
+			}
+			edits[key] = protocol.SecretEdit{Op: protocol.SecretSet, Value: &value}
 		}
-		change := &protocol.MCPEnvironmentChange{Type: protocol.MCPSecretSet, Value: values}
-		return change, protocol.ValidateWireTree(change)
-	default:
+	} else if mode != formChangeClear {
 		return nil, mode.Validate()
 	}
+	for key := range current {
+		if header {
+			key = strings.ToLower(key)
+		}
+		if _, supplied := edits[key]; !supplied {
+			edits[key] = protocol.SecretEdit{Op: protocol.SecretClear}
+		}
+	}
+	return edits, nil
 }
 
 // JSON null otherwise decodes as an empty string, which is valid process material.
@@ -216,7 +215,7 @@ func parseMCPStringMap(value string) (map[string]string, error) {
 func parseMCPArguments(value string) ([]string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return nil, nil
+		return nil, errors.New("enter the complete argument array, or [] for none")
 	}
 	var arguments []string
 	if err := json.Unmarshal([]byte(value), &arguments, mcpFormStringDecoding); err != nil {
@@ -228,15 +227,10 @@ func parseMCPArguments(value string) ([]string, error) {
 	return arguments, nil
 }
 
-func parseMCPTimeout(value string) (mcpconnector.HandshakeSeconds, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return 0, nil
+func parseMCPTimeout(text string) (duration.PositiveMilliseconds, error) {
+	raw, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+	if err != nil || raw < 1 || raw > duration.MaxMilliseconds {
+		return 0, fmt.Errorf("handshake timeout must be between 1 and %d milliseconds", duration.MaxMilliseconds)
 	}
-	raw, err := strconv.ParseInt(value, 10, 64)
-	seconds := mcpconnector.HandshakeSeconds(raw)
-	if err != nil || seconds <= 0 || !seconds.Valid() {
-		return 0, fmt.Errorf("handshake timeout must be between 1 and %d seconds", duration.MaxSeconds)
-	}
-	return seconds, nil
+	return duration.PositiveMilliseconds(raw), nil
 }

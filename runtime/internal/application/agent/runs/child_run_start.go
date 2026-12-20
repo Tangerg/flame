@@ -180,7 +180,6 @@ type preparedChildStart struct {
 	parent       *executorRoute
 	spawningItem transcript.Item
 	route        *executorRoute
-	events       []ProjectionEvent
 	started      StartedChildRun
 	reservation  ChildRunStartReservation
 }
@@ -284,7 +283,6 @@ func (c *Segments) finalizeChildOpening(
 	if err != nil {
 		return fmt.Errorf("runs: child member %q opening: %w", prepared.member.MemberID, err)
 	}
-	prepared.events = projected.events
 	prepared.started = started
 	return nil
 }

@@ -3,53 +3,35 @@ package plugin
 import (
 	"errors"
 	"slices"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"unicode/utf8"
 )
 
-type CompositionMember struct {
-	Installation identity.InstallationID
-	Contribution ContributionID
-}
-
 type OrderedComposition struct {
-	contract *plugincontract.Capability
-	members  []CompositionMember
+	reference string
+	revision  string
+	members   []ContributionSource
 }
 
-func NewOrderedComposition(encodedContract []byte, members []CompositionMember) (OrderedComposition, error) {
-	contract, err := plugincontract.ParseCapability(encodedContract)
-	if err != nil {
-		return OrderedComposition{}, errors.Join(ErrInvalid, err)
+func NewOrderedComposition(reference, revision string, members []ContributionSource) (OrderedComposition, error) {
+	if revision == "" || reference == "" || utf8.RuneCountInString(reference) > MaximumRoleCharacters || !utf8.ValidString(reference) {
+		return OrderedComposition{}, ErrInvalid
 	}
-	if contract.Config().Composition != plugincontract.Decoration {
-		return OrderedComposition{}, errors.Join(ErrInvalid, errors.New("ordered composition requires a decoration contract"))
-	}
-	seen := make(map[CompositionMember]struct{}, len(members))
+	seen := make(map[ContributionSource]bool, len(members))
 	for _, member := range members {
-		if err := member.Installation.Validate(); err != nil {
+		if err := member.Validate(); err != nil {
 			return OrderedComposition{}, err
 		}
-		if err := member.Contribution.Validate(); err != nil {
-			return OrderedComposition{}, err
+		if member.Contract != reference || member.ContractDigest != members[0].ContractDigest {
+			return OrderedComposition{}, errors.Join(ErrInvalid, errors.New("composition members require the same contract"))
 		}
-		if _, found := seen[member]; found {
+		if seen[member] {
 			return OrderedComposition{}, errors.Join(ErrInvalid, errors.New("duplicate composition member"))
 		}
-		seen[member] = struct{}{}
+		seen[member] = true
 	}
-	return OrderedComposition{contract: contract, members: slices.Clone(members)}, nil
+	return OrderedComposition{reference: reference, revision: revision, members: slices.Clone(members)}, nil
 }
 
-func (c OrderedComposition) Valid() bool { return c.contract != nil }
-
-func (c OrderedComposition) ContractReference() string {
-	return c.contract.Config().Reference
-}
-
-func (c OrderedComposition) ContractIdentity() framevalue.JSON { return c.contract.Identity() }
-
-func (c OrderedComposition) Members() []CompositionMember { return slices.Clone(c.members) }
+func (c OrderedComposition) ContractReference() string     { return c.reference }
+func (c OrderedComposition) Revision() string              { return c.revision }
+func (c OrderedComposition) Members() []ContributionSource { return slices.Clone(c.members) }

@@ -41,7 +41,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 		}
 	}()
 	if server.DirectoryRevision != "" {
-		source, err := mcpserver.ConnectorSource(u.source.InstallationID())
+		source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
 		if err != nil || source != server.Source {
 			return nil, errors.Join(plugin.ErrStale, err)
 		}
@@ -55,7 +55,7 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 	if replacement != nil {
 		input.Replacement = &wire.Settings{
 			Description: replacement.Description, Enabled: replacement.Enabled,
-			HandshakeSeconds: replacement.HandshakeSeconds,
+			HandshakeSeconds: wire.HandshakeSeconds(replacement.HandshakeMS / 1000),
 		}
 	}
 	pending, err := c.vault.PrepareDirectoryChange(ctx, mcpapp.PendingDirectoryChange{
@@ -126,9 +126,13 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
 	var refusal error
-	switch decision {
-	case wire.Applied:
-	case wire.Conflict:
+	removed, deleted := decision.Removal()
+	switch {
+	case intent.Change.Replacement == nil && deleted:
+	case intent.Change.Replacement != nil && decision.Revision() != "":
+	case decision == wire.Busy:
+		refusal = mcpapp.ErrServerBusy
+	case decision == wire.Conflict:
 		refusal = mcpapp.ErrDirectoryRevisionConflict
 		if intent.Change.Expected == "" {
 			refusal = mcpapp.ErrServerAlreadyExists
@@ -140,11 +144,19 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
-	source, err := mcpserver.ConnectorSource(u.source.InstallationID())
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
 	server := source.ID(name)
+	result := mcpapp.DirectoryResult{ID: server, RemovedAt: removed}
+	if refusal == nil && intent.Change.Replacement != nil {
+		granted, err := c.materialize(ctx, u, wire.Entry{Name: name.String(), Revision: decision.Revision(), Settings: *intent.Change.Replacement})
+		if err != nil {
+			return nil, errors.Join(operation.ErrOutcomePending, err)
+		}
+		result.Saved = new(mcpapp.AcceptedServer(granted))
+	}
 	return &mcpapp.DirectorySettlement{
 		Source: source, Name: name, Refusal: refusal,
 		Complete: func(ctx context.Context) error {
@@ -153,7 +165,7 @@ func (c *ExternalConnector) settleDirectory(ctx context.Context, u *connectorUse
 					slog.ErrorContext(ctx, "mcp: release directory connector", telemetry.MCPServer(server.String()), telemetry.Error(err))
 				}
 			}()
-			payload, err := c.receipts.Directory(refusal)
+			payload, err := c.receipts.Directory(result, refusal)
 			if err != nil {
 				return errors.Join(operation.ErrOutcomePending, err)
 			}
@@ -187,7 +199,7 @@ func (c connectorCommand[P, R]) Receipt(ctx context.Context, input P) (R, bool, 
 	return backend.ReadReceipt(ctx, c.use.lease, c.method, input)
 }
 
-func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token string) error {
+func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token, revision string) error {
 	if intent.Change.Replacement == nil || intent.Change.Replacement.LaunchGrant != token {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
@@ -202,7 +214,7 @@ func (c *ExternalConnector) verifyGrant(ctx context.Context, u *connectorUse, in
 	if !found {
 		return plugin.ErrUnavailable
 	}
-	if decision != wire.Applied {
+	if decision.Revision() != revision {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
 	return nil

@@ -26,7 +26,9 @@ import {
 } from "react";
 import { catalogs } from "./catalogs";
 
-type Edit = Pick<GoalEditorInput, "incarnationId" | "save"> & { draft: string };
+type Edit = Pick<GoalEditorInput, "goalId" | "version" | "save"> & {
+  draft: string;
+};
 type Failure = { type: "conflict" } | { type: "error"; message: string };
 
 export function GoalEditor({
@@ -60,7 +62,8 @@ function ObjectiveEditor({
   );
   const conflict =
     !!edit &&
-    (edit.incarnationId !== input.incarnationId ||
+    (edit.goalId !== input.goalId ||
+      edit.version !== input.version ||
       failure?.type === "conflict");
   const draft = edit?.draft ?? input.objective;
   const objective = draft.trim();
@@ -72,8 +75,8 @@ function ObjectiveEditor({
     objective !== input.objective;
 
   const begin = () => {
-    const { incarnationId, objective, save } = input;
-    setEdit({ incarnationId, draft: objective, save });
+    const { goalId, version, objective, save } = input;
+    setEdit({ goalId, version, draft: objective, save });
     setFailure(undefined);
   };
   const openFromSummary = useEffectEvent(begin);
@@ -93,7 +96,7 @@ function ObjectiveEditor({
         close();
       } catch (error) {
         setFailure(
-          isErrorType(error, "version_conflict")
+          isErrorType(error, "goal_stale")
             ? { type: "conflict" }
             : { type: "error", message: failureText(error, t("failed")) },
         );

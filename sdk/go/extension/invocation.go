@@ -12,6 +12,7 @@ const (
 	Automatic         framecall.Origin = "automatic"
 	ScopeCall                          = "call"
 	ScopeInstallation                  = "installation"
+	ScopeSession                       = "session"
 )
 
 func ValidateInvocation(invocation framecall.Invocation) error {

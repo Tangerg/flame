@@ -1,7 +1,8 @@
 export const ja: Record<string, string> = {
   "providers.connection.remove": "保存済みの接続を削除",
   "providers.connection.remove.title": "保存済みの接続を削除しますか？",
-  "providers.connection.remove.body": "Flame は {{provider}} の保存済みベース URL と API キーを削除します。",
+  "providers.connection.remove.body":
+    "Flame は {{provider}} の保存済みベース URL と API キーを削除します。",
   "providers.connection.removed": "保存済みの接続を削除しました。",
   "providers.apiKey.replace": "API キーを置き換え…",
   "providers.apiKey.clear": "保存済みキーを削除",
@@ -20,7 +21,8 @@ export const ja: Record<string, string> = {
   "providers.baseUrl.invalid":
     "認証情報、クエリ、フラグメントを含まない HTTP(S) URL を入力してください。",
   "providers.baseUrl.aria": "{{provider}} のベース URL",
-  "providers.key": "キー {{masked}}",
+  "providers.key": "API キー設定済み",
+  "providers.testOutcome.unknown": "接続テストの結果は不明です。",
   "providers.save": "保存",
   "providers.saving": "保存中…",
   "providers.test": "テスト",

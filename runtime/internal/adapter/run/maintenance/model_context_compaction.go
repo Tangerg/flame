@@ -54,8 +54,8 @@ func (c *Compactor) CompactModelContext(
 	}
 
 	limits := request.TokenLimits()
-	options := request.Options()
-	trigger, err := c.policy.tokenTrigger(limits, options)
+	prefix := request.Prefix()
+	trigger, err := c.policy.tokenTrigger(limits, prefix.Options)
 	if err != nil {
 		return executionadapter.ModelContextCompactionResult{}, fmt.Errorf(
 			"maintenance: resolve model-context token trigger: %w",
@@ -64,10 +64,8 @@ func (c *Compactor) CompactModelContext(
 	}
 	budget := newModelContextBudget(
 		trigger,
-		request.Instructions(),
+		prefix,
 		slices.Concat(ephemeral, request.Trailer()),
-		request.Tools(),
-		options,
 		request.TokenEstimateAdjustment(),
 		newModelContextCounter(request),
 	)
@@ -89,7 +87,7 @@ func (c *Compactor) CompactModelContext(
 	replacement, summary, cutoff, prefixAfter, err := c.materializeModelContextPlan(
 		ctx,
 		request.SessionID(),
-		plan,
+		plan, prefix.Discovery != nil,
 	)
 	if err != nil {
 		return executionadapter.ModelContextCompactionResult{}, err
@@ -146,6 +144,7 @@ func (c *Compactor) materializeModelContextPlan(
 	ctx context.Context,
 	sessionID identity.SessionID,
 	plan compactionPlan,
+	nativeDiscovery bool,
 ) (
 	replacement []chat.Message,
 	summary string,
@@ -155,27 +154,79 @@ func (c *Compactor) materializeModelContextPlan(
 ) {
 	switch plan.action {
 	case summarizeCompaction:
-		references, hasReferences, err := modeladapter.RetainedToolResultReferences(plan.older)
+		retained, err := retainReplay(plan.older, nativeDiscovery)
 		if err != nil {
-			return nil, "", 0, 0, fmt.Errorf("maintenance: retain tool-result references: %w", err)
+			return nil, "", 0, 0, fmt.Errorf("maintenance: preserve context replay: %w", err)
 		}
 		summary, err := c.summarize(ctx, plan.older)
 		if err != nil {
 			return nil, "", 0, 0, fmt.Errorf("maintenance: summarize model context: %w", err)
 		}
-		replacement = make([]chat.Message, 0, 2+len(plan.recent))
+		replacement = make([]chat.Message, 0, 2+len(retained)+len(plan.recent))
 		replacement = append(replacement, chat.NewSystemMessage(compactionModelPrefix+summary))
-		if hasReferences {
-			replacement = append(replacement, references)
-		}
 		if reminder, ok := liveStateReminder(c.liveState(ctx, sessionID)); ok {
 			replacement = append(replacement, reminder)
 		}
+		replacement = append(replacement, retained...)
 		replacement = append(replacement, plan.recent...)
 		return replacement, summary, plan.cutoff, len(replacement) - len(plan.recent), nil
 	default:
 		return nil, "", 0, 0, errors.New("maintenance: unsupported model-context compaction plan")
 	}
+}
+
+// Scope owns which records may be omitted. A tool ID is unique only within
+// its proposal, so an exchange, including split replies, is one unit here.
+func retainReplay(messages []chat.Message, nativeDiscovery bool) ([]chat.Message, error) {
+	if err := chat.ValidateTranscript(messages); err != nil {
+		return nil, err
+	}
+	var kept []chat.Message
+	for len(messages) > 0 {
+		n := 1
+		for n < len(messages) && messages[n].Role == chat.RoleTool {
+			n++
+		}
+		exchange := messages[:n]
+		messages = messages[n:]
+		if err := chat.ValidateContextReplacement(exchange, nil, nativeDiscovery); err != nil {
+			if !errors.Is(err, chat.ErrContextReplay) {
+				return nil, err
+			}
+			kept = append(kept, exchange...)
+			continue
+		}
+		if n == 1 {
+			continue
+		}
+		var results []chat.ToolResult
+		for _, reply := range exchange[1:] {
+			for _, part := range reply.Parts {
+				result, ok, err := modeladapter.CompactToolResult(*part.ToolResult)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					results = append(results, result)
+				}
+			}
+		}
+		if len(results) == 0 {
+			continue
+		}
+		ids := make(map[string]bool, len(results))
+		for _, result := range results {
+			ids[result.ID] = true
+		}
+		var calls []chat.Part
+		for _, part := range exchange[0].Parts {
+			if part.ToolCall != nil && ids[part.ToolCall.ID] {
+				calls = append(calls, part)
+			}
+		}
+		kept = append(kept, chat.NewAssistantMessage(calls...), chat.NewToolMessage(results...))
+	}
+	return kept, nil
 }
 
 func cloneMessages(messages []chat.Message) []chat.Message {

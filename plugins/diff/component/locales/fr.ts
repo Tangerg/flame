@@ -14,16 +14,16 @@ export const fr: Record<string, string> = {
   "patch.wrap": "Activer le retour à la ligne",
   "patch.unwrap": "Désactiver le retour à la ligne",
   "comparison.label": "Comparaison",
-  "comparison.worktree": "Modifications non validées",
+  "comparison.all": "Modifications non validées",
   "comparison.base": "Modifications de la branche",
   "read.gitRequired":
     "Vérifiez que Git est installé et que ce dossier se trouve dans un dépôt Git.",
   "read.failed": "Le diff n’a pas pu être lu.",
-  "status.reading.worktree": "Lecture des modifications non validées…",
+  "status.reading.all": "Lecture des modifications non validées…",
   "status.reading.base": "Lecture des modifications de la branche…",
-  "status.error.worktree": "Impossible de lire les modifications non validées",
+  "status.error.all": "Impossible de lire les modifications non validées",
   "status.error.base": "Impossible de lire les modifications de la branche",
-  "status.stale.worktree":
+  "status.stale.all":
     "Affichage des modifications non validées depuis la dernière lecture réussie.",
   "status.stale.base":
     "Affichage des modifications de la branche depuis la dernière lecture réussie.",
@@ -43,21 +43,15 @@ export const fr: Record<string, string> = {
   "filter.label": "Filtrer les fichiers",
   "filter.placeholder": "Trouver un fichier modifié…",
   "filter.clear": "Effacer le filtre",
-  partial:
-    "Diff partiel. Seuls les fichiers inclus et les modifications de lignes sont affichés.",
   "files.changed_one": "{{count}} fichier modifié",
   "files.changed_many": "{{count}} fichiers modifiés",
   "files.changed_other": "{{count}} fichiers modifiés",
-  "files.included_one": "{{count}} fichier inclus",
-  "files.included_many": "{{count}} fichiers inclus",
-  "files.included_other": "{{count}} fichiers inclus",
   "files.match_one": "{{count}} fichier sur {{total}} correspond",
   "files.match_many": "{{count}} fichiers sur {{total}} correspondent",
   "files.match_other": "{{count}} fichiers sur {{total}} correspondent",
   "stat.title": "Modifications de lignes dans les fichiers texte inclus",
   "empty.title": "Aucune modification dans cette comparaison",
   "file.unchanged": "Aucune modification de ce fichier dans cette comparaison.",
-  "file.overBudget": "Ce fichier ne tient pas dans la limite de cette lecture.",
   "nomatch.title": "Aucun fichier correspondant",
   "files.region": "Fichiers modifiés",
   "file.changes": "Modifications dans {{path}}",
@@ -71,6 +65,7 @@ export const fr: Record<string, string> = {
   "file.status.modified": "Modifié",
   "file.status.deleted": "Supprimé",
   "file.status.renamed": "Renommé",
+  "file.status.conflict": "Conflit",
   "file.status.untracked": "Non suivi",
   "reader.region": "Diff défilable pour {{path}}",
   "reader.updated": "La comparaison a changé. La lecture reprend au début.",
@@ -88,14 +83,15 @@ export const fr: Record<string, string> = {
   "terminal.opened": "Ce dossier de travail a été ouvert dans Terminal.",
   "terminal.failed": "Impossible d’ouvrir ce dossier de travail dans Terminal.",
   "baseline.mergeBase": "base de fusion",
-  "budget.empty":
-    "Aucun fichier complet ne tient dans la limite de cette lecture",
   "review.title": "Commentaires de révision",
-  "read.manualRefresh": "Mises à jour automatiques suspendues. Actualisez pour voir les dernières modifications.",
+  "read.manualRefresh":
+    "Mises à jour automatiques suspendues. Actualisez pour voir les dernières modifications.",
   "review.viewed": "Vu",
   "review.again": "À revoir",
-  "review.updated": "Ce fichier a changé depuis que vous l’avez marqué comme vu.",
-  "review.remaining": "{{remaining}} fichiers à voir sur {{total}} fichiers prévisualisables",
+  "review.updated":
+    "Ce fichier a changé depuis que vous l’avez marqué comme vu.",
+  "review.remaining":
+    "{{remaining}} fichiers à voir sur {{total}} fichiers prévisualisables",
   "review.onlyPending": "À voir uniquement",
   "review.nonePending": "Aucun fichier prévisualisable restant à voir",
   "review.count": "Commentaires de révision ({{count}})",
@@ -106,15 +102,18 @@ export const fr: Record<string, string> = {
   "review.after": "Après les modifications",
   "review.line.before": "Avant, ligne {{line}}",
   "review.line.after": "Après, ligne {{line}}",
-  "review.invalidLines": "Saisissez une ligne ou une plage visible dans les différences, par exemple 12–15.",
+  "review.invalidLines":
+    "Saisissez une ligne ou une plage visible dans les différences, par exemple 12–15.",
   "review.discard": "Abandonner le commentaire",
   "review.add": "Ajouter le commentaire",
   "review.addFile": "Commenter ce fichier",
   "review.remove": "Retirer le commentaire sur {{file}}",
   "review.checkFailed": "Impossible de vérifier la comparaison. Réessayez.",
-  "review.draftUnavailable": "Le brouillon de cette session n’est plus disponible.",
+  "review.draftUnavailable":
+    "Le brouillon de cette session n’est plus disponible.",
   "review.stale": "L’emplacement est peut-être obsolète.",
-  "review.staleHelp": "Certains emplacements n’ont pas pu être vérifiés dans la comparaison actuelle.",
+  "review.staleHelp":
+    "Certains emplacements n’ont pas pu être vérifiés dans la comparaison actuelle.",
   "review.attach": "Ajouter au brouillon",
   "review.attachOriginal": "Ajouter les commentaires d’origine au brouillon",
 };

@@ -5,31 +5,38 @@ import (
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func presentProvider(info modelapp.ProviderSummary) (protocol.Provider, error) {
-	var credential *protocol.ProviderCredential
-	if info.Credential != nil {
-		keySource, err := presentProviderKeySource(info.Credential.Source)
+	contract, err := modelprovider.Contract()
+	if err != nil {
+		return protocol.Provider{}, err
+	}
+	source := info.Source
+	out := protocol.Provider{
+		ID: info.ID, Name: info.ID, Version: info.Version, Enabled: info.Enabled,
+		Source:     protocol.Source{InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()},
+		Configured: info.Configured, BaseURL: info.BaseURL, CredentialRequired: info.RequiresAPIKey,
+		EmbeddingCapable: info.EmbeddingCapable, DefaultEmbeddingModel: info.DefaultEmbeddingModel,
+		Endpoint: protocol.EndpointFixed,
+	}
+	if info.Endpoint.Example != "" {
+		out.EndpointPolicy = &info.Endpoint
+		out.Endpoint = protocol.EndpointConfigurable
+	}
+	if info.RequiresBaseURL {
+		out.Endpoint = protocol.EndpointRequired
+	}
+	if info.CredentialSource != "" {
+		out.CredentialSource, err = presentProviderKeySource(info.CredentialSource)
 		if err != nil {
 			return protocol.Provider{}, err
 		}
-		credential = &protocol.ProviderCredential{
-			Masked: info.Credential.Masked,
-			Source: keySource,
-		}
+		out.Credential.Configured = true
 	}
-	credentialRequirement := protocol.ProviderAPIKeyOptional
-	if info.RequiresAPIKey {
-		credentialRequirement = protocol.ProviderAPIKeyRequired
-	}
-	return protocol.Provider{
-		ID: info.ID, BaseURL: info.BaseURL, Credential: credential,
-		Configured: info.Configured, CredentialRequirement: credentialRequirement,
-		Endpoint: info.Endpoint, RequiresBaseURL: info.RequiresBaseURL, EmbeddingCapable: info.EmbeddingCapable,
-		DefaultEmbeddingModel: info.DefaultEmbeddingModel,
-	}, nil
+	return out, nil
 }
 
 func presentProviderKeySource(source provider.KeySource) (protocol.ProviderKeySource, error) {

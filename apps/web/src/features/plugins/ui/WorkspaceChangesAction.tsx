@@ -3,7 +3,7 @@ import type { WorkspaceChangesActionInput } from "@flame/component-sdk";
 import { PanelSection, RecordGroup } from "@flame/ui";
 import { useWorkspaceFileChanges } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useActiveSessionWorkspace, resolvedWorkspaceCwd } from "@/features/agent/public/session";
+import { useActiveSessionWorkspace, resolvedWorkspaceId } from "@/features/agent/public/session";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { useT } from "@/lib/i18n/index";
 import { InstalledComponent } from "./InstalledComponent";
@@ -17,9 +17,9 @@ export function WorkspaceChangesAction({
 }) {
   const t = useT();
   const workspace = useWorkspace();
-  const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
-  const changes = useWorkspaceFileChanges(cwd);
-  const target = useMemo(() => ({ cwd, targetView }), [cwd, targetView]);
+  const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
+  const changes = useWorkspaceFileChanges(workspaceId);
+  const target = useMemo(() => ({ workspaceId, targetView }), [workspaceId, targetView]);
   const active = useRef<typeof target | null>(null);
   useLayoutEffect(() => {
     active.current = target;
@@ -39,7 +39,7 @@ export function WorkspaceChangesAction({
     }),
     [changes, target, props.lifetime, props.resources, targetView, workspace],
   );
-  if (!cwd || !changes?.length) return null;
+  if (!workspaceId || !changes?.length) return null;
   return (
     <PanelSection title={t("taskOverview.changes")}>
       <RecordGroup variant="list">

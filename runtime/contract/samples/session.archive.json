@@ -1,0 +1,19 @@
+{
+  "format": "flame.session",
+  "revision": "flame.archive.1",
+  "exportedAt": "2026-07-07T10:05:00Z",
+  "session": {
+    "id": "ses_01",
+    "title": "Refactor the runtime protocol",
+    "createdAt": "2026-07-07T10:00:00Z",
+    "updatedAt": "2026-07-07T10:05:00Z",
+    "isolated": false,
+    "favorite": false
+  },
+  "runs": [],
+  "items": [],
+  "messages": [],
+  "toolResults": [],
+  "inputs": [],
+  "blobs": []
+}

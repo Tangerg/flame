@@ -530,7 +530,7 @@ function SubagentTranscript({
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const request =
-    reveal?.kind === "interrupt" && reveal.childRunId === narrative.run.id ? reveal : null;
+    reveal?.kind === "request" && reveal.childRunId === narrative.run.id ? reveal : null;
   const messageId = request ? transcriptInterruptMessageId(rows, request.itemId) : undefined;
   useEffect(() => {
     if (!visible || !request || !setReveal || !messageId || !list) return;
@@ -590,10 +590,13 @@ function SubagentTranscript({
               <div {...stylex.props(rc.box, rc.gutter)}>
                 <ReplyWait waiting={rows.length === 0 && !hasRunDetails} />
               </div>
-            ) : rows.length === 0 && !hasRunDetails && (
-              <p {...stylex.props(rc.box, rc.gutter, vocab.muted, typeStep.uiSm)}>
-                {t("agent.runTree.material.empty")}
-              </p>
+            ) : (
+              rows.length === 0 &&
+              !hasRunDetails && (
+                <p {...stylex.props(rc.box, rc.gutter, vocab.muted, typeStep.uiSm)}>
+                  {t("agent.runTree.material.empty")}
+                </p>
+              )
             )}
           </>
         }

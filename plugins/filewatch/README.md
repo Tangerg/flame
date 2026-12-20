@@ -29,7 +29,7 @@ OS notifications can coalesce. Startup takes a fresh baseline, so writes
 during downtime cannot be replayed. A failed subscription needs explicit
 rearming. A Run that writes watched paths can trigger more work.
 
-A change identifies affected paths. Git invalidation, a sequence gap or
+A change identifies affected paths. Git invalidation, a broad invalidation or
 subscription resync asks the Run to inspect every configured path. Each
 observation captures the instructions, rule revision, paths, kind and time.
 Runs can read current files through workspace Tools. No file contents are
@@ -40,8 +40,10 @@ archived.
 The [backend](backend/background.go) records dispatch intent in
 `PLUGIN_DATA/filewatch.db` before opening a Run. It checks `commands.get`
 with the captured invocation key before `runs.start`. Restart, reconfiguration
-and disablement preserve pending work. A different Runtime idempotency
-namespace cannot settle it. Keep the installation and its data until work
+and disablement preserve pending work. The database binds the Runtime store
+and generation. Each observation binds its original command scope. A new
+release cannot dispatch or settle older pending observations. Keep the
+installation and its data until work
 settles.
 
 An accepted observation has a `destination` with the Session and Run identities

@@ -1,11 +1,8 @@
 import { useMemo } from "react";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { type FileEntryType } from "@/foundation/protocolValues.generated";
-import {
-  type FileContent,
-  type WorkspaceCheckout,
-  type WorkspaceFileChange,
-} from "@flame/runtime-client/wire";
+import type { DirectoryEntry } from "@flame/component-sdk";
+import type { FileQuote } from "@/features/workspace/public/fileReference";
+import { type Files, type Checkout, type FileChange } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
 import {
@@ -16,21 +13,23 @@ import {
 } from "@/extensions/dataQuery";
 export interface WorkspaceFolderSummary {
   id: string;
+  path?: string;
   name: string;
   sessionCount: number;
   cwdMissing?: boolean;
 }
 
 export interface WorkspaceCheckoutQuery {
-  path: string;
+  workspaceId: string;
   connection: RuntimeConnectionGeneration;
 }
 
 export interface WorkspaceFileChangesQuery {
-  cwd: string;
+  workspaceId: string;
 }
 
 export interface WorkspaceListFilesQuery {
+  workspaceId: string;
   cwd?: string;
   path?: string;
   recursive?: boolean;
@@ -39,28 +38,25 @@ export interface WorkspaceListFilesQuery {
   cursor?: string;
 }
 
-export interface WorkspaceFileEntry {
-  path: string;
-  name: string;
-  type: FileEntryType;
-  sizeBytes?: number;
-}
-
-export interface WorkspaceFilePage {
+export type WorkspaceFileEntry = DirectoryEntry;
+export interface WorkspaceFilePage extends Pick<Files, "budgetExhausted" | "next"> {
   items: WorkspaceFileEntry[];
-  next?: string;
-  coverage: { scannedEntries: number; excludedEntries: number; budgetExhausted: boolean };
 }
 
 export interface WorkspaceReadFileQuery {
   path: string;
+  workspaceId: string;
   cwd?: string;
   startLine?: number;
   endLine?: number;
-  fromEnd?: boolean;
 }
 
-export interface WorkspaceFileContent extends FileContent {
+export interface WorkspaceFileContent {
+  source: import("@flame/component-sdk").CapturedFile["source"];
+  version: FileQuote;
+  content: string;
+  truncated: boolean;
+  moreAfter: boolean;
   startLine: number;
   endLine: number;
 }
@@ -88,25 +84,27 @@ export const useWorkspaceFolders = createDataQuery<WorkspaceFolderSummary[]>(WOR
 
 export const useWorkspaceCheckout = createParameterizedDataQuery<
   WorkspaceCheckoutQuery,
-  WorkspaceCheckout | null
+  Checkout | null
 >(WORKSPACE_CHECKOUT_KEY, { staleTime: 0 });
 
-const useChangeList = createParameterizedDataQuery<
-  WorkspaceFileChangesQuery,
-  WorkspaceFileChange[]
->(WORKSPACE_FILES_CHANGED_KEY);
+const useChangeList = createParameterizedDataQuery<WorkspaceFileChangesQuery, FileChange[]>(
+  WORKSPACE_FILES_CHANGED_KEY,
+);
 
-export function useWorkspaceFileChanges(cwd: string | undefined) {
+export function useWorkspaceFileChanges(workspaceId: string | undefined) {
   const gitEnabled = useRuntimeCapability("git");
-  const { data } = useChangeList(gitEnabled && cwd ? { cwd } : undefined);
+  const { data } = useChangeList(gitEnabled && workspaceId ? { workspaceId } : undefined);
   return useMemo(
     () => data && Object.freeze(data.map((change) => Object.freeze({ ...change }))),
     [data],
   );
 }
 
-export function refreshWorkspaceFileChanges(cwd: string): Promise<void> {
-  return replaceCachedRead({ queryKey: [WORKSPACE_FILES_CHANGED_KEY, { cwd }], exact: true });
+export function refreshWorkspaceFileChanges(workspaceId: string): Promise<void> {
+  return replaceCachedRead({
+    queryKey: [WORKSPACE_FILES_CHANGED_KEY, { workspaceId }],
+    exact: true,
+  });
 }
 
 export const useWorkspaceListFiles = createParameterizedDataQuery<
@@ -119,7 +117,8 @@ export const useWorkspaceReadFile = createParameterizedDataQuery<
   WorkspaceFileRead
 >(WORKSPACE_READ_FILE_KEY, {
   staleTime: 0,
-  keepWhenContinuous: (previous, next) => previous.cwd === next.cwd && previous.path === next.path,
+  keepWhenContinuous: (previous, next) =>
+    previous.workspaceId === next.workspaceId && previous.path === next.path,
 });
 
 export function useCachedWorkspaceReadFile(params: WorkspaceReadFileQuery | undefined) {

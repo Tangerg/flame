@@ -2,16 +2,13 @@ package plugins
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
-
-	"github.com/samber/lo"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 type SelectionStore interface {
@@ -23,75 +20,109 @@ type SelectionStore interface {
 type connectorSelection interface {
 	ApplyExternalSelection(context.Context, func(context.Context) (bool, error)) error
 }
-type Selections struct {
-	connector     connectorSelection
-	store         SelectionStore
-	installations Store
-	transact      func(context.Context, func(context.Context) error) error
-	publish       invalidation.Publish
+
+type Role struct {
+	Role       string
+	Version    string
+	Selected   plugin.ContributionSource
+	Candidates []plugin.ContributionSource
 }
 
-func NewSelections(store SelectionStore, installations Store, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish, connector connectorSelection) (*Selections, error) {
-	if lo.IsNil(store) || lo.IsNil(installations) || transact == nil || lo.IsNil(connector) || publish == nil {
-		return nil, errors.New("plugins: provider selections, installations and admission are required")
-	}
-	return &Selections{connector: connector, store: store, installations: installations, transact: transact, publish: publish}, nil
-}
-
-func (s *Selections) List(ctx context.Context) ([]plugin.ProviderSelection, error) {
-	return s.store.List(ctx)
-}
-
-func (s *Selections) Select(ctx context.Context, record plugin.SelectionRecord, complete operation.Reply[plugin.ProviderSelection]) error {
-	selection, err := plugin.NewProviderSelection(record)
+func (b *Bindings) Roles(ctx context.Context, role string) ([]Role, error) {
+	catalog, err := b.catalog(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var changed bool
+	rows, err := catalog.roles()
+	if err != nil {
+		return nil, err
+	}
+	var result []Role
+	for _, name := range slices.Sorted(maps.Keys(rows)) {
+		if role == "" || name == role {
+			result = append(result, rows[name])
+		}
+	}
+	return result, nil
+}
+
+func (c requirementCatalog) roles() (map[string]Role, error) {
+	rows := map[string]Role{}
+	for role, choice := range c.selections {
+		rows[role] = Role{Role: role, Selected: choice.ContributionSource}
+	}
+	err := c.eachCandidate(plugincontract.Selection, func(source plugin.ContributionSource, declaration plugin.Contribution, enabled bool) {
+		for _, role := range declaration.SelectionRoles() {
+			row := rows[role]
+			row.Role = role
+			if enabled {
+				row.Candidates = append(row.Candidates, source)
+			}
+			rows[role] = row
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	for name, row := range rows {
+		row.Version = c.bindingVersion(name, c.selections[name].Revision, row.Candidates)
+		rows[name] = row
+	}
+	return rows, nil
+}
+
+func (b *Bindings) Choose(ctx context.Context, role, version string, selected plugin.ContributionSource, reply operation.Reply[Role]) error {
 	commit := func(ctx context.Context) (bool, error) {
-		err := complete(ctx, func(tx context.Context) (plugin.ProviderSelection, error) {
-			err := s.transact(tx, func(ctx context.Context) error {
-				selected, err := s.saveSelection(ctx, selection)
-				changed = selected
-				return err
-			})
-			return selection, err
+		changed := false
+		err := reply(ctx, func(tx context.Context) (Role, error) {
+			catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
+			if err != nil {
+				return Role{}, err
+			}
+			rows, err := catalog.roles()
+			if err != nil {
+				return Role{}, err
+			}
+			current, found := rows[role]
+			if !found {
+				return Role{}, plugin.ErrInvalid
+			}
+			if version != current.Version {
+				return Role{}, plugin.ErrStale
+			}
+			if selected != (plugin.ContributionSource{}) && !slices.Contains(current.Candidates, selected) {
+				return Role{}, catalog.invalidCandidate(selected)
+			}
+			if current.Selected == selected && catalog.selections[role].Revision != "" {
+				return current, nil
+			}
+			record := plugin.SelectionRecord{Role: role, Revision: operation.Identity(tx), ContributionSource: selected}
+			choice, err := plugin.NewProviderSelection(record)
+			if err != nil {
+				return Role{}, err
+			}
+			catalog.selections[role] = record
+			if err := catalog.checkBindings(role); err != nil {
+				return Role{}, err
+			}
+			if err := b.selections.Save(tx, choice); err != nil {
+				return Role{}, err
+			}
+			changed = current.Selected != selected
+			current.Selected = selected
+			current.Version = catalog.bindingVersion(role, record.Revision, current.Candidates)
+			return current, nil
 		})
 		return changed, err
 	}
-	if record.Role == mcpconnector.Reference {
-		err = s.connector.ApplyExternalSelection(ctx, commit)
+	var err error
+	if role == mcpconnector.Reference {
+		err = b.connector.ApplyExternalSelection(ctx, commit)
 	} else {
 		_, err = commit(ctx)
 	}
-	if err == nil && changed {
-		s.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})
+	if err == nil {
+		b.bindingsChanged()
 	}
 	return err
-}
-
-func (s *Selections) saveSelection(ctx context.Context, selection plugin.ProviderSelection) (bool, error) {
-	record := selection.Snapshot()
-	snapshot, found, err := s.installations.Get(ctx, record.Installation)
-	if err != nil {
-		return false, err
-	}
-	if !found {
-		return false, plugin.ErrNotFound
-	}
-	contribution, found := snapshot.Selected.Contribution(record.Contribution)
-	if !found {
-		return false, fmt.Errorf("%w: contribution is not declared", plugin.ErrInvalid)
-	}
-	if !slices.Contains(contribution.SelectionRoles(), record.Role) {
-		return false, fmt.Errorf("%w: contribution does not provide the requested selection role", plugin.ErrInvalid)
-	}
-	current, found, err := s.store.Get(ctx, record.Role)
-	if err != nil || found && current == selection {
-		return false, err
-	}
-	if err := s.store.Save(ctx, selection); err != nil {
-		return false, err
-	}
-	return true, nil
 }

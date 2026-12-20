@@ -1,19 +1,17 @@
 import { useEffect, useState } from "react";
 import {
   failureText,
+  contributionTopic,
   watchRuntimeTopics,
   type ComponentContext,
 } from "@flame/component-sdk";
-import type { RuntimeSubscribeRequest } from "@flame/runtime-client/wire";
+import type { TopicName } from "@flame/runtime-client/wire";
 
-type Topics = RuntimeSubscribeRequest["topics"];
-export const runTopics: Topics = ["runs.changed", "sessions.changed", "interrupts.changed"];
-export const projectTopics: Topics = ["projects.changed"];
-export const researchTopics: Topics = [
-  "plugins.dataChanged",
-  "projects.changed",
-];
-export const projectRunTopics: Topics = ["runs.changed", "projects.changed"];
+type Topics = readonly TopicName[];
+export const runTopics: Topics = ["runs", "sessions", "requests"];
+export const projectTopics: Topics = ["projects"];
+export const researchTopics: Topics = ["contribution", "projects"];
+export const projectRunTopics: Topics = ["runs", "projects"];
 
 export function useInboxRead<T>(
   context: ComponentContext,
@@ -43,7 +41,16 @@ export function useInboxRead<T>(
     }
     void context
       .track(() =>
-        watchRuntimeTopics(context.runtime, { topics }, signal, refresh),
+        watchRuntimeTopics(
+          context.runtime,
+          {
+            topics: topics.map((name) =>
+              name === "contribution" ? contributionTopic(context) : { name },
+            ),
+          },
+          signal,
+          refresh,
+        ),
       )
       .catch((cause) => {
         active?.abort();

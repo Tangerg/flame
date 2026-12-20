@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/destructive"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/skill"
+
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -94,9 +96,10 @@ func (l Lifecycle) Validate() error {
 }
 
 type Entry struct {
-	Name        string
-	Description string
-	Lifecycle   Lifecycle
+	RootID, DirectoryID, Revision string
+	Name                          string
+	Description                   string
+	Lifecycle                     Lifecycle
 }
 
 func (e Entry) Validate() error {
@@ -141,7 +144,17 @@ func (p ProposalRef) Validate() error {
 	return nil
 }
 
+type ReviewStatus string
+
+const (
+	ReviewOpen     ReviewStatus = "open"
+	ReviewApproved ReviewStatus = "approved"
+	ReviewRejected ReviewStatus = "rejected"
+)
+
 type ProposalReview struct {
+	Author        extension.ContributionSource
+	Status        ReviewStatus
 	Ref           ProposalRef
 	Description   string
 	Instructions  string
@@ -151,6 +164,14 @@ type ProposalReview struct {
 }
 
 func (p ProposalReview) Validate() error {
+	if err := p.Author.Validate(); err != nil {
+		return err
+	}
+	switch p.Status {
+	case ReviewOpen, ReviewApproved, ReviewRejected:
+	default:
+		return ErrProposalChanged
+	}
 	if err := p.Ref.Validate(); err != nil {
 		return err
 	}

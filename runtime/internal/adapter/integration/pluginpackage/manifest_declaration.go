@@ -83,7 +83,7 @@ func parseExtensions(raw jsontext.Value, release *plugin.Builder, ctx context.Co
 			if view.List != nil && view.Contribution == "" && !hasQuery(view.List.Method) {
 				return fmt.Errorf("unknown Runtime query %q: %w", view.List.Method, plugin.ErrInvalid)
 			}
-			if view.List != nil && view.List.Refresh != "" && !slices.Contains(protocol.RuntimeTopics(), protocol.RuntimeTopic(view.List.Refresh)) {
+			if view.List != nil && view.List.Refresh != "" && !slices.Contains(protocol.TopicNames(), protocol.TopicName(view.List.Refresh)) {
 				return fmt.Errorf("unknown Runtime refresh topic %q: %w", view.List.Refresh, plugin.ErrInvalid)
 			}
 			return release.AdmitTerminalView(view)

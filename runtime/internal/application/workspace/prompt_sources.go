@@ -57,12 +57,42 @@ const (
 )
 
 type AgentDocFile struct {
+	RootID  string
 	Path    string
 	Content string
 	Scope   AgentDocScope
 }
 
-func ValidateAgentDocumentCascade(files []AgentDocFile) error {
+type Guidance struct {
+	Files []AgentDocFile
+	Text  string
+}
+
+func RenderGuidance(files []AgentDocFile) (Guidance, error) {
+	if len(files) == 0 {
+		return Guidance{}, nil
+	}
+	if err := validateAgentDocumentCascade(files); err != nil {
+		return Guidance{}, err
+	}
+	const maxBytes = 32 * 1024
+	var text strings.Builder
+	text.WriteString("## Instructions from AGENTS.md\n\n")
+	for index, file := range files {
+		if index > 0 {
+			text.WriteByte('\n')
+		}
+		text.WriteString("<!-- From: " + file.Path + " -->\n")
+		text.WriteString(file.Content)
+		text.WriteByte('\n')
+	}
+	if text.Len() > maxBytes {
+		return Guidance{}, fmt.Errorf("%w: complete AGENTS.md cascade needs %d bytes, exceeds the %d-byte Run guidance budget; shorten the source documents", ErrPromptSourceTooLarge, text.Len(), maxBytes)
+	}
+	return Guidance{Files: files, Text: text.String()}, nil
+}
+
+func validateAgentDocumentCascade(files []AgentDocFile) error {
 	if len(files) > MaxAgentDocumentsPerCascade {
 		return fmt.Errorf(
 			"%w: agent document cascade has %d documents, maximum %d",
@@ -160,9 +190,10 @@ func (s SkillSource) Validate() error {
 }
 
 type SkillSummary struct {
-	Name        string
-	Description string
-	Source      SkillSource
+	RootID, Revision string
+	Name             string
+	Description      string
+	Source           SkillSource
 }
 
 type SkillDiscovery struct {
@@ -178,6 +209,5 @@ type SkillDiagnostic struct {
 type SkillDetail struct {
 	SkillSummary
 	Path         string
-	Revision     string
 	Instructions string
 }

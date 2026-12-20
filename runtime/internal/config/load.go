@@ -11,24 +11,26 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
+
 	"github.com/spf13/viper"
 )
 
 const maximumRuntimeConfigBytes int64 = 256 << 10
 
-func Load(configDirectories []string) (Settings, error) {
+func Load(configDirectories []string, trustedDirectory string) (Settings, error) {
 	v := viper.New()
 	v.SetConfigType("yaml")
 
 	v.SetDefault("server.listen", localruntime.DefaultListenAddress)
-	v.SetDefault("server.noLocalToken", false)
 	v.SetDefault("toolResultOffload.enabled", true)
 	v.SetDefault("toolResultOffload.threshold", defaultToolResultOffloadThreshold)
 
 	v.SetEnvPrefix("FLAME")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	for _, key := range []string{
-		"server.listen", "server.noLocalToken", "server.localTokenPath", "server.corsOrigins", "server.webDirectory",
+		"server.listen", "server.localTokenPath", "server.corsOrigins", "server.webDirectory", "server.workspaceRoots",
 		"sandbox.shell", "sandbox.readOnlyPaths", "toolResultOffload.enabled", "toolResultOffload.threshold",
 	} {
 		v.MustBindEnv(key)
@@ -49,7 +51,47 @@ func Load(configDirectories []string) (Settings, error) {
 		return Settings{}, err
 	}
 
+	if v.InConfig("server.workspaceRoots") {
+		if filepath.Dir(configPath) != filepath.Clean(trustedDirectory) {
+			return Settings{}, errors.New("config: server.workspaceRoots requires the runtime data directory config")
+		}
+		if source.Server.WorkspaceRoots == nil {
+			source.Server.WorkspaceRoots = []string{}
+		}
+	}
+	if len(source.MCP.Executables) > 0 || len(source.Plugins.Catalogs) > 0 {
+		// A launch-directory config can belong to an untrusted checkout.
+		if filepath.Dir(configPath) != filepath.Clean(trustedDirectory) {
+			return Settings{}, errors.New("config: mcp.executables and plugins.catalogs require the runtime data directory config")
+		}
+		seen := map[string]bool{}
+		for i, path := range source.MCP.Executables {
+			if !filepath.IsAbs(path) {
+				return Settings{}, errors.New("config: mcp.executables and plugins.catalogs require absolute paths")
+			}
+			path = filepath.Clean(path)
+			if seen[path] {
+				return Settings{}, errors.New("config: duplicate executable")
+			}
+			seen[path] = true
+			source.MCP.Executables[i] = path
+		}
+	}
+
+	catalogs := make(map[string]string, len(source.Plugins.Catalogs))
+	for _, entry := range source.Plugins.Catalogs {
+		if !identity.ValidDeclarationID(entry.ID) || catalogs[entry.ID] != "" || entry.ID == releasecatalog.Distribution {
+			return Settings{}, errors.New("config: invalid, reserved or duplicate plugin catalog id")
+		}
+		url, err := releasecatalog.CatalogURL(entry.URL)
+		if err != nil {
+			return Settings{}, fmt.Errorf("config: invalid plugin catalog %s: %w", entry.ID, err)
+		}
+		catalogs[entry.ID] = url
+	}
 	settings := Settings{
+		PluginCatalogs:       catalogs,
+		MCPExecutables:       source.MCP.Executables,
 		SandboxShell:         source.Sandbox.Shell,
 		SandboxReadOnlyPaths: source.Sandbox.ReadOnlyPaths,
 		Server:               source.Server,
@@ -111,6 +153,15 @@ func readConfigFile(configDirectories []string) (string, []byte, error) {
 }
 
 type configShape struct {
+	Plugins struct {
+		Catalogs []struct {
+			ID  string `mapstructure:"id"`
+			URL string `mapstructure:"url"`
+		} `mapstructure:"catalogs"`
+	} `mapstructure:"plugins"`
+	MCP struct {
+		Executables []string `mapstructure:"executables"`
+	} `mapstructure:"mcp"`
 	Provider          string                 `mapstructure:"provider"`
 	Model             string                 `mapstructure:"model"`
 	APIKey            string                 `mapstructure:"apiKey"`

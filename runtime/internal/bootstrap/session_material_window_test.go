@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -23,8 +22,8 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 		reply: newReplyStub(strings.Repeat("history ", 512)), holding: make(chan struct{}), release: gate.Done(),
 	}
 	host, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "Long session",
 	})
 	if err != nil {
@@ -48,7 +47,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	const itemBudget = 8 << 10
 	window := protocol.ItemReadWindow{ItemBytes: new(itemBudget)}
 	read := protocol.GetSessionSnapshotRequest{SessionID: session.ID, IncludeChildren: new(false), ItemReadWindow: window}
-	snapshot, err := client.GetSessionSnapshot(t.Context(), read, protocol.CallOptions{})
+	snapshot, err := client.GetSessionSnapshot(t.Context(), read)
 	if err != nil {
 		t.Fatalf("reopen long session: %v", err)
 	}
@@ -61,13 +60,40 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.RunID == completedRuns[0] }) {
 		t.Fatal("initial snapshot included an older Run outside its history window")
 	}
+	earliest := protocol.PageQuery{Limit: new(1)}
+	history := protocol.ListItemsRequest{SessionKey: session.Key(), Kind: []protocol.ItemKind{protocol.ItemUser}, Order: protocol.ItemOrderAsc, PageQuery: earliest}
+	inputs := protocol.ListInputsRequest{SessionKey: session.Key(), PageQuery: earliest}
+	initialItems, err := client.ListItems(ctx, history)
+	if err != nil || len(initialItems.Data) != 1 || initialItems.NextCursor == "" {
+		t.Fatalf("read first user item: %+v, %v", initialItems, err)
+	}
+	initialInputs, err := client.ListInputs(ctx, inputs)
+	if err != nil || len(initialInputs.Data) != 1 || initialInputs.NextCursor == "" || initialItems.Data[0].ID != initialInputs.Data[0].UserItemID {
+		t.Fatalf("read first delivery: %+v, %v", initialInputs, err)
+	}
 	model.holdNext.Store(true)
 	newer, original := start(turns + 1)
 	waitForSignal(t, model.holding, "live model call before snapshot attachment")
-	meta, _ := delivery.RequestMetaFrom(ctx)
+
+	history.PageQuery = protocol.PageQuery{Cursor: initialItems.NextCursor}
+	inputs.PageQuery = protocol.PageQuery{Cursor: initialInputs.NextCursor}
+	remainingItems, err := client.ListItems(ctx, history)
+	if err != nil || len(remainingItems.Data) != turns-1 || remainingItems.NextCursor != "" {
+		t.Fatalf("earlier history included a later opening: %+v, %v", remainingItems, err)
+	}
+	remainingInputs, err := client.ListInputs(ctx, inputs)
+	if err != nil || len(remainingInputs.Data) != turns-1 || remainingInputs.NextCursor != "" {
+		t.Fatalf("earlier inputs included a later opening: %+v, %v", remainingInputs, err)
+	}
+	for index, item := range remainingItems.Data {
+		if item.RunID != completedRuns[index+1] || item.ID != remainingInputs.Data[index].UserItemID {
+			t.Fatalf("input and item pages diverged at %d", index)
+		}
+	}
+
 	watching, cancel := context.WithCancel(ctx)
 	defer cancel()
-	attached, stream, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: read}, protocol.SubscriptionOptions{RequestMeta: meta})
+	attached, stream, err := client.WatchSession(watching, protocol.WatchSessionRequest{GetSessionSnapshotRequest: read})
 	if err != nil || attached.View == nil || attached.View.Items.NextCursor == "" {
 		t.Fatalf("attach to the Run with a bounded snapshot: %v", err)
 	}
@@ -84,7 +110,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	for before := attached.View.Items.NextCursor; before != ""; {
 		page, err := client.ListItems(t.Context(), protocol.ListItemsRequest{SessionKey: session.Key(), IncludeChildren: new(false),
 			Order: protocol.ItemOrderDesc, ItemReadWindow: window, PageQuery: protocol.PageQuery{Cursor: before},
-		}, protocol.CallOptions{})
+		})
 		if err != nil {
 			t.Fatalf("read earlier Session items: %v", err)
 		}
@@ -118,7 +144,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if liveMessages != 1 {
 		t.Fatalf("attached stream delivered %d assistant completions, want one", liveMessages)
 	}
-	current, err := client.GetSessionSnapshot(t.Context(), read, protocol.CallOptions{})
+	current, err := client.GetSessionSnapshot(t.Context(), read)
 	if err != nil || len(current.Items.Data) == 0 || current.Items.Data[0].RunID != newer.RunID {
 		t.Fatalf("current snapshot did not incorporate the later completion: %v", err)
 	}

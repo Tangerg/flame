@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,15 +20,10 @@ import (
 )
 
 var (
-	ErrSessionNotFound      = errors.New("session not found")
-	ErrRunNotFound          = errors.New("run not found")
-	ErrInterruptNotOpen     = errors.New("interrupt not open")
-	ErrStaleSegment         = errors.New("stale segment")
+	ErrNotFound             = errors.New("resource not found")
+	ErrRequestClosed        = errors.New("request closed")
 	ErrRunWaiting           = errors.New("run is waiting")
 	ErrRunFinished          = errors.New("run is finished")
-	ErrReplayCursorInvalid  = errors.New("event replay cursor is invalid")
-	ErrReplayUnavailable    = errors.New("event replay unavailable")
-	ErrSessionHasActiveRun  = errors.New("session has an active run")
 	ErrSessionBusy          = errors.New("session is busy")
 	ErrPluginChanged        = errors.New("plugin changed while the run was being prepared")
 	ErrRevisionConflict     = errors.New("revision conflict")
@@ -53,12 +49,13 @@ const (
 type BlockStatus string
 
 const (
-	BlockStatusRunning    BlockStatus = BlockStatus(protocol.ItemStatusRunning)
-	BlockStatusCompleted  BlockStatus = BlockStatus(protocol.ItemStatusCompleted)
-	BlockStatusIncomplete BlockStatus = BlockStatus(protocol.ItemStatusIncomplete)
+	BlockStatusRunning    BlockStatus = "running"
+	BlockStatusCompleted  BlockStatus = "completed"
+	BlockStatusIncomplete BlockStatus = "incomplete"
 )
 
 type Block struct {
+	Feedback        *protocol.FeedbackTarget
 	ID              string
 	RunID           string
 	Status          BlockStatus
@@ -72,6 +69,14 @@ type Block struct {
 	Text            string
 	Question        *Question
 	Tool            *ToolCall
+}
+
+func equalOptional[T comparable](left, right *T) bool {
+	return (left == nil) == (right == nil) && (left == nil || *left == *right)
+}
+
+func equalOptionalValue[T interface{ Equal(T) bool }](left, right *T) bool {
+	return (left == nil) == (right == nil) && (left == nil || (*left).Equal(*right))
 }
 
 const blockKeyLengthSeparator byte = ':'
@@ -162,12 +167,10 @@ func (s ToolStatus) valid() bool {
 func (s ToolStatus) Failed() bool { return s == ToolError || s == ToolCanceled }
 
 type ShellOutput struct {
-	Text       string
-	NextOffset int64
-	Exit       *protocol.ShellExit
-	HasMore    bool
-	Dropped    bool
-	Issue      string
+	Text    string
+	Next    string
+	Exit    *protocol.ShellExit
+	HasMore bool
 }
 
 type ToolCall struct {
@@ -186,7 +189,7 @@ type ToolCall struct {
 	ArgumentsJSON []byte                     `json:"argumentsJson"`
 	ArgumentsText string                     `json:"argumentsText"`
 	ResultJSON    []byte                     `json:"resultJson"`
-	Problem       *protocol.ProblemData      `json:"problem"`
+	Problem       *protocol.FailureData      `json:"problem"`
 	ExitCode      *int                       `json:"exitCode"`
 	OutputPage    *builtin.CommandOutputPage `json:"outputPage"`
 	Duration      time.Duration              `json:"duration"`
@@ -202,7 +205,7 @@ func (t ToolCall) Builtin() builtin.Name {
 func (t ToolCall) Clone() ToolCall {
 	t.ArgumentsJSON = bytes.Clone(t.ArgumentsJSON)
 	t.ResultJSON = bytes.Clone(t.ResultJSON)
-	t.Problem = failure.Clone(t.Problem)
+	t.Problem = t.Problem.Clone()
 	if t.ExitCode != nil {
 		t.ExitCode = new(*t.ExitCode)
 	}
@@ -216,7 +219,7 @@ func (t ToolCall) Equal(other ToolCall) bool {
 	if !t.sameInvocation(other) || t.Status != other.Status || t.Safety != other.Safety ||
 		!t.StartedAt.Equal(other.StartedAt) || !t.FinishedAt.Equal(other.FinishedAt) ||
 		t.Output != other.Output || t.FirstLine != other.FirstLine || !bytes.Equal(t.ResultJSON, other.ResultJSON) ||
-		!failure.Equal(t.Problem, other.Problem) ||
+		!reflect.DeepEqual(t.Problem, other.Problem) ||
 		t.Duration != other.Duration {
 		return false
 	}
@@ -243,7 +246,7 @@ func (t ToolCall) validateVocabulary() error {
 		if !t.Builtin().Valid() {
 			problems = append(problems, fmt.Errorf("invalid built-in tool %q", t.Name))
 		}
-	case protocol.ToolMCP, "":
+	case protocol.ToolMCP, protocol.ToolPlugin:
 		if strings.TrimSpace(t.Name) == "" {
 			problems = append(problems, errors.New("tool has no provider name"))
 		}
@@ -292,15 +295,20 @@ func (t ToolCall) validatePayloads() error {
 	return errors.Join(problems...)
 }
 
+type Loss struct {
+	Reason protocol.LossReason
+	Detail string
+}
+
 type Outcome struct {
 	Status  runoutcome.Kind
-	Problem *protocol.ProblemData
+	Problem *protocol.FailureData
 	Detail  string
-	Loss    *protocol.RunLoss
+	Loss    *Loss
 }
 
 func (o Outcome) Clone() Outcome {
-	o.Problem = failure.Clone(o.Problem)
+	o.Problem = o.Problem.Clone()
 	if o.Loss != nil {
 		o.Loss = new(*o.Loss)
 	}
@@ -308,7 +316,7 @@ func (o Outcome) Clone() Outcome {
 }
 
 func (o Outcome) Equal(other Outcome) bool {
-	return o.Status == other.Status && o.Detail == other.Detail && failure.Equal(o.Problem, other.Problem) &&
+	return o.Status == other.Status && o.Detail == other.Detail && reflect.DeepEqual(o.Problem, other.Problem) &&
 		(o.Loss == nil) == (other.Loss == nil) && (o.Loss == nil || *o.Loss == *other.Loss)
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
@@ -55,8 +56,8 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+selectionAckKey+`' AND NEW.payload IS NOT NULL
 		BEGIN SELECT test_connector_selection_ack_crash(NEW.payload); END`)
-	request := protocol.SelectPluginProviderRequest{Role: mcpconnector.Reference, InstallationID: replacement.ID, Contribution: mcpconnector.Export}
-	result := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, request, protocol.CallMetadata{
+	request := r.choose(mcpconnector.Reference, replacement.ID, mcpconnector.Export)
+	result := r.Endpoint().Invoke(t.Context(), delivery.BindingsChoose, request, protocol.CommandOptions{
 		IdempotencyKey: selectionAckKey})
 	t.Fatalf("selection did not stop before acknowledgement: %v", result.Failure)
 }
@@ -75,21 +76,19 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	var captured struct {
-		Value protocol.PluginProviderSelection `json:"value"`
+		Value protocol.Role `json:"value"`
 	}
 	if err := json.Unmarshal(payload, &captured, json.RejectUnknownMembers(true)); err != nil || captured.Value.Role != mcpconnector.Reference {
 		t.Fatalf("unexpected candidate receipt: %+v, %v", captured.Value, err)
 	}
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
-	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(selections.Data) != 1 || selections.Data[0].InstallationID != string(previous) {
-		t.Fatalf("a choice escaped its acknowledgement transaction: %+v; previous=%s", selections.Data, previous)
+	selection := r.role(mcpconnector.Reference)
+	if selection.Selected == nil || selection.Selected.InstallationID != string(previous) {
+		t.Fatalf("a choice escaped its acknowledgement transaction: %+v; previous=%s", selection, previous)
 	}
-	request := protocol.SelectPluginProviderRequest{
-		Role: captured.Value.Role, InstallationID: captured.Value.InstallationID, Contribution: captured.Value.Contribution,
-	}
-	replayed := r.must(delivery.PluginsSelectProvider, request, selectionAckKey).(*protocol.PluginProviderSelection)
-	if *replayed != captured.Value {
+	request := protocol.ChooseRoleRequest{Role: captured.Value.Role, Version: selection.Version, Selected: captured.Value.Selected}
+	replayed := r.must(delivery.BindingsChoose, request, selectionAckKey).(*protocol.Role)
+	if !reflect.DeepEqual(*replayed, captured.Value) {
 		t.Fatalf("replayed selection = %+v, want %+v", replayed, captured.Value)
 	}
 }
@@ -100,49 +99,47 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	original := installExternalConnector(r)
 	replacement := enableReplacementConnector(r)
-	server := r.createUserServer(protocol.MCPServerCandidate{
+	server := r.createUserServer(protocol.MCPServerDraft{
 		Name: "selection-receipt-server", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote},
+		HandshakeMS: 5000,
 	}, "create-selection-receipt-server")
 	ready := func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" }
 	r.poMCPTools(&server, ready)
 	requireVisible := func() {
 		t.Helper()
-		tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &server}, "").(*protocol.List[protocol.MCPTool])
+		tools := r.must(delivery.MCPToolsList, protocol.ListMCPToolsRequest{ServerID: server}, "").(*protocol.Page[protocol.MCPTool])
 		if !ready(tools.Data) {
 			t.Fatalf("original connector tools = %+v", tools.Data)
 		}
 	}
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	request := protocol.SelectPluginProviderRequest{Role: mcpconnector.Reference, InstallationID: replacement.ID, Contribution: mcpconnector.Export}
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, request, protocol.CallMetadata{
+	request := r.choose(mcpconnector.Reference, replacement.ID, mcpconnector.Export)
+	failed := r.Endpoint().Invoke(t.Context(), delivery.BindingsChoose, request, protocol.CommandOptions{
 		IdempotencyKey: "refused-connector-selection"})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("connector selection succeeded without its receipt")
 	}
-	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(selections.Data) != 1 || selections.Data[0].InstallationID != original.ID {
-		t.Fatalf("refused receipt changed the connector owner: %+v", selections.Data)
+	selection := r.role(mcpconnector.Reference)
+	if selection.Selected == nil || selection.Selected.InstallationID != original.ID {
+		t.Fatalf("refused receipt changed the connector owner: %+v", selection)
 	}
 	requireVisible()
 
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_duplicate_connector_selection
-		BEFORE UPDATE OF installation_id ON plugin_provider_selections
-		WHEN NEW.installation_id=OLD.installation_id AND NEW.contribution_id=OLD.contribution_id
+		BEFORE UPDATE OF selected ON plugin_provider_selections
+		WHEN NEW.selected=OLD.selected
 		BEGIN SELECT RAISE(ABORT, 'the choice was already recorded'); END`)
-	request.InstallationID = original.ID
-	r.must(delivery.PluginsSelectProvider, request, "confirm-original-connector-selection")
+	request = r.choose(mcpconnector.Reference, original.ID, mcpconnector.Export)
+	r.must(delivery.BindingsChoose, request, "confirm-original-connector-selection")
 	requireVisible()
 }
 
-func enableReplacementConnector(r *poMCPRuntime) *protocol.PluginInstallation {
+func enableReplacementConnector(r *poMCPRuntime) *installedFixture {
 	r.t.Helper()
-	replacement := r.installAndInspect(filepath.Join(firstPartyPackages, "mcp"), "install-replacement")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{
-		InstallationID: replacement.ID, Enabled: true,
-	}, "enable-replacement")
+	replacement := r.installAndInspect(filepath.Join(firstPartyPackages, "mcp"), fixtureCommandKey("install-replacement"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(replacement.ID, true), fixtureCommandKey("enable-replacement"))
 	return r.pluginInstallation(replacement.ID)
 }

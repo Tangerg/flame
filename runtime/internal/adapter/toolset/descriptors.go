@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 )
 
-type resultProjection func(tool.Result) (tool.Result, string)
+type resultProjection func(tool.Result) tool.Result
 
 type resultProjectionContract struct {
 	project    resultProjection

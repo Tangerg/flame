@@ -3,19 +3,20 @@ package main
 import (
 	"context"
 	"errors"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func (m memoryServer) maintain(ctx context.Context, invocation frame.Invocation, input rpc.MaintenanceInput) (rpc.MaintenanceResult, error) {
 	prepared, err := pluginstorage.AdmitCommand[rpc.MaintenanceResult](ctx, m.db, rpc.Maintain, invocation.CommandID(), invocation.Input(), func(context.Context) error {
-		if input.Compacted && m.host == nil {
+		if input.Compacted && !m.host.Valid() {
 			return errors.New("memory: the Runtime host is required")
 		}
 		return nil

@@ -8,12 +8,11 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	"github.com/Tangerg/flame/apps/cli/internal/application/changefeed"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -31,7 +30,7 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	changes, err := connection.Subscribe(ctx, changefeed.Subscription{Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged}})
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicRuns}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,15 +106,20 @@ type heldOpeningEvents struct {
 	observing chan<- string
 }
 
-func (r *heldOpeningEvents) StartRun(ctx context.Context, request authoring.StartRun) (conversation.SegmentStream, error) {
-	stream, err := r.Connection.StartRun(ctx, request)
+func (r *heldOpeningEvents) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	session, err := r.Connection.GetSession(ctx, id)
 	if err != nil {
-		return conversation.SegmentStream{}, err
+		return conversation.Observation{}, err
 	}
-	runID := stream.RunID
-	stream.Events = func(func(conversation.RunEvent, error) bool) {
-		r.observing <- runID
-		<-ctx.Done()
+	root, ok := session.ActiveRun()
+	if !ok {
+		return conversation.Observation{}, conversation.ErrNotFound
 	}
-	return stream, nil
+	select {
+	case r.observing <- root.ID:
+	case <-ctx.Done():
+		return conversation.Observation{}, context.Cause(ctx)
+	}
+	<-ctx.Done()
+	return conversation.Observation{}, context.Cause(ctx)
 }

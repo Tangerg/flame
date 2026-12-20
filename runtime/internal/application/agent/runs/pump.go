@@ -19,7 +19,6 @@ func (c *Segments) pump(
 	executorEvents iter.Seq[ExecutorEvent],
 	owner *runTreeOwner,
 	routes *executorRoutes,
-	initialErr error,
 ) {
 	pump := &segmentPump{
 		segments: c,
@@ -32,7 +31,7 @@ func (c *Segments) pump(
 	}
 	pump.publisher = treePublisher{publications: &c.publications, rootSpec: spec, owner: owner}
 	defer pump.recoverAbandonedRun()
-	pump.run(initialErr)
+	pump.run()
 }
 
 type segmentPump struct {
@@ -54,14 +53,10 @@ type managedChildStart struct {
 	outcome  ChildRunStartOutcome
 }
 
-func (s *segmentPump) run(initialErr error) {
+func (s *segmentPump) run() {
 	defer close(s.owner.done)
 	defer s.finish()
 	defer s.recoverProjectionDefect()
-	if initialErr != nil {
-		s.fail(initialErr)
-		return
-	}
 	for event := range s.events {
 		if !s.processEvent(event) {
 			return
@@ -89,7 +84,7 @@ func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit Executio
 		return false
 	}
 	fact := commit.fact
-	err := s.handleAuthoritativeFact(member, fact)
+	err := s.handleAuthoritativeFact(member, commit)
 	commit.Complete(err)
 	if err == nil && s.routes.root.boundary.closed() {
 		// Scope still has to acknowledge its Exit append and close the
@@ -216,7 +211,8 @@ func (s *segmentPump) authoritativeRoute(member ExecutorMember, fact ExecutionFa
 	return route, nil
 }
 
-func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact ExecutionFact) error {
+func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit ExecutionFactCommit) error {
+	fact := commit.fact
 	if tree, ok := fact.(ExecutionTreeSettled); ok {
 		return s.commitExecutionTree(tree)
 	}
@@ -243,7 +239,25 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact Execut
 		}
 	}
 	p := routedProjection{route: route, next: speculative, reduction: batch}
-	return s.publisher.publishFact(s.ownerCtx, p, abortOnFailure, CancellationID{})
+	if err := s.publisher.publishFact(s.ownerCtx, p, abortOnFailure, CancellationID{}); err != nil {
+		return err
+	}
+	var call string
+	switch f := fact.(type) {
+	case ToolCallStarted:
+		call = f.CallID
+	case ToolCallPrepared:
+		call = f.Start.CallID
+	default:
+		return nil
+	}
+	// Only the committed reducer knows the Item reused after an approval or restart.
+	item, ok := speculative.openToolItemID(call)
+	if !ok {
+		return fmt.Errorf("runs: committed tool %q has no open Item", call)
+	}
+	commit.state.binding = ToolBinding{RunID: route.runID, ItemID: item}
+	return nil
 }
 
 func (s *segmentPump) attachCompactionPlan(rewrite conversation.Compaction, batch reduction) error {

@@ -36,6 +36,7 @@ type segmentOpening interface{ segmentOpening() }
 type rootOpening struct {
 	ModelSelection    flamemodel.Selection
 	GoalIncarnationID goalref.IncarnationID
+	GoalRevision      uint64
 	InitialSession    *session.Session
 	Basis             *OpeningBasis
 	Actor             *operation.Actor
@@ -64,9 +65,9 @@ func (o rootOpening) draft(spec segmentSpec) run.Draft {
 		SessionID:         spec.SessionID,
 		SegmentID:         spec.SegmentID,
 		ModelSelection:    o.ModelSelection,
-		GoalIncarnationID: o.GoalIncarnationID,
-		Capabilities:      o.Capabilities,
-		MaxModelCalls:     o.MaxModelCalls, Generation: o.Generation,
+		GoalIncarnationID: o.GoalIncarnationID, GoalRevision: o.GoalRevision,
+		Capabilities:  o.Capabilities,
+		MaxModelCalls: o.MaxModelCalls, Generation: o.Generation,
 		CreatedAt: o.CreatedAt,
 	}
 }

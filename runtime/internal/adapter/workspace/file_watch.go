@@ -57,9 +57,9 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 				notify(change)
 			}
 		}
-	}, fail)
+	}, func(err error) { fail(observationError(err)) })
 	if err != nil {
-		return nil, fmt.Errorf("observe workspace paths: %w", err)
+		return nil, fmt.Errorf("observe workspace paths: %w", observationError(err))
 	}
 	git, err := w.git.WatchChanges(w.lifetime, roots, func(changed []string) {
 		for _, root := range changed {
@@ -77,3 +77,10 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 type fileWatch struct{ files, git io.Closer }
 
 func (w fileWatch) Close() error { return errors.Join(w.files.Close(), w.git.Close()) }
+
+func observationError(err error) error {
+	if errors.Is(err, fileobservation.ErrBoundaryReplaced) {
+		return fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
+	}
+	return err
+}

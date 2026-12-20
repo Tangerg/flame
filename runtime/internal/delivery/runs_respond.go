@@ -37,10 +37,7 @@ func (s *Handler) respond(ctx context.Context, in protocol.RespondRunRequest, co
 	if err != nil {
 		return err
 	}
-	caller, err := s.negotiateCapabilities(ctx)
-	if err != nil {
-		return err
-	}
+	caller := s.runCapabilities()
 	set, err := s.readOpenSet(ctx, in.SessionKey, in.RootRunID)
 	if err != nil {
 		return err
@@ -56,7 +53,7 @@ func (s *Handler) respond(ctx context.Context, in protocol.RespondRunRequest, co
 	responses := make([]runs.ResumeResponse, 0, len(in.Answers))
 	for _, answer := range in.Answers {
 		if seen[answer.RequestID] {
-			return protocol.ErrAnswerInvalid
+			return protocol.ErrAnswersIncomplete
 		}
 		seen[answer.RequestID] = true
 		itemID, err := requestItemID(answer.RequestID)
@@ -73,7 +70,7 @@ func (s *Handler) respond(ctx context.Context, in protocol.RespondRunRequest, co
 		}
 		responses = append(responses, response)
 	}
-	_, err = s.runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
+	err = s.runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
 		RunID: set.Root.ID(), Responses: responses, Acceptance: command, Input: input, CallerCapabilities: caller})
 	return responseError(err)
 }
@@ -82,12 +79,15 @@ func responseError(err error) error {
 	if err == nil {
 		return nil
 	}
+	if invalid := inputError(err); invalid != nil {
+		return invalid
+	}
 	if uncovered, ok := errors.AsType[*run.InsufficientCapabilitiesError](err); ok {
 		return capabilityGap(uncovered.Missing)
 	}
 	switch {
 	case errors.Is(err, runs.ErrCommandKeyConflict):
-		return protocol.ErrIdempotencyConflict
+		return protocol.ErrKeyConflict
 	case errors.Is(err, runs.ErrInterruptNotOpen):
 		return protocol.ErrRequestClosed
 	case errors.Is(err, runs.ErrAnswerSetChanged):
@@ -105,15 +105,15 @@ func responseError(err error) error {
 	case errors.Is(err, runs.ErrPreviewExpired):
 		return protocol.ErrPreviewExpired
 	case errors.Is(err, runs.ErrEditForbidden):
-		return protocol.ErrEditForbidden
+		return protocol.ErrAnswerInvalid
 	case errors.Is(err, approval.ErrRuleConflict):
 		return protocol.ErrRuleConflict
 	case errors.Is(err, approval.ErrSourceAuthorityChanged), errors.Is(err, runs.ErrProposalChanged):
 		return protocol.ErrProposalChanged
 	case errors.Is(err, run.ErrSessionBusy):
-		return protocol.ErrSessionBusy
+		return protocol.ErrConditionStale
 	case errors.Is(err, runs.ErrRunNotFound):
-		return protocol.ErrRunNotFound
+		return protocol.ErrNotFound
 	case errors.Is(err, runs.ErrOriginalSourcePending):
 		return wireOriginalSourcePending(err)
 	case errors.Is(err, runs.ErrInstallationChanged), errors.Is(err, framehost.ErrStaleBinding):
@@ -158,7 +158,7 @@ func (s *Handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 			return response, protocol.ErrRequestClosed
 		}
 		if prompt.Review != nil {
-			presented, presentErr := s.presentRequest(row, action)
+			presented, presentErr := presentRequest(s.approvals, row, action)
 			if presentErr != nil {
 				return response, presentErr
 			}
@@ -245,9 +245,6 @@ func questionValue(field protocol.Field, value protocol.Value) ([]string, bool) 
 }
 
 func responseAdmission(record operation.CommandEvidence) (*protocol.Responded, error) {
-	if record.Removed {
-		return nil, protocol.ErrRequestClosed
-	}
 	if len(record.Answered) == 0 {
 		return nil, operation.ErrOutcomeConflict
 	}

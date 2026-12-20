@@ -43,15 +43,6 @@ func render(contract *contract) ([]byte, error) {
 	if err := writeMethodContracts(&out, contract); err != nil {
 		return nil, err
 	}
-	out.WriteString(`export function callDesktop<M extends keyof DesktopHostMethods>(
-  binding: { call(method: string, ...args: unknown[]): Promise<unknown> },
-  method: M,
-  ...args: DesktopHostMethods[M]["args"]
-): Promise<unknown> {
-  const contract = DesktopMethods[method];
-  return binding.call(contract.name, ...contract.args.parse(args));
-}
-`)
 	return []byte(out.String()), nil
 }
 
@@ -62,7 +53,7 @@ func writeSchemas(out *strings.Builder, contract *contract) error {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		export := ""
-		if slices.ContainsFunc(contract.events, func(event event) bool { return event.payload == name }) {
+		if name == "DesktopFailure" || slices.ContainsFunc(contract.events, func(event event) bool { return event.payload == name }) {
 			export = "export "
 		}
 		fmt.Fprintf(out, "%sconst %sSchema: z.ZodType<%s> = %s;\n\n", export, name, name, expression)
@@ -71,7 +62,7 @@ func writeSchemas(out *strings.Builder, contract *contract) error {
 }
 
 func writeMethodTypes(out *strings.Builder, contract *contract, types *wiregen.TypeScript) {
-	out.WriteString("\ninterface DesktopHostMethods {\n")
+	out.WriteString("\nexport interface DesktopHostMethods {\n")
 	for _, method := range contract.methods {
 		arguments := make([]string, 0, len(method.params))
 		for _, parameter := range method.params {
@@ -83,7 +74,16 @@ func writeMethodTypes(out *strings.Builder, contract *contract, types *wiregen.T
 		}
 		fmt.Fprintf(out, "  %s: { args: [%s]; result: %s };\n", method.name, strings.Join(arguments, ", "), result)
 	}
-	out.WriteString("}\n\nexport const DesktopMethods = {\n")
+	out.WriteString(`}
+
+export const DesktopMethods: {
+  [M in keyof DesktopHostMethods]: {
+    name: string;
+    args: z.ZodType<DesktopHostMethods[M]["args"]>;
+    result: z.ZodType<DesktopHostMethods[M]["result"]>;
+  };
+} = {
+`)
 }
 
 func writeMethodContracts(out *strings.Builder, contract *contract) error {
@@ -96,7 +96,8 @@ func writeMethodContracts(out *strings.Builder, contract *contract) error {
 			}
 			arguments = append(arguments, expression)
 		}
-		result := "z.void()"
+		// Wails HTTP serializes a method without a result as an empty object.
+		result := "z.strictObject({}).transform(() => undefined)"
 		if method.result != nil {
 			var err error
 			result, err = zod(method.result, contract.definitions)
@@ -106,15 +107,15 @@ func writeMethodContracts(out *strings.Builder, contract *contract) error {
 		}
 		fmt.Fprintf(out, "  %s: {\n    name: %s,\n    args: z.tuple([%s]),\n    result: %s,\n  },\n", method.name, strconv.Quote(method.fqn), strings.Join(arguments, ", "), result)
 	}
-	out.WriteString("} as const;\n\n")
+	out.WriteString("};\n")
 	return nil
 }
 
 var zodKeywords = []string{"$ref", "type", "enum", "format", "minLength", "minimum", "properties", "required"}
 
 func zod(node *wiregen.Schema, definitions wiregen.Definitions) (string, error) {
-	if node == nil || node.TypeScriptType != "" {
-		return "", fmt.Errorf("missing or opaque wire schema")
+	if node == nil {
+		return "", fmt.Errorf("missing wire schema")
 	}
 	keywords, err := schemaKeywords(node)
 	if err != nil {
@@ -222,5 +223,5 @@ func zodObject(node *wiregen.Schema, definitions wiregen.Definitions) (string, e
 			return "", fmt.Errorf("required field %s is absent", name)
 		}
 	}
-	return "z.object({\n" + strings.Join(fields, "\n") + "\n})", nil
+	return "z.strictObject({\n" + strings.Join(fields, "\n") + "\n})", nil
 }

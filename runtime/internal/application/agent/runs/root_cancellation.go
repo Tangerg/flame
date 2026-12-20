@@ -130,7 +130,7 @@ func (r *runTreeOwner) claimRootCancellation(ctx context.Context, intent *rootCa
 func (r *runTreeOwner) interruptCommitted() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.interrupt.committed
+	return r.interrupt.parked != nil
 }
 
 type rootCancellationCommit struct {

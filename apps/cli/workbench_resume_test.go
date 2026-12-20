@@ -17,28 +17,32 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	const approvalItem = "item_approval"
 	directory := t.TempDir()
 	store := openPersistentWorkbench(t, directory)
+	target := func(run, item string) conversation.ReviewTarget {
+		return conversation.ReviewTarget{SessionKey: protocol.SessionKey{SessionID: session, HistoryID: "history_review"}, RootRunID: rootRun, RunID: run, ItemID: item, RequestID: "req_" + item, Condition: "observed-review-condition"}
+	}
 	values := [][]string{{"as reviewed"}}
 	fields := []conversation.QuestionField{{Prompt: "Notes", Kind: conversation.QuestionText}}
 	pending := workbench.PendingResume{
 		CommandID: mutation.NewCommandID(), RunID: rootRun, Replay: authoring.UnprotectedGuard(),
 		Decisions: conversation.InterruptDecisions{
 			{
-				Interrupt: conversation.Question{RunID: rootRun, ItemID: questionItem, Title: "How?", Fields: fields},
+				Interrupt: conversation.Question{ReviewTarget: target(rootRun, questionItem), Title: "How?", Fields: fields},
 				Answer:    conversation.QuestionAnswer{Values: values},
 			},
 			{
 				Interrupt: conversation.Approval{
-					RunID: "run_child", ItemID: approvalItem, Title: "Continue?",
-					Tool:  &conversation.ToolCall{Name: "verify", Status: conversation.ToolRunning},
-					Cause: protocol.ApprovalCauseExternalTool, Risk: protocol.ApprovalRiskHigh,
+					ReviewTarget: target("run_child", approvalItem), Title: "Continue?",
+					Tool:    &conversation.ToolCall{Origin: protocol.ToolPlugin, Name: "verify", Status: conversation.ToolRunning},
+					Reasons: []string{"externalTool"}, Risk: protocol.RiskHigh,
 				},
-				Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove},
+				Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},
 			},
 		},
 	}
 	if err := store.StagePendingResume(session, pending); err != nil {
 		t.Fatal(err)
 	}
+	want := pending.Decisions.Clone()
 	values[0][0] = "edited after staging"
 	fields[0].Prompt = "edited after staging"
 	if err := store.StagePendingResume(session, pending); err == nil {
@@ -54,22 +58,15 @@ func TestPendingResumeRetainsEachDecisionAcrossReopen(t *testing.T) {
 	if question, ok := restored.Decisions[0].Interrupt.(conversation.Question); !ok || question.Fields[0].Prompt != "Notes" {
 		t.Fatalf("recovered question = %+v", question)
 	}
-	if prompt, ok := restored.Decisions[1].Interrupt.(conversation.Approval); !ok || prompt.Cause != protocol.ApprovalCauseExternalTool || prompt.Risk != protocol.ApprovalRiskHigh {
+	if prompt, ok := restored.Decisions[1].Interrupt.(conversation.Approval); !ok || len(prompt.Reasons) != 1 || prompt.Reasons[0] != "externalTool" || prompt.Risk != protocol.RiskHigh {
 		t.Fatalf("recovered approval = %+v", prompt)
 	}
-	want := conversation.ResumeRun{
-		CommandID: pending.CommandID, RunID: rootRun,
-		Answers: []conversation.InterruptAnswer{
-			{ItemID: questionItem, Answer: conversation.QuestionAnswer{Values: [][]string{{"as reviewed"}}}},
-			{ItemID: approvalItem, Answer: conversation.ApprovalAnswer{Decision: protocol.ApprovalApprove}},
-		},
-	}
 	command := restored.Command()
-	if !command.Equal(want) {
+	if command.CommandID != pending.CommandID || !command.Decisions.Equal(want) {
 		t.Fatalf("recovered command = %+v, want %+v", command, want)
 	}
-	command.Answers[0].Answer.(conversation.QuestionAnswer).Values[0][0] = "edited after reading"
-	if !restored.Command().Equal(want) {
+	command.Decisions[0].Answer.(conversation.QuestionAnswer).Values[0][0] = "edited after reading"
+	if !restored.Command().Decisions.Equal(want) {
 		t.Fatal("editing the projected command changed the original review")
 	}
 }

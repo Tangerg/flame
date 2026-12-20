@@ -16,13 +16,12 @@ type Run struct {
 	Model           string
 	ReasoningEffort string
 	Status          protocol.RunStatus
-	ActiveSegmentID string
+	Actions         protocol.RunActions
 	CreatedAt       time.Time
 	FinishedAt      time.Time
 	ContextTokens   int64
 	Outcome         Outcome
 	Usage           Usage
-	Capabilities    *protocol.RunCapabilities
 }
 
 type runLineageKind uint8
@@ -65,39 +64,56 @@ func (r RunLineage) RootRunID() string { return r.rootRunID }
 func (r Run) Clone() Run {
 	r.Outcome = r.Outcome.Clone()
 	r.Usage = r.Usage.Clone()
-	r.Capabilities = r.Capabilities.Clone()
 	return r
 }
 
 func (r Run) Equal(other Run) bool {
 	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
-		r.Status == other.Status && r.ActiveSegmentID == other.ActiveSegmentID &&
+		r.Status == other.Status && equalAction(r.Actions.Steer, other.Actions.Steer) && equalAction(r.Actions.Cancel, other.Actions.Cancel) && equalAction(r.Actions.Respond, other.Actions.Respond) &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&
 		r.ContextTokens == other.ContextTokens &&
-		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage) &&
-		r.Capabilities.Equal(other.Capabilities)
+		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage)
 }
 
 var ErrSteerReceiptUnavailable = errors.New("steer acceptance receipt is unavailable")
 
-type Interrupt interface{ isInterrupt() }
+func equalAction(a, b protocol.Action) bool {
+	return a.Allowed == b.Allowed && a.Reason == b.Reason && equalOptional(a.Condition, b.Condition)
+}
+
+type ReviewTarget struct {
+	protocol.SessionKey
+	RequestID string `json:"requestId"`
+	RootRunID string `json:"rootRunId"`
+	Condition string `json:"condition"`
+	RunID     string `json:"runId"`
+	ItemID    string `json:"itemId"`
+}
+
+func (t ReviewTarget) Target() ReviewTarget { return t }
+
+type Interrupt interface {
+	isInterrupt()
+	Target() ReviewTarget
+}
 
 type Approval struct {
-	RunID  string                 `json:"runId"`
-	ItemID string                 `json:"itemId"`
-	Title  string                 `json:"title"`
-	Cause  protocol.ApprovalCause `json:"cause"`
-	Tool   *ToolCall              `json:"tool"`
-	Risk   protocol.ApprovalRisk  `json:"risk"`
+	ReviewTarget
+	Title         string                    `json:"title"`
+	Reasons       []string                  `json:"reasons"`
+	Tool          *ToolCall                 `json:"tool"`
+	Risk          protocol.RiskLevel        `json:"risk"`
+	EditablePaths []string                  `json:"editablePaths"`
+	Remember      []protocol.RememberChoice `json:"remember"`
 }
 
 type Question struct {
-	RunID   string          `json:"runId"`
-	ItemID  string          `json:"itemId"`
+	ReviewTarget
 	Title   string          `json:"title"`
 	Fields  []QuestionField `json:"fields"`
 	Answers [][]string      `json:"answers"`
+	Plan    *protocol.Plan  `json:"plan,omitzero"`
 }
 
 type QuestionKind string
@@ -109,11 +125,12 @@ const (
 )
 
 type QuestionField struct {
-	Prompt      string                    `json:"prompt"`
-	Header      string                    `json:"header"`
-	Kind        QuestionKind              `json:"kind"`
-	AllowCustom bool                      `json:"allowCustom"`
-	Options     []protocol.QuestionOption `json:"options"`
+	ID          string            `json:"id"`
+	Prompt      string            `json:"prompt"`
+	Header      string            `json:"header"`
+	Kind        QuestionKind      `json:"kind"`
+	AllowCustom bool              `json:"allowCustom"`
+	Options     []protocol.Choice `json:"options"`
 }
 
 func (Approval) isInterrupt() {}
@@ -123,8 +140,9 @@ func (Question) isInterrupt() {}
 type Answer interface{ isAnswer() }
 
 type ApprovalAnswer struct {
-	Decision         protocol.ApprovalDecision  `json:"decision"`
-	Remember         protocol.RememberScopeKind `json:"remember"`
+	Preview          *protocol.Preview          `json:"preview,omitzero"`
+	Decision         protocol.AnswerDecision    `json:"decision"`
+	Remember         protocol.ApprovalRuleScope `json:"remember"`
 	Reason           string                     `json:"reason"`
 	ArgumentOverride *ToolArgumentOverride      `json:"argumentOverride"`
 }
@@ -146,7 +164,6 @@ type Usage struct {
 	// Nil means the runtime cannot price the usage; a present zero is known, priced
 	// usage.
 	CostUSD  *float64
-	ByModel  map[string]protocol.ModelUsage
 	Steps    int
 	Duration time.Duration
 }
@@ -154,13 +171,6 @@ type Usage struct {
 func (u Usage) Clone() Usage {
 	if u.CostUSD != nil {
 		u.CostUSD = new(*u.CostUSD)
-	}
-	if u.ByModel != nil {
-		cloned := make(map[string]protocol.ModelUsage, len(u.ByModel))
-		for model, usage := range u.ByModel {
-			cloned[model] = cloneProtocolModelUsage(usage)
-		}
-		u.ByModel = cloned
 	}
 	return u
 }
@@ -175,34 +185,11 @@ func (u Usage) Equal(other Usage) bool {
 	if u.CostUSD != nil && *u.CostUSD != *other.CostUSD {
 		return false
 	}
-	if len(u.ByModel) != len(other.ByModel) {
-		return false
-	}
-	for model, usage := range u.ByModel {
-		otherUsage, exists := other.ByModel[model]
-		if !exists || !equalProtocolModelUsage(usage, otherUsage) {
-			return false
-		}
-	}
 	return true
 }
 
 func (u Usage) Empty() bool {
 	return u.InputTokens == 0 && u.OutputTokens == 0 && u.CacheReadTokens == 0 &&
 		u.CacheWriteTokens == 0 && u.ReasoningTokens == 0 && u.CostUSD == nil &&
-		len(u.ByModel) == 0 && u.Steps == 0 && u.Duration == 0
-}
-
-func cloneProtocolModelUsage(usage protocol.ModelUsage) protocol.ModelUsage {
-	if usage.CostUSD != nil {
-		usage.CostUSD = new(*usage.CostUSD)
-	}
-	return usage
-}
-
-func equalProtocolModelUsage(left, right protocol.ModelUsage) bool {
-	return left.InputTokens == right.InputTokens && left.OutputTokens == right.OutputTokens &&
-		left.CacheReadTokens == right.CacheReadTokens && left.CacheWriteTokens == right.CacheWriteTokens &&
-		left.ReasoningTokens == right.ReasoningTokens && (left.CostUSD == nil) == (right.CostUSD == nil) &&
-		(left.CostUSD == nil || *left.CostUSD == *right.CostUSD)
+		u.Steps == 0 && u.Duration == 0
 }

@@ -20,7 +20,7 @@ export interface TranscriptReader {
 
 type TranscriptReveal = { sessionId: string } & (
   | {
-      kind: "interrupt";
+      kind: "request";
       itemId: string;
       childRunId: string | null;
     }

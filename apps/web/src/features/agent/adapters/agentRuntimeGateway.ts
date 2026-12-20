@@ -1,35 +1,42 @@
 import {
-  asRunId,
   asSessionId,
   createMutationSettler,
   isErrorType,
   mutationSettlementIsUnknown,
   RpcError,
   type FlameClient,
+  type SessionView,
   type MutationSettler,
+  readTaskCatalog,
 } from "@flame/runtime-client";
 import {
   type AgentRuntimeGateway,
+  type SessionLocation,
   type AgentSessionCreation,
   type AgentOpeningCommand,
   type AgentSteerInput,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { runtimeItem, runtimeRunFact } from "@/features/agent/adapters/runtimeAgentFacts";
+import { pendingInput, stageInput, openingDraft } from "./runtimeContent";
 import {
   recoveredCommandBelongs,
   runtimeSessionMaterial,
+  runtimeHistory,
   unresolvedOpening,
   unresolvedSteer,
 } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
-import {
-  readRuntimeSessionSummary,
-  sessionWorkspace,
-} from "@/features/agent/adapters/runtimeSessionSummary";
+import { readRuntimeSessionSummary } from "@/features/agent/adapters/runtimeSessionSummary";
 
 type CreateSessionMutation = ReturnType<FlameClient["sessions"]["create"]>;
+
+async function workspaceIdentity(client: FlameClient, location: SessionLocation): Promise<string> {
+  return (
+    location.workspaceId ??
+    (await client.workspaces.resolve({ kind: "hostPath", path: location.cwd })).id
+  );
+}
 
 export class RuntimeAgentGateway implements AgentRuntimeGateway {
   constructor(
@@ -41,10 +48,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   #sessionMutations = createMutationSettler();
   async createSession(input: Parameters<AgentRuntimeGateway["createSession"]>[0]) {
     const client = this.runtimeClient();
-    const { id: workspaceId } = await client.workspaces.resolve({
-      kind: "hostPath",
-      path: input.cwd,
-    });
+    const workspaceId = await workspaceIdentity(client, input);
     return this.#observeCreation(this.#sessionMutations, (signal) =>
       client.sessions.create(
         {
@@ -82,9 +86,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return readRuntimeSessionSummary(this.runtimeClient(), sessionId, signal);
   }
 
-  async loadProjectWorkspace(projectId: string) {
+  async loadProjectWorkspaceId(projectId: string) {
     for await (const workspace of this.runtimeClient().workspaces.list({ projectId })) {
-      if (workspace.state === "ready" && workspace.root.hostPath) return workspace.root.hostPath;
+      if (workspace.state === "ready") return workspace.id;
     }
     return undefined;
   }
@@ -98,7 +102,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         expectedLatestRootId: target.lastRootId ?? null,
       });
     } catch (error) {
-      if (isErrorType(error, "session_not_found")) return;
+      if (isErrorType(error, "not_found")) return;
       throw error;
     }
   }
@@ -112,51 +116,90 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
 
   async updateSession({
     sessionId,
-    cwd,
+    location,
     ...patch
   }: Parameters<AgentRuntimeGateway["updateSession"]>[0]) {
     const client = this.runtimeClient();
-    const workspace = cwd
-      ? await client.workspaces.resolve({ kind: "hostPath", path: cwd })
-      : undefined;
     const session = await client.sessions.update({
       sessionId: asSessionId(sessionId),
       ...patch,
-      ...(workspace ? { workspaceId: workspace.id } : {}),
+      ...(location ? { workspaceId: await workspaceIdentity(client, location) } : {}),
     });
     const saved = await readRuntimeSessionSummary(client, session.id);
     if (!saved) throw new Error("updated session no longer exists");
     return saved;
   }
 
-  previewSessionFork(sessionId: string, signal?: AbortSignal) {
-    return this.runtimeClient().sessions.previewFork({ sessionId: asSessionId(sessionId) }, signal);
-  }
-
-  async listAvailableTaskWorktrees(cwd: string, signal?: AbortSignal) {
-    const { tasks } = await this.runtimeClient().workspaces.tasks.list(
-      { workspace: { path: cwd } },
+  async #previewFork(
+    sessionId: string,
+    fromRunId?: string,
+    newTask = false,
+    expectedWorkspaceId?: string,
+    signal?: AbortSignal,
+  ) {
+    const client = this.runtimeClient();
+    const {
+      card: { session },
+    } = await client.sessions.get(asSessionId(sessionId), signal);
+    const { workspaceId, projectId, isolated, historyId } = session;
+    if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
+      throw new Error("the session workspace has changed");
+    return client.history.preview(
+      {
+        sessionId,
+        historyId,
+        kind: "fork",
+        boundary: fromRunId ? { position: "through", runId: fromRunId } : { position: "latest" },
+        destination: { workspaceId, projectId, isolated },
+        newTask,
+      },
       signal,
     );
-    return tasks.filter((task) => task.available && task.workspace.path !== cwd);
+  }
+  async previewSessionFork(sessionId: string, signal?: AbortSignal) {
+    const client = this.runtimeClient();
+    const review = await this.#previewFork(sessionId, undefined, true, undefined, signal);
+    const destination = review.worktree?.plannedRoot?.hostPath;
+    if (!destination || !review.worktree) throw new Error("missing checkout review");
+    const patch = new TextDecoder("utf-8", { fatal: true }).decode(
+      await client.content.read(review.worktree.patch, signal),
+    );
+    return { review, destination, patch };
+  }
+
+  async listAvailableTaskWorktrees(workspaceId: string, signal?: AbortSignal) {
+    const client = this.runtimeClient();
+    const { items } = await readTaskCatalog(client, { workspaceId }, signal);
+    return items.flatMap(({ task, location }) =>
+      location?.state === "ready" && location.root.hostPath && location.id !== workspaceId
+        ? [{ id: task.id, workspaceId: location.id, path: location.root.hostPath }]
+        : [],
+    );
   }
 
   async forkSession(input: Parameters<AgentRuntimeGateway["forkSession"]>[0]) {
     const client = this.runtimeClient();
-    const fork = await this.#sessionMutations.settle(() =>
-      client.sessions.fork({
-        sessionId: asSessionId(input.sessionId),
-        ...(input.fromRunId ? { fromRunId: asRunId(input.fromRunId) } : {}),
-        ...(input.expectedWorkspacePath
-          ? { expectedWorkspacePath: input.expectedWorkspacePath }
-          : {}),
-        ...(input.worktree ? { worktree: input.worktree } : {}),
-      }),
+    const boundary = input.fromRunId
+      ? { position: "through" as const, runId: input.fromRunId }
+      : { position: "latest" as const };
+    const recover = client.history.pendingFork({
+      sessionId: input.sessionId,
+      boundary,
+      newTask: !!input.review?.worktree,
+    });
+    if (recover) return (await this.#sessionMutations.settle(recover)).session.id;
+    const review =
+      input.review ??
+      (await this.#previewFork(input.sessionId, input.fromRunId, false, input.expectedWorkspaceId));
+    if (review.proposal.sessionId !== input.sessionId)
+      throw new Error("the fork review belongs to another session");
+    const fork = await this.#sessionMutations.settle((signal) =>
+      client.history.fork(review, signal),
     );
-    return fork.id;
+    return fork.session.id;
   }
 
-  async loadSessionSnapshot(sessionId: string, signal?: AbortSignal) {
+  async loadSessionSnapshot(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
     const client = this.runtimeClient();
     const commandOwner = this.commands.current();
     const sid = asSessionId(sessionId);
@@ -165,29 +208,29 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       // states reflect one Runtime snapshot taken after those observations.
       const commands = await client.runs.recoverCommands(signal);
       signal?.throwIfAborted();
-      const snapshot = await client.sessions.snapshot({ sessionId: sid }, signal);
-      const material = runtimeSessionMaterial(this.sharedMaterial, sessionId, snapshot);
+      const snapshot =
+        baseline && commands.length === 0
+          ? baseline
+          : await client.sessions.snapshot({ sessionId: sid }, signal);
+      if (snapshot.info.card.session.id !== sessionId)
+        throw new Error("snapshot belongs to a different session");
+      const material = await runtimeSessionMaterial(client, this.sharedMaterial, snapshot, signal);
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];
       const unresolvedSteers: AgentUnresolvedSteer[] = [];
       const acknowledge: Array<() => void> = [];
-      const runIds = new Set(snapshot.runs.map((run) => run.id));
       for (const command of commands) {
-        if (!recoveredCommandBelongs(command, sessionId, runIds)) continue;
+        if (!recoveredCommandBelongs(command, sessionId)) continue;
         const { observation } = command;
         if (observation.type === "recorded") {
           acknowledge.push(observation.acknowledge);
-          const receipt = observation.acceptance;
-          if (
-            command.operation === "steer" &&
-            receipt.type === "retired" &&
-            receipt.userItemId &&
-            receipt.input
-          ) {
+          if (command.operation === "steer" && observation.expired) {
+            const id = observation.receipt.refs.find((ref) => ref.type === "Item")?.id;
+            if (!id) throw new Error("steer receipt omitted the input item");
             retiredSteers.push({
-              runId: receipt.runId,
-              userItemId: receipt.userItemId,
-              input: receipt.input,
+              runId: command.params.rootRunId,
+              userItemId: id,
+              input: pendingInput(command.params.input),
             });
           }
         } else if (command.operation === "steer") {
@@ -211,45 +254,21 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         };
       return material;
     } catch (error) {
-      if (isErrorType(error, "session_not_found")) return null;
+      if (isErrorType(error, "not_found")) return null;
       throw error;
     }
   }
 
-  async loadSessionHistoryPage(sessionId: string, beforeItems: string, signal?: AbortSignal) {
-    const page = await this.runtimeClient().items.list(
-      {
-        scope: { type: "session", sessionId: asSessionId(sessionId) },
-        order: "desc",
-        cursor: beforeItems,
-      },
-      signal,
-    );
-    return {
-      items: page.items.map(runtimeItem).reverse(),
-      runs: page.runs.map(runtimeRunFact),
-      beforeItems: page.next,
-    };
-  }
-
-  async loadOpeningItemId(runId: string, signal?: AbortSignal) {
-    const page = await this.runtimeClient().items.list(
-      { scope: { type: "run", runId: asRunId(runId) }, includeChildren: false, limit: 1 },
-      signal,
-    );
-    const opening = page.items[0];
-    return opening?.type === "userMessage" && opening.inputOrigin === "opening"
-      ? opening.id
-      : undefined;
-  }
-
-  async loadRollbackBoundary(sessionId: string, runId: string) {
-    let selected = false;
-    for await (const run of this.runtimeClient().runs.list({ sessionId: asSessionId(sessionId) })) {
-      if (selected) return { toRunId: run.id };
-      selected = run.id === runId;
-    }
-    return selected ? {} : null;
+  async loadSessionHistoryPage(
+    sessionId: string,
+    historyId: string,
+    beforeItems: string,
+    signal?: AbortSignal,
+  ) {
+    const client = this.runtimeClient();
+    const key = { sessionId, historyId };
+    const page = await client.items.list({ ...key, order: "desc", cursor: beforeItems }, signal);
+    return runtimeHistory(client, key, page, signal);
   }
 
   async loadSessionUsage(sessionId: string, signal?: AbortSignal) {
@@ -260,19 +279,48 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return report.totals;
   }
 
-  async rollbackSession(input: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
+  async rollbackSession({
+    sessionId,
+    historyId,
+    runId,
+    openingItemId,
+    scope,
+  }: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
     const client = this.runtimeClient();
-    const path =
-      input.expectedWorkspaceId &&
-      (await sessionWorkspace(client, input.expectedWorkspaceId)).root.hostPath;
-    if (!path) throw new Error("no workspace selected for rollback");
-    return client.sessions.rollback({
-      sessionId: asSessionId(input.sessionId),
-      expectedLastRootRunId: input.expectedLastRootRunId,
-      expectedWorkspacePath: path,
-      ...(input.toRunId ? { toRunId: asRunId(input.toRunId) } : {}),
-      ...(input.restoreType ? { restoreType: input.restoreType } : {}),
-    });
+    const source = { sessionId, boundary: { position: "before" as const, runId }, scope };
+    const recover = client.history.pendingRollback(source);
+    const commit = async () => {
+      if (recover) return this.#sessionMutations.settle(recover);
+      const review = await client.history.preview({
+        ...source,
+        kind: "rollback",
+        historyId:
+          historyId ?? (await client.sessions.get(asSessionId(sessionId))).card.session.historyId,
+      });
+      if (
+        scope !== "files" &&
+        openingItemId !== undefined &&
+        review.openingItemId !== openingItemId
+      )
+        return null;
+      return this.#sessionMutations.settle((signal) => client.history.rollback(review, signal));
+    };
+    const result = await commit();
+    if (!result) return null;
+    if (result.maintenance.sessionId !== sessionId || result.maintenance.state !== "committed")
+      throw new Error("unexpected history operation");
+    if (!result.draft) return { recovered: !!recover };
+    const draft = result.draft;
+    if (
+      draft.runId !== runId ||
+      (openingItemId !== undefined && draft.openingItemId !== openingItemId)
+    )
+      throw new Error("rollback returned an unrelated opening");
+    return {
+      draftId: draft.id,
+      userInput: await openingDraft(client, draft.blocks),
+      recovered: !!recover,
+    };
   }
 
   async prepareSteer(
@@ -280,13 +328,11 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     historyId: string,
     rootRunId: string,
     input: Parameters<AgentRuntimeGateway["prepareSteer"]>[3],
+    condition: string,
   ) {
     const client = this.runtimeClient();
-    const { run } = await client.runs.get({ sessionId, historyId, runId: rootRunId });
-    const { steer } = run.actions;
-    if (!steer.allowed || !steer.condition)
-      throw new Error(steer.reason ?? "run cannot receive input");
-    const command = { sessionId, historyId, rootRunId, condition: steer.condition.token, input };
+    const staged = await stageInput(client, input);
+    const command = { sessionId, historyId, rootRunId, condition, input: staged };
     return () => client.runs.steer(command);
   }
 
@@ -294,17 +340,11 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return !(error instanceof RpcError) || mutationSettlementIsUnknown(error);
   }
 
-  isRunGone(error: unknown) {
-    return (
-      isErrorType(error, "run_not_found") ||
-      isErrorType(error, "run_finished") ||
-      isErrorType(error, "run_waiting") ||
-      isErrorType(error, "stale_segment")
-    );
-  }
-
-  isReplayLost(error: unknown) {
-    return isErrorType(error, "cursor_expired") || isErrorType(error, "cursor_invalid");
+  previewAnswer(
+    request: Parameters<AgentRuntimeGateway["previewAnswer"]>[0],
+    signal?: AbortSignal,
+  ) {
+    return this.runtimeClient().requests.preview(request, signal);
   }
 
   async setApprovalMode(request: Parameters<AgentRuntimeGateway["setApprovalMode"]>[0]) {

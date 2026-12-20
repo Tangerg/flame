@@ -44,31 +44,31 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
+	server := new(installedServerKey(installed.ID, "memory"))
 	r.poMCPTools(server, memoryToolsReady)
 
-	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, "payments").(*protocol.Project)
-	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, "compliance").(*protocol.Project)
+	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, fixtureCommandKey("payments")).(*protocol.Project)
+	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, fixtureCommandKey("compliance")).(*protocol.Project)
 	pinned := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{
 		Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
-	}), "payments-note")
-	update := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.UpdateV3Method, memorycontract.UpdateV3Input{
+	}), fixtureCommandKey("payments-note"))
+	update := r.selectedRequest("memory", memorycontract.UpdateV3Method, memorycontract.UpdateV3Input{
 		Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true),
 	})
-	pluginOutput[memorycontract.UpdateV3Output](r, update, "pin-payments-note")
+	pluginOutput[memorycontract.UpdateV3Output](r, update, fixtureCommandKey("pin-payments-note"))
 
 	run := func(projectID, key, task string) {
 		t.Helper()
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
 			Title: task, WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), ProjectID: projectID,
-		}, "session-"+key).(*protocol.SessionInfo)
-		r.runText(session.ID, task, "start-"+key)
+		}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		r.runText(session.ID, task, fixtureCommandKey("start-"+key))
 	}
-	run("", "directory-add", saveDirectory)
-	run(payments.ID, "remember", workTask)
-	run(compliance.ID, "isolated", otherTask)
-	run(payments.ID, "recall", recallTask)
-	run("", "directory-search", searchDirectory)
+	run("", fixtureCommandKey("directory-add"), saveDirectory)
+	run(payments.ID, fixtureCommandKey("remember"), workTask)
+	run(compliance.ID, fixtureCommandKey("isolated"), otherTask)
+	run(payments.ID, fixtureCommandKey("recall"), recallTask)
+	run("", fixtureCommandKey("directory-search"), searchDirectory)
 
 	listed := func(input memorycontract.ListV3Input) []string {
 		t.Helper()
@@ -140,7 +140,7 @@ func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*c
 				return completedTextResponse("no tools"), nil
 			}
 			message := chat.NewAssistantMessage(chat.NewToolCallPart(deferredToolCall(request, "discover", call)))
-			return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+			return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 		}
 		encoded, err := json.Marshal(result.Output)
 		if err != nil || result.IsError {

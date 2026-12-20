@@ -104,15 +104,15 @@ func (r *Releases) Materialize(ctx context.Context, source string) (plugins.Cand
 	}
 	switch {
 	case info.IsDir():
-		return r.capture(ctx, source, true, nil)
+		return r.capture(ctx, source, true, nil, nil)
 	case info.Mode().IsRegular():
-		return r.capture(ctx, source, false, nil)
+		return r.capture(ctx, source, false, nil, nil)
 	default:
 		return nil, fmt.Errorf("%w: package source must be a directory or regular archive: %w", plugin.ErrInvalid, filesystem.ErrNotRegular)
 	}
 }
 
-func (r *Releases) capture(ctx context.Context, source string, directory bool, entry *releasecatalog.Entry) (plugins.Candidate, error) {
+func (r *Releases) capture(ctx context.Context, source string, directory bool, pin *framevalue.Digest, entry *releasecatalog.Entry) (plugins.Candidate, error) {
 	var release plugin.Release
 	inspect := func(ctx context.Context, neutral distribution.Release, files fs.FS) error {
 		if entry != nil && (entry.Digest != neutral.Digest || entry.Package != neutral.Manifest.Package || entry.Version != neutral.Manifest.Version) {
@@ -122,7 +122,7 @@ func (r *Releases) capture(ctx context.Context, source string, directory bool, e
 		var err error
 		release, err = r.catalog.Get(ctx, neutral.Digest)
 		if errors.Is(err, plugin.ErrNotFound) {
-			release, err = parse(ctx, root, neutral.Digest, r.hasQuery)
+			release, err = parse(ctx, root, neutral, r.hasQuery)
 		}
 		if err != nil {
 			return err
@@ -137,10 +137,6 @@ func (r *Releases) capture(ctx context.Context, source string, directory bool, e
 	if directory {
 		lease, err = r.content.ImportDirectory(ctx, source, inspect)
 	} else {
-		var pin *framevalue.Digest
-		if entry != nil {
-			pin = &entry.ArchiveSHA256
-		}
 		lease, err = r.content.ImportArchive(ctx, source, pin, inspect)
 	}
 	if err != nil {

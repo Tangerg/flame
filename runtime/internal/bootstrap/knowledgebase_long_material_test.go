@@ -81,7 +81,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-long-material")
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
+	server := new(installedServerKey(installed.ID, "knowledgebase"))
 	for _, tool := range r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
 	}) {
@@ -92,20 +92,17 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	request := knowledgebaseRequests(t, installed)
 	invoke := func(method string, input any, key string) protocol.OperationResult {
 		t.Helper()
-		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CallMetadata{
+		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request(method, input), protocol.CommandOptions{
 			IdempotencyKey: key,
 		})
 	}
 	call := func(method string, input any, key string) string {
 		t.Helper()
-		reply, err := invoke(method, input, key).Response[*protocol.CallPluginResponse](method)
+		reply, err := invoke(method, input, key).Response[*protocol.PluginOutput](method)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if reply.Failure != nil {
-			t.Fatal(reply.Failure)
-		}
-		return reply.Output
+		return string(reply.Output)
 	}
 	read := func(selection map[string]any) testsupport.KnowledgebaseReadV2Output {
 		t.Helper()
@@ -125,9 +122,9 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		},
 		ExpectedRevision: generatedNumber(t, "0"),
 	}
-	imported := call(testsupport.KnowledgebaseImportV1Method, input, "import-long-material")
+	imported := call(testsupport.KnowledgebaseImportV1Method, input, fixtureCommandKey("import-long-material"))
 	requireWholeIndex(source)
-	if replay := call(testsupport.KnowledgebaseImportV1Method, input, "import-long-material"); replay != imported || len(takeBatches()) != 0 {
+	if replay := call(testsupport.KnowledgebaseImportV1Method, input, fixtureCommandKey("import-long-material")); replay != imported || len(takeBatches()) != 0 {
 		t.Fatal("replaying the import changed its result or called the embedding provider")
 	}
 	overview := read(map[string]any{})
@@ -172,8 +169,8 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		t.Fatalf("search location does not match the original: %+v", match.Start)
 	}
 	takeBatches()
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, "session-long-material").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Inspect the final clause in the original.", "run-long-material")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, fixtureCommandKey("session-long-material")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Inspect the final clause in the original.", fixtureCommandKey("run-long-material"))
 	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the source inspection Run did not complete: %+v", finished.Outcome)
@@ -186,14 +183,14 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	input.ExpectedRevision = overview.Document.Revision
 	input.Content.Text = firstPage + "\f" + strings.Replace(lastPage, clause, refusedClause, 1)
 	rejected := invoke(testsupport.KnowledgebaseImportV1Method, input, "replace-with-refused-batch")
-	if reply, ok := rejected.Value.(*protocol.CallPluginResponse); rejected.Failure == nil && (!ok || reply.Failure == nil) {
+	if rejected.Failure == nil {
 		t.Fatal("replacement succeeded despite the provider refusing its final batch")
 	}
 	requireWholeIndex(input.Content.Text)
 	if current := read(map[string]any{"page": 2}); current.Document.Revision.String() != "1" || current.Text != lastPage {
 		t.Fatal("a failed late batch replaced the document or advanced its revision")
 	}
-	call(testsupport.KnowledgebaseReindexV1Method, map[string]any{"id": input.Content.Id, "expectedRevision": 1}, "reindex-long-material")
+	call(testsupport.KnowledgebaseReindexV1Method, map[string]any{"id": input.Content.Id, "expectedRevision": 1}, fixtureCommandKey("reindex-long-material"))
 	requireWholeIndex(source)
 	historical := read(map[string]any{"revision": 1, "range": coordinate})
 	if historical.Document.Revision.String() != "1" || historical.Text != clause || read(map[string]any{}).Document.Revision.String() != "2" {

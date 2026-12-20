@@ -3,22 +3,22 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
-	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
+	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 type remoteRuns struct {
-	client    *runtimeclient.Client
-	namespace string
-	source    protocol.Source
+	client *runtimeclient.Client
+	scope  string
+	source protocol.Source
 }
 
 // connectRunHost binds the private database to the Runtime store that ctx's
@@ -27,22 +27,21 @@ func connectRunHost(ctx context.Context, db framesqlite.Database, runtime *runti
 	if runtime == nil {
 		return remoteRuns{}, errors.New("schedules: an isolated package cannot start Runs")
 	}
-	discovery, err := runtime.Discover(ctx, protocol.CallOptions{})
+	discovery, err := runtime.Discover(ctx)
 	if err != nil {
 		return remoteRuns{}, err
 	}
-	namespace := discovery.Scope
-	if err := pluginstorage.BindRuntimeTarget(ctx, db, namespace); err != nil {
+	if err := pluginstorage.BindRuntimeTarget(ctx, db, discovery.Store); err != nil {
 		return remoteRuns{}, err
 	}
-	return remoteRuns{client: runtime, namespace: namespace, source: source}, nil
+	return remoteRuns{client: runtime, scope: discovery.Scope, source: source}, nil
 }
 
 func (h remoteRuns) ResolveWorkspace(ctx context.Context, path string) (string, string, error) {
 	if h.client == nil {
 		return "", "", errors.New("schedules: workspace selection requires a connected runtime")
 	}
-	workspace, err := h.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}}, protocol.CallOptions{})
+	workspace, err := h.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}})
 	if err != nil {
 		return "", "", err
 	}
@@ -53,12 +52,12 @@ func (h remoteRuns) ResolveWorkspace(ctx context.Context, path string) (string, 
 }
 
 func (h remoteRuns) admit(ctx context.Context, request schedule.RunRequest) (schedule.RunReference, error) {
-	execution := request.Execution()
-	key := "schedules:" + identity.DigestStrings(request.Invocation().Target.Reference, request.ScheduleID(), request.EventVersion()).String()
-	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: h.namespace}
-	if execution.ProjectID() != "" {
-		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval}}
+	if request.Scope() != h.scope {
+		return schedule.RunReference{}, protocol.ErrScopeMismatch
 	}
+	execution := request.Execution()
+	key := identity.DigestStrings("schedules", request.Invocation().Target.Reference, request.ScheduleID(), request.EventVersion()).String()
+	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: request.Scope()}
 	destination, err := h.client.StartCaptured(ctx, options, func() (protocol.StartRunRequest, error) {
 		start := protocol.StartRunRequest{
 			Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{ProjectID: execution.ProjectID(), Title: execution.Title(), WorkspaceID: execution.WorkspaceID()}},
@@ -81,5 +80,5 @@ func (h remoteRuns) admit(ctx context.Context, request schedule.RunRequest) (sch
 }
 
 func (h remoteRuns) Notify(ctx context.Context, contribution string) error {
-	return h.client.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{})
+	return h.client.InvalidateContribution(ctx, protocol.InvalidateContributionRequest{Source: h.source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }

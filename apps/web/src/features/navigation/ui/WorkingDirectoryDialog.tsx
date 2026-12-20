@@ -69,21 +69,27 @@ export function WorkingDirectoryDialog() {
       current.busy
     )
       return;
-    if (target.kind === "inspect") {
-      if (navigation.openFolder(target.browserId, current.path, target.projectId, target.origin)) {
-        directoryAccess.update(selection, null);
-      } else {
-        directoryAccess.update(selection, {
-          error: { kind: "request", message: t("workspace.view.unavailable.title") },
-        });
-      }
-      return;
-    }
     directoryAccess.update(selection, { busy: true, error: null });
     try {
+      if (target.kind === "inspect") {
+        const location = await directoryAccess.resolve(current.path);
+        if (directoryAccess.selection()?.owner !== selection.owner) return;
+        if (
+          current.endpoint === runtimeAccess.endpoint.currentRuntimeEndpoint() &&
+          navigation.openFolder(target.browserId, location, target.projectId, target.origin)
+        ) {
+          directoryAccess.update(selection, null);
+        } else {
+          directoryAccess.update(selection, {
+            busy: false,
+            error: { kind: "request", message: t("workspace.view.unavailable.title") },
+          });
+        }
+        return;
+      }
       const completed =
         target.kind === "relocate"
-          ? await relocate(target.sessionId, target.version, current.path, "caller")
+          ? await relocate(target.sessionId, target.version, { cwd: current.path }, "caller")
           : await create({
               cwd: current.path,
               projectId: target.projectId,
@@ -99,7 +105,13 @@ export function WorkingDirectoryDialog() {
           kind: isErrorType(error, "workspace_unavailable") ? "path" : "request",
           message:
             describeRpcError(error) ??
-            t(target.kind === "relocate" ? "session.error.relocate" : "session.error.create"),
+            t(
+              inspecting
+                ? "workspace.view.unavailable.title"
+                : target.kind === "relocate"
+                  ? "session.error.relocate"
+                  : "session.error.create",
+            ),
         },
       });
     }

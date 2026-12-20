@@ -2,7 +2,6 @@ package workbench
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -11,76 +10,23 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	"github.com/Tangerg/frame/sdk/go"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const installedCommandsName = "installed-commands"
 
 type PendingInstalledCommand struct {
-	Intent    string
-	CommandID authoring.CommandID
-	Request   protocol.CallPluginRequest
-	Replay    authoring.ReplayGuard
-}
-
-// Input stays binary so formatting cannot change accepted request bytes.
-type installedCommandRecord struct {
-	Intent    string                   `json:"intent"`
-	CommandID authoring.CommandID      `json:"commandId"`
-	Route     protocol.PluginCallRoute `json:"route"`
-	Input     []byte                   `json:"input"`
-	Replay    authoring.ReplayGuard    `json:"replay"`
-}
-
-func (p PendingInstalledCommand) MarshalJSON() ([]byte, error) {
-	request := p.Request
-	return json.Marshal(installedCommandRecord{Intent: p.Intent, CommandID: p.CommandID, Route: request.Route, Input: []byte(request.Input), Replay: p.Replay})
-}
-
-func (p *PendingInstalledCommand) UnmarshalJSON(body []byte) error {
-	var record installedCommandRecord
-	if err := json.Unmarshal(body, &record, json.RejectUnknownMembers(true)); err != nil {
-		return err
-	}
-	next := PendingInstalledCommand{Intent: record.Intent, CommandID: record.CommandID, Replay: record.Replay, Request: protocol.CallPluginRequest{
-		Route: record.Route,
-		Input: string(record.Input),
-	}}
-	if err := next.validate(); err != nil {
-		return err
-	}
-	*p = next
-	return nil
+	Intent    string                    `json:"intent"`
+	CommandID authoring.CommandID       `json:"commandId"`
+	Binding   protocol.InvocationTarget `json:"binding"`
+	Replay    authoring.ReplayGuard     `json:"replay"`
 }
 
 func (p PendingInstalledCommand) validate() error {
 	if strings.TrimSpace(p.Intent) == "" || p.Intent != strings.TrimSpace(p.Intent) {
 		return errors.New("installed command intent is empty or padded")
 	}
-	route := p.Request.Route
-	if err := errors.Join(p.CommandID.Validate(), p.Replay.Validate(), protocol.ValidateWireTree(p.Request), route.Target.Validate()); err != nil {
-		return err
-	}
-	contract, err := plugincontract.ParseCapability([]byte(route.Contract))
-	if err != nil {
-		return err
-	}
-	method, found := contract.Method(route.Method)
-	if !found || method.Kind() != frame.Command {
-		return errors.New("installed command method is not a command")
-	}
-	if method.Target() != route.Target.Scope {
-		return errors.New("installed command target does not match its method")
-	}
-	input, err := framevalue.ParseJSON([]byte(p.Request.Input))
-	if err != nil {
-		return err
-	}
-	return method.ValidateInput(input)
+	return errors.Join(p.CommandID.Validate(), p.Replay.Validate(), protocol.ValidateWireTree(p.Binding), p.Binding.Target.Validate())
 }
 
 func (s *Store) loadInstalledCommands() error {
@@ -90,6 +36,9 @@ func (s *Store) loadInstalledCommands() error {
 	}
 	identities := make(map[authoring.CommandID]struct{}, len(commands))
 	for _, command := range commands {
+		if err := command.validate(); err != nil {
+			return err
+		}
 		if _, duplicate := s.installedCommands[command.Intent]; duplicate {
 			return errors.New("duplicate installed command intent")
 		}
@@ -122,7 +71,7 @@ func (s *Store) stageInstalledCommand(command PendingInstalledCommand) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if existing, found := s.installedCommands[command.Intent]; found {
-		if installedCommandEqual(existing, command) {
+		if existing == command {
 			return nil
 		}
 		return errors.New("another installed command is already pending for this intent")
@@ -144,17 +93,12 @@ func (s *Store) retireInstalledCommand(command PendingInstalledCommand) error {
 	if !found {
 		return nil
 	}
-	if !installedCommandEqual(existing, command) {
+	if existing != command {
 		return errors.New("installed command does not match the acknowledged intent")
 	}
 	next := maps.Clone(s.installedCommands)
 	delete(next, command.Intent)
 	return s.save(installedCommandsName, sortedInstalledCommands(next), func() { s.installedCommands = next })
-}
-
-func installedCommandEqual(left, right PendingInstalledCommand) bool {
-	return left.Intent == right.Intent && left.CommandID == right.CommandID && left.Replay == right.Replay &&
-		left.Request == right.Request
 }
 
 func sortedInstalledCommands(commands map[string]PendingInstalledCommand) []PendingInstalledCommand {
@@ -167,7 +111,8 @@ func sortedInstalledCommands(commands map[string]PendingInstalledCommand) []Pend
 }
 
 type InstalledCaller interface {
-	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.CallPluginResponse, error)
+	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.PluginOutput, error)
+	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
 }
 
 func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store *Store, intent string, policy mutation.ReplayPolicy, prepare func(context.Context) (protocol.CallPluginRequest, error)) error {
@@ -175,8 +120,9 @@ func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store 
 		return ErrUnavailable
 	}
 	pending, exists := store.PendingInstalledCommand(intent)
+	var request protocol.CallPluginRequest
 	if !exists {
-		request, err := prepare(ctx)
+		prepared, err := prepare(ctx)
 		if err != nil {
 			return err
 		}
@@ -184,38 +130,38 @@ func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store 
 		if err != nil {
 			return err
 		}
-		pending = PendingInstalledCommand{Intent: intent, CommandID: mutation.NewCommandID(), Request: request, Replay: guard}
+		pending = PendingInstalledCommand{Intent: intent, CommandID: mutation.NewCommandID(), Binding: prepared.InvocationTarget, Replay: guard}
 		if err := store.stageInstalledCommand(pending); err != nil {
 			return fmt.Errorf("stage installed command: %w", err)
 		}
-		pending, exists = store.PendingInstalledCommand(intent)
-		if !exists {
-			return errors.New("staged installed command is absent")
+		request = prepared
+	}
+	if _, err := policy.Delivery(pending.Replay, exists); err != nil {
+		return err
+	}
+	if err := store.DispatchReady(); err != nil {
+		return err
+	}
+	var err error
+	if exists {
+		key := string(pending.CommandID)
+		lookup, readErr := caller.GetCommand(ctx, protocol.GetCommandRequest{Key: key})
+		if readErr != nil {
+			return errors.Join(authoring.ErrCommandOutcomeUnknown, readErr)
+		}
+		_, err = lookup.PluginOutput(pending.Replay.Namespace(), "plugins.call", key, pending.Binding)
+	} else {
+		var reply *protocol.PluginOutput
+		reply, err = caller.CallPlugin(ctx, request, pending.CommandID)
+		if err == nil && reply == nil {
+			err = protocol.ErrInvalidResponse
 		}
 	}
-	var ownerRefusal *frame.Refusal
-	_, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (struct{}, error) {
-		if err := store.DispatchReady(); err != nil {
-			return struct{}{}, err
+	if err != nil {
+		_, refused := errors.AsType[protocol.Failure](err)
+		if mutation.AcknowledgementUncertain(err) || (!refused && !errors.Is(err, protocol.ErrCommandRetired) && !errors.Is(err, protocol.ErrPluginRefused)) {
+			return fmt.Errorf("installed command outcome remains unknown: %w", errors.Join(authoring.ErrCommandOutcomeUnknown, err))
 		}
-		request := pending.Request
-		reply, err := caller.CallPlugin(ctx, request, pending.CommandID)
-		ownerRefusal = nil
-		if err != nil {
-			errors.As(err, &ownerRefusal)
-			return struct{}{}, err
-		}
-		if reply == nil {
-			return struct{}{}, errors.New("installed command acknowledgement is absent")
-		}
-		if reply.Failure != nil {
-			ownerRefusal = &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
-			return struct{}{}, ownerRefusal
-		}
-		return struct{}{}, nil
-	})
-	if err != nil && ownerRefusal == nil {
-		return fmt.Errorf("installed command outcome remains unknown: %w", errors.Join(authoring.ErrCommandOutcomeUnknown, err))
 	}
 	if retireErr := store.retireInstalledCommand(pending); retireErr != nil {
 		return errors.Join(err, fmt.Errorf("retire installed command intent: %w", retireErr))

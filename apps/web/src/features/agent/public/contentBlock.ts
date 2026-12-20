@@ -1,14 +1,23 @@
-import type { Citation } from "@flame/runtime-client/wire";
+import type { Citation, Field, Content } from "@flame/runtime-client/wire";
+
+export type DraftFile = { kind: "attachment"; content: Content; label: string; data?: string };
+export type DraftPart =
+  | DraftFile
+  | { kind: "text"; text: string }
+  | { kind: "reference"; label: string; text: string }
+  | { kind: "image"; mime: string; data: string; label?: string };
 
 export type BlockStatus = "running" | "complete" | "incomplete";
 
 interface QuestionOption {
+  id: string;
   label: string;
   description: string;
   preview?: string;
 }
 
 interface QuestionItemBase {
+  field?: Field;
   prompt: string;
   header: string;
 }
@@ -18,6 +27,7 @@ interface TextQuestionItem extends QuestionItemBase {
 }
 
 export interface ChoiceQuestionItem extends QuestionItemBase {
+  planReview?: boolean;
   type: "choice";
   options: QuestionOption[];
   multiple: boolean;
@@ -34,7 +44,9 @@ interface ContentBlockMap {
     status: BlockStatus;
     itemId?: string;
   };
-  image: { kind: "image"; mime: string; data: string; itemId?: string };
+  image: { kind: "image"; mime: string; data: string; label?: string; itemId?: string };
+  restricted: { kind: "restricted"; reason: string; itemId: string };
+  attachment: DraftFile & { itemId?: string };
   reference: { kind: "reference"; label: string; text: string; itemId?: string };
   reasoning: {
     kind: "reasoning";

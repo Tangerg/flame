@@ -8,12 +8,11 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type steerRuntime interface {
-	runAcceptanceReader
+	commandReader
 	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
 }
 
@@ -74,23 +73,19 @@ func (r SteerResult) UserItemID() string { return r.userItemID }
 
 func (r SteerResult) Retired() bool { return r.settlement == steerRetired }
 
-func (r SteerResult) withAcceptance(receipt protocol.RunAcceptance) (SteerResult, error) {
+func (r SteerResult) withAcceptance(receipt admission) (SteerResult, error) {
 	target := r.Pending.Target()
-	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != target.RunID {
+	if receipt.sessionID != r.Pending.SessionID() || receipt.rootID != target.RunID {
 		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session and root run", authoring.ErrCommandOutcomeUnknown)
 	}
-	if err := protocol.ValidateItemID(receipt.UserItemID); err != nil {
+	if err := protocol.ValidateItemID(receipt.itemID); err != nil {
 		return r, fmt.Errorf("%w: steer acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)
 	}
-	switch receipt.Type {
-	case protocol.RunAcceptanceAccepted:
-		r.settlement = steerAccepted
-	case protocol.RunAcceptanceRetired:
+	r.settlement = steerAccepted
+	if receipt.retired {
 		r.settlement = steerRetired
-	default:
-		return r, fmt.Errorf("%w: unknown steer acceptance type %q", authoring.ErrCommandOutcomeUnknown, receipt.Type)
 	}
-	r.userItemID = receipt.UserItemID
+	r.userItemID = receipt.itemID
 	return r, nil
 }
 
@@ -109,37 +104,21 @@ func DeliverSteer(
 		return result, errors.New("steer runtime is unavailable")
 	}
 	guard := pending.Replay()
-	lookup := func() (protocol.RunAcceptance, error) {
-		return readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), guard, policy)
-	}
-	if err := policy.Admit(guard); err != nil {
-		return result, err
-	}
-	command, err := store.ReplaySteer(pending.SessionID(), pending.CommandID())
+	receipt, err := admit(ctx, runtime, "runs.steer", pending.CommandID(), guard, policy, func(ctx context.Context) (admission, error) {
+		command, err := store.ReplaySteer(pending.SessionID(), pending.CommandID())
+		if err != nil {
+			return admission{}, err
+		}
+		delivery, err := runtime.SteerRun(ctx, command)
+		return admission{sessionID: command.SessionID, rootID: delivery.RootRunID, itemID: delivery.UserItemID}, err
+	})
 	if err != nil {
+		if !mutation.OutcomeUnknown(err) {
+			result.settlement = steerRefused
+		}
 		return result, err
 	}
-	receipt, err := runtime.SteerRun(ctx, command)
-
-	if err == nil {
-		result.settlement, result.userItemID = steerAccepted, receipt.UserItemID
-		return result, nil
-	}
-	invalidReceipt := errors.Is(err, conversation.ErrSteerReceiptUnavailable) || errors.Is(err, protocol.ErrInvalidResponse)
-	if invalidReceipt || mutation.AcknowledgementUncertain(err) {
-		acceptance, lookupErr := lookup()
-		if lookupErr != nil {
-			return result, errors.Join(err, lookupErr)
-		}
-		if acceptance.Type != protocol.RunAcceptanceNotRecorded {
-			return result.withAcceptance(acceptance)
-		}
-	}
-	if invalidReceipt || mutation.OutcomeUnknown(err) {
-		return result, fmt.Errorf("%w: %w", authoring.ErrCommandOutcomeUnknown, err)
-	}
-	result.settlement = steerRefused
-	return result, err
+	return result.withAcceptance(receipt)
 }
 
 func RecoverSteer(
@@ -154,12 +133,9 @@ func RecoverSteer(
 		return SteerResult{}, nil
 	}
 	result := SteerResult{Pending: pending}
-	receipt, err := readRunAcceptance(ctx, runtime, protocol.RunCommandSteer, pending.CommandID(), pending.Replay(), policy)
+	receipt, err := readAdmission(ctx, runtime, "runs.steer", pending.CommandID(), pending.Replay(), policy)
 	if err != nil {
 		return result, err
-	}
-	if receipt.Type == protocol.RunAcceptanceNotRecorded {
-		return result, fmt.Errorf("%w: Runtime has not recorded the original steer", authoring.ErrCommandOutcomeUnknown)
 	}
 	result, err = result.withAcceptance(receipt)
 	if err != nil {

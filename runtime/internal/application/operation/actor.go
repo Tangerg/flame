@@ -3,6 +3,7 @@ package operation
 import (
 	"context"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -17,6 +18,9 @@ type Actor struct {
 	release         framevalue.Digest
 	authority       framevalue.Digest
 	server          mcpserver.ServerName
+	export          string
+	exportContract  string
+	exportDigest    framevalue.Digest
 	backgroundGrant plugin.ContributionID
 	contract        string
 	contractDigest  framevalue.Digest
@@ -48,6 +52,20 @@ func (a Actor) Release() framevalue.Digest              { return a.release }
 func (a Actor) Server() mcpserver.ServerName            { return a.server }
 func (a Actor) Authority() framevalue.Digest            { return a.authority }
 
+// A backend is one principal even when it serves several exports. Keep
+// the exact active export for attribution without giving it a background grant.
+func (a Actor) WithExport(name, contract string, digest framevalue.Digest) Actor {
+	a.export, a.exportContract, a.exportDigest = name, contract, digest
+	return a
+}
+
+func (a Actor) Source() (name, contract, digest string) {
+	if a.export != "" {
+		return a.export, a.exportContract, a.exportDigest.String()
+	}
+	return a.backgroundGrant.String(), a.contract, a.contractDigest.String()
+}
+
 func (a Actor) WithBackgroundGrant(contribution plugin.ContributionID, contract string, digest framevalue.Digest) Actor {
 	a.contract, a.contractDigest = contract, digest
 	a.backgroundGrant = contribution
@@ -76,6 +94,15 @@ func (a Actor) Background() (project.BackgroundSource, bool) {
 	}, true
 }
 
+func (a Actor) CheckInstallation(s plugin.Snapshot) error {
+	installation := s.Installation
+	if installation.ID() != a.installation || s.Selected.Digest() != a.release || !installation.ServerEnabled(a.server) || installation.ServerAuthority(a.server) != a.authority {
+		return plugin.ErrStale
+	}
+	_, err := installation.ServerSource(s.Selected, a.server)
+	return err
+}
+
 func (a Actor) Validate() error {
 	_, err := NewActor(a.installation.String(), a.release.String(), a.authority.String(), a.server.String())
 	return err
@@ -84,7 +111,9 @@ func (a Actor) Validate() error {
 type actorKey struct{}
 
 func WithActor(ctx context.Context, actor Actor) context.Context {
-	return context.WithValue(ctx, actorKey{}, actor)
+	// A call back from a granted backend carries that backend's authority.
+	// The browser use that initiated the parent call cannot be re-delegated.
+	return context.WithValue(pluginbrowser.WithCredentials(ctx, pluginbrowser.Credentials{}), actorKey{}, actor)
 }
 
 func ActorFrom(ctx context.Context) (Actor, bool) {
@@ -100,7 +129,24 @@ func DetachActor(ctx context.Context) (context.Context, *Actor) {
 	return context.WithValue(ctx, actorKey{}, nil), &actor
 }
 
+// Renewing a Use or reconnecting a Realm preserves the exact source.
+func WithComponent(ctx context.Context, binding pluginbrowser.Binding) context.Context {
+	return context.WithValue(ctx, actorKey{}, binding)
+}
+
+func ComponentFrom(ctx context.Context) (pluginbrowser.Binding, bool) {
+	value, found := ctx.Value(actorKey{}).(pluginbrowser.Binding)
+	return value, found
+}
+
 func ScopedKey(ctx context.Context, key string) string {
+	if grant := GrantFrom(ctx); grant != nil && key != "" {
+		return "reader " + scopedIdentity(grant.scope, key)
+	}
+	if b, ok := ComponentFrom(ctx); ok && key != "" {
+		source := b.Installation.String() + "\x00" + b.Digest.String() + "\x00" + b.Component.String()
+		return "component " + scopedIdentity(source, key)
+	}
 	actor, found := ActorFrom(ctx)
 	if key == "" || !found {
 		return key

@@ -1,20 +1,16 @@
-import type {
-  Diff,
-  DiffBaseline,
-  WorkspaceRef,
-} from "@flame/runtime-client/wire";
+import type { FileChange, Comparison } from "@flame/runtime-client/wire";
 import type { DiffLineRange } from "@flame/ui";
-import { matchesFileVersion, type DiffFile, type Query, type Read } from "./diffRead";
-import { parseVisualDiff } from "./visualDiff";
+import { matchesFileVersion, type Read } from "./diffRead";
+import { parseVisualDiff, type Query, type readVisualDiff } from "./visualDiff";
 
 type Accepted = NonNullable<Read["accepted"]>;
 type Rendered = NonNullable<ReturnType<Accepted["rendered"]["get"]>>;
 
 export interface ReviewSource {
-  file: DiffFile;
+  file: FileChange;
   rendered: Rendered;
   query: Query;
-  baseline: DiffBaseline;
+  comparison: Comparison;
   at: string;
 }
 
@@ -27,7 +23,7 @@ export interface ReviewNote {
 
 export function reviewSource(
   accepted: Accepted | undefined,
-  file: DiffFile | undefined,
+  file: FileChange | undefined,
 ): ReviewSource | undefined {
   if (!file || file.binary || !accepted) return;
   const rendered = accepted.rendered.get(file.path);
@@ -36,13 +32,16 @@ export function reviewSource(
       file,
       rendered,
       query: accepted.query,
-      baseline: accepted.diff.baseline,
+      comparison: accepted.comparison,
       at: accepted.at,
     };
   }
 }
 
-function locateLines(source: ReviewSource, { side, start, end }: DiffLineRange) {
+function locateLines(
+  source: ReviewSource,
+  { side, start, end }: DiffLineRange,
+) {
   if (start > end) return;
   const { file } = source.rendered;
   const before = side === "before";
@@ -75,7 +74,7 @@ export function readLineRange(
 
 export async function staleReviewNotes(
   notes: readonly ReviewNote[],
-  read: (query: Query) => Promise<Diff>,
+  read: (query: Query) => ReturnType<typeof readVisualDiff>,
 ): Promise<ReadonlySet<string>> {
   const comparisons = new Map<string, ReturnType<typeof parseVisualDiff>>();
   const stale = new Set<string>();
@@ -87,8 +86,12 @@ export async function staleReviewNotes(
       current = parseVisualDiff(await read(source.query));
       comparisons.set(key, current);
     }
-    const version = { baseline: source.baseline, patch: source.rendered.source };
-    if (!matchesFileVersion(current, source.file.path, version)) stale.add(note.id);
+    const version = {
+      comparison: source.comparison,
+      patch: source.rendered.source,
+    };
+    if (!matchesFileVersion(current, source.file.path, version))
+      stale.add(note.id);
   }
   return stale;
 }
@@ -105,18 +108,18 @@ function codeExcerpt(source: ReviewSource, range: DiffLineRange) {
 }
 
 export function reviewReference(
-  workspace: WorkspaceRef,
+  workspace: string,
   notes: readonly ReviewNote[],
   stale: ReadonlySet<string>,
 ): string {
   return JSON.stringify(
     {
-      workspace: workspace.path,
+      workspace,
       reviewFeedback: notes.map(({ id, source, text, lines }) => ({
         file: source.file.path,
-        previousPath: source.file.previousPath,
-        comparison: source.query.mode,
-        baseline: source.baseline,
+        oldPath: source.file.oldPath,
+        comparison: source.comparison,
+        changeId: source.file.id,
         capturedAt: source.at,
         beforeBlob: source.rendered.file.prevObjectId,
         afterBlob: source.rendered.file.newObjectId,

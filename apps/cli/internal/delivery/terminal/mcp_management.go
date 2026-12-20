@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -19,110 +20,68 @@ type mcpScreens struct {
 	screenHost
 	service                    MCPManagement
 	form                       *mcpFormFlow
-	pendingAuthorizationStarts map[protocol.MCPServerID]mcpAuthorizationStart
+	pendingAuthorizationStarts map[string]mcpAuthorizationStart
 	setApprovalRule            func(protocol.PutRuleRequest) error
 }
 
-func mcpStatusProblem(problem *protocol.MCPStatusProblem) (string, error) {
-	if problem == nil {
-		return "", nil
+func (m *mcpScreens) server(ctx context.Context, label string) (protocol.MCPServer, error) {
+	servers, err := m.service.Servers(ctx)
+	if err != nil {
+		return protocol.MCPServer{}, err
 	}
-	switch problem.Type {
-	case protocol.MCPStatusAuthorizationRequired:
-		return "authorization is required; sign in to the MCP server or update its credentials", nil
-	case protocol.MCPStatusAuthorizationFailed:
-		return "sign-in did not complete; start authorization again", nil
-	case protocol.MCPStatusDialFailed:
-		return "the connection failed; check the endpoint or command and reconnect", nil
-	case protocol.MCPStatusToolDiscoveryFailed:
-		return "the server connected but did not provide a valid tool list", nil
-	case protocol.MCPStatusConfigurationFailed:
-		return "the configuration or stored credentials could not be used; review the server settings", nil
-	default:
-		return "", fmt.Errorf("runtime contract violation: unknown MCP status category %q", problem.Type)
-	}
+	return mcp.Resolve(servers, label)
 }
 
 func (m *mcpScreens) ShowMCPTools(argument string) {
-	var server *protocol.MCPServerID
-	if strings.TrimSpace(argument) != "" {
-		parsed, err := mcp.ParseServerReference(argument)
-		if err != nil {
-			m.message(err.Error())
-			return
-		}
-		server = &parsed
-	}
-	m.reader.show(m.mcpToolsReaderQuery(server))
-}
-
-func (m *mcpScreens) mcpToolsReaderQuery(server *protocol.MCPServerID) *readerQuery {
-	return &readerQuery{
-		status:  "loading MCP tools",
-		follows: followsTopic(protocol.TopicMCPChanged),
+	label := strings.TrimSpace(argument)
+	m.reader.show(&readerQuery{
+		status: "loading MCP tools", follows: followsTopic(protocol.TopicMCP),
 		read: func(ctx context.Context) (readerDocument, error) {
-			tools, err := m.service.Tools(ctx, server)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			document, err := mcpToolsDocument(server, tools)
-			if err != nil {
-				return readerDocument{}, err
-			}
-			var servers []protocol.MCPServerID
-			if server != nil {
-				servers = append(servers, *server)
-			} else {
-				configured, err := m.service.Servers(ctx)
+			var serverID string
+			if label != "" {
+				server, err := m.server(ctx, label)
 				if err != nil {
 					return readerDocument{}, err
 				}
-				for _, source := range configured {
-					servers = append(servers, source.ID)
-				}
+				serverID = server.ID
 			}
-			for _, id := range servers {
-				exposure, err := m.service.ToolExposure(ctx, id)
-				if err != nil {
-					return readerDocument{}, err
-				}
-				if len(exposure.DisabledTools) > 0 {
-					document.Sections = append(document.Sections, toolSection{Title: "Disabled tools · " + mcp.ServerLabel(id), Style: toolSectionParagraph, Text: strings.Join(exposure.DisabledTools, ", ")})
-				}
+			tools, err := m.service.Tools(ctx, serverID)
+			if err != nil {
+				return readerDocument{}, err
 			}
-			return document, nil
+			return mcpToolsDocument(label, tools)
 		},
-	}
+	})
 }
 
-func mcpToolsDocument(server *protocol.MCPServerID, tools []protocol.MCPTool) (readerDocument, error) {
-	detail := fmt.Sprintf("%d advertised", len(tools))
-	if server != nil {
-		detail += format.Separator + mcp.ServerLabel(*server)
+func mcpToolsDocument(label string, tools []protocol.MCPTool) (readerDocument, error) {
+	detail := fmt.Sprintf("%d tools", len(tools))
+	if label != "" {
+		detail += format.Separator + label
 	}
 	if len(tools) == 0 {
 		return paragraphDocument("MCP tools", detail, []string{"No MCP tools match this server filter."}), nil
 	}
 	sections := make([]toolSection, 0, len(tools)*2)
 	for _, tool := range tools {
-		title := mcp.ServerLabel(tool.Server) + "/" + tool.Name
+		title := tool.ServerID + "/" + tool.Name
+		if !tool.Exposure.Effective {
+			title += format.Separator + tool.Exposure.Reason
+		}
 		if tool.Title != "" {
 			title = tool.Title + format.Separator + title
 		}
 		sections = append(sections, toolSection{Title: title, Style: toolSectionParagraph, Text: tool.Description})
-		if len(tool.NameConflicts) > 0 {
-			sources := make([]string, 0, len(tool.NameConflicts))
-			for _, ref := range tool.NameConflicts {
-				source, err := mcp.ToolLabel(ref)
-				if err != nil {
-					return readerDocument{}, err
-				}
+		if len(tool.Conflicts) > 0 {
+			sources := make([]string, 0, len(tool.Conflicts))
+			for _, ref := range tool.Conflicts {
+				source := conversation.RuleToolLabel(ref)
 				sources = append(sources, source)
 			}
 			sections = append(sections, toolSection{Title: "Instance-qualified model name", Style: toolSectionParagraph, Text: tool.ModelName + " distinguishes this source from " + strings.Join(sources, ", ")})
 		}
-		if tool.InputSchema != nil {
-			schema, err := json.Marshal(tool.InputSchema, jsontext.WithIndent("  "), json.Deterministic(true))
+		if tool.Input != nil {
+			schema, err := json.Marshal(tool.Input, jsontext.WithIndent("  "), json.Deterministic(true))
 			if err != nil {
 				return readerDocument{}, fmt.Errorf("format MCP tool %s input schema: %w", title, err)
 			}
@@ -146,30 +105,17 @@ func (m *mcpScreens) EditMCPServer(argument string) error {
 	if strings.TrimSpace(argument) == "" {
 		return errors.New("usage: /mcp-edit <server>")
 	}
-	id, err := mcp.ParseServerReference(argument)
-	if err != nil {
-		return err
-	}
-	return m.loadEditableMCPServer(id, func(server protocol.MCPServer) {
+	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
 		m.openMCPServerForm(mcpFormUpdate, server)
 	})
 }
 
-func (m *mcpScreens) loadEditableMCPServer(id protocol.MCPServerID, apply func(protocol.MCPServer)) error {
+func (m *mcpScreens) loadEditableMCPServer(label string, apply func(protocol.MCPServer)) error {
 	presentation := m.session.context
-	m.status.note("loading MCP server " + mcp.ServerLabel(id))
+	m.status.note("loading MCP server " + label)
 	started := m.tasks.application(mcpOperation,
 		func(ctx context.Context) (protocol.MCPServer, error) {
-			servers, err := m.service.Servers(ctx)
-			if err != nil {
-				return protocol.MCPServer{}, err
-			}
-			for _, server := range servers {
-				if server.ID == id {
-					return server, nil
-				}
-			}
-			return protocol.MCPServer{}, errors.New("MCP server not found: " + mcp.ServerLabel(id))
+			return m.server(ctx, label)
 		},
 		func(server protocol.MCPServer, err error) {
 			if err != nil {
@@ -180,8 +126,8 @@ func (m *mcpScreens) loadEditableMCPServer(id protocol.MCPServerID, apply func(p
 				m.message("MCP server loaded after the active session changed; repeat the command to continue")
 				return
 			}
-			if server.ID.Origin.Type == protocol.MCPOriginInstallation {
-				m.message("MCP connection configuration is owned by installation " + server.ID.Origin.InstallationID + "; use flame plugins configure")
+			if !server.Editable {
+				m.message("Use flame plugins configure to change this installation’s connection")
 				return
 			}
 			apply(server)
@@ -197,13 +143,9 @@ func (m *mcpScreens) PrepareDeleteMCPServer(argument string) error {
 	if strings.TrimSpace(argument) == "" {
 		return errors.New("usage: /mcp-delete <server>")
 	}
-	id, err := mcp.ParseServerReference(argument)
-	if err != nil {
-		return err
-	}
-	return m.loadEditableMCPServer(id, func(server protocol.MCPServer) {
-		target := protocol.MCPDirectoryTarget{Server: server.ID, ExpectedRevision: server.Revision}
-		label := mcp.ServerLabel(server.ID)
+	return m.loadEditableMCPServer(strings.TrimSpace(argument), func(server protocol.MCPServer) {
+		target := mcp.Target(server)
+		label := mcp.ServerLabel(server)
 		m.confirm("Delete MCP server", "Delete "+label+" and its live connection?", "Delete permanently", "", func() {
 			m.runMCPAck("deleting MCP server "+label, func(ctx context.Context) error {
 				return m.service.DeleteServer(ctx, target)
@@ -216,11 +158,14 @@ func (m *mcpScreens) ReconnectMCPServer(argument string) error {
 	if strings.TrimSpace(argument) == "" {
 		return errors.New("usage: /mcp-reconnect <server>")
 	}
-	server, err := mcp.ParseServerReference(argument)
-	if err != nil {
-		return err
-	}
-	m.runMCPAck("requesting MCP reconnect "+mcp.ServerLabel(server), func(ctx context.Context) error { return m.service.ReconnectServer(ctx, server) })
+	label := strings.TrimSpace(argument)
+	m.runMCPAck("requesting MCP reconnect "+label, func(ctx context.Context) error {
+		server, err := m.server(ctx, label)
+		if err != nil {
+			return err
+		}
+		return m.service.ReconnectServer(ctx, mcp.Target(server))
+	})
 	return nil
 }
 
@@ -251,42 +196,49 @@ func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 	if len(parts) != mcpToolCommandArguments {
 		return errors.New("usage: /mcp-tool <server> <tool> <enable|disable|allow|deny>")
 	}
-	server, err := mcp.ParseServerReference(parts[0])
-	if err != nil {
-		return err
-	}
+	label := parts[0]
 	name, action := parts[1], parts[2]
 	switch action {
 	case mcpToolEnable, mcpToolDisable:
-		request := protocol.SetMCPToolExposureRequest{Server: server, Name: name, Disabled: action == mcpToolDisable}
-		if err := protocol.ValidateWireTree(request); err != nil {
-			return err
-		}
-		m.runMCPAck("setting tool exposure "+mcp.ServerLabel(server)+"/"+name, func(ctx context.Context) error { return m.service.SetToolExposure(ctx, request) })
+		m.runMCPAck("setting tool exposure "+label+"/"+name, func(ctx context.Context) error {
+			server, err := m.server(ctx, label)
+			if err != nil {
+				return err
+			}
+			tools, err := m.service.Tools(ctx, server.ID)
+			if err != nil {
+				return err
+			}
+			for _, entry := range tools {
+				if entry.Name == name {
+					return m.service.SetToolExposure(ctx, protocol.SetMCPToolExposureRequest{ServerID: server.ID, ToolID: entry.ID, Version: entry.Exposure.Version, Enabled: action == mcpToolEnable})
+				}
+			}
+			return fmt.Errorf("MCP tool %q is unavailable", name)
+		})
 	case string(protocol.ApprovalRuleDecisionAllow), string(protocol.ApprovalRuleDecisionDeny):
+		workspaceID := m.session.current.Workspace.ID
 		if !m.tasks.session(approvalRuleOperation, func(ctx context.Context) (protocol.PutRuleRequest, error) {
-			tools, err := m.service.Tools(ctx, &server)
+			server, err := m.server(ctx, label)
 			if err != nil {
 				return protocol.PutRuleRequest{}, err
 			}
-			for _, entry := range tools {
-				if entry.Name != name {
-					continue
-				}
-				rules, err := m.service.ListRules(ctx, "")
-				if err != nil {
-					return protocol.PutRuleRequest{}, err
-				}
-				request := protocol.PutRuleRequest{RulesVersion: rules.Version, Spec: protocol.RuleSpec{RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeGlobal}, Tool: entry.Identity, Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectAll}, Decision: protocol.ApprovalRuleDecision(action)}}
-				for _, rule := range rules.Data {
-					if rule.Scope == request.Spec.Scope && rule.Tool == entry.Identity && rule.Subject.Kind == protocol.ApprovalSubjectAll {
-						request.RuleID = rule.ID
-						break
-					}
-				}
-				return request, nil
+			identity, err := m.service.PublishedMCPTool(ctx, workspaceID, server.ID, name)
+			if err != nil {
+				return protocol.PutRuleRequest{}, err
 			}
-			return protocol.PutRuleRequest{}, fmt.Errorf("MCP tool %q is not available", name)
+			rules, err := m.service.ListRules(ctx, "")
+			if err != nil {
+				return protocol.PutRuleRequest{}, err
+			}
+			request := protocol.PutRuleRequest{RulesVersion: rules.Version, Spec: protocol.RuleSpec{RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeGlobal}, Tool: identity, Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectAll}, Decision: protocol.ApprovalRuleDecision(action)}}
+			for _, rule := range rules.Data {
+				if rule.Scope == request.Spec.Scope && rule.Tool == identity && rule.Subject.Kind == protocol.ApprovalSubjectAll {
+					request.RuleID = rule.ID
+					break
+				}
+			}
+			return request, nil
 		}, func(request protocol.PutRuleRequest, err error) {
 			if err != nil {
 				m.message(err.Error())

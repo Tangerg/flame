@@ -13,13 +13,13 @@ func scheduleToolsReady(tools []protocol.MCPTool) bool {
 
 func readSchedulePage(r *poMCPRuntime) *testsupport.SchedulesListV2Output {
 	r.t.Helper()
-	request := r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{})
+	request := r.selectedRequest("schedules", testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{})
 	return pluginOutput[testsupport.SchedulesListV2Output](r, request, "")
 }
 
 func scheduleRunRequest(r *poMCPRuntime, id string) protocol.CallPluginRequest {
 	r.t.Helper()
-	return r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesRunNowV2Method, testsupport.SchedulesRunNowV2Input{Id: id})
+	return r.selectedRequest("schedules", testsupport.SchedulesRunNowV2Method, testsupport.SchedulesRunNowV2Input{Id: id})
 }
 
 func readScheduleRun(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesRunNowV2Output {
@@ -29,7 +29,7 @@ func readScheduleRun(r *poMCPRuntime, request protocol.CallPluginRequest, key st
 
 func scheduleCreateRequest(r *poMCPRuntime, draft testsupport.SchedulesCreateV2Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	return r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesCreateV2Method, draft)
+	return r.selectedRequest("schedules", testsupport.SchedulesCreateV2Method, draft)
 }
 
 func readScheduleCreate(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesCreateV2Output {
@@ -39,5 +39,5 @@ func readScheduleCreate(r *poMCPRuntime, request protocol.CallPluginRequest, key
 
 func scheduleUpdateRequest(r *poMCPRuntime, input testsupport.SchedulesUpdateV2Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	return r.selectedRequest("schedules", testsupport.SchedulesCapabilityJSON, testsupport.SchedulesUpdateV2Method, input)
+	return r.selectedRequest("schedules", testsupport.SchedulesUpdateV2Method, input)
 }

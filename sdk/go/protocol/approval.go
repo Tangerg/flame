@@ -130,20 +130,6 @@ type EffectiveMode struct {
 	RulesVersion string       `json:"rulesVersion"`
 }
 
-//flame:enum
-type ToolRefType string
-
-const (
-	ToolRefBuiltIn ToolRefType = "builtIn"
-	ToolRefMCP     ToolRefType = "mcp"
-)
-
-type ToolRef struct {
-	Type   ToolRefType  `json:"type"`
-	Name   string       `json:"name,omitempty"`
-	Server *MCPServerID `json:"server,omitzero"`
-}
-
 type MatchSubject struct {
 	Kind        ApprovalSubjectType `json:"kind"`
 	Field       MatchField          `json:"field,omitempty"`

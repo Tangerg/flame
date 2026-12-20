@@ -19,16 +19,16 @@ func workspaceDiffDocument(request workspace.DiffRequest, diff workspace.Diff) r
 		detail += format.Separator + "truncated"
 	}
 	var baseline string
-	switch diff.Baseline.Type {
-	case protocol.DiffBaselineHead:
-		baseline = "HEAD " + diff.Baseline.Commit + " → working tree, including untracked files"
-	case protocol.DiffBaselineMergeBase:
-		baseline = "Merge base " + diff.Baseline.Commit + " → working tree, tracked files only"
-	case protocol.DiffBaselineEmptyTree:
+	switch diff.Comparison.Before {
+	case protocol.BeforeHead:
+		baseline = "HEAD " + diff.Comparison.Head + " → working tree, including untracked files"
+	case protocol.BeforeMergeBase:
+		baseline = "Merge base " + diff.Comparison.BaseCommit + " → working tree, including untracked files"
+	case protocol.BeforeEmpty:
 		baseline = "Empty tree → working tree, including untracked files"
 	}
 	document := readerDocument{Title: "Workspace diff", Detail: detail, Sections: []toolSection{{Title: "Comparison", Style: toolSectionParagraph, Text: baseline}}}
-	if request.Format == protocol.DiffFormatRaw {
+	if request.Format == protocol.DiffFormatUnified {
 		if diff.Patch != "" {
 			document.Sections = append(document.Sections, toolSection{Title: "Changes", Style: toolSectionCode, Language: codeLanguageDiff, Text: diff.Patch})
 		}
@@ -50,12 +50,12 @@ func workspaceDiffDocument(request workspace.DiffRequest, diff workspace.Diff) r
 func renderDiffRows(theme kit.Theme, rows []protocol.DiffRow) *kit.Code {
 	lines := make([]kit.DiffRow, 0, len(rows))
 	for _, row := range rows {
-		if row.Type == protocol.DiffRowHunk {
+		if row.Kind == protocol.DiffRowHunk {
 			lines = append(lines, kit.DiffRow{Note: row.Text})
 			continue
 		}
-		line := &diff.Line{Text: *row.Code, Old: row.LeftLine, New: row.RightLine}
-		switch row.Type {
+		line := &diff.Line{Text: row.Text, Old: row.LeftLine, New: row.RightLine}
+		switch row.Kind {
 		case protocol.DiffRowAdded:
 			line.Kind = diff.Added
 		case protocol.DiffRowDeleted:

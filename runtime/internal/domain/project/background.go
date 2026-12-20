@@ -30,15 +30,18 @@ func DefaultBackgroundPolicy() BackgroundPolicy {
 	return BackgroundPolicy{MaxActive: 2, MaxDailyRuns: 20}
 }
 
+func (p BackgroundPolicy) ValidMaxActive() bool {
+	return p.MaxActive >= MinBackgroundRuns && p.MaxActive <= MaxActiveBackgroundRuns
+}
+func (p BackgroundPolicy) ValidMaxDailyRuns() bool {
+	return p.MaxDailyRuns >= MinBackgroundRuns && p.MaxDailyRuns <= MaxDailyBackgroundRuns
+}
 func (p BackgroundPolicy) Validate() error {
-	if p.Revision < 0 || p.Revision >= exactint.Maximum ||
-		p.MaxActive < MinBackgroundRuns || p.MaxActive > MaxActiveBackgroundRuns ||
-		p.MaxDailyRuns < MinBackgroundRuns || p.MaxDailyRuns > MaxDailyBackgroundRuns {
+	if p.Revision < 0 || p.Revision >= exactint.Maximum || !p.ValidMaxActive() || !p.ValidMaxDailyRuns() {
 		return ErrInvalid
 	}
 	return nil
 }
-
 func (p BackgroundPolicy) AllowsRun(active, admittedToday int) bool {
 	return !p.Paused && active < p.MaxActive && admittedToday < p.MaxDailyRuns
 }
@@ -67,24 +70,6 @@ type BackgroundSource struct {
 	ContractDigest string
 	BackgroundEvent
 	extension.ContributionSource
-}
-
-type BackgroundRun struct {
-	BackgroundSource
-	SessionID  string
-	RunID      string
-	Status     string
-	Outcome    string
-	AdmittedAt time.Time
-}
-
-type BackgroundActivity struct {
-	Policy   BackgroundPolicy
-	Active   int
-	Admitted int
-	// DailyResetAt ends the window that Admitted counts.
-	DailyResetAt time.Time
-	Recent       []BackgroundRun
 }
 
 func DailyWindow(now time.Time) (time.Time, time.Time) {

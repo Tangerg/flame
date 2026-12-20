@@ -23,10 +23,7 @@ import {
   type WorkspaceInvalidationTarget,
 } from "@/features/workspace/domain/eventInvalidation";
 const QUERY_KEYS: Record<
-  Exclude<
-    WorkspaceInvalidationTarget,
-    "all" | "agentSessionProjection" | "sessionUsage" | "sessions"
-  >,
+  Exclude<WorkspaceInvalidationTarget, "agentSessionProjection" | "sessionUsage" | "sessions">,
   string
 > = {
   approvalMode: APPROVAL_MODE_KEY,
@@ -47,10 +44,6 @@ function invalidateWorkspaceTargets(
   targets: WorkspaceInvalidationTarget[],
   event: WorkspaceInvalidationEvent,
 ): void {
-  if (targets.includes("all")) {
-    replaceWorkspaceReadModels(agentAccess);
-    return;
-  }
   if (targets.includes("agentSessionProjection")) {
     agentAccess.synchronizeMountedAgentSessions({
       sessionIds: event.sessionIds,
@@ -58,7 +51,6 @@ function invalidateWorkspaceTargets(
     });
   }
   for (const target of targets) {
-    if (target === "all") continue;
     if (target === "agentSessionProjection") {
       continue;
     }
@@ -73,7 +65,7 @@ function invalidateWorkspaceTargets(
     const predicate = (query: { queryKey: readonly unknown[] }) =>
       workspaceQueryAffected(
         target,
-        query.queryKey[1] as { cwd?: string; path?: string } | undefined,
+        query.queryKey[1] as { workspaceId?: string; cwd?: string; path?: string } | undefined,
         event,
       );
     void replaceCachedRead({ queryKey: [QUERY_KEYS[target]], predicate });

@@ -69,7 +69,7 @@ func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
 				Connection: mcpserver.HTTPConnection{URL: endpoint.URL},
 			}
 			ctx := t.Context()
-			session, cleanup, err := dial(ctx, ctx, newClient(nil), cfg, nil, cfg.HandshakeSeconds.Duration())
+			session, cleanup, err := dial(ctx, ctx, newClient(nil), cfg, nil, cfg.HandshakeMS.Duration())
 			if err != nil {
 				t.Fatal(err)
 			}

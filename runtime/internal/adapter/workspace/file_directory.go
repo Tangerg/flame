@@ -3,6 +3,7 @@ package workspace
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +13,12 @@ import (
 	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
-func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan workspaceapp.DirectoryListPlan) (_ workspaceapp.DirectoryPage, err error) {
+func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, plan workspaceapp.DirectoryListPlan) (_ workspaceapp.DirectoryPage, err error) {
 	scope, err := resolveFileSelection(root, plan.Path)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
@@ -25,12 +27,9 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
 	}
 	if insideGitMetadata(scope.physical) {
-		if plan.After != nil {
-			return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
-		}
-		return workspaceapp.DirectoryPage{}, nil
+		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPathOutsideRoot
 	}
-	handle, err := os.OpenRoot(scope.root)
+	handle, err := openBoundRoot(scope.root)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory root: %w", err)
 	}
@@ -41,22 +40,14 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory page: %w", err)
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
-	id, err := filesystem.FileID(directory)
-	if err != nil {
-		return workspaceapp.DirectoryPage{}, fmt.Errorf("identify directory page: %w", err)
-	}
-	revision := fmt.Sprintf("%s:%d:%d:%d", id, info.ModTime().UnixNano(), info.Size(), info.Mode())
-	if plan.After != nil && plan.After.Revision != revision {
-		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
-	}
 	scope.handle = handle
-	result, err := scope.readPage(ctx, b.Git, directory, plan, revision)
+	result, err := scope.readPage(ctx, b.repository(ctx), directory, plan, fileVersion(name, info))
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
 	if err := filesystem.VerifyAtVersion(directory, info, handle, name); err != nil {
 		if errors.Is(err, filesystem.ErrChanged) {
-			return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %w", workspaceapp.ErrPageCursor, err)
+			return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %w", workspaceapp.ErrWorkspaceChanged, err)
 		}
 		return workspaceapp.DirectoryPage{}, err
 	}
@@ -69,21 +60,31 @@ const (
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, revision string) (workspaceapp.DirectoryPage, error) {
+func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, stamp string) (workspaceapp.DirectoryPage, error) {
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
-	children, err := orderedDirectoryWindow(ctx, directory, plan.After, budget+1)
+	digest := sha256.New()
+	digest.Write([]byte(stamp))
+	children, err := scope.orderedDirectoryWindow(ctx, directory, plan.After, budget+1, digest)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
+	revision := fmt.Sprintf("%x", digest.Sum(nil))
+	if plan.Revision != "" && plan.Revision != revision || plan.After != nil && plan.After.Revision != revision {
+		return workspaceapp.DirectoryPage{}, workspaceapp.ErrWorkspaceChanged
+	}
 	candidates := children[:min(budget, len(children))]
 	var ignored map[string]bool
-	if !plan.IncludeIgnored && len(candidates) > 0 {
+	if len(candidates) > 0 {
 		ignored, err = scope.ignoredChildren(ctx, backend, candidates)
 		if err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
 	}
-	var result workspaceapp.DirectoryPage
+	glob, err := compileGlob(plan.Glob)
+	if err != nil {
+		return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
+	}
+	result := workspaceapp.DirectoryPage{Revision: revision}
 	for _, child := range candidates {
 		if err := context.Cause(ctx); err != nil {
 			return workspaceapp.DirectoryPage{}, err
@@ -92,7 +93,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 			break
 		}
 		result.ScannedEntries++
-		if child.name == git.MetadataDirectory || ignored[child.name] {
+		if child.name == git.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !workspaceapp.MatchFileName(child.name, plan.NameQuery) {
 			result.ExcludedEntries++
 			continue
 		}
@@ -104,6 +105,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 			result.ExcludedEntries++
 			continue
 		}
+		entry.Ignored = ignored[child.name]
 		result.Entries = append(result.Entries, entry)
 	}
 	if err := context.Cause(ctx); err != nil {
@@ -142,7 +144,7 @@ func compareDirectoryChildren(left, right directoryChild) int {
 	return cmp.Compare(left.name, right.name)
 }
 
-func orderedDirectoryWindow(ctx context.Context, directory *os.File, position *workspaceapp.DirectoryPosition, size int) ([]directoryChild, error) {
+func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory *os.File, position *workspaceapp.DirectoryPosition, size int, digest io.Writer) ([]directoryChild, error) {
 	var after directoryChild
 	if position != nil {
 		after = newDirectoryChild(position.Name, position.Directory)
@@ -159,6 +161,20 @@ func orderedDirectoryWindow(ctx context.Context, directory *os.File, position *w
 			return nil, fmt.Errorf("read directory page: %w", err)
 		}
 		for _, entry := range entries {
+			if entry.Name() != git.MetadataDirectory {
+				// A child can be rewritten without updating its parent directory timestamp.
+				name := path.Join(scope.logical, entry.Name())
+				_, info, err := scope.lstat(name)
+				if err != nil {
+					return nil, err
+				}
+				if info == nil {
+					return nil, workspaceapp.ErrWorkspaceChanged
+				}
+				if _, err := io.WriteString(digest, fileVersion(name, info)); err != nil {
+					return nil, err
+				}
+			}
 			child := newDirectoryChild(entry.Name(), entry.IsDir())
 			if position == nil || compareDirectoryChildren(child, after) > 0 {
 				window = append(window, child)

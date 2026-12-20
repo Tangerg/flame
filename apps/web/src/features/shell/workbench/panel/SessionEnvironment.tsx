@@ -72,14 +72,15 @@ function EnvironmentFact({
   );
 }
 
-function useSessionEnvironment(path?: string) {
+function useSessionEnvironment(workspaceId?: string) {
   const runtime = useRuntime();
   const { local } = useWorkspace();
   const connection = useRuntimeGeneration();
   const onThisComputer = connection !== null && local.available();
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
-  const request = canReadGit && visible && path && connection ? { path, connection } : undefined;
+  const request =
+    canReadGit && visible && workspaceId && connection ? { workspaceId, connection } : undefined;
   const git = useWorkspaceCheckout(request);
   const checkout = request && git.isSuccess ? git.data : undefined;
   const checkoutStatus =
@@ -94,10 +95,10 @@ function useSessionEnvironment(path?: string) {
   return { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
 }
 
-export function ComposerEnvironment({ path }: { path?: string }) {
+export function ComposerEnvironment({ workspaceId }: { workspaceId?: string }) {
   const t = useT();
   const { connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
-    useSessionEnvironment(path);
+    useSessionEnvironment(workspaceId);
   return (
     <dl {...stylex.props(styles.inline, typeStep.uiXs)}>
       <div {...stylex.props(styles.fact)}>
@@ -140,10 +141,18 @@ export function ComposerEnvironment({ path }: { path?: string }) {
   );
 }
 
-export function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
+export function EnvironmentDetails({
+  path,
+  workspaceId,
+  available,
+}: {
+  path: string;
+  workspaceId?: string;
+  available: boolean;
+}) {
   const t = useT();
   const { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
-    useSessionEnvironment(available ? path : undefined);
+    useSessionEnvironment(available ? workspaceId : undefined);
   const workspace = useWorkspace();
   const { messages } = useNotifications();
   const canOpen = available && onThisComputer;
@@ -213,13 +222,6 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
               </>
             )}
           </EnvironmentFact>
-          {checkout.root !== path && (
-            <EnvironmentFact icon="folder" label={t("session.environment.gitRoot")}>
-              <code dir="ltr" {...stylex.props(face.mono)}>
-                {checkout.root}
-              </code>
-            </EnvironmentFact>
-          )}
         </>
       )}
       {checkoutStatus && (

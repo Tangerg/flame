@@ -71,8 +71,8 @@ func TestProductionACPAgent(t *testing.T) {
 		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
 		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
 	})
-	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	remote := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	workspace := t.TempDir()
 
 	updates := make(chan *acp.SessionNotification, 128)
@@ -180,26 +180,30 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
 		}
 
-		rpc, err := rpcclient.Connect(ctx, rpcclient.RemoteConfig{Endpoint: endpoint})
+		rpc, err := rpcclient.Connect(ctx, remote)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer rpc.Close()
-		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{})
+		saved, err := rpc.GetSession(ctx, protocol.GetSessionRequest{SessionID: string(session.ID())})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got []protocol.InputBlock
+		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{SessionKey: protocol.SessionKey{SessionID: saved.ID, HistoryID: saved.HistoryID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []protocol.Block
 		for _, item := range items.Data {
-			if item.Type == protocol.ItemTypeUserMessage {
-				got = item.Input
+			if item.Kind == protocol.ItemUser {
+				got = item.Body.Blocks
 				break
 			}
 		}
-		want := []protocol.InputBlock{
-			{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe},
-			{Type: protocol.ContentBlockReference, Label: resourceName, Text: resourceURI},
-			{Type: protocol.ContentBlockText, Text: closingText},
+		want := []protocol.Block{
+			{Kind: protocol.BlockText, Text: runtimefixture.DelegateApprovalProbe},
+			{Kind: protocol.BlockText, Text: "Reference: " + resourceName + "\n" + resourceURI},
+			{Kind: protocol.BlockText, Text: closingText},
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("persisted ACP content = %+v, want %+v", got, want)
@@ -352,8 +356,8 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
 		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
 	})
-	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	remote := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	workspace := t.TempDir()
 	updates := make(chan *acp.SessionNotification, 32)
 	client, err := acp.NewClient(&acp.ClientConfig{

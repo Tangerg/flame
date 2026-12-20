@@ -184,8 +184,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
   const composerQuestionId = pendingQuestion?.itemId;
-  const interruptMessageId =
-    reveal?.kind === "interrupt" && reveal.childRunId === null
+  const requestMessageId =
+    reveal?.kind === "request" && reveal.childRunId === null
       ? transcriptInterruptMessageId(rows, reveal.itemId)
       : undefined;
   const outcomeMessageId =
@@ -230,17 +230,17 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       !visible ||
       !reveal ||
       !setReveal ||
-      (reveal.kind !== "interrupt" && reveal.kind !== "runOutcome")
+      (reveal.kind !== "request" && reveal.kind !== "runOutcome")
     )
       return;
-    if (reveal.kind === "interrupt" && !interruptMessageId) return;
+    if (reveal.kind === "request" && !requestMessageId) return;
     const isCurrentOutcome =
       reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";
     if (reveal.kind === "runOutcome" && !outcomeMessageId && !isCurrentOutcome) return;
 
     const complete = () => setReveal((current) => (current === reveal ? null : current));
     if (
-      reveal.kind === "interrupt" &&
+      reveal.kind === "request" &&
       reveal.itemId === composerQuestionId &&
       composerQuestion.current
     ) {
@@ -248,10 +248,10 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       complete();
       return;
     }
-    if (!list && (reveal.kind === "interrupt" || outcomeMessageId)) return;
+    if (!list && (reveal.kind === "request" || outcomeMessageId)) return;
     const attempt = new AbortController();
     const unavailable = t(
-      reveal.kind === "interrupt"
+      reveal.kind === "request"
         ? "taskOverview.requestUnavailable"
         : "agent.runOutcome.sourceUnavailable",
     );
@@ -275,8 +275,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       return;
     }
     const shown =
-      reveal.kind === "interrupt" && list && interruptMessageId
-        ? revealTranscriptInterrupt(list, interruptMessageId, reveal.itemId, attempt.signal)
+      reveal.kind === "request" && list && requestMessageId
+        ? revealTranscriptInterrupt(list, requestMessageId, reveal.itemId, attempt.signal)
         : reveal.kind === "runOutcome" && list && outcomeMessageId
           ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
           : Promise.resolve(false);
@@ -288,7 +288,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     setReveal,
     list,
     composerQuestionId,
-    interruptMessageId,
+    requestMessageId,
     outcomeMessageId,
     messages,
     t,
@@ -431,8 +431,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
             {pendingQuestion && (
               <ComposerQuestion
                 ref={composerQuestion}
-                key={tupleKey(sessionId, pendingQuestion.resumeRunId, pendingQuestion.itemId)}
-                sessionId={sessionId}
+                key={tupleKey(sessionId, pendingQuestion.request.id)}
                 request={pendingQuestion}
               />
             )}

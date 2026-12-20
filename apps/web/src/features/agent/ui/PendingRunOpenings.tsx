@@ -19,7 +19,6 @@ const styles = stylex.create({
   title: { fontWeight: weight.semibold },
   detail: { width: "100%", maxHeight: "40vh", overflow: "auto" },
   content: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  image: { maxWidth: "100%", maxHeight: "20vh" },
 });
 
 export function PendingRunOpenings() {
@@ -50,20 +49,11 @@ export function PendingRunOpenings() {
           </Disclosure.Heading>
           <Disclosure.Content>
             <Disclosure.Body>
-              {command.input?.map((block, index) =>
-                block.type === "image" ? (
-                  <img
-                    key={index}
-                    {...stylex.props(styles.image)}
-                    src={`data:${block.mime};base64,${block.data}`}
-                    alt={t("agent.opening.review")}
-                  />
-                ) : (
-                  <p key={index} {...stylex.props(styles.content)}>
-                    {block.type === "reference" ? `${block.label}\n${block.text}` : block.text}
-                  </p>
-                ),
-              )}
+              {command.input?.map((block, index) => (
+                <p key={index} {...stylex.props(styles.content)}>
+                  {block.kind === "text" ? block.text : `${block.kind} · ${block.sha256}`}
+                </p>
+              ))}
               <pre {...stylex.props(styles.content, face.mono, typeStep.uiSm)}>
                 {prettyJSON(reviewedOptions(command))}
               </pre>
@@ -83,6 +73,5 @@ export function PendingRunOpenings() {
 }
 
 function reviewedOptions(command: AgentOpeningCommand) {
-  if (command.operation === "resume") return { responses: command.responses };
-  return { ...command.options, generation: command.generation };
+  return command.operation === "start" ? (command.options ?? {}) : { answers: command.answers };
 }

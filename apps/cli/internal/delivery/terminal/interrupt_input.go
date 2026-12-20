@@ -126,7 +126,7 @@ func (p *interruptPrompts) approvalInput(field *base.Select[approvalAction], key
 	case "", "j", "k":
 		return false
 	}
-	if selected.Value.decision != protocol.ApprovalDeny {
+	if selected.Value.decision != protocol.DecisionDeny {
 		return false
 	}
 	reason := p.approvalPane.reason

@@ -41,10 +41,10 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", sink.URL, contract)
-	if !installed.Selected.Contributions[0].AfterRun {
+	if !installed.Details.Contributions[0].AfterRun {
 		t.Fatal("completed Run contribution was not admitted")
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Installed Run maintenance"}, "maintenance-session").(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Installed Run maintenance"}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
 	run := func(ctx context.Context) string {
 		t.Helper()
 		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the session."}}, nil)
@@ -52,13 +52,13 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 			t.Fatal(err)
 		}
 		awaitBoundary(t, events, "installed maintenance")
-		finished, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, started.RunID))
+		finished, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, started.RunID))
 		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v, %v", finished, err)
 		}
 		return started.RunID
 	}
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	root := run(ctx)
 	mu.Lock()
 	initial := append([]event(nil), recorded...)
@@ -77,13 +77,13 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if original := binding.Snapshot(); original.Method != method.Method().Name() || original.Provider.InstallationID.String() != installed.ID || !original.Phase.WasDispatched() {
 		t.Fatalf("original completed Run command = %+v", original)
 	}
-	forged := installationCall(installed, "contributor", contract.Identity().String(), method.Method().Name(),
+	forged := installationCall(installed, "contributor", method.Method().Name(),
 		`{"runId":"forged","sessionId":"forged","toolCalls":1,"compacted":false}`)
-	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, forged, protocol.CallMetadata{IdempotencyKey: "forged-completion"})
+	fake := runtime.Endpoint().Invoke(ctx, delivery.PluginsCall, forged, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("forged-completion")})
 	if fake.Failure == nil {
 		t.Fatal("public command accepted a forged Run completion")
 	}
-	runtime.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-maintenance")
+	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(installed.ID, false), fixtureCommandKey("disable-maintenance"))
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	run(ctx)
 	mu.Lock()

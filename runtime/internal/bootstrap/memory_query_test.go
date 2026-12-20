@@ -12,13 +12,13 @@ import (
 
 func readMemoryPage(r *poMCPRuntime, input memorycontract.ListV3Input) *memorycontract.ListV3Output {
 	r.t.Helper()
-	request := r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.ListV3Method, input)
+	request := r.selectedRequest("memory", memorycontract.ListV3Method, input)
 	return pluginOutput[memorycontract.ListV3Output](r, request, "")
 }
 
 func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddV3Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	return r.selectedRequest("memory", memorycontract.CapabilityJSON, memorycontract.AddV3Method, input)
+	return r.selectedRequest("memory", memorycontract.AddV3Method, input)
 }
 
 func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *memorycontract.AddV3OutputItem {

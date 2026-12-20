@@ -33,8 +33,8 @@ function modelOptions(
     ...models
       .filter((model) => !model.deprecated)
       .map((model) => ({
-        value: modelKey(model.provider, model.id),
-        label: `${model.provider} / ${model.displayName ?? model.id}`,
+        value: modelKey(model.provider, model.model),
+        label: `${model.provider} / ${model.name}`,
       })),
   ];
   if (
@@ -59,7 +59,7 @@ function reasoningOptions(
   selectedModel: ScheduleState["selectedModel"],
   effort: string,
 ) {
-  const levels = selectedModel?.capabilities?.reasoningLevels ?? [];
+  const levels = selectedModel?.capabilities.efforts ?? [];
   const options = [
     { value: DEFAULT_CHOICE, label: t("reasoning.default") },
     ...levels.map((value) => ({ value, label: value })),
@@ -237,7 +237,7 @@ export function ScheduleEditor({
                             selection(
                               models.find(
                                 (model) =>
-                                  modelKey(model.provider, model.id) === key,
+                                  modelKey(model.provider, model.model) === key,
                               ),
                             ),
                           )

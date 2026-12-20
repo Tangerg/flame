@@ -11,10 +11,7 @@ import {
   mutationSettlementIsUnknown,
   type MutationPromise,
 } from "@flame/runtime-client";
-import type {
-  ProjectBackgroundActivity,
-  ProjectBackgroundPolicy,
-} from "@flame/runtime-client/wire";
+import type { Background, BackgroundPolicy } from "@flame/runtime-client/wire";
 import {
   Button,
   Checkbox,
@@ -48,7 +45,7 @@ type SaveState =
   | {
       phase: "unconfirmed";
       error: unknown;
-      command: MutationPromise<ProjectBackgroundPolicy>;
+      command: MutationPromise<BackgroundPolicy>;
     };
 
 export function ProjectBackground({ context, locale }: PluginComponentProps) {
@@ -88,11 +85,14 @@ function BackgroundWork({
 }) {
   const { runtime, signal, track } = context;
   const [activity, setActivity] = useContextState<{
-    data?: ProjectBackgroundActivity;
+    data?: Background;
+    cursor?: string;
     error?: unknown;
   }>(context);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors.at(-1);
   const [refresh, setRefresh] = useState(0);
-  const [draft, setDraft] = useState<ProjectBackgroundPolicy>();
+  const [draft, setDraft] = useState<BackgroundPolicy>();
   const [saveState, setSaveState] = useContextState<SaveState>(context);
   const [openError, setOpenError] = useContextState<string>(context);
   const saving = saveState?.phase === "saving";
@@ -104,23 +104,16 @@ function BackgroundWork({
     const subscription = new AbortController();
     const watching = AbortSignal.any([signal, subscription.signal]);
     let reader: AbortController | undefined;
-    let reset: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
       reader?.abort();
-      clearTimeout(reset);
       const current = (reader = new AbortController());
       const reading = AbortSignal.any([watching, current.signal]);
       void track(() =>
-        runtime.projects.background.get(projectId, reading),
+        runtime.projects.background({ projectId, cursor }, reading),
       ).then(
         (data) => {
           if (reading.aborted) return;
-          setActivity({ data });
-          // The daily count changes at its reset without a Runtime event.
-          reset = setTimeout(
-            load,
-            Math.max(0, Date.parse(data.dailyResetAt) - Date.now()),
-          );
+          setActivity({ data, cursor });
         },
         (error) => {
           if (!reading.aborted)
@@ -131,7 +124,9 @@ function BackgroundWork({
     void track(() =>
       watchRuntimeTopics(
         runtime,
-        { topics: ["projects.changed", "runs.changed"] },
+        {
+          topics: [{ name: "background", projectId }],
+        },
         watching,
         load,
       ),
@@ -141,13 +136,12 @@ function BackgroundWork({
     return () => {
       subscription.abort();
       reader?.abort();
-      clearTimeout(reset);
     };
-  }, [projectId, runtime, signal, track, setActivity, refresh]);
+  }, [projectId, runtime, signal, track, setActivity, refresh, cursor]);
 
-  async function save(submit: () => MutationPromise<ProjectBackgroundPolicy>) {
+  async function save(submit: () => MutationPromise<BackgroundPolicy>) {
     setSaveState({ phase: "saving" });
-    let command: MutationPromise<ProjectBackgroundPolicy> | undefined;
+    let command: MutationPromise<BackgroundPolicy> | undefined;
     try {
       command = submit();
       await command;
@@ -175,13 +169,14 @@ function BackgroundWork({
   }
 
   const data = activity?.data;
-  const sources = Map.groupBy(data?.recent ?? [], ({ source }) =>
+  const next = activity?.cursor === cursor ? data?.recent.next : undefined;
+  const sources = Map.groupBy(data?.recent.items ?? [], ({ trigger }) =>
     JSON.stringify([
-      source.installationId,
-      source.release,
-      source.contribution,
-      source.name,
-      source.id,
+      trigger.source.installationId,
+      trigger.source.release,
+      trigger.source.contributionId,
+      trigger.event,
+      trigger.occurrenceId,
     ]),
   );
   const clock = new Intl.DateTimeFormat(locale, {
@@ -204,7 +199,7 @@ function BackgroundWork({
               {t("usage", {
                 active: data.active,
                 maxActive: data.policy.maxActive,
-                daily: data.admitted,
+                daily: data.admittedToday,
                 maxDaily: data.policy.maxDailyRuns,
               })}
             </Metadata>
@@ -216,7 +211,7 @@ function BackgroundWork({
                   if (disabled) return;
                   void save(() =>
                     track((savingSignal) =>
-                      runtime.projects.background.setPolicy(
+                      runtime.projects.setBackground(
                         { projectId, policy: draft },
                         savingSignal,
                       ),
@@ -321,7 +316,7 @@ function BackgroundWork({
           </Button>
         )}
       </PanelSection>
-      {sources.size > 0 && (
+      {(sources.size > 0 || cursor) && (
         <PanelSection title={t("recent")}>
           {openError && <p role="alert">{openError}</p>}
           {[...sources].map(([key, runs]) => {
@@ -330,14 +325,12 @@ function BackgroundWork({
               <Disclosure key={key}>
                 <Disclosure.Heading>
                   <Disclosure.Trigger>
-                    {latest.source.title} ({runs.length}) ·{" "}
-                    {latest.outcome || latest.status}
+                    {latest.trigger.event} ({runs.length}) ·{" "}
+                    {latest.outcome?.kind ?? latest.status}
                     <Disclosure.Indicator />
                   </Disclosure.Trigger>
                 </Disclosure.Heading>
-                <Metadata>
-                  {latest.source.name} · {latest.source.id}
-                </Metadata>
+                <Metadata>{latest.trigger.occurrenceId}</Metadata>
                 <Disclosure.Content>
                   <Disclosure.Body>
                     <ul>
@@ -346,30 +339,51 @@ function BackgroundWork({
                           <Button
                             size="sm"
                             variant="ghost"
-                            disabled={
-                              entry.status === "retired" || !context.openSession
-                            }
+                            disabled={!context.openSession}
                             onClick={() => void open(entry.sessionId)}
                           >
                             {clock.format(new Date(entry.admittedAt))} ·{" "}
-                            {entry.outcome || entry.status}
+                            {entry.outcome?.kind ?? entry.status}
                           </Button>
                           <Metadata>
-                            {entry.source.title} · {entry.source.version} ·{" "}
-                            {entry.runId}
+                            {entry.trigger.event} ·{" "}
+                            {entry.trigger.occurrenceVersion} · {entry.runId}
                           </Metadata>
                         </li>
                       ))}
                     </ul>
                     <Metadata>
-                      {latest.source.installationId} ·{" "}
-                      {latest.source.contribution} · {latest.source.release}
+                      {latest.trigger.source.installationId} ·{" "}
+                      {latest.trigger.source.contributionId} ·{" "}
+                      {latest.trigger.source.release}
                     </Metadata>
                   </Disclosure.Body>
                 </Disclosure.Content>
               </Disclosure>
             );
           })}
+          {(cursor || next) && (
+            <FormActions label={t("recent")}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!cursor}
+                onClick={() => setCursors((history) => history.slice(0, -1))}
+              >
+                {t("previousPage")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!next}
+                onClick={() => {
+                  if (next) setCursors([...cursors, next]);
+                }}
+              >
+                {t("nextPage")}
+              </Button>
+            </FormActions>
+          )}
         </PanelSection>
       )}
     </>

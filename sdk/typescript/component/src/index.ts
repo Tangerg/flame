@@ -9,23 +9,22 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import type { FlameClient } from "@flame/runtime-client";
+import type { FlameClient, CatalogEvent } from "@flame/runtime-client";
 import type { IconGlyph, QuoteSource } from "@flame/ui";
 import type {
   AppliedChange,
   FileEntry,
-  FileListCoverage,
   ToolID,
   ResultShape,
-  SafetyClass,
   Session,
   Target,
-  WorkspaceCheckout,
-  WorkspaceFileChange,
-  WorkspaceRef,
-  PluginPointReference,
-  RuntimeSubscribeRequest,
-  RuntimeEvent,
+  Checkout,
+  FileChange,
+  FeedbackTarget,
+  Source,
+  ReleaseID,
+  WatchRuntimeRequest,
+  Topic,
 } from "@flame/runtime-client/wire";
 export type {
   ClientTelemetry,
@@ -51,18 +50,19 @@ export interface CapturedProject {
 }
 
 export interface WorkspaceContext {
-  readonly ref: Readonly<WorkspaceRef>;
+  readonly workspaceId: string;
+  readonly hostPath: string;
   readonly focus?: Readonly<{ path: string; revision: bigint }>;
 }
 
 export type DirectoryEntry = Readonly<
-  Pick<FileEntry, "name" | "path" | "type">
+  Pick<FileEntry, "path" | "kind"> & { name: string }
 >;
 
 export interface WorkspaceDirectory {
   readonly pages?: readonly {
     readonly items: readonly DirectoryEntry[];
-    readonly coverage: Readonly<FileListCoverage>;
+    readonly budgetExhausted: boolean;
   }[];
   readonly isPending: boolean;
   readonly isFetching: boolean;
@@ -106,7 +106,7 @@ export interface BrowserPreview {
 
 export interface CapturedWorkspaceFiles {
   useDirectory(path: string, visible: boolean): WorkspaceDirectory;
-  useChanges(): readonly Readonly<WorkspaceFileChange>[] | undefined;
+  useChanges(): readonly Readonly<FileChange>[] | undefined;
   refreshChanges(): void;
   useNavigation(): {
     readonly expandedDirs: readonly string[];
@@ -126,7 +126,11 @@ export interface CapturedWorkspaceFiles {
 }
 
 export interface CapturedFile {
-  readonly workspace?: Readonly<WorkspaceRef>;
+  readonly source: Readonly<{
+    workspaceId: string;
+    path: string;
+    version: string;
+  }>;
   readonly path: string;
   readonly content: string;
   readonly startLine: number;
@@ -135,12 +139,12 @@ export interface CapturedFile {
 }
 
 export interface WorkspaceChangesActionInput {
-  readonly changes: readonly Readonly<WorkspaceFileChange>[];
+  readonly changes: readonly Readonly<FileChange>[];
   openView(origin?: HTMLElement): void;
 }
 
 export interface SessionSummaryInput {
-  readonly checkout?: Readonly<WorkspaceCheckout>;
+  readonly checkout?: Readonly<Checkout>;
 }
 
 export type RecordedFileChange = Readonly<AppliedChange>;
@@ -148,6 +152,8 @@ export type RecordedFileChange = Readonly<AppliedChange>;
 type Snapshot<T> = { readonly [Key in keyof T]: Snapshot<T[Key]> };
 
 export interface CapturedToolResult {
+  readonly sessionId: string;
+  readonly historyId: string;
   readonly source?: Snapshot<ToolID>;
   readonly id: string;
   readonly runId: string;
@@ -173,13 +179,14 @@ export interface CapturedToolResult {
   readonly result?: string;
   readonly command?: string;
   readonly error?: string;
-  readonly safetyClass?: SafetyClass;
   readonly range?: Readonly<{ start: number; end: number }>;
   readonly durationMillis?: number;
-  readonly approvalDecision?: "approve" | "deny";
+  readonly approvalDecision?: "allow" | "deny";
 }
 
 export interface CapturedMessage {
+  readonly historyId: string;
+  readonly feedback?: FeedbackTarget;
   readonly sessionId: string;
   readonly itemId: string;
   readonly runId?: string;
@@ -187,7 +194,7 @@ export interface CapturedMessage {
 }
 
 export type CapturedSession = Readonly<
-  Pick<Session, "id" | "version" | "title">
+  Pick<Session, "id" | "historyId" | "version" | "title">
 >;
 
 export interface SessionActionInput {
@@ -364,7 +371,8 @@ export interface CustomThemeEditorInput {
 }
 
 export interface GoalEditorInput {
-  readonly incarnationId: string;
+  readonly goalId: string;
+  readonly version: string;
   readonly objective: string;
   readonly disabled: boolean;
   readonly closeLabel: string;
@@ -402,7 +410,7 @@ export interface SystemNotificationChannel {
 export type ComponentSessionOpenOutcome = "opened" | "missing" | "superseded";
 export interface ComponentSessionOpenOptions {
   readonly refreshHistory?: boolean;
-  readonly interrupt?: {
+  readonly request?: {
     readonly itemId: string;
     readonly childRunId: string | null;
   };
@@ -417,6 +425,8 @@ export interface SessionReview {
 }
 
 export interface ComponentContext extends OperationContext {
+  readonly runtimeIdentity: object;
+  readonly historyId?: string;
   readonly component: Readonly<ComponentReference>;
   readonly runtimeLabel?: string;
   readonly file?: Readonly<CapturedFile>;
@@ -484,17 +494,15 @@ export interface ComponentViews {
   subscribeTarget(listener: (target: string) => void): () => void;
 }
 
-export interface ComponentReference {
-  readonly installationId: string;
-  readonly digest: string;
+export interface ComponentReference extends Readonly<ReleaseID> {
   readonly componentId: string;
 }
 
 export interface ComponentComposition {
-  readonly contract: string;
+  readonly pointId: string;
   readonly target: Target;
   readonly attributes: unknown;
-  readonly order?: readonly PluginPointReference[];
+  readonly order?: readonly Source[];
   readonly input?: unknown;
   readonly children?: ReactNode;
 }
@@ -632,16 +640,24 @@ export function useContextState<T>(
   return [state.value, set];
 }
 
+export function contributionTopic(
+  context: Pick<OperationContext, "binding">,
+): Topic {
+  if (!context.binding)
+    throw new Error("Contribution observation requires a bound source");
+  return { name: "contribution", source: context.binding };
+}
+
 // Calls changed once the subscription is live, so a reader catches up on what
 // happened before it subscribed, and again on every event of the subscribed
 // topics or a resync. The initial call has no event. Rejects on observation failure.
 export async function watchRuntimeTopics(
-  runtime: Pick<FlameClient, "runtimeEvents">,
-  request: RuntimeSubscribeRequest,
+  runtime: { runtime: Pick<FlameClient["runtime"], "watch"> },
+  request: WatchRuntimeRequest,
   signal: AbortSignal,
-  changed: (event?: RuntimeEvent) => void,
+  changed: (event?: CatalogEvent) => void,
 ): Promise<void> {
-  const subscription = await runtime.runtimeEvents.subscribe(request, signal);
+  const subscription = await runtime.runtime.watch(request, signal);
   const events = subscription.events[Symbol.asyncIterator]();
   try {
     if (signal.aborted) return;
@@ -661,8 +677,8 @@ export async function watchRuntimeTopics(
 // Subscribe before the first read so a change during that read cannot be missed.
 export function observeRuntimeSnapshot(
   context: Pick<OperationContext, "runtime" | "signal" | "track">,
-  request: RuntimeSubscribeRequest,
-  read: (signal: AbortSignal, event?: RuntimeEvent) => void,
+  request: WatchRuntimeRequest,
+  read: (signal: AbortSignal, event?: CatalogEvent) => void,
   failed: (error: unknown) => void,
 ): () => void {
   const controller = new AbortController();

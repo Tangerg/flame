@@ -7,21 +7,50 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
 	"github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/frame/sdk/go/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func parse(ctx context.Context, root packageFiles, digest framevalue.Digest, hasQuery func(string) bool) (plugin.Release, error) {
+func parse(ctx context.Context, root packageFiles, neutral distribution.Release, hasQuery func(string) bool) (plugin.Release, error) {
 	declaration, err := readDeclaration(ctx, root, hasQuery)
 	if err != nil {
 		return plugin.Release{}, err
 	}
-	return plugin.NewRelease(digest, declaration)
+
+	// Only assets reachable through an admitted component or locale are public.
+	// The release inventory owns the size and digest, including shared modules.
+	add := func(name, purpose, component string) error {
+		file, ok := neutral.Manifest.Artifact(name)
+		if !ok || file.Executable {
+			return fmt.Errorf("%w: invalid asset %q", plugin.ErrInvalid, name)
+		}
+		declaration.Assets = append(declaration.Assets, plugin.Asset{Path: name, Purpose: purpose, ComponentID: component, Bytes: file.Size, Digest: file.Digest})
+		return nil
+	}
+	for _, component := range declaration.Components {
+		id := component.ID.String()
+		if err := add(component.Entry, "module", id); err != nil {
+			return plugin.Release{}, err
+		}
+		for _, local := range component.Module.Local {
+			if err := add(path.Join(path.Dir(component.Entry), local), "module", id); err != nil {
+				return plugin.Release{}, err
+			}
+		}
+	}
+	for _, locale := range declaration.Locales {
+		if err := add(locale.Entry, "locale", ""); err != nil {
+			return plugin.Release{}, err
+		}
+	}
+	return plugin.NewRelease(neutral.Digest, declaration)
 }
 
 func readDeclaration(ctx context.Context, root packageFiles, hasQuery func(string) bool) (plugin.Declaration, error) {

@@ -30,8 +30,8 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 		return accounting.NewCost(.25)
 	}}
 	host, api := buildProtocolRuntime(t, cfg, home)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "known then unknown consumption"})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "known then unknown consumption"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,19 +40,19 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "unknown primary outcome")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	finished, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources, err := stores.ModelInvocations.ListSessionEndpoints(ctx, testsupport.MustSessionID(session.ID))
+	sources, err := api.query[*protocol.Page[protocol.Trace]](ctx, "trajectory.list", protocol.ListTrajectoryRequest{SessionKey: session.Key(), Kind: "attempt"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage, err := api.UsageReport(ctx, protocol.UsageReportRequest{SessionID: session.ID})
+	usage, err := api.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if model.calls != 2 || len(sources) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Unpriced == 0 {
+	if model.calls != 2 || len(sources.Data) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Unpriced == 0 {
 		t.Fatalf("expected one reported and one unknown physical call: calls=%d sources=%+v usage=%+v", model.calls, sources, usage)
 	}
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {
@@ -78,24 +78,32 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 		t.Fatal("SQLite accepted a second total for an attributed Run")
 	}
 	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	restored, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	restored, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || restored.Usage.Completeness != protocol.UsagePartial || restored.Usage.Cost != nil || restored.Usage.Input != "7" || restored.Steps != 2 {
 		t.Fatalf("restart changed committed consumption: %+v %v", restored, err)
 	}
 	t.Run("import unattributed reported zero", func(t *testing.T) {
-		archive, err := reader.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
-		if err != nil || archive.Artifact == nil || len(archive.Artifact.Runs) != 1 {
+		archive, err := reader.exportArchive(ctx, session.ID)
+		if err != nil || archive == nil || len(archive.Runs) != 1 {
 			t.Fatalf("export the completed Run: %v", err)
 		}
-		if !archive.Artifact.Runs[0].Metrics.Partial {
+		if archive.Runs[0].Usage.Completeness != protocol.UsagePartial {
 			t.Fatal("export lost partial usage")
 		}
-		archive.Artifact.Runs[0].Metrics.Partial = false
-		archive.Artifact.Runs[0].Metrics.Usage = &protocol.Usage{ModelUsage: protocol.ModelUsage{CostUSD: new(0.0)}}
-		if _, err := callSessionImport(ctx, reopened.Endpoint(), *archive.Artifact); err != nil {
+		archive.Runs[0].Usage = protocol.TokenUsage{Input: "0", Output: "0", Reasoning: "0", CacheRead: "0", CacheWrite: "0", Cost: &protocol.Money{Currency: "USD", Amount: "0"}, Completeness: protocol.UsageComplete}
+		review, err := previewArchive(ctx, reopened.Endpoint(), *archive, "")
+		if err != nil || len(review.BlockedBy) != 1 || review.BlockedBy[0] != protocol.ErrEffectUnresolved.Error() {
+			t.Fatalf("unresolved effects did not block replacement: %+v, %v", review, err)
+		}
+		if _, err := restoreArchive(ctx, reopened.Endpoint(), *archive); !errors.Is(err, protocol.ErrEffectUnresolved) {
+			t.Fatalf("replace unresolved session: %v", err)
+		}
+		t.Setenv("FLAME_HOME", t.TempDir())
+		destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
+		if _, err := restoreArchive(ctx, destination.Endpoint(), *archive); err != nil {
 			t.Fatal(err)
 		}
-		imported, err := reader.GetRun(ctx, getRunRequest(t, reader, started.RunID))
+		imported, err := reader.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, reader, started.RunID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +126,7 @@ func (m *knownThenUnknownModel) Call(context.Context, *chat.Request) (*chat.Resp
 		ID: "read_goal_before_failure", Name: string(builtincontract.GetGoal), Arguments: `{}`,
 	}))
 	return &chat.Response{
-		Output:   &chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls},
+		Message: &message, FinishReason: chat.FinishReasonToolCalls,
 		Metadata: &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 7, OutputTokens: 2}},
 	}, nil
 }

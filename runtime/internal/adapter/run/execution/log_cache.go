@@ -35,9 +35,6 @@ func foldExecutionTree(head runs.ExecutionTreeHead, history scoperun.Log, fold *
 
 func (t *executionTree) extend(head runs.ExecutionTreeHead, batch scoperun.Batch) (*executionTree, error) {
 	entries := batch.Entries()
-	if err := ownRecords(entries); err != nil {
-		return nil, err
-	}
 	history := t.log
 	fold := t.continuation.Swap(nil)
 	if fold == nil {
@@ -64,7 +61,11 @@ func ownRecords(entries []scoperun.Entry) error {
 }
 
 func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, root scoperun.ProcessID) (*executionTree, error) {
-	entries, err := store.ReadExecutionEntries(ctx, head, 0)
+	encoded, err := store.ReadExecutionEntries(ctx, head, 0)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := encoded.Decode()
 	if err != nil {
 		return nil, err
 	}

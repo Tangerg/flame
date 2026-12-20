@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { ArrowLeft } from "@flame/icons/react";
-import type { WorktreeHandoff } from "@flame/runtime-client";
+import type { Handoff, Root } from "@flame/runtime-client/wire";
+type LocatedHandoff = Handoff & { location: Root; source: Root };
 import {
   Button,
   CodeWrapButton,
@@ -42,7 +43,7 @@ export type HandoffPreview =
   | { phase: "failed"; id: string; message: string }
   | {
       phase: "ready";
-      handoff: WorktreeHandoff;
+      handoff: LocatedHandoff;
       files: HandoffFile[];
       reading: HandoffReading;
     };
@@ -297,7 +298,7 @@ function HandoffDestination({
   handoff,
   t,
 }: {
-  handoff: WorktreeHandoff;
+  handoff: LocatedHandoff;
   t: Translate;
 }) {
   return (
@@ -306,24 +307,28 @@ function HandoffDestination({
         values={[
           [
             t("taskCheckout"),
-            <bdi dir="ltr">{handoff.worktree.workspace.path}</bdi>,
+            <bdi dir="ltr">
+              {handoff.location.hostPath ?? handoff.location.label}
+            </bdi>,
           ],
         ]}
       />
       <Metadata>
-        {t("base")} <code dir="ltr">{handoff.worktree.base}</code>
+        {t("base")} <code dir="ltr">{handoff.task.baseCommit}</code>
       </Metadata>
       <Facts
         values={[
           [
             t("destination"),
             <>
-              <bdi dir="ltr">{handoff.worktree.source.path}</bdi>
+              <bdi dir="ltr">
+                {handoff.source.hostPath ?? handoff.source.label}
+              </bdi>
               <br />
               <Metadata title={t("destinationHead")}>
-                <bdi>{handoff.branch ?? t("detachedHead")}</bdi>
+                <bdi>{handoff.target.branch ?? t("detachedHead")}</bdi>
                 {" · "}
-                <code>{handoff.head}</code>
+                <code>{handoff.target.head}</code>
               </Metadata>
             </>,
           ],

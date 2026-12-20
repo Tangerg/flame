@@ -18,16 +18,10 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const (
-		key              = "configure-original-composition"
-		listCompositions = delivery.Name("bindings.compositions")
-	)
-	request := protocol.SetPluginCompositionRequest{
-		Contract: contract.Identity().String(),
-		Members:  []protocol.PluginCompositionMember{{InstallationID: installed.ID, Contribution: "guardrails-input"}},
-	}
+	const key = "configure-original-composition"
+	request := r.compose(contract.Config().Reference, installed.source("guardrails-input"))
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSetComposition, request, protocol.CallMetadata{
+	failed := r.Endpoint().Invoke(t.Context(), delivery.BindingsCompose, request, protocol.CommandOptions{
 		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
@@ -35,11 +29,10 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	page := r.must(listCompositions, struct{}{}, "").(*protocol.List[protocol.PluginComposition])
-	if len(page.Data) != 0 {
-		t.Fatalf("%d compositions escaped the acknowledgement transaction", len(page.Data))
+	if current := r.composition(request.Contract); len(current.Members) != 0 || current.Version != request.Version || len(current.Candidates) != 1 {
+		t.Fatalf("composition escaped the acknowledgement transaction: %+v", current)
 	}
-	first := r.must(delivery.PluginsSetComposition, request, key).(*protocol.PluginComposition)
+	first := r.must(delivery.BindingsCompose, request, key).(*protocol.Composition)
 	resolution := protocol.ResolveBindingsRequest{Kind: protocol.BindingComposition, Contract: &request.Contract}
 	bindings := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved)
 	source := protocol.Source{InstallationID: installed.ID, Release: installed.Selected.Digest, ContributionID: "guardrails-input", Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
@@ -52,15 +45,18 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 	source.ContractDigest = installed.Selected.Digest
 	r.mustFail(delivery.BindingsResolve, requirements, "", protocol.ErrSourceChanged)
-	clear := protocol.SetPluginCompositionRequest{Contract: request.Contract, Members: []protocol.PluginCompositionMember{}}
-	r.must(delivery.PluginsSetComposition, clear, "clear-after-original-composition")
-	replayed := r.must(delivery.PluginsSetComposition, request, key).(*protocol.PluginComposition)
-	if first.Contract != request.Contract || replayed.Contract != first.Contract ||
+	clear := r.compose(request.Contract)
+	cleared := r.must(delivery.BindingsCompose, clear, "clear-after-original-composition").(*protocol.Composition)
+	if cleared.Version == first.Version {
+		t.Fatal("clear did not change composition version")
+	}
+	r.mustFail(delivery.BindingsCompose, request, fixtureCommandKey("stale-composition"), protocol.ErrSourceChanged)
+	replayed := r.must(delivery.BindingsCompose, request, key).(*protocol.Composition)
+	if first.Contract != request.Contract || replayed.Contract != first.Contract || replayed.Version != first.Version ||
 		!slices.Equal(first.Members, request.Members) || !slices.Equal(replayed.Members, first.Members) {
 		t.Fatalf("original composition members = %+v, replayed = %+v", first.Members, replayed.Members)
 	}
-	page = r.must(listCompositions, struct{}{}, "").(*protocol.List[protocol.PluginComposition])
-	if len(page.Data) != 1 || page.Data[0].Contract != request.Contract || len(page.Data[0].Members) != 0 {
+	if current := r.composition(request.Contract); len(current.Members) != 0 || current.Version != cleared.Version {
 		t.Fatal("replay changed the later cleared composition")
 	}
 	if current := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved); len(current.Bindings) != 0 || current.Version == bindings.Version {

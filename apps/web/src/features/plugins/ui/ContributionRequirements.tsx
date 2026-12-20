@@ -1,10 +1,6 @@
-import { pluginContract, pluginSource } from "@flame/runtime-client";
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useEffect, useRef, useState } from "react";
-import {
-  type Dependency,
-  type PluginContribution,
-  type PluginInstallation,
-} from "@flame/runtime-client/wire";
+import { type Dependency, type PluginContribution } from "@flame/runtime-client/wire";
 import { Button, ListRow, Metadata, PanelSection, RecordGroup, Alert, Icon } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";
@@ -19,17 +15,16 @@ export function ContributionRequirements({
   installation,
   operations,
 }: {
-  installation: PluginInstallation;
+  installation: InstalledPackage;
   operations: PackageOperations;
 }) {
   return (
     <>
-      {installation.selected.contributions
-        .filter((value) => value.requires.length > 0)
+      {installation.release.contributions
+        .filter((value) => value.requirements.length > 0)
         .map((contribution) => (
           <RequirementBindings
             key={`${installation.selected.digest}/${contribution.id}`}
-            installation={installation}
             contribution={contribution}
             operations={operations}
           />
@@ -39,11 +34,9 @@ export function ContributionRequirements({
 }
 
 function RequirementBindings({
-  installation,
   contribution,
   operations,
 }: {
-  installation: PluginInstallation;
   contribution: PluginContribution;
   operations: PackageOperations;
 }) {
@@ -65,15 +58,10 @@ function RequirementBindings({
     }));
     try {
       const result = await operations.track(async () =>
-        operations.resolve(
+        operations.bindings.resolve(
           {
             kind: "requirements",
-            owner: await pluginSource({
-              installationId: installation.id,
-              digest: installation.selected.digest,
-              contribution: contribution.id,
-              contract: contribution.contract,
-            }),
+            owner: contribution.source,
           },
           signal,
         ),
@@ -113,12 +101,12 @@ function RequirementBindings({
         </Alert>
       )}
       <RecordGroup variant="list">
-        {contribution.requires.map((required) => {
+        {contribution.requirements.map((required) => {
           const resolved = current?.bindings?.find((value) => value.id === required.id);
           return (
             <ListRow key={required.id}>
               <Metadata>
-                {required.id} · {pluginContract(required.contract).reference} ·{" "}
+                {required.id} · {required.contract} ·{" "}
                 {t(
                   required.optional
                     ? "packages.requirements.optional"

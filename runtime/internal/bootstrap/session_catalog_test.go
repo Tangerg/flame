@@ -9,19 +9,19 @@ import (
 
 func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Session catalog"}, "catalog-project").(*protocol.Project)
-	workspace := protocol.WorkspaceRef{Path: t.TempDir()}
-	create := func(key, title string, workspace protocol.WorkspaceRef, projectID string) *protocol.SessionInfo {
+	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Session catalog"}, fixtureCommandKey("catalog-project")).(*protocol.Project)
+	workspace := t.TempDir()
+	create := func(key, title string, workspace string, projectID string) *protocol.SessionInfo {
 		t.Helper()
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-			Title: title, WorkspaceID: testWorkspaceID(t, r.api, workspace.Path), ProjectID: projectID,
+			Title: title, WorkspaceID: testWorkspaceID(t, r.api, workspace), ProjectID: projectID,
 		}, key).(*protocol.SessionInfo)
 	}
-	favorite := create("catalog-favorite", `Résumé 100\%_ favorite`, workspace, project.ID)
+	favorite := create(fixtureCommandKey("catalog-favorite"), `Résumé 100\%_ favorite`, workspace, project.ID)
 	pin := protocol.SetFavoriteRequest{SessionID: favorite.ID, Preferences: protocol.Preferences{Version: favorite.Preferences.Version, Favorite: true}}
-	saved := r.must(delivery.SessionsSetFavorite, pin, "catalog-set-favorite").(*protocol.Preferences)
-	r.mustFail(delivery.SessionsSetFavorite, pin, "stale-pin", protocol.ErrRevisionConflict)
-	if replay := r.must(delivery.SessionsSetFavorite, pin, "catalog-set-favorite").(*protocol.Preferences); *replay != *saved {
+	saved := r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("catalog-set-favorite")).(*protocol.Preferences)
+	r.mustFail(delivery.SessionsSetFavorite, pin, fixtureCommandKey("stale-pin"), protocol.ErrVersionConflict)
+	if replay := r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("catalog-set-favorite")).(*protocol.Preferences); *replay != *saved {
 		t.Fatalf("pin replay advanced the version: %+v, originally %+v", replay, saved)
 	}
 	current := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: favorite.ID}, "").(*protocol.SessionInfo)
@@ -29,18 +29,18 @@ func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 		current.Version != favorite.Version || !current.UpdatedAt.Equal(favorite.UpdatedAt) || !current.LastActivityAt.Equal(favorite.LastActivityAt) {
 		t.Fatalf("pin changed session metadata or lost the preference: before=%+v after=%+v", favorite, current)
 	}
-	renamed := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: favorite.ID, Version: favorite.Version, Title: new(favorite.Title + " changed")}, "catalog-rename").(*protocol.Session)
+	renamed := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: favorite.ID, Version: favorite.Version, Title: new(favorite.Title + " changed")}, fixtureCommandKey("catalog-rename")).(*protocol.Session)
 	afterRename := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: favorite.ID}, "").(*protocol.SessionInfo)
 	if afterRename.Preferences != *saved || *renamed != afterRename.Session || !renamed.LastActivityAt.Equal(favorite.LastActivityAt) {
 		t.Fatalf("rename changed preferences or activity: %+v", renamed)
 	}
-	older := create("catalog-older", `Résumé 100\%_ older`, workspace, project.ID)
-	newer := create("catalog-newer", `Résumé 100\%_ newer`, workspace, project.ID)
-	create("catalog-wildcard", `Résumé 100\XX wildcard`, workspace, project.ID)
-	create("catalog-other-project", `Résumé 100\%_ outside project`, workspace, "")
-	create("catalog-other-workspace", `Résumé 100\%_ outside workspace`, protocol.WorkspaceRef{Path: t.TempDir()}, project.ID)
+	older := create(fixtureCommandKey("catalog-older"), `Résumé 100\%_ older`, workspace, project.ID)
+	newer := create(fixtureCommandKey("catalog-newer"), `Résumé 100\%_ newer`, workspace, project.ID)
+	create(fixtureCommandKey("catalog-wildcard"), `Résumé 100\XX wildcard`, workspace, project.ID)
+	create(fixtureCommandKey("catalog-other-project"), `Résumé 100\%_ outside project`, workspace, "")
+	create("catalog-other-workspace", `Résumé 100\%_ outside workspace`, t.TempDir(), project.ID)
 
-	r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: older.ID, Version: older.Version, Title: new(older.Title + " renamed")}, "catalog-rename-old")
+	r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: older.ID, Version: older.Version, Title: new(older.Title + " renamed")}, fixtureCommandKey("catalog-rename-old"))
 	query := protocol.ListSessionsRequest{
 		PageQuery: protocol.PageQuery{Limit: new(1)}, Search: `RÉSUMÉ 100\%_`,
 		ProjectID: project.ID, WorkspaceID: favorite.WorkspaceID,
@@ -53,9 +53,17 @@ func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	if len(page.Data) != 1 || page.Data[0].ID != newer.ID || page.NextCursor == "" {
 		t.Fatalf("the filtered catalog did not start with the newest unpinned conversation: %+v", page)
 	}
+	continuation := unpinned
+	continuation.Cursor = page.NextCursor
+	continuation.Limit = new(5)
+	poMCPOpen(t, testRuntimeConfig(t)).mustFail(delivery.SessionsList, continuation, "", protocol.ErrCursorInvalid)
+	next := r.must(delivery.SessionsList, continuation, "").(*protocol.Page[protocol.SessionCard])
+	if len(next.Data) != 1 || next.Data[0].ID != older.ID || next.NextCursor != "" {
+		t.Fatalf("resized page lost the original position: %+v", next)
+	}
 	changedFilter := query
 	changedFilter.Cursor = page.NextCursor
-	r.mustFail(delivery.SessionsList, changedFilter, "", protocol.ErrInvalidParams)
+	r.mustFail(delivery.SessionsList, changedFilter, "", protocol.ErrCursorInvalid)
 	for _, want := range []string{favorite.ID, newer.ID, older.ID} {
 		page := r.must(delivery.SessionsList, query, "").(*protocol.Page[protocol.SessionCard])
 		if len(page.Data) != 1 || page.Data[0].ID != want {
@@ -66,14 +74,31 @@ func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 		}
 		query.Cursor = page.NextCursor
 		if want == favorite.ID {
-			r.must(delivery.SessionsDelete, deletionRequest(t, r.api, want), "catalog-remove-anchor")
+			r.must(delivery.SessionsDelete, deletionRequest(t, r.api, want), fixtureCommandKey("catalog-remove-anchor"))
 		}
+	}
+	// A later page cannot repeat a pin that moved down or include a
+	// conversation opened after the favorite boundary.
+	pin = protocol.SetFavoriteRequest{SessionID: older.ID, Preferences: protocol.Preferences{Version: older.Preferences.Version, Favorite: true}}
+	pinned := r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("pin-older-conversation")).(*protocol.Preferences)
+	query.Cursor = ""
+	head := r.must(delivery.SessionsList, query, "").(*protocol.Page[protocol.SessionCard])
+	if len(head.Data) != 1 || head.Data[0].ID != older.ID || head.NextCursor == "" {
+		t.Fatalf("missing pin: %+v", head)
+	}
+	pin.Version, pin.Favorite = pinned.Version, false
+	r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("move-pin-to-recent"))
+	create(fixtureCommandKey("catalog-later-unpinned"), `Résumé 100\%_ opened later`, workspace, project.ID)
+	query.PageQuery = protocol.PageQuery{Cursor: head.NextCursor}
+	tail := r.must(delivery.SessionsList, query, "").(*protocol.Page[protocol.SessionCard])
+	if len(tail.Data) != 1 || tail.Data[0].ID != newer.ID || tail.NextCursor != "" {
+		t.Fatalf("changed catalog crossed the first read: %+v", tail)
 	}
 }
 
 func deletionRequest(t *testing.T, api *protocolFixture, id string) protocol.DeleteSessionRequest {
 	t.Helper()
-	current, err := api.GetSession(t.Context(), id)
+	current, err := api.query[*protocol.SessionInfo](t.Context(), "sessions.get", protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +122,14 @@ func TestDeletionProtectsTheReviewedHistory(t *testing.T) {
 	r.mustFail(delivery.SessionsDelete, foreign, "delete-another-history", protocol.ErrHistoryChanged)
 	changed := original
 	changed.ExpectedLatestRootID = new("another-root")
-	r.mustFail(delivery.SessionsDelete, changed, "delete-another-root", protocol.ErrRevisionConflict)
+	r.mustFail(delivery.SessionsDelete, changed, fixtureCommandKey("delete-another-root"), protocol.ErrVersionConflict)
 	r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: opened.ID, Version: opened.Version, Title: new("renamed after review")}, "rename-before-deletion")
-	r.mustFail(delivery.SessionsDelete, original, "delete-before-rename", protocol.ErrRevisionConflict)
+	r.mustFail(delivery.SessionsDelete, original, fixtureCommandKey("delete-before-rename"), protocol.ErrVersionConflict)
 	target := deletionRequest(t, r.api, opened.ID)
 	removed := r.must(delivery.SessionsDelete, target, "delete-reviewed-history").(*protocol.Removed)
 	replay := r.must(delivery.SessionsDelete, target, "delete-reviewed-history").(*protocol.Removed)
 	if removed.ID != opened.ID || removed.RemovedAt.IsZero() || *replay != *removed {
 		t.Fatalf("deletion receipts = %+v, %+v", removed, replay)
 	}
-	r.mustFail(delivery.SessionsDelete, target, "delete-absent-session", protocol.ErrSessionNotFound)
+	r.mustFail(delivery.SessionsDelete, target, fixtureCommandKey("delete-absent-session"), protocol.ErrNotFound)
 }

@@ -7,7 +7,7 @@
 // What each call MEANS lives in wireCheck.ts. This file only says which rule
 // applies where.
 
-import { absent, allOf, anyOf, anything, array, distinctViolations, enumOf, fields, flag, ifThen, integer, literal, maxItems, maxLength, maximum, minItems, minLength, minProperties, minimum, nullable, numeric, object, oneOf, pattern, projectWireValue, propertyNames, record, ref, text, uniqueItems } from "../validation/wireCheck";
+import { absent, allOf, anyOf, anything, array, distinctViolations, enumOf, fields, flag, ifThen, integer, literal, maxItems, maxLength, maximum, minItems, minLength, minimum, nullable, numeric, object, oneOf, pattern, projectWireValue, record, ref, text, uniqueItems } from "../validation/wireCheck";
 import type { WireCheck, WireViolation } from "../validation/wireCheck";
 
 import type { WireMethodName } from "./wire.methods.generated";
@@ -16,71 +16,84 @@ import type * as Wire from "./wire.generated";
 
 /** Every shape the protocol publishes. */
 export type WireTypeName =
-  | "AcquirePluginComponentRequest"
+  | "AccessMode"
+  | "AcquireComponentRequest"
   | "Action"
-  | "AgentDoc"
-  | "AgentDocScope"
-  | "AnnotationSource"
+  | "Actor"
+  | "ActorKind"
+  | "Annotation"
   | "Answer"
   | "AnswerDecision"
   | "AnswerSet"
   | "AppliedChange"
-  | "ApplyWorktreeHandoffRequest"
   | "ApprovalMode"
   | "ApprovalPreview"
   | "ApprovalRuleDecision"
   | "ApprovalRuleScope"
   | "ApprovalSubjectType"
-  | "ArtifactDecision"
-  | "ArtifactInput"
-  | "ArtifactItem"
-  | "ArtifactOutcome"
-  | "ArtifactPlanReview"
-  | "ArtifactProblem"
-  | "ArtifactProblemType"
-  | "ArtifactRun"
-  | "ArtifactSession"
-  | "ArtifactToolResult"
-  | "BackgroundEvent"
-  | "BackgroundSource"
+  | "Archive"
+  | "ArchiveBlob"
+  | "ArchiveCitations"
+  | "ArchiveItem"
+  | "ArchiveResult"
+  | "ArchiveRun"
+  | "ArchiveSession"
+  | "Asset"
+  | "AssetPurpose"
+  | "Attempt"
+  | "AttemptState"
+  | "Background"
+  | "BackgroundPolicy"
+  | "BackgroundRun"
   | "BindingKind"
   | "Block"
   | "BlockKind"
+  | "BodyState"
+  | "Boundary"
+  | "BoundaryPosition"
   | "CallPluginRequest"
-  | "CallPluginResponse"
   | "CancelRunRequest"
   | "Cancellation"
   | "CancellationState"
-  | "CapabilityRequirement"
-  | "CapabilityRequirementType"
+  | "CatalogEntry"
+  | "CatalogEvent"
+  | "CatalogResync"
+  | "CatalogStart"
+  | "ChangeKind"
   | "ChangeStatus"
+  | "Changes"
+  | "Checkout"
   | "Choice"
+  | "ChooseRoleRequest"
   | "Citation"
   | "CitationSource"
-  | "ClientCapabilities"
-  | "ClientInfo"
-  | "ClosePluginBrowserRealmRequest"
   | "CommandBody"
   | "CommandDecision"
   | "CommandIn"
   | "CommandLookup"
   | "CommandOutputPage"
   | "CommandResult"
+  | "Comparison"
+  | "ComparisonAfter"
+  | "ComparisonBefore"
+  | "ComparisonMode"
+  | "ComponentContext"
   | "ComponentPlacement"
   | "ComponentScope"
+  | "ComposeRequest"
+  | "Composition"
   | "Condition"
   | "ConfigurePluginRequest"
+  | "Confirmation"
   | "Content"
-  | "ContentBlock"
-  | "ContentBlockType"
   | "ContentDecision"
+  | "ContentPurpose"
   | "ContractDoc"
-  | "ContributionSource"
-  | "CreateMCPAuthorizationAttemptRequest"
   | "CreateProjectRequest"
   | "CreateSessionRequest"
-  | "CreateTaskWorktreeRequest"
+  | "CreateTaskRequest"
   | "Current"
+  | "DecisionState"
   | "DeleteSessionRequest"
   | "Delivery"
   | "DeliveryOrigin"
@@ -88,51 +101,42 @@ export type WireTypeName =
   | "DependencyState"
   | "Diagnostic"
   | "Diff"
-  | "DiffBaseline"
-  | "DiffBaselineType"
-  | "DiffBudget"
+  | "DiffFile"
   | "DiffFormat"
-  | "DiffMode"
+  | "DiffReason"
   | "DiffRow"
-  | "DiffRowType"
-  | "DiffRows"
+  | "DiffRowKind"
   | "DiscoverResponse"
-  | "DroppedRun"
+  | "DiscoverSkillsRequest"
+  | "Discovered"
+  | "DraftUnavailable"
   | "Effect"
   | "EffectState"
   | "EffectiveMode"
   | "EndpointPolicy"
+  | "Executable"
   | "ExportFormat"
-  | "ExportSessionRequest"
-  | "ExportSessionResponse"
-  | "ExportTrajectoryRequest"
-  | "ExportTrajectoryResponse"
+  | "ExportHistoryRequest"
+  | "Exported"
   | "FailureData"
   | "FailurePolicy"
-  | "FeatureCapability"
-  | "FeaturePreference"
   | "FeedbackRequest"
   | "FeedbackTarget"
   | "Field"
-  | "FieldError"
   | "FieldKind"
-  | "FileContent"
-  | "FileDiff"
+  | "FileChange"
   | "FileEntry"
-  | "FileEntryType"
-  | "FileListCoverage"
-  | "FileListPage"
-  | "FileStatus"
-  | "FileVersion"
-  | "ForkSessionRequest"
-  | "ForkWorktreeConfirmation"
+  | "FileKind"
+  | "FileRead"
+  | "Files"
+  | "Forked"
   | "Gate"
   | "GateOperation"
   | "GateVerdict"
   | "GenerationParams"
+  | "GetBackgroundRequest"
   | "GetCommandRequest"
   | "GetDiffRequest"
-  | "GetGoalRequest"
   | "GetInputRequest"
   | "GetItemRequest"
   | "GetModelRoleRequest"
@@ -144,22 +148,29 @@ export type WireTypeName =
   | "GetSessionRequest"
   | "GetSessionSnapshotRequest"
   | "Goal"
+  | "GoalEnd"
+  | "GoalEndCause"
   | "GoalReason"
   | "GoalReasonCode"
+  | "GoalSlot"
   | "GoalStatus"
   | "GoalTarget"
   | "GoalUsage"
-  | "GrepCoverage"
-  | "GrepMatch"
-  | "GrepRequest"
-  | "GrepResult"
+  | "Guidance"
+  | "GuidanceScope"
   | "HTTPProblem"
+  | "Handoff"
+  | "HandoffRequest"
+  | "HistoryKind"
+  | "HistoryOperationRequest"
+  | "HistoryPreview"
+  | "HistoryProposal"
+  | "Hook"
   | "HookEvent"
-  | "HookInfo"
   | "HookScope"
-  | "HooksListResult"
-  | "ImportSessionRequest"
-  | "ImportSessionResponse"
+  | "Hooks"
+  | "IdentityKind"
+  | "IdentityMap"
   | "InputBlock"
   | "InputDisposition"
   | "InputKind"
@@ -167,151 +178,150 @@ export type WireTypeName =
   | "InputRecord"
   | "InspectToolRequest"
   | "InstallPluginRequest"
-  | "InterruptType"
+  | "InvalidateContributionRequest"
+  | "Invalidation"
   | "Invocation"
+  | "InvocationTarget"
   | "Item"
   | "ItemBody"
   | "ItemBodyType"
-  | "ItemFields"
   | "ItemKind"
   | "ItemOrder"
   | "ItemReadWindow"
   | "ItemState"
-  | "ItemStatus"
-  | "ItemType"
+  | "ListAttemptsRequest"
+  | "ListChangesRequest"
+  | "ListCompositionsRequest"
   | "ListFilesRequest"
-  | "ListHooksRequest"
+  | "ListGuidanceRequest"
   | "ListInputsRequest"
+  | "ListInvocationsRequest"
   | "ListItemsRequest"
-  | "ListModelEndpointsRequest"
-  | "ListModelInvocationsRequest"
+  | "ListMCPExposureRequest"
+  | "ListMCPServersRequest"
+  | "ListMCPToolsRequest"
+  | "ListManagedSkillsRequest"
   | "ListModelsRequest"
-  | "ListOfAgentDoc"
-  | "ListOfMCPServer"
-  | "ListOfMCPTool"
-  | "ListOfManagedSkill"
-  | "ListOfModel"
-  | "ListOfPluginBrowserRetention"
-  | "ListOfPluginComposition"
-  | "ListOfPluginInstallation"
-  | "ListOfPluginPointBinding"
-  | "ListOfPluginProviderSelection"
-  | "ListOfProvider"
-  | "ListOfSessionShell"
-  | "ListOfSkillProposal"
-  | "ListOfWorkspaceFileChange"
+  | "ListPluginCatalogRequest"
+  | "ListPluginsRequest"
   | "ListProjectsRequest"
+  | "ListProvidersRequest"
   | "ListRequestsRequest"
   | "ListResultsRequest"
+  | "ListRetentionRequest"
+  | "ListRolesRequest"
   | "ListRulesRequest"
   | "ListRunsRequest"
-  | "ListSessionTrajectoryRequest"
   | "ListSessionsRequest"
+  | "ListShellsRequest"
+  | "ListSkillProposalsRequest"
+  | "ListTasksRequest"
   | "ListToolsRequest"
+  | "ListTrajectoryRequest"
   | "ListWorkspacesRequest"
   | "LivenessStatus"
   | "Locator"
   | "LocatorKind"
+  | "LookupState"
   | "LossReason"
-  | "MCPAuthorizationAttempt"
-  | "MCPAuthorizationAttemptLimits"
-  | "MCPAuthorizationAttemptRef"
-  | "MCPAuthorizationAttemptStatus"
-  | "MCPAuthorizationAttemptStatusType"
-  | "MCPAuthorizationChange"
+  | "MCPAuthDetail"
+  | "MCPAuthorization"
+  | "MCPAuthorizationRequest"
+  | "MCPAuthorizationState"
   | "MCPConnection"
-  | "MCPConnectionInput"
-  | "MCPDirectoryTarget"
-  | "MCPEnvironmentChange"
-  | "MCPHeadersChange"
-  | "MCPListToolsRequest"
+  | "MCPConnectionWrite"
+  | "MCPExposure"
   | "MCPOrigin"
-  | "MCPOriginType"
-  | "MCPSecretChangeType"
   | "MCPServer"
-  | "MCPServerCandidate"
-  | "MCPServerID"
-  | "MCPServerRequest"
+  | "MCPServerDraft"
   | "MCPServerState"
-  | "MCPServerStateType"
-  | "MCPStatusProblem"
-  | "MCPStatusProblemType"
-  | "MCPTestOutcome"
-  | "MCPTestResult"
+  | "MCPServerTarget"
   | "MCPTool"
-  | "MCPToolExposure"
   | "MCPTransport"
   | "Maintenance"
   | "MaintenanceState"
   | "ManagedSkill"
+  | "Match"
   | "MatchField"
   | "MatchSubject"
   | "MessagePhase"
   | "Modality"
-  | "Model"
   | "ModelCapabilities"
-  | "ModelChoice"
-  | "ModelEndpointInvocation"
   | "ModelEndpointKind"
-  | "ModelInvocation"
+  | "ModelInfo"
   | "ModelInvocationState"
-  | "ModelInvocationUsage"
-  | "ModelPriceBand"
+  | "ModelMessage"
   | "ModelRole"
-  | "ModelTokenLimits"
-  | "ModelUsage"
   | "Money"
-  | "OpenPluginBrowserRealmRequest"
+  | "Observation"
+  | "OpenRealmRequest"
   | "OpenSetRequest"
   | "OperationBudget"
   | "Outcome"
+  | "PackageSource"
+  | "PackageSourceKind"
   | "PageContinuation"
+  | "PageOfAttempt"
+  | "PageOfBackgroundRun"
+  | "PageOfCatalogEntry"
+  | "PageOfComposition"
   | "PageOfDelivery"
+  | "PageOfExecutable"
+  | "PageOfFileChange"
+  | "PageOfFileEntry"
+  | "PageOfGuidance"
+  | "PageOfInvocation"
   | "PageOfItem"
-  | "PageOfModelEndpointInvocation"
-  | "PageOfModelInvocation"
+  | "PageOfMCPExposure"
+  | "PageOfMCPServer"
+  | "PageOfMCPTool"
+  | "PageOfManagedSkill"
+  | "PageOfMatch"
+  | "PageOfModelInfo"
+  | "PageOfPluginInstallation"
   | "PageOfProject"
+  | "PageOfProvider"
   | "PageOfRequest"
   | "PageOfResultRecord"
+  | "PageOfRetention"
+  | "PageOfRole"
   | "PageOfRule"
   | "PageOfRun"
   | "PageOfSessionCard"
+  | "PageOfShell"
+  | "PageOfSkill"
+  | "PageOfSkillProposal"
+  | "PageOfTaskTree"
   | "PageOfTool"
-  | "PageOfTrajectoryEntry"
+  | "PageOfTrace"
   | "PageOfUsageBucket"
   | "PageOfWorkspace"
   | "PageQuery"
+  | "PartialReason"
   | "PatchResult"
   | "Plan"
   | "PlanRef"
   | "PlanStatus"
   | "PlanStep"
+  | "PluginAssetRequest"
   | "PluginBackendRuntime"
   | "PluginBrowserAuthority"
   | "PluginBrowserContractKind"
   | "PluginBrowserContractMode"
   | "PluginBrowserContractRef"
   | "PluginBrowserExecution"
+  | "PluginBrowserExportDeclaration"
   | "PluginBrowserLocalExport"
   | "PluginBrowserObjectRef"
-  | "PluginBrowserRetention"
   | "PluginBrowserScopeRef"
-  | "PluginBrowserSession"
   | "PluginBrowserUseGrant"
   | "PluginCallFailure"
-  | "PluginCallRoute"
-  | "PluginChangeNotice"
+  | "PluginChunk"
   | "PluginClientComponent"
-  | "PluginCommandRequest"
-  | "PluginComponent"
-  | "PluginComponentChange"
   | "PluginComponentType"
-  | "PluginComposition"
-  | "PluginCompositionMember"
   | "PluginContribution"
   | "PluginDiagnostic"
   | "PluginDiagnosticCode"
-  | "PluginEnablement"
   | "PluginFailure"
   | "PluginInput"
   | "PluginInputState"
@@ -320,25 +330,18 @@ export type WireTypeName =
   | "PluginLocale"
   | "PluginLocaleCatalog"
   | "PluginOperation"
+  | "PluginOutput"
   | "PluginPoint"
-  | "PluginPointBinding"
-  | "PluginPointReference"
   | "PluginPointValue"
   | "PluginPresentation"
-  | "PluginProviderSelection"
   | "PluginRealization"
-  | "PluginRealizationType"
-  | "PluginRelease"
-  | "PluginReleaseRef"
-  | "PluginReleaseTracking"
   | "PluginRendererSelector"
-  | "PluginRequest"
+  | "PluginReply"
   | "PluginRequirement"
-  | "PluginResource"
   | "PluginServerDeclaration"
   | "PluginSkill"
+  | "PluginStart"
   | "PluginStreamEvent"
-  | "PluginStreamKind"
   | "PluginTerminalAction"
   | "PluginTerminalBinding"
   | "PluginTerminalColumn"
@@ -350,48 +353,49 @@ export type WireTypeName =
   | "PluginTheme"
   | "PluginThemeColors"
   | "PluginThemeScheme"
-  | "PluginValueChange"
-  | "PluginValueChangeType"
+  | "PointResult"
   | "Policy"
   | "Preferences"
   | "Preview"
+  | "PreviewChannel"
   | "PreviewDelta"
   | "PreviewEnd"
+  | "PreviewEndReason"
   | "PreviewRequest"
-  | "PreviewSessionForkRequest"
-  | "ProblemData"
+  | "PreviewRestoreRequest"
+  | "PriceBand"
+  | "Pricing"
+  | "Probe"
+  | "ProbeState"
   | "Project"
-  | "ProjectBackgroundActivity"
-  | "ProjectBackgroundPolicy"
-  | "ProjectBackgroundRun"
   | "Proposal"
+  | "ProposalStatus"
   | "Provider"
-  | "ProviderConfigChange"
-  | "ProviderConfigChangeType"
-  | "ProviderCredential"
-  | "ProviderCredentialRequirement"
+  | "ProviderEndpoint"
   | "ProviderKeySource"
-  | "ProviderTestOutcome"
-  | "ProviderTestResult"
+  | "Publication"
+  | "PublicationDecision"
+  | "PublicationState"
   | "PutRuleRequest"
-  | "Question"
   | "QuestionField"
   | "QuestionFieldType"
   | "QuestionOption"
-  | "RPCFailureData"
+  | "Range"
   | "ReadFileRequest"
+  | "ReadMode"
   | "ReadPluginLocaleRequest"
-  | "ReadPluginResourceRequest"
-  | "ReadSessionShellRequest"
   | "ReadinessState"
   | "ReadinessStatus"
+  | "Realm"
+  | "RealmClosure"
+  | "RealmOpened"
   | "Receipt"
-  | "RecordedToolInvocation"
   | "Recovery"
   | "Ref"
   | "Release"
   | "ReleaseDeclarations"
   | "ReleaseID"
+  | "ReleaseShellRequest"
   | "ReleaseSummary"
   | "RememberChoice"
   | "RemoveRuleRequest"
@@ -399,8 +403,8 @@ export type WireTypeName =
   | "RendererSelectorKind"
   | "Request"
   | "RequestKind"
-  | "RequestMeta"
   | "RequestOptions"
+  | "ResetReason"
   | "Resolution"
   | "ResolveBindingsRequest"
   | "ResolvePluginPointRequest"
@@ -410,17 +414,29 @@ export type WireTypeName =
   | "RespondRunRequest"
   | "Responded"
   | "ResponseNext"
-  | "RestoreType"
+  | "RestoreMode"
+  | "RestorePreview"
+  | "Restored"
+  | "RestoredDraft"
   | "Restrictions"
   | "ResultRecord"
   | "ResultShape"
+  | "ResyncReason"
+  | "Retention"
+  | "RetentionStatus"
   | "RetireCommandRequest"
   | "Retirement"
+  | "RetirementPrior"
+  | "ReviewLocation"
+  | "ReviewSide"
+  | "ReviewSkillRequest"
+  | "ReviseGoalRequest"
   | "Risk"
   | "RiskLevel"
+  | "Role"
   | "RoleModel"
-  | "RollbackSessionRequest"
-  | "RollbackSessionResponse"
+  | "RollbackResult"
+  | "RollbackScope"
   | "Root"
   | "Rule"
   | "RuleScope"
@@ -428,78 +444,73 @@ export type WireTypeName =
   | "RuleSpec"
   | "Run"
   | "RunActions"
-  | "RunCapabilities"
-  | "RunCapabilityFeature"
   | "RunDetail"
-  | "RunLoss"
-  | "RunMetrics"
   | "RunOptions"
   | "RunOutcomeType"
-  | "RunRef"
+  | "RunSettings"
   | "RunStatus"
-  | "RunSummary"
-  | "RuntimeEvent"
-  | "RuntimeEventNotification"
-  | "RuntimeEventType"
   | "RuntimeInfo"
   | "RuntimeLimits"
-  | "RuntimeSubscribeRequest"
-  | "RuntimeSubscribeResponse"
-  | "RuntimeTopic"
-  | "SafetyClass"
   | "ScriptCall"
   | "ScriptCallStatus"
   | "ScriptResult"
   | "ScriptStatus"
+  | "SealRealmRequest"
+  | "Search"
   | "SearchCoverage"
+  | "SearchField"
+  | "SearchFilesRequest"
   | "SearchHit"
   | "SearchResult"
-  | "SelectPluginProviderRequest"
+  | "SecretEdit"
+  | "SecretOperation"
+  | "SecretState"
+  | "SelectPluginRequest"
   | "ServerCapabilities"
   | "ServerInfo"
   | "Session"
-  | "SessionAnnotation"
-  | "SessionArtifact"
   | "SessionCard"
   | "SessionDefaults"
   | "SessionEvent"
-  | "SessionForkPreview"
   | "SessionInfo"
   | "SessionKey"
   | "SessionModel"
   | "SessionReset"
-  | "SessionShell"
-  | "SessionShellOutput"
-  | "SessionShellRequest"
   | "SessionStatus"
-  | "SessionTrajectory"
   | "SessionView"
   | "SetApprovalModeRequest"
+  | "SetBackgroundPolicyRequest"
   | "SetFavoriteRequest"
   | "SetHookTrustRequest"
   | "SetMCPToolExposureRequest"
   | "SetPlanModeRequest"
-  | "SetPluginCompositionRequest"
   | "SetPluginEnablementRequest"
   | "SetPluginReleaseTrackingRequest"
-  | "SetProjectBackgroundPolicyRequest"
   | "SetSessionDefaultsRequest"
+  | "SetSkillStateRequest"
+  | "Setup"
+  | "Shell"
+  | "ShellChannel"
+  | "ShellData"
+  | "ShellEvent"
   | "ShellExit"
+  | "ShellGap"
+  | "ShellKey"
+  | "ShellStart"
+  | "ShellState"
   | "Signature"
   | "Skill"
+  | "SkillDecision"
   | "SkillDetail"
   | "SkillDetailRequest"
-  | "SkillDiagnostic"
-  | "SkillDiscovery"
-  | "SkillInstallation"
-  | "SkillLifecycle"
-  | "SkillNameRequest"
+  | "SkillIssue"
   | "SkillProposal"
   | "SkillProposalOrigin"
-  | "SkillProposalRef"
   | "SkillProposalScope"
   | "SkillScope"
+  | "SkillState"
   | "Source"
+  | "Span"
   | "StagePluginRequest"
   | "StartGoalRequest"
   | "StartRunRequest"
@@ -507,91 +518,97 @@ export type WireTypeName =
   | "StartTargetKind"
   | "Started"
   | "SteerRunRequest"
-  | "SubscriptionLimits"
+  | "StopShellRequest"
+  | "Store"
+  | "StreamError"
   | "Target"
-  | "TaskWorktree"
-  | "TaskWorktreeCatalog"
-  | "TaskWorktreeCatalogRequest"
-  | "TaskWorktreeRequest"
+  | "TaskKey"
+  | "TaskTree"
   | "TerminalActionTarget"
   | "TerminalBindingSource"
   | "TerminalContext"
   | "TerminalFormKind"
   | "TerminalHostAction"
+  | "TestMCPServerRequest"
   | "TestProviderRequest"
+  | "TokenLimits"
   | "TokenUsage"
   | "Tool"
-  | "ToolAttempt"
-  | "ToolAttemptState"
   | "ToolCategory"
   | "ToolID"
   | "ToolOrigin"
-  | "ToolRef"
-  | "ToolRefType"
   | "ToolSafety"
-  | "TrajectoryEntry"
-  | "TrajectoryEntryType"
+  | "Topic"
+  | "TopicName"
+  | "Trace"
+  | "Trajectory"
+  | "TreeCatalog"
+  | "TreeState"
   | "Trigger"
   | "TriggerRef"
-  | "UnresolvedEffect"
-  | "UnresolvedEffectCause"
-  | "UpdateGoalRequest"
+  | "UninstallPluginRequest"
   | "UpdateMCPServerRequest"
   | "UpdateProjectRequest"
   | "UpdateProviderRequest"
   | "UpdateSessionRequest"
-  | "Usage"
   | "UsageBucket"
   | "UsageCompleteness"
   | "UsageCoverage"
   | "UsageDimension"
   | "UsageReport"
   | "UsageReportRequest"
-  | "UserInputOrigin"
+  | "Use"
   | "Value"
   | "ViewChange"
-  | "VisualDiff"
+  | "ViewSection"
   | "WatchKind"
+  | "WatchRuntimeRequest"
   | "WatchSessionRequest"
-  | "WatchSpec"
+  | "WatchShellRequest"
   | "WatchStart"
   | "Workspace"
-  | "WorkspaceCheckout"
-  | "WorkspaceCheckoutResult"
-  | "WorkspaceFileChange"
+  | "WorkspaceAccess"
   | "WorkspaceKind"
-  | "WorkspaceQuery"
-  | "WorkspaceRef"
+  | "WorkspaceRequest"
   | "WorkspaceState"
-  | "WorktreeHandoff"
-  | "WorktreeSetup"
+  | "WriteRef"
   ;
 
 const CHECKS: Record<WireTypeName, WireCheck> = {
-  AcquirePluginComponentRequest: object({
+  AccessMode: enumOf(["hostOwner", "roots"]),
+  AcquireComponentRequest: object({
     componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    context: ref(() => CHECKS.ComponentContext),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    operationId: allOf([text(), minLength(1)]),
-    parentUseId: text(),
-    realm: text(),
-  }, ["componentId", "digest", "installationId", "operationId", "realm"]),
+    parentUseId: allOf([text(), minLength(1)]),
+    realmId: allOf([text(), minLength(1)]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["componentId", "context", "installationId", "realmId", "release"]),
   Action: object({
     allowed: flag(),
     condition: ref(() => CHECKS.Condition),
     reason: text(),
   }, ["allowed"]),
-  AgentDoc: object({
-    path: allOf([text(), pattern("\\S")]),
-    scope: ref(() => CHECKS.AgentDocScope),
-  }, ["path", "scope"]),
-  AgentDocScope: enumOf(["cwd", "repositoryRoot", "home"]),
-  AnnotationSource: object({
-    contractRef: text(),
-    contribution: text(),
-    installationId: text(),
-    release: text(),
-  }, ["contractRef", "contribution", "installationId", "release"]),
+  Actor: object({
+    id: allOf([text(), minLength(1)]),
+    kind: ref(() => CHECKS.ActorKind),
+    source: ref(() => CHECKS.Source),
+  }, ["id", "kind"]),
+  ActorKind: enumOf(["owner", "component", "backend", "runtime"]),
+  Annotation: object({
+    author: ref(() => CHECKS.Actor),
+    block: integer(),
+    createdAt: text(),
+    digest: allOf([text(), minLength(1)]),
+    id: allOf([text(), minLength(1)]),
+    location: ref(() => CHECKS.ReviewLocation),
+    payload: anything(),
+    sessionId: allOf([text(), minLength(1)]),
+    source: ref(() => CHECKS.Source),
+    span: ref(() => CHECKS.Span),
+    supersedesId: text(),
+    target: ref(() => CHECKS.Ref),
+  }, ["author", "createdAt", "digest", "id", "payload", "sessionId", "source", "target"]),
   Answer: allOf([
     object({
       decision: ref(() => CHECKS.AnswerDecision),
@@ -654,10 +671,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     path: text(),
     status: ref(() => CHECKS.ChangeStatus),
   }, ["hunks", "path", "status"]),
-  ApplyWorktreeHandoffRequest: object({
-    digest: text(),
-    id: text(),
-  }, ["digest", "id"]),
   ApprovalMode: enumOf(["safe", "balanced", "auto", "yolo"]),
   ApprovalPreview: object({
     conflicts: array(text()),
@@ -669,419 +682,197 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ApprovalRuleDecision: enumOf(["allow", "deny"]),
   ApprovalRuleScope: enumOf(["session", "workspace", "global"]),
   ApprovalSubjectType: enumOf(["all", "exact", "glob"]),
-  ArtifactDecision: object({
-    at: text(),
-    by: ref(() => CHECKS.ResolvedBy),
-    proposalDigest: text(),
-    reason: text(),
-    ruleId: text(),
-    verdict: ref(() => CHECKS.AnswerDecision),
-  }, ["at", "by"]),
-  ArtifactInput: allOf([
+  Archive: object({
+    blobs: array(ref(() => CHECKS.ArchiveBlob)),
+    exportedAt: text(),
+    format: allOf([text(), pattern("^flame\\.session$")]),
+    inputs: array(ref(() => CHECKS.InputRecord)),
+    items: array(ref(() => CHECKS.ArchiveItem)),
+    messages: array(ref(() => CHECKS.ModelMessage)),
+    plan: ref(() => CHECKS.Plan),
+    revision: allOf([text(), pattern("^flame\\.archive\\.1$")]),
+    runs: array(ref(() => CHECKS.ArchiveRun)),
+    session: ref(() => CHECKS.ArchiveSession),
+    toolResults: array(ref(() => CHECKS.ArchiveResult)),
+  }, ["blobs", "exportedAt", "format", "inputs", "items", "messages", "revision", "runs", "session", "toolResults"]),
+  ArchiveBlob: object({
+    bytes: allOf([text(), minLength(1)]),
+    data: text(),
+    mediaType: allOf([text(), minLength(1)]),
+    sha256: allOf([text(), minLength(1)]),
+  }, ["bytes", "data", "mediaType", "sha256"]),
+  ArchiveCitations: object({
+    block: integer(),
+    values: array(ref(() => CHECKS.Citation)),
+  }, ["block", "values"]),
+  ArchiveItem: object({
+    body: ref(() => CHECKS.ItemBody),
+    citations: array(ref(() => CHECKS.ArchiveCitations)),
+    createdAt: text(),
+    droppedMessages: integer(),
+    fields: array(ref(() => CHECKS.QuestionField)),
+    finishedAt: text(),
+    id: allOf([text(), minLength(1)]),
+    kind: ref(() => CHECKS.ItemKind),
+    ordinal: allOf([text(), minLength(1)]),
+    proposal: ref(() => CHECKS.Plan),
+    revision: allOf([text(), minLength(1)]),
+    runId: allOf([text(), minLength(1)]),
+    state: ref(() => CHECKS.ItemState),
+  }, ["body", "createdAt", "finishedAt", "id", "kind", "ordinal", "revision", "runId", "state"]),
+  ArchiveResult: object({
+    bodySha: text(),
+    invocation: anything(),
+    itemId: allOf([text(), minLength(1)]),
+    modelOnlySha: text(),
+    result: anything(),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["invocation", "itemId", "result", "tool"]),
+  ArchiveRun: allOf([
     object({
-      data: text(),
-      label: text(),
-      mime: allOf([text(), pattern("^[^/]+/[^/]+")]),
-      name: text(),
-      text: allOf([text(), pattern("\\S")]),
-      type: ref(() => CHECKS.ContentBlockType),
-    }, []),
-    oneOf([
-      fields({
-        data: absent(),
-        label: absent(),
-        mime: absent(),
-        name: absent(),
-        type: literal("text"),
-      }, ["text", "type"]),
-      fields({
-        text: absent(),
-        type: literal("image"),
-      }, ["data", "mime", "type"]),
-      fields({
-        label: absent(),
-        text: absent(),
-        type: literal("attachment"),
-      }, ["data", "mime", "type"]),
-      fields({
-        data: absent(),
-        mime: absent(),
-        name: absent(),
-        type: literal("reference"),
-      }, ["label", "text", "type"]),
-    ]),
-  ]),
-  ArtifactItem: allOf([
-    object({
-      content: array(ref(() => CHECKS.ContentBlock)),
-      createdAt: text(),
-      decision: ref(() => CHECKS.ArtifactDecision),
-      droppedMessages: allOf([integer(), minimum("0")]),
-      durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-      error: ref(() => CHECKS.ArtifactProblem),
-      finishedAt: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      input: array(ref(() => CHECKS.ArtifactInput)),
-      inputOrigin: ref(() => CHECKS.UserInputOrigin),
-      phase: ref(() => CHECKS.MessagePhase),
-      question: ref(() => CHECKS.Question),
-      redacted: flag(),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      safetyClass: ref(() => CHECKS.SafetyClass),
+      activeMs: text(),
+      contextTokens: text(),
+      effects: array(ref(() => CHECKS.Effect)),
+      endedAt: text(),
+      id: allOf([text(), minLength(1)]),
+      messageMark: text(),
+      model: ref(() => CHECKS.SessionModel),
+      openingItemId: text(),
+      options: ref(() => CHECKS.RunSettings),
+      outcome: ref(() => CHECKS.Outcome),
+      parentRunId: text(),
+      requiredFeatures: array(text()),
+      rootRunId: allOf([text(), minLength(1)]),
+      spawnedByItemId: text(),
       startedAt: text(),
-      status: ref(() => CHECKS.ItemStatus),
-      summary: text(),
-      text: text(),
-      tool: ref(() => CHECKS.RecordedToolInvocation),
-      type: ref(() => CHECKS.ItemType),
-    }, []),
-    oneOf([
-      fields({
-        content: absent(),
-        decision: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("userMessage"),
-      }, ["createdAt", "id", "input", "inputOrigin", "runId", "status", "type"]),
-      fields({
-        decision: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed", "incomplete"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("agentMessage"),
-      }, ["content", "createdAt", "id", "phase", "runId", "status", "type"]),
-      fields({
-        content: absent(),
-        decision: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed", "incomplete"]),
-        summary: absent(),
-        tool: absent(),
-        type: literal("reasoning"),
-      }, ["createdAt", "id", "runId", "status", "text", "type"]),
-      fields({
-        content: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("question"),
-      }, ["createdAt", "id", "question", "runId", "status", "type"]),
-      fields({
-        content: absent(),
-        createdAt: absent(),
-        droppedMessages: absent(),
-        error: fields({
-          type: enumOf(["internal_error", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"]),
-        }, []),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        status: enumOf(["completed", "incomplete"]),
-        summary: absent(),
-        text: absent(),
-        type: literal("toolCall"),
-      }, ["id", "runId", "startedAt", "status", "tool", "type"]),
-      fields({
-        content: absent(),
-        decision: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        text: absent(),
-        tool: absent(),
-        type: literal("compaction"),
-      }, ["createdAt", "id", "runId", "status", "summary", "type"]),
-    ]),
-    ifThen(
-      fields({
-        status: literal("completed"),
-        type: literal("toolCall"),
-      }, ["status", "type"]),
-      fields({
-        error: absent(),
-      }, ["durationMillis", "finishedAt"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("incomplete"),
-        type: literal("toolCall"),
-      }, ["status", "type"]),
-      fields({}, ["finishedAt"]),
-    ),
-  ]),
-  ArtifactOutcome: allOf([
-    object({
-      detail: text(),
-      error: ref(() => CHECKS.ArtifactProblem),
-      loss: ref(() => CHECKS.RunLoss),
-      type: ref(() => CHECKS.RunOutcomeType),
-      unresolvedEffects: array(ref(() => CHECKS.UnresolvedEffect)),
-    }, []),
-    oneOf([
-      fields({
-        detail: absent(),
-        error: absent(),
-        loss: absent(),
-        type: literal("completed"),
-      }, ["type"]),
-      fields({
-        detail: absent(),
-        error: fields({
-          type: enumOf(["timeout"]),
-        }, []),
-        loss: absent(),
-        type: literal("timedOut"),
-      }, ["error", "type"]),
-      fields({
-        detail: absent(),
-        error: fields({
-          type: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit"]),
-        }, []),
-        loss: absent(),
-        type: literal("failed"),
-      }, ["error", "type"]),
-      fields({
-        error: absent(),
-        loss: absent(),
-        type: literal("canceled"),
-      }, ["type"]),
-      fields({
-        detail: absent(),
-        error: absent(),
-        type: literal("lost"),
-      }, ["loss", "type"]),
-    ]),
-  ]),
-  ArtifactPlanReview: object({
-    prompt: text(),
-    revision: allOf([integer(), minimum("0")]),
-    source: ref(() => CHECKS.ContributionSource),
-    steps: array(ref(() => CHECKS.PlanStep)),
-    updatedAt: text(),
-  }, ["prompt", "revision", "source", "steps", "updatedAt"]),
-  ArtifactProblem: allOf([
-    object({
-      detail: text(),
-      docUrl: text(),
-      retryAfterSeconds: allOf([integer(), minimum("1"), maximum("9223372036")]),
-      type: ref(() => CHECKS.ArtifactProblemType),
-    }, ["type"]),
-    ifThen(
-      fields({
-        type: literal("internal_error"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("agent_stuck"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("invalid_credentials"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("provider_rejected"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("model_call_limit"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("tool_rejected"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("tool_failed"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("child_run_canceled"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("tool_canceled"),
-      }, ["type"]),
-      fields({
-        retryAfterSeconds: absent(),
-      }, []),
-    ),
-  ]),
-  ArtifactProblemType: enumOf(["internal_error", "agent_stuck", "rate_limited", "invalid_credentials", "timeout", "provider_unavailable", "provider_rejected", "model_call_limit", "tool_rejected", "tool_failed", "child_run_canceled", "tool_canceled"]),
-  ArtifactRun: allOf([
-    object({
-      capabilities: ref(() => CHECKS.RunCapabilities),
-      contextTokens: allOf([integer(), minimum("0")]),
-      createdAt: text(),
-      finishedAt: text(),
-      generation: ref(() => CHECKS.GenerationParams),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      maxModelCalls: allOf([integer(), minimum("1")]),
-      messageMark: integer(),
-      metrics: ref(() => CHECKS.RunMetrics),
-      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      outcome: ref(() => CHECKS.ArtifactOutcome),
-      parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      spawnedByItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      updatedAt: text(),
-    }, ["createdAt", "finishedAt", "id", "metrics", "model", "outcome", "provider", "sessionId", "updatedAt"]),
-    ifThen(
-      fields({}, ["spawnedByItemId"]),
-      fields({
-        capabilities: absent(),
-        maxModelCalls: absent(),
-        messageMark: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({}, ["spawnedByItemId"]),
-      fields({}, ["parentRunId", "rootRunId"]),
-    ),
+      steps: integer(),
+      usage: ref(() => CHECKS.TokenUsage),
+    }, ["effects", "endedAt", "id", "model", "options", "outcome", "requiredFeatures", "rootRunId", "startedAt", "usage"]),
     ifThen(
       fields({}, ["parentRunId"]),
-      fields({}, ["rootRunId", "spawnedByItemId"]),
+      fields({
+        messageMark: absent(),
+        openingItemId: absent(),
+      }, ["spawnedByItemId"]),
     ),
     ifThen(
-      fields({}, ["rootRunId"]),
-      fields({}, ["parentRunId", "spawnedByItemId"]),
+      fields({}, ["spawnedByItemId"]),
+      fields({}, ["parentRunId"]),
     ),
   ]),
-  ArtifactSession: allOf([
-    object({
-      createdAt: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      title: text(),
-      updatedAt: text(),
-      workspace: ref(() => CHECKS.WorkspaceRef),
-    }, ["createdAt", "id", "title", "updatedAt", "workspace"]),
-    ifThen(
-      fields({}, ["provider"]),
-      fields({}, ["model"]),
-    ),
-    ifThen(
-      fields({}, ["model"]),
-      fields({}, ["provider"]),
-    ),
-    ifThen(
-      fields({}, ["reasoningEffort"]),
-      fields({}, ["model", "provider"]),
-    ),
-  ]),
-  ArtifactToolResult: object({
-    body: allOf([text(), minLength(1)]),
+  ArchiveSession: object({
     createdAt: text(),
-    id: allOf([text(), pattern("^[A-Z2-7]{2,64}$")]),
-    itemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    modelOnly: flag(),
-  }, ["body", "createdAt", "id", "itemId", "modelOnly"]),
-  BackgroundEvent: object({
-    id: text(),
-    name: text(),
-    projectId: text(),
+    favorite: flag(),
+    id: allOf([text(), minLength(1)]),
+    isolated: flag(),
+    model: ref(() => CHECKS.SessionModel),
+    projectLabel: text(),
     title: text(),
-    version: text(),
-  }, ["id", "name", "projectId", "title", "version"]),
-  BackgroundSource: object({
-    contribution: text(),
-    id: text(),
-    installationId: text(),
-    name: text(),
-    projectId: text(),
-    release: text(),
-    title: text(),
-    version: text(),
-  }, ["contribution", "id", "installationId", "name", "projectId", "release", "title", "version"]),
+    updatedAt: text(),
+    workspaceLabel: text(),
+  }, ["createdAt", "favorite", "id", "isolated", "title", "updatedAt"]),
+  Asset: object({
+    bytes: text(),
+    componentId: text(),
+    mediaType: text(),
+    path: text(),
+    purpose: ref(() => CHECKS.AssetPurpose),
+    sha256: text(),
+  }, ["bytes", "mediaType", "path", "purpose", "sha256"]),
+  AssetPurpose: enumOf(["module", "asset", "locale"]),
+  Attempt: allOf([
+    object({
+      actual: ref(() => CHECKS.SessionModel),
+      callId: allOf([text(), minLength(1)]),
+      caller: ref(() => CHECKS.Actor),
+      endedAt: text(),
+      endpoint: text(),
+      firstOutputMs: allOf([integer(), minimum("0")]),
+      id: allOf([text(), minLength(1)]),
+      index: allOf([integer(), minimum("1")]),
+      kind: ref(() => CHECKS.ModelEndpointKind),
+      pricing: ref(() => CHECKS.Pricing),
+      problem: ref(() => CHECKS.FailureData),
+      request: ref(() => CHECKS.Content),
+      response: ref(() => CHECKS.Content),
+      sentAt: text(),
+      startedAt: text(),
+      state: ref(() => CHECKS.AttemptState),
+      usage: ref(() => CHECKS.TokenUsage),
+    }, ["actual", "callId", "caller", "endpoint", "id", "index", "kind", "startedAt", "state"]),
+    ifThen(
+      fields({
+        state: literal("reserved"),
+      }, ["state"]),
+      fields({
+        endedAt: absent(),
+        pricing: absent(),
+        problem: absent(),
+        response: absent(),
+        sentAt: absent(),
+        usage: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("sent"),
+      }, ["state"]),
+      fields({
+        endedAt: absent(),
+      }, ["sentAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("succeeded"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("unknown"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("notSent"),
+      }, ["state"]),
+      fields({
+        pricing: absent(),
+        response: absent(),
+        sentAt: absent(),
+        usage: absent(),
+      }, ["endedAt"]),
+    ),
+  ]),
+  AttemptState: enumOf(["reserved", "sent", "succeeded", "failed", "unknown", "notSent"]),
+  Background: object({
+    active: integer(),
+    admittedToday: integer(),
+    dailyResetAt: text(),
+    policy: ref(() => CHECKS.BackgroundPolicy),
+    recent: ref(() => CHECKS.PageOfBackgroundRun),
+  }, ["active", "admittedToday", "dailyResetAt", "policy", "recent"]),
+  BackgroundPolicy: object({
+    maxActive: integer(),
+    maxDailyRuns: integer(),
+    paused: flag(),
+    version: allOf([text(), minLength(1)]),
+  }, ["maxActive", "maxDailyRuns", "paused", "version"]),
+  BackgroundRun: object({
+    admittedAt: text(),
+    outcome: ref(() => CHECKS.Outcome),
+    runId: text(),
+    sessionId: text(),
+    status: ref(() => CHECKS.RunStatus),
+    trigger: ref(() => CHECKS.TriggerRef),
+  }, ["admittedAt", "runId", "sessionId", "status", "trigger"]),
   BindingKind: enumOf(["requirements", "composition"]),
   Block: allOf([
     object({
@@ -1134,22 +925,64 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   BlockKind: enumOf(["text", "image", "attachment", "link", "excerpt", "restricted"]),
-  CallPluginRequest: object({
-    input: allOf([text(), minLength(1)]),
-    route: ref(() => CHECKS.PluginCallRoute),
-  }, ["input", "route"]),
-  CallPluginResponse: allOf([
+  BodyState: enumOf(["included", "pending", "redacted", "expired", "notRequested", "secret"]),
+  Boundary: allOf([
     object({
-      failure: ref(() => CHECKS.PluginCallFailure),
-      output: allOf([text(), minLength(1)]),
-    }, []),
-    anyOf([fields({}, ["output"]), fields({}, ["failure"])]),
+      position: ref(() => CHECKS.BoundaryPosition),
+      runId: text(),
+    }, ["position"]),
     ifThen(
-      fields({}, ["failure"]),
       fields({
-        output: absent(),
+        position: literal("before"),
+      }, ["position"]),
+      fields({}, ["runId"]),
+    ),
+    ifThen(
+      fields({
+        position: literal("through"),
+      }, ["position"]),
+      fields({}, ["runId"]),
+    ),
+    ifThen(
+      fields({
+        position: literal("beginning"),
+      }, ["position"]),
+      fields({
+        runId: absent(),
       }, []),
     ),
+    ifThen(
+      fields({
+        position: literal("latest"),
+      }, ["position"]),
+      fields({
+        runId: absent(),
+      }, []),
+    ),
+  ]),
+  BoundaryPosition: enumOf(["beginning", "before", "through", "latest"]),
+  CallPluginRequest: allOf([
+    object({
+      input: anything(),
+      operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      source: ref(() => CHECKS.Source),
+      target: ref(() => CHECKS.Target),
+    }, ["input", "operation", "source", "target"]),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: pattern("^[^\\p{C}\\p{Z}]*$"),
+      }, []),
+    }, []),
   ]),
   CancelRunRequest: object({
     condition: allOf([text(), minLength(1)]),
@@ -1179,30 +1012,56 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   CancellationState: enumOf(["requested", "alreadyStopping", "alreadyEnded"]),
-  CapabilityRequirement: allOf([
-    object({
-      name: allOf([text(), minLength(1)]),
-      type: ref(() => CHECKS.CapabilityRequirementType),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("feature"),
-      }, ["name", "type"]),
-      fields({
-        type: literal("interruptType"),
-      }, ["name", "type"]),
-      fields({
-        type: literal("runtimeTopic"),
-      }, ["name", "type"]),
-    ]),
-  ]),
-  CapabilityRequirementType: enumOf(["feature", "interruptType", "runtimeTopic"]),
+  CatalogEntry: object({
+    catalogId: text(),
+    entryId: text(),
+    name: text(),
+    sha256: text(),
+    trusted: flag(),
+    version: text(),
+  }, ["catalogId", "entryId", "name", "sha256", "trusted", "version"]),
+  CatalogEvent: object({
+    invalidate: ref(() => CHECKS.Invalidation),
+    resync: ref(() => CHECKS.CatalogResync),
+  }, []),
+  CatalogResync: object({
+    reason: ref(() => CHECKS.ResyncReason),
+    topics: array(ref(() => CHECKS.Topic)),
+  }, ["reason", "topics"]),
+  CatalogStart: object({
+    readyAt: text(),
+    topics: array(ref(() => CHECKS.Topic)),
+  }, ["readyAt", "topics"]),
+  ChangeKind: enumOf(["added", "modified", "deleted", "renamed", "untracked", "conflict"]),
   ChangeStatus: enumOf(["added", "deleted", "modified", "moved"]),
+  Changes: object({
+    comparison: ref(() => CHECKS.Comparison),
+    items: array(ref(() => CHECKS.FileChange)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["comparison", "items"]),
+  Checkout: object({
+    branch: text(),
+    detached: flag(),
+    dirty: flag(),
+    head: text(),
+    linked: flag(),
+    observedAt: text(),
+    repositoryId: text(),
+    revision: text(),
+    upstreamBranch: text(),
+    upstreamUrl: text(),
+    workspaceId: text(),
+  }, ["detached", "dirty", "linked", "observedAt", "repositoryId", "revision", "workspaceId"]),
   Choice: object({
     description: text(),
     id: text(),
     label: text(),
   }, ["id", "label"]),
+  ChooseRoleRequest: object({
+    role: allOf([text(), minLength(1), maxLength(256)]),
+    selected: anyOf([ref(() => CHECKS.Source), literal(null)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["role", "selected", "version"]),
   Citation: object({
     quote: text(),
     source: ref(() => CHECKS.CitationSource),
@@ -1212,26 +1071,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     kind: text(),
     value: text(),
   }, ["kind", "value"]),
-  ClientCapabilities: object({
-    features: record(ref(() => CHECKS.FeaturePreference)),
-    interruptTypes: allOf([array(ref(() => CHECKS.InterruptType)), uniqueItems()]),
-  }, []),
-  ClientInfo: object({
-    name: allOf([text(), minLength(1)]),
-    version: allOf([text(), minLength(1)]),
-  }, ["name", "version"]),
-  ClosePluginBrowserRealmRequest: object({
-    credential: allOf([text(), minLength(1)]),
-  }, ["credential"]),
   CommandBody: object({
     refs: array(ref(() => CHECKS.Ref)),
-    state: text(),
+    state: ref(() => CHECKS.BodyState),
   }, ["refs", "state"]),
   CommandDecision: allOf([
     object({
+      effects: allOf([array(ref(() => CHECKS.Effect)), minItems(1)]),
       failure: ref(() => CHECKS.FailureData),
       receipt: ref(() => CHECKS.Receipt),
-      state: text(),
+      retryAfterMs: allOf([integer(), minimum("1")]),
+      state: ref(() => CHECKS.DecisionState),
       value: anything(),
     }, ["receipt", "state"]),
     ifThen(
@@ -1240,6 +1090,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["state"]),
       fields({
         failure: absent(),
+        retryAfterMs: absent(),
       }, ["value"]),
     ),
     ifThen(
@@ -1247,23 +1098,131 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         state: literal("failed"),
       }, ["state"]),
       fields({
+        retryAfterMs: absent(),
         value: absent(),
       }, ["failure"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("pending"),
+      }, ["state"]),
+      fields({
+        failure: absent(),
+        value: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("retired"),
+      }, ["state"]),
+      fields({
+        effects: absent(),
+        failure: absent(),
+        retryAfterMs: absent(),
+        value: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("unconfirmed"),
+      }, ["state"]),
+      allOf([
+        fields({
+          retryAfterMs: absent(),
+          value: absent(),
+        }, []),
+        anyOf([fields({}, ["failure"]), fields({}, ["effects"])]),
+      ]),
     ),
   ]),
   CommandIn: object({
     key: text(),
+    waitMs: allOf([integer(), minimum("0"), maximum("30000")]),
   }, ["key"]),
-  CommandLookup: object({
-    body: ref(() => CHECKS.CommandBody),
-    decision: ref(() => CHECKS.CommandDecision),
-    key: text(),
-    outcome: text(),
-    receipt: ref(() => CHECKS.Receipt),
-    rejection: ref(() => CHECKS.ProblemData),
-    retirement: ref(() => CHECKS.Retirement),
-    state: text(),
-  }, ["key", "state"]),
+  CommandLookup: allOf([
+    object({
+      body: ref(() => CHECKS.CommandBody),
+      decision: ref(() => CHECKS.CommandDecision),
+      key: allOf([text(), minLength(1)]),
+      outcome: ref(() => CHECKS.DecisionState),
+      receipt: ref(() => CHECKS.Receipt),
+      rejection: ref(() => CHECKS.FailureData),
+      retirement: ref(() => CHECKS.Retirement),
+      retryAfterMs: allOf([integer(), minimum("1")]),
+      state: ref(() => CHECKS.LookupState),
+    }, ["key", "state"]),
+    ifThen(
+      fields({
+        state: literal("absent"),
+      }, ["state"]),
+      fields({
+        body: absent(),
+        decision: absent(),
+        outcome: absent(),
+        receipt: absent(),
+        rejection: absent(),
+        retirement: absent(),
+        retryAfterMs: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("processing"),
+      }, ["state"]),
+      fields({
+        body: absent(),
+        decision: absent(),
+        outcome: absent(),
+        receipt: absent(),
+        rejection: absent(),
+        retirement: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("rejected"),
+      }, ["state"]),
+      fields({
+        body: absent(),
+        decision: absent(),
+        outcome: absent(),
+        retirement: absent(),
+        retryAfterMs: absent(),
+      }, ["receipt", "rejection"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("accepted"),
+      }, ["state"]),
+      fields({
+        rejection: absent(),
+        retirement: absent(),
+      }, ["body", "outcome", "receipt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("retired"),
+      }, ["state"]),
+      fields({
+        decision: absent(),
+        rejection: absent(),
+        retryAfterMs: absent(),
+      }, ["body", "retirement"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("expired"),
+      }, ["state"]),
+      fields({
+        body: absent(),
+        decision: absent(),
+        outcome: absent(),
+        rejection: absent(),
+        retirement: absent(),
+        retryAfterMs: absent(),
+      }, []),
+    ),
+  ]),
   CommandOutputPage: object({
     dropped: flag(),
     hasMore: flag(),
@@ -1277,85 +1236,144 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: text(),
     page: ref(() => CHECKS.CommandOutputPage),
   }, ["output"]),
+  Comparison: object({
+    after: ref(() => CHECKS.ComparisonAfter),
+    baseCommit: text(),
+    before: ref(() => CHECKS.ComparisonBefore),
+    branch: text(),
+    head: text(),
+    indexDigest: allOf([text(), minLength(1)]),
+    mode: ref(() => CHECKS.ComparisonMode),
+    repositoryId: allOf([text(), minLength(1)]),
+    revision: allOf([text(), minLength(1)]),
+    treeDigest: text(),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["after", "before", "indexDigest", "mode", "repositoryId", "revision", "workspaceId"]),
+  ComparisonAfter: enumOf(["index", "worktree"]),
+  ComparisonBefore: enumOf(["empty", "head", "index", "mergeBase"]),
+  ComparisonMode: enumOf(["all", "staged", "unstaged", "base"]),
+  ComponentContext: allOf([
+    object({
+      clientId: allOf([text(), minLength(1)]),
+      historyId: allOf([text(), minLength(1)]),
+      installationId: allOf([text(), minLength(1)]),
+      itemId: allOf([text(), minLength(1)]),
+      path: allOf([text(), minLength(1)]),
+      scope: ref(() => CHECKS.ComponentScope),
+      sessionId: allOf([text(), minLength(1)]),
+      version: allOf([text(), minLength(1)]),
+      workspaceId: allOf([text(), minLength(1)]),
+    }, []),
+    oneOf([
+      fields({
+        historyId: absent(),
+        installationId: absent(),
+        itemId: absent(),
+        path: absent(),
+        scope: literal("client"),
+        sessionId: absent(),
+        version: absent(),
+        workspaceId: absent(),
+      }, ["clientId", "scope"]),
+      fields({
+        clientId: absent(),
+        historyId: absent(),
+        itemId: absent(),
+        path: absent(),
+        scope: literal("installation"),
+        sessionId: absent(),
+        version: absent(),
+        workspaceId: absent(),
+      }, ["installationId", "scope"]),
+      fields({
+        clientId: absent(),
+        historyId: absent(),
+        installationId: absent(),
+        itemId: absent(),
+        path: absent(),
+        scope: literal("workspace"),
+        sessionId: absent(),
+        version: absent(),
+      }, ["scope", "workspaceId"]),
+      fields({
+        clientId: absent(),
+        historyId: absent(),
+        installationId: absent(),
+        itemId: absent(),
+        scope: literal("file"),
+        sessionId: absent(),
+      }, ["path", "scope", "version", "workspaceId"]),
+      fields({
+        clientId: absent(),
+        installationId: absent(),
+        itemId: absent(),
+        path: absent(),
+        scope: literal("session"),
+        version: absent(),
+        workspaceId: absent(),
+      }, ["historyId", "scope", "sessionId"]),
+      fields({
+        clientId: absent(),
+        installationId: absent(),
+        path: absent(),
+        scope: literal("toolResult"),
+        version: absent(),
+        workspaceId: absent(),
+      }, ["historyId", "itemId", "scope", "sessionId"]),
+    ]),
+  ]),
   ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
+  ComposeRequest: object({
+    contract: allOf([text(), minLength(1)]),
+    members: array(ref(() => CHECKS.Source)),
+    version: allOf([text(), minLength(1)]),
+  }, ["contract", "members", "version"]),
+  Composition: object({
+    candidates: array(ref(() => CHECKS.Source)),
+    contract: allOf([text(), minLength(1)]),
+    members: array(ref(() => CHECKS.Source)),
+    version: allOf([text(), minLength(1)]),
+  }, ["candidates", "contract", "members", "version"]),
   Condition: object({
     expiresAt: text(),
     token: text(),
   }, ["token"]),
-  ConfigurePluginRequest: object({
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    serverChanges: record(ref(() => CHECKS.PluginComponentChange)),
-    skillChanges: record(ref(() => CHECKS.PluginComponentChange)),
-    valueChanges: record(ref(() => CHECKS.PluginValueChange)),
-  }, ["digest", "installationId", "serverChanges", "skillChanges", "valueChanges"]),
+  ConfigurePluginRequest: allOf([
+    object({
+      inputs: record(ref(() => CHECKS.SecretEdit)),
+      installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+      release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      servers: record(flag()),
+      skills: record(flag()),
+      version: allOf([text(), minLength(1)]),
+    }, ["installationId", "release", "version"]),
+    anyOf([fields({}, ["inputs"]), fields({}, ["servers"]), fields({}, ["skills"])]),
+  ]),
+  Confirmation: object({
+    preview: ref(() => CHECKS.Preview),
+  }, ["preview"]),
   Content: object({
-    bytes: text(),
+    bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     expiresAt: text(),
-    mediaType: text(),
+    mediaType: allOf([text(), minLength(1)]),
     name: text(),
-    purpose: text(),
-    ref: text(),
-    sha256: text(),
+    purpose: ref(() => CHECKS.ContentPurpose),
+    ref: allOf([text(), pattern("^[A-Za-z0-9_-][A-Za-z0-9._-]*$")]),
+    sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     source: ref(() => CHECKS.Source),
   }, ["bytes", "mediaType", "purpose", "ref", "sha256"]),
-  ContentBlock: allOf([
-    object({
-      citations: array(ref(() => CHECKS.Citation)),
-      data: text(),
-      label: text(),
-      mime: allOf([text(), pattern("^[^/]+/[^/]+")]),
-      name: text(),
-      text: allOf([text(), pattern("\\S")]),
-      type: ref(() => CHECKS.ContentBlockType),
-    }, []),
-    oneOf([
-      fields({
-        data: absent(),
-        label: absent(),
-        mime: absent(),
-        name: absent(),
-        type: literal("text"),
-      }, ["text", "type"]),
-      fields({
-        citations: absent(),
-        text: absent(),
-        type: literal("image"),
-      }, ["data", "mime", "type"]),
-      fields({
-        citations: absent(),
-        label: absent(),
-        text: absent(),
-        type: literal("attachment"),
-      }, ["data", "mime", "type"]),
-      fields({
-        citations: absent(),
-        data: absent(),
-        mime: absent(),
-        name: absent(),
-        type: literal("reference"),
-      }, ["label", "text", "type"]),
-    ]),
-  ]),
-  ContentBlockType: enumOf(["text", "image", "attachment", "reference"]),
   ContentDecision: object({
     receipt: ref(() => CHECKS.Receipt),
-    state: text(),
+    state: ref(() => CHECKS.DecisionState),
     value: ref(() => CHECKS.Content),
   }, ["receipt", "state", "value"]),
+  ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "asset", "module", "file", "result", "draft", "contract"]),
   ContractDoc: object({
+    content: ref(() => CHECKS.Content),
     signatures: array(ref(() => CHECKS.Signature)),
     source: ref(() => CHECKS.Source),
-  }, ["signatures", "source"]),
-  ContributionSource: object({
-    contribution: text(),
-    installationId: text(),
-    release: text(),
-  }, ["contribution", "installationId", "release"]),
-  CreateMCPAuthorizationAttemptRequest: object({
-    server: ref(() => CHECKS.MCPServerID),
-  }, ["server"]),
+  }, ["source"]),
   CreateProjectRequest: object({
     instructions: text(),
     name: allOf([text(), pattern("\\S")]),
@@ -1366,11 +1384,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
-  CreateTaskWorktreeRequest: object({
-    base: text(),
+  CreateTaskRequest: object({
+    base: allOf([text(), minLength(1)]),
+    revision: allOf([text(), minLength(1)]),
     setup: text(),
-    source: ref(() => CHECKS.WorkspaceRef),
-  }, ["base", "source"]),
+    sourceId: allOf([text(), minLength(1)]),
+  }, ["base", "revision", "sourceId"]),
   Current: object({
     active: ref(() => CHECKS.Run),
     goal: ref(() => CHECKS.Goal),
@@ -1380,6 +1399,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     policy: ref(() => CHECKS.EffectiveMode),
     start: ref(() => CHECKS.Action),
   }, ["policy", "start"]),
+  DecisionState: enumOf(["done", "pending", "failed", "unconfirmed", "retired"]),
   DeleteSessionRequest: object({
     expectedLatestRootId: anyOf([text(), literal(null)]),
     historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1409,116 +1429,72 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: anything(),
     tool: ref(() => CHECKS.ToolID),
   }, ["observedAt", "output", "tool"]),
-  Diff: allOf([
-    object({
-      baseline: ref(() => CHECKS.DiffBaseline),
-      patch: text(),
-      rows: ref(() => CHECKS.DiffRows),
-      type: ref(() => CHECKS.DiffFormat),
-      visual: ref(() => CHECKS.VisualDiff),
-    }, []),
-    oneOf([
-      fields({
-        patch: absent(),
-        type: literal("rows"),
-        visual: absent(),
-      }, ["baseline", "rows", "type"]),
-      fields({
-        rows: absent(),
-        type: literal("raw"),
-        visual: absent(),
-      }, ["baseline", "patch", "type"]),
-      fields({
-        patch: absent(),
-        rows: absent(),
-        type: literal("visual"),
-      }, ["baseline", "type", "visual"]),
-    ]),
-  ]),
-  DiffBaseline: allOf([
-    object({
-      commit: allOf([text(), pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")]),
-      type: ref(() => CHECKS.DiffBaselineType),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("head"),
-      }, ["commit", "type"]),
-      fields({
-        type: literal("mergeBase"),
-      }, ["commit", "type"]),
-      fields({
-        commit: absent(),
-        type: literal("emptyTree"),
-      }, ["type"]),
-    ]),
-  ]),
-  DiffBaselineType: enumOf(["head", "mergeBase", "emptyTree"]),
-  DiffBudget: object({
-    bytes: allOf([integer(), minimum("1")]),
-    files: allOf([integer(), minimum("1")]),
-    rows: allOf([integer(), minimum("1")]),
-  }, ["bytes", "files", "rows"]),
-  DiffFormat: enumOf(["rows", "raw", "visual"]),
-  DiffMode: enumOf(["worktree", "base"]),
+  Diff: object({
+    comparison: ref(() => CHECKS.Comparison),
+    files: array(ref(() => CHECKS.DiffFile)),
+    format: ref(() => CHECKS.DiffFormat),
+    manifest: ref(() => CHECKS.Content),
+  }, ["comparison", "format"]),
+  DiffFile: object({
+    change: ref(() => CHECKS.FileChange),
+    reason: ref(() => CHECKS.DiffReason),
+    rows: array(ref(() => CHECKS.DiffRow)),
+    text: text(),
+  }, ["change"]),
+  DiffFormat: enumOf(["unified", "rows", "summary"]),
+  DiffReason: enumOf(["binary", "conflict", "empty", "summary", "nonUtf8"]),
   DiffRow: allOf([
     object({
-      code: text(),
+      kind: ref(() => CHECKS.DiffRowKind),
       leftLine: allOf([integer(), minimum("1")]),
       noNewline: flag(),
       rightLine: allOf([integer(), minimum("1")]),
       text: text(),
-      type: ref(() => CHECKS.DiffRowType),
     }, []),
     oneOf([
       fields({
-        code: absent(),
+        kind: literal("hunk"),
         leftLine: absent(),
-        noNewline: absent(),
         rightLine: absent(),
-        type: literal("hunk"),
-      }, ["text", "type"]),
+      }, ["kind", "noNewline", "text"]),
       fields({
-        text: absent(),
-        type: literal("context"),
-      }, ["code", "leftLine", "rightLine", "type"]),
+        kind: literal("context"),
+      }, ["kind", "leftLine", "noNewline", "rightLine", "text"]),
       fields({
+        kind: literal("added"),
         leftLine: absent(),
-        text: absent(),
-        type: literal("added"),
-      }, ["code", "rightLine", "type"]),
+      }, ["kind", "noNewline", "rightLine", "text"]),
       fields({
+        kind: literal("deleted"),
         rightLine: absent(),
-        text: absent(),
-        type: literal("deleted"),
-      }, ["code", "leftLine", "type"]),
+      }, ["kind", "leftLine", "noNewline", "text"]),
     ]),
   ]),
-  DiffRowType: enumOf(["hunk", "context", "added", "deleted"]),
-  DiffRows: object({
-    budget: ref(() => CHECKS.DiffBudget),
-    files: array(ref(() => CHECKS.FileDiff)),
-    truncated: flag(),
-  }, ["budget", "files", "truncated"]),
+  DiffRowKind: enumOf(["hunk", "context", "added", "deleted"]),
   DiscoverResponse: object({
+    actor: ref(() => CHECKS.Actor),
     build: allOf([text(), pattern("\\S")]),
-    defaultWorkspace: ref(() => CHECKS.WorkspaceRef),
-    features: record(ref(() => CHECKS.FeatureCapability)),
-    home: allOf([text(), pattern("\\S")]),
+    features: array(text()),
     instanceId: text(),
     limits: ref(() => CHECKS.RuntimeLimits),
-    methods: array(text()),
-    name: allOf([text(), pattern("\\S")]),
+    methods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
     revision: text(),
-    runtimeTopics: allOf([array(ref(() => CHECKS.RuntimeTopic)), uniqueItems()]),
     scope: allOf([text(), pattern("^idp_[0-9a-f]{32}$")]),
     serverTime: text(),
-    streamingMethods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
-  }, ["build", "defaultWorkspace", "features", "home", "instanceId", "limits", "methods", "name", "revision", "runtimeTopics", "scope", "serverTime", "streamingMethods"]),
-  DroppedRun: object({
-    run: ref(() => CHECKS.RunSummary),
-    userInput: array(ref(() => CHECKS.ArtifactInput)),
-  }, ["run"]),
+    store: ref(() => CHECKS.Store),
+    workspaceAccess: ref(() => CHECKS.WorkspaceAccess),
+  }, ["actor", "build", "features", "instanceId", "limits", "methods", "revision", "scope", "serverTime", "store", "workspaceAccess"]),
+  DiscoverSkillsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["workspaceId"]),
+  Discovered: object({
+    diagnostics: array(ref(() => CHECKS.SkillIssue)),
+    items: array(ref(() => CHECKS.Skill)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["diagnostics", "items"]),
+  DraftUnavailable: enumOf(["expired", "revoked", "removed", "noOpening"]),
   Effect: object({
     id: text(),
     kind: text(),
@@ -1542,51 +1518,62 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     example: text(),
     requiredSuffix: text(),
   }, ["example"]),
-  ExportFormat: enumOf(["md", "json"]),
-  ExportSessionRequest: object({
+  Executable: object({
+    enabled: flag(),
+    id: allOf([text(), minLength(1)]),
+    label: allOf([text(), minLength(1)]),
+    source: ref(() => CHECKS.ReleaseID),
+    version: allOf([text(), minLength(1)]),
+  }, ["enabled", "id", "label", "version"]),
+  ExportFormat: enumOf(["archive", "trajectory", "markdown"]),
+  ExportHistoryRequest: object({
     format: ref(() => CHECKS.ExportFormat),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
-  ExportSessionResponse: object({
-    artifact: ref(() => CHECKS.SessionArtifact),
+    historyId: allOf([text(), minLength(1)]),
+    includeChildren: flag(),
+    sessionId: allOf([text(), minLength(1)]),
+  }, ["format", "historyId", "sessionId"]),
+  Exported: object({
+    createdAt: text(),
+    file: ref(() => CHECKS.Content),
     format: ref(() => CHECKS.ExportFormat),
-    markdown: text(),
-  }, ["format"]),
-  ExportTrajectoryRequest: object({
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
-  ExportTrajectoryResponse: object({
-    trajectory: ref(() => CHECKS.SessionTrajectory),
-  }, ["trajectory"]),
-  FailureData: object({
-    code: text(),
-    effects: array(ref(() => CHECKS.Effect)),
-    field: text(),
-    limit: text(),
-    message: text(),
-    plugin: ref(() => CHECKS.PluginFailure),
-    recorded: flag(),
-    recovery: ref(() => CHECKS.Recovery),
-    ref: ref(() => CHECKS.Ref),
-    requestId: text(),
-    retryAfterMs: integer(),
-  }, ["code", "message", "recovery"]),
+    historyId: text(),
+    sessionId: text(),
+    throughRunId: text(),
+  }, ["createdAt", "file", "format", "historyId", "sessionId"]),
+  FailureData: allOf([
+    object({
+      code: allOf([text(), minLength(1)]),
+      effects: allOf([array(ref(() => CHECKS.Effect)), minItems(1)]),
+      field: allOf([text(), pattern("^(/([^~/]|~[01])*)+$")]),
+      limit: text(),
+      message: allOf([text(), minLength(1)]),
+      plugin: ref(() => CHECKS.PluginFailure),
+      recorded: flag(),
+      recovery: ref(() => CHECKS.Recovery),
+      ref: ref(() => CHECKS.Ref),
+      requestId: text(),
+      retryAfterMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+    }, ["code", "message", "recovery"]),
+    ifThen(
+      fields({
+        recovery: literal("wait"),
+      }, ["recovery"]),
+      fields({}, ["retryAfterMs"]),
+    ),
+  ]),
   FailurePolicy: enumOf(["advisory", "required"]),
-  FeatureCapability: object({
-    clientOptIn: flag(),
-    enabled: flag(),
-    requiredByRun: flag(),
-  }, ["clientOptIn", "enabled", "requiredByRun"]),
-  FeaturePreference: object({
-    enabled: flag(),
-  }, ["enabled"]),
   FeedbackRequest: object({
-    itemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    payload: allOf([text(), pattern("\\S")]),
-    runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    source: ref(() => CHECKS.ContributionSource),
-  }, ["payload"]),
+    block: integer(),
+    digest: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1)]),
+    location: ref(() => CHECKS.ReviewLocation),
+    payload: anything(),
+    sessionId: allOf([text(), minLength(1)]),
+    source: ref(() => CHECKS.Source),
+    span: ref(() => CHECKS.Span),
+    supersedesId: text(),
+    target: ref(() => CHECKS.Ref),
+  }, ["digest", "historyId", "payload", "sessionId", "source", "target"]),
   FeedbackTarget: object({
     digest: text(),
     ref: ref(() => CHECKS.Ref),
@@ -1605,169 +1592,101 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     required: flag(),
     sensitive: flag(),
   }, ["id", "kind", "label", "required", "sensitive"]),
-  FieldError: object({
-    detail: allOf([text(), minLength(1)]),
-    field: allOf([text(), minLength(1)]),
-  }, ["detail", "field"]),
   FieldKind: enumOf(["text", "integer", "boolean", "single", "multi"]),
-  FileContent: allOf([
+  FileChange: allOf([
     object({
-      content: text(),
-      endLine: allOf([integer(), minimum("1")]),
-      startLine: allOf([integer(), minimum("1")]),
-      totalLines: allOf([integer(), minimum("1")]),
-      truncated: flag(),
-      version: ref(() => CHECKS.FileVersion),
-    }, ["content", "totalLines", "version"]),
-    ifThen(
-      fields({}, ["startLine"]),
-      fields({}, ["endLine"]),
-    ),
-    ifThen(
-      fields({}, ["endLine"]),
-      fields({}, ["startLine"]),
-    ),
-  ]),
-  FileDiff: allOf([
-    object({
-      added: allOf([integer(), minimum("0")]),
+      addedLines: integer(),
+      afterDigest: text(),
+      beforeDigest: text(),
       binary: flag(),
-      nonUtf8Patch: flag(),
+      deletedLines: integer(),
+      id: allOf([text(), minLength(1)]),
+      kind: ref(() => CHECKS.ChangeKind),
+      nonUtf8: flag(),
+      oldPath: text(),
       path: allOf([text(), minLength(1)]),
-      previousPath: text(),
-      removed: allOf([integer(), minimum("0")]),
-      rows: array(ref(() => CHECKS.DiffRow)),
-      status: ref(() => CHECKS.FileStatus),
-    }, ["path", "rows", "status"]),
+      staged: flag(),
+      unstaged: flag(),
+    }, ["binary", "id", "kind", "nonUtf8", "path", "staged", "unstaged"]),
     ifThen(
       fields({
-        status: literal("renamed"),
-      }, ["status"]),
-      fields({}, ["previousPath"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("added"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("modified"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("deleted"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("untracked"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
+        kind: literal("renamed"),
+      }, ["kind"]),
+      fields({}, ["oldPath"]),
     ),
     ifThen(
       fields({
         binary: literal(true),
       }, ["binary"]),
       fields({
-        added: absent(),
-        removed: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("renamed"),
-      }, ["status"]),
-      fields({}, ["previousPath"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("added"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("modified"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("deleted"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("untracked"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        binary: literal(true),
-      }, ["binary"]),
-      fields({
-        added: absent(),
-        removed: absent(),
+        addedLines: absent(),
+        deletedLines: absent(),
       }, []),
     ),
   ]),
   FileEntry: object({
+    bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    ignored: flag(),
+    kind: ref(() => CHECKS.FileKind),
+    mediaType: text(),
     modifiedAt: text(),
-    name: allOf([text(), minLength(1)]),
     path: allOf([text(), minLength(1)]),
-    sizeBytes: allOf([integer(), minimum("0")]),
-    type: ref(() => CHECKS.FileEntryType),
-  }, ["modifiedAt", "name", "path", "type"]),
-  FileEntryType: enumOf(["file", "dir", "symlink"]),
-  FileListCoverage: object({
+    version: allOf([text(), minLength(1)]),
+  }, ["ignored", "kind", "path", "version"]),
+  FileKind: enumOf(["file", "directory", "symlink"]),
+  FileRead: allOf([
+    object({
+      bytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+      file: ref(() => CHECKS.Content),
+      firstLine: allOf([integer(), minimum("1")]),
+      lastLine: allOf([integer(), minimum("1")]),
+      mediaType: allOf([text(), minLength(1)]),
+      path: allOf([text(), minLength(1)]),
+      range: ref(() => CHECKS.Range),
+      sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      text: text(),
+      truncated: flag(),
+      version: allOf([text(), minLength(1)]),
+    }, ["bytes", "mediaType", "path", "range", "sha256", "truncated", "version"]),
+    anyOf([fields({}, ["text"]), fields({}, ["file"])]),
+    ifThen(
+      fields({}, ["text"]),
+      fields({
+        file: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({}, ["file"]),
+      fields({
+        firstLine: absent(),
+        lastLine: absent(),
+        text: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({}, ["firstLine"]),
+      fields({}, ["lastLine", "text"]),
+    ),
+    ifThen(
+      fields({}, ["lastLine"]),
+      fields({}, ["firstLine", "text"]),
+    ),
+  ]),
+  Files: object({
     budgetExhausted: flag(),
-    excludedEntries: integer(),
-    scannedEntries: integer(),
-  }, ["budgetExhausted", "excludedEntries", "scannedEntries"]),
-  FileListPage: object({
-    coverage: ref(() => CHECKS.FileListCoverage),
+    directory: text(),
+    excluded: integer(),
     items: array(ref(() => CHECKS.FileEntry)),
     next: allOf([text(), maxLength(65536)]),
-  }, ["coverage", "items"]),
-  FileStatus: enumOf(["added", "modified", "deleted", "renamed", "untracked"]),
-  FileVersion: object({
-    path: allOf([text(), pattern("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$")]),
-    sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-  }, ["path", "sha256"]),
-  ForkSessionRequest: object({
-    expectedWorkspacePath: text(),
-    fromRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    title: text(),
-    worktree: ref(() => CHECKS.ForkWorktreeConfirmation),
-  }, ["sessionId"]),
-  ForkWorktreeConfirmation: object({
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    id: allOf([text(), pattern("^[0-9a-f]{32}$")]),
-  }, ["digest", "id"]),
+    revision: allOf([text(), minLength(1)]),
+    scanned: integer(),
+  }, ["budgetExhausted", "directory", "excluded", "items", "revision", "scanned"]),
+  Forked: object({
+    remap: ref(() => CHECKS.Content),
+    session: ref(() => CHECKS.Session),
+    source: ref(() => CHECKS.SessionKey),
+    throughRunId: text(),
+  }, ["remap", "session", "source"]),
   Gate: object({
     cause: text(),
     operation: ref(() => CHECKS.GateOperation),
@@ -1782,31 +1701,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     temperature: allOf([numeric(), minimum("0"), maximum("2")]),
     topP: allOf([numeric(), minimum("0"), maximum("1")]),
   }, []),
+  GetBackgroundRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["projectId"]),
   GetCommandRequest: object({
     includeResult: flag(),
     key: text(),
-    waitMs: integer(),
+    waitMs: allOf([integer(), minimum("0"), maximum("30000")]),
   }, ["key"]),
-  GetDiffRequest: allOf([
-    object({
-      format: ref(() => CHECKS.DiffFormat),
-      limit: allOf([integer(), minimum("1")]),
-      mode: ref(() => CHECKS.DiffMode),
-      path: text(),
-      workspace: ref(() => CHECKS.WorkspaceRef),
-    }, ["workspace"]),
-    ifThen(
-      fields({
-        format: literal("raw"),
-      }, ["format"]),
-      fields({
-        limit: absent(),
-      }, []),
-    ),
-  ]),
-  GetGoalRequest: object({
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
+  GetDiffRequest: object({
+    changeIds: array(text()),
+    comparison: ref(() => CHECKS.Comparison),
+    format: ref(() => CHECKS.DiffFormat),
+  }, ["comparison", "format"]),
   GetInputRequest: object({
     historyId: text(),
     sessionId: text(),
@@ -1852,19 +1761,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["sessionId"]),
   Goal: allOf([
     object({
-      author: ref(() => CHECKS.ContributionSource),
+      author: ref(() => CHECKS.Source),
       createdAt: text(),
-      incarnationId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      currentRunId: text(),
+      goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      historyId: text(),
+      maxModelCalls: allOf([integer(), minimum("1")]),
+      model: ref(() => CHECKS.SessionModel),
       objective: allOf([text(), pattern("\\S")]),
-      provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
       reason: ref(() => CHECKS.GoalReason),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: text(),
       status: ref(() => CHECKS.GoalStatus),
       updatedAt: text(),
       used: ref(() => CHECKS.GoalUsage),
-    }, ["createdAt", "incarnationId", "objective", "sessionId", "status", "updatedAt", "used"]),
+      version: allOf([text(), minLength(1)]),
+    }, ["author", "createdAt", "goalId", "historyId", "objective", "sessionId", "status", "updatedAt", "used", "version"]),
     ifThen(
       fields({
         status: literal("active"),
@@ -1902,6 +1813,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["reason"]),
     ),
   ]),
+  GoalEnd: object({
+    author: ref(() => CHECKS.Source),
+    cause: ref(() => CHECKS.GoalEndCause),
+    endedAt: text(),
+    goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    used: ref(() => CHECKS.GoalUsage),
+  }, ["author", "cause", "endedAt", "goalId", "used"]),
+  GoalEndCause: enumOf(["fulfilled", "revised", "cleared"]),
   GoalReason: allOf([
     object({
       code: ref(() => CHECKS.GoalReasonCode),
@@ -1972,73 +1891,120 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
   ]),
   GoalReasonCode: enumOf(["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"]),
+  GoalSlot: object({
+    current: anyOf([ref(() => CHECKS.Goal), literal(null)]),
+    last: ref(() => CHECKS.GoalEnd),
+    version: allOf([text(), minLength(1)]),
+  }, ["current", "version"]),
   GoalStatus: enumOf(["active", "paused", "blocked", "completing"]),
   GoalTarget: object({
-    incarnationId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["incarnationId", "sessionId"]),
+    goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    historyId: text(),
+    sessionId: text(),
+    version: allOf([text(), minLength(1)]),
+  }, ["goalId", "historyId", "sessionId", "version"]),
   GoalUsage: object({
-    costUsd: allOf([numeric(), minimum("0")]),
-    runs: allOf([integer(), minimum("0")]),
-    steps: allOf([integer(), minimum("0")]),
-  }, ["runs", "steps"]),
-  GrepCoverage: object({
-    remainingPaths: allOf([integer(), minimum("0")]),
-    scannedFiles: allOf([integer(), minimum("0")]),
-    skippedFiles: allOf([integer(), minimum("0")]),
-    sourceBytes: allOf([integer(), minimum("0")]),
-  }, ["remainingPaths", "scannedFiles", "skippedFiles", "sourceBytes"]),
-  GrepMatch: object({
-    lineNumber: allOf([integer(), minimum("1")]),
-    path: allOf([text(), minLength(1)]),
-    text: text(),
-  }, ["lineNumber", "path", "text"]),
-  GrepRequest: object({
-    limit: allOf([integer(), minimum("1")]),
-    path: text(),
-    query: allOf([text(), minLength(1)]),
-    scanAll: flag(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["query", "workspace"]),
-  GrepResult: object({
-    complete: flag(),
-    coverage: ref(() => CHECKS.GrepCoverage),
-    matches: array(ref(() => CHECKS.GrepMatch)),
-    total: allOf([integer(), minimum("0")]),
-  }, ["complete", "coverage", "matches", "total"]),
+    calls: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    runs: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    usage: ref(() => CHECKS.TokenUsage),
+  }, ["calls", "runs", "usage"]),
+  Guidance: object({
+    active: flag(),
+    path: allOf([text(), pattern("\\S")]),
+    rootId: allOf([text(), minLength(1)]),
+    scope: ref(() => CHECKS.GuidanceScope),
+    version: allOf([text(), minLength(1)]),
+  }, ["active", "path", "rootId", "scope", "version"]),
+  GuidanceScope: enumOf(["cwd", "repositoryRoot", "home"]),
   HTTPProblem: object({
-    detail: text(),
-    status: integer(),
-    title: text(),
-    type: text(),
-  }, ["detail", "status", "title", "type"]),
-  HookEvent: enumOf(["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"]),
-  HookInfo: allOf([
+    failure: ref(() => CHECKS.FailureData),
+    requestId: allOf([text(), minLength(1)]),
+    supportedRevision: allOf([text(), minLength(1)]),
+  }, ["failure", "requestId"]),
+  Handoff: object({
+    conflicts: array(text()),
+    digest: text(),
+    patch: ref(() => CHECKS.Content),
+    plannedRoot: ref(() => CHECKS.Root),
+    preview: ref(() => CHECKS.Preview),
+    target: ref(() => CHECKS.Checkout),
+    task: ref(() => CHECKS.TaskTree),
+  }, ["conflicts", "digest", "patch", "preview", "target", "task"]),
+  HandoffRequest: object({
+    digest: allOf([text(), minLength(1)]),
+    preview: ref(() => CHECKS.Preview),
+  }, ["digest", "preview"]),
+  HistoryKind: enumOf(["fork", "rollback"]),
+  HistoryOperationRequest: object({
+    operationId: allOf([text(), minLength(1)]),
+    sessionId: allOf([text(), minLength(1)]),
+  }, ["operationId", "sessionId"]),
+  HistoryPreview: object({
+    affectedRoots: array(text()),
+    attachments: integer(),
+    effects: array(ref(() => CHECKS.Effect)),
+    files: ref(() => CHECKS.Comparison),
+    manifest: ref(() => CHECKS.Content),
+    openingItemId: text(),
+    preview: ref(() => CHECKS.Preview),
+    proposal: ref(() => CHECKS.HistoryProposal),
+    removed: integer(),
+    retained: integer(),
+    worktree: ref(() => CHECKS.Handoff),
+  }, ["affectedRoots", "attachments", "effects", "preview", "proposal", "removed", "retained"]),
+  HistoryProposal: allOf([
+    object({
+      boundary: ref(() => CHECKS.Boundary),
+      destination: ref(() => CHECKS.CreateSessionRequest),
+      historyId: allOf([text(), minLength(1)]),
+      kind: ref(() => CHECKS.HistoryKind),
+      newTask: flag(),
+      scope: ref(() => CHECKS.RollbackScope),
+      sessionId: allOf([text(), minLength(1)]),
+    }, ["boundary", "historyId", "kind", "sessionId"]),
+    ifThen(
+      fields({
+        kind: literal("fork"),
+      }, ["kind"]),
+      fields({
+        scope: absent(),
+      }, ["destination"]),
+    ),
+    ifThen(
+      fields({
+        kind: literal("rollback"),
+      }, ["kind"]),
+      fields({
+        destination: absent(),
+        newTask: absent(),
+      }, ["scope"]),
+    ),
+  ]),
+  Hook: allOf([
     object({
       active: flag(),
       command: text(),
       event: ref(() => CHECKS.HookEvent),
       failurePolicy: ref(() => CHECKS.FailurePolicy),
+      id: allOf([text(), minLength(1)]),
       inject: text(),
       matcher: text(),
       scope: ref(() => CHECKS.HookScope),
       source: allOf([text(), minLength(1)]),
-      timeoutMillis: allOf([integer(), minimum("0"), maximum("300000")]),
-    }, ["active", "event", "scope", "source"]),
+      timeoutMs: allOf([integer(), minimum("0"), maximum("300000")]),
+    }, ["active", "event", "failurePolicy", "id", "scope", "source", "timeoutMs"]),
     anyOf([fields({}, ["command"]), fields({}, ["inject"])]),
     ifThen(
       fields({}, ["command"]),
       fields({
         inject: absent(),
-      }, ["failurePolicy"]),
+      }, []),
     ),
     ifThen(
       fields({}, ["inject"]),
       fields({
         command: absent(),
-        failurePolicy: absent(),
         matcher: absent(),
-        timeoutMillis: absent(),
       }, []),
     ),
     ifThen(
@@ -2090,18 +2056,20 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
+  HookEvent: enumOf(["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"]),
   HookScope: enumOf(["global", "repository"]),
-  HooksListResult: object({
-    hooks: array(ref(() => CHECKS.HookInfo)),
-    repositoryRoot: text(),
-    repositoryTrusted: flag(),
-  }, ["hooks", "repositoryTrusted"]),
-  ImportSessionRequest: object({
-    artifact: ref(() => CHECKS.SessionArtifact),
-  }, ["artifact"]),
-  ImportSessionResponse: object({
-    session: ref(() => CHECKS.Session),
-  }, ["session"]),
+  Hooks: object({
+    items: array(ref(() => CHECKS.Hook)),
+    root: ref(() => CHECKS.Root),
+    trusted: flag(),
+    version: allOf([text(), minLength(1)]),
+  }, ["items", "trusted", "version"]),
+  IdentityKind: enumOf(["session", "run", "item", "request", "plan"]),
+  IdentityMap: object({
+    copy: text(),
+    kind: ref(() => CHECKS.IdentityKind),
+    original: text(),
+  }, ["copy", "kind", "original"]),
   InputBlock: allOf([
     object({
       alt: text(),
@@ -2142,15 +2110,89 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["arguments", "tool", "workspaceId"]),
   InstallPluginRequest: object({
     isolated: flag(),
-    source: allOf([text(), minLength(1), maxLength(4096)]),
+    source: ref(() => CHECKS.PackageSource),
   }, ["source"]),
-  InterruptType: enumOf(["approval", "question"]),
-  Invocation: object({
-    id: text(),
-    origin: text(),
-    parent: text(),
-    target: ref(() => CHECKS.Target),
-  }, ["id", "origin", "target"]),
+  InvalidateContributionRequest: object({
+    source: ref(() => CHECKS.Source),
+  }, ["source"]),
+  Invalidation: object({
+    at: text(),
+    changedPaths: allOf([array(text()), minItems(1), uniqueItems()]),
+    ref: ref(() => CHECKS.Ref),
+    topic: ref(() => CHECKS.Topic),
+  }, ["at", "topic"]),
+  Invocation: allOf([
+    object({
+      endedAt: text(),
+      firstOutputMs: allOf([integer(), minimum("0")]),
+      historyId: text(),
+      id: allOf([text(), minLength(1)]),
+      itemId: text(),
+      observedText: text(),
+      origin: text(),
+      problem: ref(() => CHECKS.FailureData),
+      requested: ref(() => CHECKS.SessionModel),
+      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: text(),
+      startedAt: text(),
+      state: ref(() => CHECKS.ModelInvocationState),
+      usage: ref(() => CHECKS.TokenUsage),
+    }, ["historyId", "id", "origin", "requested", "runId", "sessionId", "startedAt", "state"]),
+    ifThen(
+      fields({
+        state: literal("started"),
+      }, ["state"]),
+      fields({
+        endedAt: absent(),
+        firstOutputMs: absent(),
+        observedText: absent(),
+        problem: absent(),
+        usage: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("completed"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["endedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("unknown"),
+      }, ["state"]),
+      fields({
+        firstOutputMs: absent(),
+      }, ["endedAt"]),
+    ),
+  ]),
+  InvocationTarget: allOf([
+    object({
+      operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      source: ref(() => CHECKS.Source),
+      target: ref(() => CHECKS.Target),
+    }, ["operation", "source", "target"]),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: pattern("^[^\\p{C}\\p{Z}]*$"),
+      }, []),
+    }, []),
+  ]),
   Item: allOf([
     object({
       body: ref(() => CHECKS.ItemBody),
@@ -2392,132 +2434,129 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ItemBodyType: enumOf(["message", "tool", "prompt", "notice", "compaction", "deferred", "restricted"]),
-  ItemFields: object({
-    content: array(ref(() => CHECKS.ContentBlock)),
-    createdAt: text(),
-    decision: ref(() => CHECKS.ArtifactDecision),
-    droppedMessages: allOf([integer(), minimum("0")]),
-    durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-    finishedAt: text(),
-    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    input: array(ref(() => CHECKS.ArtifactInput)),
-    inputOrigin: ref(() => CHECKS.UserInputOrigin),
-    phase: ref(() => CHECKS.MessagePhase),
-    question: ref(() => CHECKS.Question),
-    redacted: flag(),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    safetyClass: ref(() => CHECKS.SafetyClass),
-    startedAt: text(),
-    status: ref(() => CHECKS.ItemStatus),
-    summary: text(),
-    text: text(),
-    type: ref(() => CHECKS.ItemType),
-  }, ["id", "runId", "status", "type"]),
   ItemKind: enumOf(["user", "assistant", "tool", "question", "planReview", "notice", "compaction"]),
   ItemOrder: enumOf(["asc", "desc"]),
   ItemReadWindow: object({
     itemBytes: allOf([integer(), minimum("1")]),
   }, []),
   ItemState: enumOf(["open", "settled", "failed", "canceled"]),
-  ItemStatus: enumOf(["running", "completed", "incomplete"]),
-  ItemType: enumOf(["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"]),
+  ListAttemptsRequest: object({
+    callId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+  }, ["callId"]),
+  ListChangesRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    mode: ref(() => CHECKS.ComparisonMode),
+    revision: text(),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["mode", "workspaceId"]),
+  ListCompositionsRequest: object({
+    contract: allOf([text(), minLength(1)]),
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+  }, []),
   ListFilesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
+    directory: text(),
     glob: text(),
     includeIgnored: flag(),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     nameQuery: text(),
-    path: text(),
     recursive: flag(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["workspace"]),
-  ListHooksRequest: object({
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["workspace"]),
+    revision: text(),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["directory", "workspaceId"]),
+  ListGuidanceRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["workspaceId"]),
   ListInputsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     disposition: ref(() => CHECKS.InputDisposition),
     historyId: text(),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     rootRunId: text(),
     sessionId: text(),
   }, ["historyId", "sessionId"]),
+  ListInvocationsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    historyId: text(),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: text(),
+  }, ["historyId", "runId", "sessionId"]),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     historyId: text(),
     includeChildren: flag(),
     itemBytes: allOf([integer(), minimum("1")]),
     kind: array(ref(() => CHECKS.ItemKind)),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     order: ref(() => CHECKS.ItemOrder),
     runId: text(),
     sessionId: text(),
   }, ["historyId", "sessionId"]),
-  ListModelEndpointsRequest: object({
+  ListMCPExposureRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
-    parentCallId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["parentCallId"]),
-  ListModelInvocationsRequest: object({
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    serverId: allOf([text(), minLength(1)]),
+  }, ["serverId"]),
+  ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["runId"]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    origin: ref(() => CHECKS.MCPOrigin),
+    serverId: allOf([text(), minLength(1)]),
+  }, []),
+  ListMCPToolsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    search: text(),
+    serverId: allOf([text(), minLength(1)]),
+  }, []),
+  ListManagedSkillsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    state: ref(() => CHECKS.SkillState),
+  }, []),
   ListModelsRequest: object({
-    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    capability: text(),
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    search: text(),
   }, ["provider"]),
-  ListOfAgentDoc: object({
-    items: array(ref(() => CHECKS.AgentDoc)),
-  }, ["items"]),
-  ListOfMCPServer: object({
-    items: array(ref(() => CHECKS.MCPServer)),
-  }, ["items"]),
-  ListOfMCPTool: object({
-    items: array(ref(() => CHECKS.MCPTool)),
-  }, ["items"]),
-  ListOfManagedSkill: object({
-    items: array(ref(() => CHECKS.ManagedSkill)),
-  }, ["items"]),
-  ListOfModel: object({
-    items: array(ref(() => CHECKS.Model)),
-  }, ["items"]),
-  ListOfPluginBrowserRetention: object({
-    items: array(ref(() => CHECKS.PluginBrowserRetention)),
-  }, ["items"]),
-  ListOfPluginComposition: object({
-    items: array(ref(() => CHECKS.PluginComposition)),
-  }, ["items"]),
-  ListOfPluginInstallation: object({
-    items: array(ref(() => CHECKS.PluginInstallation)),
-  }, ["items"]),
-  ListOfPluginPointBinding: object({
-    items: array(ref(() => CHECKS.PluginPointBinding)),
-  }, ["items"]),
-  ListOfPluginProviderSelection: object({
-    items: array(ref(() => CHECKS.PluginProviderSelection)),
-  }, ["items"]),
-  ListOfProvider: object({
-    items: array(ref(() => CHECKS.Provider)),
-  }, ["items"]),
-  ListOfSessionShell: object({
-    items: array(ref(() => CHECKS.SessionShell)),
-  }, ["items"]),
-  ListOfSkillProposal: object({
-    items: array(ref(() => CHECKS.SkillProposal)),
-  }, ["items"]),
-  ListOfWorkspaceFileChange: object({
-    items: array(ref(() => CHECKS.WorkspaceFileChange)),
-  }, ["items"]),
+  ListPluginCatalogRequest: object({
+    catalogId: allOf([text(), minLength(1)]),
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    search: text(),
+  }, []),
+  ListPluginsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    enabled: flag(),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+  }, []),
   ListProjectsRequest: object({
     archived: flag(),
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    search: text(),
+  }, []),
+  ListProvidersRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    enabled: flag(),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   ListRequestsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     historyId: text(),
     kind: ref(() => CHECKS.RequestKind),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
@@ -2525,15 +2564,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), maxLength(65536)]),
     historyId: text(),
     includeChildren: flag(),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     order: ref(() => CHECKS.ItemOrder),
     runId: text(),
     sessionId: text(),
     tool: ref(() => CHECKS.ToolID),
   }, ["tool"]),
+  ListRetentionRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    installationId: text(),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    realmId: text(),
+  }, []),
+  ListRolesRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    role: allOf([text(), minLength(1), maxLength(256)]),
+  }, []),
   ListRulesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     scope: ref(() => CHECKS.ApprovalRuleScope),
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     stale: flag(),
@@ -2543,39 +2593,64 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), maxLength(65536)]),
     historyId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     includeChildren: flag(),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     status: allOf([array(ref(() => CHECKS.RunStatus)), minItems(1), uniqueItems()]),
   }, []),
-  ListSessionTrajectoryRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    includeDescendants: flag(),
-    limit: allOf([integer(), minimum("1")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
   ListSessionsRequest: object({
     activity: ref(() => CHECKS.SessionStatus),
     cursor: allOf([text(), maxLength(65536)]),
     favorite: flag(),
     hasFailedChild: flag(),
     idPrefix: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     search: allOf([text(), maxLength(1024)]),
+    workspaceId: text(),
+  }, []),
+  ListShellsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    runId: text(),
+    sessionId: allOf([text(), minLength(1)]),
+    shellId: text(),
+    state: ref(() => CHECKS.ShellState),
+  }, ["sessionId"]),
+  ListSkillProposalsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    status: ref(() => CHECKS.ProposalStatus),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["workspaceId"]),
+  ListTasksRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    sourceId: text(),
+    taskId: text(),
     workspaceId: text(),
   }, []),
   ListToolsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     diagnosticOnly: flag(),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     sessionId: text(),
     workspaceId: text(),
   }, []),
+  ListTrajectoryRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    historyId: text(),
+    includeChildren: flag(),
+    itemId: text(),
+    kind: text(),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    runId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["historyId", "sessionId"]),
   ListWorkspacesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     projectId: text(),
     workspaceId: text(),
   }, []),
@@ -2604,369 +2679,301 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   LocatorKind: enumOf(["default", "hostPath", "root"]),
+  LookupState: enumOf(["absent", "processing", "rejected", "accepted", "retired", "expired"]),
   LossReason: enumOf(["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"]),
-  MCPAuthorizationAttempt: allOf([
+  MCPAuthDetail: allOf([
+    object({
+      attempt: ref(() => CHECKS.MCPAuthorization),
+      authorizationUrl: allOf([text(), minLength(1)]),
+    }, ["attempt"]),
+    ifThen(
+      fields({}, ["authorizationUrl"]),
+      fields({
+        attempt: fields({
+          state: enumOf(["authorizing"]),
+        }, []),
+      }, []),
+    ),
+  ]),
+  MCPAuthorization: allOf([
     object({
       createdAt: text(),
+      expiresAt: text(),
       finishedAt: text(),
       id: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
-      server: ref(() => CHECKS.MCPServerID),
-      status: ref(() => CHECKS.MCPAuthorizationAttemptStatus),
-    }, ["createdAt", "id", "server", "status"]),
+      problem: ref(() => CHECKS.FailureData),
+      serverId: allOf([text(), minLength(1)]),
+      state: ref(() => CHECKS.MCPAuthorizationState),
+      version: allOf([text(), minLength(1)]),
+    }, ["createdAt", "expiresAt", "id", "serverId", "state", "version"]),
     ifThen(
       fields({
-        status: fields({
-          type: literal("pending"),
-        }, ["type"]),
-      }, ["status"]),
+        state: literal("pending"),
+      }, ["state"]),
       fields({
         finishedAt: absent(),
       }, []),
     ),
     ifThen(
       fields({
-        status: fields({
-          type: literal("succeeded"),
-        }, ["type"]),
-      }, ["status"]),
+        state: literal("authorizing"),
+      }, ["state"]),
+      fields({
+        finishedAt: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("connected"),
+      }, ["state"]),
       fields({}, ["finishedAt"]),
     ),
     ifThen(
       fields({
-        status: fields({
-          type: literal("failed"),
-        }, ["type"]),
-      }, ["status"]),
+        state: literal("denied"),
+      }, ["state"]),
       fields({}, ["finishedAt"]),
     ),
     ifThen(
       fields({
-        status: fields({
-          type: literal("unconfirmed"),
-        }, ["type"]),
-      }, ["status"]),
+        state: literal("expired"),
+      }, ["state"]),
       fields({}, ["finishedAt"]),
     ),
     ifThen(
       fields({
-        status: fields({
-          type: literal("canceled"),
-        }, ["type"]),
-      }, ["status"]),
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["finishedAt"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("canceled"),
+      }, ["state"]),
       fields({}, ["finishedAt"]),
     ),
   ]),
-  MCPAuthorizationAttemptLimits: object({
-    retentionSeconds: allOf([integer(), minimum("1"), maximum("9223372036")]),
-  }, ["retentionSeconds"]),
-  MCPAuthorizationAttemptRef: object({
+  MCPAuthorizationRequest: object({
     attemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
   }, ["attemptId"]),
-  MCPAuthorizationAttemptStatus: allOf([
-    object({
-      error: ref(() => CHECKS.MCPStatusProblem),
-      type: ref(() => CHECKS.MCPAuthorizationAttemptStatusType),
-    }, []),
-    oneOf([
-      fields({
-        error: absent(),
-        type: literal("pending"),
-      }, ["type"]),
-      fields({
-        error: absent(),
-        type: literal("succeeded"),
-      }, ["type"]),
-      fields({
-        error: fields({
-          type: enumOf(["mcp_authorization_failed"]),
-        }, []),
-        type: literal("failed"),
-      }, ["error", "type"]),
-      fields({
-        error: absent(),
-        type: literal("canceled"),
-      }, ["type"]),
-      fields({
-        error: absent(),
-        type: literal("unconfirmed"),
-      }, ["type"]),
-    ]),
-  ]),
-  MCPAuthorizationAttemptStatusType: enumOf(["unconfirmed", "pending", "succeeded", "failed", "canceled"]),
-  MCPAuthorizationChange: allOf([
-    object({
-      type: ref(() => CHECKS.MCPSecretChangeType),
-      value: allOf([text(), minLength(1)]),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("set"),
-      }, ["type", "value"]),
-      fields({
-        type: literal("clear"),
-        value: absent(),
-      }, ["type"]),
-    ]),
-  ]),
+  MCPAuthorizationState: enumOf(["pending", "authorizing", "connected", "denied", "expired", "failed", "canceled"]),
   MCPConnection: allOf([
     object({
       args: array(text()),
-      authorizationMasked: text(),
-      command: allOf([text(), minLength(1)]),
-      dir: text(),
-      envMasked: record(text()),
-      headersMasked: record(text()),
-      type: ref(() => CHECKS.MCPTransport),
+      authorization: ref(() => CHECKS.SecretState),
+      env: record(ref(() => CHECKS.SecretState)),
+      executable: ref(() => CHECKS.Executable),
+      headers: record(ref(() => CHECKS.SecretState)),
+      transport: ref(() => CHECKS.MCPTransport),
       url: allOf([text(), minLength(1)]),
+      workspaceId: allOf([text(), minLength(1)]),
     }, []),
     oneOf([
       fields({
         args: absent(),
-        command: absent(),
-        dir: absent(),
-        envMasked: absent(),
-        type: literal("streamableHttp"),
-      }, ["type", "url"]),
-      fields({
-        authorizationMasked: absent(),
-        headersMasked: absent(),
-        type: literal("stdio"),
-        url: absent(),
-      }, ["command", "type"]),
-    ]),
-  ]),
-  MCPConnectionInput: allOf([
-    object({
-      args: array(text()),
-      authorization: ref(() => CHECKS.MCPAuthorizationChange),
-      command: allOf([text(), minLength(1)]),
-      dir: text(),
-      env: ref(() => CHECKS.MCPEnvironmentChange),
-      headers: ref(() => CHECKS.MCPHeadersChange),
-      type: ref(() => CHECKS.MCPTransport),
-      url: allOf([text(), minLength(1)]),
-    }, []),
-    oneOf([
-      fields({
-        args: absent(),
-        command: absent(),
-        dir: absent(),
         env: absent(),
-        type: literal("streamableHttp"),
-      }, ["type", "url"]),
+        executable: absent(),
+        transport: literal("http"),
+        workspaceId: absent(),
+      }, ["transport", "url"]),
       fields({
         authorization: absent(),
         headers: absent(),
-        type: literal("stdio"),
+        transport: literal("stdio"),
         url: absent(),
-      }, ["command", "type"]),
+      }, ["executable", "transport"]),
     ]),
   ]),
-  MCPDirectoryTarget: allOf([
+  MCPConnectionWrite: allOf([
     object({
-      expectedRevision: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      server: ref(() => CHECKS.MCPServerID),
-    }, ["server"]),
-    ifThen(
-      fields({
-        server: fields({
-          origin: fields({
-            type: literal("user"),
-          }, ["type"]),
-        }, ["origin"]),
-      }, ["server"]),
-      fields({}, ["expectedRevision"]),
-    ),
-    ifThen(
-      fields({
-        server: fields({
-          origin: fields({
-            type: literal("installation"),
-          }, ["type"]),
-        }, ["origin"]),
-      }, ["server"]),
-      fields({
-        expectedRevision: absent(),
-      }, []),
-    ),
-  ]),
-  MCPEnvironmentChange: allOf([
-    object({
-      type: ref(() => CHECKS.MCPSecretChangeType),
-      value: allOf([record(text()), minProperties(1)]),
+      args: array(text()),
+      authorization: ref(() => CHECKS.SecretEdit),
+      env: record(ref(() => CHECKS.SecretEdit)),
+      executable: ref(() => CHECKS.WriteRef),
+      headers: record(ref(() => CHECKS.SecretEdit)),
+      transport: ref(() => CHECKS.MCPTransport),
+      url: allOf([text(), minLength(1)]),
+      workspaceId: allOf([text(), minLength(1)]),
     }, []),
     oneOf([
       fields({
-        type: literal("set"),
-      }, ["type", "value"]),
+        args: absent(),
+        env: absent(),
+        executable: absent(),
+        transport: literal("http"),
+        workspaceId: absent(),
+      }, ["transport", "url"]),
       fields({
-        type: literal("clear"),
-        value: absent(),
-      }, ["type"]),
+        authorization: absent(),
+        headers: absent(),
+        transport: literal("stdio"),
+        url: absent(),
+      }, ["args", "executable", "transport"]),
     ]),
   ]),
-  MCPHeadersChange: allOf([
-    object({
-      type: ref(() => CHECKS.MCPSecretChangeType),
-      value: allOf([record(text()), minProperties(1)]),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("set"),
-      }, ["type", "value"]),
-      fields({
-        type: literal("clear"),
-        value: absent(),
-      }, ["type"]),
-    ]),
-  ]),
-  MCPListToolsRequest: object({
-    server: ref(() => CHECKS.MCPServerID),
-  }, []),
-  MCPOrigin: allOf([
-    object({
-      installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-      type: ref(() => CHECKS.MCPOriginType),
-    }, []),
-    oneOf([
-      fields({
-        installationId: absent(),
-        type: literal("user"),
-      }, ["type"]),
-      fields({
-        type: literal("installation"),
-      }, ["installationId", "type"]),
-    ]),
-  ]),
-  MCPOriginType: enumOf(["user", "installation"]),
-  MCPSecretChangeType: enumOf(["set", "clear"]),
+  MCPExposure: object({
+    effective: flag(),
+    enabled: flag(),
+    reason: text(),
+    serverId: allOf([text(), minLength(1)]),
+    toolId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["effective", "enabled", "serverId", "toolId", "version"]),
+  MCPOrigin: enumOf(["user", "installation"]),
   MCPServer: allOf([
     object({
       connection: ref(() => CHECKS.MCPConnection),
+      currentAttemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
       description: text(),
-      handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
-      id: ref(() => CHECKS.MCPServerID),
-      revision: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      status: ref(() => CHECKS.MCPServerState),
-    }, ["connection", "handshakeSeconds", "id", "status"]),
+      editable: flag(),
+      enabled: flag(),
+      handshakeMs: allOf([integer(), minimum("0"), maximum("9223372036854")]),
+      id: allOf([text(), minLength(1)]),
+      name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+      origin: ref(() => CHECKS.MCPOrigin),
+      problem: ref(() => CHECKS.FailureData),
+      release: ref(() => CHECKS.ReleaseID),
+      state: ref(() => CHECKS.MCPServerState),
+      toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
+      version: allOf([text(), minLength(1)]),
+    }, ["connection", "description", "editable", "enabled", "handshakeMs", "id", "name", "origin", "state", "version"]),
     ifThen(
       fields({
-        id: fields({
-          origin: fields({
-            type: literal("user"),
-          }, ["type"]),
-        }, ["origin"]),
-      }, ["id"]),
-      fields({}, ["revision"]),
+        origin: literal("user"),
+      }, ["origin"]),
+      fields({
+        release: absent(),
+      }, []),
     ),
     ifThen(
       fields({
-        id: fields({
-          origin: fields({
-            type: literal("installation"),
-          }, ["type"]),
-        }, ["origin"]),
-      }, ["id"]),
+        origin: literal("installation"),
+      }, ["origin"]),
       fields({
-        revision: absent(),
+        currentAttemptId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("ready"),
+      }, ["state"]),
+      fields({}, ["toolCount"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["problem"]),
+    ),
+    ifThen(
+      fields({}, ["toolCount"]),
+      fields({
+        state: enumOf(["ready"]),
       }, []),
     ),
   ]),
-  MCPServerCandidate: object({
-    connection: ref(() => CHECKS.MCPConnectionInput),
+  MCPServerDraft: object({
+    connection: ref(() => CHECKS.MCPConnectionWrite),
     description: text(),
     enabled: flag(),
-    handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
+    handshakeMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["connection", "enabled", "handshakeSeconds", "name"]),
-  MCPServerID: object({
-    name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-    origin: ref(() => CHECKS.MCPOrigin),
-  }, ["name", "origin"]),
-  MCPServerRequest: object({
-    server: ref(() => CHECKS.MCPServerID),
-  }, ["server"]),
-  MCPServerState: allOf([
-    object({
-      error: ref(() => CHECKS.MCPStatusProblem),
-      toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
-      type: ref(() => CHECKS.MCPServerStateType),
-    }, []),
-    oneOf([
-      fields({
-        error: absent(),
-        toolCount: absent(),
-        type: literal("disabled"),
-      }, ["type"]),
-      fields({
-        error: absent(),
-        toolCount: absent(),
-        type: literal("disconnected"),
-      }, ["type"]),
-      fields({
-        error: absent(),
-        toolCount: absent(),
-        type: literal("connecting"),
-      }, ["type"]),
-      fields({
-        error: absent(),
-        type: literal("connected"),
-      }, ["toolCount", "type"]),
-      fields({
-        error: fields({
-          type: enumOf(["mcp_configuration_failed", "mcp_dial_failed", "mcp_tool_discovery_failed", "mcp_authorization_failed"]),
-        }, []),
-        toolCount: absent(),
-        type: literal("failed"),
-      }, ["error", "type"]),
-      fields({
-        error: fields({
-          type: enumOf(["mcp_authorization_required"]),
-        }, []),
-        toolCount: absent(),
-        type: literal("needsAuth"),
-      }, ["error", "type"]),
-    ]),
-  ]),
-  MCPServerStateType: enumOf(["disabled", "disconnected", "connecting", "connected", "failed", "needsAuth"]),
-  MCPStatusProblem: object({
-    type: ref(() => CHECKS.MCPStatusProblemType),
-  }, ["type"]),
-  MCPStatusProblemType: enumOf(["mcp_authorization_required", "mcp_authorization_failed", "mcp_dial_failed", "mcp_tool_discovery_failed", "mcp_configuration_failed"]),
-  MCPTestOutcome: enumOf(["reachable", "authorizationRequired", "timedOut", "failed"]),
-  MCPTestResult: object({
-    outcome: ref(() => CHECKS.MCPTestOutcome),
-  }, ["outcome"]),
+  }, ["connection", "enabled", "handshakeMs", "name"]),
+  MCPServerState: enumOf(["disabled", "disconnected", "connecting", "authorizationRequired", "ready", "failed"]),
+  MCPServerTarget: object({
+    serverId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["serverId", "version"]),
   MCPTool: object({
+    available: flag(),
+    conflicts: array(ref(() => CHECKS.ToolID)),
     description: text(),
-    identity: ref(() => CHECKS.ToolID),
-    inputSchema: record(anything()),
+    exposure: ref(() => CHECKS.MCPExposure),
+    id: allOf([text(), minLength(1)]),
+    input: record(anything()),
     modelName: allOf([text(), pattern("^[A-Za-z0-9_-]{1,64}$")]),
     name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
-    nameConflicts: array(ref(() => CHECKS.ToolRef)),
-    server: ref(() => CHECKS.MCPServerID),
+    serverId: allOf([text(), minLength(1)]),
     title: text(),
-  }, ["identity", "modelName", "name", "nameConflicts", "server"]),
-  MCPToolExposure: object({
-    disabledTools: maxItems(2048, allOf([array(allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")])), uniqueItems()])),
-    server: ref(() => CHECKS.MCPServerID),
-  }, ["disabledTools", "server"]),
-  MCPTransport: enumOf(["stdio", "streamableHttp"]),
+  }, ["available", "conflicts", "exposure", "id", "modelName", "name", "serverId"]),
+  MCPTransport: enumOf(["stdio", "http"]),
   Maintenance: object({
     effects: array(ref(() => CHECKS.Effect)),
     historyId: text(),
     id: text(),
     priorHistoryId: text(),
-    problem: ref(() => CHECKS.ProblemData),
+    problem: ref(() => CHECKS.FailureData),
     sessionId: text(),
     state: ref(() => CHECKS.MaintenanceState),
   }, ["effects", "id", "priorHistoryId", "sessionId", "state"]),
   MaintenanceState: enumOf(["prepared", "restoring", "committed", "failed", "needsReconciliation"]),
-  ManagedSkill: object({
-    description: text(),
-    lifecycle: ref(() => CHECKS.SkillLifecycle),
-    name: allOf([text(), pattern("\\S")]),
-  }, ["lifecycle", "name"]),
+  ManagedSkill: allOf([
+    object({
+      description: text(),
+      id: allOf([text(), minLength(1)]),
+      name: allOf([text(), minLength(1)]),
+      provider: ref(() => CHECKS.Source),
+      release: ref(() => CHECKS.ReleaseID),
+      rootId: text(),
+      scope: ref(() => CHECKS.SkillScope),
+      state: ref(() => CHECKS.SkillState),
+      version: allOf([text(), minLength(1)]),
+    }, ["description", "id", "name", "provider", "scope", "state", "version"]),
+    ifThen(
+      fields({
+        scope: literal("installation"),
+      }, ["scope"]),
+      fields({
+        rootId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("user"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("repository"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("installation"),
+      }, ["scope"]),
+      fields({
+        rootId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("user"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("repository"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+  ]),
+  Match: object({
+    excerpt: text(),
+    path: allOf([text(), minLength(1)]),
+    span: ref(() => CHECKS.Span),
+    version: allOf([text(), minLength(1)]),
+  }, ["excerpt", "path", "version"]),
   MatchField: enumOf(["path", "command", "tools", "arguments"]),
   MatchSubject: allOf([
     object({
@@ -3037,184 +3044,57 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   MessagePhase: enumOf(["commentary", "final"]),
   Modality: enumOf(["text", "image", "audio", "video", "pdf"]),
-  Model: object({
+  ModelCapabilities: object({
+    defaultEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    efforts: array(allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")])),
+    input: array(ref(() => CHECKS.Modality)),
+    output: array(ref(() => CHECKS.Modality)),
+    reasoning: flag(),
+    structured: flag(),
+    tools: flag(),
+  }, ["efforts", "input", "output", "reasoning", "structured", "tools"]),
+  ModelEndpointKind: enumOf(["chat", "embedding"]),
+  ModelInfo: object({
     capabilities: ref(() => CHECKS.ModelCapabilities),
     default: flag(),
     deprecated: flag(),
-    displayName: text(),
-    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    enabled: flag(),
     knowledgeCutoff: text(),
-    pricing: array(ref(() => CHECKS.ModelPriceBand)),
-    provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    tokenLimits: ref(() => CHECKS.ModelTokenLimits),
-  }, ["id", "provider"]),
-  ModelCapabilities: object({
-    inputModalities: array(ref(() => CHECKS.Modality)),
-    multimodal: flag(),
-    outputModalities: array(ref(() => CHECKS.Modality)),
-    reasoning: flag(),
-    reasoningDefaultLevel: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    reasoningLevels: array(allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")])),
-    structuredOutput: flag(),
-    toolUse: flag(),
-  }, []),
-  ModelChoice: object({
-    model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["model", "provider"]),
-  ModelEndpointInvocation: allOf([
-    object({
-      caller: ref(() => CHECKS.Invocation),
-      costUsd: allOf([numeric(), minimum("0")]),
-      failure: text(),
-      id: allOf([text(), minLength(1), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      kind: ref(() => CHECKS.ModelEndpointKind),
-      model: allOf([text(), minLength(1)]),
-      provider: allOf([text(), minLength(1)]),
-      request: allOf([text(), minLength(1)]),
-      response: text(),
-      runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      segmentId: text(),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      settledAt: text(),
-      startedAt: text(),
-      state: ref(() => CHECKS.ModelInvocationState),
-    }, ["caller", "id", "kind", "model", "provider", "request", "startedAt", "state"]),
-    ifThen(
-      fields({}, ["runId"]),
-      fields({}, ["sessionId"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("started"),
-      }, ["state"]),
-      fields({
-        costUsd: absent(),
-        failure: absent(),
-        response: absent(),
-        settledAt: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("completed"),
-      }, ["state"]),
-      fields({
-        failure: absent(),
-      }, ["response", "settledAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state"]),
-      fields({}, ["failure", "response", "settledAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("unknown"),
-      }, ["state"]),
-      fields({
-        costUsd: absent(),
-        response: absent(),
-      }, ["failure", "settledAt"]),
-    ),
-  ]),
-  ModelEndpointKind: enumOf(["chat", "embedding"]),
-  ModelInvocation: allOf([
-    object({
-      callId: allOf([text(), maxLength(256), pattern("^[A-Za-z0-9._:-]+$")]),
-      firstOutputLatencyMillis: allOf([integer(), minimum("0")]),
-      knownResponse: text(),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      settledAt: text(),
-      startedAt: text(),
-      state: ref(() => CHECKS.ModelInvocationState),
-      usage: ref(() => CHECKS.ModelInvocationUsage),
-    }, ["callId", "runId", "segmentId", "startedAt", "state"]),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state", "usage"]),
-      fields({}, ["knownResponse"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("started"),
-      }, ["state"]),
-      fields({
-        firstOutputLatencyMillis: absent(),
-        knownResponse: absent(),
-        settledAt: absent(),
-        usage: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("completed"),
-      }, ["state"]),
-      fields({
-        knownResponse: absent(),
-      }, ["settledAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("failed"),
-      }, ["state"]),
-      fields({}, ["settledAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("unknown"),
-      }, ["state"]),
-      fields({
-        firstOutputLatencyMillis: absent(),
-        knownResponse: absent(),
-        usage: absent(),
-      }, ["settledAt"]),
-    ),
-  ]),
+    limits: ref(() => CHECKS.TokenLimits),
+    model: allOf([text(), minLength(1)]),
+    name: allOf([text(), minLength(1)]),
+    options: record(anything()),
+    pricing: array(ref(() => CHECKS.PriceBand)),
+    provider: allOf([text(), minLength(1)]),
+    unavailableReason: text(),
+  }, ["capabilities", "default", "deprecated", "enabled", "limits", "model", "name", "options", "pricing", "provider"]),
   ModelInvocationState: enumOf(["started", "completed", "failed", "unknown"]),
-  ModelInvocationUsage: object({
-    cacheReadTokens: allOf([integer(), minimum("0")]),
-    cacheWriteTokens: allOf([integer(), minimum("0")]),
-    inputTokens: allOf([integer(), minimum("0")]),
-    outputTokens: allOf([integer(), minimum("0")]),
-    reasoningTokens: allOf([integer(), minimum("0")]),
-  }, ["inputTokens", "outputTokens"]),
-  ModelPriceBand: object({
-    aboveInputTokens: allOf([integer(), minimum("0")]),
-    cacheReadUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
-    cacheWriteUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
-    inputUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
-    outputUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
-  }, []),
+  ModelMessage: object({
+    index: allOf([text(), minLength(1)]),
+    itemId: text(),
+    payload: anything(),
+    role: allOf([text(), minLength(1)]),
+    rootRunId: allOf([text(), minLength(1)]),
+  }, ["index", "payload", "role", "rootRunId"]),
   ModelRole: enumOf(["utility", "embedding"]),
-  ModelTokenLimits: allOf([
-    object({
-      contextWindow: allOf([integer(), minimum("1")]),
-      maxInputTokens: allOf([integer(), minimum("1")]),
-      maxOutputTokens: allOf([integer(), minimum("1")]),
-    }, []),
-    anyOf([fields({}, ["contextWindow"]), fields({}, ["maxInputTokens"]), fields({}, ["maxOutputTokens"])]),
-  ]),
-  ModelUsage: object({
-    cacheReadTokens: allOf([integer(), minimum("0")]),
-    cacheWriteTokens: allOf([integer(), minimum("0")]),
-    costUsd: allOf([numeric(), minimum("0")]),
-    inputTokens: allOf([integer(), minimum("0")]),
-    outputTokens: allOf([integer(), minimum("0")]),
-    reasoningTokens: allOf([integer(), minimum("0")]),
-  }, []),
   Money: object({
     amount: text(),
     currency: text(),
   }, ["amount", "currency"]),
-  OpenPluginBrowserRealmRequest: object({
-    operationId: allOf([text(), minLength(1)]),
-    resume: text(),
+  Observation: object({
+    block: integer(),
+    digest: text(),
+    location: ref(() => CHECKS.ReviewLocation),
+    payload: anything(),
+    source: ref(() => CHECKS.Source),
+    span: ref(() => CHECKS.Span),
+    supersedesId: text(),
+    target: ref(() => CHECKS.Ref),
+  }, ["digest", "payload", "source", "target"]),
+  OpenRealmRequest: object({
+    resumeRealmId: allOf([text(), minLength(1)]),
     resumeToken: allOf([text(), minLength(1)]),
-  }, ["operationId", "resumeToken"]),
+  }, ["resumeToken"]),
   OpenSetRequest: object({
     historyId: text(),
     rootRunId: allOf([text(), minLength(1)]),
@@ -3263,27 +3143,108 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["kind", "lossReason", "unresolved"]),
     ]),
   ]),
+  PackageSource: allOf([
+    object({
+      catalogId: allOf([text(), minLength(1)]),
+      entryId: allOf([text(), minLength(1)]),
+      kind: ref(() => CHECKS.PackageSourceKind),
+      ref: allOf([text(), minLength(1)]),
+      sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    }, []),
+    oneOf([
+      fields({
+        kind: literal("catalog"),
+        ref: absent(),
+      }, ["catalogId", "entryId", "kind", "sha256"]),
+      fields({
+        catalogId: absent(),
+        entryId: absent(),
+        kind: literal("upload"),
+      }, ["kind", "ref", "sha256"]),
+    ]),
+  ]),
+  PackageSourceKind: enumOf(["catalog", "upload"]),
   PageContinuation: object({
     next: allOf([text(), maxLength(65536)]),
   }, []),
+  PageOfAttempt: object({
+    items: array(ref(() => CHECKS.Attempt)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfBackgroundRun: object({
+    items: array(ref(() => CHECKS.BackgroundRun)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfCatalogEntry: object({
+    items: array(ref(() => CHECKS.CatalogEntry)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfComposition: object({
+    items: array(ref(() => CHECKS.Composition)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfDelivery: object({
     items: array(ref(() => CHECKS.Delivery)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfExecutable: object({
+    items: array(ref(() => CHECKS.Executable)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfFileChange: object({
+    items: array(ref(() => CHECKS.FileChange)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfFileEntry: object({
+    items: array(ref(() => CHECKS.FileEntry)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfGuidance: object({
+    items: array(ref(() => CHECKS.Guidance)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfInvocation: object({
+    items: array(ref(() => CHECKS.Invocation)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfItem: object({
     items: array(ref(() => CHECKS.Item)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
-  PageOfModelEndpointInvocation: object({
-    items: array(ref(() => CHECKS.ModelEndpointInvocation)),
+  PageOfMCPExposure: object({
+    items: array(ref(() => CHECKS.MCPExposure)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
-  PageOfModelInvocation: object({
-    items: array(ref(() => CHECKS.ModelInvocation)),
+  PageOfMCPServer: object({
+    items: array(ref(() => CHECKS.MCPServer)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfMCPTool: object({
+    items: array(ref(() => CHECKS.MCPTool)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfManagedSkill: object({
+    items: array(ref(() => CHECKS.ManagedSkill)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfMatch: object({
+    items: array(ref(() => CHECKS.Match)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfModelInfo: object({
+    items: array(ref(() => CHECKS.ModelInfo)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfPluginInstallation: object({
+    items: array(ref(() => CHECKS.PluginInstallation)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfProject: object({
     items: array(ref(() => CHECKS.Project)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfProvider: object({
+    items: array(ref(() => CHECKS.Provider)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfRequest: object({
@@ -3292,6 +3253,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["items"]),
   PageOfResultRecord: object({
     items: array(ref(() => CHECKS.ResultRecord)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfRetention: object({
+    items: array(ref(() => CHECKS.Retention)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfRole: object({
+    items: array(ref(() => CHECKS.Role)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfRule: object({
@@ -3306,12 +3275,28 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     items: array(ref(() => CHECKS.SessionCard)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
+  PageOfShell: object({
+    items: array(ref(() => CHECKS.Shell)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfSkill: object({
+    items: array(ref(() => CHECKS.Skill)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfSkillProposal: object({
+    items: array(ref(() => CHECKS.SkillProposal)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfTaskTree: object({
+    items: array(ref(() => CHECKS.TaskTree)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfTool: object({
     items: array(ref(() => CHECKS.Tool)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
-  PageOfTrajectoryEntry: object({
-    items: array(ref(() => CHECKS.TrajectoryEntry)),
+  PageOfTrace: object({
+    items: array(ref(() => CHECKS.Trace)),
     next: allOf([text(), maxLength(65536)]),
   }, ["items"]),
   PageOfUsageBucket: object({
@@ -3324,8 +3309,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["items"]),
   PageQuery: object({
     cursor: allOf([text(), maxLength(65536)]),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
   }, []),
+  PartialReason: enumOf(["budget", "skipped", "changed"]),
   PatchResult: object({
     changes: array(ref(() => CHECKS.AppliedChange)),
   }, ["changes"]),
@@ -3348,6 +3334,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: allOf([text(), minLength(1)]),
     status: ref(() => CHECKS.PlanStatus),
   }, ["description", "id", "status"]),
+  PluginAssetRequest: object({
+    componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    path: text(),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["componentId", "installationId", "path", "release"]),
   PluginBackendRuntime: enumOf(["native", "node"]),
   PluginBrowserAuthority: object({
     epoch: text(),
@@ -3366,6 +3358,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     generation: text(),
     id: text(),
   }, ["generation", "id"]),
+  PluginBrowserExportDeclaration: object({
+    contract: ref(() => CHECKS.PluginBrowserContractRef),
+    name: text(),
+  }, ["contract", "name"]),
   PluginBrowserLocalExport: object({
     contract: ref(() => CHECKS.PluginBrowserContractRef),
     instanceId: text(),
@@ -3375,26 +3371,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     export: ref(() => CHECKS.PluginBrowserLocalExport),
     objectId: text(),
   }, ["export", "objectId"]),
-  PluginBrowserRetention: object({
-    executionId: text(),
-    realm: text(),
-    releases: array(ref(() => CHECKS.PluginReleaseRef)),
-    useId: text(),
-  }, ["executionId", "realm", "releases"]),
   PluginBrowserScopeRef: object({
     scopeGeneration: text(),
     scopeId: text(),
   }, ["scopeGeneration", "scopeId"]),
-  PluginBrowserSession: object({
-    authority: ref(() => CHECKS.PluginBrowserAuthority),
-    componentContract: ref(() => CHECKS.PluginBrowserContractRef),
-    controlEndpoint: allOf([text(), minLength(1)]),
-    credential: allOf([text(), minLength(1)]),
-    maximumMessageBytes: allOf([integer(), minimum("1")]),
-    preparationCapacity: allOf([integer(), minimum("1")]),
-    proofCapacity: allOf([integer(), minimum("1")]),
-    realm: text(),
-  }, ["authority", "componentContract", "controlEndpoint", "credential", "maximumMessageBytes", "preparationCapacity", "proofCapacity", "realm"]),
   PluginBrowserUseGrant: object({
     approvalToken: text(),
     authority: ref(() => CHECKS.PluginBrowserAuthority),
@@ -3411,46 +3391,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     code: allOf([text(), minLength(1), maxLength(256)]),
     message: allOf([text(), minLength(1)]),
   }, ["code", "message"]),
-  PluginCallRoute: allOf([
-    object({
-      contract: allOf([text(), minLength(1)]),
-      contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-      digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-      installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-      method: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      target: ref(() => CHECKS.Target),
-    }, ["contract", "contribution", "digest", "installationId", "method", "target"]),
-    fields({
-      target: fields({
-        scope: minLength(1),
-      }, []),
-    }, []),
-    fields({
-      target: fields({
-        scope: pattern("^[^\\p{C}\\p{Z}]*$"),
-      }, []),
-    }, []),
-    fields({
-      target: fields({
-        scope: maxLength(256),
-      }, []),
-    }, []),
-    fields({
-      target: fields({
-        reference: minLength(1),
-      }, []),
-    }, []),
-    fields({
-      target: fields({
-        reference: pattern("^[^\\p{Cc}]*$"),
-      }, []),
-    }, []),
-  ]),
-  PluginChangeNotice: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-  }, ["contribution"]),
+  PluginChunk: object({
+    data: anything(),
+    seq: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+  }, ["data", "seq"]),
   PluginClientComponent: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+    contributionId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     entry: text(),
     export: text(),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
@@ -3464,67 +3410,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     targetView: text(),
     title: text(),
     toolCategory: ref(() => CHECKS.ToolCategory),
-  }, ["entry", "export", "id", "placement", "scope", "title"]),
-  PluginCommandRequest: object({
-    key: allOf([text(), maxLength(255), pattern("^[!-~]+$")]),
-    namespace: allOf([text(), minLength(1), pattern("^idp_[0-9a-f]{32}$")]),
-  }, ["key", "namespace"]),
-  PluginComponent: allOf([
-    object({
-      name: text(),
-      type: ref(() => CHECKS.PluginComponentType),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("manifestField"),
-      }, ["name", "type"]),
-      fields({
-        name: absent(),
-        type: literal("flameExtension"),
-      }, ["type"]),
-      fields({
-        type: literal("extensionField"),
-      }, ["name", "type"]),
-      fields({
-        type: literal("contribution"),
-      }, ["name", "type"]),
-      fields({
-        name: absent(),
-        type: literal("skills"),
-      }, ["type"]),
-      fields({
-        type: literal("skill"),
-      }, ["name", "type"]),
-    ]),
-  ]),
-  PluginComponentChange: enumOf(["enable", "disable"]),
+  }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "scope", "title"]),
   PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"]),
-  PluginComposition: object({
-    contract: allOf([text(), minLength(1)]),
-    members: allOf([array(ref(() => CHECKS.PluginCompositionMember)), uniqueItems()]),
-  }, ["contract", "members"]),
-  PluginCompositionMember: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["contribution", "installationId"]),
   PluginContribution: object({
     afterRun: flag(),
     background: flag(),
-    contract: allOf([text(), minLength(1)]),
+    composition: text(),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    requires: array(ref(() => CHECKS.PluginRequirement)),
-    selectionRoles: array(text()),
-    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["contract", "id", "requires", "server"]),
+    operations: array(ref(() => CHECKS.PluginOperation)),
+    requirements: array(ref(() => CHECKS.PluginRequirement)),
+    roles: array(text()),
+    scope: text(),
+    serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+    source: ref(() => CHECKS.Source),
+  }, ["afterRun", "background", "composition", "id", "operations", "requirements", "roles", "scope", "serverId", "source"]),
   PluginDiagnostic: object({
     code: ref(() => CHECKS.PluginDiagnosticCode),
-    component: ref(() => CHECKS.PluginComponent),
-  }, ["code", "component"]),
+    componentId: text(),
+    detail: text(),
+    kind: ref(() => CHECKS.PluginComponentType),
+  }, ["code", "kind"]),
   PluginDiagnosticCode: enumOf(["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"]),
-  PluginEnablement: object({
-    enabled: flag(),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["enabled", "installationId"]),
   PluginFailure: object({
     code: allOf([text(), minLength(1), maxLength(256)]),
     message: allOf([text(), minLength(1)]),
@@ -3536,25 +3442,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     key: text(),
     required: flag(),
     secret: flag(),
-    server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-  }, ["id", "key", "required", "secret", "server"]),
+    serverId: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+  }, ["id", "key", "required", "secret", "serverId"]),
   PluginInputState: allOf([
     object({
-      type: ref(() => CHECKS.PluginInputStateType),
+      state: ref(() => CHECKS.PluginInputStateType),
       value: text(),
     }, []),
     oneOf([
       fields({
-        type: literal("unset"),
+        state: literal("unset"),
         value: absent(),
-      }, ["type"]),
+      }, ["state"]),
       fields({
-        type: literal("configured"),
+        state: literal("configured"),
         value: absent(),
-      }, ["type"]),
+      }, ["state"]),
       fields({
-        type: literal("value"),
-      }, ["type", "value"]),
+        state: literal("value"),
+      }, ["state", "value"]),
     ]),
   ]),
   PluginInputStateType: enumOf(["unset", "configured", "value"]),
@@ -3562,22 +3468,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     disabledServers: array(text()),
     disabledSkills: array(text()),
     enabled: flag(),
-    followCatalog: text(),
+    followCatalogId: text(),
     id: text(),
-    inputStates: record(ref(() => CHECKS.PluginInputState)),
+    inputs: record(ref(() => CHECKS.PluginInputState)),
     presentation: ref(() => CHECKS.PluginPresentation),
     realization: ref(() => CHECKS.PluginRealization),
-    selected: ref(() => CHECKS.PluginRelease),
-    source: text(),
-    staged: ref(() => CHECKS.PluginRelease),
-  }, ["disabledServers", "disabledSkills", "enabled", "id", "inputStates", "presentation", "realization", "selected", "source"]),
+    selected: ref(() => CHECKS.ReleaseSummary),
+    source: ref(() => CHECKS.PackageSource),
+    staged: ref(() => CHECKS.ReleaseSummary),
+    unavailableBackends: array(text()),
+    version: text(),
+  }, ["disabledServers", "disabledSkills", "enabled", "id", "inputs", "presentation", "realization", "selected", "source", "unavailableBackends", "version"]),
   PluginLocale: object({
     tag: allOf([text(), minLength(1), maxLength(128)]),
     title: allOf([text(), minLength(1), maxLength(128)]),
   }, ["tag", "title"]),
   PluginLocaleCatalog: object({
     messages: record(text()),
-  }, ["messages"]),
+    tag: text(),
+  }, ["messages", "tag"]),
   PluginOperation: object({
     audience: text(),
     budget: ref(() => CHECKS.OperationBudget),
@@ -3586,169 +3495,145 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     errors: array(text()),
     kind: text(),
     name: text(),
+    positionField: text(),
     resume: text(),
     target: text(),
   }, ["audience", "budget", "callable", "delivery", "errors", "kind", "name", "resume", "target"]),
+  PluginOutput: object({
+    output: anything(),
+  }, ["output"]),
   PluginPoint: object({
+    attributes: anything(),
+    composition: text(),
     contract: allOf([text(), minLength(1)]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-  }, ["contract", "id"]),
-  PluginPointBinding: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    value: allOf([text(), minLength(1)]),
-  }, ["contribution", "digest", "installationId", "value"]),
-  PluginPointReference: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["contribution", "installationId"]),
+    optional: flag(),
+    ordering: text(),
+    scope: text(),
+    value: anything(),
+  }, ["attributes", "composition", "contract", "id", "optional", "ordering", "scope", "value"]),
   PluginPointValue: object({
     contract: allOf([text(), minLength(1)]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    value: allOf([text(), minLength(1)]),
-  }, ["contract", "id", "value"]),
+    source: ref(() => CHECKS.Source),
+    value: anything(),
+  }, ["contract", "id", "source", "value"]),
   PluginPresentation: enumOf(["admitted", "withheld"]),
-  PluginProviderSelection: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    role: allOf([text(), minLength(1), maxLength(256)]),
-  }, ["contribution", "installationId", "role"]),
-  PluginRealization: allOf([
-    object({
-      type: ref(() => CHECKS.PluginRealizationType),
-      unavailableBackends: allOf([array(allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")])), minItems(1), uniqueItems()]),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("available"),
-      }, ["type"]),
-      fields({
-        type: literal("releaseUnavailable"),
-        unavailableBackends: absent(),
-      }, ["type"]),
-    ]),
-  ]),
-  PluginRealizationType: enumOf(["available", "releaseUnavailable"]),
-  PluginRelease: object({
-    components: array(ref(() => CHECKS.PluginClientComponent)),
-    contributions: array(ref(() => CHECKS.PluginContribution)),
-    description: text(),
-    diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
-    digest: text(),
-    inputs: array(ref(() => CHECKS.PluginInput)),
-    isolated: flag(),
-    locales: array(ref(() => CHECKS.PluginLocale)),
-    name: text(),
-    packageVersion: text(),
-    pointValues: array(ref(() => CHECKS.PluginPointValue)),
-    points: array(ref(() => CHECKS.PluginPoint)),
-    servers: array(ref(() => CHECKS.PluginServerDeclaration)),
-    skills: array(ref(() => CHECKS.PluginSkill)),
-    terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
-    themes: array(ref(() => CHECKS.PluginTheme)),
-  }, ["components", "contributions", "description", "diagnostics", "digest", "inputs", "isolated", "locales", "name", "packageVersion", "pointValues", "points", "servers", "skills", "terminalViews", "themes"]),
-  PluginReleaseRef: object({
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["digest", "installationId"]),
-  PluginReleaseTracking: object({
-    catalog: text(),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["installationId"]),
+  PluginRealization: enumOf(["available", "unavailable"]),
   PluginRendererSelector: allOf([
     object({
+      kind: ref(() => CHECKS.RendererSelectorKind),
       name: allOf([text(), minLength(1), maxLength(256)]),
-      server: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+      serverId: allOf([text(), minLength(1)]),
       shape: ref(() => CHECKS.ResultShape),
-      type: ref(() => CHECKS.RendererSelectorKind),
     }, []),
     oneOf([
       fields({
-        server: absent(),
+        kind: literal("builtInTool"),
+        serverId: absent(),
         shape: absent(),
-        type: literal("builtInTool"),
-      }, ["name", "type"]),
+      }, ["kind", "name"]),
       fields({
+        kind: literal("mcpTool"),
         shape: absent(),
-        type: literal("mcpTool"),
-      }, ["name", "server", "type"]),
+      }, ["kind", "name", "serverId"]),
       fields({
+        kind: literal("resultShape"),
         name: absent(),
-        server: absent(),
-        type: literal("resultShape"),
-      }, ["shape", "type"]),
+        serverId: absent(),
+      }, ["kind", "shape"]),
       fields({
-        server: absent(),
+        kind: literal("fileExtension"),
+        serverId: absent(),
         shape: absent(),
-        type: literal("fileExtension"),
-      }, ["name", "type"]),
+      }, ["kind", "name"]),
     ]),
   ]),
-  PluginRequest: object({
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["installationId"]),
+  PluginReply: allOf([
+    object({
+      decision: ref(() => CHECKS.CommandDecision),
+      failure: ref(() => CHECKS.FailureData),
+      kind: text(),
+      value: ref(() => CHECKS.PluginOutput),
+    }, ["kind"]),
+    anyOf([fields({}, ["value"]), fields({}, ["failure"]), fields({}, ["decision"])]),
+    ifThen(
+      fields({
+        kind: literal("query"),
+      }, ["kind"]),
+      fields({
+        decision: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        kind: literal("command"),
+      }, ["kind"]),
+      fields({
+        failure: absent(),
+        value: absent(),
+      }, ["decision"]),
+    ),
+    ifThen(
+      fields({}, ["value"]),
+      fields({
+        failure: absent(),
+      }, []),
+    ),
+  ]),
   PluginRequirement: object({
     contract: allOf([text(), minLength(1)]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     optional: flag(),
   }, ["contract", "id", "optional"]),
-  PluginResource: object({
-    body: text(),
-    mediaType: text(),
-  }, ["body", "mediaType"]),
-  PluginServerDeclaration: allOf([
+  PluginServerDeclaration: object({
+    args: array(text()),
+    entry: text(),
+    id: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+    onDemand: flag(),
+    runtime: ref(() => CHECKS.PluginBackendRuntime),
+  }, ["args", "entry", "id", "onDemand", "runtime"]),
+  PluginSkill: object({
+    description: text(),
+    id: text(),
+    name: text(),
+  }, ["description", "id", "name"]),
+  PluginStart: allOf([
     object({
-      args: array(text()),
-      entry: text(),
-      name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-      runtime: ref(() => CHECKS.PluginBackendRuntime),
-    }, ["entry", "name", "runtime"]),
+      operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      receipt: ref(() => CHECKS.Receipt),
+      source: ref(() => CHECKS.Source),
+      target: ref(() => CHECKS.Target),
+    }, ["operation", "source", "target"]),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: pattern("^[^\\p{C}\\p{Z}]*$"),
+      }, []),
+    }, []),
+  ]),
+  PluginStreamEvent: allOf([
+    object({
+      chunk: ref(() => CHECKS.PluginChunk),
+      result: ref(() => CHECKS.PluginReply),
+    }, []),
+    anyOf([fields({}, ["chunk"]), fields({}, ["result"])]),
     ifThen(
+      fields({}, ["chunk"]),
       fields({
-        runtime: literal("node"),
-      }, ["runtime"]),
-      fields({
-        args: absent(),
+        result: absent(),
       }, []),
     ),
   ]),
-  PluginSkill: object({
-    description: text(),
-    name: text(),
-  }, ["description", "name"]),
-  PluginStreamEvent: allOf([
-    object({
-      failure: ref(() => CHECKS.PluginCallFailure),
-      kind: ref(() => CHECKS.PluginStreamKind),
-      value: allOf([text(), minLength(1)]),
-    }, ["kind"]),
-    ifThen(
-      fields({
-        kind: literal("chunk"),
-      }, ["kind"]),
-      fields({
-        failure: absent(),
-      }, ["value"]),
-    ),
-    ifThen(
-      fields({
-        kind: literal("result"),
-      }, ["kind"]),
-      fields({
-        failure: absent(),
-      }, ["value"]),
-    ),
-    ifThen(
-      fields({
-        kind: literal("failure"),
-      }, ["kind"]),
-      fields({
-        value: absent(),
-      }, ["failure"]),
-    ),
-  ]),
-  PluginStreamKind: enumOf(["chunk", "result", "failure"]),
   PluginTerminalAction: object({
     confirm: flag(),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
@@ -3763,7 +3648,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       field: text(),
       form: ref(() => CHECKS.PluginTerminalFormField),
       source: ref(() => CHECKS.TerminalBindingSource),
-      value: text(),
+      value: anything(),
     }, ["source"]),
     ifThen(
       fields({
@@ -3834,10 +3719,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     key: text(),
     method: text(),
     paging: ref(() => CHECKS.PluginTerminalPaging),
-    refresh: ref(() => CHECKS.RuntimeTopic),
+    refresh: ref(() => CHECKS.TopicName),
     rows: text(),
     summary: array(ref(() => CHECKS.PluginTerminalColumn)),
-  }, ["columns", "input", "key", "method", "rows"]),
+  }, ["columns", "input", "key", "method", "rows", "summary"]),
   PluginTerminalPaging: object({
     input: text(),
     output: text(),
@@ -3845,23 +3730,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PluginTerminalView: allOf([
     object({
       actions: array(ref(() => CHECKS.PluginTerminalAction)),
-      contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+      contributionId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
       hostAction: ref(() => CHECKS.TerminalHostAction),
       id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
       list: ref(() => CHECKS.PluginTerminalList),
       title: allOf([text(), minLength(1), maxLength(128)]),
-    }, ["id", "title"]),
+    }, ["actions", "id", "title"]),
     anyOf([fields({}, ["list"]), fields({}, ["hostAction"])]),
     ifThen(
       fields({}, ["list"]),
       fields({
         hostAction: absent(),
-      }, ["actions"]),
+      }, []),
     ),
     ifThen(
       fields({}, ["hostAction"]),
       fields({
-        actions: absent(),
         list: absent(),
       }, []),
     ),
@@ -3869,14 +3753,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         hostAction: literal("recordFeedback"),
       }, ["hostAction"]),
-      fields({}, ["contribution"]),
+      fields({}, ["contributionId"]),
     ),
     ifThen(
       fields({
         hostAction: literal("importSession"),
       }, ["hostAction"]),
       fields({
-        contribution: absent(),
+        contributionId: absent(),
       }, []),
     ),
     ifThen(
@@ -3884,7 +3768,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         hostAction: literal("exportSession"),
       }, ["hostAction"]),
       fields({
-        contribution: absent(),
+        contributionId: absent(),
       }, []),
     ),
   ]),
@@ -3902,22 +3786,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     muted: allOf([text(), pattern("^#[0-9a-fA-F]{6}$")]),
   }, []),
   PluginThemeScheme: enumOf(["dark", "light"]),
-  PluginValueChange: allOf([
-    object({
-      type: ref(() => CHECKS.PluginValueChangeType),
-      value: allOf([text(), maxLength(8192)]),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("set"),
-      }, ["type", "value"]),
-      fields({
-        type: literal("clear"),
-        value: absent(),
-      }, ["type"]),
-    ]),
-  ]),
-  PluginValueChangeType: enumOf(["set", "clear"]),
+  PointResult: object({
+    matches: array(ref(() => CHECKS.PluginPointValue)),
+    version: text(),
+  }, ["matches", "version"]),
   Policy: object({
     allowed: array(ref(() => CHECKS.ApprovalMode)),
     gates: array(ref(() => CHECKS.Gate)),
@@ -3934,20 +3806,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     expiresAt: text(),
     id: text(),
   }, ["condition", "expiresAt", "id"]),
+  PreviewChannel: enumOf(["text", "summary", "stdout", "stderr"]),
   PreviewDelta: object({
-    block: integer(),
-    channel: text(),
-    itemId: text(),
-    offset: text(),
-    previewId: text(),
-    runId: text(),
-    text: text(),
+    block: allOf([integer(), minimum("0")]),
+    channel: ref(() => CHECKS.PreviewChannel),
+    itemId: allOf([text(), minLength(1)]),
+    offset: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    previewId: allOf([text(), minLength(1)]),
+    runId: allOf([text(), minLength(1)]),
+    text: allOf([text(), minLength(1)]),
   }, ["block", "channel", "itemId", "offset", "previewId", "runId", "text"]),
   PreviewEnd: object({
-    itemId: text(),
-    previewId: text(),
-    reason: text(),
+    itemId: allOf([text(), minLength(1)]),
+    previewId: allOf([text(), minLength(1)]),
+    reason: ref(() => CHECKS.PreviewEndReason),
   }, ["itemId", "previewId", "reason"]),
+  PreviewEndReason: enumOf(["settled", "discarded", "replaced"]),
   PreviewRequest: object({
     arguments: anything(),
     condition: allOf([text(), minLength(1)]),
@@ -3957,609 +3831,56 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     requestId: allOf([text(), minLength(1)]),
     sessionId: text(),
   }, ["condition", "decision", "historyId", "requestId", "sessionId"]),
-  PreviewSessionForkRequest: object({
-    fromRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
-  ProblemData: allOf([
+  PreviewRestoreRequest: allOf([
     object({
-      detail: text(),
-      docUrl: text(),
-      errors: array(ref(() => CHECKS.FieldError)),
-      requiredCapabilities: allOf([array(ref(() => CHECKS.CapabilityRequirement)), minItems(1), uniqueItems()]),
-      retryAfterSeconds: allOf([integer(), minimum("1"), maximum("9223372036")]),
-      type: text(),
-    }, []),
-    oneOf([
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("agent_stuck"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("answer_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("answers_incomplete"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("audience_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("binding_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("binding_locked"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("budget_exceeded"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("capability_unavailable"),
-      }, ["requiredCapabilities", "type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("checkpoint_conflict"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("checkpoint_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("child_run_canceled"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: literal("command_processing"),
-      }, ["retryAfterSeconds", "type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("command_retired"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("condition_stale"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("contract_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("cursor_expired"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("cursor_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("diagnostic_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("dispatch_unconfirmed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("edit_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("export_too_large"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("history_changed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("input_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("input_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("internal_error"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("interrupt_not_open"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("invalid_credentials"),
-      }, ["type"]),
-      fields({
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("invalid_params"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("invalid_request"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("isolation_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("item_not_committed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("item_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("key_conflict"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("maintenance_pending"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mcp_authorization_attempt_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mcp_owned_by_installation"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mcp_server_already_exists"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mcp_server_disabled"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mcp_server_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("method_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("mode_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("model_call_limit"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("model_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("not_resumable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("path_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plan_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_changed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_disabled"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_in_use"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("preview_changed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("preview_expired"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("project_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("prompt_rejected"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("prompt_source_too_large"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("proposal_changed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("provider_error"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("provider_rejected"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: literal("provider_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("range_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: literal("rate_limited"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("release_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("remember_forbidden"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("request_closed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("result_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("revision_mismatch"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("rule_conflict"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("rule_invalid"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_finished"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_not_cancellable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_not_root"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_stopping"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("run_waiting"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("scope_mismatch"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("session_busy"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("session_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("shell_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("skill_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("skill_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("source_changed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("stale_segment"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: literal("timeout"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("tool_canceled"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("tool_failed"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("tool_rejected"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("trigger_blocked"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("unsupported_mime"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("vcs_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("version_conflict"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("workspace_file_not_found"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("workspace_unavailable"),
-      }, ["type"]),
-      fields({
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: allOf([text(), pattern("^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")]),
-      }, ["type"]),
-    ]),
+      existing: ref(() => CHECKS.SessionKey),
+      mode: ref(() => CHECKS.RestoreMode),
+      ref: allOf([text(), minLength(1)]),
+      sha256: allOf([text(), minLength(1)]),
+      workspaceId: allOf([text(), minLength(1)]),
+    }, ["mode", "ref", "sha256", "workspaceId"]),
+    ifThen(
+      fields({
+        mode: literal("create"),
+      }, ["mode"]),
+      fields({
+        existing: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        mode: literal("replace"),
+      }, ["mode"]),
+      fields({}, ["existing"]),
+    ),
   ]),
+  PriceBand: object({
+    aboveInput: allOf([text(), minLength(1)]),
+    cacheRead: allOf([text(), minLength(1)]),
+    cacheWrite: allOf([text(), minLength(1)]),
+    currency: allOf([text(), minLength(1)]),
+    input: allOf([text(), minLength(1)]),
+    output: allOf([text(), minLength(1)]),
+  }, ["aboveInput", "currency"]),
+  Pricing: enumOf(["reported", "billed", "estimated"]),
+  Probe: object({
+    capabilities: array(text()),
+    checkedAt: text(),
+    latencyMs: allOf([integer(), minimum("0")]),
+    problem: ref(() => CHECKS.FailureData),
+    state: ref(() => CHECKS.ProbeState),
+    target: ref(() => CHECKS.Ref),
+  }, ["capabilities", "checkedAt", "state", "target"]),
+  ProbeState: enumOf(["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed", "unknown"]),
   Project: object({
     archived: flag(),
     createdAt: text(),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     instructions: text(),
     name: allOf([text(), pattern("\\S")]),
-    revision: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
     updatedAt: text(),
-  }, ["createdAt", "id", "name", "revision", "updatedAt"]),
-  ProjectBackgroundActivity: object({
-    active: integer(),
-    admitted: integer(),
-    dailyResetAt: text(),
-    policy: ref(() => CHECKS.ProjectBackgroundPolicy),
-    recent: array(ref(() => CHECKS.ProjectBackgroundRun)),
-  }, ["active", "admitted", "dailyResetAt", "policy", "recent"]),
-  ProjectBackgroundPolicy: object({
-    maxActive: allOf([integer(), minimum("1"), maximum("32")]),
-    maxDailyRuns: allOf([integer(), minimum("1"), maximum("1000")]),
-    paused: flag(),
-    revision: allOf([integer(), minimum("0"), maximum("9007199254740991")]),
-  }, ["maxActive", "maxDailyRuns", "paused", "revision"]),
-  ProjectBackgroundRun: object({
-    admittedAt: text(),
-    outcome: text(),
-    runId: text(),
-    sessionId: text(),
-    source: ref(() => CHECKS.BackgroundSource),
-    status: text(),
-  }, ["admittedAt", "runId", "sessionId", "source", "status"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["archived", "createdAt", "id", "instructions", "name", "updatedAt", "version"]),
   Proposal: object({
     arguments: anything(),
     digest: text(),
@@ -4570,53 +3891,69 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     targetLabel: text(),
     tool: ref(() => CHECKS.ToolID),
   }, ["arguments", "digest", "effects", "risk", "schema", "target", "targetLabel", "tool"]),
+  ProposalStatus: enumOf(["open", "approved", "rejected"]),
   Provider: object({
     baseUrl: text(),
     configured: flag(),
-    credential: ref(() => CHECKS.ProviderCredential),
-    credentialRequirement: ref(() => CHECKS.ProviderCredentialRequirement),
-    defaultEmbeddingModel: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    credential: ref(() => CHECKS.SecretState),
+    credentialRequired: flag(),
+    credentialSource: ref(() => CHECKS.ProviderKeySource),
+    defaultEmbeddingModel: text(),
     embeddingCapable: flag(),
-    endpoint: ref(() => CHECKS.EndpointPolicy),
-    id: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    requiresBaseUrl: flag(),
-  }, ["configured", "credentialRequirement", "id"]),
-  ProviderConfigChange: allOf([
+    enabled: flag(),
+    endpoint: ref(() => CHECKS.ProviderEndpoint),
+    endpointPolicy: ref(() => CHECKS.EndpointPolicy),
+    id: allOf([text(), minLength(1)]),
+    name: allOf([text(), minLength(1)]),
+    source: ref(() => CHECKS.Source),
+    version: allOf([text(), minLength(1)]),
+  }, ["configured", "credential", "credentialRequired", "embeddingCapable", "enabled", "endpoint", "id", "name", "source", "version"]),
+  ProviderEndpoint: enumOf(["fixed", "configurable", "required"]),
+  ProviderKeySource: enumOf(["stored", "env", "managed"]),
+  Publication: allOf([
     object({
-      type: ref(() => CHECKS.ProviderConfigChangeType),
-      value: allOf([text(), minLength(1)]),
-    }, []),
-    oneOf([
+      decision: ref(() => CHECKS.PublicationDecision),
+      effects: array(ref(() => CHECKS.Effect)),
+      problem: ref(() => CHECKS.FailureData),
+      proposalId: allOf([text(), minLength(1)]),
+      skill: ref(() => CHECKS.Skill),
+      state: ref(() => CHECKS.PublicationState),
+      version: allOf([text(), minLength(1)]),
+    }, ["decision", "effects", "proposalId", "state", "version"]),
+    ifThen(
       fields({
-        type: literal("set"),
-      }, ["type", "value"]),
+        decision: literal("rejected"),
+      }, ["decision"]),
       fields({
-        type: literal("clear"),
-        value: absent(),
-      }, ["type"]),
-    ]),
+        problem: absent(),
+        skill: absent(),
+        state: enumOf(["notRequired"]),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        decision: literal("approved"),
+      }, ["decision"]),
+      fields({
+        state: enumOf(["prepared", "published", "failed", "unknown"]),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({
+        skill: absent(),
+      }, ["problem"]),
+    ),
   ]),
-  ProviderConfigChangeType: enumOf(["set", "clear"]),
-  ProviderCredential: object({
-    masked: allOf([text(), minLength(1)]),
-    source: ref(() => CHECKS.ProviderKeySource),
-  }, ["masked", "source"]),
-  ProviderCredentialRequirement: enumOf(["apiKeyRequired", "apiKeyOptional"]),
-  ProviderKeySource: enumOf(["stored", "env"]),
-  ProviderTestOutcome: enumOf(["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"]),
-  ProviderTestResult: object({
-    outcome: ref(() => CHECKS.ProviderTestOutcome),
-  }, ["outcome"]),
+  PublicationDecision: enumOf(["approved", "rejected"]),
+  PublicationState: enumOf(["notRequired", "prepared", "published", "failed", "unknown"]),
   PutRuleRequest: object({
     ruleId: allOf([text(), minLength(1)]),
     rulesVersion: allOf([text(), minLength(1)]),
     spec: ref(() => CHECKS.RuleSpec),
   }, ["rulesVersion", "spec"]),
-  Question: object({
-    answers: array(array(text())),
-    fields: maxItems(4, allOf([array(ref(() => CHECKS.QuestionField)), minItems(1)])),
-    review: ref(() => CHECKS.ArtifactPlanReview),
-  }, []),
   QuestionField: allOf([
     object({
       allowCustom: flag(),
@@ -4644,77 +3981,96 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     label: allOf([text(), pattern("\\S")]),
     preview: text(),
   }, ["label"]),
-  RPCFailureData: object({
-    problem: ref(() => CHECKS.ProblemData),
-    recordedOutcome: flag(),
-  }, ["problem"]),
+  Range: object({
+    end: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    start: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+  }, ["end", "start"]),
   ReadFileRequest: allOf([
     object({
-      endLine: allOf([integer(), minimum("1")]),
+      byteLimit: allOf([integer(), minimum("1")]),
+      firstLine: allOf([integer(), minimum("1")]),
       fromEnd: flag(),
-      maxBytes: allOf([integer(), minimum("1")]),
+      lineCount: allOf([integer(), minimum("1")]),
+      mode: ref(() => CHECKS.ReadMode),
       path: allOf([text(), minLength(1)]),
-      startLine: allOf([integer(), minimum("1")]),
-      workspace: ref(() => CHECKS.WorkspaceRef),
-    }, ["path", "workspace"]),
+      version: text(),
+      workspaceId: allOf([text(), minLength(1)]),
+    }, ["mode", "path", "workspaceId"]),
     ifThen(
-      fields({}, ["endLine"]),
-      fields({}, ["startLine"]),
+      fields({
+        mode: literal("raw"),
+      }, ["mode"]),
+      fields({
+        byteLimit: absent(),
+        firstLine: absent(),
+        fromEnd: absent(),
+        lineCount: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        fromEnd: literal(true),
+      }, ["fromEnd"]),
+      fields({
+        firstLine: absent(),
+      }, []),
     ),
   ]),
+  ReadMode: enumOf(["text", "raw"]),
   ReadPluginLocaleRequest: object({
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     tag: allOf([text(), minLength(1), maxLength(128)]),
-  }, ["digest", "installationId", "tag"]),
-  ReadPluginResourceRequest: object({
-    componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    path: text(),
-  }, ["componentId", "digest", "installationId", "path"]),
-  ReadSessionShellRequest: object({
-    offset: integer(),
-    sessionId: text(),
-    shellId: text(),
-  }, ["sessionId", "shellId"]),
-  ReadinessState: enumOf(["ready", "blocked"]),
+  }, ["installationId", "release", "tag"]),
+  ReadinessState: enumOf(["starting", "ready", "draining", "blocked"]),
   ReadinessStatus: object({
     ready: flag(),
+    retryAfterMs: integer(),
     state: ref(() => CHECKS.ReadinessState),
   }, ["ready", "state"]),
+  Realm: object({
+    authority: ref(() => CHECKS.PluginBrowserAuthority),
+    componentContract: ref(() => CHECKS.PluginBrowserContractRef),
+    controlEndpoint: allOf([text(), minLength(1)]),
+    id: allOf([text(), minLength(1)]),
+    maximumMessageBytes: allOf([integer(), minimum("1")]),
+    preparationCapacity: allOf([integer(), minimum("1")]),
+    proofCapacity: allOf([integer(), minimum("1")]),
+    protocol: allOf([text(), minLength(1)]),
+  }, ["authority", "componentContract", "controlEndpoint", "id", "maximumMessageBytes", "preparationCapacity", "proofCapacity", "protocol"]),
+  RealmClosure: object({
+    outstanding: integer(),
+    realmId: text(),
+    sealed: flag(),
+  }, ["outstanding", "realmId", "sealed"]),
+  RealmOpened: object({
+    credential: allOf([text(), minLength(1)]),
+    realm: ref(() => CHECKS.Realm),
+  }, ["credential", "realm"]),
   Receipt: object({
     decidedAt: text(),
-    key: text(),
+    key: allOf([text(), minLength(1)]),
     lookupUntil: text(),
-    method: text(),
+    method: allOf([text(), minLength(1)]),
     operation: text(),
     refs: array(ref(() => CHECKS.Ref)),
-    requestId: text(),
-    scope: text(),
+    requestId: allOf([text(), minLength(1)]),
+    scope: allOf([text(), minLength(1)]),
     source: ref(() => CHECKS.Source),
   }, ["decidedAt", "key", "method", "refs", "requestId", "scope"]),
-  RecordedToolInvocation: object({
-    arguments: record(anything()),
-    argumentsText: text(),
-    name: allOf([text(), pattern("\\S")]),
-    result: anything(),
-    source: ref(() => CHECKS.ToolID),
-    title: text(),
-  }, ["arguments", "name"]),
   Recovery: enumOf(["fix", "refresh", "lookup", "wait", "reauthorize", "upgrade", "review", "none"]),
   Ref: object({
-    id: text(),
-    type: text(),
+    id: allOf([text(), minLength(1)]),
+    type: allOf([text(), minLength(1)]),
   }, ["id", "type"]),
   Release: object({
+    assets: array(ref(() => CHECKS.Asset)),
     components: array(ref(() => CHECKS.PluginClientComponent)),
     contributions: array(ref(() => CHECKS.PluginContribution)),
     diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
     inputs: array(ref(() => CHECKS.PluginInput)),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     locales: array(ref(() => CHECKS.PluginLocale)),
-    pointValues: array(ref(() => CHECKS.PluginPointValue)),
     points: array(ref(() => CHECKS.PluginPoint)),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     servers: array(ref(() => CHECKS.PluginServerDeclaration)),
@@ -4722,24 +4078,31 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     summary: ref(() => CHECKS.ReleaseSummary),
     terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
     themes: array(ref(() => CHECKS.PluginTheme)),
-  }, ["components", "contributions", "diagnostics", "inputs", "installationId", "locales", "pointValues", "points", "release", "servers", "skills", "summary", "terminalViews", "themes"]),
+    values: array(ref(() => CHECKS.PluginPointValue)),
+  }, ["assets", "components", "contributions", "diagnostics", "inputs", "installationId", "locales", "points", "release", "servers", "skills", "summary", "terminalViews", "themes", "values"]),
   ReleaseDeclarations: object({
+    assets: array(ref(() => CHECKS.Asset)),
     components: array(ref(() => CHECKS.PluginClientComponent)),
     contributions: array(ref(() => CHECKS.PluginContribution)),
     diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
     inputs: array(ref(() => CHECKS.PluginInput)),
     locales: array(ref(() => CHECKS.PluginLocale)),
-    pointValues: array(ref(() => CHECKS.PluginPointValue)),
     points: array(ref(() => CHECKS.PluginPoint)),
     servers: array(ref(() => CHECKS.PluginServerDeclaration)),
     skills: array(ref(() => CHECKS.PluginSkill)),
     terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
     themes: array(ref(() => CHECKS.PluginTheme)),
-  }, ["components", "contributions", "diagnostics", "inputs", "locales", "pointValues", "points", "servers", "skills", "terminalViews", "themes"]),
+    values: array(ref(() => CHECKS.PluginPointValue)),
+  }, ["assets", "components", "contributions", "diagnostics", "inputs", "locales", "points", "servers", "skills", "terminalViews", "themes", "values"]),
   ReleaseID: object({
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["installationId", "release"]),
+  ReleaseShellRequest: object({
+    sessionId: allOf([text(), minLength(1)]),
+    shellId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["sessionId", "shellId", "version"]),
   ReleaseSummary: object({
     description: text(),
     digest: text(),
@@ -4833,10 +4196,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   RequestKind: enumOf(["approval", "question", "planReview", "unavailable"]),
-  RequestMeta: object({
-    clientCapabilities: ref(() => CHECKS.ClientCapabilities),
-    clientInfo: ref(() => CHECKS.ClientInfo),
-  }, []),
   RequestOptions: object({
     allowed: array(ref(() => CHECKS.AnswerDecision)),
     canDecline: flag(),
@@ -4849,6 +4208,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     reason: text(),
     remember: array(ref(() => CHECKS.RememberChoice)),
   }, []),
+  ResetReason: enumOf(["gap", "expired", "restarted", "historyChanged", "accessChanged", "deleted", "tooLarge"]),
   Resolution: object({
     at: text(),
     decision: text(),
@@ -4883,12 +4243,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["contract"]),
     ),
   ]),
-  ResolvePluginPointRequest: object({
-    attributes: allOf([text(), minLength(1)]),
-    contract: allOf([text(), minLength(1)]),
-    order: array(ref(() => CHECKS.PluginPointReference)),
-    target: ref(() => CHECKS.Target),
-  }, ["attributes", "contract", "order", "target"]),
+  ResolvePluginPointRequest: allOf([
+    object({
+      attributes: anything(),
+      order: array(ref(() => CHECKS.Source)),
+      owner: ref(() => CHECKS.ReleaseID),
+      pointId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+      target: ref(() => CHECKS.Target),
+    }, ["attributes", "owner", "pointId", "target"]),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+  ]),
   ResolveWorkspaceRequest: object({
     locator: ref(() => CHECKS.Locator),
   }, ["locator"]),
@@ -4900,7 +4273,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["bindings", "ready", "requirements", "version"]),
   ResolvedBy: enumOf(["owner", "policy", "timeout", "cancel", "superseded"]),
   RespondRunRequest: object({
-    answers: allOf([array(ref(() => CHECKS.Answer)), minItems(1)]),
+    answers: maxItems(64, allOf([array(ref(() => CHECKS.Answer)), minItems(1)])),
     condition: allOf([text(), minLength(1)]),
     historyId: text(),
     input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
@@ -4914,7 +4287,34 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     rootRunId: text(),
   }, ["next", "resolutions", "rootRunId"]),
   ResponseNext: enumOf(["resuming", "stopping", "finished"]),
-  RestoreType: enumOf(["history", "files", "both"]),
+  RestoreMode: enumOf(["create", "replace"]),
+  RestorePreview: object({
+    blockedBy: array(text()),
+    existing: ref(() => CHECKS.SessionKey),
+    items: integer(),
+    mode: ref(() => CHECKS.RestoreMode),
+    preview: ref(() => CHECKS.Preview),
+    ref: allOf([text(), minLength(1)]),
+    roots: integer(),
+    sessionId: text(),
+    sha256: allOf([text(), minLength(1)]),
+    unresolved: array(ref(() => CHECKS.Effect)),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["blockedBy", "items", "mode", "preview", "ref", "roots", "sessionId", "sha256", "unresolved", "workspaceId"]),
+  Restored: object({
+    items: integer(),
+    plan: ref(() => CHECKS.PlanRef),
+    roots: integer(),
+    session: ref(() => CHECKS.Session),
+    unresolved: array(ref(() => CHECKS.Effect)),
+  }, ["items", "roots", "session", "unresolved"]),
+  RestoredDraft: object({
+    blocks: array(ref(() => CHECKS.Block)),
+    expiresAt: text(),
+    id: text(),
+    openingItemId: text(),
+    runId: text(),
+  }, ["blocks", "expiresAt", "id", "openingItemId", "runId"]),
   Restrictions: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     readOnly: flag(),
@@ -4932,54 +4332,75 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     tool: ref(() => CHECKS.ToolID),
   }, ["blocks", "effects", "historyId", "itemId", "sessionId", "tool"]),
   ResultShape: enumOf(["search", "patch", "command"]),
+  ResyncReason: enumOf(["gap", "accessChanged", "overload"]),
+  Retention: object({
+    executionId: text(),
+    realmId: text(),
+    releases: array(ref(() => CHECKS.ReleaseID)),
+    status: ref(() => CHECKS.RetentionStatus),
+    useId: text(),
+  }, ["executionId", "realmId", "releases", "status"]),
+  RetentionStatus: enumOf(["active", "closing", "unconfirmed"]),
   RetireCommandRequest: object({
     key: text(),
   }, ["key"]),
   Retirement: object({
     key: text(),
-    prior: text(),
+    prior: ref(() => CHECKS.RetirementPrior),
     retiredAt: text(),
   }, ["key", "prior", "retiredAt"]),
+  RetirementPrior: enumOf(["absent", "prepared", "alreadyRetired"]),
+  ReviewLocation: object({
+    changeId: text(),
+    comparison: ref(() => CHECKS.Comparison),
+    firstLine: integer(),
+    lastLine: integer(),
+    path: text(),
+    side: ref(() => CHECKS.ReviewSide),
+  }, ["changeId", "comparison", "firstLine", "lastLine", "path", "side"]),
+  ReviewSide: enumOf(["before", "after"]),
+  ReviewSkillRequest: object({
+    author: ref(() => CHECKS.Source),
+    decision: ref(() => CHECKS.SkillDecision),
+    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    proposalId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["author", "decision", "digest", "proposalId", "version", "workspaceId"]),
+  ReviseGoalRequest: object({
+    goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    historyId: text(),
+    objective: allOf([text(), pattern("\\S")]),
+    sessionId: text(),
+    version: allOf([text(), minLength(1)]),
+  }, ["goalId", "historyId", "objective", "sessionId", "version"]),
   Risk: object({
     level: ref(() => CHECKS.RiskLevel),
     reasons: array(text()),
     reversible: flag(),
   }, ["level", "reasons", "reversible"]),
   RiskLevel: enumOf(["low", "medium", "high", "critical", "unknown"]),
+  Role: object({
+    candidates: array(ref(() => CHECKS.Source)),
+    role: allOf([text(), minLength(1), maxLength(256)]),
+    selected: anyOf([ref(() => CHECKS.Source), literal(null)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["candidates", "role", "selected", "version"]),
   RoleModel: object({
-    model: anyOf([ref(() => CHECKS.ModelChoice), literal(null)]),
+    model: anyOf([ref(() => CHECKS.SessionModel), literal(null)]),
     role: ref(() => CHECKS.ModelRole),
     version: allOf([text(), minLength(1)]),
   }, ["model", "role", "version"]),
-  RollbackSessionRequest: allOf([
-    object({
-      expectedLastRootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      expectedWorkspacePath: allOf([text(), minLength(1)]),
-      restoreType: ref(() => CHECKS.RestoreType),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      toRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    }, ["expectedLastRootRunId", "expectedWorkspacePath", "sessionId"]),
-    ifThen(
-      fields({
-        restoreType: literal("files"),
-      }, ["restoreType"]),
-      fields({}, ["toRunId"]),
-    ),
-    ifThen(
-      fields({
-        restoreType: literal("both"),
-      }, ["restoreType"]),
-      fields({}, ["toRunId"]),
-    ),
-  ]),
-  RollbackSessionResponse: object({
-    droppedRuns: array(ref(() => CHECKS.DroppedRun)),
-    session: ref(() => CHECKS.Session),
-  }, ["droppedRuns", "session"]),
+  RollbackResult: object({
+    draft: ref(() => CHECKS.RestoredDraft),
+    maintenance: ref(() => CHECKS.Maintenance),
+    unavailable: ref(() => CHECKS.DraftUnavailable),
+  }, ["maintenance"]),
+  RollbackScope: enumOf(["history", "files", "historyAndFiles"]),
   Root: object({
     hostPath: text(),
-    id: text(),
-    label: text(),
+    id: allOf([text(), minLength(1)]),
+    label: allOf([text(), minLength(1)]),
   }, ["id", "label"]),
   Rule: allOf([
     object({
@@ -5161,33 +4582,18 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     respond: ref(() => CHECKS.Action),
     steer: ref(() => CHECKS.Action),
   }, ["cancel", "respond", "steer"]),
-  RunCapabilities: object({
-    interruptTypes: allOf([array(ref(() => CHECKS.InterruptType)), uniqueItems()]),
-    requiredFeatures: allOf([array(ref(() => CHECKS.RunCapabilityFeature)), uniqueItems()]),
-  }, ["interruptTypes", "requiredFeatures"]),
-  RunCapabilityFeature: enumOf(["childRuns"]),
   RunDetail: object({
     activeMs: text(),
     callsUsed: integer(),
     contextTokens: text(),
     effects: array(ref(() => CHECKS.Effect)),
-    options: ref(() => CHECKS.RunOptions),
+    options: ref(() => CHECKS.RunSettings),
     requiredCount: integer(),
     requiredFeatures: array(text()),
     run: ref(() => CHECKS.Run),
     steps: integer(),
     usage: ref(() => CHECKS.TokenUsage),
   }, ["activeMs", "callsUsed", "effects", "options", "requiredCount", "requiredFeatures", "run", "steps", "usage"]),
-  RunLoss: object({
-    detail: text(),
-    reason: ref(() => CHECKS.LossReason),
-  }, ["reason"]),
-  RunMetrics: object({
-    activeDurationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-    partial: flag(),
-    steps: allOf([integer(), minimum("0")]),
-    usage: ref(() => CHECKS.Usage),
-  }, ["activeDurationMillis", "steps"]),
   RunOptions: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     maxOutputTokens: allOf([integer(), minimum("1")]),
@@ -5197,381 +4603,35 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     topP: allOf([numeric(), minimum("0"), maximum("1")]),
   }, []),
   RunOutcomeType: enumOf(["completed", "timedOut", "failed", "canceled", "lost"]),
-  RunRef: allOf([
-    object({
-      activeSegmentId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      capabilities: ref(() => CHECKS.RunCapabilities),
-      contextTokens: allOf([integer(), minimum("0")]),
-      createdAt: text(),
-      finishedAt: text(),
-      historyId: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      maxModelCalls: allOf([integer(), minimum("1")]),
-      metrics: ref(() => CHECKS.RunMetrics),
-      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      openingItemId: text(),
-      outcome: ref(() => CHECKS.Outcome),
-      parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      spawnedByItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      status: ref(() => CHECKS.RunStatus),
-      taskLabel: text(),
-    }, ["createdAt", "id", "metrics", "model", "provider", "sessionId", "status"]),
-    ifThen(
-      fields({
-        status: literal("finished"),
-      }, ["status"]),
-      fields({}, ["finishedAt", "outcome"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("running"),
-      }, ["status"]),
-      fields({
-        finishedAt: absent(),
-        outcome: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("waiting"),
-      }, ["status"]),
-      fields({
-        finishedAt: absent(),
-        outcome: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({}, ["spawnedByItemId"]),
-      fields({}, ["parentRunId", "rootRunId"]),
-    ),
-    ifThen(
-      fields({}, ["parentRunId"]),
-      fields({}, ["rootRunId", "spawnedByItemId"]),
-    ),
-    ifThen(
-      fields({}, ["rootRunId"]),
-      fields({}, ["parentRunId", "spawnedByItemId"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("running"),
-      }, ["status"]),
-      fields({}, ["activeSegmentId"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("waiting"),
-      }, ["status"]),
-      fields({
-        activeSegmentId: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("finished"),
-      }, ["status"]),
-      fields({
-        activeSegmentId: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({}, ["spawnedByItemId"]),
-      fields({
-        capabilities: absent(),
-        maxModelCalls: absent(),
-      }, []),
-    ),
-  ]),
+  RunSettings: object({
+    maxModelCalls: allOf([integer(), minimum("1")]),
+    maxOutputTokens: allOf([integer(), minimum("1")]),
+    stop: allOf([array(text()), minItems(1), uniqueItems()]),
+    temperature: allOf([numeric(), minimum("0"), maximum("2")]),
+    topP: allOf([numeric(), minimum("0"), maximum("1")]),
+  }, []),
   RunStatus: enumOf(["running", "waiting", "finished"]),
-  RunSummary: allOf([
-    object({
-      createdAt: text(),
-      finishedAt: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      outcome: ref(() => CHECKS.Outcome),
-      parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      spawnedByItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      status: ref(() => CHECKS.RunStatus),
-    }, ["createdAt", "id", "model", "provider", "sessionId", "status"]),
-    ifThen(
-      fields({
-        status: literal("finished"),
-      }, ["status"]),
-      fields({}, ["finishedAt", "outcome"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("running"),
-      }, ["status"]),
-      fields({
-        finishedAt: absent(),
-        outcome: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("waiting"),
-      }, ["status"]),
-      fields({
-        finishedAt: absent(),
-        outcome: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({}, ["spawnedByItemId"]),
-      fields({}, ["parentRunId", "rootRunId"]),
-    ),
-    ifThen(
-      fields({}, ["parentRunId"]),
-      fields({}, ["rootRunId", "spawnedByItemId"]),
-    ),
-    ifThen(
-      fields({}, ["rootRunId"]),
-      fields({}, ["parentRunId", "spawnedByItemId"]),
-    ),
-  ]),
-  RuntimeEvent: allOf([
-    object({
-      names: allOf([array(text()), minItems(1), uniqueItems()]),
-      paths: allOf([array(text()), minItems(1), uniqueItems()]),
-      runIds: allOf([array(allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")])), minItems(1), uniqueItems()]),
-      sequence: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
-      servers: allOf([array(ref(() => CHECKS.MCPServerID)), minItems(1), uniqueItems()]),
-      sessionIds: allOf([array(allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")])), minItems(1), uniqueItems()]),
-      topics: allOf([array(ref(() => CHECKS.RuntimeTopic)), minItems(1), uniqueItems()]),
-      type: ref(() => CHECKS.RuntimeEventType),
-      watchId: text(),
-      watchIds: allOf([array(text()), minItems(1), uniqueItems()]),
-      workspace: ref(() => CHECKS.WorkspaceRef),
-    }, []),
-    oneOf([
-      fields({
-        names: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("files.changed"),
-        watchIds: absent(),
-      }, ["paths", "sequence", "type"]),
-      fields({
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("skills.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("plugins.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("mcp.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("plugins.dataChanged"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("sessions.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("shells.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "sessionIds", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("runs.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("plan.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("goals.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        servers: absent(),
-        topics: absent(),
-        type: literal("interrupts.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("hooks.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("models.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("approvals.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("projects.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        topics: absent(),
-        type: literal("taskWorktrees.changed"),
-        watchId: absent(),
-        watchIds: absent(),
-        workspace: absent(),
-      }, ["sequence", "type"]),
-      fields({
-        names: absent(),
-        paths: absent(),
-        runIds: absent(),
-        servers: absent(),
-        sessionIds: absent(),
-        type: literal("resync"),
-        watchId: absent(),
-        workspace: absent(),
-      }, ["sequence", "topics", "type"]),
-    ]),
-  ]),
-  RuntimeEventNotification: object({
-    event: ref(() => CHECKS.RuntimeEvent),
-  }, ["event"]),
-  RuntimeEventType: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed", "resync"]),
   RuntimeInfo: object({
     build: text(),
     product: text(),
     revision: text(),
   }, ["build", "product", "revision"]),
   RuntimeLimits: object({
-    archiveBytes: text(),
-    maxConcurrentRuns: allOf([integer(), minimum("1")]),
-    mcpAuthorizationAttempts: ref(() => CHECKS.MCPAuthorizationAttemptLimits),
-    receiptMs: allOf([integer(), minimum("1")]),
-    requestBytes: integer(),
-    runtimeSubscription: ref(() => CHECKS.SubscriptionLimits),
-    stagingMs: integer(),
+    archiveBytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    batchSize: allOf([integer(), minimum("1")]),
+    draftMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+    frameBytes: allOf([integer(), minimum("1")]),
+    heartbeatMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+    maxStreams: allOf([integer(), minimum("1")]),
+    pageSize: allOf([integer(), minimum("1")]),
+    receiptMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+    requestBytes: allOf([integer(), minimum("1")]),
+    responseBytes: allOf([integer(), minimum("1")]),
+    stagingMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     uploadBytes: record(text()),
-    waitMs: integer(),
-  }, ["archiveBytes", "mcpAuthorizationAttempts", "receiptMs", "requestBytes", "runtimeSubscription", "stagingMs", "uploadBytes", "waitMs"]),
-  RuntimeSubscribeRequest: object({
-    topics: allOf([array(ref(() => CHECKS.RuntimeTopic)), minItems(1), uniqueItems()]),
-    watches: array(ref(() => CHECKS.WatchSpec)),
-  }, ["topics"]),
-  RuntimeSubscribeResponse: object({}, []),
-  RuntimeTopic: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed"]),
-  SafetyClass: enumOf(["safe", "write", "exec", "network"]),
+    waitMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+    windowBytes: allOf([integer(), minimum("1")]),
+  }, ["archiveBytes", "batchSize", "draftMs", "frameBytes", "heartbeatMs", "maxStreams", "pageSize", "receiptMs", "requestBytes", "responseBytes", "stagingMs", "uploadBytes", "waitMs", "windowBytes"]),
   ScriptCall: object({
     arguments: record(anything()),
     error: text(),
@@ -5589,12 +4649,39 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     status: ref(() => CHECKS.ScriptStatus),
   }, ["calls", "output", "status"]),
   ScriptStatus: enumOf(["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"]),
+  SealRealmRequest: object({
+    realmId: allOf([text(), minLength(1)]),
+  }, ["realmId"]),
+  Search: object({
+    items: array(ref(() => CHECKS.Match)),
+    next: allOf([text(), maxLength(65536)]),
+    partial: flag(),
+    reason: ref(() => CHECKS.PartialReason),
+    remainingPaths: integer(),
+    revision: allOf([text(), minLength(1)]),
+    scannedPaths: integer(),
+    skippedFiles: integer(),
+    sourceBytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+  }, ["items", "partial", "remainingPaths", "revision", "scannedPaths", "skippedFiles", "sourceBytes"]),
   SearchCoverage: object({
     remainingPaths: integer(),
     scannedFiles: integer(),
     skippedFiles: integer(),
     sourceBytes: integer(),
   }, ["remainingPaths", "scannedFiles", "skippedFiles", "sourceBytes"]),
+  SearchField: enumOf(["name", "content"]),
+  SearchFilesRequest: object({
+    caseSensitive: flag(),
+    cursor: allOf([text(), maxLength(65536)]),
+    directory: text(),
+    in: ref(() => CHECKS.SearchField),
+    includeIgnored: flag(),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
+    query: allOf([text(), minLength(1)]),
+    revision: text(),
+    scanAll: flag(),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["in", "query", "workspaceId"]),
   SearchHit: object({
     lineNumber: integer(),
     path: text(),
@@ -5607,25 +4694,50 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     total: integer(),
     truncated: flag(),
   }, ["hits"]),
-  SelectPluginProviderRequest: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+  SecretEdit: allOf([
+    object({
+      op: ref(() => CHECKS.SecretOperation),
+      secretId: allOf([text(), minLength(1)]),
+      value: text(),
+    }, []),
+    oneOf([
+      fields({
+        op: literal("set"),
+        secretId: absent(),
+      }, ["op", "value"]),
+      fields({
+        op: literal("clear"),
+        secretId: absent(),
+        value: absent(),
+      }, ["op"]),
+      fields({
+        op: literal("reference"),
+        value: absent(),
+      }, ["op", "secretId"]),
+    ]),
+  ]),
+  SecretOperation: enumOf(["set", "reference", "clear"]),
+  SecretState: object({
+    changedAt: text(),
+    configured: flag(),
+    version: allOf([text(), minLength(1)]),
+  }, ["configured"]),
+  SelectPluginRequest: object({
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    role: allOf([text(), minLength(1), maxLength(256)]),
-  }, ["contribution", "installationId", "role"]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["installationId", "release", "version"]),
   ServerCapabilities: object({
-    features: record(ref(() => CHECKS.FeatureCapability)),
+    features: array(text()),
     limits: ref(() => CHECKS.RuntimeLimits),
-    runtimeTopics: allOf([array(ref(() => CHECKS.RuntimeTopic)), uniqueItems()]),
+    methods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
     scope: allOf([text(), pattern("^idp_[0-9a-f]{32}$")]),
-    streamingMethods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
-  }, ["features", "limits", "runtimeTopics", "scope", "streamingMethods"]),
+    store: ref(() => CHECKS.Store),
+  }, ["features", "limits", "methods", "scope", "store"]),
   ServerInfo: object({
     build: allOf([text(), pattern("\\S")]),
-    defaultWorkspace: ref(() => CHECKS.WorkspaceRef),
-    home: allOf([text(), pattern("\\S")]),
     instanceId: text(),
-    name: allOf([text(), pattern("\\S")]),
-  }, ["build", "defaultWorkspace", "home", "instanceId", "name"]),
+  }, ["build", "instanceId"]),
   Session: object({
     createdAt: text(),
     historyId: allOf([text(), minLength(1)]),
@@ -5638,25 +4750,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
     workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["createdAt", "historyId", "id", "isolated", "lastActivityAt", "title", "updatedAt", "version"]),
-  SessionAnnotation: object({
-    commandId: text(),
-    content: anything(),
-    createdAt: text(),
-    itemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    source: ref(() => CHECKS.AnnotationSource),
-  }, ["commandId", "content", "createdAt", "source"]),
-  SessionArtifact: object({
-    items: array(ref(() => CHECKS.ArtifactItem)),
-    messages: array(anything()),
-    plan: array(ref(() => CHECKS.PlanStep)),
-    planSource: ref(() => CHECKS.ContributionSource),
-    runs: array(ref(() => CHECKS.ArtifactRun)),
-    session: ref(() => CHECKS.ArtifactSession),
-    toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
-    version: allOf([integer(), minimum("35"), maximum("35")]),
-  }, ["items", "messages", "runs", "session", "toolResults", "version"]),
   SessionCard: object({
     activeRootId: text(),
     activity: ref(() => CHECKS.SessionStatus),
@@ -5678,16 +4771,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     previewEnd: ref(() => CHECKS.PreviewEnd),
     reset: ref(() => CHECKS.SessionReset),
   }, []),
-  SessionForkPreview: object({
-    destination: ref(() => CHECKS.WorkspaceRef),
-    fromRunId: text(),
-    head: text(),
-    messages: integer(),
-    patch: text(),
-    runs: integer(),
-    source: ref(() => CHECKS.WorkspaceRef),
-    worktree: ref(() => CHECKS.ForkWorktreeConfirmation),
-  }, ["destination", "head", "messages", "patch", "runs", "source", "worktree"]),
   SessionInfo: object({
     card: ref(() => CHECKS.SessionCard),
     current: ref(() => CHECKS.Current),
@@ -5700,50 +4783,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["historyId", "sessionId"]),
   SessionModel: object({
     model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    options: anything(),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
     reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["model", "provider"]),
   SessionReset: object({
     canReload: flag(),
-    reason: text(),
+    reason: ref(() => CHECKS.ResetReason),
   }, ["canReload", "reason"]),
-  SessionShell: object({
-    command: text(),
-    directory: text(),
-    exit: ref(() => CHECKS.ShellExit),
-    id: text(),
-    startedAt: text(),
-  }, ["command", "directory", "id", "startedAt"]),
-  SessionShellOutput: object({
-    base64: text(),
-    dropped: flag(),
-    exit: ref(() => CHECKS.ShellExit),
-    hasMore: flag(),
-    issue: text(),
-    nextOffset: integer(),
-    offset: integer(),
-    shellId: text(),
-  }, ["base64", "dropped", "hasMore", "nextOffset", "offset", "shellId"]),
-  SessionShellRequest: object({
-    sessionId: text(),
-    shellId: text(),
-  }, ["sessionId", "shellId"]),
   SessionStatus: enumOf(["running", "waiting", "idle", "stopping", "recovering"]),
-  SessionTrajectory: object({
-    annotations: array(ref(() => CHECKS.SessionAnnotation)),
-    collectedAt: text(),
-    items: array(ref(() => CHECKS.ArtifactItem)),
-    limitations: array(text()),
-    messages: array(anything()),
-    modelEndpoints: array(ref(() => CHECKS.ModelEndpointInvocation)),
-    modelInvocations: array(ref(() => CHECKS.ModelInvocation)),
-    plan: array(ref(() => CHECKS.PlanStep)),
-    runs: array(ref(() => CHECKS.RunRef)),
-    schemaVersion: allOf([integer(), minimum("4"), maximum("4")]),
-    session: ref(() => CHECKS.Session),
-    toolAttempts: array(ref(() => CHECKS.ToolAttempt)),
-    toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
-  }, ["annotations", "collectedAt", "items", "limitations", "messages", "modelEndpoints", "modelInvocations", "plan", "runs", "schemaVersion", "session", "toolAttempts", "toolResults"]),
   SessionView: object({
     cursor: allOf([text(), minLength(1)]),
     info: ref(() => CHECKS.SessionInfo),
@@ -5755,54 +4803,132 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     mode: ref(() => CHECKS.ApprovalMode),
     version: text(),
   }, ["mode", "version"]),
+  SetBackgroundPolicyRequest: object({
+    policy: ref(() => CHECKS.BackgroundPolicy),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["policy", "projectId"]),
   SetFavoriteRequest: object({
     favorite: flag(),
     sessionId: text(),
     version: text(),
   }, ["favorite", "sessionId", "version"]),
   SetHookTrustRequest: object({
-    repositoryRoot: allOf([text(), minLength(1)]),
     trusted: flag(),
-  }, ["repositoryRoot", "trusted"]),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["trusted", "version", "workspaceId"]),
   SetMCPToolExposureRequest: object({
-    disabled: flag(),
-    name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
-    server: ref(() => CHECKS.MCPServerID),
-  }, ["disabled", "name", "server"]),
+    enabled: flag(),
+    serverId: allOf([text(), minLength(1)]),
+    toolId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["enabled", "serverId", "toolId", "version"]),
   SetPlanModeRequest: object({
     enabled: flag(),
     sessionId: text(),
     version: text(),
   }, ["enabled", "sessionId", "version"]),
-  SetPluginCompositionRequest: object({
-    contract: allOf([text(), minLength(1)]),
-    members: allOf([array(ref(() => CHECKS.PluginCompositionMember)), uniqueItems()]),
-  }, ["contract", "members"]),
   SetPluginEnablementRequest: object({
     enabled: flag(),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["enabled", "installationId"]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["enabled", "installationId", "release", "version"]),
   SetPluginReleaseTrackingRequest: object({
-    catalog: text(),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    catalogId: anyOf([text(), literal(null)]),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["digest", "installationId"]),
-  SetProjectBackgroundPolicyRequest: object({
-    policy: ref(() => CHECKS.ProjectBackgroundPolicy),
-    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["policy", "projectId"]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["catalogId", "installationId", "release", "version"]),
   SetSessionDefaultsRequest: object({
     maxModelCalls: anyOf([integer(), literal(null)]),
     model: anyOf([ref(() => CHECKS.SessionModel), literal(null)]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: allOf([text(), minLength(1)]),
   }, ["sessionId", "version"]),
-  ShellExit: object({
-    code: integer(),
-    durationMillis: integer(),
-    info: text(),
-    killed: flag(),
-  }, ["code", "durationMillis", "info", "killed"]),
+  SetSkillStateRequest: object({
+    provider: ref(() => CHECKS.Source),
+    skillId: allOf([text(), minLength(1)]),
+    state: ref(() => CHECKS.SkillState),
+    version: allOf([text(), minLength(1)]),
+  }, ["provider", "skillId", "state", "version"]),
+  Setup: object({
+    command: text(),
+    exitCode: integer(),
+    output: array(ref(() => CHECKS.Block)),
+    problem: ref(() => CHECKS.FailureData),
+  }, ["command"]),
+  Shell: object({
+    endedAt: text(),
+    exitCode: integer(),
+    first: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    id: allOf([text(), minLength(1)]),
+    itemId: allOf([text(), minLength(1)]),
+    next: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    runId: allOf([text(), minLength(1)]),
+    sessionId: allOf([text(), minLength(1)]),
+    signal: text(),
+    state: ref(() => CHECKS.ShellState),
+    title: text(),
+    version: allOf([text(), minLength(1)]),
+  }, ["first", "id", "itemId", "next", "runId", "sessionId", "state", "title", "version"]),
+  ShellChannel: enumOf(["stdout", "stderr", "combined"]),
+  ShellData: object({
+    bytes: text(),
+    channel: ref(() => CHECKS.ShellChannel),
+    hasMore: flag(),
+    next: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    offset: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    shellId: allOf([text(), minLength(1)]),
+  }, ["bytes", "channel", "hasMore", "next", "offset", "shellId"]),
+  ShellEvent: object({
+    data: ref(() => CHECKS.ShellData),
+    exit: ref(() => CHECKS.ShellExit),
+    gap: ref(() => CHECKS.ShellGap),
+  }, []),
+  ShellExit: allOf([
+    object({
+      endedAt: text(),
+      exitCode: integer(),
+      next: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+      problem: ref(() => CHECKS.FailureData),
+      shellId: allOf([text(), minLength(1)]),
+      signal: text(),
+      state: ref(() => CHECKS.ShellState),
+    }, ["endedAt", "next", "shellId", "state"]),
+    fields({
+      state: enumOf(["exited", "lost"]),
+    }, []),
+    ifThen(
+      fields({
+        state: literal("lost"),
+      }, ["state"]),
+      fields({
+        exitCode: absent(),
+        signal: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({}, ["exitCode"]),
+      fields({
+        signal: absent(),
+      }, []),
+    ),
+  ]),
+  ShellGap: object({
+    first: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    next: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    requested: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+  }, ["first", "next", "requested"]),
+  ShellKey: object({
+    sessionId: allOf([text(), minLength(1)]),
+    shellId: allOf([text(), minLength(1)]),
+  }, ["sessionId", "shellId"]),
+  ShellStart: object({
+    from: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    shell: ref(() => CHECKS.Shell),
+  }, ["from", "shell"]),
+  ShellState: enumOf(["running", "stopping", "exited", "lost", "released"]),
   Signature: object({
     chunk: anything(),
     input: anything(),
@@ -5810,60 +4936,132 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: anything(),
     source: ref(() => CHECKS.Source),
   }, ["input", "operation", "output", "source"]),
-  Skill: object({
-    description: text(),
-    installation: ref(() => CHECKS.SkillInstallation),
-    name: allOf([text(), pattern("\\S")]),
-    scope: ref(() => CHECKS.SkillScope),
-  }, ["name", "scope"]),
-  SkillDetail: object({
-    description: text(),
-    installation: ref(() => CHECKS.SkillInstallation),
-    instructions: text(),
-    name: allOf([text(), pattern("\\S")]),
-    path: allOf([text(), minLength(1)]),
-    revision: allOf([text(), pattern("^[a-f0-9]{64}$")]),
-    scope: ref(() => CHECKS.SkillScope),
-  }, ["instructions", "name", "path", "revision", "scope"]),
+  Skill: allOf([
+    object({
+      description: text(),
+      id: allOf([text(), minLength(1)]),
+      name: allOf([text(), minLength(1)]),
+      release: ref(() => CHECKS.ReleaseID),
+      rootId: text(),
+      scope: ref(() => CHECKS.SkillScope),
+      version: allOf([text(), minLength(1)]),
+    }, ["description", "id", "name", "scope", "version"]),
+    ifThen(
+      fields({
+        scope: literal("installation"),
+      }, ["scope"]),
+      fields({
+        rootId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("user"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("repository"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+  ]),
+  SkillDecision: enumOf(["approve", "reject"]),
+  SkillDetail: allOf([
+    object({
+      description: text(),
+      digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      id: allOf([text(), minLength(1)]),
+      instructions: text(),
+      name: allOf([text(), minLength(1)]),
+      path: allOf([text(), minLength(1)]),
+      release: ref(() => CHECKS.ReleaseID),
+      rootId: text(),
+      scope: ref(() => CHECKS.SkillScope),
+      version: allOf([text(), minLength(1)]),
+    }, ["description", "digest", "id", "instructions", "name", "path", "scope", "version"]),
+    ifThen(
+      fields({
+        scope: literal("installation"),
+      }, ["scope"]),
+      fields({
+        rootId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("user"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("repository"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("installation"),
+      }, ["scope"]),
+      fields({
+        rootId: absent(),
+      }, ["release"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("user"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("repository"),
+      }, ["scope"]),
+      fields({
+        release: absent(),
+      }, ["rootId"]),
+    ),
+  ]),
   SkillDetailRequest: object({
-    name: allOf([text(), pattern("\\S")]),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["name", "workspace"]),
-  SkillDiagnostic: object({
+    skillId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["skillId", "version", "workspaceId"]),
+  SkillIssue: object({
     detail: allOf([text(), minLength(1)]),
-    name: allOf([text(), pattern("\\S")]),
+    name: allOf([text(), minLength(1)]),
   }, ["detail", "name"]),
-  SkillDiscovery: object({
-    diagnostics: array(ref(() => CHECKS.SkillDiagnostic)),
-    skills: array(ref(() => CHECKS.Skill)),
-  }, ["diagnostics", "skills"]),
-  SkillInstallation: object({
-    digest: text(),
-    installationId: text(),
-  }, ["digest", "installationId"]),
-  SkillLifecycle: enumOf(["active", "archived"]),
-  SkillNameRequest: object({
-    name: allOf([text(), pattern("\\S")]),
-  }, ["name"]),
   SkillProposal: object({
-    description: allOf([text(), pattern("\\S")]),
-    instructions: allOf([text(), pattern("\\S")]),
-    name: allOf([text(), pattern("\\S")]),
+    author: ref(() => CHECKS.Source),
+    description: allOf([text(), minLength(1)]),
+    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    id: allOf([text(), minLength(1)]),
+    instructions: allOf([text(), minLength(1)]),
+    name: allOf([text(), minLength(1)]),
     origin: ref(() => CHECKS.SkillProposalOrigin),
     revises: flag(),
-    revision: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     scope: ref(() => CHECKS.SkillProposalScope),
-    sourceSession: text(),
-  }, ["description", "instructions", "name", "origin", "revision", "scope"]),
+    sourceSessionId: text(),
+    status: ref(() => CHECKS.ProposalStatus),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["author", "description", "digest", "id", "instructions", "name", "origin", "revises", "scope", "status", "version", "workspaceId"]),
   SkillProposalOrigin: enumOf(["requested", "mined"]),
-  SkillProposalRef: object({
-    name: allOf([text(), pattern("\\S")]),
-    revision: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    scope: ref(() => CHECKS.SkillProposalScope),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["name", "revision", "scope", "workspace"]),
   SkillProposalScope: enumOf(["repository", "user"]),
   SkillScope: enumOf(["repository", "user", "installation"]),
+  SkillState: enumOf(["active", "archived"]),
   Source: object({
     contract: allOf([text(), minLength(1)]),
     contractDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -5871,32 +5069,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["contract", "contractDigest", "contributionId", "installationId", "release"]),
+  Span: object({
+    endColumn: integer(),
+    endLine: integer(),
+    startColumn: integer(),
+    startLine: integer(),
+  }, ["endColumn", "endLine", "startColumn", "startLine"]),
   StagePluginRequest: object({
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-    source: allOf([text(), minLength(1), maxLength(4096)]),
-  }, ["installationId", "source"]),
-  StartGoalRequest: allOf([
-    object({
-      model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      objective: allOf([text(), pattern("\\S")]),
-      provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      replaceIncarnationId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    }, ["objective", "sessionId"]),
-    ifThen(
-      fields({}, ["provider"]),
-      fields({}, ["model"]),
-    ),
-    ifThen(
-      fields({}, ["model"]),
-      fields({}, ["provider"]),
-    ),
-    ifThen(
-      fields({}, ["reasoningEffort"]),
-      fields({}, ["model", "provider"]),
-    ),
-  ]),
+    source: ref(() => CHECKS.PackageSource),
+    version: allOf([text(), minLength(1)]),
+  }, ["installationId", "source", "version"]),
+  StartGoalRequest: object({
+    historyId: text(),
+    maxModelCalls: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
+    model: ref(() => CHECKS.SessionModel),
+    objective: allOf([text(), pattern("\\S")]),
+    replace: ref(() => CHECKS.GoalTarget),
+    sessionId: text(),
+    slotVersion: allOf([text(), minLength(1)]),
+  }, ["historyId", "objective", "sessionId", "slotVersion"]),
   StartRunRequest: object({
     input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
     options: ref(() => CHECKS.RunOptions),
@@ -5939,45 +5131,75 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: text(),
   }, ["condition", "historyId", "input", "rootRunId", "sessionId"]),
-  SubscriptionLimits: object({
-    maxDirectoryEntries: allOf([integer(), minimum("1")]),
-    maxFileBytes: allOf([integer(), minimum("1")]),
-    maxPaths: allOf([integer(), minimum("1")]),
-    maxTopics: allOf([integer(), minimum("1")]),
-    maxWatches: allOf([integer(), minimum("1")]),
-  }, ["maxDirectoryEntries", "maxFileBytes", "maxPaths", "maxTopics", "maxWatches"]),
+  StopShellRequest: object({
+    reason: text(),
+    sessionId: allOf([text(), minLength(1)]),
+    shellId: allOf([text(), minLength(1)]),
+  }, ["sessionId", "shellId"]),
+  Store: object({
+    generation: allOf([text(), minLength(1)]),
+    id: allOf([text(), minLength(1)]),
+  }, ["generation", "id"]),
+  StreamError: object({
+    failure: ref(() => CHECKS.FailureData),
+    reconnect: flag(),
+  }, ["failure", "reconnect"]),
   Target: object({
     reference: text(),
     scope: text(),
   }, ["reference", "scope"]),
-  TaskWorktree: object({
+  TaskKey: object({
+    taskId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["taskId", "version"]),
+  TaskTree: object({
     available: flag(),
-    base: text(),
-    id: text(),
-    setup: ref(() => CHECKS.WorktreeSetup),
-    source: ref(() => CHECKS.WorkspaceRef),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["available", "base", "id", "source", "workspace"]),
-  TaskWorktreeCatalog: object({
-    source: ref(() => CHECKS.WorkspaceRef),
-    sources: array(ref(() => CHECKS.WorkspaceRef)),
-    tasks: array(ref(() => CHECKS.TaskWorktree)),
-  }, ["sources", "tasks"]),
-  TaskWorktreeCatalogRequest: object({
-    source: ref(() => CHECKS.WorkspaceRef),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, []),
-  TaskWorktreeRequest: object({
-    id: text(),
-  }, ["id"]),
+    baseCommit: allOf([text(), minLength(1)]),
+    effects: array(ref(() => CHECKS.Effect)),
+    id: allOf([text(), minLength(1)]),
+    problem: ref(() => CHECKS.FailureData),
+    setup: ref(() => CHECKS.Setup),
+    sourceId: allOf([text(), minLength(1)]),
+    state: ref(() => CHECKS.TreeState),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: text(),
+  }, ["available", "baseCommit", "effects", "id", "sourceId", "state", "version"]),
   TerminalActionTarget: enumOf(["view", "row"]),
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
-  TerminalContext: enumOf(["workspace", "timeZone"]),
+  TerminalContext: enumOf(["workspace", "workspaceId", "timeZone"]),
   TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice"]),
   TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession"]),
+  TestMCPServerRequest: allOf([
+    object({
+      draft: ref(() => CHECKS.MCPServerDraft),
+      serverId: allOf([text(), minLength(1)]),
+      version: allOf([text(), minLength(1)]),
+    }, []),
+    anyOf([fields({}, ["serverId"]), fields({}, ["draft"])]),
+    ifThen(
+      fields({}, ["serverId"]),
+      fields({}, ["version"]),
+    ),
+    ifThen(
+      fields({}, ["draft"]),
+      fields({
+        serverId: absent(),
+        version: absent(),
+      }, []),
+    ),
+  ]),
   TestProviderRequest: object({
+    model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["provider"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["provider", "version"]),
+  TokenLimits: object({
+    context: allOf([text(), minLength(1)]),
+    maxInput: allOf([text(), minLength(1)]),
+    maxOutput: allOf([text(), minLength(1)]),
+    temperatureMax: numeric(),
+    temperatureMin: numeric(),
+  }, []),
   TokenUsage: object({
     cacheRead: text(),
     cacheWrite: text(),
@@ -5998,38 +5220,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     output: anything(),
     safety: ref(() => CHECKS.ToolSafety),
   }, ["available", "description", "diagnostic", "identity", "input", "matchFields", "name", "safety"]),
-  ToolAttempt: allOf([
-    object({
-      callId: allOf([text(), maxLength(256), pattern("^[A-Za-z0-9._:-]+$")]),
-      itemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      settledAt: text(),
-      startedAt: text(),
-      state: ref(() => CHECKS.ToolAttemptState),
-    }, ["callId", "itemId", "runId", "segmentId", "startedAt", "state"]),
-    ifThen(
-      fields({
-        state: literal("started"),
-      }, ["state"]),
-      fields({
-        settledAt: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        state: literal("completed"),
-      }, ["state"]),
-      fields({}, ["settledAt"]),
-    ),
-    ifThen(
-      fields({
-        state: literal("incomplete"),
-      }, ["state"]),
-      fields({}, ["settledAt"]),
-    ),
-  ]),
-  ToolAttemptState: enumOf(["started", "completed", "incomplete"]),
   ToolCategory: enumOf(["shell", "edit", "read", "search", "task"]),
   ToolID: allOf([
     object({
@@ -6058,62 +5248,51 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ToolOrigin: enumOf(["builtin", "plugin", "mcp"]),
-  ToolRef: allOf([
-    object({
-      name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
-      server: ref(() => CHECKS.MCPServerID),
-      type: ref(() => CHECKS.ToolRefType),
-    }, []),
-    oneOf([
-      fields({
-        name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
-        server: absent(),
-        type: literal("builtIn"),
-      }, ["name", "type"]),
-      fields({
-        type: literal("mcp"),
-      }, ["name", "server", "type"]),
-    ]),
-  ]),
-  ToolRefType: enumOf(["builtIn", "mcp"]),
   ToolSafety: enumOf(["read", "edit", "exec", "network", "external"]),
-  TrajectoryEntry: allOf([
-    object({
-      endpoint: ref(() => CHECKS.ModelEndpointInvocation),
-      item: ref(() => CHECKS.Item),
-      model: ref(() => CHECKS.ModelInvocation),
-      occurredAt: text(),
-      run: ref(() => CHECKS.RunRef),
-      type: ref(() => CHECKS.TrajectoryEntryType),
-    }, []),
-    oneOf([
-      fields({
-        endpoint: absent(),
-        item: absent(),
-        model: absent(),
-        type: literal("run"),
-      }, ["occurredAt", "run", "type"]),
-      fields({
-        endpoint: absent(),
-        item: absent(),
-        run: absent(),
-        type: literal("model"),
-      }, ["model", "occurredAt", "type"]),
-      fields({
-        item: absent(),
-        model: absent(),
-        run: absent(),
-        type: literal("endpoint"),
-      }, ["endpoint", "occurredAt", "type"]),
-      fields({
-        endpoint: absent(),
-        model: absent(),
-        run: absent(),
-        type: literal("item"),
-      }, ["item", "occurredAt", "type"]),
-    ]),
-  ]),
-  TrajectoryEntryType: enumOf(["run", "model", "endpoint", "item"]),
+  Topic: object({
+    name: ref(() => CHECKS.TopicName),
+    paths: allOf([array(text()), minItems(1), uniqueItems()]),
+    projectId: text(),
+    sessionId: text(),
+    source: ref(() => CHECKS.Source),
+    watchId: text(),
+    workspaceId: text(),
+  }, ["name"]),
+  TopicName: enumOf(["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "components", "bindings", "contribution"]),
+  Trace: object({
+    annotations: array(ref(() => CHECKS.Annotation)),
+    attemptId: text(),
+    callId: text(),
+    effects: array(ref(() => CHECKS.Effect)),
+    evidence: array(ref(() => CHECKS.Ref)),
+    feedback: ref(() => CHECKS.FeedbackTarget),
+    id: text(),
+    itemId: text(),
+    kind: text(),
+    occurredAt: text(),
+    runId: text(),
+    sessionId: text(),
+    summary: text(),
+  }, ["annotations", "effects", "evidence", "id", "kind", "occurredAt", "sessionId", "summary"]),
+  Trajectory: object({
+    attempts: array(ref(() => CHECKS.Attempt)),
+    blobs: array(ref(() => CHECKS.ArchiveBlob)),
+    calls: array(ref(() => CHECKS.Invocation)),
+    entries: array(ref(() => CHECKS.Trace)),
+    format: text(),
+    historyId: text(),
+    items: array(ref(() => CHECKS.Item)),
+    observedAt: text(),
+    revision: allOf([text(), pattern("^flame\\.trajectory\\.1$")]),
+    runs: array(ref(() => CHECKS.Run)),
+    sessionId: text(),
+  }, ["attempts", "blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
+  TreeCatalog: object({
+    items: array(ref(() => CHECKS.TaskTree)),
+    next: allOf([text(), maxLength(65536)]),
+    sources: array(ref(() => CHECKS.Workspace)),
+  }, ["items", "sources"]),
+  TreeState: enumOf(["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"]),
   Trigger: object({
     event: text(),
     occurrenceId: text(),
@@ -6130,40 +5309,35 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     projectId: text(),
     source: ref(() => CHECKS.Source),
   }, ["event", "occurrenceId", "occurrenceVersion", "projectId", "source"]),
-  UnresolvedEffect: object({
-    cause: ref(() => CHECKS.UnresolvedEffectCause),
-    detail: text(),
-    effectId: text(),
-    output: text(),
-    processId: text(),
-    reason: text(),
-  }, ["cause", "effectId", "processId"]),
-  UnresolvedEffectCause: enumOf(["termination", "runtimeFailure"]),
-  UpdateGoalRequest: object({
-    incarnationId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    objective: allOf([text(), pattern("\\S")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["incarnationId", "objective", "sessionId"]),
-  UpdateMCPServerRequest: object({
-    connection: ref(() => CHECKS.MCPConnectionInput),
-    description: text(),
-    enabled: flag(),
-    expectedRevision: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    handshakeSeconds: allOf([integer(), minimum("0"), maximum("9223372036")]),
-    server: ref(() => CHECKS.MCPServerID),
-  }, ["server"]),
+  UninstallPluginRequest: object({
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["installationId", "version"]),
+  UpdateMCPServerRequest: allOf([
+    object({
+      connection: ref(() => CHECKS.MCPConnectionWrite),
+      description: text(),
+      enabled: flag(),
+      handshakeMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
+      serverId: allOf([text(), minLength(1)]),
+      version: allOf([text(), minLength(1)]),
+    }, ["serverId", "version"]),
+    anyOf([fields({}, ["description"]), fields({}, ["enabled"]), fields({}, ["connection"]), fields({}, ["handshakeMs"])]),
+  ]),
   UpdateProjectRequest: object({
     archived: flag(),
-    expectedRevision: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
     instructions: text(),
     name: allOf([text(), minLength(1)]),
     projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["expectedRevision", "projectId"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["projectId", "version"]),
   UpdateProviderRequest: object({
-    apiKey: ref(() => CHECKS.ProviderConfigChange),
-    baseUrl: ref(() => CHECKS.ProviderConfigChange),
+    baseUrl: anyOf([text(), literal(null)]),
+    credential: ref(() => CHECKS.SecretEdit),
+    enabled: flag(),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["provider"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["provider", "version"]),
   UpdateSessionRequest: object({
     isolated: flag(),
     projectId: anyOf([text(), literal(null)]),
@@ -6172,15 +5346,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
     workspaceId: anyOf([text(), literal(null)]),
   }, ["sessionId", "version"]),
-  Usage: object({
-    byModel: allOf([record(ref(() => CHECKS.ModelUsage)), propertyNames(allOf([maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]))]),
-    cacheReadTokens: allOf([integer(), minimum("0")]),
-    cacheWriteTokens: allOf([integer(), minimum("0")]),
-    costUsd: allOf([numeric(), minimum("0")]),
-    inputTokens: allOf([integer(), minimum("0")]),
-    outputTokens: allOf([integer(), minimum("0")]),
-    reasoningTokens: allOf([integer(), minimum("0")]),
-  }, []),
   UsageBucket: object({
     callCount: allOf([integer(), minimum("0")]),
     cost: array(ref(() => CHECKS.Money)),
@@ -6222,7 +5387,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), maxLength(65536)]),
     from: text(),
     groupBy: array(ref(() => CHECKS.UsageDimension)),
-    limit: allOf([integer(), minimum("1")]),
+    limit: allOf([integer(), minimum("1"), maximum("500")]),
     model: text(),
     projectId: text(),
     provider: text(),
@@ -6231,7 +5396,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     until: text(),
     zone: text(),
   }, []),
-  UserInputOrigin: enumOf(["opening", "resume", "steer"]),
+  Use: object({
+    componentId: text(),
+    context: ref(() => CHECKS.ComponentContext),
+    grant: ref(() => CHECKS.PluginBrowserUseGrant),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    realmId: text(),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["componentId", "context", "grant", "installationId", "realmId", "release"]),
   Value: object({
     boolean: flag(),
     choiceId: text(),
@@ -6245,19 +5417,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), minLength(1)]),
     info: ref(() => CHECKS.SessionInfo),
     inputs: ref(() => CHECKS.PageOfDelivery),
-    invalidItems: array(text()),
-    invalidate: array(text()),
+    invalidItems: allOf([array(text()), minItems(1), uniqueItems()]),
+    invalidate: allOf([array(ref(() => CHECKS.ViewSection)), uniqueItems()]),
     items: array(ref(() => CHECKS.Item)),
     previous: allOf([text(), minLength(1)]),
     requests: ref(() => CHECKS.PageOfRequest),
   }, ["cursor", "previous"]),
-  VisualDiff: object({
-    budget: ref(() => CHECKS.DiffBudget),
-    manifest: array(ref(() => CHECKS.WorkspaceFileChange)),
-    patch: text(),
-    truncated: flag(),
-  }, ["budget", "manifest", "patch", "truncated"]),
+  ViewSection: enumOf(["history", "inputs", "requests", "children", "goal", "plan", "actions"]),
   WatchKind: enumOf(["snapshot", "replay"]),
+  WatchRuntimeRequest: object({
+    topics: array(ref(() => CHECKS.Topic)),
+  }, ["topics"]),
   WatchSessionRequest: object({
     after: text(),
     includeChildren: flag(),
@@ -6266,131 +5436,67 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     previews: flag(),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
-  WatchSpec: object({
-    paths: allOf([array(text()), minItems(1), uniqueItems()]),
-    watchId: text(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["watchId", "workspace"]),
-  WatchStart: object({
-    after: text(),
-    kind: ref(() => CHECKS.WatchKind),
-    view: ref(() => CHECKS.SessionView),
-  }, ["kind"]),
+  WatchShellRequest: object({
+    offset: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    sessionId: allOf([text(), minLength(1)]),
+    shellId: allOf([text(), minLength(1)]),
+  }, ["sessionId", "shellId"]),
+  WatchStart: allOf([
+    object({
+      after: text(),
+      kind: ref(() => CHECKS.WatchKind),
+      view: ref(() => CHECKS.SessionView),
+    }, []),
+    oneOf([
+      fields({
+        after: absent(),
+        kind: literal("snapshot"),
+      }, ["kind", "view"]),
+      fields({
+        kind: literal("replay"),
+        view: absent(),
+      }, ["after", "kind"]),
+    ]),
+  ]),
   Workspace: object({
     id: text(),
     isolationAvailable: flag(),
     kind: ref(() => CHECKS.WorkspaceKind),
     lastActiveAt: text(),
-    name: allOf([text(), minLength(1)]),
+    name: text(),
     repositoryId: text(),
     root: ref(() => CHECKS.Root),
-    sessionCount: allOf([integer(), minimum("0")]),
+    sessionCount: integer(),
     state: ref(() => CHECKS.WorkspaceState),
     version: text(),
   }, ["id", "isolationAvailable", "kind", "name", "root", "sessionCount", "state", "version"]),
-  WorkspaceCheckout: object({
-    branch: allOf([text(), minLength(1)]),
-    head: allOf([text(), pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")]),
-    linked: flag(),
-    root: allOf([text(), minLength(1)]),
-    upstreamBranch: text(),
-    upstreamUrl: text(),
-  }, ["linked", "root"]),
-  WorkspaceCheckoutResult: object({
-    checkout: ref(() => CHECKS.WorkspaceCheckout),
-  }, []),
-  WorkspaceFileChange: allOf([
-    object({
-      added: allOf([integer(), minimum("0")]),
-      binary: flag(),
-      nonUtf8Patch: flag(),
-      path: allOf([text(), minLength(1)]),
-      previousPath: text(),
-      removed: allOf([integer(), minimum("0")]),
-      status: ref(() => CHECKS.FileStatus),
-    }, ["path", "status"]),
-    ifThen(
-      fields({
-        status: literal("renamed"),
-      }, ["status"]),
-      fields({}, ["previousPath"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("added"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("modified"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("deleted"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("untracked"),
-      }, ["status"]),
-      fields({
-        previousPath: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        binary: literal(true),
-      }, ["binary"]),
-      fields({
-        added: absent(),
-        removed: absent(),
-      }, []),
-    ),
-  ]),
+  WorkspaceAccess: object({
+    defaultWorkspaceId: text(),
+    mode: ref(() => CHECKS.AccessMode),
+    roots: array(ref(() => CHECKS.Root)),
+  }, ["mode", "roots"]),
   WorkspaceKind: enumOf(["local", "task"]),
-  WorkspaceQuery: object({
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["workspace"]),
-  WorkspaceRef: object({
-    path: allOf([text(), minLength(1)]),
-  }, ["path"]),
+  WorkspaceRequest: object({
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["workspaceId"]),
   WorkspaceState: enumOf(["ready", "missing", "unavailable", "released"]),
-  WorktreeHandoff: object({
-    branch: text(),
-    digest: text(),
-    head: text(),
-    patch: text(),
-    worktree: ref(() => CHECKS.TaskWorktree),
-  }, ["digest", "head", "patch", "worktree"]),
-  WorktreeSetup: object({
-    command: text(),
-    exitCode: integer(),
-    output: text(),
-  }, ["command", "output"]),
+  WriteRef: object({
+    id: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["id", "version"]),
 };
 
 const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "runtime.describe": object({}, []),
   "commands.get": ref(() => CHECKS.GetCommandRequest),
   "commands.retire": ref(() => CHECKS.RetireCommandRequest),
-  "shells.list": ref(() => CHECKS.GetSessionRequest),
-  "shells.watch": ref(() => CHECKS.ReadSessionShellRequest),
-  "shells.stop": ref(() => CHECKS.SessionShellRequest),
-  "shells.release": ref(() => CHECKS.SessionShellRequest),
-  "trajectory.list": ref(() => CHECKS.ListSessionTrajectoryRequest),
+  "shells.list": ref(() => CHECKS.ListShellsRequest),
+  "shells.watch": ref(() => CHECKS.WatchShellRequest),
+  "shells.stop": ref(() => CHECKS.StopShellRequest),
+  "shells.release": ref(() => CHECKS.ReleaseShellRequest),
+  "trajectory.list": ref(() => CHECKS.ListTrajectoryRequest),
   "sessions.setDefaults": ref(() => CHECKS.SetSessionDefaultsRequest),
   "sessions.setFavorite": ref(() => CHECKS.SetFavoriteRequest),
-  "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryRequest),
   "sessions.list": ref(() => CHECKS.ListSessionsRequest),
   "sessions.get": ref(() => CHECKS.GetSessionRequest),
   "sessions.snapshot": ref(() => CHECKS.GetSessionSnapshotRequest),
@@ -6398,19 +5504,21 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "sessions.create": ref(() => CHECKS.CreateSessionRequest),
   "sessions.update": ref(() => CHECKS.UpdateSessionRequest),
   "sessions.delete": ref(() => CHECKS.DeleteSessionRequest),
-  "history.preview": ref(() => CHECKS.PreviewSessionForkRequest),
-  "history.fork": ref(() => CHECKS.ForkSessionRequest),
-  "history.rollback": ref(() => CHECKS.RollbackSessionRequest),
-  "history.export": ref(() => CHECKS.ExportSessionRequest),
-  "history.restore": ref(() => CHECKS.ImportSessionRequest),
-  "projects.background": ref(() => CHECKS.GetProjectRequest),
-  "projects.setBackground": ref(() => CHECKS.SetProjectBackgroundPolicyRequest),
+  "history.preview": ref(() => CHECKS.HistoryProposal),
+  "history.operation": ref(() => CHECKS.HistoryOperationRequest),
+  "history.fork": ref(() => CHECKS.Confirmation),
+  "history.rollback": ref(() => CHECKS.Confirmation),
+  "history.export": ref(() => CHECKS.ExportHistoryRequest),
+  "history.previewRestore": ref(() => CHECKS.PreviewRestoreRequest),
+  "history.restore": ref(() => CHECKS.Confirmation),
+  "projects.background": ref(() => CHECKS.GetBackgroundRequest),
+  "projects.setBackground": ref(() => CHECKS.SetBackgroundPolicyRequest),
   "projects.list": ref(() => CHECKS.ListProjectsRequest),
   "projects.get": ref(() => CHECKS.GetProjectRequest),
   "projects.create": ref(() => CHECKS.CreateProjectRequest),
   "projects.update": ref(() => CHECKS.UpdateProjectRequest),
-  "invocations.attempts": ref(() => CHECKS.ListModelEndpointsRequest),
-  "invocations.list": ref(() => CHECKS.ListModelInvocationsRequest),
+  "invocations.attempts": ref(() => CHECKS.ListAttemptsRequest),
+  "invocations.list": ref(() => CHECKS.ListInvocationsRequest),
   "runs.start": ref(() => CHECKS.StartRunRequest),
   "runs.respond": ref(() => CHECKS.RespondRunRequest),
   "runs.cancel": ref(() => CHECKS.CancelRunRequest),
@@ -6428,67 +5536,66 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "items.results": ref(() => CHECKS.ListResultsRequest),
   "inputs.get": ref(() => CHECKS.GetInputRequest),
   "inputs.list": ref(() => CHECKS.ListInputsRequest),
-  "tasks.create": ref(() => CHECKS.CreateTaskWorktreeRequest),
-  "tasks.list": ref(() => CHECKS.TaskWorktreeCatalogRequest),
-  "tasks.previewHandoff": ref(() => CHECKS.TaskWorktreeRequest),
-  "tasks.handoff": ref(() => CHECKS.ApplyWorktreeHandoffRequest),
-  "tasks.release": ref(() => CHECKS.TaskWorktreeRequest),
+  "tasks.create": ref(() => CHECKS.CreateTaskRequest),
+  "tasks.list": ref(() => CHECKS.ListTasksRequest),
+  "tasks.previewHandoff": ref(() => CHECKS.TaskKey),
+  "tasks.handoff": ref(() => CHECKS.HandoffRequest),
+  "tasks.release": ref(() => CHECKS.TaskKey),
   "workspaces.resolve": ref(() => CHECKS.ResolveWorkspaceRequest),
   "workspaces.list": ref(() => CHECKS.ListWorkspacesRequest),
-  "workspaces.checkout": ref(() => CHECKS.WorkspaceQuery),
-  "changes.list": ref(() => CHECKS.WorkspaceQuery),
+  "workspaces.checkout": ref(() => CHECKS.WorkspaceRequest),
+  "changes.list": ref(() => CHECKS.ListChangesRequest),
   "changes.diff": ref(() => CHECKS.GetDiffRequest),
-  "files.search": ref(() => CHECKS.GrepRequest),
+  "files.search": ref(() => CHECKS.SearchFilesRequest),
   "files.list": ref(() => CHECKS.ListFilesRequest),
   "files.read": ref(() => CHECKS.ReadFileRequest),
-  "runtime.watch": ref(() => CHECKS.RuntimeSubscribeRequest),
-  "skills.discover": ref(() => CHECKS.WorkspaceQuery),
+  "runtime.watch": ref(() => CHECKS.WatchRuntimeRequest),
+  "skills.discover": ref(() => CHECKS.DiscoverSkillsRequest),
   "skills.get": ref(() => CHECKS.SkillDetailRequest),
-  "skills.library": object({}, []),
-  "skills.library.archive": ref(() => CHECKS.SkillNameRequest),
-  "skills.library.restore": ref(() => CHECKS.SkillNameRequest),
-  "skills.proposals": ref(() => CHECKS.WorkspaceQuery),
-  "skills.proposals.approve": ref(() => CHECKS.SkillProposalRef),
-  "skills.proposals.reject": ref(() => CHECKS.SkillProposalRef),
-  "guidance.list": ref(() => CHECKS.WorkspaceQuery),
-  "mcp.exposure": ref(() => CHECKS.MCPServerRequest),
-  "mcp.setExposure": ref(() => CHECKS.SetMCPToolExposureRequest),
-  "mcp.servers": object({}, []),
-  "mcp.create": ref(() => CHECKS.MCPServerCandidate),
+  "skills.library": ref(() => CHECKS.ListManagedSkillsRequest),
+  "skills.proposals": ref(() => CHECKS.ListSkillProposalsRequest),
+  "skills.setState": ref(() => CHECKS.SetSkillStateRequest),
+  "skills.review": ref(() => CHECKS.ReviewSkillRequest),
+  "guidance.list": ref(() => CHECKS.ListGuidanceRequest),
+  "host.executables": ref(() => CHECKS.PageQuery),
+  "mcp.servers": ref(() => CHECKS.ListMCPServersRequest),
+  "mcp.create": ref(() => CHECKS.MCPServerDraft),
   "mcp.update": ref(() => CHECKS.UpdateMCPServerRequest),
-  "mcp.delete": ref(() => CHECKS.MCPDirectoryTarget),
-  "mcp.test": ref(() => CHECKS.MCPServerCandidate),
-  "mcp.tools": ref(() => CHECKS.MCPListToolsRequest),
-  "mcp.reconnect": ref(() => CHECKS.MCPServerRequest),
-  "mcp.authorize": ref(() => CHECKS.CreateMCPAuthorizationAttemptRequest),
-  "mcp.authorization": ref(() => CHECKS.MCPAuthorizationAttemptRef),
-  "host.openRealm": ref(() => CHECKS.OpenPluginBrowserRealmRequest),
-  "host.acquire": ref(() => CHECKS.AcquirePluginComponentRequest),
-  "host.seal": ref(() => CHECKS.ClosePluginBrowserRealmRequest),
-  "plugins.getCommand": ref(() => CHECKS.PluginCommandRequest),
+  "mcp.delete": ref(() => CHECKS.MCPServerTarget),
+  "mcp.test": ref(() => CHECKS.TestMCPServerRequest),
+  "mcp.reconnect": ref(() => CHECKS.MCPServerTarget),
+  "mcp.tools": ref(() => CHECKS.ListMCPToolsRequest),
+  "mcp.exposure": ref(() => CHECKS.ListMCPExposureRequest),
+  "mcp.setExposure": ref(() => CHECKS.SetMCPToolExposureRequest),
+  "mcp.authorize": ref(() => CHECKS.MCPServerTarget),
+  "mcp.authorization": ref(() => CHECKS.MCPAuthorizationRequest),
+  "host.openRealm": ref(() => CHECKS.OpenRealmRequest),
+  "host.acquire": ref(() => CHECKS.AcquireComponentRequest),
+  "host.seal": ref(() => CHECKS.SealRealmRequest),
   "plugins.stream": ref(() => CHECKS.CallPluginRequest),
-  "host.invalidate": ref(() => CHECKS.PluginChangeNotice),
-  "plugins.asset": ref(() => CHECKS.ReadPluginResourceRequest),
+  "host.invalidate": ref(() => CHECKS.InvalidateContributionRequest),
+  "plugins.asset": ref(() => CHECKS.PluginAssetRequest),
   "plugins.locale": ref(() => CHECKS.ReadPluginLocaleRequest),
   "bindings.point": ref(() => CHECKS.ResolvePluginPointRequest),
   "bindings.resolve": ref(() => CHECKS.ResolveBindingsRequest),
   "plugins.call": ref(() => CHECKS.CallPluginRequest),
-  "bindings.roles": object({}, []),
-  "bindings.choose": ref(() => CHECKS.SelectPluginProviderRequest),
-  "bindings.compositions": object({}, []),
-  "bindings.compose": ref(() => CHECKS.SetPluginCompositionRequest),
-  "plugins.retention": object({}, []),
+  "bindings.roles": ref(() => CHECKS.ListRolesRequest),
+  "bindings.choose": ref(() => CHECKS.ChooseRoleRequest),
+  "bindings.compositions": ref(() => CHECKS.ListCompositionsRequest),
+  "bindings.compose": ref(() => CHECKS.ComposeRequest),
+  "plugins.retention": ref(() => CHECKS.ListRetentionRequest),
   "plugins.contract": ref(() => CHECKS.GetPluginContractRequest),
   "plugins.release": ref(() => CHECKS.ReleaseID),
-  "plugins.list": object({}, []),
+  "plugins.catalog": ref(() => CHECKS.ListPluginCatalogRequest),
+  "plugins.list": ref(() => CHECKS.ListPluginsRequest),
   "plugins.install": ref(() => CHECKS.InstallPluginRequest),
   "plugins.stage": ref(() => CHECKS.StagePluginRequest),
-  "plugins.select": ref(() => CHECKS.PluginReleaseRef),
+  "plugins.select": ref(() => CHECKS.SelectPluginRequest),
   "plugins.track": ref(() => CHECKS.SetPluginReleaseTrackingRequest),
   "plugins.configure": ref(() => CHECKS.ConfigurePluginRequest),
   "plugins.setEnabled": ref(() => CHECKS.SetPluginEnablementRequest),
-  "plugins.uninstall": ref(() => CHECKS.PluginRequest),
-  "hooks.list": ref(() => CHECKS.ListHooksRequest),
+  "plugins.uninstall": ref(() => CHECKS.UninstallPluginRequest),
+  "hooks.list": ref(() => CHECKS.WorkspaceRequest),
   "hooks.setTrust": ref(() => CHECKS.SetHookTrustRequest),
   "rules.put": ref(() => CHECKS.PutRuleRequest),
   "policy.get": object({}, []),
@@ -6497,13 +5604,13 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "policy.setMode": ref(() => CHECKS.SetApprovalModeRequest),
   "rules.list": ref(() => CHECKS.ListRulesRequest),
   "rules.remove": ref(() => CHECKS.RemoveRuleRequest),
+  "goals.get": ref(() => CHECKS.SessionKey),
   "goals.start": ref(() => CHECKS.StartGoalRequest),
-  "goals.revise": ref(() => CHECKS.UpdateGoalRequest),
+  "goals.revise": ref(() => CHECKS.ReviseGoalRequest),
   "goals.clear": ref(() => CHECKS.GoalTarget),
-  "goals.get": ref(() => CHECKS.GetGoalRequest),
   "goals.stop": ref(() => CHECKS.GoalTarget),
   "goals.resume": ref(() => CHECKS.GoalTarget),
-  "providers.list": object({}, []),
+  "providers.list": ref(() => CHECKS.ListProvidersRequest),
   "providers.update": ref(() => CHECKS.UpdateProviderRequest),
   "providers.test": ref(() => CHECKS.TestProviderRequest),
   "models.list": ref(() => CHECKS.ListModelsRequest),
@@ -6526,14 +5633,13 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "runtime.describe": ref(() => CHECKS.DiscoverResponse),
   "commands.get": ref(() => CHECKS.CommandLookup),
   "commands.retire": ref(() => CHECKS.Retirement),
-  "shells.list": ref(() => CHECKS.ListOfSessionShell),
-  "shells.watch": ref(() => CHECKS.SessionShellRequest),
-  "shells.stop": object({}, []),
-  "shells.release": object({}, []),
-  "trajectory.list": ref(() => CHECKS.PageOfTrajectoryEntry),
+  "shells.list": ref(() => CHECKS.PageOfShell),
+  "shells.watch": ref(() => CHECKS.ShellStart),
+  "shells.stop": ref(() => CHECKS.Shell),
+  "shells.release": ref(() => CHECKS.Removed),
+  "trajectory.list": ref(() => CHECKS.PageOfTrace),
   "sessions.setDefaults": ref(() => CHECKS.SessionDefaults),
   "sessions.setFavorite": ref(() => CHECKS.Preferences),
-  "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryResponse),
   "sessions.list": ref(() => CHECKS.PageOfSessionCard),
   "sessions.get": ref(() => CHECKS.SessionInfo),
   "sessions.snapshot": ref(() => CHECKS.SessionView),
@@ -6541,19 +5647,21 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
   "sessions.delete": ref(() => CHECKS.Removed),
-  "history.preview": ref(() => CHECKS.SessionForkPreview),
-  "history.fork": ref(() => CHECKS.Session),
-  "history.rollback": ref(() => CHECKS.RollbackSessionResponse),
-  "history.export": ref(() => CHECKS.ExportSessionResponse),
-  "history.restore": ref(() => CHECKS.ImportSessionResponse),
-  "projects.background": ref(() => CHECKS.ProjectBackgroundActivity),
-  "projects.setBackground": ref(() => CHECKS.ProjectBackgroundPolicy),
+  "history.preview": ref(() => CHECKS.HistoryPreview),
+  "history.operation": ref(() => CHECKS.Maintenance),
+  "history.fork": ref(() => CHECKS.Forked),
+  "history.rollback": ref(() => CHECKS.RollbackResult),
+  "history.export": ref(() => CHECKS.Exported),
+  "history.previewRestore": ref(() => CHECKS.RestorePreview),
+  "history.restore": ref(() => CHECKS.Restored),
+  "projects.background": ref(() => CHECKS.Background),
+  "projects.setBackground": ref(() => CHECKS.BackgroundPolicy),
   "projects.list": ref(() => CHECKS.PageOfProject),
   "projects.get": ref(() => CHECKS.Project),
   "projects.create": ref(() => CHECKS.Project),
   "projects.update": ref(() => CHECKS.Project),
-  "invocations.attempts": ref(() => CHECKS.PageOfModelEndpointInvocation),
-  "invocations.list": ref(() => CHECKS.PageOfModelInvocation),
+  "invocations.attempts": ref(() => CHECKS.PageOfAttempt),
+  "invocations.list": ref(() => CHECKS.PageOfInvocation),
   "runs.start": ref(() => CHECKS.Started),
   "runs.respond": ref(() => CHECKS.Responded),
   "runs.cancel": ref(() => CHECKS.Cancellation),
@@ -6571,68 +5679,67 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "items.results": ref(() => CHECKS.PageOfResultRecord),
   "inputs.get": ref(() => CHECKS.InputRecord),
   "inputs.list": ref(() => CHECKS.PageOfDelivery),
-  "tasks.create": ref(() => CHECKS.TaskWorktree),
-  "tasks.list": ref(() => CHECKS.TaskWorktreeCatalog),
-  "tasks.previewHandoff": ref(() => CHECKS.WorktreeHandoff),
-  "tasks.handoff": ref(() => CHECKS.WorktreeHandoff),
-  "tasks.release": object({}, []),
+  "tasks.create": ref(() => CHECKS.TaskTree),
+  "tasks.list": ref(() => CHECKS.TreeCatalog),
+  "tasks.previewHandoff": ref(() => CHECKS.Handoff),
+  "tasks.handoff": ref(() => CHECKS.TaskTree),
+  "tasks.release": ref(() => CHECKS.TaskTree),
   "workspaces.resolve": ref(() => CHECKS.Workspace),
   "workspaces.list": ref(() => CHECKS.PageOfWorkspace),
-  "workspaces.checkout": ref(() => CHECKS.WorkspaceCheckoutResult),
-  "changes.list": ref(() => CHECKS.ListOfWorkspaceFileChange),
+  "workspaces.checkout": nullable(ref(() => CHECKS.Checkout)),
+  "changes.list": ref(() => CHECKS.Changes),
   "changes.diff": ref(() => CHECKS.Diff),
-  "files.search": ref(() => CHECKS.GrepResult),
-  "files.list": ref(() => CHECKS.FileListPage),
-  "files.read": ref(() => CHECKS.FileContent),
-  "runtime.watch": ref(() => CHECKS.RuntimeSubscribeResponse),
-  "skills.discover": ref(() => CHECKS.SkillDiscovery),
+  "files.search": ref(() => CHECKS.Search),
+  "files.list": ref(() => CHECKS.Files),
+  "files.read": ref(() => CHECKS.FileRead),
+  "runtime.watch": ref(() => CHECKS.CatalogStart),
+  "skills.discover": ref(() => CHECKS.Discovered),
   "skills.get": ref(() => CHECKS.SkillDetail),
-  "skills.library": ref(() => CHECKS.ListOfManagedSkill),
-  "skills.library.archive": object({}, []),
-  "skills.library.restore": object({}, []),
-  "skills.proposals": ref(() => CHECKS.ListOfSkillProposal),
-  "skills.proposals.approve": object({}, []),
-  "skills.proposals.reject": object({}, []),
-  "guidance.list": ref(() => CHECKS.ListOfAgentDoc),
-  "mcp.exposure": ref(() => CHECKS.MCPToolExposure),
-  "mcp.setExposure": object({}, []),
-  "mcp.servers": ref(() => CHECKS.ListOfMCPServer),
-  "mcp.create": object({}, []),
-  "mcp.update": object({}, []),
-  "mcp.delete": object({}, []),
-  "mcp.test": ref(() => CHECKS.MCPTestResult),
-  "mcp.tools": ref(() => CHECKS.ListOfMCPTool),
-  "mcp.reconnect": object({}, []),
-  "mcp.authorize": ref(() => CHECKS.MCPAuthorizationAttemptRef),
-  "mcp.authorization": ref(() => CHECKS.MCPAuthorizationAttempt),
-  "host.openRealm": ref(() => CHECKS.PluginBrowserSession),
-  "host.acquire": ref(() => CHECKS.PluginBrowserUseGrant),
-  "host.seal": object({}, []),
-  "plugins.getCommand": ref(() => CHECKS.CallPluginRequest),
-  "plugins.stream": object({}, []),
+  "skills.library": ref(() => CHECKS.PageOfManagedSkill),
+  "skills.proposals": ref(() => CHECKS.PageOfSkillProposal),
+  "skills.setState": ref(() => CHECKS.ManagedSkill),
+  "skills.review": ref(() => CHECKS.Publication),
+  "guidance.list": ref(() => CHECKS.PageOfGuidance),
+  "host.executables": ref(() => CHECKS.PageOfExecutable),
+  "mcp.servers": ref(() => CHECKS.PageOfMCPServer),
+  "mcp.create": ref(() => CHECKS.MCPServer),
+  "mcp.update": ref(() => CHECKS.MCPServer),
+  "mcp.delete": ref(() => CHECKS.Removed),
+  "mcp.test": ref(() => CHECKS.Probe),
+  "mcp.reconnect": ref(() => CHECKS.MCPServer),
+  "mcp.tools": ref(() => CHECKS.PageOfMCPTool),
+  "mcp.exposure": ref(() => CHECKS.PageOfMCPExposure),
+  "mcp.setExposure": ref(() => CHECKS.MCPExposure),
+  "mcp.authorize": ref(() => CHECKS.MCPAuthorization),
+  "mcp.authorization": ref(() => CHECKS.MCPAuthDetail),
+  "host.openRealm": ref(() => CHECKS.RealmOpened),
+  "host.acquire": ref(() => CHECKS.Use),
+  "host.seal": ref(() => CHECKS.RealmClosure),
+  "plugins.stream": ref(() => CHECKS.PluginStart),
   "host.invalidate": object({}, []),
-  "plugins.asset": ref(() => CHECKS.PluginResource),
+  "plugins.asset": ref(() => CHECKS.Content),
   "plugins.locale": ref(() => CHECKS.PluginLocaleCatalog),
-  "bindings.point": ref(() => CHECKS.ListOfPluginPointBinding),
+  "bindings.point": ref(() => CHECKS.PointResult),
   "bindings.resolve": ref(() => CHECKS.Resolved),
-  "plugins.call": ref(() => CHECKS.CallPluginResponse),
-  "bindings.roles": ref(() => CHECKS.ListOfPluginProviderSelection),
-  "bindings.choose": ref(() => CHECKS.PluginProviderSelection),
-  "bindings.compositions": ref(() => CHECKS.ListOfPluginComposition),
-  "bindings.compose": ref(() => CHECKS.PluginComposition),
-  "plugins.retention": ref(() => CHECKS.ListOfPluginBrowserRetention),
+  "plugins.call": ref(() => CHECKS.PluginOutput),
+  "bindings.roles": ref(() => CHECKS.PageOfRole),
+  "bindings.choose": ref(() => CHECKS.Role),
+  "bindings.compositions": ref(() => CHECKS.PageOfComposition),
+  "bindings.compose": ref(() => CHECKS.Composition),
+  "plugins.retention": ref(() => CHECKS.PageOfRetention),
   "plugins.contract": ref(() => CHECKS.ContractDoc),
   "plugins.release": ref(() => CHECKS.Release),
-  "plugins.list": ref(() => CHECKS.ListOfPluginInstallation),
-  "plugins.install": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.stage": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.select": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.track": ref(() => CHECKS.PluginReleaseTracking),
-  "plugins.configure": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.setEnabled": ref(() => CHECKS.PluginEnablement),
-  "plugins.uninstall": object({}, []),
-  "hooks.list": ref(() => CHECKS.HooksListResult),
-  "hooks.setTrust": object({}, []),
+  "plugins.catalog": ref(() => CHECKS.PageOfCatalogEntry),
+  "plugins.list": ref(() => CHECKS.PageOfPluginInstallation),
+  "plugins.install": ref(() => CHECKS.PluginInstallation),
+  "plugins.stage": ref(() => CHECKS.PluginInstallation),
+  "plugins.select": ref(() => CHECKS.PluginInstallation),
+  "plugins.track": ref(() => CHECKS.PluginInstallation),
+  "plugins.configure": ref(() => CHECKS.PluginInstallation),
+  "plugins.setEnabled": ref(() => CHECKS.PluginInstallation),
+  "plugins.uninstall": ref(() => CHECKS.Removed),
+  "hooks.list": ref(() => CHECKS.Hooks),
+  "hooks.setTrust": ref(() => CHECKS.Hooks),
   "rules.put": ref(() => CHECKS.Rule),
   "policy.get": ref(() => CHECKS.Policy),
   "policy.effective": ref(() => CHECKS.EffectiveMode),
@@ -6640,22 +5747,22 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "policy.setMode": ref(() => CHECKS.Policy),
   "rules.list": ref(() => CHECKS.RuleSet),
   "rules.remove": ref(() => CHECKS.Removed),
+  "goals.get": ref(() => CHECKS.GoalSlot),
   "goals.start": ref(() => CHECKS.Goal),
   "goals.revise": ref(() => CHECKS.Goal),
-  "goals.clear": object({}, []),
-  "goals.get": nullable(ref(() => CHECKS.Goal)),
-  "goals.stop": object({}, []),
+  "goals.clear": ref(() => CHECKS.GoalSlot),
+  "goals.stop": ref(() => CHECKS.Goal),
   "goals.resume": ref(() => CHECKS.Goal),
-  "providers.list": ref(() => CHECKS.ListOfProvider),
+  "providers.list": ref(() => CHECKS.PageOfProvider),
   "providers.update": ref(() => CHECKS.Provider),
-  "providers.test": ref(() => CHECKS.ProviderTestResult),
-  "models.list": ref(() => CHECKS.ListOfModel),
+  "providers.test": ref(() => CHECKS.Probe),
+  "models.list": ref(() => CHECKS.PageOfModelInfo),
   "models.role": ref(() => CHECKS.RoleModel),
   "models.setRole": ref(() => CHECKS.RoleModel),
   "tools.list": ref(() => CHECKS.PageOfTool),
   "tools.inspect": ref(() => CHECKS.Diagnostic),
   "usage.report": ref(() => CHECKS.UsageReport),
-  "feedback.record": object({}, []),
+  "feedback.record": ref(() => CHECKS.Annotation),
 };
 
 /** Validate the success result carried by one registered method. */
@@ -6693,25 +5800,35 @@ export function projectHTTPSidecarResponse(endpoint: Wire.HTTPSidecarEndpointNam
 
 /** The validated params carried by each downstream notification. */
 export interface WireNotificationParams {
+  "stream.error": Wire.StreamError;
   "session.preview": Wire.PreviewDelta;
   "session.previewEnd": Wire.PreviewEnd;
   "session.change": Wire.ViewChange;
   "session.reset": Wire.SessionReset;
-  "notifications.shell.output": Wire.SessionShellOutput;
-  "notifications.plugin.stream": Wire.PluginStreamEvent;
-  "notifications.runtime.event": Wire.RuntimeEventNotification;
+  "shell.data": Wire.ShellData;
+  "shell.exit": Wire.ShellExit;
+  "shell.gap": Wire.ShellGap;
+  "plugin.chunk": Wire.PluginChunk;
+  "plugin.result": Wire.PluginReply;
+  "catalog.invalidate": Wire.Invalidation;
+  "catalog.resync": Wire.CatalogResync;
 }
 
 export type WireNotificationName = keyof WireNotificationParams;
 
 const NOTIFICATION_PARAMS: Record<WireNotificationName, WireCheck> = {
+  "stream.error": ref(() => CHECKS.StreamError),
   "session.preview": ref(() => CHECKS.PreviewDelta),
   "session.previewEnd": ref(() => CHECKS.PreviewEnd),
   "session.change": ref(() => CHECKS.ViewChange),
   "session.reset": ref(() => CHECKS.SessionReset),
-  "notifications.shell.output": ref(() => CHECKS.SessionShellOutput),
-  "notifications.plugin.stream": ref(() => CHECKS.PluginStreamEvent),
-  "notifications.runtime.event": ref(() => CHECKS.RuntimeEventNotification),
+  "shell.data": ref(() => CHECKS.ShellData),
+  "shell.exit": ref(() => CHECKS.ShellExit),
+  "shell.gap": ref(() => CHECKS.ShellGap),
+  "plugin.chunk": ref(() => CHECKS.PluginChunk),
+  "plugin.result": ref(() => CHECKS.PluginReply),
+  "catalog.invalidate": ref(() => CHECKS.Invalidation),
+  "catalog.resync": ref(() => CHECKS.CatalogResync),
 };
 
 /** Validate the params carried by one published downstream notification. */

@@ -1,9 +1,9 @@
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { expect, it } from "vitest";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
-import { createProviderGate } from "./fakeProvider";
+import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { collectRunEvents, originalOpeningEvents, within } from "./observation";
+import { awaitRun, within } from "./observation";
 
 const fixture = useRuntimeFixture("work-inbox", { packages: ["providers"] });
 
@@ -18,32 +18,42 @@ it("reports older failed runs by session title and distinguishes an incomplete s
 
   const title = "Older session needing attention";
   const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
-  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failureStatus: 401 });
+  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", {
+    failureStatus: unavailableProviderStatus,
+  });
   fixture.providerGate = gate;
   const failed = await runtime.runs.start({
-    sessionId: asSessionId(session.card.session.id),
-    input: [{ type: "text", text: gate.marker }],
+    target: await fixture.startTarget(asSessionId(session.card.session.id)),
+    input: [{ kind: "text", text: gate.marker }],
   });
   await within(gate.arrived.promise, "the older run reaching its provider");
   gate.release.resolve();
-  await collectRunEvents(originalOpeningEvents(failed));
+  await awaitRun(fixture.client, failed);
   fixture.providerGate = undefined;
+  const blocked = await runtime.sessions.get(asSessionId(session.card.session.id));
+  expect(blocked.current.start).toEqual({ allowed: false, reason: "session_busy" });
 
   const newer = await runtime.sessions.create({ workspaceId: fixture.workspaceId });
   const sessionId = asSessionId(newer.card.session.id);
   const opening = await runtime.runs.start({
-    sessionId,
-    input: [{ type: "text", text: "Reply briefly." }],
+    target: await fixture.startTarget(sessionId),
+    input: [{ kind: "text", text: "Reply briefly." }],
   });
-  await collectRunEvents(originalOpeningEvents(opening));
+  await awaitRun(fixture.client, opening);
   // Fork the committed turn to fill both catalogs with distinct Sessions and Runs.
-  const fromRunId = asRunId(opening.result.runId);
+  const fromRunId = asRunId(opening.runId);
   for (let index = 1; index < 100; index += 1) {
-    await runtime.sessions.fork({
+    const review = await runtime.history.preview({
       sessionId,
-      fromRunId,
-      title: `Completed fork ${index}`,
+      historyId: newer.card.session.historyId,
+      kind: "fork",
+      boundary: { position: "through", runId: fromRunId },
+      destination: {
+        title: `Completed fork ${index}`,
+        workspaceId: newer.card.session.workspaceId,
+      },
     });
+    await runtime.history.fork(review);
   }
 
   const first = await runtime.runs.list({ status: ["finished"] }, signal);
@@ -59,7 +69,7 @@ it("reports older failed runs by session title and distinguishes an incomplete s
     requests: [],
     issues: [
       {
-        run: { id: failed.result.runId, outcome: { kind: "failed" } },
+        run: { id: failed.runId, outcome: { kind: "failed" } },
         state: "inboxUnconfirmed",
         title,
       },

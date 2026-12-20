@@ -57,9 +57,13 @@ func (f *retirementFixture) deleteSession(ctx context.Context, id string) error 
 	})
 }
 
-func (f *retirementFixture) restoreSession(ctx context.Context, snapshot sessions.PortableSnapshot) (sessions.CatalogEntry, error) {
-	var restored sessions.CatalogEntry
-	err := f.coordinator.RestorePortableSession(ctx, snapshot, func(ctx context.Context, write func(context.Context) (sessions.CatalogEntry, error)) error {
+func (f *retirementFixture) restoreSession(ctx context.Context, snapshot sessions.Snapshot) (sessions.Info, error) {
+	var restored sessions.Info
+	basis, err := f.coordinator.CheckRestore(ctx, snapshot)
+	if err != nil {
+		return restored, err
+	}
+	err = f.coordinator.RestoreSession(ctx, snapshot, basis, func(ctx context.Context, write func(context.Context) (sessions.Info, error)) error {
 		var err error
 		restored, err = write(ctx)
 		return err
@@ -187,7 +191,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		t.Fatal(err)
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
-		Sessions: stores.bundle.Sessions, Interrupts: stores.bundle.Interrupts, Transcript: stores.bundle.Transcript, Runs: stores.bundle.Runs, Now: time.Now,
+		Sessions: stores.bundle.Sessions, Interrupts: stores.bundle.Interrupts, Runs: stores.bundle.Runs, Now: time.Now,
 		Snapshots: stores.SessionStores, Material: stores.SessionStores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: stores.bundle.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: stores.bundle.Plan, Now: time.Now})},
 		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},
@@ -195,7 +199,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
 		NewID: newSessionID, NewRunID: newRunID, NewItemID: newItemID,
-		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.EncodeWorkspaceRollbackReceipt,
+		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(stores.bundle.Idempotency),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +228,7 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 	return owner
 }
 
-func (f *retirementFixture) seed(t *testing.T) sessions.PortableSnapshot {
+func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	t.Helper()
 	if err := os.MkdirAll(f.workspace, 0o700); err != nil {
 		t.Fatal(err)
@@ -246,12 +250,10 @@ func (f *retirementFixture) seed(t *testing.T) sessions.PortableSnapshot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	portable, err := snapshot.PortableSnapshot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	portable.Session.Title = "replacement"
-	return portable
+	captured := snapshot.Session.Snapshot()
+	captured.Title = "replacement"
+	snapshot.Session = testsupport.Must(session.Restore(captured))
+	return snapshot
 }
 
 func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
@@ -267,7 +269,11 @@ func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.workspace, "material.txt"), []byte("changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.resources.Restore(t.Context(), current.ID(), f.workspace, testsupport.MustRunID("run_boundary")); err != nil {
+	evidence, err := f.resources.Review(t.Context(), current.ID(), f.workspace, testsupport.MustRunID("run_boundary"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.resources.Restore(t.Context(), current.ID(), f.workspace, testsupport.MustRunID("run_boundary"), evidence); err != nil {
 		t.Fatalf("original file boundary lost: %v", err)
 	}
 	if body, err := os.ReadFile(filepath.Join(f.workspace, "material.txt")); err != nil || string(body) != "boundary\n" {
@@ -306,7 +312,7 @@ func TestSessionWriteRefusalPreservesRealFileCheckpoints(t *testing.T) {
 				_, err = f.restoreSession(t.Context(), portable)
 			case "conflicting run":
 				f.insertSessionWithRun(t, "ses_other", "other", "run_conflict")
-				portable.Runs[0].ID = testsupport.MustRunID("run_conflict")
+				portable.Runs[0] = testsupport.Must(portable.Runs[0].Fork(portable.Session.ID(), testsupport.MustRunID("run_conflict"), run.Lineage{}))
 				_, err = f.restoreSession(t.Context(), portable)
 				if !errors.Is(err, run.ErrIdentityConflict) {
 					t.Fatalf("restore conflict = %v", err)
@@ -396,7 +402,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 				if _, found, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || found {
 					t.Fatalf("completed responsibility = %v, %v", found, err)
 				}
-				if err := f.resources.Restore(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace, testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
+				if _, err := f.resources.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace, testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 					t.Fatalf("old checkpoint survived retirement: %v", err)
 				}
 			})
@@ -454,7 +460,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 				t.Fatalf("startup retained responsibility: %t, %v", pending, err)
 			}
 			checkpoints := workspaceadapter.NewCheckpoints(filepath.Join(stores.DataDirectory, "checkpoints"), retirementGit(t))
-			if err := checkpoints.Restore(t.Context(), testsupport.MustSessionID("ses_retirement"), filepath.Join(root, "project"), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
+			if _, err := checkpoints.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), filepath.Join(root, "project"), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 				t.Fatalf("old checkpoint survived startup: %v", err)
 			}
 			scratch, err := os.ReadFile(filepath.Join(root, "scratch-path"))

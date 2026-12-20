@@ -179,6 +179,29 @@ func (i *interactionSession) toolResultProjection(relation scoperun.ProcessID, s
 		}
 	} else if entry.Disposition != interaction.ResultRejected {
 		return nil, fmt.Errorf("execution: known Tool result %q lost its product metadata", entry.Call.ID)
+	} else {
+		// Scope rejects invalid proposals before the executable observes them.
+		// Only the captured offer can identify the tool behind that name.
+		deployments, err := i.state.boundDeployments()
+		if err != nil {
+			return nil, err
+		}
+		group := tool.GroupRoot
+		if member.Child() {
+			group = tool.GroupDelegated
+		}
+		for ref, observed := range deployments.toolGroups[group].observed {
+			definition := observed.Definition()
+			if definition.Name == entry.Call.Name {
+				start.Source, start.SourceFingerprint, start.Title = ref, observed.sourceFingerprint, definition.Title
+				break
+			}
+		}
+		if len(deployments.delegatesByParent) > 0 && entry.Call.Name == deployments.delegateSource.ModelName() {
+			start.Source = deployments.delegateSource
+			name, _ := start.Source.BuiltIn()
+			start.Title = name.Title()
+		}
 	}
 	if metadata.presentation == nil {
 		result, present, err := runtimeToolResult(entry.Result.Output)

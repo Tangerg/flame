@@ -47,12 +47,14 @@ const ACTIVE_SESSION_ID = "visual-shell-active";
 
 const FOLDERS: WorkspaceFolderSummary[] = [
   {
-    id: "/Users/visual/scope",
+    id: "visual-scope",
+    path: "/Users/visual/scope",
     name: "scope",
     sessionCount: 6,
   },
   {
-    id: "/Users/visual/runtime",
+    id: "visual-runtime",
+    path: "/Users/visual/runtime",
     name: "runtime-lab",
     sessionCount: 2,
   },
@@ -128,7 +130,7 @@ export function visualShellSessionCatalog(state: VisualWorkIndexState): SessionC
       version,
       historyId,
       isolated: false,
-      ...(workspace.path && { workspaceId: "workspace-" + workspace.path }),
+      workspaceId: workspace.id,
       lastActivityAt: time,
       createdAt: time,
       updatedAt: time,
@@ -154,7 +156,11 @@ function session(
     version: "visual_7",
     title,
     status,
-    workspace: { path: cwd, availability: "available" },
+    workspace: {
+      id: FOLDERS.find((folder) => folder.path === cwd)?.id,
+      path: cwd,
+      availability: "available",
+    },
     favorite,
     time: time.includes("T") ? time : `2026-07-31T${time}:00Z`,
   };

@@ -46,7 +46,7 @@ by the token issuer retires it.
 
 1. `mcp.authorize` records the attempt and receipt
    together. Runtime acknowledges its ID before opening the interactive flow.
-2. Subscribe to `mcp.changed` and read `mcp.authorization` by
+2. Subscribe to the `mcp` topic with `runtime.watch` and read `mcp.authorization` by
    that ID. Reread pending attempts on invalidation or resync, including
    after a Connector switch.
 3. Runtime records the transport outcome and sends it to the original

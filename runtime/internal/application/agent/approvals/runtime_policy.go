@@ -166,7 +166,7 @@ func (r *RuntimePolicy) changeMode(ctx context.Context, id identity.SessionID, v
 		return next, err
 	})
 	if err == nil {
-		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+		r.invalidations.Notify(invalidation.InSession(invalidation.Approvals, id))
 	}
 	return err
 }
@@ -177,7 +177,7 @@ func (r *RuntimePolicy) EnterPlanMode(ctx context.Context, sessionID identity.Se
 	}
 	changed, err = r.modeStore.StartPlanMode(ctx, sessionID)
 	if err == nil && changed {
-		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+		r.invalidations.Notify(invalidation.InSession(invalidation.Approvals, sessionID))
 	}
 	return changed, err
 }
@@ -191,7 +191,7 @@ func (r *RuntimePolicy) ExitPlanMode(ctx context.Context, sessionID identity.Ses
 		return "", false, err
 	}
 	if changed {
-		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+		r.invalidations.Notify(invalidation.InSession(invalidation.Approvals, sessionID))
 	}
 	restored, err = r.Mode(ctx, sessionID)
 	return restored, changed, err

@@ -25,7 +25,7 @@ type runOptionScreens struct {
 	service   Runtime
 	options   *authoring.RunOptions
 	lifecycle *sessionLifecycle
-	models    *pickerDialog[protocol.Model]
+	models    *pickerDialog[protocol.ModelInfo]
 
 	observing      func() bool
 	displayOptions func() authoring.RunOptions
@@ -33,23 +33,23 @@ type runOptionScreens struct {
 }
 
 func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) {
-	o.models = newPickerDialog(pickerDialogConfig[protocol.Model]{
+	o.models = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
 		stack: o.stack, theme: theme, glyphs: glyphs, title: modelsTitle, search: "search models",
 		where: layout.Placement{Width: wideDialogWidth, Height: standardDialogHeight},
-		label: func(model protocol.Model) string {
-			label := model.DisplayName
+		label: func(model protocol.ModelInfo) string {
+			label := model.Name
 			if label == "" {
-				label = model.ID
+				label = model.Model
 			}
 			if model.Deprecated {
 				label += " · deprecated"
 			}
 			return label
 		},
-		detail: func(model protocol.Model) string { return model.Provider + "/" + model.ID },
-		same:   func(a, b protocol.Model) bool { return a.Provider == b.Provider && a.ID == b.ID },
-		preview: func(model protocol.Model, _ int) []text.Line {
-			lines := []text.Line{text.Of(model.Provider+"/"+model.ID, theme.Strong)}
+		detail: func(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model },
+		same:   func(a, b protocol.ModelInfo) bool { return a.Provider == b.Provider && a.Model == b.Model },
+		preview: func(model protocol.ModelInfo, _ int) []text.Line {
+			lines := []text.Line{text.Of(model.Provider+"/"+model.Model, theme.Strong)}
 			for _, line := range modelCatalogLines(model) {
 				lines = append(lines, text.Of(line, theme.Muted))
 			}
@@ -58,7 +58,7 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 		choose:    o.selectSessionModel,
 		dismissed: func() { o.tasks.operations.Cancel(pickerCatalogOperation) },
 	})
-	o.models.picker.indicator = func(model protocol.Model) text.Line {
+	o.models.picker.indicator = func(model protocol.ModelInfo) text.Line {
 		if o.isCurrentModel(model) {
 			return text.Of(glyphs.Taken+" ", theme.Success)
 		}
@@ -73,11 +73,11 @@ func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) 
 }
 
 func (a *app) refreshDefaultModel() {
-	a.tasks.application(defaultModelOperation, a.runtime.ListModels, func(models []protocol.Model, err error) {
+	a.tasks.application(defaultModelOperation, a.runtime.ListModels, func(models []protocol.ModelInfo, err error) {
 		a.runtimeModel = conversation.ModelRef{}
 		for _, model := range models {
 			if model.Default {
-				a.runtimeModel = conversation.ModelRef{Provider: model.Provider, Model: model.ID}
+				a.runtimeModel = conversation.ModelRef{Provider: model.Provider, Model: model.Model}
 				break
 			}
 		}
@@ -88,18 +88,18 @@ func (a *app) refreshDefaultModel() {
 	})
 }
 
-func (o *runOptionScreens) isCurrentModel(model protocol.Model) bool {
+func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 	options := o.displayOptions()
-	return model.Provider == options.Provider && model.ID == options.Model
+	return model.Provider == options.Provider && model.Model == options.Model
 }
 
-func (o *runOptionScreens) selectSessionModel(model protocol.Model) {
+func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 	target := o.lifecycle.state.current
 	o.lifecycle.runSessionChange("selecting model", editSession,
 		func(ctx context.Context) (conversation.Session, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
 				SessionID: target.ID, Version: target.DefaultsVersion,
-				Model: protocol.Set(protocol.SessionModel{Provider: model.Provider, Model: model.ID}),
+				Model: protocol.Set(protocol.SessionModel{Provider: model.Provider, Model: model.Model}),
 			})
 		},
 		func(updated conversation.Session) error {
@@ -128,8 +128,8 @@ func (o *runOptionScreens) refreshModelPicker() {
 		return
 	}
 	o.tasks.session(pickerCatalogOperation,
-		func(ctx context.Context) ([]protocol.Model, error) { return o.service.ListModels(ctx) },
-		func(models []protocol.Model, err error) {
+		func(ctx context.Context) ([]protocol.ModelInfo, error) { return o.service.ListModels(ctx) },
+		func(models []protocol.ModelInfo, err error) {
 			if !presentation.Valid() {
 				return
 			}
@@ -186,48 +186,25 @@ func runtimeStatusSections(profile RuntimeProfile, options authoring.RunOptions,
 		"Runtime default: " + string(modes.defaults.Mode),
 	}
 	lines = append(lines, "default policy: "+approvalPolicyDetail(modes.defaults.Gates))
-	features := profile.AvailableFeatureNames()
+	discovery := profile.Discovery()
+	features := discovery.Features
 	if len(features) == 0 {
 		features = []string{noneLabel}
 	}
-	discovery := profile.Discovery()
-	capabilities := discovery.ServerCapabilities
-	limits := capabilities.Limits
+	limits := discovery.Limits
 	profileLines := []string{
-		fmt.Sprintf("runtime: %s %s", discovery.ServerInfo.Name, discovery.ServerInfo.Version),
-		"protocol: " + discovery.Revision,
-		"default workspace: " + discovery.ServerInfo.DefaultWorkspace.Path,
-		"home: " + discovery.ServerInfo.Home,
+		"runtime: flame " + discovery.Build, "protocol: " + discovery.Revision,
+		fmt.Sprintf("caller: %s %s", discovery.Actor.Kind, discovery.Actor.ID),
+		"workspace access: " + string(discovery.WorkspaceAccess.Mode),
 		"available features: " + strings.Join(features, ", "),
-		fmt.Sprintf("run concurrency: %s", runConcurrencyLabel(limits.MaxConcurrentRuns)),
-		fmt.Sprintf("run replay: %d events / %s / %s", limits.RunReplay.MaxEvents, formatRuntimeBytes(limits.RunReplay.MaxBytes), limits.RunReplay.Scope),
 		"command replay retention: " + (time.Duration(limits.ReceiptMs) * time.Millisecond).String(),
-		"MCP authorization retention: " + formatRuntimeSeconds(limits.MCPAuthorizationAttempts.RetentionSeconds),
-		fmt.Sprintf("runtime subscriptions: %d topics / %d watches", limits.RuntimeSubscription.MaxTopics, limits.RuntimeSubscription.MaxWatches),
-		fmt.Sprintf("surface: %d run events / %d topics / %d streaming methods", len(capabilities.RunEvents), len(capabilities.RuntimeTopics), len(capabilities.StreamingMethods)),
+		fmt.Sprintf("limits: %d concurrent streams / %s per request", limits.MaxStreams, formatRuntimeBytes(limits.RequestBytes)),
+		fmt.Sprintf("surface: %d methods", len(discovery.Methods)),
 	}
 	return []toolSection{
 		{Title: "Model and approvals", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")},
 		{Title: "Runtime", Style: toolSectionParagraph, Text: strings.Join(profileLines, "\n")},
 	}
-}
-
-func runConcurrencyLabel(maximum *int) string {
-	if maximum == nil {
-		return "unbounded"
-	}
-	return fmt.Sprintf("at most %d runs", *maximum)
-}
-
-func formatRuntimeSeconds(value int) string {
-	d := time.Duration(value) * time.Second
-	if d%time.Hour == 0 {
-		return fmt.Sprintf("%dh", d/time.Hour)
-	}
-	if d%time.Minute == 0 {
-		return fmt.Sprintf("%dm", d/time.Minute)
-	}
-	return fmt.Sprintf("%ds", value)
 }
 
 func formatRuntimeBytes(value int) string {

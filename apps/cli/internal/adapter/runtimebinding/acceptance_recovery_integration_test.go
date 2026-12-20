@@ -22,33 +22,33 @@ type lostOpeningAcknowledgements struct {
 	clock    time.Time
 	advance  time.Duration
 	starts   []authoring.StartRun
-	resumes  []conversation.ResumeRun
-	queries  []protocol.GetRunAcceptanceRequest
-	receipts []protocol.RunAcceptance
+	resumes  []conversation.RespondRun
+	queries  []protocol.GetCommandRequest
+	receipts []protocol.CommandLookup
 }
 
-func (r *lostOpeningAcknowledgements) StartRun(ctx context.Context, command authoring.StartRun) (conversation.SegmentStream, error) {
-	r.starts = append(r.starts, command.Clone())
+func (r *lostOpeningAcknowledgements) StartRun(ctx context.Context, command authoring.StartRun) (protocol.Started, error) {
+	r.starts = append(r.starts, command)
 	if _, err := r.Connection.StartRun(ctx, command); err != nil {
-		return conversation.SegmentStream{}, err
+		return protocol.Started{}, err
 	}
 	r.clock = r.clock.Add(r.advance)
-	return conversation.SegmentStream{}, conversation.ErrDisconnected
+	return protocol.Started{}, conversation.ErrDisconnected
 }
 
-func (r *lostOpeningAcknowledgements) ResumeRun(ctx context.Context, command conversation.ResumeRun) (conversation.SegmentStream, error) {
+func (r *lostOpeningAcknowledgements) RespondRun(ctx context.Context, command conversation.RespondRun) (protocol.Responded, error) {
 	r.resumes = append(r.resumes, command.Clone())
-	if _, err := r.Connection.ResumeRun(ctx, command); err != nil {
-		return conversation.SegmentStream{}, err
+	if _, err := r.Connection.RespondRun(ctx, command); err != nil {
+		return protocol.Responded{}, err
 	}
 	r.clock = r.clock.Add(r.advance)
-	return conversation.SegmentStream{}, conversation.ErrDisconnected
+	return protocol.Responded{}, conversation.ErrDisconnected
 }
 
-func (r *lostOpeningAcknowledgements) GetRunAcceptance(ctx context.Context, query protocol.GetRunAcceptanceRequest) (protocol.RunAcceptance, error) {
+func (r *lostOpeningAcknowledgements) GetCommand(ctx context.Context, query protocol.GetCommandRequest) (protocol.CommandLookup, error) {
 	r.queries = append(r.queries, query)
-	receipt, err := r.Connection.GetRunAcceptance(ctx, query)
-	if err == nil && receipt.Type == protocol.RunAcceptanceAccepted {
+	receipt, err := r.Connection.GetCommand(ctx, query)
+	if err == nil && receipt.State == "accepted" {
 		r.receipts = append(r.receipts, receipt)
 	}
 	return receipt, err
@@ -73,21 +73,18 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := connection.IdempotencyLimits()
-	runtime := &lostOpeningAcknowledgements{Connection: connection, clock: time.Now(), advance: time.Duration(limits.RetentionSeconds+1) * time.Second}
-	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), func() time.Time { return runtime.clock })
+	capabilities := connection.Discovery().ServerCapabilities
+	runtime := &lostOpeningAcknowledgements{Connection: connection, clock: time.Now(), advance: time.Duration(capabilities.Limits.ReceiptMs+1) * time.Millisecond}
+	policy, err := mutation.NewReplayPolicy(capabilities, func() time.Time { return runtime.clock })
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	command := authoring.StartRun{
-		RunStartParameters: authoring.RunStartParameters{CommandID: mutation.NewCommandID(), SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}},
-		Input:              []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: runtimefixture.DelegateApprovalProbe}},
-	}
+	command := authoring.RunStartParameters{CommandID: mutation.NewCommandID(), SessionID: session.ID, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}}
 	if err := runworkflow.Execute(ctx, runworkflow.Invocation{
-		Runtime: runtime, Renderer: new(recoveryRenderer), ReplayPolicy: policy, Start: command,
-		AnswerInterrupts: runworkflow.UnattendedAnswers(true, command.SessionID),
+		Runtime: runtime, Renderer: new(recoveryRenderer), ReplayPolicy: policy, Start: command, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}},
+		AnswerInterrupts: runworkflow.UnattendedAnswers(true),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -97,21 +94,21 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 	if runtime.queries[0].Key != string(command.CommandID) || runtime.queries[1].Key != string(runtime.resumes[0].CommandID) {
 		t.Fatalf("lookup changed original identities: %+v", runtime.queries)
 	}
-	for _, query := range runtime.queries {
-		if query.Namespace != limits.Namespace {
-			t.Fatalf("lookup changed original namespace: %+v", query)
-		}
+	started, responded := runtime.receipts[0], runtime.receipts[1]
+	firstSession, firstRoot, userItem, err := started.RunReferences(capabilities.Scope, "runs.start", runtime.queries[0].Key)
+	if err != nil {
+		t.Fatal(err)
 	}
-	startReceipt, resumeReceipt := runtime.receipts[0], runtime.receipts[1]
-	if startReceipt.RunID != resumeReceipt.RunID || startReceipt.SegmentID == resumeReceipt.SegmentID || resumeReceipt.UserItemID != "" {
-		t.Fatalf("lookup rewrote original openings: start=%+v resume=%+v", startReceipt, resumeReceipt)
+	secondSession, secondRoot, extraItem, err := responded.RunReferences(capabilities.Scope, "runs.respond", runtime.queries[1].Key)
+	if err != nil || firstSession != session.ID || firstSession != secondSession || firstRoot != secondRoot || userItem == "" || extraItem != "" {
+		t.Fatalf("incorrect command evidence: start=%+v respond=%+v err=%v", started, responded, err)
 	}
 	snapshot, err := connection.GetSession(t.Context(), session.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != startReceipt.RunID || root.Status != protocol.RunStatusFinished || root.Outcome.Status != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
+	if !found || root.ID != firstRoot || root.Status != protocol.RunStatusFinished || root.Outcome.Status != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
 		t.Fatalf("cold recovery did not complete the original tree: %+v", snapshot)
 	}
 }

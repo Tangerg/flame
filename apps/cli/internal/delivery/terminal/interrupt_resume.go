@@ -2,14 +2,17 @@ package terminal
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (review *interruptReview) pending(source *conversation.Conversation, runID string, policy mutation.ReplayPolicy) (workbench.PendingResume, error) {
@@ -64,7 +67,7 @@ func (r *runs) deliverInterruptResume(review *interruptReview, pending workbench
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
 			r.prompts.release()
 			r.settleAcknowledgedResume(pending.CommandID)
-			if r.execution.conversation.RunID() != opened.RunID() {
+			if r.execution.conversation.RunID() != opened.RootRunID {
 				r.followRecoveredSession()
 				return rejectOpenedStream
 			}
@@ -142,5 +145,39 @@ func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
 	}
 	if r.prompts.open(interrupts) {
 		r.link.raiseAttention(interruptAttention(interrupts))
+	}
+}
+
+func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.ApprovalAnswer, accept func(*protocol.ApprovalPreview)) {
+	approval := prompts.approval
+	form := prompts.approvalPane.form
+	if !a.tasks.sessionFence(approvalPreviewOperation, func(ctx context.Context) (*protocol.ApprovalPreview, error) {
+		return a.runtime.PreviewApproval(ctx, *approval, answer)
+	}, func(preview *protocol.ApprovalPreview, err error) {
+		if err != nil {
+			prompts.run.message("approval preview: " + err.Error())
+			return
+		}
+		if prompts.approval != approval || prompts.approvalPane.form != form {
+			return
+		}
+		if len(preview.Conflicts) > 0 {
+			prompts.run.message("conflicting approval rules: " + strings.Join(preview.Conflicts, ", "))
+			return
+		}
+		proposal := preview.Proposal
+		content := fmt.Sprintf("%s · %s\nTarget: %s\nRisk: %s · %s\nArguments:\n%s",
+			preview.Decision, proposal.Tool.Name, proposal.TargetLabel, proposal.Risk.Level, approvalReasons(proposal.Risk.Reasons), proposal.Arguments)
+		if preview.Rule != nil {
+			rule, err := json.Marshal(preview.Rule, json.Deterministic(true))
+			if err != nil {
+				prompts.run.message(err.Error())
+				return
+			}
+			content += "\nRemembered rule:\n" + string(rule)
+		}
+		a.confirm.ask("Approval preview", "Apply this decision and its effects?", "Confirm", content, func() { accept(preview) })
+	}) {
+		prompts.run.message(approvalPreviewOperation.busy().Error())
 	}
 }

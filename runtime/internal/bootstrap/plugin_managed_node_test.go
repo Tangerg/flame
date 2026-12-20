@@ -75,7 +75,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 			call.Name, call.Arguments = toolName, `{}`
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil)
+		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
 	})}
 	client, err := chatclient.New(model)
 	if err != nil {
@@ -84,25 +84,25 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	if len(installed.Selected.Servers) != 1 {
+	if len(installed.Details.Servers) != 1 {
 		t.Fatalf("managed declaration did not admit: %+v", installed)
 	}
-	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "managed"}
+	server := new(installedServerKey(installed.ID, "managed"))
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	toolName = tools[0].ModelName
-	request := installationCall(installed, "probe", contract.Identity().String(), method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
+	request := installationCall(installed, "probe", method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
 	summary := pluginOutput[protocol.UsageReport](r, request, "")
 	if summary.ObservedAt.IsZero() || summary.From == nil {
 		t.Fatalf("managed operation did not reach Core: %+v", summary)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, "session").(*protocol.SessionInfo)
-	runID := r.runText(session.ID, "Read accounting with the managed tool.", "run")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Read accounting with the managed tool.", fixtureCommandKey("run"))
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	data, err := json.Marshal(items)
 	host := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	if err != nil || !strings.Contains(string(data), "captured-tool-owner:"+host.ServerInfo.InstanceID+":") {
 		t.Fatalf("ordinary managed Tool did not retain its call-scoped grant: %s: %v", data, err)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	r.close()
 }

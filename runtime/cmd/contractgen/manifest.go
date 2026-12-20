@@ -57,22 +57,16 @@ type methodEntry struct {
 }
 
 type errorRegistry struct {
-	Types    []errorEntry      `json:"types"`
-	RunTypes []runProblemEntry `json:"runChannelTypes"`
-	Inline   []string          `json:"inlineStatusTypes"`
+	Types  []errorEntry `json:"types"`
+	Inline []string     `json:"inlineStatusTypes"`
 }
 
 type errorEntry struct {
-	Type              string   `json:"type"`
-	Code              int      `json:"code"`
-	Recovery          string   `json:"recoveryAction"`
-	RetryAfterSeconds int      `json:"retryAfterSeconds,omitzero"`
-	Methods           []string `json:"methods,omitempty"`
-}
-
-type runProblemEntry struct {
-	Type     string `json:"type"`
-	Recovery string `json:"recoveryAction"`
+	Code     string   `json:"code"`
+	RPCCode  int      `json:"rpcCode"`
+	Recovery string   `json:"recovery"`
+	Scope    string   `json:"scope"`
+	Methods  []string `json:"methods,omitempty"`
 }
 
 type capabilityEntry struct {
@@ -107,18 +101,10 @@ type toolResultPresentationEntry struct {
 }
 
 type unionEntry struct {
-	Type           string             `json:"type"`
-	Discriminator  string             `json:"discriminator"`
-	Variants       []variantRow       `json:"variants"`
-	PatternVariant *patternVariantRow `json:"patternVariant,omitzero"`
-	Forbidden      []string           `json:"forbidden,omitempty"`
-}
-
-type patternVariantRow struct {
-	TagPattern     string   `json:"tagPattern"`
-	TypeScriptType string   `json:"typeScriptType"`
-	Required       []string `json:"required,omitempty"`
-	Optional       []string `json:"optional,omitempty"`
+	Type          string       `json:"type"`
+	Discriminator string       `json:"discriminator"`
+	Variants      []variantRow `json:"variants"`
+	Forbidden     []string     `json:"forbidden,omitempty"`
 }
 
 type variantRow struct {
@@ -179,7 +165,7 @@ func build(walked *schemaSet) (manifest, error) {
 		HTTPEndpoints:       httpEndpoints(walked),
 		Errors:              manifestErrors(registry),
 		CapabilityPolicy:    capabilities(registry),
-		RuntimeTopics:       topics(shapes),
+		RuntimeTopics:       topics(),
 		CarriedShapes:       carriedShapes(shapes, walked),
 		ResultPresentations: presentations,
 		Unions:              unions(shapes),
@@ -250,20 +236,9 @@ func methods(registry *delivery.Registry) ([]methodEntry, error) {
 func manifestErrors(registry *delivery.Registry) errorRegistry {
 	codes := protocol.ProblemCodes()
 	return errorRegistry{
-		Types:    errorTypes(registry, codes),
-		RunTypes: runProblemTypes(),
-		Inline:   mcpStatusProblemTypes(),
+		Types:  errorTypes(registry, codes),
+		Inline: mcpStatusProblemTypes(),
 	}
-}
-
-func runProblemTypes() []runProblemEntry {
-	var out []runProblemEntry
-	for _, contract := range dispatch.ProblemContracts() {
-		if slices.Contains(contract.Channels, dispatch.ProblemChannelExecution) {
-			out = append(out, runProblemEntry{Type: contract.Type, Recovery: string(contract.ExecutionRecovery)})
-		}
-	}
-	return out
 }
 
 func mcpStatusProblemTypes() []string {
@@ -303,21 +278,17 @@ func conditions(in []delivery.FieldCondition) []conditionRow {
 	return out
 }
 
-func topics(shapes *dispatch.Shapes) []topicEntry {
-	var out []topicEntry
-	for _, union := range shapes.Unions() {
-		if union.GoType != runtimeEventType {
-			continue
-		}
-		for _, variant := range union.Variants {
-			out = append(out, topicEntry{Type: variant.Tag, Feature: topicFeature(variant.Tag)})
-		}
+func topics() []topicEntry {
+	names := protocol.TopicNames()
+	out := make([]topicEntry, 0, len(names))
+	for _, name := range names {
+		out = append(out, topicEntry{Type: string(name), Feature: topicFeature(string(name))})
 	}
 	return out
 }
 
 func topicFeature(topic string) string {
-	if topic == string(protocol.RuntimeFilesChanged) {
+	if topic == string(protocol.TopicWorkspace) {
 		return protocol.FeatureFileWatch
 	}
 	return ""
@@ -355,18 +326,9 @@ func unions(shapes *dispatch.Shapes) []unionEntry {
 				AllowedValues: allowedValues(variant.AllowedValues),
 			})
 		}
-		var pattern *patternVariantRow
-		if spec.PatternVariant != nil {
-			pattern = &patternVariantRow{
-				TagPattern:     spec.PatternVariant.TagPattern,
-				TypeScriptType: spec.PatternVariant.TypeScriptType,
-				Required:       spec.PatternVariant.Required,
-				Optional:       spec.PatternVariant.Optional,
-			}
-		}
 		out = append(out, unionEntry{
 			Type: spec.GoType.Name(), Discriminator: spec.Discriminator,
-			Variants: variants, PatternVariant: pattern, Forbidden: spec.Forbidden,
+			Variants: variants, Forbidden: spec.Forbidden,
 		})
 	}
 	return out
@@ -428,12 +390,11 @@ func errorTypes(registry *delivery.Registry, codes map[string]int) []errorEntry 
 		methods := byType[problemType]
 		slices.Sort(methods)
 		out = append(out, errorEntry{
-			Type: problemType, Code: code, Recovery: string(recovery),
-			RetryAfterSeconds: protocol.RetryAfterFor(problemType),
-			Methods:           methods,
+			Code: problemType, RPCCode: code, Recovery: string(recovery), Scope: protocol.ProblemScope(problemType),
+			Methods: methods,
 		})
 	}
-	slices.SortFunc(out, func(a, b errorEntry) int { return cmp.Compare(a.Type, b.Type) })
+	slices.SortFunc(out, func(a, b errorEntry) int { return cmp.Compare(a.Code, b.Code) })
 	return out
 }
 
@@ -444,14 +405,6 @@ func methodNames(names []delivery.Name) []string {
 	out := make([]string, len(names))
 	for index, name := range names {
 		out[index] = name.String()
-	}
-	return out
-}
-
-func problemCodes(registry *delivery.Registry) map[string]int {
-	out := make(map[string]int)
-	for _, entry := range manifestErrors(registry).Types {
-		out[entry.Type] = entry.Code
 	}
 	return out
 }

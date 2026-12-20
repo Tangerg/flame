@@ -15,14 +15,12 @@ func (c *Coordinator) copyForkMaterial(
 	child session.Session,
 	boundary ForkBoundary,
 ) (ForkMaterial, error) {
-	if len(boundary.RunIDs) == 0 {
-		return ForkMaterial{HistorySnapshot: HistorySnapshot{Session: child, Messages: boundary.Messages}}, nil
-	}
 	projection := newForkSnapshotProjection(c, source, child, boundary)
 	if err := projection.selectRuns(); err != nil {
 		return ForkMaterial{}, err
 	}
 	projection.selectItems()
+	projection.copyInputs()
 	if err := projection.copyRuns(); err != nil {
 		return ForkMaterial{}, err
 	}
@@ -69,7 +67,7 @@ func newForkSnapshotProjection(
 		runByID:     runByID,
 		runIDs:      make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
 		itemIDs:     make(map[identity.ItemID]identity.ItemID),
-		forked: ForkMaterial{
+		forked: ForkMaterial{Basis: source.Basis, Origin: ForkOrigin{SessionID: source.Session.ID(), HistoryID: source.Basis.HistoryID, ThroughRunID: boundary.RunID},
 			HistorySnapshot: HistorySnapshot{Session: child, Messages: boundary.Messages},
 		},
 	}
@@ -85,6 +83,8 @@ func (projection *forkSnapshotProjection) selectRuns() error {
 			return fmt.Errorf("sessions: fork boundary run %q is not terminal", sourceID)
 		}
 		projection.runIDs[sourceID] = projection.coordinator.newRunID()
+		origin := &projection.forked.Origin
+		origin.Runs = append(origin.Runs, RunCopy{Original: sourceID, Copy: projection.runIDs[sourceID]})
 	}
 	projection.forked.Runs = make([]run.Run, 0, len(projection.boundary.RunIDs))
 	return nil
@@ -93,7 +93,7 @@ func (projection *forkSnapshotProjection) selectRuns() error {
 func (projection *forkSnapshotProjection) selectItems() {
 	for _, item := range projection.source.Items {
 		if _, selected := projection.runIDs[item.RunID()]; selected {
-			projection.itemIDs[item.ID()] = projection.coordinator.newItemID()
+			projection.mapItem(item.ID(), item.Decision().By != "")
 		}
 	}
 	projection.forked.Items = make([]transcript.Item, 0, len(projection.itemIDs))
@@ -166,5 +166,27 @@ func (projection *forkSnapshotProjection) copyToolResults() {
 		}
 		blob.SessionID = projection.childID
 		projection.forked.ToolResults = append(projection.forked.ToolResults, blob)
+	}
+}
+
+func (p *forkSnapshotProjection) mapItem(id identity.ItemID, request bool) identity.ItemID {
+	if mapped, ok := p.itemIDs[id]; ok {
+		return mapped
+	}
+	mapped := p.coordinator.newItemID()
+	p.itemIDs[id] = mapped
+	p.forked.Origin.Items = append(p.forked.Origin.Items, ItemCopy{Original: id, Copy: mapped, Request: request})
+	return mapped
+}
+
+func (p *forkSnapshotProjection) copyInputs() {
+	for _, input := range p.source.Inputs {
+		root, ok := p.runIDs[input.RootRunID]
+		if !ok {
+			continue
+		}
+		input.ItemID = p.mapItem(input.ItemID, false)
+		input.RootRunID = root
+		p.forked.Inputs = append(p.forked.Inputs, input)
 	}
 }

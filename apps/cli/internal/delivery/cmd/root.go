@@ -185,7 +185,9 @@ func addRootCommands(root *cobra.Command, provider runtimeProvider, v *viper.Vip
 	completion.GroupID = groupSetup
 	plugins := newPluginsCommand(provider)
 	plugins.GroupID = groupManage
-	root.AddCommand(run, agent, sessions, runs, approvals, plugins, runtimeCommand, config, completion)
+	commands := newCommandsCommand(provider)
+	commands.GroupID = groupManage
+	root.AddCommand(run, agent, sessions, runs, approvals, plugins, commands, runtimeCommand, config, completion)
 }
 
 func runInteractive(

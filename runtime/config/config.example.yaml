@@ -72,10 +72,15 @@ baseUrl: ""
 # FLAME_SERVER_* env var.
 server:
   listen: 127.0.0.1:17171 # loopback endpoint for local protocol clients
-  noLocalToken: false # true = disable the local-process gate; listen must then be a loopback IP
   localTokenPath: "" # default: $FLAME_HOME/runtime/local-token
-  # Empty uses the exact Wails + repository Vite origins built into the Runtime.
-  # Add origins only for a different browser client; "*" is development-only.
+  # To grant file reads only, set workspaceRoots in the Runtime data
+  # directory's config or use FLAME_SERVER_WORKSPACEROOTS. The first entry
+  # is the default directory. An empty list grants no directory access.
+  # workspaceRoots:
+  #   - /absolute/path/to/shared-project
+  # Owner mode defaults to the exact Wails and repository Vite origins.
+  # Reader mode has no default cross-origin access.
+  # Only exact, trusted browser origins are allowed.
   corsOrigins: []
   # Optional absolute path to apps/web/dist. Assets are public, while
   # /rpc still requires the token. Overridden by FLAME_SERVER_WEBDIRECTORY.

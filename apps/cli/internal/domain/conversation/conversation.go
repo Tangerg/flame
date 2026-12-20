@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -12,11 +11,8 @@ import (
 var (
 	ErrInvalidOpeningObservation = errors.New("invalid run opening observation")
 	ErrOpeningRetired            = errors.New("accepted run material has been retired")
-	errUnknownBlock              = errors.New("unknown transcript block")
 	errInvalidTransition         = errors.New("invalid conversation transition")
 )
-
-type EventAcceptance struct{ Applied bool }
 
 type Phase string
 
@@ -31,49 +27,17 @@ func (c Phase) Valid() bool {
 }
 
 type Conversation struct {
-	blocks     []transcriptBlock
+	blocks     []Block
 	plan       *protocol.Plan
 	interrupts []Interrupt
-
-	starting              bool
-	runID                 string
-	segmentID             string
-	checkpoint            string
-	seen                  map[string]RunEvent
-	runs                  map[string]Run
-	runOrder              []string
-	index                 map[string]int
-	snapshotSegmentsByRun map[string]string
-}
-
-type transcriptBlock struct {
-	Block
-	preview *strings.Builder
-}
-
-func (b *transcriptBlock) appendText(text string) {
-	if b.preview == nil {
-		b.preview = new(strings.Builder)
-		b.preview.WriteString(b.Text)
-		b.Text = ""
-	}
-	b.preview.WriteString(text)
-}
-
-func (b *transcriptBlock) view() Block {
-	view := b.Block
-	if b.preview != nil {
-		view.Text = b.preview.String()
-	}
-	return view
+	starting   bool
+	runID      string
+	runs       map[string]Run
+	runOrder   []string
 }
 
 func New() *Conversation {
-	return &Conversation{
-		seen:  make(map[string]RunEvent),
-		runs:  make(map[string]Run),
-		index: make(map[string]int),
-	}
+	return &Conversation{runs: make(map[string]Run)}
 }
 
 func (c *Conversation) ValidateInterruptReview(rootRunID string, interrupts []Interrupt) error {
@@ -86,7 +50,7 @@ func (c *Conversation) ValidateInterruptReview(rootRunID string, interrupts []In
 func (c *Conversation) Blocks() []Block {
 	blocks := make([]Block, len(c.blocks))
 	for index := range c.blocks {
-		blocks[index] = c.blocks[index].view().Clone()
+		blocks[index] = c.blocks[index].Clone()
 	}
 	return blocks
 }
@@ -135,10 +99,6 @@ func (c *Conversation) Phase() Phase {
 
 func (c *Conversation) RunID() string { return c.runID }
 
-func (c *Conversation) SegmentID() string { return c.segmentID }
-
-func (c *Conversation) Checkpoint() string { return c.checkpoint }
-
 func (c *Conversation) Busy() bool { return c.Phase() != Idle }
 
 func (c *Conversation) CurrentRun() (Run, bool) {
@@ -181,14 +141,13 @@ func (c *Conversation) MatchesSnapshot(snapshot SessionSnapshot) bool {
 		return false
 	}
 	for index := range c.blocks {
-		if !c.blocks[index].view().Equal(expected.blocks[index].view()) {
+		if !c.blocks[index].Equal(expected.blocks[index]) {
 			return false
 		}
 	}
 	return equalPlans(c.plan, expected.plan) &&
 		c.Usage().Equal(expected.Usage()) && InterruptsEqual(c.interrupts, expected.interrupts) &&
-		c.Outcome().Equal(expected.Outcome()) && c.Phase() == expected.Phase() && c.runID == expected.runID &&
-		c.segmentID == expected.segmentID && slices.EqualFunc(c.Runs(), expected.Runs(), Run.Equal)
+		c.Outcome().Equal(expected.Outcome()) && c.Phase() == expected.Phase() && c.runID == expected.runID && slices.EqualFunc(c.Runs(), expected.Runs(), Run.Equal)
 }
 
 func (c *Conversation) Starting() error {
@@ -197,11 +156,7 @@ func (c *Conversation) Starting() error {
 	}
 	c.starting = true
 	c.runID = ""
-	c.segmentID = ""
-	c.checkpoint = ""
-	c.seen = make(map[string]RunEvent)
 	c.interrupts = nil
-	c.snapshotSegmentsByRun = nil
 	return nil
 }
 
@@ -220,90 +175,13 @@ func (c *Conversation) ClearPresentation() {
 		c.runID = ""
 		c.starting = false
 	}
-	c.index = make(map[string]int)
 }
 
-func (c *Conversation) startBlock(block Block) error {
-	c.ensureStorage()
-	key := BlockKey(block.RunID, block.ID)
-	if _, started := c.index[key]; started {
-		return fmt.Errorf("%w: block %s started twice", errInvalidTransition, block.ID)
+func actionToken(action protocol.Action) string {
+	if !action.Allowed || action.Condition == nil {
+		return ""
 	}
-	c.appendBlock(key, block)
-	return nil
+	return action.Condition.Token
 }
-
-func (c *Conversation) completeBlock(block Block) error {
-	c.ensureStorage()
-	key := BlockKey(block.RunID, block.ID)
-	at, started := c.index[key]
-	if !started {
-		c.appendBlock(key, block)
-		return nil
-	}
-	if c.blocks[at].Status != BlockStatusRunning {
-		return fmt.Errorf("%w: block %s completed twice", errInvalidTransition, block.ID)
-	}
-	if err := validateBlockIdentity(c.blocks[at].Block, block); err != nil {
-		return err
-	}
-	c.blocks[at] = transcriptBlock{Block: block.Clone()}
-	return nil
-}
-
-func (c *Conversation) appendBlock(key string, block Block) {
-	c.index[key] = len(c.blocks)
-	c.blocks = append(c.blocks, transcriptBlock{Block: block.Clone()})
-}
-
-func validateBlockIdentity(started, completed Block) error {
-	if started.Kind != completed.Kind {
-		return fmt.Errorf("%w: block %s changed kind from %s to %s", errInvalidTransition, completed.ID, started.Kind, completed.Kind)
-	}
-	if started.Kind != BlockTool {
-		return nil
-	}
-	if started.Tool.Origin != completed.Tool.Origin {
-		return fmt.Errorf("%w: tool block %s changed origin from %s to %s", errInvalidTransition, completed.ID, started.Tool.Origin, completed.Tool.Origin)
-	}
-	if started.Tool.Name != completed.Tool.Name {
-		return fmt.Errorf("%w: tool block %s changed name from %q to %q", errInvalidTransition, completed.ID, started.Tool.Name, completed.Tool.Name)
-	}
-	return nil
-}
-
-func (c *Conversation) ensureStorage() {
-	if c.seen == nil {
-		c.seen = make(map[string]RunEvent)
-	}
-	if c.index == nil {
-		c.index = make(map[string]int)
-	}
-	if c.runs == nil {
-		c.runs = make(map[string]Run)
-	}
-}
-
-func (c *Conversation) rememberRun(run Run) {
-	if _, exists := c.runs[run.ID]; !exists {
-		c.runOrder = append(c.runOrder, run.ID)
-	}
-	c.runs[run.ID] = run.Clone()
-}
-
-func (c *Conversation) hasOpenBlocksForRun(runID string) bool {
-	for _, block := range c.blocks {
-		if block.Status == BlockStatusRunning && block.RunID == runID {
-			return true
-		}
-	}
-	return false
-}
-
-func (c *Conversation) requireRunRunning(runID, action string) error {
-	run, exists := c.runs[runID]
-	if !exists || run.Status != protocol.RunStatusRunning {
-		return fmt.Errorf("%w: cannot %s without active run %s", errInvalidTransition, action, runID)
-	}
-	return nil
-}
+func (c *Conversation) SteerCondition() string  { return actionToken(c.runs[c.runID].Actions.Steer) }
+func (c *Conversation) CancelCondition() string { return actionToken(c.runs[c.runID].Actions.Cancel) }

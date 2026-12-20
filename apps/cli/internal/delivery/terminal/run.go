@@ -169,7 +169,7 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	if err != nil {
 		return preparedSession{}, err
 	}
-	replayPolicy, err := mutation.NewReplayPolicy(cfg.Runtime.IdempotencyLimits(), time.Now)
+	replayPolicy, err := mutation.NewReplayPolicy(cfg.Runtime.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session command replay policy: %w", err)
 	}

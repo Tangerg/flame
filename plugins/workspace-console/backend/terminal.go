@@ -53,9 +53,6 @@ func childEnvironment() []string {
 }
 
 func openTerminal(directory string, first packet) (*terminal, error) {
-	if !terminalSize(first) {
-		return nil, errors.New("invalid terminal size")
-	}
 	shell := os.Getenv("SHELL")
 	if !filepath.IsAbs(shell) {
 		// Desktop services need not inherit SHELL from a login session.
@@ -133,6 +130,9 @@ func (t *terminal) stream(ctx context.Context, emit func(event) error) {
 			return
 		case seq := <-t.acks:
 			if seq > t.sequence {
+				if emit(problem(errInvalidPacket)) != nil {
+					return
+				}
 				continue
 			}
 			for len(t.pending) > 0 && t.pending[0].Seq <= seq {
@@ -185,11 +185,11 @@ func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 		return event{}, err
 	case "resize":
 		if !terminalSize(p) {
-			return event{}, errors.New("invalid terminal size")
+			return event{}, reject(invalidPacket, "invalid terminal size")
 		}
 		return event{}, resizePTY(t.device, uint16(p.Width), uint16(p.Height))
 	default:
-		return event{}, errors.New("unsupported terminal action")
+		return event{}, reject(invalidPacket, "unsupported terminal action")
 	}
 }
 

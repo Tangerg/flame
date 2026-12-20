@@ -60,7 +60,7 @@ export function SkillDocumentToolbar({
         <Tooltip.Content>{t("document.back")}</Tooltip.Content>
       </Tooltip>
       <PanelTitle id={titleId} size="sm" aria-level={2}>
-        {opened.name}
+        {opened.skill.name}
       </PanelTitle>
     </Toolbar>
   );
@@ -99,9 +99,9 @@ export function SkillDocument({
               values={[
                 [t("fact.scope"), t(`scope.${document.scope}`)],
                 [t("fact.sourcePath"), document.path],
-                [t("fact.revision"), document.revision],
-                [t("fact.installation"), document.installation?.installationId],
-                [t("fact.release"), document.installation?.digest],
+                [t("fact.revision"), document.version],
+                [t("fact.installation"), document.release?.installationId],
+                [t("fact.release"), document.release?.release],
               ]}
             />
           </Disclosure.Body>

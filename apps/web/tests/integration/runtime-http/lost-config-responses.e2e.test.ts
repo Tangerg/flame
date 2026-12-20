@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   deleteUserMCPServers,
-  nextRuntimeEvent,
+  managedSkillTarget,
+  nextInvalidation,
   nextUserMCPChange,
-  readMCPDirectoryTarget,
-  watchRuntimeEvents,
+  readMCPServerTarget,
+  watchCatalog,
+  providerTarget,
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 import { replayAfterCommitLoss } from "./transportFaults";
@@ -15,32 +17,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
   });
 
   it("reconciles provider and model-role commits after their responses are lost", async () => {
-    const callAfterCommitLoss = replayAfterCommitLoss(
-      fixture.createRuntimeClient,
-      "runtime-http-model-config-cutpoint-e2e",
-    );
+    const callAfterCommitLoss = replayAfterCommitLoss(fixture.createRuntimeClient);
     const originalUtility = await fixture.client.models.role({ role: "utility" });
     const originalEmbedding = await fixture.client.models.role({ role: "embedding" });
-    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["models.changed"] });
+    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "models" }] });
 
     try {
+      const originalProvider = await providerTarget(fixture.client, "openai");
       const provider = await callAfterCommitLoss("providers.update", (faultClient) =>
         faultClient.providers.update({
-          provider: "openai",
-          apiKey: { type: "set", value: "cutpoint-provider-secret" },
-          baseUrl: { type: "set", value: fixture.providerBaseUrl },
+          ...originalProvider,
+          credential: { op: "set", value: "cutpoint-provider-secret" },
+          baseUrl: fixture.providerBaseUrl,
         }),
       );
-      expect(provider).toMatchObject({ id: "openai", credential: { source: "stored" } });
-      expect(provider.credential?.masked).not.toContain("cutpoint-provider-secret");
-      await expect(nextRuntimeEvent(events, "models.changed")).resolves.toMatchObject({
-        type: "models.changed",
+      expect(provider).toMatchObject({
+        id: "openai",
+        credential: { configured: true },
+        credentialSource: "stored",
+      });
+      expect(JSON.stringify(provider)).not.toContain("cutpoint-provider-secret");
+      await expect(nextInvalidation(events, "models")).resolves.toMatchObject({
+        topic: { name: "models" },
       });
       await expect(fixture.client.providers.list()).resolves.toMatchObject({
         items: expect.arrayContaining([
           expect.objectContaining({
             id: "openai",
-            credential: { masked: provider.credential?.masked, source: "stored" },
+            credential: { configured: true },
+            credentialSource: "stored",
+            version: provider.version,
           }),
         ]),
       });
@@ -55,8 +61,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         );
         expect(reply).toEqual({ role: original.role, version: expect.any(String), model });
         expect(reply.version).not.toBe(original.version);
-        await expect(nextRuntimeEvent(events, "models.changed")).resolves.toMatchObject({
-          type: "models.changed",
+        await expect(nextInvalidation(events, "models")).resolves.toMatchObject({
+          topic: { name: "models" },
         });
         await expect(fixture.client.models.role({ role: original.role })).resolves.toEqual(reply);
       }
@@ -66,47 +72,43 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         await fixture.client.models.setRole({ ...original, version });
       }
       await fixture.client.providers.update({
-        provider: "openai",
-        apiKey: { type: "clear" },
-        baseUrl: { type: "clear" },
+        ...(await providerTarget(fixture.client, "openai")),
+        credential: { op: "clear" },
+        baseUrl: null,
       });
     }
   }, 30_000);
 
   it("reconciles MCP and managed-Skill moves after their responses are lost", async () => {
-    const retainedSkills = (
-      await fixture.client.workspace({ path: fixture.root }).skills.listDiscovered()
-    ).skills.filter((skill) => !(skill.scope === "user" && skill.name === managedSkillName));
-    const callAfterCommitLoss = replayAfterCommitLoss(
-      fixture.createRuntimeClient,
-      "runtime-http-resource-cutpoint-e2e",
+    const workspaceId = await fixture.resolveWorkspaceId(fixture.root);
+    const retainedSkills = (await fixture.client.skills.discover({ workspaceId })).items.filter(
+      (skill) => !(skill.scope === "user" && skill.name === managedSkillName),
     );
+    const callAfterCommitLoss = replayAfterCommitLoss(fixture.createRuntimeClient);
     const server = "http-e2e-replay-cutpoint";
-    const serverId = { origin: { type: "user" as const }, name: server };
-    const { events } = await watchRuntimeEvents(fixture.client, {
-      topics: ["mcp.changed", "skills.changed"],
+    const { events } = await watchCatalog(fixture.client, {
+      topics: [{ name: "mcp" }, { name: "skills" }],
     });
 
     try {
-      await expect(
-        callAfterCommitLoss("mcp.create", (faultClient) =>
-          faultClient.mcp.create({
-            connection: { type: "stdio", command: "runtime-http-e2e-replay-cutpoint" },
-            description: "MCP replay cutpoint",
-            enabled: false,
-            handshakeSeconds: 0,
-            name: server,
-          }),
-        ),
-      ).resolves.toBeUndefined();
-      await expect(nextUserMCPChange(events, server)).resolves.toMatchObject({
-        servers: expect.arrayContaining([serverId]),
+      const connection = await fixture.stdio();
+      const { id: serverId } = await callAfterCommitLoss("mcp.create", (faultClient) =>
+        faultClient.mcp.create({
+          connection,
+          description: "MCP replay cutpoint",
+          enabled: false,
+          handshakeMs: 30000,
+          name: server,
+        }),
+      );
+      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
+        ref: { type: "Server", id: serverId },
       });
       expect(
-        (await fixture.client.mcp.list()).items.filter((entry) => entry.id.name === server),
+        (await fixture.client.mcp.servers()).items.filter((entry) => entry.name === server),
       ).toHaveLength(1);
 
-      const updateTarget = await readMCPDirectoryTarget(fixture.client, server);
+      const updateTarget = await readMCPServerTarget(fixture.client, server);
       await expect(
         callAfterCommitLoss("mcp.update", (faultClient) =>
           faultClient.mcp.update({
@@ -114,60 +116,72 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
             description: "MCP replay cutpoint updated",
           }),
         ),
-      ).resolves.toBeUndefined();
-      await expect(nextUserMCPChange(events, server)).resolves.toMatchObject({
-        servers: expect.arrayContaining([serverId]),
+      ).resolves.toMatchObject({ id: serverId, description: "MCP replay cutpoint updated" });
+      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
+        ref: { type: "Server", id: serverId },
       });
       expect(
-        (await fixture.client.mcp.list()).items.find((entry) => entry.id.name === server),
+        (await fixture.client.mcp.servers()).items.find((entry) => entry.name === server),
       ).toMatchObject({
         id: serverId,
         description: "MCP replay cutpoint updated",
-        status: { type: "disabled" },
+        state: "disabled",
       });
 
-      const deleteTarget = await readMCPDirectoryTarget(fixture.client, server);
+      const deleteTarget = await readMCPServerTarget(fixture.client, server);
       await callAfterCommitLoss("mcp.delete", (faultClient) =>
         faultClient.mcp.delete(deleteTarget),
       );
-      await expect(nextUserMCPChange(events, server)).resolves.toMatchObject({
-        servers: expect.arrayContaining([serverId]),
+      await expect(nextUserMCPChange(events, serverId)).resolves.toMatchObject({
+        ref: { type: "Server", id: serverId },
       });
       expect(
-        (await fixture.client.mcp.list()).items.some((entry) => entry.id.name === server),
+        (await fixture.client.mcp.servers()).items.some((entry) => entry.name === server),
       ).toBe(false);
 
-      await callAfterCommitLoss("skills.library.archive", (faultClient) =>
-        faultClient.skills.archive(managedSkillName),
+      const target = await managedSkillTarget(fixture.client, managedSkillName);
+      const moved = await callAfterCommitLoss("skills.setState", (client) =>
+        client.skills.setState({ ...target, state: "archived" }),
       );
-      await expect(nextRuntimeEvent(events, "skills.changed")).resolves.toMatchObject({
-        type: "skills.changed",
+      expect(moved).toMatchObject({
+        id: target.skillId,
+        state: "archived",
+        provider: target.provider,
       });
-      await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
-        items: [expect.objectContaining({ name: managedSkillName, lifecycle: "archived" })],
+      await expect(nextInvalidation(events, "skills")).resolves.toMatchObject({
+        topic: { name: "skills" },
       });
-      await expect(
-        fixture.client.workspace({ path: fixture.root }).skills.listDiscovered(),
-      ).resolves.toMatchObject({
-        skills: retainedSkills,
+      await expect(fixture.client.skills.library()).resolves.toMatchObject({
+        items: [expect.objectContaining({ name: managedSkillName, state: "archived" })],
+      });
+      await expect(fixture.client.skills.discover({ workspaceId })).resolves.toMatchObject({
+        items: retainedSkills,
       });
 
-      await callAfterCommitLoss("skills.library.restore", (faultClient) =>
-        faultClient.skills.restore(managedSkillName),
+      await callAfterCommitLoss("skills.setState", (client) =>
+        client.skills.setState({
+          skillId: moved.id,
+          version: moved.version,
+          provider: moved.provider,
+          state: "active",
+        }),
       );
-      await expect(nextRuntimeEvent(events, "skills.changed")).resolves.toMatchObject({
-        type: "skills.changed",
+      await expect(nextInvalidation(events, "skills")).resolves.toMatchObject({
+        topic: { name: "skills" },
       });
-      await expect(fixture.client.skills.listLibrary()).resolves.toMatchObject({
-        items: [expect.objectContaining({ name: managedSkillName, lifecycle: "active" })],
+      await expect(fixture.client.skills.library()).resolves.toMatchObject({
+        items: [expect.objectContaining({ name: managedSkillName, state: "active" })],
       });
     } finally {
       await deleteUserMCPServers(fixture.client, server);
-      const managed = (await fixture.client.skills.listLibrary()).items.find(
+      const managed = (await fixture.client.skills.library()).items.find(
         (skill) => skill.name === managedSkillName,
       );
-      if (managed?.lifecycle === "archived") {
-        await fixture.client.skills.restore(managedSkillName).catch(() => undefined);
+      if (managed?.state === "archived") {
+        await fixture.client.skills.setState({
+          ...(await managedSkillTarget(fixture.client, managedSkillName)),
+          state: "active",
+        });
       }
     }
   }, 30_000);

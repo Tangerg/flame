@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -105,7 +104,7 @@ func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
 		}
 		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(),
 			CommandID: pending.Cancellation().CommandID,
-			RunID:     opened.RunID(),
+			RunID:     opened.RootRunID,
 			Reason:    unconfirmedStartCancellationReason,
 		})
 	})
@@ -127,7 +126,8 @@ type pendingCancellation struct {
 }
 
 func (r *runs) cancelRuntime(target conversation.CancelRun) {
-	if target.CommandID == "" {
+	retained := target.CommandID != ""
+	if !retained {
 		target.CommandID = mutation.NewCommandID()
 	}
 	pending := pendingCancellation{
@@ -156,7 +156,7 @@ func (r *runs) cancelRuntime(target conversation.CancelRun) {
 
 	r.execution.pendingCancel = &pending
 	r.tasks.application(cancelRunOperation, func(ctx context.Context) (pendingCancellation, error) {
-		return pending, r.submitCancellation(ctx, target, pending.replay)
+		return pending, r.submitCancellation(ctx, target, pending.replay, retained)
 	}, r.handleRuntimeCancellation)
 }
 
@@ -164,26 +164,19 @@ func (r *runs) submitCancellation(
 	ctx context.Context,
 	target conversation.CancelRun,
 	replayGuard authoring.ReplayGuard,
+	retained bool,
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, runtimeControlTimeout)
 	defer cancel()
-	target, err := runworkflow.PrepareCancellation(ctx, r.runtime, target)
+	mode, err := r.replayPolicy.Delivery(replayGuard, retained)
 	if err != nil {
 		return err
 	}
-	_, err = mutation.Submit(
-		ctx, r.replayPolicy, replayGuard,
-		func(ctx context.Context) (protocol.Cancellation, error) {
-			if err := r.workbench.CancellationReady(target.CommandID); err != nil {
-				return protocol.Cancellation{}, err
-			}
-			return r.runtime.CancelRun(ctx, target)
-		},
-	)
-	if err != nil {
+	if err := r.workbench.CancellationReady(target.CommandID); err != nil {
 		return err
 	}
-	return nil
+	_, err = r.runtime.CancelRun(ctx, target, mode)
+	return err
 }
 
 func (r *runs) handleRuntimeCancellation(
@@ -242,7 +235,7 @@ func (r *runs) cancelRuntimeNow(
 	target conversation.CancelRun,
 	replayGuard authoring.ReplayGuard,
 ) error {
-	err := r.submitCancellation(context.WithoutCancel(ownerCtx), target, replayGuard)
+	err := r.submitCancellation(context.WithoutCancel(ownerCtx), target, replayGuard, true)
 	if errors.Is(err, conversation.ErrRunFinished) {
 		return nil
 	}
@@ -264,7 +257,7 @@ func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, pending workbench.P
 	}
 	cancelErr := r.cancelRuntimeNow(ctx, conversation.CancelRun{SessionKey: r.session.current.Key(),
 		CommandID: pending.Cancellation().CommandID,
-		RunID:     opened.RunID(),
+		RunID:     opened.RootRunID,
 		Reason:    unconfirmedStartCancellationReason,
 	}, pending.Cancellation().Replay)
 	if cancelErr != nil {

@@ -3,118 +3,84 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"strings"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) Discover(ctx context.Context, workspacePath string) (protocol.SkillDiscovery, error) {
-	page, err := r.client.ListDiscoveredSkills(ctx, protocol.WorkspaceQuery{
-		Workspace: protocol.WorkspaceRef{Path: workspacePath},
-	}, r.callOptions())
+func (r *Connection) Discover(ctx context.Context, workspaceID string) (protocol.Discovered, error) {
+	var catalog protocol.Discovered
+	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Skill], error) {
+		part, err := r.client.ListDiscoveredSkills(ctx, protocol.DiscoverSkillsRequest{WorkspaceID: workspaceID, PageQuery: page})
+		if err != nil {
+			return nil, err
+		}
+		if page.Cursor == "" {
+			catalog.Diagnostics = part.Diagnostics
+		}
+		return &part.Page, nil
+	}, func(skill protocol.Skill) string { return skill.ID })
 	if err != nil {
-		return protocol.SkillDiscovery{}, classifyError(err)
+		return protocol.Discovered{}, err
 	}
-	if page == nil {
-		return protocol.SkillDiscovery{}, runtimeContractViolation("list discovered skills returned no catalog")
+	if err := requireUniqueIdentities("list discovered skills", items, func(skill protocol.Skill) string { return skill.Name }); err != nil {
+		return protocol.Discovered{}, err
 	}
-	found := page.Skills
-	if err := requireUniqueIdentities("list discovered skills", found, func(skill protocol.Skill) string {
-		return skill.Name
-	}); err != nil {
-		return protocol.SkillDiscovery{}, err
-	}
-	return *page, nil
+	catalog.Data = items
+	return catalog, nil
 }
 
-func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name string) (protocol.SkillDetail, error) {
-	detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspacePath}, Name: name,
-	}, r.callOptions())
+func (r *Connection) InspectSkill(ctx context.Context, workspaceID, name string) (protocol.SkillDetail, error) {
+	found, err := r.Discover(ctx, workspaceID)
 	if err != nil {
-		return protocol.SkillDetail{}, classifyError(err)
-	}
-	if detail == nil {
-		return protocol.SkillDetail{}, runtimeContractViolation("get discovered skill returned no detail")
-	}
-	if err := requireIdentity("get discovered skill", detail.Name, name); err != nil {
 		return protocol.SkillDetail{}, err
 	}
-	return *detail, nil
+	for _, skill := range found.Data {
+		if skill.Name != name {
+			continue
+		}
+		detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{WorkspaceID: workspaceID, SkillID: skill.ID, Version: skill.Version})
+		if err != nil {
+			return protocol.SkillDetail{}, classifyError(err)
+		}
+		if detail == nil || detail.ID != skill.ID || detail.Version != skill.Version {
+			return protocol.SkillDetail{}, runtimeContractViolation("skill detail differs from its selected identity")
+		}
+		return *detail, nil
+	}
+	return protocol.SkillDetail{}, fmt.Errorf("skill %q not found", name)
 }
 
-func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]workspace.SkillProposal, error) {
-	result, err := r.client.ListSkillProposals(ctx, protocol.WorkspaceQuery{
-		Workspace: protocol.WorkspaceRef{Path: workspacePath},
-	}, r.callOptions())
+func (r *Connection) Proposals(ctx context.Context, workspaceID string) ([]protocol.SkillProposal, error) {
+	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.SkillProposal], error) {
+		return r.client.ListSkillProposals(ctx, protocol.ListSkillProposalsRequest{WorkspaceID: workspaceID, Status: protocol.ProposalOpen, PageQuery: page})
+	}, func(p protocol.SkillProposal) string { return p.ID })
+}
+
+func (r *Connection) SetSkillState(ctx context.Context, name string, state protocol.SkillState) error {
+	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.ManagedSkill], error) {
+		return r.client.ListManagedSkills(ctx, protocol.ListManagedSkillsRequest{PageQuery: page})
+	}, func(item protocol.ManagedSkill) string { return item.Name })
 	if err != nil {
-		return nil, classifyError(err)
+		return err
 	}
-	values := result.Data
-	projected := make([]workspace.SkillProposal, 0, len(values))
-	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
-		proposal := workspace.SkillProposal{
-			Name: value.Name, Revision: value.Revision, Scope: value.Scope,
-			Description: value.Description, Instructions: value.Instructions,
-			Origin: value.Origin, SourceSession: value.SourceSession, Revises: value.Revises,
+	for _, row := range items {
+		if row.Name != name {
+			continue
 		}
-		identity := proposal.Key()
-		if _, duplicate := seen[identity]; duplicate {
-			return nil, runtimeContractViolation("list skill proposals repeats the original proposal reference %q", identity)
-		}
-		seen[identity] = struct{}{}
-		projected = append(projected, proposal)
+		_, err := r.client.SetSkillState(ctx, protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, Provider: row.Provider, State: state}, r.commandOptions())
+		return classifyError(err)
 	}
-	return projected, nil
+	return fmt.Errorf("managed skill %q not found", name)
 }
 
-func (r *Connection) Archive(ctx context.Context, name string) error {
-	return r.changeSkillLifecycle(ctx, "archive skill", name, r.client.ArchiveSkill)
-}
-
-func (r *Connection) Restore(ctx context.Context, name string) error {
-	return r.changeSkillLifecycle(ctx, "restore skill", name, r.client.RestoreSkill)
-}
-
-func (r *Connection) changeSkillLifecycle(
-	ctx context.Context,
-	operation, name string,
-	change func(context.Context, protocol.SkillNameRequest, protocol.CommandOptions) error,
-) error {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return fmt.Errorf("%s: skill name is empty", operation)
+func (r *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {
+	request := protocol.ReviewSkillRequest{WorkspaceID: proposal.WorkspaceID, ProposalID: proposal.ID, Version: proposal.Version, Digest: proposal.Digest, Author: proposal.Author, Decision: decision}
+	result, err := r.client.ReviewSkill(ctx, request, r.commandOptions())
+	if err != nil {
+		return protocol.Publication{}, classifyError(err)
 	}
-	options := r.commandOptions()
-	return classifyError(change(ctx, protocol.SkillNameRequest{Name: name}, options))
-}
-
-func (r *Connection) Approve(ctx context.Context, reference workspace.SkillProposalReference) error {
-	return r.decideSkillProposal(ctx, "approve skill proposal", reference, r.client.ApproveSkillProposal)
-}
-
-func (r *Connection) Reject(ctx context.Context, reference workspace.SkillProposalReference) error {
-	return r.decideSkillProposal(ctx, "reject skill proposal", reference, r.client.RejectSkillProposal)
-}
-
-func (r *Connection) decideSkillProposal(
-	ctx context.Context,
-	operation string,
-	reference workspace.SkillProposalReference,
-	decide func(context.Context, protocol.SkillProposalRef, protocol.CommandOptions) error,
-) error {
-	if err := reference.Validate(); err != nil {
-		return fmt.Errorf("%s: %w", operation, err)
+	if result == nil || result.ProposalID != proposal.ID {
+		return protocol.Publication{}, runtimeContractViolation("review returned a different proposal")
 	}
-	options := r.commandOptions()
-	request := protocol.SkillProposalRef{
-		Workspace: protocol.WorkspaceRef{Path: reference.Workspace},
-		Name:      reference.Name, Revision: reference.Revision, Scope: reference.Scope,
-	}
-	if err := decide(ctx, request, options); err != nil {
-		return fmt.Errorf("%s: %w", operation, classifyError(err))
-	}
-	return nil
+	return *result, nil
 }

@@ -94,37 +94,49 @@ func (s *SessionStore) readOpening(ctx context.Context, id identity.SessionID, i
 		return err
 	}
 	info.CatalogEntry = entry
-	return s.db.connection(ctx).QueryRowContext(ctx, `SELECT
+	var operationID string
+	err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT
 			coalesce((SELECT operation_id FROM pending_workspace_mutations WHERE session_id=?),''),
 			EXISTS(SELECT 1 FROM runs WHERE session_id=? AND json_array_length(unresolved_effects)>0)`, id, id).
-		Scan(&info.MaintenanceID, &info.HasUnresolvedEffects)
+		Scan(&operationID, &info.HasUnresolvedEffects)
+	if err != nil || operationID == "" {
+		return err
+	}
+	m, err := s.db.readMaintenance(ctx, id, operationID)
+	if err != nil {
+		return err
+	}
+	info.Maintenance = &m
+	return nil
 }
 
 func (s *SessionStores) ReadInfo(ctx context.Context, id identity.SessionID) (sessions.Info, error) {
-	var info sessions.Info
-	err := s.readSnapshot(ctx, func(tx context.Context) error {
-		if err := s.sessions.readOpening(tx, id, &info); err != nil {
-			return err
-		}
-		var err error
-		info.Policy, err = s.modes.Policy(tx, id)
-		if err != nil {
-			return err
-		}
-		info.Plan, err = s.plan.State(tx, id)
-		if err != nil {
-			return err
-		}
-		current, err := s.goals.Get(tx, id)
-		if err != nil {
-			return err
-		}
-		if stored, found := current.Goal(); found {
-			info.Goal = new(stored.Clone())
-		}
-		return nil
+	return scopedValue(ctx, s.readSnapshot, func(tx context.Context) (sessions.Info, error) {
+		return s.readInfo(tx, id)
 	})
-	return info, err
+}
+func (s *SessionStores) readInfo(tx context.Context, id identity.SessionID) (sessions.Info, error) {
+	var info sessions.Info
+	if err := s.sessions.readOpening(tx, id, &info); err != nil {
+		return info, err
+	}
+	var err error
+	info.Policy, err = s.modes.Policy(tx, id)
+	if err != nil {
+		return info, err
+	}
+	info.Plan, err = s.plan.State(tx, id)
+	if err != nil {
+		return info, err
+	}
+	current, err := s.goals.Get(tx, id)
+	if err != nil {
+		return info, err
+	}
+	if stored, found := current.Goal(); found {
+		info.Goal = new(stored.Clone())
+	}
+	return info, nil
 }
 
 func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (sessions.Snapshot, error) {
@@ -159,7 +171,19 @@ func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity
 		if err != nil {
 			return err
 		}
-		material = sessions.ForkMaterial{HistorySnapshot: history, PlanBoundaries: boundaries}
+		info, err := s.readInfo(ctx, sessionID)
+		if err != nil {
+			return err
+		}
+		basis, err := info.RestoreBasis()
+		if err != nil {
+			return err
+		}
+		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID, IncludeBlocks: true})
+		if err != nil {
+			return err
+		}
+		material = sessions.ForkMaterial{Basis: basis, HistorySnapshot: history, PlanBoundaries: boundaries}
 		return nil
 	})
 	return material, err
@@ -201,7 +225,7 @@ func (s *SessionStores) ApplyFork(ctx context.Context, fork sessions.ForkPlan) (
 }
 
 func (s *SessionStores) requireForkParent(ctx context.Context, fork sessions.ForkPlan) error {
-	parent, err := s.sessions.Get(ctx, fork.ParentID())
+	parent, err := s.readInfo(ctx, fork.ParentID())
 	if err != nil {
 		return err
 	}
@@ -226,6 +250,9 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 		return sessions.CatalogEntry{}, err
 	}
 	if err := s.plan.RestoreBoundaries(ctx, boundaries); err != nil {
+		return sessions.CatalogEntry{}, err
+	}
+	if err := s.restoreInputs(ctx, snapshot.Session.ID(), snapshot.Inputs); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
 	if err := s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults); err != nil {
@@ -273,34 +300,49 @@ func (s *SessionStores) republishRollbackState(ctx context.Context, rollback ses
 	return nil
 }
 
-func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.CatalogEntry, error) {
+func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.Info, error) {
 	sessionReplacement := restore.SessionReplacement()
 	snapshot := restore.History()
 	planReplacement := restore.PlanReplacement()
-	return scopedValue(ctx, s.tx, func(ctx context.Context) (sessions.CatalogEntry, error) {
+	return scopedValue(ctx, s.tx, func(ctx context.Context) (sessions.Info, error) {
 		restoredSession := sessionReplacement.State()
 		sessionID := restoredSession.ID()
 		if err := s.requireAvailableResources(ctx, sessionID); err != nil {
-			return sessions.CatalogEntry{}, err
+			return sessions.Info{}, err
+		}
+		if err := s.checkRestoreBasis(ctx, sessionID, restore.Basis()); err != nil {
+			return sessions.Info{}, err
+		}
+		if err := s.CheckIdentities(ctx, snapshot); err != nil {
+			return sessions.Info{}, err
 		}
 		if err := s.prepareRestore(ctx, sessionReplacement); err != nil {
-			return sessions.CatalogEntry{}, err
+			return sessions.Info{}, err
 		}
 		if err := s.restorePlanAndHistory(ctx, sessionID, snapshot.Messages, planReplacement); err != nil {
-			return sessions.CatalogEntry{}, err
+			return sessions.Info{}, err
 		}
 		if err := s.restoreRuns(ctx, snapshot.Runs); err != nil {
-			return sessions.CatalogEntry{}, err
+			return sessions.Info{}, err
+		}
+		if err := s.restoreInputs(ctx, snapshot.Session.ID(), snapshot.Inputs); err != nil {
+			return sessions.Info{}, err
 		}
 		if err := s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults); err != nil {
-			return sessions.CatalogEntry{}, err
+			return sessions.Info{}, err
 		}
 		if retirement, replaced := restore.Retirement(); replaced {
 			if err := s.resourceRetirements.record(ctx, retirement); err != nil {
-				return sessions.CatalogEntry{}, err
+				return sessions.Info{}, err
 			}
 		}
-		return s.sessions.CatalogEntry(ctx, restoredSession.ID())
+		view, err := s.readInfo(ctx, sessionID)
+		if err != nil {
+			return sessions.Info{}, err
+		}
+		view.Preferences.Favorite = restore.Favorite()
+		view.Preferences, err = s.sessions.SetFavorite(ctx, sessionID, view.Preferences)
+		return view, err
 	})
 }
 

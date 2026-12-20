@@ -1,9 +1,10 @@
 package runtime
 
 import (
+	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -18,40 +19,33 @@ func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
 	defer endpoint.Close()
 	runtime := openTestRuntime(t, config)
 	const credential = "Bearer resource-credential"
-	id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: "managed"}
-	if err := runtime.CreateMCPServer(t.Context(), protocol.MCPServerCandidate{
-		Name:        id.Name,
+	created, err := runtime.CreateMCPServer(t.Context(), protocol.MCPServerDraft{
+		Name:        "managed",
 		Enabled:     false,
 		Description: "resource-owned configuration",
-		Connection: protocol.MCPConnectionInput{
-			Type: protocol.MCPTransportStreamableHTTP,
-			URL:  endpoint.URL + "/stored",
-			Authorization: &protocol.MCPAuthorizationChange{
-				Type: protocol.MCPSecretSet, Value: credential,
-			},
-		},
-		HandshakeSeconds: 0,
-	}, protocol.CommandOptions{IdempotencyKey: "create-managed-server"}); err != nil {
+		Connection: protocol.MCPConnectionWrite{
+			Transport: protocol.MCPTransportHTTP, URL: endpoint.URL + "/stored",
+			Authorization: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new(credential)},
+		}, HandshakeMS: 5001,
+	}, protocol.CommandOptions{IdempotencyKey: "fixture-command-create-managed-server"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	userServers := func(rt *Runtime) []protocol.MCPServer {
 		t.Helper()
-		page, err := rt.ListMCPServers(t.Context(), protocol.CallOptions{})
+		page, err := rt.ListMCPServers(t.Context(), protocol.ListMCPServersRequest{Origin: protocol.MCPOriginUser})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(page.Data, func(server protocol.MCPServer) bool {
-			return server.ID.Origin.Type == protocol.MCPOriginInstallation
-		})
+		return page.Data
 	}
 	beforeRestart := userServers(runtime)
-	index := slices.IndexFunc(beforeRestart, func(server protocol.MCPServer) bool { return server.ID == id })
-	if index < 0 {
-		t.Fatalf("server %v missing after creation", id)
+	encoded, err := json.Marshal(created)
+	if err != nil || strings.Contains(string(encoded), credential) || created.Connection.Authorization == nil || !created.Connection.Authorization.Configured {
+		t.Fatalf("saved credential was not safely projected: %v", err)
 	}
-	created := beforeRestart[index]
-	if masked := created.Connection.AuthorizationMasked; masked == "" || strings.Contains(masked, credential) {
-		t.Fatal("server query did not mask the authorization")
+	if len(beforeRestart) != 1 || !reflect.DeepEqual(beforeRestart[0], *created) || created.Name != "managed" || created.ID == "" || created.Version == "" || created.HandshakeMS != 5001 || created.State != protocol.MCPServerDisabled {
+		t.Fatalf("creation and catalog disagree: %+v, %+v", created, beforeRestart)
 	}
 	t.Setenv("FLAME_MCP_SERVERS", "managed="+endpoint.URL+"/environment")
 	t.Setenv("FLAME_MCP_MANAGED_TOKEN", "environment-credential")
@@ -61,14 +55,11 @@ func TestRuntimeRestartPreservesMCPResourceChanges(t *testing.T) {
 		t.Fatalf("servers after restart = %+v", servers)
 	}
 	stored := servers[0]
-	if stored.ID != id || stored.Status.Type != protocol.MCPServerDisabled ||
-		stored.Revision == "" || stored.Revision != created.Revision ||
-		stored.Description != created.Description || stored.Connection.URL != created.Connection.URL ||
-		stored.Connection.AuthorizationMasked != created.Connection.AuthorizationMasked {
+	if !reflect.DeepEqual(stored, *created) {
 		t.Fatalf("restart changed resource configuration: got %+v, want %+v", stored, created)
 	}
-	if err := reopened.DeleteMCPServer(t.Context(), protocol.MCPDirectoryTarget{Server: id, ExpectedRevision: stored.Revision}, protocol.CommandOptions{
-		IdempotencyKey: "delete-managed-server",
+	if _, err := reopened.DeleteMCPServer(t.Context(), protocol.MCPServerTarget{ServerID: stored.ID, Version: stored.Version}, protocol.CommandOptions{
+		IdempotencyKey: "fixture-command-delete-managed-server",
 	}); err != nil {
 		t.Fatal(err)
 	}

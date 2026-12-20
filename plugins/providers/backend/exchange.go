@@ -144,6 +144,11 @@ func failure(err error) *modelprovider.Failure {
 		result.Kind = modelprovider.ProviderRejected
 	case answered:
 		result.Kind = httpFailureKind(matched.HTTPStatus())
+		// A final authentication or rate-limit refusal establishes a failed
+		// exchange. A gateway timeout or a broken stream cannot do that.
+		if result.Execution == coreinvocation.FailureUnknown && (result.Kind == modelprovider.InvalidCredentials || result.Kind == modelprovider.RateLimited) {
+			result.Execution = coreinvocation.FailureFailed
+		}
 		if result.Kind == modelprovider.RateLimited || result.Kind == modelprovider.ProviderUnavailable {
 			result.RetryAfterMillis = retryAfterMillis(matched.HTTPHeader(), time.Now())
 		}

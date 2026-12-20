@@ -97,15 +97,15 @@ func (r *runFlags) execute(cmd *cobra.Command, args []string, provider runtimePr
 	if err != nil {
 		return fmt.Errorf("prepare run input: %w", err)
 	}
-	replayPolicy, err := mutation.NewReplayPolicy(runtime.IdempotencyLimits(), time.Now)
+	replayPolicy, err := mutation.NewReplayPolicy(runtime.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		return fmt.Errorf("runtime command replay policy: %w", err)
 	}
 	return runworkflow.Execute(cmd.Context(), runworkflow.Invocation{
-		Runtime:          runtime,
-		Renderer:         newRunRenderer(cmd, format),
-		Start:            authoring.StartRun{RunStartParameters: draft.RunStartParameters, Input: input},
-		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll, draft.SessionID),
+		Runtime:  runtime,
+		Renderer: newRunRenderer(cmd, format),
+		Start:    draft.RunStartParameters, Input: input,
+		AnswerInterrupts: runworkflow.UnattendedAnswers(r.approveAll),
 		ReplayPolicy:     replayPolicy,
 	})
 }
@@ -132,10 +132,7 @@ func (r *runFlags) readStart(cmd *cobra.Command, args []string) (authoring.RunDr
 	}
 	start := authoring.RunStartParameters{SessionID: r.sessionID}
 	if r.sessionID == "" {
-		start, err = authoring.NewSessionStart(r.workspace)
-		if err != nil {
-			return authoring.RunDraft{}, err
-		}
+		start.Opening = &authoring.SessionOpening{DraftID: mutation.NewCommandID(), Workspace: r.workspace}
 	}
 	return authoring.RunDraft{RunStartParameters: start, Message: message}, nil
 }

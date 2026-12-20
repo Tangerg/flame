@@ -7,6 +7,7 @@ import {
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
+  id?: string;
   path: string;
   availability: "available" | "unavailable";
 }

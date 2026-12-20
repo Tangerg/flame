@@ -383,12 +383,12 @@ func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []c
 		if !ok || stepped.Process != root {
 			continue
 		}
-		for _, intent := range stepped.Intents() {
-			call, tool, err := interaction.ToolCallFromEffect(intent.Effect)
+		for intent := range stepped.Intents() {
+			dispatch, err := interaction.DecodeDispatchIntent(intent.Effect)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tool && call.Call.Name == "schedules_create" {
+			if call, tool := dispatch.(interaction.ToolCallIntent); tool && call.Call.Name == "schedules_create" {
 				intents = append(intents, createIntent{id: intent.ID, continuationOf: call.ContinuationOf})
 			}
 		}
@@ -401,7 +401,11 @@ func storedScopeLog(ctx context.Context, store runs.ExecutionTreeStore, head run
 	if err != nil {
 		return scoperun.Log{}, err
 	}
-	entries, err := store.ReadExecutionEntries(ctx, head, 0)
+	encoded, err := store.ReadExecutionEntries(ctx, head, 0)
+	if err != nil {
+		return scoperun.Log{}, err
+	}
+	entries, err := encoded.Decode()
 	if err != nil {
 		return scoperun.Log{}, err
 	}

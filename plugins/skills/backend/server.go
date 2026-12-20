@@ -3,14 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const contribution = "skill-learning"
@@ -52,7 +52,7 @@ func newUnit(learning *learner) (backend.Unit, error) {
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			inputs := remoteInputs{host: setup.Host}
 			mining, err := mine.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, request skilllearning.Run) (skilllearning.MineResult, error) {
-				if inputs.host == nil {
+				if !inputs.host.Valid() {
 					return skilllearning.MineResult{}, errors.New("skill learning: the Runtime host is required")
 				}
 				return learningCommand(ctx, learning, invocation, request, skilllearning.Run.Validate, func(ctx context.Context, run skilllearning.Run) (skilllearning.MineResult, error) {

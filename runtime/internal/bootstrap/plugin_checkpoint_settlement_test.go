@@ -31,15 +31,15 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	id := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
+	id := new(installedServerKey(installed.ID, "memory"))
 	r.poMCPTools(id, memoryToolsReady)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, "checkpoint-session").(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, fixtureCommandKey("checkpoint-session")).(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	openingChanges := observeBefore(t, t.Context(), r.api, session.ID)
 	result := r.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish this Run."}},
-	}, protocol.CallMetadata{IdempotencyKey: "checkpoint-run"})
+	}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("checkpoint-run")})
 	if result.Failure != nil {
 		t.Fatalf("Run opening failed: %+v", result.Failure)
 	}

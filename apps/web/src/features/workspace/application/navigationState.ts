@@ -1,4 +1,4 @@
-import { type FileVersion } from "@flame/runtime-client/wire";
+import { type FileQuote } from "@/features/workspace/public/fileReference";
 
 export interface DockTabPosition {
   position: number;
@@ -21,6 +21,7 @@ interface WorkspaceFileOpen {
 export interface WorkspaceFolderVisit {
   readonly id: string;
   readonly browserId: string;
+  readonly workspaceId: string;
   readonly cwd: string;
   readonly projectId: string;
 }
@@ -34,7 +35,7 @@ export interface WorkspaceFileLineWindow {
 }
 
 interface WorkspaceFileScrollPosition {
-  readonly version: FileVersion;
+  readonly version: FileQuote;
   readonly startLine: number;
   readonly endLine: number;
   readonly mode: WorkspaceFileMode;
@@ -137,7 +138,12 @@ export interface WorkspaceNavigationPort {
   useFileViewer(viewId: string, folderVisitId?: string): WorkspaceFileViewer | null;
   useViewMemory(folderVisitId?: string): WorkspaceViewMemory;
   remember(change: Partial<WorkspaceViewMemory>, folderVisitId?: string): void;
-  openFolder(browserId: string, cwd: string, projectId: string, origin: HTMLElement): boolean;
+  openFolder(
+    browserId: string,
+    location: Pick<WorkspaceFolderVisit, "cwd" | "workspaceId">,
+    projectId: string,
+    origin: HTMLElement,
+  ): boolean;
   useFolderVisit(): WorkspaceFolderVisit | "expired" | null;
   useSettingsPaneTarget(): string | null;
   useViewTarget(id: string): string | null;
@@ -180,11 +186,7 @@ export interface WorkspaceNavigationPort {
   dock(): WorkspaceDockSnapshot;
   setSettingsPane(pane: string | null): void;
   focusFile(path: string): void;
-  openFile(
-    path: string,
-    line?: number,
-    options?: WorkspaceFileOpen,
-  ): WorkspaceFileIntent;
+  openFile(path: string, line?: number, options?: WorkspaceFileOpen): WorkspaceFileIntent;
   updateFileViewer(
     intent: WorkspaceFileIntent,
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,

@@ -12,7 +12,7 @@ import (
 
 func reviewedPolicy(t *testing.T, api *protocolFixture) *protocol.Policy {
 	t.Helper()
-	value, err := api.GetApprovalMode(t.Context())
+	value, err := api.query[*protocol.Policy](t.Context(), "policy.get", struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func reviewedPolicy(t *testing.T, api *protocolFixture) *protocol.Policy {
 
 func reviewedMode(t *testing.T, api *protocolFixture, id string) *protocol.EffectiveMode {
 	t.Helper()
-	value, err := api.GetSessionApprovalMode(t.Context(), protocol.GetSessionRequest{SessionID: id})
+	value, err := api.query[*protocol.EffectiveMode](t.Context(), "policy.effective", protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,19 +32,19 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 	const setMode = delivery.Name("policy.setMode")
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	original, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	initial := protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeBalanced}
-	if _, err := api.SetApprovalMode(ctx, initial); err != nil {
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", initial); err != nil {
 		t.Fatal(err)
 	}
 	allowReceipt := refuseCommandReceipt(t, home)
 	request := protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeSafe}
-	meta := protocol.CallMetadata{IdempotencyKey: "original-approval-mode"}
+	meta := protocol.CommandOptions{IdempotencyKey: "original-approval-mode"}
 	if refused, err := original.Endpoint().Call[protocol.SetApprovalModeRequest, *protocol.Policy](ctx, setMode, request, meta); refused != nil || err == nil {
 		t.Fatalf("mode write with a refused receipt = %+v, %v", refused, err)
 	}
-	if current, err := api.GetApprovalMode(ctx); err != nil || current.Mode != initial.Mode {
+	if current, err := api.query[*protocol.Policy](ctx, "policy.get", struct{}{}); err != nil || current.Mode != initial.Mode {
 		t.Fatalf("approval mode after rejected transaction = %+v, %v; want %s", current, err, initial.Mode)
 	}
 	allowReceipt()
@@ -61,15 +61,15 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 		}
 	}
 	setOriginal()
-	if _, err := api.SetApprovalMode(ctx, initial); !errors.Is(err, protocol.ErrRevisionConflict) {
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", initial); !errors.Is(err, protocol.ErrVersionConflict) {
 		t.Fatalf("stale mode write after restart = %v", err)
 	}
 	initial.Version = reviewedPolicy(t, api).Version
-	if _, err := api.SetApprovalMode(ctx, initial); err != nil {
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", initial); err != nil {
 		t.Fatal(err)
 	}
 	setOriginal()
-	if current, err := api.GetApprovalMode(ctx); err != nil || current.Mode != initial.Mode {
+	if current, err := api.query[*protocol.Policy](ctx, "policy.get", struct{}{}); err != nil || current.Mode != initial.Mode {
 		t.Fatalf("replay changed the newer mode = %+v, %v; want %s", current, err, initial.Mode)
 	}
 }
@@ -77,37 +77,37 @@ func TestApprovalModeAndItsReceiptCommitTogether(t *testing.T) {
 func TestManualPlanModeSurvivesRestartWithoutPinningTheDefault(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Manual planning"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Manual planning"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Regular"})
+	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Regular"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	enter := protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version, Enabled: true}
 	set := func(req protocol.SetPlanModeRequest, key string) protocol.OperationResult {
-		return host.Endpoint().Invoke(ctx, delivery.Name("policy.setPlanMode"), req, protocol.CallMetadata{IdempotencyKey: key})
+		return host.Endpoint().Invoke(ctx, delivery.Name("policy.setPlanMode"), req, protocol.CommandOptions{IdempotencyKey: key})
 	}
 	check := func(id string, want protocol.ApprovalMode, plan bool) {
 		t.Helper()
-		mode, err := api.GetSessionApprovalMode(ctx, protocol.GetSessionRequest{SessionID: id})
+		mode, err := api.query[*protocol.EffectiveMode](ctx, "policy.effective", protocol.GetSessionRequest{SessionID: id})
 		if err != nil || mode.Base != want || mode.PlanOnly != plan {
 			t.Fatalf("session %q mode = %+v, %v; want %s", id, mode, err, want)
 		}
 	}
 	allowReceipt := refuseCommandReceipt(t, home)
-	if result := set(enter, "manual-plan-enter"); result.Failure == nil {
+	if result := set(enter, fixtureCommandKey("manual-plan-enter")); result.Failure == nil {
 		t.Fatal("entered plan mode without a receipt")
 	}
 	check(session.ID, protocol.ApprovalModeBalanced, false)
 	allowReceipt()
-	if result := set(enter, "manual-plan-enter"); result.Failure != nil {
+	if result := set(enter, fixtureCommandKey("manual-plan-enter")); result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	if _, err := api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeAuto}); err != nil {
+	if _, err := api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, api).Version, Mode: protocol.ApprovalModeAuto}); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.Close(); err != nil {
@@ -116,13 +116,13 @@ func TestManualPlanModeSurvivesRestartWithoutPinningTheDefault(t *testing.T) {
 	host, api, _ = openProtocolRuntime(t, newReplyStub("unused"))
 	check(session.ID, protocol.ApprovalModeAuto, true)
 	check(other.ID, protocol.ApprovalModeAuto, false)
-	if result := set(protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version}, "manual-plan-leave"); result.Failure != nil {
+	if result := set(protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version}, fixtureCommandKey("manual-plan-leave")); result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	if result := set(enter, "manual-plan-enter"); result.Failure != nil {
+	if result := set(enter, fixtureCommandKey("manual-plan-enter")); result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	if result := set(enter, "stale-plan-write"); !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
+	if result := set(enter, fixtureCommandKey("stale-plan-write")); !errors.Is(result.Failure, protocol.ErrVersionConflict) {
 		t.Fatalf("pre-entry plan version became valid again: %+v", result)
 	}
 	check(session.ID, protocol.ApprovalModeAuto, false)
@@ -135,7 +135,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	)
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	rule := protocol.PutRuleRequest{RulesVersion: reviewedPolicy(t, api).RulesVersion, Spec: protocol.RuleSpec{
 		RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeGlobal},
@@ -145,14 +145,14 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	}}
 	rules := func(count int) []protocol.Rule {
 		t.Helper()
-		result, err := api.ListRules(ctx, protocol.ListRulesRequest{})
+		result, err := api.query[*protocol.RuleSet](ctx, "rules.list", protocol.ListRulesRequest{})
 		if err != nil || len(result.Data) != count {
 			t.Fatalf("approval rules = %+v, %v; want %d", result, err, count)
 		}
 		return result.Data
 	}
 	add := func() protocol.OperationResult {
-		return host.Endpoint().Invoke(ctx, setRule, rule, protocol.CallMetadata{IdempotencyKey: "original-rule-addition"})
+		return host.Endpoint().Invoke(ctx, setRule, rule, protocol.CommandOptions{IdempotencyKey: "original-rule-addition"})
 	}
 	allowReceipt := refuseCommandReceipt(t, home)
 	if result := add(); result.Failure == nil {
@@ -164,12 +164,12 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 		t.Fatal(result.Failure)
 	}
 	saved := rules(1)[0]
-	if _, err := api.PutRule(ctx, rule); !errors.Is(err, protocol.ErrRevisionConflict) {
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", rule); !errors.Is(err, protocol.ErrVersionConflict) {
 		t.Fatalf("stale rules version: %v", err)
 	}
 	forget := protocol.RemoveRuleRequest{RuleID: saved.ID, Version: saved.Version}
 	remove := func() protocol.OperationResult {
-		return host.Endpoint().Invoke(ctx, forgetRule, forget, protocol.CallMetadata{IdempotencyKey: "original-rule-removal"})
+		return host.Endpoint().Invoke(ctx, forgetRule, forget, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-rule-removal")})
 	}
 	allowReceipt = refuseCommandReceipt(t, home)
 	if result := remove(); result.Failure == nil {
@@ -185,7 +185,7 @@ func TestApprovalRuleCreationAndRemovalCommitWithTheirReceipts(t *testing.T) {
 	}
 	rules(0)
 	rule.RulesVersion = reviewedPolicy(t, api).RulesVersion
-	if _, err := api.PutRule(ctx, rule); err != nil {
+	if _, err := api.command[*protocol.Rule](ctx, "rules.put", rule); err != nil {
 		t.Fatal(err)
 	}
 	if result := remove(); result.Failure != nil {
@@ -198,7 +198,7 @@ func reviewedBuiltin(t *testing.T, api *protocolFixture, name builtin.Name) prot
 	t.Helper()
 	var q protocol.ListToolsRequest
 	for {
-		page, err := api.ListTools(t.Context(), q)
+		page, err := api.query[*protocol.Page[protocol.Tool]](t.Context(), "tools.list", q)
 		if err != nil {
 			t.Fatal(err)
 		}

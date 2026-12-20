@@ -259,9 +259,7 @@ func deferredCatalogMessage(manifest toolset.Manifest) []corechat.Message {
 	if catalog == "" {
 		return nil
 	}
-	return []corechat.Message{corechat.NewUserMessage(corechat.NewTextPart(
-		FrameRuntimeContext(RuntimeContextDeferredTools, catalog),
-	))}
+	return []corechat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
 }
 
 func (i *interactionDeploymentBuilder) layerIdentity(

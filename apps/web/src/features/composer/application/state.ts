@@ -1,4 +1,4 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
 import {
   type DraftContent,
@@ -23,7 +23,7 @@ export interface ComposerSubmission {
   consume(): boolean;
 }
 
-export type ComposerDraftRecovery = (input: InputBlock[]) => boolean;
+export type ComposerDraftRecovery = (input: DraftPart[], draftId?: string) => boolean;
 export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
 export type ComposerFocusPresentation = (focus: () => void, source?: "reference") => void;
 
@@ -77,7 +77,7 @@ export interface ComposerStatePort {
   captureSubmission(): ComposerSubmission;
   captureUnassignedDraftAdoption(): (sessionId: string) => void;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
-  replaceDraft(input: InputBlock[], requestConfirmation: RequestDraftReplacementConfirmation): void;
+  replaceDraft(input: DraftPart[], requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(
     sessionId: string,
     requestConfirmation: RequestDraftReplacementConfirmation,

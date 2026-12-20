@@ -13,38 +13,28 @@ import (
 
 func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	install := func(name string) (*protocol.PluginInstallation, string) {
+	install := func(name string) (*installedFixture, string) {
 		t.Helper()
 		source := t.TempDir()
 		if err := copyProjectPackage(t.Context(), filepath.Join("../../../examples/plugins/composition", name), source); err != nil {
 			t.Fatal(err)
 		}
 		authorPluginPackage(t, source)
-		row := r.installAndInspect(source, "install-"+name)
-		if len(row.Selected.Diagnostics) != 0 || len(row.Selected.Servers) != 0 {
+		row := r.installAndInspect(source, fixtureCommandKey("install-"+name))
+		if len(row.Details.Diagnostics) != 0 || len(row.Details.Servers) != 0 {
 			t.Fatalf("independent component admission: %+v", row.Selected)
 		}
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: row.ID, Enabled: true}, "enable-"+name)
+		r.must(delivery.PluginsSetEnablement, r.enablement(row.ID, true), fixtureCommandKey("enable-"+name))
 		return r.pluginInstallation(row.ID), source
 	}
-	request := func(owner *protocol.PluginInstallation, point string, order ...protocol.PluginPointReference) protocol.ResolvePluginPointRequest {
-		t.Helper()
-		for _, declaration := range owner.Selected.Points {
-			if declaration.ID == point {
-				if order == nil {
-					order = []protocol.PluginPointReference{}
-				}
-				return protocol.ResolvePluginPointRequest{Contract: declaration.Contract, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: owner.ID}, Attributes: `{}`, Order: order}
-			}
-		}
-		t.Fatalf("missing point %s/%s", owner.Selected.Name, point)
-		return protocol.ResolvePluginPointRequest{}
+	request := func(owner *installedFixture, point string, order ...protocol.Source) protocol.ResolvePluginPointRequest {
+		return protocol.ResolvePluginPointRequest{Owner: selectedRelease(owner.PluginInstallation), PointID: point, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: owner.ID}, Attributes: []byte(`{}`), Order: order}
 	}
-	resolve := func(owner *protocol.PluginInstallation, point string, want int) *protocol.List[protocol.PluginPointBinding] {
+	resolve := func(owner *installedFixture, point string, want int) *protocol.PointResult {
 		t.Helper()
-		rows := r.must(delivery.PluginsResolvePoint, request(owner, point), "").(*protocol.List[protocol.PluginPointBinding])
-		if len(rows.Data) != want {
-			t.Fatalf("%s/%s has %d contributions, want %d", owner.Selected.Name, point, len(rows.Data), want)
+		rows := r.must(delivery.BindingsPoint, request(owner, point), "").(*protocol.PointResult)
+		if len(rows.Matches) != want {
+			t.Fatalf("%s/%s has %d contributions, want %d", owner.Selected.Name, point, len(rows.Matches), want)
 		}
 		return rows
 	}
@@ -52,49 +42,66 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 	resolve(consumer, "panels", 0)
 	provider, source := install("provider")
 	panels := resolve(consumer, "panels", 1)
-	if panels.Data[0].InstallationID != provider.ID || panels.Data[0].Digest != provider.Selected.Digest {
+	if panels.Matches[0].Source.InstallationID != provider.ID || panels.Matches[0].Source.Release != provider.Selected.Digest {
 		t.Fatal("point lost the original component provider")
 	}
-	if resolve(provider, "details", 1).Data[0].InstallationID != consumer.ID {
+	if resolve(provider, "details", 1).Matches[0].Source.InstallationID != consumer.ID {
 		t.Fatal("reverse contribution was not independently installed")
 	}
-	frames := request(consumer, "frames", protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "outer"}, protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "inner"})
-	ordered := r.must(delivery.PluginsResolvePoint, frames, "").(*protocol.List[protocol.PluginPointBinding])
-	if len(ordered.Data) != 2 || ordered.Data[0].Contribution != "outer" || ordered.Data[1].Contribution != "inner" {
+	candidates := resolve(consumer, "frames", 2)
+	inner, outer := candidates.Matches[0].Source, candidates.Matches[1].Source
+	if inner != provider.pointSource("inner") || outer != provider.pointSource("outer") {
+		t.Fatal("decoration discovery lost the canonical source order")
+	}
+	r.mustFail(delivery.BindingsPoint, request(consumer, "frames", outer), "", protocol.ErrContractInvalid)
+	r.mustFail(delivery.BindingsPoint, request(consumer, "frames", inner, inner), "", protocol.ErrContractInvalid)
+	frames := request(consumer, "frames", outer, inner)
+	ordered := r.must(delivery.BindingsPoint, frames, "").(*protocol.PointResult)
+	if len(ordered.Matches) != 2 || ordered.Matches[0].ID != "outer" || ordered.Matches[1].ID != "inner" {
 		t.Fatal("consumer's decoration order was not preserved")
 	}
-	summary := request(consumer, "summary", protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "summary"})
-	if len(r.must(delivery.PluginsResolvePoint, summary, "").(*protocol.List[protocol.PluginPointBinding]).Data) != 1 {
-		t.Fatal("selection failed")
+	choices := resolve(consumer, "summary", 2)
+	summary := request(consumer, "summary", choices.Matches[1].Source)
+	selectedSummary := r.must(delivery.BindingsPoint, summary, "").(*protocol.PointResult)
+	if len(selectedSummary.Matches) != 1 || selectedSummary.Matches[0].Source != provider.pointSource("summary") {
+		t.Fatal("point did not select the requested source")
 	}
-	resource := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: provider.ID, Digest: provider.Selected.Digest}, ComponentID: "panel", Path: "io.github.tangerg.flame/components/component.js"}
-	r.must(delivery.PluginsReadResource, resource, "")
+	r.mustFail(delivery.BindingsPoint, request(consumer, "summary", choices.Matches[0].Source, choices.Matches[1].Source), "", protocol.ErrContractInvalid)
+	empty := request(consumer, "summary", []protocol.Source{}...)
+	if len(r.must(delivery.BindingsPoint, empty, "").(*protocol.PointResult).Matches) != 0 {
+		t.Fatal("an explicit empty selection returned a provider")
+	}
+	resource := protocol.PluginAssetRequest{ReleaseID: selectedRelease(provider.PluginInstallation), ComponentID: "panel", Path: "io.github.tangerg.flame/components/component.js"}
+	r.requireComponentModule(resource)
 	unknown := resource
 	unknown.ComponentID = "missing"
-	r.mustFail(delivery.PluginsReadResource, unknown, "", protocol.ErrPluginNotFound)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: provider.ID}, "disable-provider")
+	r.mustFail(delivery.PluginsAsset, unknown, "", protocol.ErrAssetForbidden)
+	r.must(delivery.PluginsSetEnablement, r.enablement(provider.ID, false), fixtureCommandKey("disable-provider"))
 	resolve(consumer, "panels", 0)
-	r.mustFail(delivery.PluginsResolvePoint, summary, "", protocol.ErrPluginUnavailable)
-	r.mustFail(delivery.PluginsReadResource, resource, "", protocol.ErrPluginDisabled)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: provider.ID, Enabled: true}, "reenable-provider")
+	r.mustFail(delivery.BindingsPoint, summary, "", protocol.ErrSourceChanged)
+	r.mustFail(delivery.PluginsAsset, resource, "", protocol.ErrAssetForbidden)
+	r.must(delivery.PluginsSetEnablement, r.enablement(provider.ID, true), fixtureCommandKey("reenable-provider"))
 	resolve(consumer, "panels", 1)
 	staged := stageCommandReplacement(t, r, provider, source)
-	if resolve(consumer, "panels", 1).Data[0].Digest != provider.Selected.Digest {
+	if resolve(consumer, "panels", 1).Matches[0].Source.Release != provider.Selected.Digest {
 		t.Fatal("staging advanced selected membership")
 	}
-	selected := r.must(delivery.PluginsSelect, protocol.PluginReleaseRef{InstallationID: provider.ID, Digest: staged.Staged.Digest}, "select-provider").(*protocol.PluginReleaseRef)
-	if resolve(consumer, "panels", 1).Data[0].Digest != selected.Digest {
+	selected := r.must(delivery.PluginsSelect, selectStaged(staged.PluginInstallation), fixtureCommandKey("select-provider")).(*protocol.PluginInstallation)
+	if resolve(consumer, "panels", 1).Matches[0].Source.Release != selected.Selected.Digest {
 		t.Fatal("selected upgrade did not replace the binding")
 	}
-	r.mustFail(delivery.PluginsReadResource, resource, "", protocol.ErrSourceChanged)
-	resource.Digest = selected.Digest
-	r.must(delivery.PluginsReadResource, resource, "")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: consumer.ID}, "disable-consumer")
-	r.mustFail(delivery.PluginsResolvePoint, request(consumer, "panels"), "", protocol.ErrPluginUnavailable)
+	r.mustFail(delivery.PluginsAsset, resource, "", protocol.ErrAssetForbidden)
+	r.mustFail(delivery.BindingsPoint, summary, "", protocol.ErrSourceChanged)
+	resource.Release = selected.Selected.Digest
+	r.requireComponentModule(resource)
+	r.must(delivery.PluginsSetEnablement, r.enablement(consumer.ID, false), fixtureCommandKey("disable-consumer"))
+	r.mustFail(delivery.BindingsPoint, request(consumer, "panels"), "", protocol.ErrSourceChanged)
+	provider = r.pluginInstallation(provider.ID)
 	resolve(provider, "details", 0)
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: consumer.ID, Enabled: true}, "reenable-consumer")
+	r.must(delivery.PluginsSetEnablement, r.enablement(consumer.ID, true), fixtureCommandKey("reenable-consumer"))
 	resolve(provider, "details", 1)
-	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: provider.ID}, "uninstall-provider")
+	r.must(delivery.PluginsSetEnablement, r.enablement(provider.ID, false), fixtureCommandKey("stop-after-release"))
+	r.must(delivery.PluginsUninstall, r.retiredInstallation(provider.ID), fixtureCommandKey("uninstall-provider"))
 	resolve(consumer, "panels", 0)
-	r.mustFail(delivery.PluginsReadResource, resource, "", protocol.ErrPluginNotFound)
+	r.mustFail(delivery.PluginsAsset, resource, "", protocol.ErrAssetForbidden)
 }

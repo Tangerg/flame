@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 )
 
-func (i *idempotencyStore) PublishContent(ctx context.Context, c operation.StagedContent, now time.Time) error {
+func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c operation.StagedContent, now time.Time) error {
 	return i.db.write(ctx, func(tx context.Context) error {
 		conn := i.db.connection(tx)
 		if _, err := conn.ExecContext(tx, `DELETE FROM staged_content WHERE expires_at <= ?`, now.UnixMilli()); err != nil {
@@ -22,8 +22,8 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, c operation.Stage
 		if used+int64(len(c.Data)) > operation.StagingCapacity {
 			return operation.ErrStagingFull
 		}
-		_, err := conn.ExecContext(tx, `INSERT INTO staged_content(ref,purpose,media_type,name,sha256,expires_at,data) VALUES(?,?,?,?,?,?,?)`,
-			c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
+		_, err := conn.ExecContext(tx, `INSERT INTO staged_content(principal,ref,purpose,media_type,name,sha256,expires_at,data) VALUES(?,?,?,?,?,?,?,?)`,
+			owner, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
 		return err
 	})
 }
@@ -32,8 +32,8 @@ func (i *idempotencyStore) ReadContent(ctx context.Context, ref string, now time
 	return scopedPair(ctx, i.db.read, func(tx context.Context) (operation.StagedContent, bool, error) {
 		var c operation.StagedContent
 		var expiry int64
-		err := i.db.connection(tx).QueryRowContext(tx, `SELECT ref,purpose,media_type,name,sha256,expires_at,data FROM staged_content WHERE ref=? AND expires_at>?`,
-			ref, now.UnixMilli()).Scan(&c.Ref, &c.Purpose, &c.MediaType, &c.Name, &c.SHA256, &expiry, &c.Data)
+		err := i.db.connection(tx).QueryRowContext(tx, `SELECT ref,purpose,media_type,name,sha256,expires_at,data FROM staged_content WHERE ref=? AND principal=? AND expires_at>?`,
+			ref, operation.ContentOwner(tx), now.UnixMilli()).Scan(&c.Ref, &c.Purpose, &c.MediaType, &c.Name, &c.SHA256, &expiry, &c.Data)
 		if errors.Is(err, sql.ErrNoRows) {
 			return c, false, nil
 		}

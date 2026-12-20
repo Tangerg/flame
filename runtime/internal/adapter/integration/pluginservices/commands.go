@@ -91,20 +91,49 @@ func invokeRawCommand(ctx context.Context, c *CommandCalls, route commandRoute, 
 		return zero, err
 	}
 	defer func() { returned = errors.Join(returned, command.close()) }()
-	var result framevalue.JSON
-	if command.record.Phase == plugin.CommandPrepared {
-		if err := command.dispatch(ctx); err != nil {
-			return zero, err
-		}
-		result, err = command.invoke(ctx, route.send, scoped)
-	} else {
-		result, err = command.readReceipt(ctx)
+	dispatch, err := command.admit(ctx)
+	if err != nil {
+		return zero, err
 	}
-	result, err = command.settle(ctx, result, err, validate)
+	result, err := command.run(ctx, dispatch, nil, validate, scoped)
 	if err != nil {
 		return zero, err
 	}
 	return commandReply[framevalue.JSON]{value: result, binding: command.binding}, nil
+}
+
+func (c *CommandCalls) beginCommand(ctx context.Context, route commandRoute) (plugins.OpenedCall, error) {
+	ctx, command, err := c.openCommand(ctx, route)
+	if err != nil {
+		return plugins.OpenedCall{}, err
+	}
+	dispatch, err := command.admit(ctx)
+	if err != nil {
+		return plugins.OpenedCall{}, errors.Join(err, command.close())
+	}
+	invoke := leasedInvocation(ctx, command.close, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+		return command.run(ctx, dispatch, send, framevalue.JSON.Validate, nil)
+	})
+	return plugins.OpenedCall{Invoke: invoke, Dispatched: dispatch}, nil
+}
+
+func (o *openedCommand) admit(ctx context.Context) (bool, error) {
+	if o.record.Phase != plugin.CommandPrepared {
+		return false, nil
+	}
+	return true, o.dispatch(ctx)
+}
+
+func (o *openedCommand) run(ctx context.Context, dispatch bool, send frame.Send[framevalue.JSON], validate func(framevalue.JSON) error, scoped []frame.Implementation) (framevalue.JSON, error) {
+	var result framevalue.JSON
+	var err error
+	if dispatch {
+		result, err = o.invoke(ctx, send, scoped)
+		o.calls.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: o.binding.ContributionSource()})
+	} else {
+		result, err = o.readReceipt(ctx)
+	}
+	return o.settle(ctx, result, err, validate)
 }
 
 type openedCommand struct {
@@ -120,7 +149,11 @@ func (c *CommandCalls) openCommand(ctx context.Context, route commandRoute) (con
 	if err != nil {
 		return ctx, nil, err
 	}
-	ctx, err = framecall.WithInvocation(ctx, record.Invocation)
+	return c.openCaptured(ctx, record, route)
+}
+
+func (c *CommandCalls) openCaptured(ctx context.Context, record plugin.CommandBinding, route commandRoute) (context.Context, *openedCommand, error) {
+	ctx, err := framecall.WithInvocation(ctx, record.Invocation)
 	if err != nil {
 		return ctx, nil, err
 	}
@@ -196,11 +229,8 @@ func (o *openedCommand) close() error {
 	if o.lease != nil {
 		err = o.lease.Close()
 	}
-	if o.record.Phase.WasDispatched() {
-		o.calls.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
-		if err != nil {
-			return errors.Join(plugin.ErrCommandUnconfirmed, err)
-		}
+	if err != nil && o.record.Phase.WasDispatched() {
+		return errors.Join(plugin.ErrCommandUnconfirmed, err)
 	}
 	return err
 }
@@ -212,23 +242,36 @@ func (c *CommandCalls) admitDispatch(ctx context.Context, record plugin.CommandB
 	return c.framework.ValidateBindingUnder(ctx, record.Activation.Binding())
 }
 
-func (c *CommandCalls) NotifyChange(ctx context.Context, contribution plugin.ContributionID) error {
+func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.ContributionSource, commit operation.Reply[struct{}]) error {
 	actor, found := operation.ActorFrom(ctx)
-	if !found {
-		return plugin.ErrUnavailable
+	if !found || actor.InstallationID() != source.Installation || actor.Release() != source.Release {
+		return plugins.ErrAudienceForbidden
 	}
-	snapshot, found, err := c.installations.Get(ctx, actor.InstallationID())
+	err := commit(ctx, func(tx context.Context) (struct{}, error) {
+		var empty struct{}
+		snapshot, found, err := c.installations.Get(tx, actor.InstallationID())
+		if err != nil {
+			return empty, err
+		}
+		if !found {
+			return empty, plugin.ErrStale
+		}
+		if err := actor.CheckInstallation(snapshot); err != nil {
+			return empty, err
+		}
+		owner, _, err := source.Match(snapshot.Selected)
+		if err != nil {
+			return empty, err
+		}
+		if owner.Server != actor.Server() {
+			return empty, plugins.ErrAudienceForbidden
+		}
+		return empty, nil
+	})
 	if err != nil {
 		return err
 	}
-	if !found || snapshot.Selected.Digest() != actor.Release() || !snapshot.Installation.ServerEnabled(actor.Server()) {
-		return plugin.ErrUnavailable
-	}
-	owner, found := snapshot.Selected.Contribution(contribution)
-	if !found || owner.Server != actor.Server() {
-		return plugin.ErrUnavailable
-	}
-	c.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData})
+	c.publish.Notify(invalidation.Notice{Resource: invalidation.PluginData, Source: extension.ContributionSource{InstallationID: source.Installation.String(), Release: source.Release.String(), Contribution: source.Contribution.String()}})
 	return nil
 }
 
@@ -236,12 +279,12 @@ func (c *CommandCalls) NotifyChange(ctx context.Context, contribution plugin.Con
 // contribution, which invocation target it captures, and what an existing route
 // must still satisfy.
 type commandRoute struct {
-	method  string
-	input   framevalue.JSON
-	send    frame.Send[framevalue.JSON]
-	resolve func(context.Context) (plugins.ContributionBinding, error)
-	target  func(identity.InstallationID) framecall.Target
-	accepts func(plugin.CommandBinding) error
+	method    string
+	input     framevalue.JSON
+	streaming bool
+	resolve   func(context.Context) (plugins.ContributionBinding, error)
+	target    func(identity.InstallationID) framecall.Target
+	accepts   func(plugin.CommandBinding) error
 }
 
 func (r commandRoute) commandMethod(contract framevalue.JSON) (frame.Method, error) {
@@ -250,7 +293,7 @@ func (r commandRoute) commandMethod(contract framevalue.JSON) (frame.Method, err
 		return frame.Method{}, err
 	}
 	method, found := required.Method(r.method)
-	if !found || method.Kind() != frame.Command || method.Streaming() != (r.send != nil) {
+	if !found || method.Kind() != frame.Command || method.Streaming() != r.streaming {
 		return frame.Method{}, plugin.ErrInvalid
 	}
 	return method, nil
@@ -321,4 +364,29 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 		}
 		return plugins.CommandAdmission{Binding: current, Activation: activation}, nil
 	}, capture)
+}
+
+// Receipt never obtains dispatch authority. Only the original invocation
+// and activation can prove a result, even if a newer release is selected.
+func (c *CommandCalls) Receipt(ctx context.Context, command *plugin.Command, streaming bool) (_ framevalue.JSON, returned error) {
+	if err := admitCaller(ctx); err != nil {
+		return framevalue.JSON{}, err
+	}
+	record := command.Snapshot()
+	if !record.Phase.WasDispatched() {
+		return framevalue.JSON{}, plugin.ErrCommandUnconfirmed
+	}
+	ctx, opened, err := c.openCaptured(ctx, record, commandRoute{method: record.Method, streaming: streaming})
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	defer func() { returned = errors.Join(returned, opened.lease.Close()) }()
+	result, err := opened.readReceipt(ctx)
+	if record.Phase.Settled() {
+		if _, refusal := frame.RefusalOf(err); (err == nil || refusal) && (refusal != (record.Phase == plugin.CommandRefused)) {
+			return framevalue.JSON{}, plugin.ErrCommandConflict
+		}
+		return result, err
+	}
+	return opened.settle(ctx, result, err, framevalue.JSON.Validate)
 }

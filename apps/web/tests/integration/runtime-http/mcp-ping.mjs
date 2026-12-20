@@ -2,6 +2,19 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+const evidence = process.argv[2];
+if (evidence?.startsWith("--record-launch=")) {
+  writeFileSync(
+    evidence.slice("--record-launch=".length),
+    JSON.stringify({
+      args: process.argv.slice(3),
+      old: process.env.OLD_NAME,
+      value: process.env.NEW_NAME,
+      empty: process.env.EMPTY_NAME,
+      space: process.env.SPACE_NAME,
+    }),
+  );
+}
 const holdToolCallMarker = process.argv
   .find((value) => value.startsWith("--hold-tool-call="))
   ?.slice("--hold-tool-call=".length);

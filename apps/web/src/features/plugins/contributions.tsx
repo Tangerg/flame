@@ -1,4 +1,4 @@
-import { workflowAuthors } from "./adapters/workflowAuthors";
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { SharedEffects } from "./ui/SharedEffects";
 import { PendingTranscriptFind } from "./ui/PendingTranscriptFind";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
@@ -7,7 +7,6 @@ import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { asyncDisposeSymbol, isCancellationReason } from "dougong";
 import { type FlameClient } from "@flame/runtime-client";
-import { type PluginInstallation } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
@@ -29,6 +28,7 @@ import {
   INSTALLED_PLUGIN_LOADER,
   PACKAGE_ID_PREFIX,
   PACKAGES_KEY,
+  releaseID,
   operationBinding,
   packageScopedId,
   PROVIDERS_KEY,
@@ -44,22 +44,19 @@ function createPackageReconciler(
   workspace: WorkspaceAccess,
   themeAccess: ThemeAccess,
   saveFile: ComponentContext["saveFile"],
-): (installations: PluginInstallation[]) => Promise<void> {
+): (installations: InstalledPackage[]) => Promise<void> {
   const compositions = new ComponentCompositions(client, modules, generation, moduleScope);
   const resources = new Map<string, { signature: string; lifetime: AsyncDisposable }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
     reportPluginError(INSTALLED_PLUGIN_LOADER, "setup", error),
   );
-  const contributeInstallation = (
-    lifetime: ContributionScope,
-    installation: PluginInstallation,
-  ) => {
-    const release = installation.selected;
+  const contributeInstallation = (lifetime: ContributionScope, installation: InstalledPackage) => {
+    const release = installation.release;
     for (const entry of release.components) {
       if (entry.placement === "export") continue;
       const component = {
         installationId: installation.id,
-        digest: release.digest,
+        release: release.release,
         componentId: entry.id,
       };
       const compose = compositions.renderer(lifetime, [component]);
@@ -73,13 +70,7 @@ function createPackageReconciler(
           failureScope: componentFailureScope(component, generation),
           modules,
           load: async () => {
-            const loaded = await modules.component(
-              moduleScope,
-              client,
-              generation,
-              installation,
-              entry,
-            );
+            const loaded = await modules.component(moduleScope, generation, installation, entry);
             return {
               entry: loaded.component,
               reload: loaded.reload,
@@ -99,20 +90,20 @@ function createPackageReconciler(
     }
     contributeThemes(themeAccess, lifetime, installation);
   };
-  return async (installations: PluginInstallation[]) => {
+  return async (installations: InstalledPackage[]) => {
     const admitted = installations.filter((item) => item.presentation === "admitted");
     // Withholding an enabled package leaves its language eligible for the
     // dictionary the window already has.
     const offered = new Set(
       installations
         .filter((item) => item.enabled)
-        .flatMap((item) => item.selected.locales.map((locale) => locale.tag)),
+        .flatMap((item) => item.release.locales.map((locale) => locale.tag)),
     );
     await reconcileLocales(localeSources(client, admitted), offered);
     retainThemeSelection(
       themeAccess.preference,
       admitted.flatMap((item) =>
-        item.selected.themes.map((theme) => packageScopedId(item.id, theme.id)),
+        item.release.themes.map((theme) => packageScopedId(item.id, theme.id)),
       ),
       PACKAGE_ID_PREFIX,
     );
@@ -159,34 +150,50 @@ export function registerPackageContributions(
     component: SharedEffects,
   });
   const { abortSignal: signal, lifetime, track } = scope;
-  const {
-    commands: _commands,
-    commandsVersion: _commandsVersion,
-    subscribeCommands: _subscribeCommands,
-    selectProvider,
-    ...pluginOperations
-  } = client.plugins;
   const pendingCommands = new PendingPluginCommands(signal, client.plugins, track);
   const providerSelections = new ProviderSelectionCommands({
     signal,
-    select: (request) => track((owned) => selectProvider(request, owned)),
+    select: (request) => track((owned) => client.bindings.choose(request, owned)),
     retry: (original) => track((owned) => original.retry({ signal: owned })),
     refreshCatalog: () => void replaceCachedRead({ queryKey: [PROVIDERS_KEY] }),
   });
   lifetime.signal.onAbort(
     packages.publishOperations({
-      ...pluginOperations,
+      plugins: client.plugins,
+      bindings: client.bindings,
+      content: client.content,
       signal,
       track,
       providerSelections,
       pendingCommands,
     }),
   );
-  const fetcher = async (_params?: unknown, caller?: AbortSignal) =>
-    (await track((owned) => client.plugins.list(owned), caller)).items;
+  const releases = new Map<string, Promise<InstalledPackage["release"]>>();
+  const fetcher = (_params?: unknown, caller?: AbortSignal) =>
+    track(async (owned) => {
+      const rows = await client.plugins.list({}, owned).autoPagingToArray();
+      const keep = new Set(rows.map((item) => JSON.stringify(releaseID(item))));
+      for (const id of releases.keys()) if (!keep.has(id)) releases.delete(id);
+      return Promise.all(
+        rows.map(async (item) => {
+          const target = releaseID(item);
+          const key = JSON.stringify(target);
+          let release = releases.get(key);
+          if (!release) {
+            // Declarations are immutable for this exact installation and release.
+            release = track((signal) => client.plugins.release(target, signal));
+            releases.set(key, release);
+            void release.catch(() => {
+              if (releases.get(key) === release) releases.delete(key);
+            });
+          }
+          return { ...item, release: await release };
+        }),
+      );
+    }, caller);
   scope.add(DATA_PROVIDER, { key: PACKAGES_KEY, fetcher });
-  const fetchProviders = async (_params?: unknown, caller?: AbortSignal) =>
-    (await track((owned) => client.plugins.listProviders(owned), caller)).items;
+  const fetchProviders = (_params?: unknown, caller?: AbortSignal) =>
+    track((owned) => client.bindings.roles({}, owned).autoPagingToArray(), caller);
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
   let settlement: PackageRealizationSettlement | null = null;
@@ -203,7 +210,7 @@ export function registerPackageContributions(
   const realize = () => {
     withdrawSettlement();
     const contributions = scope.child("package-realization");
-    contributions.lifetime.defer(() => packages.workflows.publish([], []));
+    contributions.lifetime.defer(() => packages.workflows.publish([]));
     const reconcile = createPackageReconciler(
       contributions,
       client,
@@ -225,19 +232,11 @@ export function registerPackageContributions(
         await reconcile(rows);
         if (signal.aborted) return;
         publishSettlement({ installations: rows, failure: null });
-        const authors = workflowAuthors(rows);
-        try {
-          const choices = await fetchProviders();
-          if (!signal.aborted) packages.workflows.publish(authors, choices);
-        } catch {
-          if (!signal.aborted) packages.workflows.publish(authors, []);
-        }
+        const choices = await fetchProviders();
+        if (!signal.aborted) packages.workflows.publish(choices);
       };
       try {
-        const subscription = await client.runtimeEvents.subscribe(
-          { topics: ["plugins.changed"] },
-          signal,
-        );
+        const subscription = await client.runtime.watch({ topics: [{ name: "plugins" }] }, signal);
         const events = subscription.events[Symbol.asyncIterator]();
         if (signal.aborted) {
           await events.return?.();

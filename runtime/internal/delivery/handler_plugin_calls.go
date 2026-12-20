@@ -2,76 +2,30 @@ package delivery
 
 import (
 	"context"
-	"iter"
+	json "encoding/json/v2"
+	"errors"
+	"strconv"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/process"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type pluginCallUseCases interface {
 	RenderSessionMarkdown(context.Context, identity.SessionID, []byte) (string, error)
-	Command(context.Context, string) (*plugin.Command, error)
+	Receipt(context.Context, *plugin.Command, bool) (framevalue.JSON, error)
 	RetireCommand(context.Context, string, operation.Reply[struct{}]) error
-	NotifyChange(context.Context, plugin.ContributionID) error
+	Invalidate(context.Context, plugin.ContributionSource, operation.Reply[struct{}]) error
 	Prepare(context.Context, plugins.CallRequest, plugins.Delivery) (plugins.Call, error)
-	ResolvePoint(context.Context, *plugincontract.Point, plugincontract.PointContext, []plugins.PointReference) ([]plugins.PointBinding, error)
-}
-
-func (s *Handler) GetPluginCommand(ctx context.Context, in protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
-	if in.Namespace != s.scope {
-		return nil, protocol.ErrIdempotencyStoreMismatch
-	}
-	identity := operation.Identity(operation.Bind(ctx, s.scope, operation.ScopedKey(ctx, in.Key)))
-	command, err := s.pluginCalls.Command(ctx, identity)
-	if err != nil {
-		return nil, wirePluginError(err)
-	}
-	record := command.Snapshot()
-	return &protocol.CallPluginRequest{
-		Route: protocol.PluginCallRoute{
-			InstallationID: record.Provider.InstallationID.String(), Digest: record.Provider.Digest.String(),
-			Contribution: record.Contribution.String(), Contract: record.Contract.String(),
-			Method: record.Method, Target: record.Invocation.Target,
-		},
-		Input: record.Input.String(),
-	}, nil
-}
-
-func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
-	contract, err := plugincontract.ParsePoint([]byte(in.Contract))
-	if err != nil {
-		return nil, protocol.InvalidParameters(err)
-	}
-	order := make([]plugins.PointReference, 0, len(in.Order))
-	for _, value := range in.Order {
-		installation, err := identity.ParseInstallation(value.InstallationID)
-		if err != nil {
-			return nil, protocol.InvalidParameters(err)
-		}
-		contribution, err := plugin.ParseContributionID(value.Contribution)
-		if err != nil {
-			return nil, protocol.InvalidParameters(err)
-		}
-		order = append(order, plugins.PointReference{Installation: installation, Contribution: contribution})
-	}
-	values, err := s.pluginCalls.ResolvePoint(ctx, contract, plugincontract.PointContext{Target: in.Target, Attributes: []byte(in.Attributes)}, order)
-	if err != nil {
-		return nil, wirePluginError(err)
-	}
-	result := make([]protocol.PluginPointBinding, 0, len(values))
-	for _, value := range values {
-		result = append(result, protocol.PluginPointBinding{InstallationID: value.Reference.Installation.String(), Digest: value.Digest.String(), Contribution: value.Reference.Contribution.String(), Value: value.Value.String()})
-	}
-	return protocol.NewList(result), nil
 }
 
 func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
@@ -81,13 +35,26 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	}
 	contract, err := s.plugins.Contract(ctx, source)
 	if err != nil {
-		return nil, wirePluginError(err)
+		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
 	doc := &protocol.ContractDoc{Source: in.Source}
 	for _, method := range contract.Methods() {
 		descriptor := method.Descriptor()
 		op := describePluginOperation(source.Contract, method)
 		doc.Signatures = append(doc.Signatures, protocol.Signature{Source: in.Source, Operation: op, Input: descriptor.Input, Output: descriptor.Output, Chunk: descriptor.Stream})
+	}
+	body, err := json.Marshal(doc.Signatures)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > MaxRPCBodyBytes/2 {
+		content, err := s.publishContent(ctx, protocol.ContentContract, "signatures.json", "application/json", body)
+		if err != nil {
+			return nil, err
+		}
+		content.Source = &in.Source
+		doc.Content = &content
+		doc.Signatures = nil
 	}
 	return doc, nil
 }
@@ -107,94 +74,186 @@ func describePluginOperation(reference string, method frame.Method) protocol.Plu
 	// Limits apply to complete encoded envelopes, including credentials,
 	// command receipts and the Frame transport's own framing bytes.
 	frameLimit := process.MaxFrameBytes()
-	op.Budget = protocol.OperationBudget{Availability: "restricted", RequestBytes: min(frameLimit, MaxRPCBodyBytes), ResponseBytes: frameLimit, FrameBytes: frameLimit, Reason: "encoded_envelope"}
+	op.Budget = protocol.OperationBudget{Availability: "restricted", RequestBytes: min(frameLimit, MaxRPCBodyBytes), ResponseBytes: min(frameLimit, protocol.MaximumMessageBytes), FrameBytes: min(frameLimit, protocol.MaximumMessageBytes), Reason: "encoded_envelope"}
 	return op
 }
 
-func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error) {
-	request, err := parsePluginCall(in)
+func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery) (plugins.Call, error) {
+	source, err := parseContributionSource(in.Source)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	call, err := s.pluginCalls.Prepare(ctx, request, plugins.Unary)
+	contract, err := s.plugins.Contract(ctx, source)
 	if err != nil {
-		return "", nil, wirePluginError(err)
+		return nil, wirePluginError(err)
 	}
-	return call.Kind(), func(ctx context.Context) (*protocol.CallPluginResponse, error) {
-		return invokePlugin(ctx, call, nil)
-	}, nil
+	input, err := framevalue.ParseJSON(in.Input)
+	if err != nil {
+		return nil, protocol.InvalidParameters(err)
+	}
+	request := plugins.CallRequest{Installation: source.Installation, Digest: source.Release, Contribution: source.Contribution, Contract: contract, Method: in.Operation, Target: in.Target, Input: input}
+	call, err := s.pluginCalls.Prepare(ctx, request, delivery)
+	if err != nil {
+		return nil, wirePluginError(err)
+	}
+	if err := s.authorizePluginTarget(ctx, in.Target); err != nil {
+		return nil, err
+	}
+	return call, nil
 }
 
-func invokePlugin(ctx context.Context, call plugins.Call, send frame.Send[framevalue.JSON]) (*protocol.CallPluginResponse, error) {
-	output, err := call.Invoke(ctx, send)
-	if failure, known := frame.RefusalOf(err); known {
-		return &protocol.CallPluginResponse{Failure: &protocol.PluginCallFailure{Code: failure.Code, Message: failure.Message}}, nil
+func pluginResult(target protocol.InvocationTarget, result framevalue.JSON, err error) (*protocol.PluginOutput, error) {
+	if errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		return nil, wirePluginError(err)
+	}
+	if refusal, ok := frame.RefusalOf(err); ok {
+		return nil, protocol.ProviderRefusal(protocol.PluginFailure{Source: target.Source, Operation: target.Operation, PluginCallFailure: protocol.PluginCallFailure{Code: refusal.Code, Message: refusal.Message}})
 	}
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
-	return &protocol.CallPluginResponse{Output: output.String()}, nil
+	return &protocol.PluginOutput{Output: result.Bytes()}, nil
 }
 
-func parsePluginCall(in protocol.CallPluginRequest) (plugins.CallRequest, error) {
-	route := in.Route
-	id, digest, err := parseInstallationRelease(route.InstallationID, route.Digest)
-	if err != nil {
-		return plugins.CallRequest{}, err
+func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protocol.CallPluginRequest, publicKey string, wait time.Duration) rawResult {
+	call := method.plugin
+	if method.Meta.Kind == kindUnary && call.Kind() == frame.Command {
+		return e.invokePluginCommand(ctx, call, in.InvocationTarget, wait)
 	}
-	contribution, err := plugin.ParseContributionID(route.Contribution)
+	opened, err := call.Open(ctx)
 	if err != nil {
-		return plugins.CallRequest{}, protocol.InvalidParameters(err)
+		return rawResult{err: wirePluginError(err)}
 	}
-	contract, err := plugincontract.ParseCapability([]byte(route.Contract))
-	if err != nil {
-		return plugins.CallRequest{}, protocol.InvalidParameters(err)
+	if method.Meta.Kind == kindUnary {
+		return invokeUnaryPlugin(opened, in.InvocationTarget)
 	}
-	input, err := framevalue.ParseJSON([]byte(in.Input))
-	if err != nil {
-		return plugins.CallRequest{}, protocol.InvalidParameters(err)
+	start := &protocol.PluginStart{InvocationTarget: in.InvocationTarget}
+	key := operation.OriginatingCommand(ctx).PluginKey
+	if call.Kind() == frame.Command {
+		record, err := e.idempotency.CommittedEvidence(ctx, key)
+		if err != nil {
+			return rawResult{err: err}
+		}
+		if record.Plugin == nil || !record.Plugin.Snapshot().Phase.WasDispatched() {
+			return rawResult{err: operation.ErrOutcomeConflict}
+		}
+		start.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
 	}
-	return plugins.CallRequest{Installation: id, Digest: digest, Contribution: contribution, Contract: contract, Method: route.Method, Input: input, Target: route.Target}, nil
-}
-
-func (s *Handler) PreparePluginStream(ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error), error) {
-	request, err := parsePluginCall(in)
-	if err != nil {
-		return "", nil, err
-	}
-	call, err := s.pluginCalls.Prepare(ctx, request, plugins.Streaming)
-	if err != nil {
-		return "", nil, wirePluginError(err)
-	}
-	return call.Kind(), func(ctx context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {
-		return struct{}{}, func(yield func(protocol.PluginStreamEvent, error) bool) {
-			stopped := false
-			response, err := invokePlugin(ctx, call, func(_ context.Context, chunk framevalue.JSON) error {
-				if stopped || !yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamChunk, Value: chunk.String()}, nil) {
-					stopped = true
-					return context.Canceled
-				}
-				return nil
-			})
-			if stopped {
+	events := func(yield func(protocol.PluginStreamEvent, error) bool) {
+		if opened.Dispatched {
+			defer e.store.TrackDispatch(key)()
+		}
+		var seq uint64
+		stopped := false
+		result, err := opened.Invoke(func(_ context.Context, chunk framevalue.JSON) error {
+			if stopped || !yield(protocol.PluginStreamEvent{Chunk: &protocol.PluginChunk{Seq: strconv.FormatUint(seq, 10), Data: chunk.Bytes()}}, nil) {
+				stopped = true
+				return context.Canceled
+			}
+			seq++
+			return nil
+		})
+		if stopped {
+			return
+		}
+		value, err := pluginResult(in.InvocationTarget, result, err)
+		reply := &protocol.PluginReply{Kind: string(call.Kind())}
+		if start.Receipt != nil {
+			reply.Decision, err = CommandDecision(*start.Receipt, value, err)
+			if err != nil {
+				yield(protocol.PluginStreamEvent{}, err)
 				return
 			}
-			switch {
-			case err != nil:
-				yield(protocol.PluginStreamEvent{}, err)
-			case response.Failure != nil:
-				yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamFailure, Failure: response.Failure}, nil)
-			default:
-				yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamResult, Value: response.Output}, nil)
-			}
-		}, nil
-	}, nil
+		} else if err == nil {
+			reply.Value = value
+		} else {
+			problem := projectError(err).Problem()
+			reply.Failure = &problem
+		}
+		yield(protocol.PluginStreamEvent{Result: reply}, nil)
+	}
+	return rawResult{value: start, events: eraseEventType(events)}
 }
 
-func (s *Handler) NotifyPluginChange(ctx context.Context, notice protocol.PluginChangeNotice) error {
-	contribution, err := plugin.ParseContributionID(notice.Contribution)
+func invokeUnaryPlugin(opened plugins.OpenedCall, target protocol.InvocationTarget) rawResult {
+	result, err := opened.Invoke(nil)
+	output, err := pluginResult(target, result, err)
+	return rawResult{value: output, err: err}
+}
+
+// Keep cancellation attached through admission. Once the original dispatch
+// is durable, its lifetime belongs to Runtime, independently of HTTP delivery.
+func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, target protocol.InvocationTarget, wait time.Duration) rawResult {
+	parent, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	work, release, err := e.invocations.attach(parent)
 	if err != nil {
-		return protocol.InvalidParameters(err)
+		cancel()
+		return rawResult{err: err}
 	}
-	return wirePluginError(s.pluginCalls.NotifyChange(ctx, contribution))
+	finish := func() { release(); cancel() }
+	stop := context.AfterFunc(ctx, cancel)
+	opened, err := call.Open(work)
+	if err != nil {
+		stop()
+		finish()
+		return rawResult{err: wirePluginError(err)}
+	}
+	if !opened.Dispatched {
+		defer stop()
+		defer finish()
+		return invokeUnaryPlugin(opened, target)
+	}
+	stop()
+	finished := e.store.TrackDispatch(operation.OriginatingCommand(ctx).PluginKey)
+	result := make(chan rawResult, 1)
+	go func() {
+		defer finish()
+		defer finished()
+		result <- invokeUnaryPlugin(opened, target)
+	}()
+	if wait > 0 {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case value := <-result:
+			return value
+		case <-ctx.Done():
+		case <-timer.C:
+		}
+	}
+	return rawResult{err: protocol.ErrCommandProcessing}
+}
+
+func (s *Handler) commitInvalidation(ctx context.Context, in protocol.InvalidateContributionRequest, outcome atomicOutcome) error {
+	source, err := parseContributionSource(in.Source)
+	if err != nil {
+		return err
+	}
+	err = s.pluginCalls.Invalidate(ctx, source, outcome.acknowledgement())
+	if errors.Is(err, plugin.ErrStale) {
+		return protocol.ErrBindingStale
+	}
+	return wirePluginError(err)
+}
+
+func (s *Handler) authorizePluginTarget(ctx context.Context, target framecall.Target) error {
+	if target.Scope == extension.ScopeCall || target.Validate() != nil {
+		return protocol.ErrTargetInvalid
+	}
+	if target.Scope == extension.ScopeSession {
+		if binding, ok := operation.ComponentFrom(ctx); ok && binding.Context.SessionID != "" && target.Reference != binding.Context.SessionID {
+			return protocol.ErrTargetInvalid
+		}
+		session, err := sessionParameter(target.Reference)
+		if err != nil {
+			return protocol.ErrTargetInvalid
+		}
+		if _, err := s.sessions.Info(ctx, session); err != nil {
+			if errors.Is(wireSessionErr(err), protocol.ErrNotFound) {
+				return protocol.ErrTargetInvalid
+			}
+			return wireSessionErr(err)
+		}
+	}
+	return nil
 }

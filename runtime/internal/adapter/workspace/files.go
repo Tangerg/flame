@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -13,8 +14,11 @@ import (
 	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+
 	"github.com/Tangerg/frame/sdk/go"
 )
 
@@ -31,12 +35,12 @@ var backstopExclude = map[string]bool{
 	".cache": true, "coverage": true, ".turbo": true, ".svn": true, ".hg": true,
 }
 
-func (b FileBrowser) SearchFiles(ctx context.Context, root, selected, glob string) (_ []workspaceapp.FileEntry, err error) {
+func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, selected, glob string) (_ []workspaceapp.FileEntry, err error) {
 	scope, err := resolveFileSelection(root, selected)
 	if err != nil {
 		return nil, err
 	}
-	catalog, err := scope.openCatalog(ctx, b.Git, glob, false)
+	catalog, err := scope.openCatalog(ctx, b.repository(ctx), glob, false)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +75,9 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
 	}
-	scope.handle, err = os.OpenRoot(scope.root)
+	scope.handle, err = openBoundRoot(scope.root)
 	if err != nil {
-		return fileCatalog{}, fmt.Errorf("open listing root %q: %w", scope.root, err)
+		return fileCatalog{}, fmt.Errorf("open listing root: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -161,14 +165,14 @@ func (scope fileSelection) backstopExcluded() bool {
 }
 
 type fileSelection struct {
-	root      string
+	root      session.Workspace
 	logical   string
 	physical  string
 	directory bool
 	handle    *os.Root
 }
 
-func resolveFileSelection(root, sub string) (fileSelection, error) {
+func resolveFileSelection(root session.Workspace, sub string) (fileSelection, error) {
 	sub = path.Clean(filepath.ToSlash(sub))
 	if sub == "." {
 		sub = ""
@@ -176,10 +180,7 @@ func resolveFileSelection(root, sub string) (fileSelection, error) {
 	if path.IsAbs(sub) {
 		return fileSelection{}, fmt.Errorf("%w: %q is not relative to the workspace", workspaceapp.ErrInvalidFileListPath, sub)
 	}
-	physicalRoot, err := filesystem.ResolvePath("", root)
-	if err != nil {
-		return fileSelection{}, fmt.Errorf("inspect listing root %q: %w", root, err)
-	}
+	physicalRoot := root.Path()
 	physicalPath, err := filesystem.ResolvePath(physicalRoot, filepath.FromSlash(sub))
 	if err != nil {
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
@@ -209,12 +210,12 @@ func resolveFileSelection(root, sub string) (fileSelection, error) {
 		physical = ""
 	}
 	return fileSelection{
-		root: physicalRoot, logical: sub, physical: filepath.ToSlash(physical), directory: info.IsDir(),
+		root: root, logical: sub, physical: filepath.ToSlash(physical), directory: info.IsDir(),
 	}, nil
 }
 
 func (scope fileSelection) selectedPath() string {
-	return filepath.Join(scope.root, filepath.FromSlash(scope.physical))
+	return filepath.Join(scope.root.Path(), filepath.FromSlash(scope.physical))
 }
 
 func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
@@ -234,7 +235,7 @@ func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool
 		return workspaceapp.FileEntry{}, false, nil
 	}
 	return workspaceapp.FileEntry{
-		Path:       logical,
+		Path: logical, Version: fileVersion(logical, info),
 		Kind:       kind,
 		SizeBytes:  info.Size(),
 		ModifiedAt: info.ModTime(),
@@ -407,4 +408,99 @@ func (g fileGlob) matches(candidate string) bool {
 		}
 	}
 	return states[len(g)]
+}
+
+func fileVersion(name string, info os.FileInfo) string {
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%q:%s:%d:%d:%d", name, fileStamp(info), info.Size(), info.Mode(), info.ModTime().UnixNano())))
+}
+
+// Search and recursive listing use the same ordered set of entry versions.
+// A tracked deletion contributes its name to coverage without becoming a file.
+func (c fileCatalog) snapshot(ctx context.Context) (map[string]workspaceapp.FileEntry, string, error) {
+	versions := sha256.New()
+	entries := make(map[string]workspaceapp.FileEntry, len(c.paths))
+	slices.Sort(c.paths)
+	for _, name := range c.paths {
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
+		entry, exists, err := c.scope.inspect(name)
+		if err != nil {
+			return nil, "", err
+		}
+		if exists {
+			entries[name] = entry
+		}
+		fmt.Fprintf(versions, "%q:%s\n", name, entry.Version)
+	}
+	return entries, fmt.Sprintf("%x", versions.Sum(nil)), nil
+}
+
+func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, plan workspaceapp.FileCatalogPlan) (workspaceapp.FilePage, error) {
+	glob, err := compileGlob(plan.Glob)
+	if err != nil {
+		return workspaceapp.FilePage{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
+	}
+	seen := make(map[string]bool)
+	for _, name := range c.paths {
+		for parent := path.Dir(name); parent != "." && parent != c.scope.logical && !seen[parent]; parent = path.Dir(parent) {
+			seen[parent] = true
+			c.paths = append(c.paths, parent)
+		}
+	}
+	entries, revision, err := c.snapshot(ctx)
+	if err != nil {
+		return workspaceapp.FilePage{}, err
+	}
+	var ignored map[string]bool
+	if plan.IncludeIgnored && len(c.paths) > 0 {
+		ignored, err = backend.IgnoredChildren(ctx, c.scope.root.Path(), c.paths)
+		if errors.Is(err, git.ErrNotRepo) || errors.Is(err, git.ErrUnavailable) {
+			ignored = map[string]bool{}
+			for candidate, entry := range entries {
+				directory := candidate
+				if entry.Kind != workspaceapp.FileEntryDir {
+					directory = path.Dir(candidate)
+				}
+				for _, part := range strings.Split(directory, "/") {
+					if backstopExclude[part] {
+						ignored[candidate] = true
+						break
+					}
+				}
+			}
+		} else if err != nil {
+			return workspaceapp.FilePage{}, err
+		}
+	}
+	values := make([]workspaceapp.FileEntry, 0, len(entries))
+	for name, entry := range entries {
+		if relative, ok := listingRelativePath(name, c.scope.logical); !ok || len(glob) != 0 && !glob.matches(relative) {
+			continue
+		}
+		entry.Ignored = ignored[name]
+		values = append(values, entry)
+	}
+	return plan.ReadPage(ctx, values, revision)
+}
+
+// Check the directory through the handle that will service the read. A
+// second path lookup cannot prove which occupant OpenRoot captured.
+func openBoundRoot(workspace session.Workspace) (*os.Root, error) {
+	handle, err := os.OpenRoot(workspace.Path())
+	if err != nil {
+		return nil, err
+	}
+	directory, err := handle.Open(".")
+	if err != nil {
+		return nil, errors.Join(err, handle.Close())
+	}
+	id, err := repository.OpenedDirectoryID(workspace.Path(), directory)
+	if err = errors.Join(err, directory.Close()); err != nil {
+		return nil, errors.Join(err, handle.Close())
+	}
+	if id != workspace.ID() {
+		return nil, errors.Join(workspaceapp.ErrPathOutsideRoot, handle.Close())
+	}
+	return handle, nil
 }

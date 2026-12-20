@@ -1,111 +1,67 @@
-import { type FlameClient } from "@flame/runtime-client";
 import {
-  asItemId,
-  asRunId,
-  asSegmentId,
-  asSessionId,
   createMutationSettler,
-  type StartRunResponse,
-  type MutationSettler,
-  type InputBlock,
-  type ItemId,
-  type RunId,
-  type RunOpeningResult,
-  type SegmentId,
+  type FlameClient,
+  type Started,
+  type StartRunRequest,
+  type RespondRunRequest,
 } from "@flame/runtime-client";
-import type { ResumeRunRequest } from "@flame/runtime-client/wire";
 import type { AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { disposeAsyncIterable } from "@/lib/asyncOwnership";
-
-export type RuntimeRunOpening<Result> = Result & Pick<RunOpeningResult<Result>, "observation">;
-
-export function releaseRuntimeOpening({
-  observation,
-}: RuntimeRunOpening<unknown>): Promise<void> | undefined {
-  if (observation.type === "stream") return disposeAsyncIterable(observation.events);
-}
-
-type StartedRunOpening = RuntimeRunOpening<{
-  runId: RunId;
-  segmentId: SegmentId;
-  userItemId: ItemId;
-}>;
+import type { DraftPart } from "@/features/agent/public/contentBlock";
+import { stageInput } from "./runtimeContent";
 
 export interface RunStartRecovery {
   readonly idempotencyKey: string;
-  retry(): Promise<StartedRunOpening>;
+  retry(): Promise<Started>;
 }
 
-type StartMutation = ReturnType<FlameClient["runs"]["start"]>;
 export class RuntimeRunOpenings {
   constructor(private readonly runtimeClient: () => FlameClient) {}
-
   readonly #settler = createMutationSettler();
 
-  start(
-    sessionId: string,
-    input: InputBlock[],
+  async start(
+    target: StartRunRequest["target"],
+    draft: DraftPart[],
     options: AgentRunStartOptions,
-    onCommand?: (original: RunStartRecovery) => void,
-  ): Promise<StartedRunOpening> {
+    onCommand: (original: RunStartRecovery) => void,
+  ) {
     const client = this.runtimeClient();
     const { provider, model, reasoningEffort } = options;
-    return observeRunStart(
-      this.#settler,
-      (attempt) =>
+    const input = await stageInput(client, draft);
+    if (this.runtimeClient() !== client)
+      throw new Error("the Runtime was replaced while preparing the draft");
+    return this.#settler.settle(
+      (signal) =>
         client.runs.start(
           {
-            sessionId: asSessionId(sessionId),
+            target,
             input,
             ...(provider && model
-              ? { provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) }
+              ? {
+                  options: {
+                    model: { provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) },
+                  },
+                }
               : {}),
           },
-          attempt,
+          signal,
         ),
-      onCommand,
+      {
+        onCommand: (command) =>
+          onCommand({
+            idempotencyKey: command.idempotencyKey,
+            retry: () => this.#settler.settle((signal) => command.retry({ signal })),
+          }),
+      },
     );
   }
 
-  async resume(runId: RunId, request: Pick<ResumeRunRequest, "responses" | "input">) {
+  async respond(request: RespondRunRequest) {
     const client = this.runtimeClient();
-    const { result, observation } = await this.#settler.settle((attemptSignal) =>
-      client.runs.respond({ runId, ...request }, attemptSignal),
-    );
-    return {
-      runId: asRunId(result.runId),
-      segmentId: asSegmentId(result.segmentId),
-      ...(result.userItemId ? { userItemId: asItemId(result.userItemId) } : {}),
-      observation,
-    };
+    const response = await this.#settler.settle((signal) => client.runs.respond(request, signal));
+    return { runId: response.rootRunId };
   }
 
-  dispose(): void {
+  dispose() {
     this.#settler.dispose();
   }
-}
-
-async function observeRunStart(
-  owner: MutationSettler,
-  open: (signal: AbortSignal) => StartMutation,
-  onCommand?: (original: RunStartRecovery) => void,
-): Promise<StartedRunOpening> {
-  const { result, observation } = await owner.settle(open, {
-    onCommand:
-      onCommand &&
-      ((command) =>
-        onCommand({
-          idempotencyKey: command.idempotencyKey,
-          retry: () => observeRunStart(owner, (attempt) => command.retry({ signal: attempt })),
-        })),
-  });
-  return { ...brandStartedRun(result), observation };
-}
-
-function brandStartedRun(result: StartRunResponse) {
-  return {
-    runId: asRunId(result.runId),
-    segmentId: asSegmentId(result.segmentId),
-    userItemId: asItemId(result.userItemId),
-  };
 }

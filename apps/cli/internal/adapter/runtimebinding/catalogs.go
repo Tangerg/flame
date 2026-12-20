@@ -4,27 +4,59 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
-	providers, err := r.Providers(ctx)
+func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error), id func(T) string) ([]T, error) {
+	var result []T
+	var pages pagination.Traversal
+	seen := make(map[string]bool)
+	for {
+		page, err := load(protocol.PageQuery{Cursor: pages.Cursor()})
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		if page == nil || len(page.Data) == 0 && page.NextCursor != "" {
+			return nil, runtimeContractViolation("empty catalog page")
+		}
+		for _, row := range page.Data {
+			key := id(row)
+			if key == "" || seen[key] {
+				return nil, runtimeContractViolation("invalid or repeated catalog identity %q", key)
+			}
+			seen[key] = true
+			result = append(result, row)
+		}
+		if page.NextCursor == "" {
+			return result, nil
+		}
+		if err := pages.Advance(page.NextCursor); err != nil {
+			return nil, runtimeContractViolation("catalog page: %v", err)
+		}
+	}
+}
+
+func (r *Connection) ListModels(ctx context.Context) ([]protocol.ModelInfo, error) {
+	providers, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Provider], error) {
+		return r.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q, Enabled: new(true)})
+	}, func(p protocol.Provider) string { return p.ID })
 	if err != nil {
 		return nil, err
 	}
-	var models []protocol.Model
+	var models []protocol.ModelInfo
 	var discoveryErrors []error
 	for _, provider := range providers {
-		if !provider.Configured() {
+		if !provider.Configured || !provider.Enabled {
 			continue
 		}
-		id := provider.ID()
-		result, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id}, r.callOptions())
+		id := provider.ID
+		values, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.ModelInfo], error) {
+			return r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id, PageQuery: q})
+		}, func(m protocol.ModelInfo) string { return m.Model })
 		if err != nil {
-			err = classifyError(err)
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -35,24 +67,20 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 			discoveryErrors = append(discoveryErrors, fmt.Errorf("%s: %w", id, err))
 			continue
 		}
-		values := result.Data
-		seenModels := make(map[string]struct{}, len(values))
 		for _, value := range values {
 			if value.Provider != id {
-				return nil, runtimeContractViolation("models for provider %q returned model %q from %q", id, value.ID, value.Provider)
+				return nil, runtimeContractViolation("models for provider %q returned model %q from %q", id, value.Model, value.Provider)
 			}
-			if _, duplicate := seenModels[value.ID]; duplicate {
-				return nil, runtimeContractViolation("models for provider %q repeats model %q", id, value.ID)
+			if value.Enabled {
+				models = append(models, value)
 			}
-			seenModels[value.ID] = struct{}{}
-			models = append(models, value)
 		}
 	}
 	return models, errors.Join(discoveryErrors...)
 }
 
 func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, error) {
-	result, err := r.client.GetApprovalMode(ctx, r.callOptions())
+	result, err := r.client.GetApprovalMode(ctx)
 	if err != nil {
 		return protocol.Policy{}, classifyError(err)
 	}
@@ -67,7 +95,7 @@ func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID strin
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.EffectiveMode{}, err
 	}
-	result, err := r.client.GetSessionApprovalMode(ctx, request, r.callOptions())
+	result, err := r.client.GetSessionApprovalMode(ctx, request)
 	if err != nil {
 		return protocol.EffectiveMode{}, classifyError(err)
 	}
@@ -114,7 +142,7 @@ func (r *Connection) ListRules(ctx context.Context, sessionID string) (protocol.
 	var pages pagination.Traversal
 	seen := make(map[string]bool)
 	for {
-		page, err := r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}}, r.callOptions())
+		page, err := r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
 		if err != nil {
 			return protocol.RuleSet{}, classifyError(err)
 		}

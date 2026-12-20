@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,7 +19,7 @@ func (o *runOptionScreens) ShowModels() {
 
 func (o *runOptionScreens) modelsReaderQuery() *readerQuery {
 	return &readerQuery{
-		status: "loading model catalog", follows: followsTopic(protocol.TopicModelsChanged),
+		status: "loading model catalog", follows: followsTopic(protocol.TopicModels),
 		read: func(ctx context.Context) (readerDocument, error) {
 			models, err := o.service.ListModels(ctx)
 			if err != nil && len(models) == 0 {
@@ -36,15 +37,15 @@ func (o *runOptionScreens) modelsReaderQuery() *readerQuery {
 	}
 }
 
-func modelCatalogDocument(models []protocol.Model) readerDocument {
+func modelCatalogDocument(models []protocol.ModelInfo) readerDocument {
 	if len(models) == 0 {
 		return paragraphDocument(modelsTitle, "none available", []string{"The runtime did not advertise any models."})
 	}
 	sections := make([]toolSection, 0, len(models))
 	for _, model := range models {
-		title := model.Provider + "/" + model.ID
-		if model.DisplayName != "" && model.DisplayName != model.ID {
-			title += format.Separator + model.DisplayName
+		title := model.Provider + "/" + model.Model
+		if model.Name != "" && model.Name != model.Model {
+			title += format.Separator + model.Name
 		}
 		if model.Deprecated {
 			title += " · deprecated"
@@ -57,7 +58,7 @@ func modelCatalogDocument(models []protocol.Model) readerDocument {
 	return readerDocument{Title: modelsTitle, Detail: fmt.Sprintf("%d available", len(models)), Sections: sections}
 }
 
-func modelCatalogLines(model protocol.Model) []string {
+func modelCatalogLines(model protocol.ModelInfo) []string {
 	var lines []string
 	if limits := modelTokenLimits(model); limits != "" {
 		lines = append(lines, "tokens        "+limits)
@@ -65,11 +66,7 @@ func modelCatalogLines(model protocol.Model) []string {
 	if model.KnowledgeCutoff != "" {
 		lines = append(lines, "knowledge     through "+model.KnowledgeCutoff)
 	}
-	if model.Capabilities == nil {
-		lines = append(lines, "capabilities  not advertised")
-	} else {
-		lines = append(lines, modelCapabilityLines(*model.Capabilities)...)
-	}
+	lines = append(lines, modelCapabilityLines(model.Capabilities)...)
 	for index, band := range model.Pricing {
 		label := "pricing       "
 		if index > 0 {
@@ -80,22 +77,19 @@ func modelCatalogLines(model protocol.Model) []string {
 	return lines
 }
 
-func modelTokenLimits(model protocol.Model) string {
-	if model.TokenLimits == nil {
-		return ""
-	}
+func modelTokenLimits(model protocol.ModelInfo) string {
 	var limits []string
-	for _, limit := range []struct {
-		name  string
-		value *int64
-	}{
-		{name: "context", value: model.TokenLimits.ContextWindow},
-		{name: "input", value: model.TokenLimits.MaxInputTokens},
-		{name: "output", value: model.TokenLimits.MaxOutputTokens},
+	for _, limit := range []struct{ name, value string }{
+		{"context", model.Limits.Context}, {"input", model.Limits.MaxInput}, {"output", model.Limits.MaxOutput},
 	} {
-		if limit.value != nil {
-			limits = append(limits, limit.name+" "+format.Thousands(*limit.value))
+		if limit.value == "" {
+			continue
 		}
+		value := limit.value
+		if tokens, err := strconv.ParseInt(value, 10, 64); err == nil {
+			value = format.Thousands(tokens)
+		}
+		limits = append(limits, limit.name+" "+value)
 	}
 	return strings.Join(limits, format.Separator)
 }
@@ -104,32 +98,32 @@ func modelCapabilityLines(capabilities protocol.ModelCapabilities) []string {
 	var features []string
 	if capabilities.Reasoning {
 		reasoning := "reasoning"
-		if len(capabilities.ReasoningLevels) > 0 {
-			reasoning += " [" + strings.Join(capabilities.ReasoningLevels, ", ") + "]"
-			if capabilities.ReasoningDefaultLevel != "" {
-				reasoning += " default " + capabilities.ReasoningDefaultLevel
+		if len(capabilities.Efforts) > 0 {
+			reasoning += " [" + strings.Join(capabilities.Efforts, ", ") + "]"
+			if capabilities.DefaultEffort != "" {
+				reasoning += " default " + capabilities.DefaultEffort
 			}
 		}
 		features = append(features, reasoning)
 	}
-	if capabilities.Multimodal {
+	if slices.Contains(capabilities.Input, protocol.ModalityImage) {
 		features = append(features, "multimodal")
 	}
-	if capabilities.ToolUse {
+	if capabilities.Tools {
 		features = append(features, "tool use")
 	}
-	if capabilities.StructuredOutput {
+	if capabilities.Structured {
 		features = append(features, "structured output")
 	}
 	if len(features) == 0 {
 		features = append(features, "none advertised")
 	}
 	lines := []string{"capabilities  " + strings.Join(features, format.Separator)}
-	if len(capabilities.InputModalities) > 0 {
-		lines = append(lines, "input         "+joinModalities(capabilities.InputModalities))
+	if len(capabilities.Input) > 0 {
+		lines = append(lines, "input         "+joinModalities(capabilities.Input))
 	}
-	if len(capabilities.OutputModalities) > 0 {
-		lines = append(lines, "output        "+joinModalities(capabilities.OutputModalities))
+	if len(capabilities.Output) > 0 {
+		lines = append(lines, "output        "+joinModalities(capabilities.Output))
 	}
 	return lines
 }
@@ -142,20 +136,22 @@ func joinModalities(modalities []protocol.Modality) string {
 	return strings.Join(values, ", ")
 }
 
-func modelPricingText(pricing protocol.ModelPriceBand) string {
-	rates := []string{
-		"input $" + formatModelRate(pricing.InputUSDPerMillionTokens) + "/M",
-		"output $" + formatModelRate(pricing.OutputUSDPerMillionTokens) + "/M",
-		"cache read $" + formatModelRate(pricing.CacheReadUSDPerMillionTokens) + "/M",
-		"cache write $" + formatModelRate(pricing.CacheWriteUSDPerMillionTokens) + "/M",
+func modelPricingText(pricing protocol.PriceBand) string {
+	var rates []string
+	currency := pricing.Currency + " "
+	if pricing.Currency == "USD" {
+		currency = "$"
+	}
+	for _, rate := range []struct{ label, value string }{
+		{"input", pricing.Input}, {"output", pricing.Output}, {"cache read", pricing.CacheRead}, {"cache write", pricing.CacheWrite},
+	} {
+		if rate.value != "" {
+			rates = append(rates, rate.label+" "+currency+rate.value+"/M")
+		}
 	}
 	text := strings.Join(rates, format.Separator)
-	if pricing.AboveInputTokens > 0 {
-		text = "above " + strconv.FormatInt(pricing.AboveInputTokens, 10) + " input tokens: " + text
+	if pricing.AboveInput != "0" {
+		text = "above " + pricing.AboveInput + " input tokens: " + text
 	}
 	return text
-}
-
-func formatModelRate(rate float64) string {
-	return strconv.FormatFloat(rate, 'f', -1, 64)
 }

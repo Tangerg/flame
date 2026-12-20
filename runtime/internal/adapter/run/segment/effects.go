@@ -112,6 +112,7 @@ type conversationStore interface {
 type sessionContextInvalidator interface{ ForgetSessionContext(identity.SessionID) }
 
 type Config struct {
+	CheckRequests         func(context.Context, identity.SessionID, identity.RunID) error
 	Compactions           runs.ConversationCompactionStore
 	ContextState          sessionContextInvalidator
 	ExecutionTrees        runs.ExecutionTreeStore
@@ -135,6 +136,7 @@ type Config struct {
 }
 
 type Effects struct {
+	checkRequests         func(context.Context, identity.SessionID, identity.RunID) error
 	compactions           runs.ConversationCompactionStore
 	contextState          sessionContextInvalidator
 	executionTrees        runs.ExecutionTreeStore
@@ -173,7 +175,7 @@ func New(cfg Config) (*Effects, error) {
 		name  string
 		value any
 	}{
-		{"interrupt store", cfg.Interrupts},
+		{"interrupt store", cfg.Interrupts}, {"request capacity check", cfg.CheckRequests},
 		{"session store", cfg.Sessions},
 		{"transcript store", cfg.Transcript},
 		{"item replacer", cfg.ItemReplacer},
@@ -202,6 +204,7 @@ func New(cfg Config) (*Effects, error) {
 	return &Effects{
 		compactions: cfg.Compactions, contextState: cfg.ContextState,
 		interrupts:            cfg.Interrupts,
+		checkRequests:         cfg.CheckRequests,
 		sessions:              cfg.Sessions,
 		actorAuthority:        cfg.ActorAuthority,
 		commandAcceptances:    cfg.CommandAcceptances,

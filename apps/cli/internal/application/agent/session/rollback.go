@@ -2,76 +2,35 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type rollbackRuntime interface {
-	RollbackSession(context.Context, conversation.RollbackSession) (conversation.RollbackRestoration, error)
+	RollbackSession(context.Context, conversation.RollbackSession, mutation.Delivery) (conversation.RollbackRestoration, error)
 	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
 }
 
-type RollbackPreview struct {
-	request    conversation.RollbackSession
-	laterRoots int
-}
-
+type RollbackPreview struct{ request conversation.RollbackSession }
 type rollbackHistory interface {
-	GetSession(context.Context, string) (conversation.SessionSnapshot, error)
-	ReadSessionRuns(context.Context, string) ([]conversation.Run, error)
+	ReviewRollback(context.Context, conversation.RollbackTarget) (conversation.RollbackSession, error)
 }
 
 func PreviewRollback(ctx context.Context, history rollbackHistory, target conversation.RollbackTarget) (RollbackPreview, error) {
-	snapshot, err := history.GetSession(ctx, target.SessionID)
+	request, err := history.ReviewRollback(ctx, target)
 	if err != nil {
 		return RollbackPreview{}, err
-	}
-	if snapshot.Session.ID != target.SessionID {
-		return RollbackPreview{}, errors.New("preview rollback: runtime returned another session")
-	}
-	last, _ := snapshot.LatestRun()
-	request := conversation.RollbackSession{
-		RollbackTarget: target, ExpectedLastRootRunID: last.ID,
-		ExpectedWorkspacePath: snapshot.Session.Workspace.Path,
 	}
 	if err := request.Validate(); err != nil {
 		return RollbackPreview{}, err
 	}
-	runs, err := history.ReadSessionRuns(ctx, target.SessionID)
-	if err != nil {
-		return RollbackPreview{}, err
-	}
-	var latestRootID string
-	var roots, retainedRoots int
-	for _, run := range runs {
-		if !run.Lineage.IsRoot() {
-			if run.ID == target.ToRunID {
-				return RollbackPreview{}, fmt.Errorf("rollback run %s is not a root run", target.ToRunID)
-			}
-			continue
-		}
-		latestRootID = run.ID
-		roots++
-		if run.ID == target.ToRunID {
-			retainedRoots = roots
-		}
-	}
-	if latestRootID != request.ExpectedLastRootRunID {
-		return RollbackPreview{}, conversation.ErrRevisionConflict
-	}
-	if target.ToRunID != "" && retainedRoots == 0 {
-		return RollbackPreview{}, fmt.Errorf("%w: %s", conversation.ErrRunNotFound, target.ToRunID)
-	}
-	return RollbackPreview{request: request, laterRoots: roots - retainedRoots}, nil
+	return RollbackPreview{request: request}, nil
 }
-
 func (p RollbackPreview) Target() conversation.RollbackTarget { return p.request.RollbackTarget }
-func (p RollbackPreview) LaterRootCount() int                 { return p.laterRoots }
+func (p RollbackPreview) LaterRootCount() int                 { return p.request.Removed }
 
 type RollbackResult struct {
 	Outcome  mutation.Outcome
@@ -98,18 +57,25 @@ func Rollback(
 	pending := workbench.PendingSessionRollback{
 		CommandID: mutation.NewCommandID(), SessionID: request.SessionID,
 		ToRunID: request.ToRunID, Scope: request.Scope,
-		ExpectedLastRootRunID: request.ExpectedLastRootRunID,
-		ExpectedWorkspacePath: request.ExpectedWorkspacePath,
-		StagedAt:              stagedAt, Replay: replay,
+		Preview: request.Preview, Removed: request.Removed,
+		StagedAt: stagedAt, Replay: replay,
 	}
 	if err := store.StageSessionRollback(pending); err != nil {
 		return RollbackResult{}, fmt.Errorf("stage session rollback: %w", err)
 	}
-	return SubmitRollback(ctx, runtime, store, pending, policy)
+	return submitRollback(ctx, runtime, store, pending, policy, false)
 }
 
-func SubmitRollback(ctx context.Context, runtime rollbackRuntime, store *workbench.Store, pending workbench.PendingSessionRollback, policy mutation.ReplayPolicy) (RollbackResult, error) {
-	result, err := settleRollback(ctx, runtime, store, pending, policy)
+func RecoverRollback(ctx context.Context, runtime rollbackRuntime, store *workbench.Store, pending workbench.PendingSessionRollback, policy mutation.ReplayPolicy) (RollbackResult, error) {
+	return submitRollback(ctx, runtime, store, pending, policy, true)
+}
+
+func submitRollback(ctx context.Context, runtime rollbackRuntime, store *workbench.Store, pending workbench.PendingSessionRollback, policy mutation.ReplayPolicy, retained bool) (RollbackResult, error) {
+	mode, err := policy.Delivery(pending.Replay, retained)
+	if err != nil {
+		return RollbackResult{Outcome: mutation.Unknown}, err
+	}
+	result, err := settleRollback(ctx, runtime, store, pending, mode)
 	if err != nil || result.Outcome != mutation.Confirmed {
 		return result, err
 	}
@@ -122,16 +88,14 @@ func settleRollback(
 	runtime rollbackRuntime,
 	store *workbench.Store,
 	pending workbench.PendingSessionRollback,
-	policy mutation.ReplayPolicy,
+	mode mutation.Delivery,
 ) (RollbackResult, error) {
-	restoration, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (conversation.RollbackRestoration, error) {
-		if err := store.DispatchReady(); err != nil {
-			return conversation.RollbackRestoration{}, err
-		}
-		return runtime.RollbackSession(ctx, pending.Request())
-	})
+	if err := store.DispatchReady(); err != nil {
+		return RollbackResult{Outcome: mutation.Unknown}, err
+	}
+	restoration, err := runtime.RollbackSession(ctx, pending.Request(), mode)
 	if err != nil {
-		if rollbackRefused(err) {
+		if mutation.DefinitelyRejected(err) {
 			result := RollbackResult{Outcome: mutation.Rejected, Refusal: err}
 			return result, store.RejectSessionRollback(pending.SessionID, pending.CommandID)
 		}
@@ -142,19 +106,4 @@ func settleRollback(
 		return result, fmt.Errorf("save rollback restoration: %w", err)
 	}
 	return result, nil
-}
-
-func rollbackRefused(err error) bool {
-	if failure, ok := errors.AsType[protocol.Failure](err); ok {
-		switch failure.Problem().Type {
-		case protocol.ErrRevisionConflict.Error(),
-			protocol.ErrCheckpointUnavailable.Error(), protocol.ErrCheckpointConflict.Error(),
-			protocol.ErrRunNotFound.Error(), protocol.ErrSessionNotFound.Error(), protocol.ErrSessionBusy.Error():
-			return true
-		}
-		return false
-	}
-	return errors.Is(err, conversation.ErrRevisionConflict) || errors.Is(err, conversation.ErrRunNotFound) ||
-		errors.Is(err, conversation.ErrSessionNotFound) || errors.Is(err, conversation.ErrSessionBusy) ||
-		errors.Is(err, protocol.ErrCheckpointUnavailable) || errors.Is(err, protocol.ErrCheckpointConflict)
 }

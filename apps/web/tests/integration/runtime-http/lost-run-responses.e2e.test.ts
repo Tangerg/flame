@@ -1,30 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
+import { asRunId, asSessionId } from "@flame/runtime-client";
 import { type ProviderGate, createProviderGate } from "./fakeProvider";
 import {
-  collectRunEvents,
+  awaitRun,
   nextSingleSessionChange,
-  originalOpeningEvents,
-  watchRuntimeEvents,
+  watchCatalog,
   within,
+  waitingSet,
+  runKey,
+  answerText,
+  sessionKey,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
-import { faultStreamOpening, replayAfterCommitLoss } from "./transportFaults";
+import { faultUnaryResponse, replayAfterCommitLoss } from "./transportFaults";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost responses", () => {
   const fixture = useRuntimeFixture("lost-run-responses", { packages: ["goals", "providers"] });
 
   it("keeps one Goal drive across lost start, stop and resume responses", async () => {
-    const callAfterCommitLoss = replayAfterCommitLoss(
-      fixture.createRuntimeClient,
-      "runtime-http-goal-cutpoint-e2e",
-    );
+    const callAfterCommitLoss = replayAfterCommitLoss(fixture.createRuntimeClient);
     const session = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "HTTP Goal replay cutpoints",
     });
     const sessionId = asSessionId(session.card.session.id);
-    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["goals.changed"] });
+    const { events } = await watchCatalog(fixture.client, { topics: [{ name: "goals" }] });
+    const address = { sessionId, historyId: session.card.session.historyId };
+    const slot = await fixture.client.goals.get(address);
     const firstGate = createProviderGate("E2E_GOAL_REPLAY_CUTPOINT");
     let resumedGate: ProviderGate | undefined;
     fixture.providerGate = firstGate;
@@ -32,66 +34,69 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
     try {
       const started = await callAfterCommitLoss("goals.start", (faultClient) =>
         faultClient.goals.start({
-          sessionId,
+          ...address,
+          slotVersion: slot.version,
           objective: "E2E_GOAL_REPLAY_CUTPOINT preserve one drive per command.",
         }),
       );
-      expect(started).toMatchObject({ status: "active", used: { runs: 0 } });
+      expect(started).toMatchObject({ status: "active", used: { runs: "0" } });
       await within(firstGate.arrived.promise, "the replayed Goal's first model request");
-      await nextSingleSessionChange(events, "goals.changed", session.card.session.id);
-      await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
+      await nextSingleSessionChange(events, "goals", session.card.session.id);
+      expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "active",
-        used: { runs: 0 },
+        used: { runs: "0" },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [expect.objectContaining({ status: "running" })],
       });
 
-      await expect(
-        callAfterCommitLoss("goals.stop", (faultClient) => faultClient.goals.stop(started)),
-      ).resolves.toBeUndefined();
+      const paused = await callAfterCommitLoss("goals.stop", (client) =>
+        client.goals.stop(started),
+      );
+      expect(paused.status).toBe("paused");
       await within(
         firstGate.closed.promise,
         "the replay-stopped Goal provider connection to close",
       );
       firstGate.release.resolve();
       fixture.providerGate = undefined;
-      await nextSingleSessionChange(events, "goals.changed", session.card.session.id);
-      await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
+      await nextSingleSessionChange(events, "goals", session.card.session.id);
+      expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "paused",
         reason: { code: "stoppedByUser" },
-        used: { runs: 1 },
+        used: { runs: "1" },
       });
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
           expect.objectContaining({
             status: "finished",
-            outcome: { kind: "canceled" },
+            outcome: { kind: "canceled", unresolved: [] },
           }),
         ],
       });
 
       resumedGate = createProviderGate("E2E_GOAL_REPLAY_CUTPOINT");
       fixture.providerGate = resumedGate;
-      await expect(
-        callAfterCommitLoss("goals.resume", (faultClient) => faultClient.goals.resume(started)),
-      ).resolves.toMatchObject({ status: "active", used: { runs: 1 } });
+      const resumed = await callAfterCommitLoss("goals.resume", (client) =>
+        client.goals.resume(paused),
+      );
+      expect(resumed).toMatchObject({ status: "active", used: { runs: "1" } });
       await within(resumedGate.arrived.promise, "the replayed Goal's resumed model request");
-      await nextSingleSessionChange(events, "goals.changed", session.card.session.id);
-      await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
+      await nextSingleSessionChange(events, "goals", session.card.session.id);
+      expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "active",
-        used: { runs: 1 },
+        used: { runs: "1" },
       });
       const resumedRuns = await fixture.client.runs.list({ sessionId });
       expect(resumedRuns.items).toHaveLength(2);
       expect(resumedRuns.items.filter((run) => run.status === "running")).toHaveLength(1);
       expect(resumedRuns.items.filter((run) => run.outcome?.kind === "canceled")).toHaveLength(1);
 
-      await expect(fixture.client.goals.stop(started)).resolves.toBeUndefined();
+      await expect(fixture.client.goals.stop(resumed)).resolves.toMatchObject({ status: "paused" });
       await within(resumedGate.closed.promise, "the cleanup Goal provider connection to close");
-      await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
+      expect((await fixture.client.goals.get(address)).current).toMatchObject({
         status: "paused",
-        used: { runs: 2 },
+        used: { runs: "2" },
       });
     } finally {
       firstGate.release.resolve();
@@ -100,92 +105,60 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
     }
   }, 30_000);
 
-  it("consumes one durable HITL answer when the resume stream acknowledgement is lost", async () => {
+  it("consumes one durable HITL answer when the response acknowledgement is lost", async () => {
     const session = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "HTTP HITL resume replay cutpoint",
     });
     const sessionId = asSessionId(session.card.session.id);
     const started = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: "E2E_HITL ask before replaying the answer." }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_HITL ask before replaying the answer." }],
     });
-    const runId = asRunId(started.result.runId);
-    const startEvents = await collectRunEvents(originalOpeningEvents(started));
-    expect(startEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-      interrupts: expect.arrayContaining([expect.anything()]),
-    });
-    const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    const question = pending.items[0]?.interrupts[0];
-    if (!question || question.type !== "question") {
-      throw new Error("Runtime did not persist the replay-cutpoint question");
-    }
-
+    const runId = asRunId(started.runId);
+    const set = await waitingSet(fixture.client, started);
     const gate = createProviderGate("E2E_HITL");
     fixture.providerGate = gate;
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["interrupts.changed"],
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "requests", sessionId: session.card.session.id }],
     });
-    const fault = faultStreamOpening("runs.respond");
-    const faultClient = fixture.createRuntimeClient(
-      fault.fetch,
-      "runtime-http-hitl-resume-cutpoint-e2e",
-    );
-
+    const fault = faultUnaryResponse("runs.respond", "afterCommit");
+    const faultClient = fixture.createRuntimeClient(fault.fetch);
     try {
-      const resumed = await faultClient.runs.respond({
-        runId,
-        responses: [
-          {
-            itemId: question.itemId,
-            response: { type: "answer", answers: [["Yes"]] },
-          },
-        ],
-      });
+      const resumed = await faultClient.runs.respond(answerText(set, "Yes"));
       expect(fault.attempts()).toBe(1);
-      expect(resumed.observation).toEqual({ type: "snapshot", sessionId });
+      expect(resumed.rootRunId).toBe(started.runId);
       await within(gate.arrived.promise, "the resumed model request");
-      const tail = await fixture.client.runs.subscribe({
-        runId,
-        segmentId: asSegmentId(resumed.result.segmentId),
-        snapshot: {},
-      });
-      expect(tail.result.snapshot?.interrupts).toEqual([]);
+      expect((await fixture.client.sessions.snapshot({ sessionId })).requests.items).toEqual([]);
       gate.release.resolve();
-      expect(resumed.result.runId).toBe(started.result.runId);
-      expect(resumed.result.segmentId).not.toBe(started.result.segmentId);
-      const resumeEvents = await collectRunEvents(tail.events);
-      expect(resumeEvents.at(-1)?.event).toMatchObject({
-        type: "segment.finished",
-        run: { status: "finished", outcome: { kind: "completed" } },
+      await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
+        status: "finished",
+        outcome: { kind: "completed" },
       });
       await expect(
-        nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.card.session.id),
+        nextSingleSessionChange(runtimeEvents, "requests", session.card.session.id),
       ).resolves.toMatchObject({
-        runIds: [runId],
+        ref: { type: "Run", id: runId },
       });
-      await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-        items: [],
-      });
-      const items = await fixture.client.items
-        .list({ scope: { type: "run", runId } })
-        .autoPagingToArray();
       expect(
-        items.filter(
-          (item) =>
-            item.type === "question" &&
-            item.status === "completed" &&
-            JSON.stringify(item.question?.answers) === JSON.stringify([["Yes"]]),
-        ),
-      ).toHaveLength(1);
+        (await fixture.client.requests.list({ ...sessionKey(set), rootRunId: runId })).items,
+      ).toEqual([]);
+      const items = await fixture.client.items
+        .list({ ...runKey(started), kind: ["question"] })
+        .autoPagingToArray();
+      expect(items).toMatchObject([
+        {
+          id: set.requests[0]!.itemId,
+          state: "settled",
+          body: { type: "prompt", decisions: [{ decision: "answer", values: [{ text: "Yes" }] }] },
+        },
+      ]);
       await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({
         items: [
           expect.objectContaining({
             id: runId,
             status: "finished",
-            outcome: { kind: "completed" },
+            outcome: { kind: "completed", unresolved: [] },
           }),
         ],
       });

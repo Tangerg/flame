@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -27,16 +26,19 @@ func TestModelPickerListsConfiguredProvidersAndKeepsHealthyCatalogs(t *testing.T
 			t.Fatalf("picker advertised unconfigured provider %q", model.Provider)
 		}
 	}
-	_, err = connection.UpdateProvider(t.Context(), models.UpdateProvider{
-		Provider: "openai-compatible",
-		BaseURL:  &models.ValueChange{Kind: protocol.ProviderConfigSet, Value: unavailable.URL + "/v1"},
-		APIKey:   &models.ValueChange{Kind: protocol.ProviderConfigSet, Value: "test-key"},
+	provider, err := connection.Provider(t.Context(), "openai-compatible")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = connection.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
+		Provider: provider.ID, Version: provider.Version, BaseURL: protocol.Set(unavailable.URL + "/v1"),
+		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	partial, err := connection.ListModels(t.Context())
-	if !errors.Is(err, protocol.ErrProviderError) || len(partial) != len(available) {
+	if !errors.Is(err, protocol.ErrCatalogUnavailable) || len(partial) != len(available) {
 		t.Fatalf("provider failure hid the working catalog: %d models, %v", len(partial), err)
 	}
 }

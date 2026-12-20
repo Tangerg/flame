@@ -29,6 +29,14 @@ export function createMemoryTransport(): MemoryTransport {
   };
 
   return {
+    content: {
+      async stage() {
+        throw new Error("Memory transport cannot stage Runtime content");
+      },
+      async read() {
+        throw new Error("Memory transport cannot read Runtime content");
+      },
+    },
     async send(msg) {
       if (channel.closed) throw new Error("transport closed");
       sent.push(msg);

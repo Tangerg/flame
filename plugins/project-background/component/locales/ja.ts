@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const ja = {
+  previousPage: "前のページ",
+  nextPage: "次のページ",
   title: "バックグラウンド作業",
   loading: "読み込み中…",
   settings: "バックグラウンド設定",

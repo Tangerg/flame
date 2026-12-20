@@ -10,6 +10,7 @@ import {
   CursorPager,
   failureText,
   useContextState,
+  contributionTopic,
   observeRuntimeSnapshot,
   type ComponentContext,
   type PageDirection,
@@ -159,12 +160,13 @@ export function useDeliverables(context: ComponentContext) {
     if (!signal.aborted) setInvalidation({ source: signal });
   }, [signal]);
   useEffect(
-    () => observeRuntimeSnapshot(
-      context,
-      { topics: ["plugins.dataChanged"] },
-      refresh,
-      fail,
-    ),
+    () =>
+      observeRuntimeSnapshot(
+        context,
+        { topics: [contributionTopic(context)] },
+        refresh,
+        fail,
+      ),
     [context, refresh, fail],
   );
   const current = invalidation?.source === signal ? invalidation : undefined;

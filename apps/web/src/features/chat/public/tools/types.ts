@@ -14,7 +14,7 @@ export interface ToolResultRendererSpec {
   title: Label;
   localizedTitles?: Readonly<Record<string, string>>;
   installationId: string;
-  selector: Exclude<PluginRendererSelector, { type: "fileExtension" }>;
+  selector: Exclude<PluginRendererSelector, { kind: "fileExtension" }>;
   inlineResult?: boolean;
   component: ComponentType<ToolPreviewProps & { fallback: ReactNode }>;
 }

@@ -17,7 +17,7 @@ import (
 type projectedError struct {
 	kind    error
 	source  error
-	problem *protocol.ProblemData
+	problem *protocol.FailureData
 }
 
 func (p projectedError) Error() string {
@@ -72,22 +72,17 @@ func classifyError(err error) error {
 		source error
 		target error
 	}{
-		{protocol.ErrSessionNotFound, conversation.ErrSessionNotFound},
-		{protocol.ErrRunNotFound, conversation.ErrRunNotFound},
-		{protocol.ErrInterruptNotOpen, conversation.ErrInterruptNotOpen},
-		{protocol.ErrStaleSegment, conversation.ErrStaleSegment},
+		{protocol.ErrNotFound, conversation.ErrNotFound},
+		{protocol.ErrRequestClosed, conversation.ErrRequestClosed},
 		{protocol.ErrRunWaiting, conversation.ErrRunWaiting},
 		{protocol.ErrRunFinished, conversation.ErrRunFinished},
-		{protocol.ErrReplayCursorInvalid, conversation.ErrReplayCursorInvalid},
-		{protocol.ErrReplayUnavailable, conversation.ErrReplayUnavailable},
-		{protocol.ErrSessionHasActiveRun, conversation.ErrSessionHasActiveRun},
 		{protocol.ErrSessionBusy, conversation.ErrSessionBusy},
-		{protocol.ErrPluginChanged, conversation.ErrPluginChanged},
-		{protocol.ErrRevisionConflict, conversation.ErrRevisionConflict},
-		{protocol.ErrIdempotencyInProgress, conversation.ErrCommandInProgress},
-		{protocol.ErrIdempotencyConflict, conversation.ErrCommandConflict},
-		{protocol.ErrIdempotencyStoreMismatch, conversation.ErrCommandStoreMismatch},
-		{protocol.ErrCapabilityNotNeg, conversation.ErrIncompatibleRuntime},
+		{protocol.ErrSourceChanged, conversation.ErrPluginChanged},
+		{protocol.ErrVersionConflict, conversation.ErrRevisionConflict},
+		{protocol.ErrCommandProcessing, conversation.ErrCommandInProgress},
+		{protocol.ErrKeyConflict, conversation.ErrCommandConflict},
+		{protocol.ErrScopeMismatch, conversation.ErrCommandStoreMismatch},
+		{protocol.ErrCapabilityUnavailable, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrRevisionMismatch, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrVcsUnavailable, workspace.ErrVersionControlUnavailable},
 		{runtimeclient.ErrClosed, authoring.ErrCommandNotDispatched},
@@ -105,10 +100,10 @@ func classifyError(err error) error {
 	if errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || transportFailure {
 		kind = errors.Join(kind, authoring.ErrCommandOutcomeUnknown)
 	}
-	var problem *protocol.ProblemData
+	var problem *protocol.FailureData
 	if source, ok := errors.AsType[protocol.Failure](err); ok {
 		data := source.Problem()
-		problem = failure.Clone(&data)
+		problem = &data
 	}
 	if kind == nil && problem == nil {
 		return err

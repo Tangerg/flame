@@ -1,6 +1,7 @@
 package operation
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,19 +23,32 @@ var replayNamespacePattern = fmt.Sprintf(
 
 var errIdempotencyNamespaceForm = errors.New("idempotency namespace must use the canonical idp lowercase-hex form")
 
-type ReplayNamespace struct{ text string }
+// The store and its writable generation survive process restarts. Renewing a
+// grant or a Realm must not change the principal's command or receipt domain.
+type StoreIdentity struct {
+	ID, Generation string
+}
 
-func ParseReplayNamespace(text string) (ReplayNamespace, error) {
+func (i StoreIdentity) Validate() error {
+	for _, value := range []string{i.ID, i.Generation} {
+		if err := identity.ValidateLowercaseHex(value, replayNamespaceHexCharacters); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (i StoreIdentity) Scope(ctx context.Context) string {
+	source := ScopedKey(ctx, i.ID+"\x00"+i.Generation)
+	return ReplayNamespacePrefix + scopedIdentity("flame.scope", source)[:replayNamespaceHexCharacters]
+}
+
+func ValidateReplayNamespace(text string) error {
 	digest, ok := strings.CutPrefix(text, ReplayNamespacePrefix)
-	if !ok {
-		return ReplayNamespace{}, errIdempotencyNamespaceForm
+	if !ok || identity.ValidateLowercaseHex(digest, replayNamespaceHexCharacters) != nil {
+		return errIdempotencyNamespaceForm
 	}
-	if err := identity.ValidateLowercaseHex(digest, replayNamespaceHexCharacters); err != nil {
-		return ReplayNamespace{}, errIdempotencyNamespaceForm
-	}
-	return ReplayNamespace{text: text}, nil
+	return nil
 }
 
 func ReplayNamespacePattern() string { return replayNamespacePattern }
-
-func (i ReplayNamespace) String() string { return i.text }

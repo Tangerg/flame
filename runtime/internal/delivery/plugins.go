@@ -2,182 +2,111 @@ package delivery
 
 import (
 	"context"
-	"iter"
+	"reflect"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
-	pluginsNotifyChange         Name = "host.invalidate"
-	PluginsList                 Name = "plugins.list"
-	PluginsContract             Name = "plugins.contract"
-	PluginsRelease              Name = "plugins.release"
-	PluginsListBrowserRetention Name = "plugins.retention"
-	PluginsCall                 Name = "plugins.call"
-	PluginsGetCommand           Name = "plugins.getCommand"
-	PluginsStream               Name = "plugins.stream"
-	BindingsResolve             Name = "bindings.resolve"
-	PluginsResolvePoint         Name = "bindings.point"
-	PluginsOpenBrowserRealm     Name = "host.openRealm"
-	PluginsAcquireComponent     Name = "host.acquire"
-	PluginsCloseBrowserRealm    Name = "host.seal"
-	PluginsReadResource         Name = "plugins.asset"
-	PluginsReadLocale           Name = "plugins.locale"
-	PluginsListProviders        Name = "bindings.roles"
-	PluginsSelectProvider       Name = "bindings.choose"
-	pluginsListCompositions     Name = "bindings.compositions"
-	PluginsSetComposition       Name = "bindings.compose"
-	PluginsInstall              Name = "plugins.install"
-	PluginsStage                Name = "plugins.stage"
-	PluginsSelect               Name = "plugins.select"
-	PluginsSetReleaseTracking   Name = "plugins.track"
-	PluginsConfigure            Name = "plugins.configure"
-	PluginsSetEnablement        Name = "plugins.setEnabled"
-	PluginsUninstall            Name = "plugins.uninstall"
+	HostInvalidate            Name = "host.invalidate"
+	PluginsCatalog            Name = "plugins.catalog"
+	PluginsList               Name = "plugins.list"
+	PluginsContract           Name = "plugins.contract"
+	PluginsRelease            Name = "plugins.release"
+	PluginsRetention          Name = "plugins.retention"
+	PluginsCall               Name = "plugins.call"
+	PluginsStream             Name = "plugins.stream"
+	BindingsResolve           Name = "bindings.resolve"
+	BindingsPoint             Name = "bindings.point"
+	HostOpenRealm             Name = "host.openRealm"
+	HostAcquire               Name = "host.acquire"
+	HostSeal                  Name = "host.seal"
+	PluginsAsset              Name = "plugins.asset"
+	PluginsReadLocale         Name = "plugins.locale"
+	BindingsRoles             Name = "bindings.roles"
+	BindingsChoose            Name = "bindings.choose"
+	BindingsCompositions      Name = "bindings.compositions"
+	BindingsCompose           Name = "bindings.compose"
+	PluginsInstall            Name = "plugins.install"
+	PluginsStage              Name = "plugins.stage"
+	PluginsSelect             Name = "plugins.select"
+	PluginsSetReleaseTracking Name = "plugins.track"
+	PluginsConfigure          Name = "plugins.configure"
+	PluginsSetEnablement      Name = "plugins.setEnabled"
+	PluginsUninstall          Name = "plugins.uninstall"
 )
 
-func pluginErrors() []string {
-	return []string{protocol.ErrPluginUnavailable.
-		Error(), protocol.ErrPluginNotFound.
-		Error(), protocol.ErrPluginInUse.
-		Error(), protocol.ErrPluginDisabled.
-		Error(), protocol.ErrSourceChanged.
-		Error(), protocol.ErrPluginCommandRetired.
-		Error(),
+func registerPlugins(r *Registry) {
+
+	registerRealmCommand(r, HostOpenRealm, "OpenRealm", (*Handler).openRealm)
+	registerRealmCommand(r, HostAcquire, "AcquireComponent", (*Handler).acquireComponent, protocol.ErrComponentInvalid, protocol.ErrBindingStale)
+	registerRealmCommand(r, HostSeal, "SealRealm", (*Handler).sealRealm)
+	r.registerExtension(PluginsStream, "StreamPlugin", plugins.Streaming)
+	r.command(MethodMeta{
+		Name: HostInvalidate, GoName: "InvalidateContribution", CapabilityRules: requires(protocol.FeaturePlugins),
+		Errors: []error{protocol.ErrBindingStale},
+	}, atomicReplay((*Handler).commitInvalidation))
+
+	r.query(MethodMeta{Name: PluginsAsset, GoName: "ReadPluginAsset", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrReleaseUnavailable, protocol.ErrAssetForbidden, protocol.ErrBindingStale}}, (*Handler).ReadPluginAsset)
+	r.query(MethodMeta{Name: PluginsReadLocale, GoName: "ReadPluginLocale", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrLocaleMissing, protocol.ErrReleaseUnavailable}}, (*Handler).ReadPluginLocale)
+	r.query(MethodMeta{Name: BindingsPoint, GoName: "ResolvePluginPoint", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrTargetInvalid, protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolvePluginPoint)
+	r.query(MethodMeta{Name: BindingsResolve, GoName: "ResolveBindings", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolveBindings)
+	r.registerExtension(PluginsCall, "CallPlugin", plugins.Unary)
+	r.query(MethodMeta{Name: BindingsRoles, GoName: "ListRoles", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListRoles)
+	r.command(MethodMeta{Name: BindingsChoose, GoName: "ChooseRole", Result: reflect.TypeFor[*protocol.Role](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrRoleInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitRole))
+	r.query(MethodMeta{Name: BindingsCompositions, GoName: "ListCompositions", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListCompositions)
+	r.command(MethodMeta{Name: BindingsCompose, GoName: "Compose", Result: reflect.TypeFor[*protocol.Composition](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrCompositionInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitComposition))
+	r.query(MethodMeta{Name: PluginsRetention, GoName: "ListRetention", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListRetention)
+	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).GetPluginContract)
+	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrReleaseUnavailable}}, (*Handler).GetPluginRelease)
+
+	r.query(MethodMeta{Name: PluginsCatalog, GoName: "ListPluginCatalog", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrCatalogUnavailable}}, (*Handler).ListPluginCatalog)
+	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListPlugins)
+	installation := reflect.TypeFor[*protocol.PluginInstallation]()
+	meta := func(name Name, goName string, result reflect.Type, failures ...error) MethodMeta {
+		if name != PluginsInstall {
+			failures = append(failures, protocol.ErrNotFound)
+		}
+		return MethodMeta{Name: name, GoName: goName, Result: result, CapabilityRules: requires(protocol.FeaturePlugins), Errors: failures}
 	}
+	r.command(meta(PluginsInstall, "InstallPlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrIsolationUnavailable, protocol.ErrContentGone), atomicReplay((*Handler).commitPluginInstall))
+	r.command(meta(PluginsStage, "StagePlugin", installation, protocol.ErrPackageInvalid, protocol.ErrSourceUntrusted, protocol.ErrPluginInUse), atomicReplay((*Handler).commitPluginStage))
+	r.command(meta(PluginsSelect, "SelectPlugin", installation, protocol.ErrReleaseUnavailable, protocol.ErrDependencyMissing, protocol.ErrContractInvalid, protocol.ErrGrantRequired), atomicReplay((*Handler).commitPluginSelection))
+	r.command(meta(PluginsSetReleaseTracking, "SetPluginReleaseTracking", installation, protocol.ErrSourceUntrusted, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginReleaseTracking))
+	r.command(meta(PluginsConfigure, "ConfigurePlugin", installation, protocol.ErrConfigInvalid, protocol.ErrSecretInvalid, protocol.ErrPluginInUse, protocol.ErrSourceChanged), atomicReplay((*Handler).commitPluginConfiguration))
+	r.command(meta(PluginsSetEnablement, "SetPluginEnablement", installation, protocol.ErrConfigInvalid, protocol.ErrDependencyMissing, protocol.ErrGrantRequired, protocol.ErrReleaseUnavailable), atomicReplay((*Handler).commitPluginEnablement))
+	r.command(meta(PluginsUninstall, "UninstallPlugin", reflect.TypeFor[*protocol.Removed](), protocol.ErrPluginInUse, protocol.ErrEffectUnresolved, protocol.ErrDependencyInUse), atomicReplay((*Handler).commitPluginUninstall))
 }
 
-func registerPlugins(r *Registry) {
-	r.command(MethodMeta{Name: PluginsOpenBrowserRealm, GoName: "OpenPluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
-		OpenPluginBrowserRealm(context.Context, protocol.OpenPluginBrowserRealmRequest) (*protocol.PluginBrowserSession, error)
-	}, ctx context.Context, in protocol.OpenPluginBrowserRealmRequest) (*protocol.PluginBrowserSession, error) {
-		return s.OpenPluginBrowserRealm(ctx, in)
-	})
-	r.command(MethodMeta{Name: PluginsAcquireComponent, GoName: "AcquirePluginComponent", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
-		AcquirePluginComponent(context.Context, protocol.AcquirePluginComponentRequest) (*protocol.PluginBrowserUseGrant, error)
-	}, ctx context.Context, in protocol.AcquirePluginComponentRequest) (*protocol.PluginBrowserUseGrant, error) {
-		return s.AcquirePluginComponent(ctx, in)
-	})
-	r.commandAck(MethodMeta{Name: PluginsCloseBrowserRealm, GoName: "ClosePluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
-		ClosePluginBrowserRealm(context.Context, protocol.ClosePluginBrowserRealmRequest) error
-	}, ctx context.Context, in protocol.ClosePluginBrowserRealmRequest) error {
-		return s.ClosePluginBrowserRealm(ctx, in)
-	})
-	r.query(MethodMeta{Name: PluginsGetCommand, GoName: "GetPluginCommand", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		GetPluginCommand(context.Context, protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error)
-	}, ctx context.Context, in protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
-		return s.GetPluginCommand(ctx, in)
-	})
-	r.streamExtension(MethodMeta{Name: PluginsStream, GoName: "StreamPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: append(pluginErrors(), protocol.ErrAudienceForbidden.Error())}, func(s interface {
-		PreparePluginStream(context.Context, protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error), error)
-	}, ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error), error) {
-		return s.PreparePluginStream(ctx, in)
-	})
-	r.notice(MethodMeta{
-		Name: pluginsNotifyChange, GoName: "NotifyPluginChange", CapabilityRules: requires(protocol.FeaturePlugins),
-		Errors: []string{protocol.ErrPluginUnavailable.Error()},
-	}, func(service interface {
-		NotifyPluginChange(context.Context, protocol.PluginChangeNotice) error
-	}, ctx context.Context, request protocol.PluginChangeNotice) error {
-		return service.NotifyPluginChange(ctx, request)
-	})
-
-	r.query(MethodMeta{Name: PluginsReadResource, GoName: "ReadPluginResource", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ReadPluginResource(context.Context, protocol.ReadPluginResourceRequest) (*protocol.PluginResource, error)
-	}, ctx context.Context, in protocol.ReadPluginResourceRequest) (*protocol.PluginResource, error) {
-		return s.ReadPluginResource(ctx, in)
-	})
-	r.query(MethodMeta{Name: PluginsReadLocale, GoName: "ReadPluginLocale", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ReadPluginLocale(context.Context, protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error)
-	}, ctx context.Context, in protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error) {
-		return s.ReadPluginLocale(ctx, in)
-	})
-	r.query(MethodMeta{Name: PluginsResolvePoint, GoName: "ResolvePluginPoint", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error)
-	}, ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
-		return s.ResolvePluginPoint(ctx, in)
-	})
-	r.query(MethodMeta{Name: BindingsResolve, GoName: "ResolveBindings", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrContractInvalid.Error(), protocol.ErrSourceChanged.Error(), protocol.ErrPluginUnavailable.Error(), protocol.ErrPluginDisabled.Error()}}, func(s interface {
-		ResolveBindings(context.Context, protocol.ResolveBindingsRequest) (*protocol.Resolved, error)
-	}, ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
-		return s.ResolveBindings(ctx, in)
-	})
-	r.extension(MethodMeta{Name: PluginsCall, GoName: "CallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: append(pluginErrors(), protocol.ErrAudienceForbidden.Error())}, func(s interface {
-		PreparePluginCall(context.Context, protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error)
-	}, ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error) {
-		return s.PreparePluginCall(ctx, in)
-	})
-	r.query(MethodMeta{Name: PluginsListProviders, GoName: "ListPluginProviders", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginProviders(context.Context) (*protocol.List[protocol.PluginProviderSelection], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginProviderSelection], error) {
-		return s.ListPluginProviders(ctx)
-	})
-	r.command(MethodMeta{Name: PluginsSelectProvider, GoName: "SelectPluginProvider", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		SelectPluginProvider(context.Context, protocol.SelectPluginProviderRequest) (*protocol.PluginProviderSelection, error)
-	}, ctx context.Context, in protocol.SelectPluginProviderRequest) (*protocol.PluginProviderSelection, error) {
-		return s.SelectPluginProvider(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginProviderSelection))
-	r.query(MethodMeta{Name: pluginsListCompositions, GoName: "ListPluginCompositions", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginCompositions(context.Context) (*protocol.List[protocol.PluginComposition], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginComposition], error) {
-		return s.ListPluginCompositions(ctx)
-	})
-	r.command(MethodMeta{Name: PluginsSetComposition, GoName: "SetPluginComposition", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		SetPluginComposition(context.Context, protocol.SetPluginCompositionRequest) (*protocol.PluginComposition, error)
-	}, ctx context.Context, in protocol.SetPluginCompositionRequest) (*protocol.PluginComposition, error) {
-		return s.SetPluginComposition(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginComposition))
-
-	r.query(MethodMeta{Name: PluginsListBrowserRetention, GoName: "ListPluginBrowserRetention", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginBrowserRetention(context.Context) (*protocol.List[protocol.PluginBrowserRetention], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginBrowserRetention], error) {
-		return s.ListPluginBrowserRetention(ctx)
-	})
-	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrSourceChanged.Error(), protocol.ErrContractInvalid.Error()}}, (*Handler).GetPluginContract)
-	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrReleaseUnavailable.Error()}}, (*Handler).GetPluginRelease)
-	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPlugins(context.Context) (*protocol.List[protocol.PluginInstallation], error)
-	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginInstallation], error) {
-		return s.ListPlugins(ctx)
-	})
-	r.command(MethodMeta{Name: PluginsInstall, GoName: "InstallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		InstallPlugin(context.Context, protocol.InstallPluginRequest) (*protocol.PluginReleaseRef, error)
-	}, ctx context.Context, in protocol.InstallPluginRequest) (*protocol.PluginReleaseRef, error) {
-		return s.InstallPlugin(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginInstall))
-	r.command(MethodMeta{Name: PluginsStage, GoName: "StagePlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		StagePlugin(context.Context, protocol.StagePluginRequest) (*protocol.PluginReleaseRef, error)
-	}, ctx context.Context, in protocol.StagePluginRequest) (*protocol.PluginReleaseRef, error) {
-		return s.StagePlugin(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginStage))
-	r.command(MethodMeta{Name: PluginsSelect, GoName: "SelectPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		SelectPlugin(context.Context, protocol.PluginReleaseRef) (*protocol.PluginReleaseRef, error)
-	}, ctx context.Context, in protocol.PluginReleaseRef) (*protocol.PluginReleaseRef, error) {
-		return s.SelectPlugin(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginSelection))
-	r.command(MethodMeta{Name: PluginsSetReleaseTracking, GoName: "SetPluginReleaseTracking", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginReleaseTracking, error)
-	}, ctx context.Context, in protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginReleaseTracking, error) {
-		return s.SetPluginReleaseTracking(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginReleaseTracking))
-	r.command(MethodMeta{Name: PluginsConfigure, GoName: "ConfigurePlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest) (*protocol.PluginReleaseRef, error)
-	}, ctx context.Context, in protocol.ConfigurePluginRequest) (*protocol.PluginReleaseRef, error) {
-		return s.ConfigurePlugin(ctx, in)
-	}).withOwnedReplay((*Handler).replayPluginConfiguration)
-	r.command(MethodMeta{
-		Name: PluginsSetEnablement, GoName: "SetPluginEnablement",
-		CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(),
-	}, func(s interface {
-		SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest) (*protocol.PluginEnablement, error)
-	}, ctx context.Context, in protocol.SetPluginEnablementRequest) (*protocol.PluginEnablement, error) {
-		return s.SetPluginEnablement(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginEnablement))
-	r.commandAck(MethodMeta{Name: PluginsUninstall, GoName: "UninstallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		UninstallPlugin(context.Context, protocol.PluginRequest) error
-	}, ctx context.Context, in protocol.PluginRequest) error {
-		return s.UninstallPlugin(ctx, in)
-	}).withOwnedReplay(atomicReplay((*Handler).commitPluginUninstall))
+func (r *Registry) registerExtension(name Name, goName string, delivery plugins.Delivery) {
+	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrBindingStale, protocol.ErrTargetInvalid, protocol.ErrOperationUnknown, protocol.ErrContractInvalid, protocol.ErrPluginRefused, protocol.ErrPluginUnavailable, protocol.ErrNotFound},
+		Operation: OperationExtension, Idempotency: idempotencyOwnerPlugin, Pagination: paginationNone,
+		Params: reflect.TypeFor[protocol.CallPluginRequest](), Kind: kindUnary, Result: reflect.TypeFor[*protocol.PluginOutput]()}
+	if delivery == plugins.Streaming {
+		meta.Kind = KindStream
+		meta.Result = reflect.TypeFor[*protocol.PluginStart]()
+		meta.Event = reflect.TypeFor[protocol.PluginStreamEvent]()
+	}
+	registered := r.add(meta, nil)
+	registered.prepare = func(handler *Handler, ctx context.Context, parameters any) (*Method, error) {
+		request := parameters.(protocol.CallPluginRequest)
+		call, err := handler.preparePlugin(ctx, request, delivery)
+		if err != nil {
+			return nil, err
+		}
+		resolved := cloneMethodMeta(registered.Meta)
+		switch call.Kind() {
+		case frame.Query:
+			resolved.Operation = OperationQuery
+			resolved.Idempotency = idempotencyNone
+		case frame.Command:
+			resolved.Operation = OperationCommand
+		default:
+			return nil, protocol.ErrContractInvalid
+		}
+		return &Method{Meta: resolved, plugin: call}, nil
+	}
 }

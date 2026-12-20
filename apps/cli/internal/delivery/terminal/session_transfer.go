@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/sessionartifact"
@@ -17,20 +18,19 @@ func availableWithSessionTransfer(a *app) extensions.CommandAvailability {
 	return availableWithRuntimeFeature(a, protocol.FeatureSessionExport)
 }
 
-type sessionImport struct {
-	path     string
-	artifact session.Document
-}
-
 func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() bool) error {
 	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
-	l.root.message("reading session artifact")
+	workspaceID := l.state.current.Workspace.ID
+	l.root.message("checking session archive")
 	started := l.tasks.session(sessionOutputOperation,
-		func(context.Context) (sessionImport, error) {
+		func(ctx context.Context) (protocol.RestorePreview, error) {
 			artifact, err := sessionartifact.Store{}.Load(workspace, path)
-			return sessionImport{path: path, artifact: artifact}, err
+			if err != nil {
+				return protocol.RestorePreview{}, err
+			}
+			return l.runtime.PreviewImport(ctx, artifact, workspaceID)
 		},
-		func(prepared sessionImport, err error) {
+		func(prepared protocol.RestorePreview, err error) {
 			if err != nil {
 				l.root.message("import session failed: " + err.Error())
 				return
@@ -39,14 +39,14 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 				l.root.message("import canceled because its plugin view was withdrawn")
 				return
 			}
-			l.confirm.askWhile(
-				"Import session",
-				"Import "+prepared.path+"? An existing session with the artifact ID will be replaced.",
-				"Import and replace",
-				"",
-				admitted,
-				func() { l.importSession(prepared.artifact) },
-			)
+			action := "Import"
+			detail := fmt.Sprintf("Create session %s", prepared.SessionID)
+			if existing := prepared.Existing; existing != nil {
+				action = "Import and replace"
+				detail = fmt.Sprintf("Replace session %s, history %s", existing.SessionID, existing.HistoryID)
+			}
+			detail += fmt.Sprintf(" in workspace %s from %s? %d runs, %d items, %d unresolved effects.", prepared.WorkspaceID, path, prepared.Roots, prepared.Items, len(prepared.Unresolved))
+			l.confirm.askWhile("Import session", detail, action, "", admitted, func() { l.importSession(prepared) })
 		},
 	)
 	if !started {
@@ -55,10 +55,10 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 	return nil
 }
 
-func (l *sessionLifecycle) importSession(artifact session.Document) {
+func (l *sessionLifecycle) importSession(preview protocol.RestorePreview) {
 	text := sessionChangeText{working: "importing session", committed: "imported session"}
 	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
-		imported, err := l.runtime.ImportSession(ctx, session.ImportRequest{Artifact: artifact})
+		imported, err := l.runtime.ImportSession(ctx, preview)
 		return sessionMutationResult{session: imported}, err
 	})
 }
@@ -68,12 +68,12 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 	if err != nil {
 		return err
 	}
-	sessionID := l.state.current.ID
+	key := protocol.SessionKey{SessionID: l.state.current.ID, HistoryID: l.state.current.HistoryID}
 	workspace := authoringDirectory(l.localDirectory, l.state.current.Workspace.Path)
 	title := l.state.current.Title
 	started := l.tasks.application(sessionOutputOperation,
 		func(ctx context.Context) (session.Document, error) {
-			return l.runtime.ExportSession(ctx, session.ExportRequest{SessionID: sessionID, Format: format})
+			return l.runtime.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: key, Format: format})
 		},
 		func(document session.Document, err error) {
 			if err != nil {

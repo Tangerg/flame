@@ -25,16 +25,25 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	connection, session := openSessionNavigationRuntime(t)
 	remote := httptest.NewServer(http.HandlerFunc(serveAuthorizationFixture))
 	t.Cleanup(remote.Close)
-	server := mcp.UserServer("authorization-evidence")
-	candidate := protocol.MCPServerCandidate{
-		Name: server.Name, Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL},
-		HandshakeSeconds: 0,
+	const name = "authorization-evidence"
+	candidate := protocol.MCPServerDraft{
+		Name: name, Enabled: true,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
+		HandshakeMS: 5000,
 	}
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
+	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate, mutation.Initial); err != nil {
 		t.Fatal(err)
 	}
 
+	servers, err := connection.Servers(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	configured, err := mcp.Resolve(servers, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := configured.ID
 	references := make(chan mcp.AuthorizationReference, 2)
 	service := &lostMCPAuthorizationReply{Connection: connection, references: references}
 	config := sessionNavigationConfig(service, session)
@@ -48,14 +57,14 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	}
 	command("/mcp")
 	host.Shows(t, "MCP servers")
-	host.Shows(t, server.Name)
-	host.Until(t, server.Name+" to connect", func() bool {
+	host.Shows(t, name)
+	host.Until(t, name+" to connect", func() bool {
 		servers, err := connection.Servers(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		return slices.ContainsFunc(servers, func(entry protocol.MCPServer) bool {
-			return entry.ID == server && entry.Status.Type == protocol.MCPServerConnected
+			return entry.ID == server && entry.State == protocol.MCPServerReady
 		})
 	})
 	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Ctrl}) {
@@ -63,7 +72,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	}
 	host.Shows(t, "Find in the reader")
 	candidate.Name, candidate.Enabled = "a-refresh", false
-	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate); err != nil {
+	if err := connection.CreateServer(t.Context(), mutation.NewCommandID(), candidate, mutation.Initial); err != nil {
 		t.Fatal(err)
 	}
 	host.Shows(t, candidate.Name)
@@ -76,7 +85,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 		t.Fatal("terminal refused to close the MCP directory")
 	}
 	host.Shows(t, "Ask flame")
-	start := "/" + mcpAuthorizationCommand + " " + server.Name
+	start := "/" + mcpAuthorizationCommand + " " + name
 	command(start)
 	host.Shows(t, "repeat "+start)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -97,9 +106,9 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	if recovered != initial {
 		t.Fatalf("retry created authorization %q after Runtime accepted %q", recovered.ID, initial.ID)
 	}
-	host.Shows(t, "succeeded")
+	host.Shows(t, "connected")
 	attempt, err := connection.GetAuthorization(ctx, initial)
-	if err != nil || attempt.Status.Type != protocol.MCPAuthorizationAttemptSucceeded {
+	if err != nil || attempt.Attempt.State != protocol.MCPAuthorizationConnected {
 		t.Fatalf("Runtime authorization %q did not settle: %+v, %v", initial.ID, attempt, err)
 	}
 	if !host.Press(input.Esc) {
@@ -111,7 +120,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	if next == initial || next.Server != server {
 		t.Fatalf("settled command did not release the server for a new authorization: %+v", next)
 	}
-	host.Shows(t, "succeeded")
+	host.Shows(t, "connected")
 }
 
 type lostMCPAuthorizationReply struct {
@@ -120,8 +129,8 @@ type lostMCPAuthorizationReply struct {
 	injected   atomic.Bool
 }
 
-func (l *lostMCPAuthorizationReply) StartAuthorization(ctx context.Context, commandID authoring.CommandID, server protocol.MCPServerID) (mcp.AuthorizationReference, error) {
-	reference, err := l.Connection.StartAuthorization(ctx, commandID, server)
+func (l *lostMCPAuthorizationReply) StartAuthorization(ctx context.Context, commandID authoring.CommandID, server protocol.MCPServerTarget, mode mutation.Delivery) (mcp.AuthorizationReference, error) {
+	reference, err := l.Connection.StartAuthorization(ctx, commandID, server, mode)
 	if err != nil {
 		return reference, err
 	}

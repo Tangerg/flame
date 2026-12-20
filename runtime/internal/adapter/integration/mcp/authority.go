@@ -29,6 +29,11 @@ func (t authorizedTool) SourceFingerprint() framevalue.Digest { return t.source.
 func (t authorizedTool) ServerSummary() string                { return t.source.ServerSummary() }
 
 func (t authorizedTool) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
+	release, err := t.pool.admit(t.source.server.ID(), false)
+	if err != nil {
+		return toolcontract.Result{}, rejected("source is being removed")
+	}
+	defer release()
 	if err := t.verifySource(ctx); err != nil {
 		return toolcontract.Result{}, err
 	}

@@ -78,10 +78,10 @@ func (c *ExternalConnector) settleAuthorizationStart(ctx context.Context, u *con
 	settlement.Complete = func(ctx context.Context) error {
 		defer func() {
 			if err := u.lease.Close(); err != nil {
-				slog.ErrorContext(ctx, "mcp: release authorization connector", telemetry.MCPServer(settlement.Server.String()), telemetry.Error(err))
+				slog.ErrorContext(ctx, "mcp: release authorization connector", telemetry.MCPServer(settlement.Attempt.Server.String()), telemetry.Error(err))
 			}
 		}()
-		payload, err := c.receipts.Authorization(settlement.AttemptID, settlement.Refusal)
+		payload, err := c.receipts.Authorization(settlement.Attempt, settlement.Refusal)
 		if err != nil {
 			return errors.Join(operation.ErrOutcomePending, err)
 		}
@@ -102,14 +102,21 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 	if err != nil {
 		return nil, err
 	}
-	settlement := &mcpapp.AuthorizationStartSettlement{Server: server}
-	switch decision {
-	case wire.StartUnavailable:
+	created, started := decision.StartTime()
+	settlement := &mcpapp.AuthorizationStartSettlement{Attempt: mcpapp.AuthorizationAttempt{Server: server, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
+	switch {
+	case decision == wire.StartUnavailable:
 		settlement.Refusal = mcpapp.ErrUnknownServer
-	case wire.StartRetired:
+	case decision == wire.StartRetired:
 		settlement.Refusal = mcpapp.ErrAuthorizationStartRetired
-	case wire.StartAccepted:
-		settlement.AttemptID, err = mcpapp.ParseAuthorizationAttemptID(intent.Start.AttemptID)
+	case decision.Active() != "":
+		id, err := mcpapp.ParseAuthorizationAttemptID(decision.Active())
+		if err != nil {
+			return nil, err
+		}
+		settlement.Refusal = mcpapp.AuthorizationConflict{ID: id}
+	case started:
+		settlement.Attempt.ID, err = mcpapp.ParseAuthorizationAttemptID(intent.Start.AttemptID)
 		if err != nil {
 			return nil, err
 		}
@@ -119,7 +126,7 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 	if settlement.Refusal != nil || intent.Start.Epoch != u.epoch {
 		return settlement, nil
 	}
-	id := settlement.AttemptID
+	id := settlement.Attempt.ID
 	if replay {
 		attempt, err := c.readAuthorization(ctx, u, id, name, intent.Start.Epoch)
 		switch {
@@ -138,7 +145,7 @@ func (c *ExternalConnector) authorizationStartSettlement(ctx context.Context, u 
 		return nil, err
 	}
 	settlement.Transport = &mcpapp.AuthorizationTransport{
-		Recipient: intent.Recipient,
+		Grant: mcpapp.AuthorizationGrant{ID: id, Recipient: intent.Recipient, Owner: intent.Owner, ExpiresAt: settlement.Attempt.ExpiresAt()},
 		Report: func(ctx context.Context, status mcpapp.AuthorizationAttemptStatus) error {
 			return c.recordAuthorizationFinish(ctx, mcpapp.AuthorizationFinish{ID: id, Invocation: invocation, Outcome: wire.Outcome(status)})
 		},

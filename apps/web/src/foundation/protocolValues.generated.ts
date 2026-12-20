@@ -10,11 +10,7 @@ export type ApprovalMode = "safe" | "balanced" | "auto" | "yolo";
 
 export type ApprovalRuleDecision = "allow" | "deny";
 
-export type FileEntryType = "file" | "dir" | "symlink";
-
-export type InterruptType = "approval" | "question";
-
-export type ItemStatus = "running" | "completed" | "incomplete";
+export type FileKind = "file" | "directory" | "symlink";
 
 export type LossReason =
   | "restart"
@@ -32,7 +28,7 @@ export type ApprovalRuleScope = "session" | "workspace" | "global";
 
 export type ResultShape = "search" | "patch" | "command";
 
-export type RestoreType = "history" | "files" | "both";
+export type RollbackScope = "history" | "files" | "historyAndFiles";
 
 export type RunStatus = "running" | "waiting" | "finished";
 
@@ -40,50 +36,68 @@ export type SessionStatus = "running" | "waiting" | "idle" | "stopping" | "recov
 
 export type ToolCategory = "shell" | "edit" | "read" | "search" | "task";
 
-export type UnresolvedEffectCause = "termination" | "runtimeFailure";
+export type BuiltinToolName =
+  | "apply_patch"
+  | "ask_user"
+  | "create_goal"
+  | "delegate_task"
+  | "edit"
+  | "enter_plan_mode"
+  | "exit_plan_mode"
+  | "get_goal"
+  | "glob"
+  | "grep"
+  | "list_skills"
+  | "load_skill"
+  | "propose_skill"
+  | "read"
+  | "read_shell_output"
+  | "read_skill_resource"
+  | "read_tool_result"
+  | "release_shell"
+  | "report_goal_outcome"
+  | "run_script"
+  | "search_tools"
+  | "set_plan"
+  | "shell"
+  | "stop_shell";
 
-export const BUILTIN_TOOL_NAMES = [
-  "apply_patch",
-  "ask_user",
-  "create_goal",
-  "delegate_task",
-  "edit",
-  "enter_plan_mode",
-  "exit_plan_mode",
-  "get_goal",
-  "glob",
-  "grep",
-  "list_skills",
-  "load_skill",
-  "propose_skill",
-  "read",
-  "read_shell_output",
-  "read_skill_resource",
-  "read_tool_result",
-  "release_shell",
-  "report_goal_outcome",
-  "run_script",
-  "search_tools",
-  "set_plan",
-  "shell",
-  "stop_shell",
-] as const;
-
-export type BuiltinToolName = (typeof BUILTIN_TOOL_NAMES)[number];
-
-export type RecoveryAction =
-  | "refetch"
-  | "coldRecover"
-  | "resubscribe"
-  | "reauthenticate"
-  | "waitRetryAfter"
-  | "promptUser"
-  | "stop";
+export const BUILTIN_TOOLS: Readonly<
+  Record<
+    BuiltinToolName,
+    Readonly<{ title: string; category: ToolCategory; resultShape?: ResultShape }>
+  >
+> = {
+  apply_patch: { title: "Apply a patch", category: "edit", resultShape: "patch" },
+  ask_user: { title: "Ask the user", category: "task" },
+  create_goal: { title: "Create a goal", category: "task" },
+  delegate_task: { title: "Delegate a task", category: "task" },
+  edit: { title: "Edit a file", category: "edit" },
+  enter_plan_mode: { title: "Enter plan mode", category: "task" },
+  exit_plan_mode: { title: "Exit plan mode", category: "task" },
+  get_goal: { title: "Check goal progress", category: "task" },
+  glob: { title: "Find files", category: "search", resultShape: "search" },
+  grep: { title: "Search file contents", category: "search", resultShape: "search" },
+  list_skills: { title: "List available skills", category: "task" },
+  load_skill: { title: "Load a skill", category: "task" },
+  propose_skill: { title: "Propose a skill", category: "task" },
+  read: { title: "Read a file", category: "read" },
+  read_shell_output: { title: "Read command output", category: "shell", resultShape: "command" },
+  read_skill_resource: { title: "Read a skill resource", category: "read" },
+  read_tool_result: { title: "Read a tool result", category: "read" },
+  release_shell: { title: "Discard saved command output", category: "shell" },
+  report_goal_outcome: { title: "Report the goal outcome", category: "task" },
+  run_script: { title: "Run a script", category: "task" },
+  search_tools: { title: "Find and load tools", category: "search" },
+  set_plan: { title: "Update the plan", category: "task" },
+  shell: { title: "Run a command", category: "shell", resultShape: "command" },
+  stop_shell: { title: "Stop a command", category: "shell" },
+};
 
 export const CHANGE_STATUSES = ["added", "deleted", "modified", "moved"] as const;
 
 export type PluginRendererSelector =
-  | { type: "builtInTool"; name: string }
-  | { type: "mcpTool"; name: string; server: string }
-  | { type: "resultShape"; shape: ResultShape }
-  | { type: "fileExtension"; name: string };
+  | { kind: "builtInTool"; name: string }
+  | { kind: "mcpTool"; name: string; serverId: string }
+  | { kind: "resultShape"; shape: ResultShape }
+  | { kind: "fileExtension"; name: string };

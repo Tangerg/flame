@@ -14,3 +14,13 @@ export function fileExtension(path: string): string {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
+
+export function absoluteWorkspacePath(cwd: string, path: string): string {
+  return path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+}
+
+export function workspaceFilePath(root: string | undefined, path: string): string {
+  if (!root || !path.startsWith("/")) return path;
+  const prefix = absoluteWorkspacePath(root, "");
+  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
+}

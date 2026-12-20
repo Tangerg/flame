@@ -1,3 +1,4 @@
+import { readComponentModule } from "./componentRealm";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS, type Policy } from "@flame/runtime-client/wire";
@@ -15,11 +16,16 @@ import { createAgentSharedMaterial } from "@/features/agent/application/session/
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { queryClient } from "@/lib/queryClient";
 import {
-  collectRunEvents,
+  awaitRun,
   nextSingleSessionChange,
-  originalOpeningEvents,
-  watchRuntimeEvents,
+  watchCatalog,
   within,
+  sessionKey,
+  runKey,
+  waitingSet,
+  onlyApproval,
+  answerText,
+  response,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
@@ -27,52 +33,62 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
   const fixture = useRuntimeFixture("plans-interrupts", { packages: ["plans", "providers"] });
 
   it("publishes the Plan on the stream and through the exact cold read", async () => {
-    const plans = (await fixture.client.plugins.list()).items.find(
-      ({ selected }) => selected.name === "flame.plans",
-    );
-    const progress = plans?.selected.components.find(
+    const plans = await fixture.packageNamed("flame.plans");
+    const progress = plans.release.components.find(
       ({ placement }) => placement === "composerStatus",
     );
     if (!plans?.enabled || !progress) throw new Error("Plan progress was not installed");
-    await expect(
-      fixture.client.plugins.readResource({
-        installationId: plans.id,
-        digest: plans.selected.digest,
-        componentId: progress.id,
-        path: progress.entry,
-      }),
-    ).resolves.toMatchObject({ body: expect.any(String) });
-
     const session = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
       title: "HTTP plan lifecycle",
     });
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["plan.changed"],
+    const { id: sessionId, historyId } = session.card.session;
+    const module = await readComponentModule(
+      fixture,
+      {
+        installationId: plans.id,
+        release: plans.selected.digest,
+        componentId: progress.id,
+        path: progress.entry,
+      },
+      { scope: "session", sessionId, historyId },
+    );
+    expect(module.length).toBeGreaterThan(0);
+
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "plan" }],
     });
 
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.card.session.id),
-      input: [{ type: "text", text: "E2E_PLAN publish the two-step plan." }],
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_PLAN publish the two-step plan." }],
     });
-    const events = await collectRunEvents(originalOpeningEvents(started));
-    expect(
-      events.some(
-        (event) =>
-          event.event.type === "plan.updated" && event.event.plan.steps.length === 2,
-      ),
-    ).toBe(true);
-
-    await nextSingleSessionChange(runtimeEvents, "plan.changed", session.card.session.id);
+    await awaitRun(fixture.client, started);
+    const {
+      info: {
+        current: { plan },
+      },
+    } = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
+    if (!plan) throw new Error("session view omitted the committed plan");
+    await nextSingleSessionChange(runtimeEvents, "plan", session.card.session.id);
     await expect(
-      fixture.client.plans.get({sessionId:session.card.session.id,historyId:session.card.session.historyId}),
+      fixture.client.plans.get({ ...sessionKey(started), version: plan.version }),
     ).resolves.toMatchObject({
       sessionId: session.card.session.id,
-      version: expect.any(String),author: {contributionId:"plan-workflow"},
-        steps: [
-          { id:expect.any(String),description: "Inspect the runtime contract", status: "completed" },
-          { id:expect.any(String),description: "Verify frontend reconciliation", status: "in_progress" },
-        ],
+      version: expect.any(String),
+      author: { contributionId: "plan-workflow" },
+      steps: [
+        {
+          id: expect.any(String),
+          description: "Inspect the runtime contract",
+          status: "completed",
+        },
+        {
+          id: expect.any(String),
+          description: "Verify frontend reconciliation",
+          status: "in_progress",
+        },
+      ],
     });
   }, 30_000);
 
@@ -80,39 +96,43 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const started = await fixture.client.runs.start({
-      sessionId,
-      input: [{ type: "text", text: "E2E_PLAN_REJECTED keep the last accepted plan." }],
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_PLAN_REJECTED keep the last accepted plan." }],
     });
-    const events = await collectRunEvents(originalOpeningEvents(started));
-    const failed = events.find(
-      ({ event }) =>
-        event.type === "item.completed" && event.item.type === "toolCall" && event.item.error,
-    )?.event;
-    if (failed?.type !== "item.completed") throw new Error("expected a failed Plan tool Item");
-    expect(failed.item).toMatchObject({
-      type: "toolCall",
-      tool: { name: "set_plan" },
-      error: {
-        type: "tool_failed",
-        detail: expect.stringContaining("at most one step may be in progress"),
+    const run = await awaitRun(fixture.client, started);
+    const failed = (
+      await fixture.client.items.list({ ...runKey(started), kind: ["tool"] })
+    ).items.find((item) => item.state === "failed");
+    expect(failed).toMatchObject({
+      kind: "tool",
+      body: {
+        type: "tool",
+        tool: { name: "set_plan" },
+        problem: {
+          code: "tool_failed",
+          message: expect.stringContaining("at most one step may be in progress"),
+        },
       },
     });
-    expect(
-      await fixture.client.items
-        .list({ scope: { type: "run", runId: started.result.runId } })
-        .autoPagingToArray(),
-    ).toContainEqual(failed.item);
-    await expect(fixture.client.plans.get({sessionId,historyId:session.card.session.historyId})).resolves.toMatchObject({
-      version: expect.any(String),author: {contributionId:"plan-workflow"},
-        steps: [
-          { id:expect.any(String),description: "Inspect the runtime contract", status: "completed" },
-          { id:expect.any(String),description: "Verify frontend reconciliation", status: "in_progress" },
-        ],
+    await expect(
+      fixture.client.plans.get({ sessionId, historyId: session.card.session.historyId }),
+    ).resolves.toMatchObject({
+      version: expect.any(String),
+      author: { contributionId: "plan-workflow" },
+      steps: [
+        {
+          id: expect.any(String),
+          description: "Inspect the runtime contract",
+          status: "completed",
+        },
+        {
+          id: expect.any(String),
+          description: "Verify frontend reconciliation",
+          status: "in_progress",
+        },
+      ],
     });
-    expect(events.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "finished", outcome: { kind: "completed" } },
-    });
+    expect(run).toMatchObject({ status: "finished", outcome: { kind: "completed" } });
   }, 30_000);
 
   it("parks and resumes the same run through durable HITL identity", async () => {
@@ -128,93 +148,60 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       title: "HTTP HITL lifecycle",
     });
     const started = await client.runs.start({
-      sessionId: asSessionId(session.card.session.id),
-      input: [{ type: "text", text: "E2E_HITL ask before continuing." }],
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_HITL ask before continuing." }],
     });
-    const runId = asRunId(started.result.runId);
-    const startEvents = await collectRunEvents(originalOpeningEvents(started));
-    expect(startEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-      interrupts: expect.arrayContaining([expect.anything()]),
+    const set = await waitingSet(fixture.client, started);
+    const question = set.requests[0]!;
+    expect(question).toMatchObject({
+      kind: "question",
+      runId: started.runId,
+      options: { fields: [{ description: "Continue the HTTP lifecycle check?" }] },
     });
-    const waiting = await fixture.client.runs
-      .get({
-        sessionId: session.card.session.id,
-        historyId: session.card.session.historyId,
-        runId: runId,
-      })
-      .then(({ run }) => run);
-    expect(waiting).toMatchObject({ status: "waiting" });
-    expect(waiting).not.toHaveProperty("activeSegmentId");
-
-    const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    expect(pending.items).toHaveLength(1);
-    expect(pending.items[0]?.interrupts).toHaveLength(1);
-    const question = pending.items[0]?.interrupts[0];
-    if (!question || question.type !== "question") {
-      throw new Error("runtime did not persist the expected question interrupt");
-    }
-    expect(question.runId).toBe(started.result.runId);
-    expect(question.payload.question.fields[0]?.prompt).toBe("Continue the HTTP lifecycle check?");
-
-    const resumed = await client.runs.respond({
-      runId,
-      responses: [
+    const waiting = await fixture.client.runs.get(runKey(started));
+    expect(waiting.run).toMatchObject({
+      status: "waiting",
+      actions: { respond: { allowed: true, condition: { token: set.condition } } },
+    });
+    expect(waiting.run).not.toHaveProperty("activeSegmentId");
+    const text = "E2E_RESUME_INPUT preserve this once.";
+    const pending = client.runs.respond({
+      ...answerText(set, "Yes"),
+      input: [{ kind: "text", text }],
+    });
+    const resumed = await pending;
+    expect(calls).toEqual(["runs.start", "runs.respond"]);
+    expect(resumed).toMatchObject({
+      rootRunId: started.runId,
+      resolutions: [
         {
+          requestId: question.id,
           itemId: question.itemId,
-          response: { type: "answer", answers: [["Yes"]] },
+          decision: "answer",
+          values: [{ text: "Yes" }],
         },
       ],
-      input: [{ type: "text", text: "E2E_RESUME_INPUT preserve this once." }],
+      delivery: { origin: "response", userItemId: expect.any(String) },
     });
-    expect(calls).toEqual(["runs.start", "runs.respond"]);
-    expect(resumed.result.runId).toBe(started.result.runId);
-    expect(resumed.result.segmentId).not.toBe(started.result.segmentId);
-    expect(resumed.result.userItemId).toBeTruthy();
-    const resumeEvents = await collectRunEvents(originalOpeningEvents(resumed));
-    expect(resumeEvents).toContainEqual(
-      expect.objectContaining({
-        event: expect.objectContaining({
-          type: "item.completed",
-          item: expect.objectContaining({
-            type: "agentMessage",
-            content: [{ type: "text", text: "Resume follow-up input observed." }],
-          }),
-        }),
-      }),
-    );
-    expect(resumeEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "finished", outcome: { kind: "completed" } },
-    });
-    await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-      items: [],
-    });
-    await expect(
-      fixture.client.runs
-        .get({
-          sessionId: session.card.session.id,
-          historyId: session.card.session.historyId,
-          runId: runId,
-        })
-        .then(({ run }) => run),
-    ).resolves.toMatchObject({
+    await expect(pending.retry()).resolves.toEqual(resumed);
+    await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
       status: "finished",
       outcome: { kind: "completed" },
     });
-    const items = await fixture.client.items
-      .list({ scope: { type: "run", runId } })
-      .autoPagingToArray();
+    const items = await fixture.client.items.list(runKey(started)).autoPagingToArray();
+    expect(
+      items.find(
+        (item) =>
+          item.kind === "assistant" && item.body.type === "message" && item.body.phase === "final",
+      )?.body,
+    ).toMatchObject({ blocks: [{ kind: "text", text: "Resume follow-up input observed." }] });
     expect(
       items.filter(
         (item) =>
-          item.type === "userMessage" &&
-          item.id === resumed.result.userItemId &&
-          item.input.some(
-            (block) =>
-              block.type === "text" && block.text === "E2E_RESUME_INPUT preserve this once.",
-          ),
+          item.kind === "user" &&
+          item.id === resumed.delivery?.userItemId &&
+          item.body.type === "message" &&
+          item.body.blocks.some((block) => block.kind === "text" && block.text === text),
       ),
     ).toHaveLength(1);
   }, 30_000);
@@ -224,70 +211,48 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       workspaceId: fixture.workspaceId,
       title: "HTTP approval lifecycle",
     });
-    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
-      topics: ["interrupts.changed"],
+    const { events: runtimeEvents } = await watchCatalog(fixture.client, {
+      topics: [{ name: "requests", sessionId: session.card.session.id }],
     });
 
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.card.session.id),
-      input: [{ type: "text", text: "E2E_APPROVAL run the command after approval." }],
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_APPROVAL run the command after approval." }],
     });
-    const runId = asRunId(started.result.runId);
-    const startEvents = await collectRunEvents(originalOpeningEvents(started));
-    expect(startEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-      interrupts: expect.arrayContaining([expect.anything()]),
-    });
+    const runId = asRunId(started.runId);
+    const set = await waitingSet(fixture.client, started);
+    const approval = onlyApproval(set);
     await expect(
-      nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.card.session.id),
-    ).resolves.toMatchObject({
-      runIds: [runId],
-    });
-
-    const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    const approval = pending.items[0]?.interrupts[0];
-    if (!approval || approval.type !== "approval") {
-      throw new Error("runtime did not persist the expected approval interrupt");
-    }
+      nextSingleSessionChange(runtimeEvents, "requests", started.sessionId),
+    ).resolves.toMatchObject({ ref: { type: "Run", id: runId } });
     expect(approval.runId).toBe(runId);
-    expect(approval.payload).toMatchObject({ cause: "workspaceCommand", risk: "high" });
-    expect(startEvents.at(-1)?.event).toMatchObject({ interrupts: [approval] });
-    expect(approval.payload.tool).toMatchObject({
-      name: "shell",
-      arguments: {
-        command: "printf approval-ok",
-        description: "Print the approval marker",
-      },
+    expect(approval.options.proposal).toMatchObject({
+      risk: { level: "high", reasons: ["workspaceCommand"] },
+      tool: { name: "shell" },
+      arguments: { command: "printf approval-ok", description: "Print the approval marker" },
     });
-
-    const resumed = await fixture.client.runs.respond({
-      runId,
-      responses: [
-        {
-          itemId: approval.itemId,
-          response: {
-            type: "approval",
-            decision: "approve",
-            remember: { scope: "session" },
-          },
-        },
-      ],
+    const remember = approval.options.remember.find((choice) => choice.scope === "session");
+    if (!remember) throw new Error("session approval unavailable");
+    const { preview, rule } = await fixture.client.requests.preview({
+      ...sessionKey(set),
+      condition: set.condition,
+      requestId: approval.id,
+      decision: "allow",
+      rememberId: remember.id,
     });
-    const resumeEvents = await collectRunEvents(originalOpeningEvents(resumed));
-    expect(resumeEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "finished", outcome: { kind: "completed" } },
+    expect(rule).toMatchObject({ scope: "session", scopeId: started.sessionId });
+    await fixture.client.runs.respond(
+      response(set, { requestId: approval.id, decision: "allow", preview }),
+    );
+    await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
     });
     await expect(
-      nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.card.session.id),
-    ).resolves.toMatchObject({
-      runIds: [runId],
-    });
-    await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-      items: [],
-    });
-
+      nextSingleSessionChange(runtimeEvents, "requests", started.sessionId),
+    ).resolves.toMatchObject({ ref: { type: "Run", id: runId } });
+    expect(
+      (await fixture.client.requests.list({ ...sessionKey(set), rootRunId: runId })).items,
+    ).toEqual([]);
     const rules = await fixture.client.rules.list({ sessionId: session.card.session.id });
     expect(rules.items).toEqual([
       expect.objectContaining({
@@ -315,34 +280,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       title: "HTTP edited parallel approval identity",
     });
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.card.session.id),
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
       input: [
         {
-          type: "text",
+          kind: "text",
           text: "E2E_PARALLEL_EDITED_TOOL run both commands after the first edited approval.",
         },
       ],
     });
-    const runId = asRunId(started.result.runId);
-    const startEvents = await collectRunEvents(originalOpeningEvents(started));
-    expect(startEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-      interrupts: expect.arrayContaining([expect.anything()]),
-    });
-
-    const pending = await fixture.client.interrupts.list({ rootRunId: runId });
-    expect(pending.items).toHaveLength(1);
-    expect(pending.items[0]?.interrupts).toHaveLength(1);
-    const approval = pending.items[0]?.interrupts[0];
-    if (!approval || approval.type !== "approval") {
-      throw new Error("runtime did not persist the expected first parallel approval");
-    }
-    expect(approval.payload.tool).toMatchObject({
-      name: "shell",
+    const runId = asRunId(started.runId);
+    const approval = onlyApproval(await waitingSet(fixture.client, started));
+    expect(approval.options.proposal).toMatchObject({
+      tool: { name: "shell" },
       arguments: { command: "printf approval-original" },
     });
-
     await fixture.client.close();
     await fixture.killRuntimeProcess();
     await fixture.startRuntimeProcess();
@@ -361,16 +312,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         .filter((line) => line.includes("waiting execution is not resumable"))
         .join("\n")}`,
     ).toBe("waiting");
-    expect((await fixture.client.interrupts.list({ rootRunId: runId })).items).toMatchObject([
-      { interrupts: [{ itemId: approval.itemId, type: "approval" }] },
-    ]);
-
-    const waiting = await fixture.client.sessions.snapshot({
-      sessionId: asSessionId(session.card.session.id),
-    });
-    const waitingMaterial = runtimeSessionMaterial(
+    const recovered = await waitingSet(fixture.client, started);
+    expect(onlyApproval(recovered)).toMatchObject({ id: approval.id, itemId: approval.itemId });
+    const waiting = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
+    const waitingMaterial = await runtimeSessionMaterial(
+      fixture.client,
       createAgentSharedMaterial(),
-      session.card.session.id,
       waiting,
     );
     const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
@@ -385,92 +332,66 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
           unit.block.kind === "tool" &&
           unit.block.itemId === approval.itemId,
       ),
-    ).toMatchObject([{ approval: { rootRunId: runId, request: approval } }]);
+    ).toMatchObject([{ approval: onlyApproval(recovered) }]);
 
-    const resumed = await fixture.client.runs.respond({
-      runId,
-      responses: [
-        {
-          itemId: approval.itemId,
-          response: {
-            type: "approval",
-            decision: "approve",
-            editedArgs: {
-              command: "printf approval-edited",
-              description: "Print the edited approval marker",
-            },
-            remember: { scope: "session" },
-          },
-        },
-      ],
-    });
-    const firstResumeEvents = await collectRunEvents(originalOpeningEvents(resumed));
-    expect(firstResumeEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "waiting" },
-      interrupts: expect.arrayContaining([expect.anything()]),
-    });
-
-    const firstLifecycle = [...startEvents, ...firstResumeEvents];
-    const starts = firstLifecycle.filter(
-      (event) => event.event.type === "item.started" && event.event.item.id === approval.itemId,
-    );
-    const completions = firstLifecycle.filter(
-      (event) => event.event.type === "item.completed" && event.event.item.id === approval.itemId,
-    );
-    expect(starts).toHaveLength(1);
-    expect(completions).toHaveLength(1);
-    const completedEvent = completions[0]?.event;
-    if (completedEvent?.type !== "item.completed" || completedEvent.item.type !== "toolCall") {
-      throw new Error("edited approval did not complete the original Tool Item");
-    }
-    expect(completedEvent.item).toMatchObject({
-      approvalDecision: "approve",
-      id: approval.itemId,
-      status: "completed",
-      tool: {
-        arguments: { command: "printf approval-edited" },
+    const remember = approval.options.remember.find((choice) => choice.scope === "session");
+    if (!remember) throw new Error("session approval unavailable");
+    const { preview, proposal } = await fixture.client.requests.preview({
+      ...sessionKey(started),
+      condition: recovered.condition,
+      requestId: approval.id,
+      decision: "allow",
+      arguments: {
+        command: "printf approval-edited",
+        description: "Print the edited approval marker",
       },
+      rememberId: remember.id,
     });
-    expect(JSON.stringify(completedEvent.item.tool?.result)).toContain("approval-edited");
-
-    const secondPending = await fixture.client.interrupts.list({ rootRunId: runId });
-    expect(secondPending.items).toHaveLength(1);
-    expect(secondPending.items[0]?.interrupts).toHaveLength(1);
-    const siblingApproval = secondPending.items[0]?.interrupts[0];
-    if (!siblingApproval || siblingApproval.type !== "approval") {
-      throw new Error("runtime did not persist the same-name sibling approval");
-    }
+    expect(proposal.arguments).toMatchObject({ command: "printf approval-edited" });
+    const resumed = await fixture.client.runs.respond(
+      response(recovered, { requestId: approval.id, decision: "allow", preview }),
+    );
+    expect(resumed.resolutions).toMatchObject([
+      { itemId: approval.itemId, proposalDigest: proposal.digest },
+    ]);
+    const next = await waitingSet(fixture.client, started);
+    const siblingApproval = onlyApproval(next);
     expect(siblingApproval.itemId).not.toBe(approval.itemId);
-    expect(siblingApproval.payload.tool).toMatchObject({
-      name: "shell",
+    expect(siblingApproval.options.proposal).toMatchObject({
+      tool: { name: "shell" },
       arguments: { command: "printf approval-sibling" },
     });
-
-    const completed = await fixture.client.runs.respond({
-      runId,
-      responses: [
-        {
-          itemId: siblingApproval.itemId,
-          response: { type: "approval", decision: "approve" },
-        },
-      ],
+    const item = await fixture.client.items.get({
+      ...sessionKey(started),
+      itemId: approval.itemId,
     });
-    const finalEvents = await collectRunEvents(originalOpeningEvents(completed));
-    expect(finalEvents.at(-1)?.event).toMatchObject({
-      type: "segment.finished",
-      run: { status: "finished", outcome: { kind: "completed" } },
+    expect(item).toMatchObject({
+      kind: "tool",
+      state: "settled",
+      body: {
+        type: "tool",
+        target: "printf approval-edited",
+        arguments: { command: "printf approval-original" },
+        decisions: [{ decision: "allow", proposalDigest: proposal.digest }],
+      },
     });
-    await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
-      items: [],
+    expect(
+      JSON.stringify(
+        await fixture.client.items.result({ ...sessionKey(started), itemId: item.id }),
+      ),
+    ).toContain("approval-edited");
+    await fixture.client.runs.respond(
+      response(next, { requestId: siblingApproval.id, decision: "allow" }),
+    );
+    await expect(awaitRun(fixture.client, started)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
     });
-
-    const cold = await fixture.client.sessions.snapshot({
-      sessionId: asSessionId(session.card.session.id),
-    });
-    const material = runtimeSessionMaterial(
+    const cold = await fixture.client.sessions.snapshot({ sessionId: started.sessionId });
+    expect(cold.requests.items).toEqual([]);
+    expect(cold.items.items.filter((entry) => entry.id === item.id)).toEqual([item]);
+    const material = await runtimeSessionMaterial(
+      fixture.client,
       createAgentSharedMaterial(),
-      session.card.session.id,
       cold,
     );
     const view = projectAgentSessionSnapshot(material.snapshot);
@@ -485,10 +406,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         : [],
     );
     expect(receipts).toMatchObject([
-      { id: approval.itemId, approvalDecision: "approve", command: "printf approval-edited" },
+      { id: approval.itemId, approvalDecision: "allow", command: "printf approval-edited" },
       {
         id: siblingApproval.itemId,
-        approvalDecision: "approve",
+        approvalDecision: "allow",
         command: "printf approval-sibling",
       },
     ]);
@@ -522,7 +443,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     await expect(fixture.client.approval.getMode()).resolves.toEqual(change);
     await expect(
       fixture.client.approval.setMode({ mode: original.mode, version: original.version }),
-    ).rejects.toMatchObject({ data: { type: "version_conflict" } });
+    ).rejects.toMatchObject({ data: { code: "version_conflict" } });
     const restored = await fixture.client.approval.setMode({
       mode: original.mode,
       version: change.version,

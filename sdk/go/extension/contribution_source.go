@@ -28,12 +28,16 @@ func (s ContributionSource) Validate() error {
 
 type AnnotationSource struct {
 	ContributionSource
-	ContractReference string `json:"contractRef"`
+	ContractReference string `json:"contract"`
+	ContractDigest    string `json:"contractDigest"`
 }
 
 func (s AnnotationSource) Validate() error {
 	if s.ContractReference == "" {
 		return errors.New("annotation: missing contract reference")
+	}
+	if _, err := framevalue.ParseDigest(s.ContractDigest); err != nil {
+		return err
 	}
 	return s.ContributionSource.Validate()
 }

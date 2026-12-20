@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { request } from "node:http";
 import { createConnection } from "node:net";
-import { RpcConnectionError } from "@flame/runtime-client";
+import { RpcStreamError } from "@flame/runtime-client";
 import {
   HTTP_ENDPOINTS,
   HTTP_HEADERS,
@@ -10,14 +10,14 @@ import {
 } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { watchRuntimeEvents, within } from "./observation";
+import { watchCatalog, within } from "./observation";
 
 describe("Runtime process shutdown over HTTP", () => {
   const fixture = useRuntimeFixture("http-drain", { packages: [] });
 
   it("drains subscriptions and incomplete HTTP requests", async () => {
-    const { events } = await watchRuntimeEvents(fixture.client, {
-      topics: ["taskWorktrees.changed"],
+    const { events } = await watchCatalog(fixture.client, {
+      topics: [{ name: "tasks" }],
     });
     const url = new URL(fixture.baseUrl);
     const socket = createConnection({ host: url.hostname, port: Number(url.port) });
@@ -32,6 +32,7 @@ describe("Runtime process shutdown over HTTP", () => {
     const upload = request(new URL(HTTP_ENDPOINTS.rpc.path, url), {
       method: HTTP_ENDPOINTS.rpc.method,
       headers: {
+        Authorization: "Bearer " + fixture.localToken,
         [HTTP_HEADERS.contentType]: RPC_HTTP.documentMediaType,
         [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
         Accept: RPC_HTTP.documentMediaType,
@@ -52,9 +53,14 @@ describe("Runtime process shutdown over HTTP", () => {
       await fixture.stopRuntimeProcess();
       await within(closed, "the unstarted HTTP connection closing");
       await within(uploadClosed, "the incomplete HTTP upload closing");
-      await expect(
-        within(events.next(), "the admitted subscription ending"),
-      ).rejects.toBeInstanceOf(RpcConnectionError);
+      const ending = within(events.next(), "the admitted subscription ending");
+      await expect(ending).rejects.toBeInstanceOf(RpcStreamError);
+      await expect(ending).rejects.toMatchObject({
+        data: { code: "unavailable", recovery: "wait" },
+        requestId: expect.any(String),
+        reconnect: true,
+      });
+      await expect(ending).rejects.not.toHaveProperty("data.recorded");
     } finally {
       socket.destroy();
       upload.destroy();

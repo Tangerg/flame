@@ -27,11 +27,11 @@ func expectApprovalCommandFailure(t *testing.T, env []string, reason string, arg
 
 func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, session, "calling model", "enter queue")
+	waitForVisibleTerminalText(t, session, "working", "enter queue")
 	writeTerminalInput(t, session, "\x1b[200~Follow up\n检查第几项\x1b[201~\x1b[D\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "检查第几项", "esc deselect")
 	respond()
@@ -80,13 +80,13 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 
 func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	const prompt = "exercise the shell branch"
 	const paste = "review later\none\ntwo\nthree\nfour\n五\nshow the release checklist"
 	writeTerminalInput(t, s, prompt+"\r")
-	waitForVisibleTerminalText(t, s, "calling model")
+	waitForVisibleTerminalText(t, s, "working")
 	writeTerminalInput(t, s, "\x1b[200~"+paste+"\x1b[201~")
 	waitForVisibleTerminalText(t, s, "Pasted 7 lines")
 	respond()
@@ -119,11 +119,11 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 
 func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--vim-mode", "--notifications=false")
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "exercise the shell branch\r")
-	waitForVisibleTerminalText(t, s, "calling model")
+	waitForVisibleTerminalText(t, s, "working")
 	writeTerminalInput(t, s, "draft!\x1b[D\t")
 	waitForVisibleTerminalText(t, s, "draft!", "VIM", "i prompt")
 	respond()
@@ -140,7 +140,7 @@ func TestInteractiveApprovalWaitsForVimReading(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Tool approval", "● 1. Allow once", "esc read chat")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "branch completed", "draft more!", "enter send")
-	if rules, err := connection.ListApprovalRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules) != 0 {
+	if rules, err := connection.ListRules(t.Context(), readPTYSession(t, connection).Session.ID); err != nil || len(rules.Data) != 0 {
 		t.Fatalf("reading changed the approval scope: %v, %v", rules, err)
 	}
 	quitInteractiveSession(t, s)
@@ -151,7 +151,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, map[string]string{
 		"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "FLAME_CLI_APPROVAL_REMEMBER": "global",
 	}, "--notifications=false")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	waitForVisibleTerminalText(t, session, "Ask flame", "alt+p Balanced")
 	writeTerminalInput(t, session, "print the filesystem tool name\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "catastrophic shell command", "Deny once")
@@ -159,7 +159,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	if len(pending.Interrupts) != 1 {
 		t.Fatalf("unexpected pending requests = %+v", pending.Interrupts)
 	}
-	if approval, ok := pending.Interrupts[0].(conversation.Approval); !ok || approval.Cause != protocol.ApprovalCauseCatastrophicCommand {
+	if approval, ok := pending.Interrupts[0].(conversation.Approval); !ok || approval.Risk != protocol.RiskCritical {
 		t.Fatalf("unexpected approval = %+v", pending.Interrupts[0])
 	}
 	writeTerminalInput(t, session, "\r")
@@ -179,7 +179,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 
 func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 27}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "alt+p Balanced")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
@@ -285,7 +285,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 
 func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 20}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "inspect a long command\r")
@@ -326,7 +326,7 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 
 func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
 	if policyErr != nil {
 		t.Fatal(policyErr)
@@ -360,7 +360,7 @@ func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
 func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	binary := standaloneBinary(t)
-	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
 	mode := func(args ...string) protocol.Policy {
 		t.Helper()
 		return decodeCommandJSON[protocol.Policy](t, runTestBinary(t, binary, env, append([]string{"approvals", "mode", "--json"}, args...)...), "approval mode")
@@ -370,7 +370,7 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 30}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame", "alt+p Safe")
-	connection := observePTYRuntime(t, hosted.endpoint)
+	connection := observePTYRuntime(t, hosted.remote)
 	id := readPTYSession(t, connection).Session.ID
 	checkSession := func(want string) {
 		t.Helper()

@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -10,29 +11,36 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) terminalFacts(inspection scoperun.TreeInspection) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
+// Exited is the transition. A draining parent can reap a child in the
+// same append, leaving only its unresolved effects in the inspection.
+func (i *interactionSession) terminalFacts(tree *executionTree, records []scoperun.Record) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
 	var facts []runs.ExecutorEvent
 	var children []*managedDelegateCall
-	unknown, err := i.unknownExecutionEffects(inspection)
+	unknown, err := i.unknownExecutionEffects(tree.inspection)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, snapshot := range inspection.Processes {
-		if !snapshot.Status.Terminal() {
+	for _, record := range records {
+		exit, ok := record.(scoperun.Exited)
+		if !ok {
 			continue
 		}
-		if snapshot.ID != inspection.Root {
+		if exit.Process != tree.log.Root {
 			i.state.mu.Lock()
-			managed := i.state.delegateChildren[snapshot.ID]
+			managed := i.state.delegateChildren[exit.Process]
 			i.state.mu.Unlock()
 			if managed == nil || managed.projected() {
 				continue
 			}
 			children = append(children, managed)
 		}
-		duration := i.segmentClock.duration(snapshot.StartedAt, snapshot.FinishedAt)
-		member := i.executorMember(snapshot.ID)
-		fact, err := i.terminalFact(snapshot.ID, snapshot.Termination, unknown, duration)
+		start, found := capturedStart(tree.log, exit.Process)
+		if !found {
+			return nil, nil, fmt.Errorf("execution: process %s exited without a committed start", exit.Process)
+		}
+		duration := i.segmentClock.duration(start.At, exit.At)
+		member := i.executorMember(exit.Process)
+		fact, err := i.terminalFact(exit.Process, exit.Termination, unknown, duration)
 		if err != nil {
 			return nil, nil, err
 		}

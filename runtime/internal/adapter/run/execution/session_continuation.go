@@ -34,10 +34,6 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	if !found {
 		return false
 	}
-	if _, err := i.reconcileCompletedDelegateChildren(ctx); err != nil {
-		i.reportProjectionFailure(err)
-		return false
-	}
 	checkpoint, err := i.executorCheckpoint(snapshot)
 	if err != nil {
 		i.publishProjectionFailure(err)

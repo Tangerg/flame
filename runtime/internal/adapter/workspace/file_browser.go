@@ -8,10 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
@@ -21,7 +22,16 @@ import (
 
 type FileBrowser struct{ Git git.Workspace }
 
-func (b FileBrowser) ListCatalog(ctx context.Context, root string, plan workspaceapp.FileCatalogPlan) (_ workspaceapp.FilePage, err error) {
+// A directory grant permits filesystem reads only. Never run a repository's
+// configured Git commands or follow its links to external metadata.
+func (b FileBrowser) repository(ctx context.Context) git.Workspace {
+	if operation.GrantFrom(ctx) != nil {
+		return git.Workspace{}
+	}
+	return b.Git
+}
+
+func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, plan workspaceapp.FileCatalogPlan) (_ workspaceapp.FilePage, err error) {
 	scope, err := resolveFileSelection(root, plan.Path)
 	if err != nil {
 		return workspaceapp.FilePage{}, err
@@ -29,12 +39,12 @@ func (b FileBrowser) ListCatalog(ctx context.Context, root string, plan workspac
 	if !scope.directory {
 		return workspaceapp.FilePage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
 	}
-	catalog, err := scope.openCatalog(ctx, b.Git, plan.Glob, plan.IncludeIgnored)
+	catalog, err := scope.openCatalog(ctx, b.repository(ctx), "", plan.IncludeIgnored)
 	if err != nil {
 		return workspaceapp.FilePage{}, err
 	}
 	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
-	return plan.ReadPage(ctx, catalog.paths, catalog.scope.inspect)
+	return catalog.listEntries(ctx, b.repository(ctx), plan)
 }
 
 func openFailure(path string, err error) error {
@@ -65,19 +75,16 @@ func scanFailure(path string, err error) error {
 	}
 }
 
-func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.FileReadPlan) (_ workspaceapp.FileReadResult, err error) {
+func (FileBrowser) Read(ctx context.Context, root session.Workspace, input workspaceapp.FileReadPlan) (_ workspaceapp.FileReadResult, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.FileReadResult{}, cause
 	}
+	canonicalRoot := root.Path()
 	path := input.Path
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(root, path)
+		path = filepath.Join(canonicalRoot, path)
 	}
-	canonicalRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: resolve read root: %w", err)
-	}
-	rootHandle, err := os.OpenRoot(canonicalRoot)
+	rootHandle, err := openBoundRoot(root)
 	if err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: open read root: %w", err)
 	}
@@ -92,7 +99,7 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 	if err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: relativize read file %q: %w", path, err)
 	}
-	if !filepath.IsLocal(relative) {
+	if !filepath.IsLocal(relative) || insideGitMetadata(filepath.ToSlash(relative)) {
 		return workspaceapp.FileReadResult{}, workspaceapp.ErrPathOutsideRoot
 	}
 	file, opened, err := filesystem.OpenFileAt(
@@ -107,76 +114,110 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 		err = errors.Join(err, file.Close())
 	}()
 
-	start, lines := 0, 0
-	if input.StartLine > 0 {
-		start = input.StartLine - 1
-		if input.EndLine >= input.StartLine {
-			lines = input.EndLine - input.StartLine + 1
-		}
+	name := filepath.ToSlash(relative)
+	version := fileVersion(name, opened)
+	if input.Version != "" && input.Version != version {
+		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
 	}
-	digest := sha256.New()
-	source := io.TeeReader(file, digest)
-	result, err := scanFileWindow(ctx, source, input, start, lines)
-	err = errors.Join(err, frame.ContextError(ctx))
-	if err != nil {
-		return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
+	result := workspaceapp.FileReadResult{Path: name, Size: opened.Size(), Version: version}
+	switch input.Mode {
+	case workspaceapp.ReadRaw:
+		result.Raw = make([]byte, opened.Size())
+		if _, err := io.ReadFull(file, result.Raw); err != nil {
+			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+				return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
+			}
+			return workspaceapp.FileReadResult{}, err
+		}
+		result.End = opened.Size()
+	case workspaceapp.ReadText:
+		digest := sha256.New()
+		err := scanFileWindow(ctx, io.TeeReader(file, digest), input, &result)
+		if err != nil {
+			return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
+		}
+		result.SHA256 = hex.EncodeToString(digest.Sum(nil))
+	case workspaceapp.VerifyFile:
+	default:
+		return workspaceapp.FileReadResult{}, workspaceapp.ErrInvalidFileRange
+	}
+	if err := ctx.Err(); err != nil {
+		return workspaceapp.FileReadResult{}, err
 	}
 	if err := filesystem.VerifyAtVersion(file, opened, rootHandle, relative); err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
-	if input.StartLine > result.TotalLines {
-		return workspaceapp.FileReadResult{}, workspaceapp.ErrInvalidFileRange
+	verified, err := filepath.EvalSymlinks(path)
+	if err != nil || verified != resolved {
+		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
 	}
-	return workspaceapp.FileReadResult{
-		Content: result.Content, TotalLines: result.TotalLines, StartLine: result.Offset,
-		EndLine: result.Offset + result.Lines, Truncated: result.Truncated(),
-		CanonicalPath: resolved, SHA256: hex.EncodeToString(digest.Sum(nil)),
-	}, nil
+	return result, nil
 }
 
-func scanFileWindow(ctx context.Context, source io.Reader, input workspaceapp.FileReadPlan, start, lines int) (textread.Result, error) {
-	if !input.FromEnd {
-		return textread.Scan(ctx, source, textread.Options{
-			InputBytes: workspaceapp.MaxFileReadSourceBytes, LineBytes: workspaceapp.MaxFileReadLineBytes,
-			OutputBytes: input.MaxBytes, Offset: start, MaxLines: lines,
-		})
-	}
-
-	var content bytes.Buffer
-	result := textread.Result{Offset: start}
-	err := textread.VisitLines(ctx, source, textread.Limits{
-		InputBytes: workspaceapp.MaxFileReadSourceBytes, LineBytes: workspaceapp.MaxFileReadLineBytes,
-	}, func(number int, line []byte) error {
-		result.TotalLines = number
-		if number <= start || (lines > 0 && number > start+lines) {
+// The line visitor validates the complete source and removes delimiters.
+// Keep original byte offsets and intermediate CRLF pairs for exact ranges.
+func scanFileWindow(ctx context.Context, source io.Reader, input workspaceapp.FileReadPlan, out *workspaceapp.FileReadResult) error {
+	var pending, window bytes.Buffer
+	var offset int64
+	var last int
+	full := false
+	limits := textread.Limits{InputBytes: workspaceapp.MaxFileReadSourceBytes, LineBytes: workspaceapp.MaxFileReadLineBytes}
+	err := textread.VisitLines(ctx, io.TeeReader(source, &pending), limits, func(number int, line []byte) error {
+		last = number
+		n := bytes.IndexByte(pending.Bytes(), '\n') + 1
+		if n == 0 {
+			n = pending.Len()
+		}
+		raw := pending.Next(n)
+		start := offset
+		offset += int64(n)
+		if number == 1 {
+			raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+			start = offset - int64(len(raw))
+		}
+		if number < input.FirstLine || full {
 			return nil
 		}
+		end := start + int64(len(line))
 		if len(line) > input.MaxBytes {
-			content.Reset()
-			result.Offset, result.Lines = number-1, 0
+			if input.FromEnd {
+				window.Reset()
+				out.FirstLine, out.LastLine = 0, 0
+				out.Start, out.End = offset, offset
+			} else {
+				full = true
+			}
 			return nil
 		}
-		for result.Lines > 0 && content.Len()+1+len(line) > input.MaxBytes {
-			if result.Lines == 1 {
-				content.Reset()
-			} else {
-				content.Next(bytes.IndexByte(content.Bytes(), '\n') + 1)
+		for out.FirstLine > 0 && (end-out.Start > int64(input.MaxBytes) || input.LineCount > 0 && number-out.FirstLine >= input.LineCount) {
+			if !input.FromEnd {
+				full = true
+				return nil
 			}
-			result.Lines--
-			result.Offset++
+			skip := bytes.IndexByte(window.Bytes(), '\n') + 1
+			if skip == 0 {
+				return workspaceapp.ErrInvalidFileRange
+			}
+			window.Next(skip)
+			out.Start += int64(skip)
+			out.FirstLine++
 		}
-		if result.Lines == 0 {
-			result.Offset = number - 1
-		} else {
-			content.WriteByte('\n')
+		if out.FirstLine == 0 {
+			out.Start = start
+			out.FirstLine = number
 		}
-		content.Write(line)
-		result.Lines++
+		window.Write(raw)
+		out.LastLine = number
+		out.End = end
 		return nil
 	})
 	if err != nil {
-		return textread.Result{}, err
+		return err
 	}
-	result.Content = content.String()
-	return result, nil
+	if input.FirstLine > last {
+		return workspaceapp.ErrInvalidFileRange
+	}
+	out.Truncated = out.FirstLine != 1 || out.LastLine != last
+	out.Content = string(window.Bytes()[:out.End-out.Start])
+	return nil
 }

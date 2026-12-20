@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
@@ -44,10 +45,10 @@ func (f *exportFile) appendChunk(offset int, contents []byte) error {
 		return err
 	}
 	if int64(offset) != info.Size() {
-		return errors.New("export offset does not match written bytes")
+		return bridge.Reject(bridge.OffsetInvalid, errors.New("export offset does not match written bytes"))
 	}
-	if len(contents) == 0 || len(contents) > f.size-offset {
-		return errors.New("export chunk exceeds remaining bytes")
+	if len(contents) > f.size-offset {
+		return bridge.Reject(bridge.ChunkTooLarge, errors.New("export chunk exceeds remaining bytes"))
 	}
 	_, err = f.file.WriteAt(contents, info.Size())
 	return err
@@ -114,7 +115,7 @@ func (f *exportFile) publish() error {
 		return err
 	}
 	if f.stagedVersion.Size() != int64(f.size) {
-		return errors.New("export is incomplete")
+		return bridge.Reject(bridge.SizeMismatch, errors.New("export is incomplete"))
 	}
 	if err := f.checkStagingPath(); err != nil {
 		return err

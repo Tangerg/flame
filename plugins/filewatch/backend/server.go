@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"sync"
 
 	rpc "github.com/Tangerg/flame/plugins/filewatch/internal/contract"
@@ -14,6 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -92,18 +93,18 @@ func (a *activeWatcher) start(ctx context.Context, setup backend.Setup, source p
 	if err != nil {
 		return err
 	}
-	namespace, err := host.Namespace(call)
+	discovery, err := host.client.Discover(call)
 	if err != nil {
 		return err
 	}
-	if err := pluginstorage.CheckRuntimeTarget(ctx, a.store.db, namespace); err != nil {
+	if err := pluginstorage.CheckRuntimeTarget(ctx, a.store.db, discovery.Store); err != nil {
 		return err
 	}
-	watcher, err := newWatcher(a.store, host, namespace, setup, contribution)
+	watcher, err := newWatcher(a.store, host, discovery.Scope, setup, contribution)
 	if err != nil {
 		return err
 	}
-	if err := pluginstorage.BindRuntimeTarget(ctx, a.store.db, namespace); err != nil {
+	if err := pluginstorage.BindRuntimeTarget(ctx, a.store.db, discovery.Store); err != nil {
 		return err
 	}
 	a.mu.Lock()

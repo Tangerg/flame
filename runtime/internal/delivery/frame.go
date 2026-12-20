@@ -12,7 +12,7 @@ import (
 
 // InvokeFrame serves every Runtime import through the same endpoint. A
 // command's Frame identity is its idempotency key when the operation replays.
-// A protocol failure is a definite refusal, as it is over HTTP.
+// A lookup requirement cannot be reported to Frame as a definite refusal.
 func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	name := Name(invocation.Member())
 	method, found := contract.lookup(name)
@@ -31,6 +31,9 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	}
 	result := e.InvokeWire(ctx, name, parameters, options)
 	if result.Failure != nil {
+		if invocation.Kind() == frame.Command && result.Failure.Problem().Recovery == protocol.RecoverLookup && !result.Failure.Recorded() {
+			return framevalue.JSON{}, frame.ErrOutcomeUnknown
+		}
 		return framevalue.JSON{}, refusal(result.Failure)
 	}
 	if emit == nil {
@@ -60,7 +63,7 @@ func emitPart(ctx context.Context, emit frame.Send[framevalue.JSON], part protoc
 
 func refusal(failure protocol.Failure) error {
 	problem := failure.Problem()
-	refused := &frame.Refusal{Code: problem.Type, Message: problem.Detail}
+	refused := &frame.Refusal{Code: problem.Code, Message: problem.Message}
 	if err := refused.Validate(); err != nil {
 		return errors.Join(failure, err)
 	}

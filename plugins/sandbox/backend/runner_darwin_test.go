@@ -34,7 +34,7 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	}
 	t.Setenv("FLAME_SANDBOX_SECRET", "parent-credential")
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
-	input := wire.ExecuteInput{Script: "printf inside > private-file; test ! -r " + quote(secret) + " || exit 91; if printf changed > " + quote(outside) + "; then exit 92; fi; printf '%s' \"${FLAME_SANDBOX_SECRET-unset}\"; exit 7", TimeoutMillis: 3000}
+	input := wire.ExecuteInput{Script: "printf inside > private-file; test ! -r " + quote(secret) + " || exit 91; test ! -r " + quote(outside) + " || exit 93; if printf changed > " + quote(outside) + "; then exit 92; fi; printf '%s' \"${FLAME_SANDBOX_SECRET-unset}\"; exit 7", TimeoutMillis: 3000}
 	encoded, _ := framevalue.EncodeJSON(input)
 	contracts, err := rpc.NewContracts()
 	if err != nil {
@@ -45,9 +45,7 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := 0
-	homeRead := func(context.Context) (string, error) { calls++; return home, nil }
-	runner, err := newRunner(db, filepath.Join(data, "scratch"), homeRead)
+	runner, err := newRunner(db, filepath.Join(data, "scratch"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,13 +67,16 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 		t.Fatal(err)
 	}
 	defer db.Close()
-	runner, err = newRunner(db, filepath.Join(data, "scratch"), homeRead)
+	runner, err = newRunner(db, filepath.Join(data, "reopened"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	replay, err := runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "original", encoded))
-	if err != nil || !reflect.DeepEqual(replay, result) || calls != 1 {
-		t.Fatalf("replay repeated execution: %+v %v calls=%d", replay, err, calls)
+	if err != nil || !reflect.DeepEqual(replay, result) {
+		t.Fatalf("replay changed the original outcome: %+v %v", replay, err)
+	}
+	if _, err := os.Stat(runner.scratch); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replay allocated another workspace: %v", err)
 	}
 	changed := wire.ExecuteInput{Script: "exit 0", TimeoutMillis: 3000}
 	changedJSON, _ := framevalue.EncodeJSON(changed)
@@ -97,21 +98,26 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	}
 }
 
-func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T) {
+func TestUnknownNativeCommandCannotAcquireANewWorkspaceAfterRestart(t *testing.T) {
 	data := t.TempDir()
 	path := filepath.Join(data, "sandbox.db")
 	db, err := openStore(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cause := errors.New("core observation unavailable")
-	calls := 0
-	read := func(context.Context) (string, error) { calls++; return "", cause }
-	runner, _ := newRunner(db, filepath.Join(data, "scratch"), read)
+	blocked := filepath.Join(data, "blocked")
+	if err := os.WriteFile(blocked, []byte("occupied"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runner, err := newRunner(db, blocked)
+	if err != nil {
+		t.Fatal(err)
+	}
 	contracts, _ := rpc.NewContracts()
 	input := wire.ExecuteInput{Script: "printf should-not-run", TimeoutMillis: 1000}
 	encoded, _ := framevalue.EncodeJSON(input)
-	if _, err := runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "unknown", encoded)); !errors.Is(err, cause) {
+	_, err = runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "unknown", encoded))
+	if op, ok := errors.AsType[*os.PathError](err); !ok || op.Path != blocked {
 		t.Fatalf("unexpected failure became a refusal: %v", err)
 	}
 	if err := db.Close(); err != nil {
@@ -122,18 +128,24 @@ func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T)
 		t.Fatal(err)
 	}
 	defer db.Close()
-	runner, _ = newRunner(db, filepath.Join(data, "scratch"), read)
-	if _, err := runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "unknown", encoded)); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) || calls != 1 {
-		t.Fatalf("unknown admission repeated work: %v calls=%d", err, calls)
+	runner, err = newRunner(db, filepath.Join(data, "scratch"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "unknown", encoded)); !errors.Is(err, pluginstorage.ErrCommandUnconfirmed) {
+		t.Fatalf("unknown admission repeated work: %v", err)
 	}
 	invalid := wire.ExecuteInput{Script: "printf before\x00after", TimeoutMillis: 1000}
 	invalidJSON, _ := framevalue.EncodeJSON(invalid)
 	for range 2 {
 		_, err := runner.execute(scriptCommand(t, contracts.Execute.Method().Name(), "invalid", invalidJSON))
 		refusal, known := frame.RefusalOf(err)
-		if !known || refusal.Code != "invalid_program" || calls != 1 {
-			t.Fatalf("local refusal did not settle before host access: %v", err)
+		if !known || refusal.Code != "invalid_program" {
+			t.Fatalf("local refusal did not settle before execution: %v", err)
 		}
+	}
+	if _, err := os.Stat(runner.scratch); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unconfirmed or invalid command acquired a workspace: %v", err)
 	}
 }
 

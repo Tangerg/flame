@@ -2,45 +2,16 @@ package http
 
 import (
 	"crypto/subtle"
-	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/scope/httpguard"
 )
-
-type Authentication struct {
-	token string
-	open  bool
-}
-
-func LocalTokenAuthentication(token string) (Authentication, error) {
-	if token == "" {
-		return Authentication{}, errors.New("http: local token is required")
-	}
-	return Authentication{token: token}, nil
-}
-
-func LoopbackOnlyAuthentication() Authentication { return Authentication{open: true} }
-
-func (a Authentication) validateListener(addr string) error {
-	switch {
-	case a.token != "":
-		return nil
-	case !a.open:
-		return errors.New("http: authentication policy is required")
-	case !loopbackListener(addr):
-		return fmt.Errorf("http: an ungated server must listen on a loopback IP address, not %q", addr)
-	default:
-		return nil
-	}
-}
-
-func (a Authentication) gated() bool { return a.token != "" }
 
 func loopbackListener(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
@@ -53,22 +24,29 @@ func loopbackListener(addr string) bool {
 
 func (s *Server) protectRuntime(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.authentication.gated() {
-			if !validBearer(r.Header.Get(headerAuthorization), s.authentication.token) {
-				w.Header().Set("WWW-Authenticate", bearerScheme)
-				writeProblem(w, problemUnauthorized, "a valid local bearer token is required")
+		authorization := r.Header.Values(headerAuthorization)
+		if len(authorization) != 1 || !validBearer(authorization[0], s.localToken) {
+			w.Header().Set("WWW-Authenticate", bearerScheme)
+			writeProblem(w, protocol.ErrUnauthenticated, "a valid local bearer token is required")
+			return
+		}
+		if !s.trustedRequest(r) {
+			writeProblem(w, protocol.ErrForbidden, "request authority is not trusted by this server")
+			return
+		}
+		if s.grant != nil {
+			if len(r.Header.Values(headerRealm))+len(r.Header.Values(headerUse)) > 0 {
+				writeProblem(w, protocol.ErrForbidden, "workspace readers cannot delegate")
 				return
 			}
-		} else if !s.trustedLoopbackRequest(r) {
-			writeProblem(w, problemForbiddenOrigin, "request authority is not trusted by this local server")
-			return
+			r = r.WithContext(s.grant.Bind(r.Context()))
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (s *Server) trustedLoopbackRequest(r *http.Request) bool {
-	requestOrigin, trusted := localRequestOrigin(r)
+func (s *Server) trustedRequest(r *http.Request) bool {
+	requestOrigin, trusted := s.requestOrigin(r)
 	if !trusted {
 		return false
 	}
@@ -118,20 +96,30 @@ func validBearer(header, expected string) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(expected)) == 1
 }
 
-func localRequestOrigin(r *http.Request) (httpguard.Origin, bool) {
+func (s *Server) requestOrigin(r *http.Request) (httpguard.Origin, bool) {
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
 	endpoint, err := httpguard.ParseEndpoint(scheme + "://" + r.Host)
-	if err != nil || endpoint.URL().Path != "" || endpoint.HasQuery() || endpoint.HasFragment() || !endpoint.Loopback() {
+	if err != nil || endpoint.URL().Path != "" || endpoint.HasQuery() || endpoint.HasFragment() {
 		return httpguard.Origin{}, false
 	}
-	if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
-		_, actualPort, err := net.SplitHostPort(local.String())
-		if err != nil || endpoint.Port() != actualPort {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return endpoint.Origin(), endpoint.Loopback()
+	}
+	host, port, err := net.SplitHostPort(local.String())
+	if err != nil || endpoint.Port() != port {
+		return httpguard.Origin{}, false
+	}
+	bound := net.ParseIP(host)
+	if !bound.IsLoopback() {
+		if s.grant == nil || bound == nil || !bound.Equal(net.ParseIP(endpoint.URL().Hostname())) {
 			return httpguard.Origin{}, false
 		}
+	} else if !endpoint.Loopback() {
+		return httpguard.Origin{}, false
 	}
 	return endpoint.Origin(), true
 }

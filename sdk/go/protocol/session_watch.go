@@ -20,6 +20,19 @@ type WatchStart struct {
 	After string       `json:"after,omitempty"`
 }
 
+//flame:enum
+type ViewSection string
+
+const (
+	ViewHistory  ViewSection = "history"
+	ViewInputs   ViewSection = "inputs"
+	ViewRequests ViewSection = "requests"
+	ViewChildren ViewSection = "children"
+	ViewGoal     ViewSection = "goal"
+	ViewPlan     ViewSection = "plan"
+	ViewActions  ViewSection = "actions"
+)
+
 type ViewChange struct {
 	Previous     string          `json:"previous"`
 	Cursor       string          `json:"cursor"`
@@ -28,28 +41,60 @@ type ViewChange struct {
 	InvalidItems []string        `json:"invalidItems,omitempty"`
 	Inputs       *Page[Delivery] `json:"inputs,omitzero"`
 	Requests     *Page[Request]  `json:"requests,omitzero"`
-	Invalidate   []string        `json:"invalidate,omitempty"`
+	Invalidate   []ViewSection   `json:"invalidate,omitempty"`
 }
+
+//flame:enum
+type ResetReason string
+
+const (
+	ResetGap            ResetReason = "gap"
+	ResetExpired        ResetReason = "expired"
+	ResetRestarted      ResetReason = "restarted"
+	ResetHistoryChanged ResetReason = "historyChanged"
+	ResetAccessChanged  ResetReason = "accessChanged"
+	ResetDeleted        ResetReason = "deleted"
+	ResetTooLarge       ResetReason = "tooLarge"
+)
 
 type SessionReset struct {
-	Reason    string `json:"reason"`
-	CanReload bool   `json:"canReload"`
+	Reason    ResetReason `json:"reason"`
+	CanReload bool        `json:"canReload"`
 }
+
+//flame:enum
+type PreviewChannel string
+
+const (
+	PreviewText    PreviewChannel = "text"
+	PreviewSummary PreviewChannel = "summary"
+	PreviewStdout  PreviewChannel = "stdout"
+	PreviewStderr  PreviewChannel = "stderr"
+)
 
 type PreviewDelta struct {
-	PreviewID string `json:"previewId"`
-	RunID     string `json:"runId"`
-	ItemID    string `json:"itemId"`
-	Block     int    `json:"block"`
-	Channel   string `json:"channel"`
-	Offset    string `json:"offset"`
-	Text      string `json:"text"`
+	PreviewID string         `json:"previewId"`
+	RunID     string         `json:"runId"`
+	ItemID    string         `json:"itemId"`
+	Block     int            `json:"block"`
+	Channel   PreviewChannel `json:"channel"`
+	Offset    string         `json:"offset"`
+	Text      string         `json:"text"`
 }
 
+//flame:enum
+type PreviewEndReason string
+
+const (
+	PreviewSettled   PreviewEndReason = "settled"
+	PreviewDiscarded PreviewEndReason = "discarded"
+	PreviewReplaced  PreviewEndReason = "replaced"
+)
+
 type PreviewEnd struct {
-	PreviewID string `json:"previewId"`
-	ItemID    string `json:"itemId"`
-	Reason    string `json:"reason"`
+	PreviewID string           `json:"previewId"`
+	ItemID    string           `json:"itemId"`
+	Reason    PreviewEndReason `json:"reason"`
 }
 
 type SessionEvent struct {

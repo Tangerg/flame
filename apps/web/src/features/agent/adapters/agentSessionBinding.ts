@@ -1,33 +1,23 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import { recordSessionEvent } from "@/lib/metrics";
+
+import { SessionPreviews } from "./sessionPreviews";
+import type { SessionView, Started, RespondRunRequest } from "@flame/runtime-client";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
-import {
-  releaseRuntimeOpening,
-  type RuntimeRunOpening,
-  type RuntimeRunOpenings,
-  type RunStartRecovery,
-} from "./runtimeRunOpenings";
+import { type RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import {
-  asItemId,
-  asRunId,
-  RpcConnectionError,
-  type InterruptResponse,
-} from "@flame/runtime-client";
+import { isErrorType, RpcConnectionError } from "@flame/runtime-client";
 import { queryClient } from "@/lib/queryClient";
 import {
   settleAgentInput,
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
-import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
-import { createAgentRunPump } from "@/features/agent/adapters/agentRunPump";
-import { createRunStreamReattach } from "@/features/agent/adapters/runStreamReattach";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
-import { startAgentSessionRecovery } from "@/features/agent/adapters/agentSessionRecovery";
 import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
 import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
 import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
@@ -53,7 +43,6 @@ export function bindAgentSession(
 
   let observation: AbortController | null = null;
   let disposed = false;
-  let interacted = false;
   let commandsReady = false;
 
   const reportSynchronizationFailure = (error: unknown) => {
@@ -66,114 +55,116 @@ export function bindAgentSession(
     });
   };
 
-  const runPump = createAgentRunPump({
-    sessionId,
-    onRunFinished: () => {
-      void queryClient.invalidateQueries({ queryKey: agentAccess.usage.queryKey(sessionId) });
-    },
-    isCanceled: () => disposed,
-    readEpoch: () => store().sessions[sessionId]?.viewEpoch ?? 0n,
-    applyEvents: (events) => store().applyRunEvents(sessionId, events),
-    reattach: createRunStreamReattach(agentAccess, {
-      sessionId,
-      client,
-      isCanceled: () => disposed,
-      onConnectionLost: reportConnectionLoss,
-      recoverProjection: (signal) =>
-        refreshAgentSessionProjection(agentAccess, sessionId, {
-          canCommit: () => !disposed && !signal.aborted,
-          signal,
-        }).then(() => undefined),
-    }),
-    onSynchronizationFailed: reportSynchronizationFailure,
-    onIdle: () => {
-      void projectionSynchronization.request();
-    },
-  });
-
-  let openingSynchronization = true;
+  let baseline: SessionView | undefined;
   const projectionSynchronization = createSessionProjectionSynchronization({
-    isLiveStreamActive: runPump.isActive,
-    synchronize: (signal) => {
-      const guardInteraction = openingSynchronization;
-      openingSynchronization = false;
-      return startAgentSessionRecovery(agentAccess, {
-        client: client(),
-        sessionId,
-        signal,
-        isCanceled: () => disposed,
-        hasInteracted: () => guardInteraction && interacted,
-        isFollowing: runPump.isFollowing,
-        setAbortController: (controller) => {
-          observation?.abort();
-          observation = controller;
-        },
-        pump: runPump.pump,
-        onSynchronizationFailed: reportSynchronizationFailure,
-      }).then((authoritativeView) => {
-        if (!disposed && !signal.aborted) commandsReady = authoritativeView !== null;
-        return authoritativeView !== null;
-      });
+    async synchronize(signal) {
+      const initial = baseline;
+      baseline = undefined;
+      try {
+        const view = await refreshAgentSessionProjection(agentAccess, sessionId, {
+          signal,
+          baseline: initial,
+          canCommit: () => !signal.aborted && !disposed,
+        });
+        if (disposed || signal.aborted || !view) return false;
+        commandsReady = true;
+        return true;
+      } catch (error) {
+        if (!signal.aborted && !disposed) reportSynchronizationFailure(error);
+        return false;
+      }
     },
   });
-
+  const refresh = () => {
+    commandsReady = false;
+    return projectionSynchronization.request();
+  };
+  const stopObservation = () => {
+    observation?.abort();
+    observation = null;
+    baseline = undefined;
+    commandsReady = false;
+    store().setPreviews(sessionId, []);
+    projectionSynchronization.retire();
+  };
+  function observationFailed(error: unknown) {
+    stopObservation();
+    if (
+      isErrorType(error, "forbidden") ||
+      isErrorType(error, "not_found") ||
+      isErrorType(error, "unauthenticated") ||
+      isRuntimeAuthenticationFailure(error)
+    ) {
+      store().replaceServerScope([sessionId]);
+    }
+    reportSynchronizationFailure(error);
+  }
+  async function observe(): Promise<boolean> {
+    stopObservation();
+    observation = new AbortController();
+    const { signal } = observation;
+    const previews = new SessionPreviews();
+    try {
+      const watch = await client().sessions.watch({ sessionId }, signal);
+      if (signal.aborted) return false;
+      if (watch.result.kind !== "snapshot") throw new Error("missing initial session snapshot");
+      baseline = watch.result.view;
+      const initial = refresh();
+      void (async () => {
+        for await (const event of watch.events) {
+          if (signal.aborted) return;
+          if (event.reset) {
+            recordSessionEvent("reset");
+            stopObservation();
+            store().replaceServerScope([sessionId]);
+            if (event.reset.canReload) void observe();
+            return;
+          }
+          if (event.change) {
+            recordSessionEvent("change");
+            void refresh();
+          } else {
+            recordSessionEvent(event.previewEnd ? "previewEnd" : "preview");
+            if (event.previewEnd) previews.end(event.previewEnd);
+            else previews.append(event.preview);
+            store().setPreviews(sessionId, previews.messages());
+          }
+        }
+      })().catch((error: unknown) => {
+        if (signal.aborted) return;
+        observationFailed(error);
+      });
+      return await initial;
+    } catch (error) {
+      if (!signal.aborted) {
+        observationFailed(error);
+      }
+      return false;
+    }
+  }
   const runOpening = createRunOpeningController({
     sessionId,
     isCanceled: () => disposed,
-    onBegin: () => {
-      interacted = true;
-      store().setCommandError(sessionId, null);
-    },
-    abortCurrent: () => observation?.abort(),
-    setAbortController: (ctrl) => {
-      observation = ctrl;
-    },
+    onBegin: () => store().setCommandError(sessionId, null),
     setStartError: (error) => store().setCommandError(sessionId, error),
     onRejected: () => {
-      commandsReady = false;
-      void projectionSynchronization.request();
+      void refresh();
     },
   });
-
-  const observeRecoveredOpening = async (
-    receipt: AgentOpeningAcceptance,
-    signal: AbortSignal,
-    release?: () => Promise<void> | undefined,
-  ): Promise<void> => {
-    commandsReady = false;
-    try {
-      if (receipt.sessionId !== sessionId) {
-        throw new Error("accepted opening belongs to another Session");
-      }
-      if (receipt.status === "retired") {
-        agentAccess.notifications.notify("info", t("agent.acceptedRunRetired"), {
-          source: "session",
-        });
-      }
-      await release?.();
-      if (!disposed && !signal.aborted) await projectionSynchronization.request();
-    } catch (error) {
-      if (!disposed && !signal.aborted) reportSynchronizationFailure(error);
-      throw error;
-    }
-  };
-
-  type RuntimeOpening = RuntimeRunOpening<{ runId: string; userItemId?: string }>;
   const acceptance = ({
     runId,
     userItemId,
-    observation,
-  }: RuntimeOpening): AgentOpeningAcceptance => ({
-    status: observation.type === "retired" ? "retired" : "accepted",
-    sessionId: observation.type === "stream" ? sessionId : observation.sessionId,
-    runId,
-    ...(userItemId ? { userItemId } : {}),
-  });
-  const recoverRuntimeOpening = (opening: RuntimeOpening, signal: AbortSignal) =>
-    observeRecoveredOpening(acceptance(opening), signal, () => releaseRuntimeOpening(opening));
+    sessionId: target,
+  }: Started): AgentOpeningAcceptance => {
+    if (target !== sessionId) throw new Error("run accepted for another session");
+    return { status: "accepted", sessionId, runId, userItemId };
+  };
+  const afterAdmission = async () => {
+    await refresh();
+  };
 
   const send = (
-    input: InputBlock[],
+    input: DraftPart[],
     options: AgentRunStartOptions = {},
   ): Promise<AgentInputSettlement> | null => {
     if (
@@ -182,28 +173,27 @@ export function bindAgentSession(
       store().sessions[sessionId]?.openingCommands.length
     )
       return null;
-    const currentRoot = store().sessions[sessionId]?.view;
-    if (currentRoot && selectCurrentRootRun(currentRoot)?.status === "waiting") return null;
+    const view = store().sessions[sessionId]?.view;
+    if (!view?.historyId || !view.start?.allowed || !view.start.condition) return null;
+    const target = {
+      kind: "existing" as const,
+      sessionId,
+      historyId: view.historyId,
+      condition: view.start.condition.token,
+    };
     const optimistic = createOptimisticUserMessage(input);
     store().appendLocalMessage(sessionId, optimistic.message);
     let original: RunStartRecovery | undefined;
     const opening = runOpening.begin(
       () =>
-        runOpenings.start(sessionId, input, options, (command) => {
+        runOpenings.start(target, input, options, (command) => {
           original = command;
         }),
       {
-        onResult: (opening) => {
-          if (opening.observation.type === "retired")
-            store().dropMessage(sessionId, optimistic.localId);
-          else store().reconcileMessageIdentity(sessionId, optimistic.localId, opening.userItemId);
-        },
+        onResult: (opening) =>
+          store().reconcileMessageIdentity(sessionId, optimistic.localId, opening.userItemId),
         releaseProvisional: () => store().dropMessage(sessionId, optimistic.localId),
-        release: releaseRuntimeOpening,
-        observe: (opening, signal) =>
-          opening.observation.type === "stream"
-            ? runPump.pump({ result: opening, events: opening.observation.events }, signal)
-            : recoverRuntimeOpening(opening, signal),
+        observe: afterAdmission,
       },
     );
     return settleAgentInput(opening.then(acceptance), {
@@ -221,8 +211,7 @@ export function bindAgentSession(
       throw new Error("session is not ready to recover the original input");
     const opening = runOpening.begin(original.retry, {
       onResult: () => store().projectOpeningAccepted(sessionId, original.idempotencyKey),
-      release: releaseRuntimeOpening,
-      observe: recoverRuntimeOpening,
+      observe: afterAdmission,
     });
     return settleAgentInput(opening.then(acceptance), {
       key: () => original.idempotencyKey,
@@ -231,27 +220,26 @@ export function bindAgentSession(
     });
   }
 
-  const resume = (
-    runId: string,
-    responses: InterruptResumeInput[],
+  const respond = (
+    request: RespondRunRequest,
     onSettled?: () => void,
     onStartError?: () => void,
   ): boolean => {
+    const entry = store().sessions[sessionId];
     if (
       !commandsReady ||
       runOpening.isStarting() ||
-      store().sessions[sessionId]?.openingCommands.length
+      !entry ||
+      entry.openingCommands.length ||
+      request.sessionId !== sessionId ||
+      entry.view.historyId !== request.historyId ||
+      entry.view.openSet?.condition !== request.condition
     )
       return false;
-    const wireResponses: InterruptResponse[] = responses.map((response) => ({
-      itemId: asItemId(response.itemId),
-      response: response.response,
-    }));
-    runOpening.begin(() => runOpenings.resume(asRunId(runId), { responses: wireResponses }), {
+    runOpening.begin(() => runOpenings.respond(request), {
       onResult: onSettled,
       releaseProvisional: onStartError,
-      release: releaseRuntimeOpening,
-      observe: recoverRuntimeOpening,
+      observe: afterAdmission,
     });
     return true;
   };
@@ -260,9 +248,6 @@ export function bindAgentSession(
     let generationClient: ReturnType<typeof client> | null = null;
     const admittedClient = () => (generationClient ??= client());
     return createRunCancellationController({
-      markInteracted: () => {
-        interacted = true;
-      },
       readHistory: (runId) => {
         const view = store().sessions[sessionId]?.view;
         const run = view?.runsById.get(runId);
@@ -280,7 +265,6 @@ export function bindAgentSession(
       },
       revalidateTerminal: (runId) => revalidateRunTermination(agentAccess, sessionId, runId),
       onSettled: async () => {
-        observation?.abort();
         void queryClient.invalidateQueries({
           queryKey: agentAccess.usage.queryKey(sessionId),
         });
@@ -304,17 +288,15 @@ export function bindAgentSession(
 
   store().setSend(sessionId, send);
   store().setStop(sessionId, stop);
-  store().setResume(sessionId, resume);
+  store().setRespond(sessionId, respond);
   store().setRetryOpening(sessionId, (command) => {
     if (!commandsReady || runOpening.isStarting()) return null;
     if (!store().sessions[sessionId]?.openingCommands.includes(command)) return null;
     const opening = runOpening.begin(command.retry, {
       onResult: () => store().projectOpeningAccepted(sessionId, command.idempotencyKey),
-      release: (receipt) => receipt.releaseObservation?.(),
-      observe: (receipt, signal) =>
-        observeRecoveredOpening(receipt, signal, receipt.releaseObservation),
+      observe: afterAdmission,
     });
-    const settlement = opening.then(({ releaseObservation, ...receipt }) => receipt);
+    const settlement = opening;
     void settlement.catch(() => {});
     return settlement;
   });
@@ -328,28 +310,32 @@ export function bindAgentSession(
       runOpening.retire();
       runCancellation.retire();
       if (ownership === "retire-live") {
-        projectionSynchronization.retire();
+        stopObservation();
         return Promise.resolve(false);
       }
       runCancellation = createCancellationGeneration();
       store().setRunCancellation(sessionId, runCancellation);
-      return projectionSynchronization.replace();
+      return observe();
     }
     return projectionSynchronization.request();
   });
   store().setRunCancellation(sessionId, runCancellation);
-  void projectionSynchronization.request();
+  const stopSettlements = projection.subscribeRootRunSettlements((settlement) => {
+    if (settlement.sessionId === sessionId)
+      void queryClient.invalidateQueries({ queryKey: agentAccess.usage.queryKey(sessionId) });
+  });
+  void observe();
 
   return () => {
     disposed = true;
     runOpening.retire();
     runCancellation.retire();
+    stopSettlements();
+    stopObservation();
     projectionSynchronization.dispose();
-    runPump.dispose();
-    observation?.abort();
     store().setSend(sessionId, null);
     store().setStop(sessionId, null);
-    store().setResume(sessionId, null);
+    store().setRespond(sessionId, null);
     store().setRetryOpening(sessionId, null);
     store().setSynchronize(sessionId, null);
     store().setRunCancellation(sessionId, null);

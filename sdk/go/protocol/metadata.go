@@ -6,43 +6,25 @@ import (
 	"fmt"
 )
 
-// RequestMetaMember carries RequestMeta inside every request's params object.
-const RequestMetaMember = "_meta"
-
-type RequestMeta struct {
-	ClientInfo         *ClientInfo         `json:"clientInfo,omitzero"`
-	ClientCapabilities *ClientCapabilities `json:"clientCapabilities,omitzero"`
-}
-
-func (m RequestMeta) Clone() RequestMeta {
-	if m.ClientInfo != nil {
-		m.ClientInfo = new(*m.ClientInfo)
-	}
-	m.ClientCapabilities = m.ClientCapabilities.Clone()
-	return m
-}
-
-const CommandMember = "_command"
+const (
+	CommandMember    = "_command"
+	MaxCommandWaitMs = 30_000
+)
 
 type CommandIn struct {
-	Key string `json:"key"`
+	Key    string `json:"key"`
+	WaitMs *int   `json:"waitMs,omitzero"`
 }
 
-// SplitRequest separates transport metadata before the operation validates and fingerprints the business input.
-func SplitRequest(encoded jsontext.Value) (jsontext.Value, CallMetadata, error) {
+// SplitRequest separates command identity before the operation validates and fingerprints the business input.
+func SplitRequest(encoded jsontext.Value) (jsontext.Value, CommandOptions, error) {
 	var parameters map[string]jsontext.Value
-	var options CallMetadata
+	var options CommandOptions
 	if encoded.Kind() != jsontext.KindBeginObject {
 		return nil, options, NewFailure(ErrInvalidParams, "params must be an object")
 	}
 	if err := json.Unmarshal(encoded, &parameters); err != nil {
 		return nil, options, InvalidParameters(err)
-	}
-	if raw, ok := parameters[RequestMetaMember]; ok {
-		if _, err := DecodeRequest(raw, &options.RequestMeta); err != nil {
-			return nil, options, fmt.Errorf("%s: %w", RequestMetaMember, err)
-		}
-		delete(parameters, RequestMetaMember)
 	}
 	if raw, ok := parameters[CommandMember]; ok {
 		var command CommandIn
@@ -53,6 +35,7 @@ func SplitRequest(encoded jsontext.Value) (jsontext.Value, CallMetadata, error) 
 			return nil, options, NewFailure(ErrInvalidParams, "_command.key is required")
 		}
 		options.IdempotencyKey = command.Key
+		options.WaitMs = command.WaitMs
 		delete(parameters, CommandMember)
 	}
 	if len(parameters) == 0 {
@@ -65,7 +48,7 @@ func SplitRequest(encoded jsontext.Value) (jsontext.Value, CallMetadata, error) 
 	return remaining, options, nil
 }
 
-func JoinRequest(parameters any, meta RequestMeta, key string) (jsontext.Value, error) {
+func JoinRequest(parameters any, options CommandOptions) (jsontext.Value, error) {
 	encoded, err := json.Marshal(parameters)
 	if err != nil {
 		return nil, err
@@ -77,16 +60,15 @@ func JoinRequest(parameters any, meta RequestMeta, key string) (jsontext.Value, 
 	if object == nil {
 		object = map[string]jsontext.Value{}
 	}
-	if meta.ClientInfo != nil || meta.ClientCapabilities != nil {
-		if object[RequestMetaMember], err = json.Marshal(meta); err != nil {
-			return nil, err
-		}
+	if _, reserved := object[CommandMember]; reserved {
+		return nil, NewFailure(ErrInvalidParams, "_command is reserved")
 	}
-	if key != "" {
-		if err := ValidateIdempotencyKey(key); err != nil {
-			return nil, err
-		}
-		if object[CommandMember], err = json.Marshal(CommandIn{Key: key}); err != nil {
+	command, err := options.Command()
+	if err != nil {
+		return nil, err
+	}
+	if command != nil {
+		if object[CommandMember], err = json.Marshal(command); err != nil {
 			return nil, err
 		}
 	}

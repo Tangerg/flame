@@ -36,7 +36,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 		BEGIN SELECT RAISE(ABORT, 'workspace write refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := connection.DeleteSession(ctx, source.Deletion(mutation.NewCommandID())); err != nil {
+	if err := connection.DeleteSession(ctx, source.Deletion(mutation.NewCommandID()), mutation.Initial); err != nil {
 		t.Fatal(err)
 	}
 	var replacement conversation.Session
@@ -70,7 +70,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	}
 	host.Shows(t, "session · "+displayTitle(replacement))
 	host.Shows(t, draftText)
-	if _, err := connection.GetSession(ctx, source.ID); !errors.Is(err, conversation.ErrSessionNotFound) {
+	if _, err := connection.GetSession(ctx, source.ID); !errors.Is(err, conversation.ErrNotFound) {
 		t.Fatalf("deleted source read returned %v", err)
 	}
 	page, err := connection.ListSessions(ctx, conversation.SessionQuery{})

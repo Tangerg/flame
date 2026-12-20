@@ -30,8 +30,8 @@ func (p PendingResume) validate() error {
 	return p.Decisions.Validate()
 }
 
-func (p PendingResume) Command() conversation.ResumeRun {
-	return conversation.ResumeRun{CommandID: p.CommandID, RunID: p.RunID, Answers: p.Decisions.Responses()}
+func (p PendingResume) Command() conversation.RespondRun {
+	return conversation.RespondRun{CommandID: p.CommandID, Decisions: p.Decisions.Clone()}
 }
 
 func (p PendingResume) clone() PendingResume {

@@ -1,3 +1,5 @@
+import { readArchive, restoreArchive } from "./transfer";
+
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { join } from "node:path";
@@ -12,18 +14,20 @@ describe("CLI Workbench Runtime ownership", () => {
   const replacement = useRuntimeFixture("cli-workbench-replacement", { packages: ["providers"] });
 
   it("keeps an unconfirmed fork with its original Runtime store", async () => {
-    const firstNamespace = original.negotiated?.scope;
-    const secondNamespace = replacement.negotiated?.scope;
+    const firstNamespace = original.discovery?.scope;
+    const secondNamespace = replacement.discovery?.scope;
     expect(firstNamespace).toBeTruthy();
     expect(secondNamespace).toBeTruthy();
     expect(secondNamespace).not.toBe(firstNamespace);
     const parent = await original.client.sessions.create({ title: "Original fork source" });
-    const { artifact } = await original.client.sessions.export(
-      asSessionId(parent.card.session.id),
-      "json",
-    );
+    const artifact = await readArchive(original.client, asSessionId(parent.card.session.id));
     if (!artifact) throw new Error("Runtime omitted the original Session artifact");
-    const imported = await replacement.client.sessions.import(artifact);
+    const imported = await restoreArchive(
+      replacement.client,
+      replacement.workspaceId,
+      artifact,
+      "create",
+    );
     expect(imported.session.id).toBe(parent.card.session.id);
 
     let target = original.baseUrl;
@@ -65,7 +69,7 @@ describe("CLI Workbench Runtime ownership", () => {
       const endpoint = `http://127.0.0.1:${address.port}`;
       const home = join(original.suiteRoot, "cli-workbench-replacement-test");
       const startFork = (runtimeURL = endpoint) =>
-        original.startCLI(
+        (target === original.baseUrl ? original : replacement).startCLI(
           [
             "--runtime-url",
             runtimeURL,

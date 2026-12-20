@@ -121,7 +121,7 @@ func validatorChecks(
 	for _, constraint := range constraints {
 		checks = append(checks, constraintCheck(shape, constraint))
 	}
-	for _, check := range unionChecks(union, receiverName(shape)) {
+	for _, check := range unionChecks(union) {
 		checks = append(checks, validatorCheck{expression: check})
 	}
 	for _, check := range objectChecks(rules) {
@@ -143,10 +143,7 @@ func objectChecks(rules []dispatch.ConditionalRule) []string {
 			}
 		}
 		if len(rule.RequiredAny) > 0 {
-			if conditional {
-				panic("contractgen: a conditional requiredAny rule has no Go validator")
-			}
-			checks = append(checks, fmt.Sprintf("requiredAny(%s, %s)", valueList(rule.RequiredAny), wireObjectParameter))
+			checks = append(checks, fmt.Sprintf("requiredAnyWhen(%s, %s, %s)", applies, valueList(rule.RequiredAny), wireObjectParameter))
 		}
 		for _, field := range rule.Forbidden {
 			checks = append(checks, fmt.Sprintf("forbiddenWhen(%s, %q, %s)", applies, field, wireObjectParameter))

@@ -336,10 +336,8 @@ export function oneOf(branches: readonly WireCheck[]): WireCheck {
           matched++;
           continue;
         }
-        // Every first-party union is discriminated by `type`. Once that tag matches,
-        // report the defects in that variant even when an earlier wrong-tag branch
-        // happens to have fewer violations. Otherwise `{type:"resync"}` misleadingly
-        // reports `expected "skills.changed"` instead of `topics is required`.
+        // Prefer the matched type's field errors over unrelated variants
+        // that happen to have fewer violations.
         const missesDiscriminator = missed.some((violation) => violation.path === `${path}.type`);
         if (
           nearest === undefined ||

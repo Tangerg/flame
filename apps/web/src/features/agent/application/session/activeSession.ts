@@ -5,7 +5,14 @@ import {
 } from "@/features/agent/application/session/sessionQueries";
 
 export type ActiveSessionWorkspaceSelection =
-  { status: "ready"; cwd?: string } | { status: "resolving"; sessionId: string };
+  | { status: "ready"; workspaceId?: string; cwd?: string }
+  | { status: "resolving"; sessionId: string };
+
+export function resolvedWorkspaceId(
+  selection: ActiveSessionWorkspaceSelection,
+): string | undefined {
+  return selection.status === "ready" ? selection.workspaceId : undefined;
+}
 
 export function resolvedWorkspaceCwd(
   selection: ActiveSessionWorkspaceSelection,
@@ -36,6 +43,6 @@ export function useActiveSessionWorkspace(): ActiveSessionWorkspaceSelection {
   const { data: session } = useAgentSessionSummary(sessionId || undefined);
   if (!sessionId) return { status: "ready" };
   return session
-    ? { status: "ready", cwd: session.workspace.path }
+    ? { status: "ready", workspaceId: session.workspace.id, cwd: session.workspace.path }
     : { status: "resolving", sessionId };
 }

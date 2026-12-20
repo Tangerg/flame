@@ -38,7 +38,7 @@ func (p *promptView) suggest() promptSuggestion {
 	}
 	t := p.transcript
 	for i := t.content.Len() - 1; i >= 0; i-- {
-		id := t.content.BlockAt(i)
+		id := t.content.ItemAt(i).ID()
 		user, ok := t.userTurn(id)
 		if !ok || user.source != user.prompt || !strings.HasPrefix(user.prompt, prefix) || strings.ContainsAny(user.prompt, "\n\r\t") {
 			continue

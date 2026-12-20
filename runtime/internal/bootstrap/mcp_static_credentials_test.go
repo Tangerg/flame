@@ -11,23 +11,25 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 	cases := []struct {
 		name          string
 		authorization string
-		probe         protocol.MCPTestOutcome
-		state         protocol.MCPServerStateType
+		probe         protocol.ProbeState
+		state         protocol.MCPServerState
 		problem       protocol.MCPStatusProblemType
 	}{
 		{
 			name: "static", authorization: "Bearer expired-fixture",
-			probe: protocol.MCPTestFailed, state: protocol.MCPServerFailed, problem: protocol.MCPStatusConfigurationFailed,
+			probe: protocol.ProbeFailed, state: protocol.MCPServerFailed, problem: protocol.MCPStatusConfigurationFailed,
 		},
 		{
 			name:  "interactive",
-			probe: protocol.MCPTestAuthorizationRequired, state: protocol.MCPServerNeedsAuth, problem: protocol.MCPStatusAuthorizationRequired,
+			probe: protocol.ProbeInvalidCredentials, state: protocol.MCPServerAuthorizationRequired, problem: protocol.MCPStatusAuthorizationRequired,
 		},
 	}
 	for _, test := range cases {
@@ -42,21 +44,21 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 			t.Cleanup(upstream.Close)
 			r := poMCPOpen(t, testRuntimeConfig(t))
 			installExternalConnector(r)
-			candidate := protocol.MCPServerCandidate{
+			candidate := protocol.MCPServerDraft{
 				Name: "credential-fixture", Enabled: true,
-				Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream.URL},
-				HandshakeSeconds: 0,
+				Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL},
+				HandshakeMS: 5000,
 			}
 			if test.authorization != "" {
-				candidate.Connection.Authorization = &protocol.MCPAuthorizationChange{Type: protocol.MCPSecretSet, Value: test.authorization}
+				candidate.Connection.Authorization = &protocol.SecretEdit{Op: protocol.SecretSet, Value: new(test.authorization)}
 			}
-			probe, err := r.api.TestMCPServer(t.Context(), candidate)
-			if err != nil || probe.Outcome != test.probe {
+			probe, err := r.api.command[*protocol.Probe](t.Context(), "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+			if err != nil || probe.State != test.probe {
 				t.Fatalf("probe outcome = %+v, %v; want %s", probe, err, test.probe)
 			}
 			server := r.createUserServer(candidate, "save-credential-fixture")
-			status := r.waitServerState(t.Context(), server.Origin, server.Name, protocol.MCPServerFailed, protocol.MCPServerNeedsAuth)
-			if status.Type != test.state || status.Error == nil || status.Error.Type != test.problem {
+			status := r.waitServerState(t.Context(), server, protocol.MCPServerFailed, protocol.MCPServerAuthorizationRequired)
+			if status.State != test.state || status.Problem == nil || status.Problem.Code != string(test.problem) {
 				t.Fatalf("connection status = %+v, want %s with %s", status, test.state, test.problem)
 			}
 		})
@@ -90,14 +92,14 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := mcpserver.ConnectorSource(installation)
+	source, err := mcpserver.ConnectorSource(installation, testsupport.Must(framevalue.ParseDigest(connector.Selected.Digest)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidate := protocol.MCPServerCandidate{
+	candidate := protocol.MCPServerDraft{
 		Name: "probe-recipient", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: upstream.URL + resource},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: upstream.URL + resource},
+		HandshakeMS: 5000,
 	}
 	server := r.createUserServer(candidate, "configure-probe-recipient")
 	target := mcpserver.OAuthTarget{Source: source, Name: testsupport.ServerName(candidate.Name), URL: candidate.Connection.URL}
@@ -111,16 +113,16 @@ func TestMCPProbeUsesOnlyTheMatchingOAuthRecipient(t *testing.T) {
 	if _, err := credentials.CommitOAuthGrant(ctx, target.ID(), claim, payload); err != nil {
 		t.Fatal(err)
 	}
-	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "connect-with-issued-grant")
+	r.must(delivery.MCPServersReconnect, r.serverTarget(server), "connect-with-issued-grant")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == "record" })
 
-	result, err := r.api.TestMCPServer(ctx, candidate)
-	if err != nil || result.Outcome != protocol.MCPTestReachable {
+	result, err := r.api.command[*protocol.Probe](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+	if err != nil || result.State != protocol.ProbeReachable {
 		t.Errorf("matching probe = %+v, %v; want reachable", result, err)
 	}
 	candidate.Connection.URL = upstream.URL + differentResource
-	result, err = r.api.TestMCPServer(ctx, candidate)
-	if err != nil || result.Outcome != protocol.MCPTestAuthorizationRequired {
+	result, err = r.api.command[*protocol.Probe](ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &candidate})
+	if err != nil || result.State != protocol.ProbeInvalidCredentials {
 		t.Errorf("different recipient probe = %+v, %v; want authorization required", result, err)
 	}
 }

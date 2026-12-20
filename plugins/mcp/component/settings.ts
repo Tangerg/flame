@@ -6,23 +6,18 @@ import {
 } from "@flame/component-sdk";
 import type {
   RuleSet,
-  MCPAuthorizationAttempt,
-  MCPAuthorizationAttemptRef,
-  MCPDirectoryTarget,
-  MCPServerID,
+  MCPServer,
+  MCPAuthorization,
+  MCPAuthDetail,
+  MCPServerTarget,
   MCPTool,
-  MCPTestResult,
+  Probe,
+  ToolID,
+  Executable,
+  Workspace,
 } from "@flame/runtime-client/wire";
-import {
-  candidate,
-  sameMCPServer,
-  serverKey,
-  serverSettings,
-  userMCPServer,
-  type MCPServerSettings,
-} from "./model";
 import { MCPServerEdit } from "./draft";
-import { parseMcpImport } from "./import";
+import { parseMcpImport, type LaunchSelection } from "./import";
 import {
   CommandBatch,
   type CommandStep,
@@ -39,11 +34,11 @@ type Command =
 type ActiveCommand = Command & { readonly batch: CommandBatch };
 export type Feedback =
   | { kind: "error"; error: unknown }
-  | { kind: "tested"; outcome: MCPTestResult["outcome"] };
+  | { kind: "tested"; outcome: Probe["state"] };
 interface AuthorizationObservation {
-  server: MCPServerID;
-  reference: MCPAuthorizationAttemptRef;
-  read: Read<MCPAuthorizationAttempt>;
+  server: string;
+  attemptId: string;
+  read: Read<MCPAuthDetail>;
 }
 
 export function shouldObserveAuthorization(
@@ -51,14 +46,15 @@ export function shouldObserveAuthorization(
 ): boolean {
   return (
     observation.read.data === undefined ||
-    observation.read.data.status.type === "pending"
+    !observation.read.data.attempt.finishedAt
   );
 }
 
 interface Snapshot {
-  servers: Read<MCPServerSettings[]>;
+  servers: Read<MCPServer[]>;
   tools: ReadonlyMap<string, Read<MCPTool[]>>;
-  exposure: ReadonlyMap<string, Read<string[]>>;
+  identities: Read<ToolID[]>;
+  launch: Read<{ programs: Executable[]; workspaces: Workspace[] }>;
   rules: Read<RuleSet>;
   drafts: ReadonlyMap<string, MCPServerEdit>;
   commands: ReadonlyMap<string, Command>;
@@ -75,14 +71,13 @@ interface SettingsState extends Snapshot {
 }
 const ADD = "add";
 export const IMPORT = "import";
-export const editorKey = (server?: MCPServerID) =>
-  server ? serverKey(server) : ADD;
-export const toolPolicyKey = (server: MCPServerID) =>
-  `tools:${serverKey(server)}`;
+export const editorKey = (server?: string) => (server ? server : ADD);
+export const toolPolicyKey = (server: string) => `tools:${server}`;
 const initial = (): SettingsState => ({
   servers: { phase: "loading" },
   tools: new Map(),
-  exposure: new Map(),
+  identities: { phase: "loading" },
+  launch: { phase: "loading" },
   rules: { phase: "loading" },
   drafts: new Map(),
   commands: new Map(),
@@ -124,19 +119,25 @@ export class MCPSettings {
       this.#snapshot = { ...this.#snapshot, observationFailure: undefined };
       this.#publish();
     }
-    return observeRuntimeSnapshot(
+    const stop = observeRuntimeSnapshot(
       {
         runtime: context.runtime,
         signal: AbortSignal.any([context.signal, this.#source.signal]),
         track: context.track,
       },
-      { topics: ["mcp.changed", "plugins.changed", "approvals.changed"] },
+      { topics: [{ name: "mcp" }, { name: "plugins" }, { name: "policy" }] },
       (signal) => this.refresh(context, signal),
       (error) => {
         this.#snapshot = { ...this.#snapshot, observationFailure: { error } };
         this.#publish();
       },
     );
+    return () => {
+      stop();
+      for (const server of this.#snapshot.authorizations.keys())
+        this.#reads.get(`authorization:${server}`)?.abort();
+      this.#snapshot = { ...this.#snapshot, authorizations: new Map() };
+    };
   }
   refresh(context: SettingsContext, signal = context.signal) {
     this.readServers(context, signal);
@@ -146,7 +147,7 @@ export class MCPSettings {
         this.#readAuthorization(context, authorization, signal);
     const servers = this.#snapshot.servers.data;
     for (const server of servers ?? [])
-      if (this.#snapshot.tools.has(serverKey(server.id)))
+      if (this.#snapshot.tools.has(server.id))
         this.readTools(context, server.id, signal);
   }
   readServers(context: SettingsContext, signal = context.signal) {
@@ -156,13 +157,55 @@ export class MCPSettings {
       signal,
       this.#snapshot.servers,
       async (signal) =>
-        (await context.runtime.mcp.list(signal)).items.map(serverSettings),
+        context.runtime.mcp.servers({}, signal).autoPagingToArray(),
       (servers) => {
         this.#snapshot = { ...this.#snapshot, servers };
+        if (servers.phase === "ready") {
+          for (const server of servers.data) {
+            const id = server.currentAttemptId;
+            if (
+              id &&
+              id !== this.#snapshot.authorizations.get(server.id)?.attemptId
+            ) {
+              this.#observeAttempt(context, server.id, id, signal);
+            }
+          }
+        }
+      },
+    );
+  }
+  readLaunch(context: SettingsContext) {
+    this.#read(
+      context,
+      "launch",
+      context.signal,
+      this.#snapshot.launch,
+      async (signal) => {
+        const [programs, workspaces] = await Promise.all([
+          context.runtime.host.executables({}, signal).autoPagingToArray(),
+          context.runtime.workspaces.list({}, signal).autoPagingToArray(),
+        ]);
+        return { programs, workspaces };
+      },
+      (launch) => {
+        this.#snapshot = { ...this.#snapshot, launch };
       },
     );
   }
   readRules(context: SettingsContext, signal = context.signal) {
+    this.#read(
+      context,
+      "identities",
+      signal,
+      this.#snapshot.identities,
+      async (signal) =>
+        (await context.runtime.tools.list({}, signal).autoPagingToArray())
+          .map((tool) => tool.identity)
+          .filter((id) => id.origin === "mcp"),
+      (identities) => {
+        this.#snapshot = { ...this.#snapshot, identities };
+      },
+    );
     this.#read(
       context,
       "rules",
@@ -178,37 +221,21 @@ export class MCPSettings {
       },
     );
   }
-  readTools(
-    context: SettingsContext,
-    server: MCPServerID,
-    signal = context.signal,
-  ) {
-    const key = serverKey(server);
+  readTools(context: SettingsContext, server: string, signal = context.signal) {
+    const key = server;
     this.#read(
       context,
       `tools:${key}`,
       signal,
       this.#snapshot.tools.get(key),
       async (signal) =>
-        (await context.runtime.mcp.listTools(server, signal)).items,
+        context.runtime.mcp
+          .tools({ serverId: server }, signal)
+          .autoPagingToArray(),
       (read) => {
         this.#snapshot = {
           ...this.#snapshot,
           tools: new Map(this.#snapshot.tools).set(key, read),
-        };
-      },
-    );
-    this.#read(
-      context,
-      `exposure:${key}`,
-      signal,
-      this.#snapshot.exposure.get(key),
-      async (signal) =>
-        (await context.runtime.mcp.toolExposure(server, signal)).disabledTools,
-      (read) => {
-        this.#snapshot = {
-          ...this.#snapshot,
-          exposure: new Map(this.#snapshot.exposure).set(key, read),
         };
       },
     );
@@ -256,13 +283,13 @@ export class MCPSettings {
         ]),
       );
     }
-    const request = candidate(draft.toInput());
+    const request = draft.toDraft();
     return this.#start(
       context,
       key,
       new CommandBatch([
         {
-          resource: serverKey(userMCPServer(request.name)),
+          resource: `create:${request.name}`,
           execute: (context) => context.runtime.mcp.create(request),
           accept,
         },
@@ -275,8 +302,8 @@ export class MCPSettings {
     drafts.delete(key);
     this.#snapshot = { ...this.#snapshot, drafts };
   }
-  remove(context: SettingsContext, target: MCPDirectoryTarget) {
-    const key = serverKey(target.server);
+  remove(context: SettingsContext, target: MCPServerTarget) {
+    const key = target.serverId;
     return this.#start(
       context,
       key,
@@ -291,10 +318,10 @@ export class MCPSettings {
   }
   setEnabled(
     context: SettingsContext,
-    target: MCPDirectoryTarget,
+    target: MCPServerTarget,
     enabled: boolean,
   ) {
-    const key = serverKey(target.server);
+    const key = target.serverId;
     return this.#start(
       context,
       key,
@@ -307,8 +334,8 @@ export class MCPSettings {
       ]),
     );
   }
-  reconnect(context: SettingsContext, server: MCPServerID) {
-    const key = serverKey(server);
+  reconnect(context: SettingsContext, server: MCPServerTarget) {
+    const key = server.serverId;
     return this.#start(
       context,
       key,
@@ -320,38 +347,46 @@ export class MCPSettings {
       ]),
     );
   }
-  setExposure(
-    context: SettingsContext,
-    server: MCPServerID,
-    name: string,
-    disabled: boolean,
-  ) {
+  setExposure(context: SettingsContext, tool: MCPTool, enabled: boolean) {
+    const { serverId, toolId, version } = tool.exposure;
     return this.#start(
       context,
-      toolPolicyKey(server),
+      toolPolicyKey(serverId),
       new CommandBatch([
         {
-          resource: serverKey(server),
+          resource: serverId,
           execute: (context) =>
-            context.runtime.mcp.setToolExposure({ server, name, disabled }),
+            context.runtime.mcp.setExposure({
+              serverId,
+              toolId,
+              version,
+              enabled,
+            }),
         },
       ]),
     );
   }
+  identity(server: string, name: string) {
+    return this.#snapshot.identities.data?.find(
+      (identity) =>
+        identity.origin === "mcp" &&
+        identity.serverId === server &&
+        identity.name === name,
+    );
+  }
   setAutoApprove(
     context: SettingsContext,
-    server: MCPServerID,
+    server: string,
     name: string,
     on: boolean,
   ) {
     const rules = this.#snapshot.rules;
     if (rules.phase !== "ready") return Promise.resolve(false);
-    const tool = this.#snapshot.tools
-      .get(serverKey(server))
-      ?.data?.find((tool) => tool.name === name);
-    if (!tool) return Promise.resolve(false);
-    const existing = this.#toolRule(tool);
-    const resource = serverKey(server);
+    const identity = this.identity(server, name);
+    if (!identity || this.#snapshot.identities.phase !== "ready")
+      return Promise.resolve(false);
+    const existing = this.#toolRule(identity);
+    const resource = server;
     const step: CommandStep | undefined = on
       ? {
           resource,
@@ -360,7 +395,7 @@ export class MCPSettings {
               rulesVersion: rules.data.version,
               ruleId: existing?.id,
               spec: {
-                tool: tool.identity,
+                tool: identity,
                 scope: "global",
                 subject: { kind: "all" },
                 decision: "allow",
@@ -385,8 +420,7 @@ export class MCPSettings {
     );
   }
 
-  #toolRule(tool: MCPTool) {
-    const identity = tool.identity;
+  #toolRule(identity: ToolID) {
     return this.#snapshot.rules.data?.items.find(
       (rule) =>
         rule.tool.origin === "mcp" &&
@@ -400,15 +434,13 @@ export class MCPSettings {
     );
   }
 
-  autoApproveRule(server: MCPServerID, name: string) {
-    const tool = this.#snapshot.tools
-      .get(serverKey(server))
-      ?.data?.find((tool) => tool.name === name);
-    const rule = tool && this.#toolRule(tool);
+  autoApproveRule(server: string, name: string) {
+    const identity = this.identity(server, name);
+    const rule = identity && this.#toolRule(identity);
     return rule?.decision === "allow" ? rule : undefined;
   }
-  authorize(context: SettingsContext, server: MCPServerID) {
-    const key = serverKey(server);
+  authorize(context: SettingsContext, target: MCPServerTarget) {
+    const key = target.serverId;
     return this.#start(
       context,
       key,
@@ -416,28 +448,35 @@ export class MCPSettings {
         {
           resource: key,
           execute: (context) =>
-            context.runtime.mcp.authorizationAttempts.create(
-              server,
-              context.signal,
-            ),
-          accept: (_, value) => {
-            const reference = value as MCPAuthorizationAttemptRef;
-            const authorization: AuthorizationObservation = {
-              server,
-              reference,
-              read: { phase: "loading" },
-            };
-            this.#snapshot = {
-              ...this.#snapshot,
-              authorizations: new Map(this.#snapshot.authorizations).set(
-                key,
-                authorization,
-              ),
-            };
+            context.runtime.mcp.authorize(target, context.signal),
+          accept: (context, value) => {
+            const attempt = value as MCPAuthorization;
+            this.#observeAttempt(context, key, attempt.id, context.signal);
           },
         },
       ]),
     );
+  }
+
+  #observeAttempt(
+    context: SettingsContext,
+    server: string,
+    attemptId: string,
+    signal: AbortSignal,
+  ) {
+    const authorization: AuthorizationObservation = {
+      server,
+      attemptId,
+      read: { phase: "loading" },
+    };
+    this.#snapshot = {
+      ...this.#snapshot,
+      authorizations: new Map(this.#snapshot.authorizations).set(
+        server,
+        authorization,
+      ),
+    };
+    this.#readAuthorization(context, authorization, signal);
   }
   async test(context: SettingsContext, key: string, draft: MCPServerEdit) {
     this.#assert(context);
@@ -456,14 +495,14 @@ export class MCPSettings {
     ]);
     try {
       const result = await context.track(() =>
-        context.runtime.mcp.test(candidate(draft.toInput()), signal),
+        context.runtime.mcp.test(draft.toTest(), signal),
       );
       if (
         !signal.aborted &&
         (!this.#snapshot.drafts.has(key) ||
           this.#snapshot.drafts.get(key) === draft)
       )
-        this.#feedback(key, { kind: "tested", outcome: result.outcome });
+        this.#feedback(key, { kind: "tested", outcome: result.state });
     } catch (error) {
       if (
         !signal.aborted &&
@@ -488,13 +527,18 @@ export class MCPSettings {
     this.#feedback(IMPORT);
     this.#publish();
   }
-  importServers(context: SettingsContext) {
+  importServers(
+    context: SettingsContext,
+    choices: ReadonlyMap<string, LaunchSelection> = new Map(),
+  ) {
     this.#assert(context);
     this.#import ??= new CommandBatch(
-      parseMcpImport(this.#snapshot.importText).map((input) => ({
-        resource: serverKey(userMCPServer(input.name)),
-        execute: (context) => context.runtime.mcp.create(candidate(input)),
-      })),
+      parseMcpImport(this.#snapshot.importText)
+        .map((entry) => entry.draft(choices.get(entry.name)))
+        .map((input) => ({
+          resource: `create:${input.name}`,
+          execute: (context) => context.runtime.mcp.create(input),
+        })),
     );
     return this.#start(context, IMPORT, this.#import);
   }
@@ -559,9 +603,9 @@ export class MCPSettings {
     if (!context.signal.aborted) this.refresh(context);
     return true;
   }
-  retryAuthorization(context: SettingsContext, server: MCPServerID) {
+  retryAuthorization(context: SettingsContext, server: string) {
     this.#assert(context);
-    const authorization = this.#snapshot.authorizations.get(serverKey(server));
+    const authorization = this.#snapshot.authorizations.get(server);
     if (authorization && shouldObserveAuthorization(authorization))
       this.#readAuthorization(context, authorization, context.signal);
   }
@@ -570,34 +614,34 @@ export class MCPSettings {
     authorization: AuthorizationObservation,
     signal: AbortSignal,
   ) {
-    const { reference, server } = authorization;
-    const key = serverKey(server);
-    this.#read<MCPAuthorizationAttempt>(
+    const { attemptId, server } = authorization;
+    const key = server;
+    this.#read<MCPAuthDetail>(
       context,
       `authorization:${key}`,
       signal,
       authorization.read,
       async (signal) => {
-        const attempt = await context.runtime.mcp.authorizationAttempts.get(
-          reference.attemptId,
+        const detail = await context.runtime.mcp.authorization(
+          { attemptId },
           signal,
         );
         if (
-          attempt.id !== reference.attemptId ||
-          !sameMCPServer(attempt.server, server)
+          detail.attempt.id !== attemptId ||
+          detail.attempt.serverId !== server
         )
           throw new Error(
             "MCP authorization status belongs to another attempt",
           );
-        return attempt;
+        return detail;
       },
       (read) => {
-        if (this.#snapshot.authorizations.get(key)?.reference !== reference)
+        if (this.#snapshot.authorizations.get(key)?.attemptId !== attemptId)
           return;
         const authorizations = new Map(this.#snapshot.authorizations);
         if (
           read.phase === "failed" &&
-          isErrorType(read.error, "mcp_authorization_attempt_not_found")
+          isErrorType(read.error, "auth_expired")
         ) {
           authorizations.delete(key);
           this.#feedback(key, { kind: "error", error: read.error });
@@ -648,9 +692,9 @@ export class MCPSettings {
     context.signal.throwIfAborted();
     const component = context.component;
     if (
-      context.runtime !== this.#source.runtimeIdentity ||
+      context.runtimeIdentity !== this.#source.runtimeIdentity ||
       component.installationId !== this.#source.component.installationId ||
-      component.digest !== this.#source.component.digest ||
+      component.release !== this.#source.component.release ||
       component.componentId !== this.#source.component.componentId
     )
       throw new Error("mcp settings belong to another installed source");

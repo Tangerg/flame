@@ -17,7 +17,7 @@ import {
   List,
   Refresh,
 } from "@flame/icons/react";
-import type { DiffMode, WorkspaceFileChange } from "@flame/runtime-client/wire";
+import type { FileChange } from "@flame/runtime-client/wire";
 import {
   Button,
   CodeWrapButton,
@@ -44,27 +44,25 @@ import {
   ListBox,
   Tooltip,
 } from "@flame/ui";
-import { type DiffFile, type Read, type reviewProgress } from "./diffRead";
+import { type Read, type reviewProgress } from "./diffRead";
+import type { Query } from "./visualDiff";
 
-const COMPARISONS: DiffMode[] = ["worktree", "base"];
+const COMPARISONS: Query["mode"][] = ["all", "base"];
 
-const fileSummary = (
-  t: Translate,
-  file: WorkspaceFileChange,
-): DiffFileSummary => ({
+const fileSummary = (t: Translate, file: FileChange): DiffFileSummary => ({
   path: file.path,
   status:
-    file.status === "modified" &&
+    file.kind === "modified" &&
     !file.binary &&
-    file.added !== undefined &&
-    file.removed !== undefined
+    file.addedLines !== undefined &&
+    file.deletedLines !== undefined
       ? undefined
-      : t(`file.status.${file.status}`),
-  added: file.added,
-  removed: file.removed,
+      : t(`file.status.${file.kind}`),
+  added: file.addedLines,
+  removed: file.deletedLines,
   binary: file.binary,
-  previous: file.previousPath
-    ? { path: file.previousPath, label: t("file.renamed") }
+  previous: file.oldPath
+    ? { path: file.oldPath, label: t("file.renamed") }
     : undefined,
 });
 
@@ -77,7 +75,7 @@ export function DiffReaderNavigation({
   onOpen,
 }: {
   t: Translate;
-  files: readonly DiffFile[];
+  files: readonly FileChange[];
   index: number;
   filtered: boolean;
   changes: string | undefined;
@@ -139,7 +137,6 @@ export function DiffOverview({
   files,
   matching,
   filtered,
-  truncated,
   currentPath,
   listRef,
   progress,
@@ -149,10 +146,9 @@ export function DiffOverview({
   onSelect,
 }: {
   t: Translate;
-  files: readonly DiffFile[];
-  matching: readonly DiffFile[];
+  files: readonly FileChange[];
+  matching: readonly FileChange[];
   filtered: boolean;
-  truncated: boolean;
   currentPath: string | null;
   listRef: RefObject<HTMLElement | null>;
   progress: ReturnType<typeof reviewProgress> | undefined;
@@ -162,7 +158,7 @@ export function DiffOverview({
   onSelect: (path: string) => void;
 }) {
   const hasMatches = matching.length > 0;
-  const comparisonTotal = t(truncated ? "files.included" : "files.changed", {
+  const comparisonTotal = t("files.changed", {
     count: files.length,
   });
   const matchSummary =
@@ -173,11 +169,14 @@ export function DiffOverview({
   const reviewTotal = progress?.states.size ?? 0;
   const reviewSummary =
     progress && reviewTotal > 0
-      ? t("review.remaining", { remaining: progress.remaining, total: reviewTotal })
+      ? t("review.remaining", {
+          remaining: progress.remaining,
+          total: reviewTotal,
+        })
       : undefined;
   const summary = [matchSummary, reviewSummary].filter(Boolean).join(" · ");
   // A total is stated only when every text file reports that count.
-  const total = (key: "added" | "removed") =>
+  const total = (key: "addedLines" | "deletedLines") =>
     textFiles.every((item) => item[key] !== undefined)
       ? textFiles.reduce((sum, item) => sum + item[key]!, 0)
       : undefined;
@@ -200,8 +199,8 @@ export function DiffOverview({
             )}
             <DiffStat
               title={t("stat.title")}
-              added={total("added")}
-              removed={total("removed")}
+              added={total("addedLines")}
+              removed={total("deletedLines")}
             />
             {copyAction}
           </>
@@ -214,7 +213,7 @@ export function DiffOverview({
         className={hasMatches ? "sr-only" : undefined}
       >
         {hasMatches ? (
-          (summary || comparisonTotal)
+          summary || comparisonTotal
         ) : (
           <EmptyState
             size="compact"
@@ -257,15 +256,13 @@ export function DiffReadFeedback({
   mode,
   loading,
   failure,
-  partial,
 }: {
   t: Translate;
-  mode: DiffMode;
+  mode: Query["mode"];
   loading: boolean;
   failure: DiffFailure | undefined;
-  partial: boolean;
 }) {
-  const hasVisibleFeedback = loading || failure !== undefined || partial;
+  const hasVisibleFeedback = loading || failure !== undefined;
   return (
     <div
       style={
@@ -287,7 +284,6 @@ export function DiffReadFeedback({
           />
         </div>
       )}
-      {partial && <Metadata role="note">{t("partial")}</Metadata>}
     </div>
   );
 }
@@ -352,7 +348,7 @@ export function DiffScopeToolbar({
 }: {
   t: Translate;
   scoped: boolean;
-  mode: DiffMode;
+  mode: Query["mode"];
   readingOverview: boolean;
   loading: boolean;
   failure: DiffFailure | undefined;
@@ -360,7 +356,7 @@ export function DiffScopeToolbar({
   filter: ReactNode;
   reviewAction: ReactNode;
   onShowFiles(): void;
-  onMode(mode: DiffMode): void;
+  onMode(mode: Query["mode"]): void;
   onRefresh(): void;
 }) {
   return (
@@ -411,7 +407,7 @@ export function DiffScopeToolbar({
         <Hang>
           <Select
             value={mode}
-            onValueChange={(value) => onMode(value as DiffMode)}
+            onValueChange={(value) => onMode(value as Query["mode"])}
             items={COMPARISONS.map((value) => ({
               value,
               label: t(`comparison.${value}`),
@@ -465,7 +461,7 @@ export function DiffReaderToolbar({
   onRefresh,
 }: {
   t: Translate;
-  file: DiffFile | undefined;
+  file: FileChange | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
   navigation: ReactNode;
   failure: DiffFailure | undefined;
@@ -560,12 +556,10 @@ export type DiffLayout = "unified" | "split";
 
 export function DiffManifestNotices({
   t,
-  truncated,
   hasFiles,
   missingFile,
 }: {
   t: Translate;
-  truncated: boolean;
   hasFiles: boolean;
   missingFile: { path: string; outcome: string } | undefined;
 }) {
@@ -582,9 +576,7 @@ export function DiffManifestNotices({
       icon={FileDiffIcon}
       size="compact"
       align="start"
-      title={
-        missingFile?.outcome ?? t(truncated ? "budget.empty" : "empty.title")
-      }
+      title={missingFile?.outcome ?? t("empty.title")}
       sub={missingFile ? <DiffFilePath path={missingFile.path} /> : undefined}
     />
   );
@@ -599,7 +591,7 @@ export function DiffFileReader({
   onReviewLines,
 }: {
   t: Translate;
-  file: DiffFile;
+  file: FileChange;
   rendered: { source: string } | undefined;
   layout: "unified" | "split";
   label: string | undefined;
@@ -607,7 +599,7 @@ export function DiffFileReader({
 }) {
   return (
     <section aria-label={label}>
-      {file.nonUtf8Patch ? (
+      {file.nonUtf8 ? (
         <Metadata>{t("file.nonUtf8Patch")}</Metadata>
       ) : file.binary ? (
         <Metadata>{t("file.binary")}</Metadata>
@@ -642,23 +634,26 @@ export function DiffDetails({
   t: Translate;
   accepted: NonNullable<Read["accepted"]>;
   acceptedStatus?: string;
-  file?: DiffFile;
+  file?: FileChange;
   root: string;
   timeFormat: Intl.DateTimeFormat;
   terminal?: { open(): Promise<void>; refresh(): Promise<void> };
 }) {
-  const baseline = accepted.diff.baseline;
+  const baseline = accepted.comparison;
   const baselineArgs =
-    baseline.type === "emptyTree"
+    !baseline.baseCommit && !baseline.head
       ? undefined
       : {
           ref: t(
-            baseline.type === "head" ? "baseline.head" : "baseline.mergeBase",
+            baseline.before === "head" ? "baseline.head" : "baseline.mergeBase",
           ),
-          commit: baseline.commit,
+          commit: baseline.baseCommit ?? baseline.head!,
         };
   const shortBaseline = baselineArgs
-    ? t("baseline.label", { ...baselineArgs, commit: baselineArgs.commit.slice(0, 8) })
+    ? t("baseline.label", {
+        ...baselineArgs,
+        commit: baselineArgs.commit.slice(0, 8),
+      })
     : t("baseline.emptyTree");
   return (
     <Disclosure>
@@ -677,7 +672,9 @@ export function DiffDetails({
               <span>{acceptedStatus}</span>
               <span style={{ color: token.color.muted }}>{shortBaseline}</span>
             </span>
-          ) : shortBaseline}
+          ) : (
+            shortBaseline
+          )}
           <Disclosure.Indicator />
         </Disclosure.Trigger>
       </Disclosure.Heading>
@@ -689,17 +686,15 @@ export function DiffDetails({
                 [t("details.file"), <DiffFilePath path={file.path} />],
                 [
                   t("file.renamed"),
-                  file.previousPath && (
-                    <DiffFilePath path={file.previousPath} />
-                  ),
+                  file.oldPath && <DiffFilePath path={file.oldPath} />,
                 ],
               ]}
             />
           )}
           <Metadata>
-            {baseline.type === "emptyTree"
+            {!baseline.baseCommit && !baseline.head
               ? t("details.emptyTree")
-              : accepted.query.mode === "worktree"
+              : accepted.query.mode === "all"
                 ? t("details.worktree")
                 : t("details.base")}
           </Metadata>

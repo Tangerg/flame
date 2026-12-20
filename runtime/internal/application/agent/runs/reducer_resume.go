@@ -43,21 +43,20 @@ func resumeBindingFrom(continuation *treeContinuation, member Continuation) (res
 	return binding, nil
 }
 
-func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation, safetyClass tool.SafetyClass) (transcript.Item, bool, error) {
+func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation, safetyClass tool.SafetyClass) (transcript.Item, error) {
 	if item, ok := r.resume.callItems[callID]; ok {
 		original, _ := item.ToolCall()
 		if !original.Invocation.MatchesSource(invocation.Name, invocation.Source, invocation.SourceFingerprint) {
-			return transcript.Item{}, false, fmt.Errorf("resumed Tool call %q changes its identity", callID)
+			return transcript.Item{}, fmt.Errorf("resumed Tool call %q changes its identity", callID)
 		}
 		delete(r.resume.callItems, callID)
-		return item, true, nil
+		return item, nil
 	}
 	id, err := r.nextItemID()
 	if err != nil {
-		return transcript.Item{}, false, err
+		return transcript.Item{}, err
 	}
-	item, err := transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation, safetyClass)
-	return item, false, err
+	return transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation, safetyClass)
 }
 
 func (r *resumeBinding) remainingDrainedTools() []DrainedTool {

@@ -1,3 +1,4 @@
+import type { Source } from "@flame/runtime-client/wire";
 import type { VisualAgentState } from "./agentFixtureStates";
 import type { Scheme } from "@/lib/appearance";
 import { visualFilePage } from "./filePage";
@@ -35,10 +36,10 @@ import { visualFileRenderers } from "./visualFileRenderers";
 import { Gallery } from "../../../../plugins/icon-gallery/component/component";
 import { Diagnostics } from "../../../../plugins/diagnostics/component/component";
 import {
-  PROBLEM_CODES,
+  PROBLEM_RECOVERY,
   WIRE_ENUMS,
   type Diff,
-  type GetDiffRequest,
+  type ComparisonMode,
 } from "@flame/runtime-client/wire";
 import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
@@ -66,11 +67,15 @@ import {
   branchReviewDiff,
   scaledReview,
   evidenceDiff,
-  budgetDiff,
+  conflictDiff,
   largeFileDiff,
   ACTIVE_DIFF_FILE,
 } from "./diffSnapshot";
-import { VISUAL_CAPABILITIES, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import {
+  VISUAL_CAPABILITIES,
+  VISUAL_WORKSPACE_ID,
+  VISUAL_WORKSPACE_PATH,
+} from "./agentFixtureFacts";
 import {
   VISUAL_DIAGNOSTICS,
   VISUAL_MEMORY_BINDING,
@@ -91,7 +96,7 @@ import { SHORTCUT } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW, workspaceViewDestination } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type AnyPlugin } from "dougong";
-import { RpcError, type FlameClient, type PluginOperationBinding } from "@flame/runtime-client";
+import { RpcError, type FlameClient } from "@flame/runtime-client";
 import { WorkspaceFileFocus } from "@/features/workspace/adapters/contextDockStore";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
@@ -213,9 +218,9 @@ function visualFileText(path: string): string {
   const content = visualFileContents.get(path);
   if (content !== undefined) return content;
   throw new RpcError({
-    code: PROBLEM_CODES.workspace_file_not_found,
+    code: "workspace_unavailable",
+    recovery: PROBLEM_RECOVERY.workspace_unavailable,
     message: `Visual workspace file is missing: ${path}`,
-    data: { type: "workspace_file_not_found" },
   });
 }
 
@@ -223,14 +228,14 @@ function visualFileEntry(path: string): WorkspaceFileEntry {
   return {
     path,
     name: splitFilePath(path).name,
-    type: "file",
-    sizeBytes: new TextEncoder().encode(visualFileText(path)).byteLength,
+    kind: "file",
   };
 }
 
 async function visualFileRange(
   request: WorkspaceReadFileQuery,
   path: string,
+  relativePath: string,
   content: string,
 ): Promise<WorkspaceFileContent> {
   const lines = content.split("\n");
@@ -238,9 +243,9 @@ async function visualFileRange(
   const endLine = Math.min(request.endLine ?? lines.length, lines.length);
   if (startLine < 1 || startLine > endLine) {
     throw new RpcError({
-      code: -32602,
+      code: "invalid_params",
+      recovery: PROBLEM_RECOVERY.invalid_params,
       message: "requested line range is outside the file",
-      data: { type: "invalid_params" },
     });
   }
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
@@ -248,19 +253,20 @@ async function visualFileRange(
     byte.toString(16).padStart(2, "0"),
   ).join("");
   return {
+    source: { workspaceId: VISUAL_WORKSPACE_ID, path: relativePath, version: sha256 },
     version: { path, sha256 },
     content: lines.slice(startLine - 1, endLine).join("\n"),
     startLine,
     endLine,
-    totalLines: lines.length,
+    truncated: startLine > 1 || endLine < lines.length,
+    moreAfter: endLine < lines.length,
   };
 }
 
 const UNSUPPORTED_IMAGE: WorkspaceFileEntry = {
   path: "review-image.png",
   name: "review-image.png",
-  type: "file",
-  sizeBytes: 8_192,
+  kind: "file",
 };
 
 function publishedComponent(
@@ -319,29 +325,29 @@ function pagedDirectory(cursor: string | undefined) {
   const start = cursor ? 101 : 1;
   const count = cursor ? 20 : 100;
   return {
-    data: Array.from({ length: count }, (_, index): WorkspaceFileEntry => {
+    items: Array.from({ length: count }, (_, index): WorkspaceFileEntry => {
       const name = `page-${String(start + index).padStart(3, "0")}.txt`;
-      return { name, path: `${VISUAL_DIRECTORY_PATH}/${name}`, type: "file" };
+      return { name, path: `${VISUAL_DIRECTORY_PATH}/${name}`, kind: "file" };
     }),
-    ...(cursor ? {} : { nextCursor: "apps-next" }),
-    coverage: { scannedEntries: count, excludedEntries: 0, budgetExhausted: false },
+    ...(cursor ? {} : { next: "apps-next" }),
+    budgetExhausted: false,
   };
 }
 
 // A base comparison reads the recorded branch review unless a scaled or
 // focused review replaces it, which keeps its own files under the branch baseline.
 function reviewComparison(
-  input: Pick<GetDiffRequest, "mode" | "path">,
+  input: { mode: ComparisonMode },
   reviewFiles: number | undefined,
   reviewPath: string | undefined,
 ) {
-  const selection = { firstPath: reviewPath, path: input.path };
+  const selection = { firstPath: reviewPath };
   const captured =
     reviewFiles === undefined ? reviewDiff(selection) : scaledReview(reviewFiles, selection);
   if (input.mode !== "base") return captured;
   return reviewFiles === undefined && !reviewPath
-    ? branchReviewDiff(input.path)
-    : { ...captured, baseline: BRANCH_REVIEW_DIFF.baseline };
+    ? branchReviewDiff()
+    : { ...captured, comparison: BRANCH_REVIEW_DIFF.comparison };
 }
 
 function visualEntry(
@@ -349,7 +355,7 @@ function visualEntry(
   sources: ReturnType<typeof visualComponentProps>,
 ) {
   return definition.create({
-    runtimeIdentity: sources.runtime,
+    runtimeIdentity: sources.generation,
     component: sources.component,
     signal: sources.resources,
   });
@@ -479,7 +485,7 @@ function workspaceDataPlugin(
         declaration: Parameters<typeof publishedComponent>[0],
         id: string,
         component: PluginComponent | ComponentDefinition,
-        binding?: PluginOperationBinding,
+        binding?: Source,
       ) {
         const view = publishedComponent(declaration, id);
         const scope = WIRE_ENUMS.ComponentScope.find((value) => value === view.scope);
@@ -529,8 +535,7 @@ function workspaceDataPlugin(
         key: WORKSPACE_FILES_CHANGED_KEY,
         fetcher: async (_, signal) => {
           const diff = await readDiff(signal);
-          if (diff.type !== "visual") throw new Error("Visual fixture requires a visual diff");
-          return diff.visual.manifest;
+          return diff.files?.map(({ change }) => change) ?? [];
         },
       });
       let directoryPhase: DirectoryPhase = "initial";
@@ -589,7 +594,7 @@ function workspaceDataPlugin(
             return visualFilePage([visualFileEntry(ACTIVE_DIFF_FILE)]);
           }
           return visualFilePage([
-            { path: VISUAL_DIRECTORY_PATH, name: VISUAL_DIRECTORY_PATH, type: "dir" },
+            { path: VISUAL_DIRECTORY_PATH, name: VISUAL_DIRECTORY_PATH, kind: "directory" },
             visualFileEntry("go.mod"),
             visualFileEntry("README.md"),
             ...(state === "dock-files" ? [visualFileEntry(LINE_WINDOW_PATH)] : []),
@@ -613,13 +618,13 @@ function workspaceDataPlugin(
           }
           if (state === "dock-file-unsupported" && path === UNSUPPORTED_IMAGE.path) {
             throw new RpcError({
-              code: -32602,
+              code: "media_unsupported",
+              recovery: PROBLEM_RECOVERY.media_unsupported,
               message: "visual fixture cannot preview this image",
-              data: { type: "unsupported_mime" },
             });
           }
           const connection = connectionGeneration();
-          const file = await visualFileRange(request, fullPath, visualFileText(path));
+          const file = await visualFileRange(request, fullPath, path, visualFileText(path));
           return { file, connection };
         },
       });
@@ -698,25 +703,20 @@ export function visualWorkspaceRuntime(
   const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[agentState]);
   const capabilities =
     state === "dock-feature-off"
-      ? { ...VISUAL_CAPABILITIES, features: { git: VISUAL_CAPABILITIES.features!.git! } }
+      ? { ...VISUAL_CAPABILITIES, features: ["git"] }
       : VISUAL_CAPABILITIES;
   let branchEvidenceReads = 0;
-  const readDiff = async (signal?: AbortSignal, request?: GetDiffRequest): Promise<Diff> => {
-    const input: Pick<GetDiffRequest, "mode" | "path" | "format"> = request ?? {};
+  const readDiff = async (signal?: AbortSignal, mode: ComparisonMode = "all"): Promise<Diff> => {
     if (state === "dock-loading") return pending<Diff>(signal);
     if (state === "dock-error") throw new Error("Visual fixture could not load the workspace diff");
-    if (request && input.format !== "visual")
-      throw new Error("Visual fixture only supports the visual diff projection");
     if (state === "dock-diff-evidence") {
-      if (input.mode === "base") branchEvidenceReads++;
-      return evidenceDiff(input.path, input.mode, branchEvidenceReads > 1);
+      if (mode === "base") branchEvidenceReads++;
+      return evidenceDiff(undefined, mode, branchEvidenceReads > 1);
     }
-    if (state === "dock-diff-budget") return request ? budgetDiff() : evidenceDiff();
-    if (state === "dock-diff-large") return largeFileDiff(input.path);
-    const comparison = reviewComparison(input, reviewFiles, reviewPath);
-    return state === "dock-empty"
-      ? { ...comparison, visual: { ...comparison.visual, manifest: [], patch: "" } }
-      : comparison;
+    if (state === "dock-diff-conflict") return conflictDiff();
+    if (state === "dock-diff-large") return largeFileDiff();
+    const comparison = reviewComparison({ mode }, reviewFiles, reviewPath);
+    return state === "dock-empty" ? { ...comparison, files: [] } : comparison;
   };
   return { agentState, snapshot, capabilities, readDiff };
 }

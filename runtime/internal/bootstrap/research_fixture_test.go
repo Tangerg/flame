@@ -16,7 +16,7 @@ type researchFixture struct {
 	deliverablesFixture
 	config                assemblyConfig
 	provider              *knowledgeProvider
-	knowledgebase         *protocol.PluginInstallation
+	knowledgebase         *installedFixture
 	project, otherProject string
 	knowledgeRequest      func(string, any) protocol.CallPluginRequest
 }
@@ -28,12 +28,12 @@ func configureKnowledgeProviders(r *poMCPRuntime, baseURL, token string) {
 		r.t.Fatal(err)
 	}
 	for _, name := range []string{"openai", "openai-compatible"} {
-		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: name,
-			BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &baseURL},
-			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
-		}, "research-provider-"+name)
+		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, name).Version, Provider: name,
+			BaseURL:    protocol.Set(baseURL),
+			Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &token},
+		}, fixtureCommandKey("research-provider-"+name))
 	}
-	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.ModelChoice{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding"); err != nil {
+	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.SessionModel{Provider: "openai", Model: "text-embedding-3-small"}, fixtureCommandKey("research-embedding")); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -55,7 +55,7 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	configureKnowledgeProviders(r, provider.URL+"/v1", "local-research-fixture")
 	deliverables := r.installAndInspect(filepath.Join(firstPartyPackages, "deliverables"), "install-research-deliverables")
 	if os.Getenv("FLAME_DELIVERABLES_OCR_TESTS") == "1" {
-		values := map[string]protocol.PluginValueChange{}
+		values := map[string]protocol.SecretEdit{}
 		for name, key := range map[string]string{
 			"pdfinfo-executable":       "FLAME_DELIVERABLES_PDFINFO",
 			"pdftoppm-executable":      "FLAME_DELIVERABLES_PDFTOPPM",
@@ -65,16 +65,16 @@ func openResearchFixture(t *testing.T) *researchFixture {
 			"tool-installation-roots":  "FLAME_DELIVERABLES_TOOL_ROOTS",
 		} {
 			if value := os.Getenv(key); value != "" {
-				values[name] = protocol.PluginValueChange{Type: protocol.PluginValueSet, Value: &value}
+				values[name] = protocol.SecretEdit{Op: protocol.SecretSet, Value: &value}
 			}
 		}
-		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: deliverables.ID, Digest: deliverables.Selected.Digest, ValueChanges: values}, "configure-research-render")
+		r.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: deliverables.ID, Release: deliverables.Selected.Digest}, Version: r.installation(deliverables.ID).Version, Inputs: values}, "configure-research-render")
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: deliverables.ID, Enabled: true}, "enable-research-deliverables")
+	r.must(delivery.PluginsSetEnablement, r.enablement(deliverables.ID, true), "enable-research-deliverables")
 	deliverables = r.pluginInstallation(deliverables.ID)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
-	first := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments research"}, "research-new").(*protocol.Project)
-	second := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Independent work"}, "research-other").(*protocol.Project)
+	first := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments research"}, fixtureCommandKey("research-new")).(*protocol.Project)
+	second := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Independent work"}, fixtureCommandKey("research-other")).(*protocol.Project)
 	return &researchFixture{
 		deliverablesFixture: bindDeliverables(r, deliverables),
 		config:              cfg, provider: kb, knowledgebase: installed, project: first.ID, otherProject: second.ID,
@@ -82,19 +82,21 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	}
 }
 
-func (study *researchFixture) call(method string, input any, key string) *protocol.CallPluginResponse {
+func (study *researchFixture) call(method string, input any, key string) *protocol.PluginOutput {
 	study.runtime.t.Helper()
-	return study.runtime.must(delivery.PluginsCall, study.knowledgeRequest(method, input), key).(*protocol.CallPluginResponse)
+	return study.runtime.must(delivery.PluginsCall, study.knowledgeRequest(method, input), key).(*protocol.PluginOutput)
 }
 
 func (study *researchFixture) importSource(id, project, text string, expected int, key string) {
 	t := study.runtime.t
 	t.Helper()
-	result := study.call(testsupport.KnowledgebaseImportV1Method, map[string]any{
+	study.call(testsupport.KnowledgebaseImportV1Method, map[string]any{
 		"content":          map[string]any{"id": id, "title": "Payment guide", "source": id + ".txt", "project": project, "text": text},
 		"expectedRevision": expected,
 	}, key)
-	if result.Failure != nil {
-		t.Fatal(result.Failure)
-	}
+}
+
+func (study *researchFixture) refusal(method string, input any, key string) protocol.PluginFailure {
+	study.runtime.t.Helper()
+	return study.runtime.pluginRefusal(study.knowledgeRequest(method, input), key)
 }

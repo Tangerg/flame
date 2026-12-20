@@ -7,14 +7,14 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os/exec"
-	"runtime"
 	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
 
+	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+
 	"github.com/Tangerg/go-sdk/auth"
 	"github.com/Tangerg/go-sdk/oauthex"
 	"golang.org/x/oauth2"
@@ -22,7 +22,6 @@ import (
 
 const (
 	oauthCallbackPath            = "/callback"
-	oauthFlowTimeout             = 5 * time.Minute
 	oauthServerReadHeaderTimeout = 5 * time.Second
 	oauthServerShutdownTimeout   = time.Second
 )
@@ -33,6 +32,8 @@ type oauthCallback struct {
 }
 
 type oauthFlow struct {
+	url         string
+	ready       func()
 	redirectURI string
 	server      *http.Server
 	mu          sync.Mutex
@@ -114,19 +115,27 @@ func parseAuthorizationResponse(rawQuery string) (oauthCallback, error) {
 		return oauthCallback{}, errors.New("mcp oauth: invalid authorization response")
 	}
 	if denied != "" {
-		cb.err = fmt.Errorf("authorization denied: %s", denied)
+		cb.err = mcpapp.ErrAuthorizationDenied
 	}
 	return cb, nil
 }
 
 func (o *oauthFlow) fetch(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
-	return o.waitForCallback(ctx, args.URL, openBrowser)
+	return o.waitForCallback(ctx, args.URL, func(_ context.Context, address string) error {
+		o.mu.Lock()
+		o.url = address
+		o.mu.Unlock()
+		if o.ready != nil {
+			o.ready()
+		}
+		return nil
+	})
 }
 
 func (o *oauthFlow) waitForCallback(ctx context.Context, authorizationURL string, launch func(context.Context, string) error) (*auth.AuthorizationResult, error) {
 	endpoint, err := url.Parse(authorizationURL)
-	if err != nil {
-		return nil, err
+	if err != nil || endpoint.User != nil || endpoint.Hostname() == "" || endpoint.Fragment != "" || endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && (endpoint.Hostname() == "localhost" || net.ParseIP(endpoint.Hostname()).IsLoopback())) {
+		return nil, errors.New("mcp oauth: invalid authorization endpoint")
 	}
 	state := endpoint.Query().Get(oauthStateParameter)
 	if state == "" {
@@ -135,9 +144,9 @@ func (o *oauthFlow) waitForCallback(ctx context.Context, authorizationURL string
 	o.mu.Lock()
 	o.state = state
 	o.mu.Unlock()
-	defer func() { o.mu.Lock(); o.state = ""; o.mu.Unlock() }()
+	defer func() { o.mu.Lock(); o.state = ""; o.url = ""; o.mu.Unlock() }()
 	if err := launch(ctx, authorizationURL); err != nil {
-		return nil, fmt.Errorf("mcp oauth: enable a system browser launcher and restart sign-in: %w", err)
+		return nil, fmt.Errorf("mcp oauth: deliver authorization prompt: %w", err)
 	}
 	select {
 	case cb := <-o.result:
@@ -276,21 +285,17 @@ func newOAuthHandler(
 // redirect to another origin.
 func oauthHTTPClient() *http.Client { return &http.Client{CheckRedirect: checkRedirect} }
 
-func openBrowser(ctx context.Context, url string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.CommandContext(ctx, "open", url)
-	case "windows":
-		cmd = exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		cmd = exec.CommandContext(ctx, "xdg-open", url)
-	}
-	return cmd.Run()
-}
-
 func oauthResultHTML(msg string) string {
 	return "<!doctype html><meta charset=utf-8><title>Flame</title>" +
 		`<body style="font:14px system-ui;display:grid;place-items:center;height:100vh;margin:0">` +
 		"<p>" + msg + "</p></body>"
+}
+
+func (o *oauthFlow) address() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.state == "" {
+		return ""
+	}
+	return o.url
 }

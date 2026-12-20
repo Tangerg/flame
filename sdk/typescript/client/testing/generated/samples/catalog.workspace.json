@@ -1,0 +1,15 @@
+{
+  "topic": {
+    "name": "workspace",
+    "workspaceId": "ws_01",
+    "watchId": "w_01",
+    "paths": [
+      "src"
+    ]
+  },
+  "changedPaths": [
+    "src/main.go",
+    "src/util.go"
+  ],
+  "at": "2026-06-02T10:03:23Z"
+}

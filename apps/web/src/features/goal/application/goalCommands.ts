@@ -1,7 +1,10 @@
-import type { GoalTarget, StartGoalRequest, UpdateGoalRequest } from "@flame/runtime-client/wire";
+import type { GoalTarget, ReviseGoalRequest } from "@flame/runtime-client/wire";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
-import { type GoalCommandsGateway } from "@/features/goal/application/ports/goalCommandsGateway";
+import {
+  type GoalCommandsGateway,
+  type StartObjective,
+} from "@/features/goal/application/ports/goalCommandsGateway";
 
 export const GOAL_COMMAND_SCOPE = "goal_command_scope";
 export const GOAL_RUNTIME_FEATURE = "goals";
@@ -14,11 +17,11 @@ class GoalCommandScope {
     this.#gateway = gateway;
   }
 
-  start(input: StartGoalRequest): Promise<void> {
+  start(input: StartObjective): Promise<void> {
     return this.#cohort.runSerial(input.sessionId, () => this.#gateway.start(input));
   }
 
-  update(input: UpdateGoalRequest): Promise<void> {
+  update(input: ReviseGoalRequest): Promise<void> {
     return this.#cohort.runSerial(input.sessionId, () => this.#gateway.update(input));
   }
 

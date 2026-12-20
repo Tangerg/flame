@@ -96,19 +96,20 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
         )}
         <RecordGroup variant="list" hidden={!hasRuns}>
           {runs.value?.requests.map(
-            ({ sessionId, title, childRunId, interrupt }) => (
+            ({ sessionId, title, childRunId, request }) => (
               <InboxSessionLink
-                key={interrupt.itemId}
+                key={request.id}
                 context={context}
                 sessionId={sessionId}
                 label={
-                  interrupt.type === "question"
-                    ? interrupt.payload.question.fields[0]?.prompt ||
-                      t("inboxWaiting")
-                    : t("inboxApproval", { tool: interrupt.payload.tool.name })
+                  request.kind === "approval"
+                    ? t("inboxApproval", {
+                        tool: request.options.proposal.tool.name,
+                      })
+                    : request.prompt || t("inboxWaiting")
                 }
                 description={title}
-                interrupt={{ itemId: interrupt.itemId, childRunId }}
+                request={{ itemId: request.itemId, childRunId }}
                 t={t}
               />
             ),
@@ -219,7 +220,7 @@ function ProjectReview({
           signal,
         ),
         operations.query("flame.knowledgebase/list.v1", { project }, signal),
-        context.runtime.projects.background.get(project, signal),
+        context.runtime.projects.background({ projectId: project }, signal),
         operations.query(listWork, { project }, signal),
       ]);
       const work = await Promise.all(

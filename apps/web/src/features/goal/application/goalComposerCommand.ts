@@ -4,7 +4,7 @@ import {
   type SlashCommandHandler,
 } from "@/features/composer/public/types";
 import { goalCanResume, type GoalMaterial } from "@/features/goal/application/goalReadModel";
-import type { StartGoalRequest } from "@flame/runtime-client/wire";
+import type { StartObjective } from "@/features/goal/application/ports/goalCommandsGateway";
 import {
   type CompleteGoalSubmission,
   type GoalComposerSubmissionOwner,
@@ -12,9 +12,9 @@ import {
 interface GoalComposerCommandDependencies {
   getActiveSessionId(): string | null;
   readGoal(sessionId: string): GoalMaterial | undefined;
-  canStart(existing: GoalMaterial): boolean;
+  canStart(existing: GoalMaterial["current"]): boolean;
   runOptions(sessionId: string): AgentRunStartOptions;
-  captureStart(): (input: StartGoalRequest) => Promise<void>;
+  captureStart(): (input: StartObjective) => Promise<void>;
   prepareObjective(): void;
   reportUnavailable(): void;
   reportUnsupportedAttachments(): void;
@@ -34,8 +34,8 @@ function admitGoalSubmission(
   context: SlashCommandContext,
 ) {
   const sessionId = dependencies.getActiveSessionId();
-  const existing = sessionId ? dependencies.readGoal(sessionId) : undefined;
-  if (!sessionId || existing === undefined || !dependencies.canStart(existing)) {
+  const material = sessionId ? dependencies.readGoal(sessionId) : undefined;
+  if (!sessionId || !material || !dependencies.canStart(material.current)) {
     dependencies.reportUnavailable();
     return undefined;
   }
@@ -43,11 +43,12 @@ function admitGoalSubmission(
     dependencies.reportUnsupportedAttachments();
     return undefined;
   }
+  const existing = material.current;
   if (existing && !goalCanResume(existing)) {
     dependencies.reportUnavailable();
     return undefined;
   }
-  return { sessionId, existing };
+  return { sessionId, existing, historyId: material.historyId };
 }
 
 function submitGoalCommand(
@@ -62,12 +63,13 @@ function submitGoalCommand(
   }
   const admitted = admitGoalSubmission(dependencies, context);
   if (!admitted) return;
-  const { sessionId, existing } = admitted;
+  const { sessionId, existing, historyId } = admitted;
 
-  let input: StartGoalRequest;
+  let input: StartObjective;
   try {
-    input = captureStartGoalRequest(
+    input = captureStartObjective(
       sessionId,
+      historyId,
       objective,
       dependencies.runOptions(sessionId),
       existing,
@@ -88,28 +90,30 @@ function submitGoalCommand(
   if (complete) start(complete);
 }
 
-function captureStartGoalRequest(
+function captureStartObjective(
   sessionId: string,
+  historyId: string,
   objective: string,
   { provider, model, reasoningEffort }: AgentRunStartOptions,
-  existing: GoalMaterial,
-): StartGoalRequest {
+  existing: GoalMaterial["current"],
+): StartObjective {
   return {
     sessionId,
+    historyId,
     objective,
-    ...(existing ? { replaceIncarnationId: existing.incarnationId } : {}),
-    ...(provider !== undefined ? { provider } : {}),
-    ...(model !== undefined ? { model } : {}),
-    ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+    ...(existing
+      ? { replace: { sessionId, historyId, goalId: existing.goalId, version: existing.version } }
+      : {}),
+    ...(provider && model ? { model: { provider, model, reasoningEffort } } : {}),
   };
 }
 
 async function startGoal(
   complete: CompleteGoalSubmission,
   dependencies: GoalComposerCommandDependencies,
-  startCommand: (input: StartGoalRequest) => Promise<void>,
+  startCommand: (input: StartObjective) => Promise<void>,
   context: SlashCommandContext,
-  input: StartGoalRequest,
+  input: StartObjective,
 ): Promise<void> {
   try {
     await startCommand(input);

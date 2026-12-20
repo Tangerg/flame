@@ -6,9 +6,7 @@ import (
 	"iter"
 	"reflect"
 
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type methodMeta struct {
@@ -47,34 +45,27 @@ type operation uint8
 const (
 	queryOperation operation = iota + 1
 	commandOperation
-	noticeOperation
 	subscriptionOperation
 	extensionOperation
 )
 
-func invocationOperation(meta methodMeta, request any) (operation, error) {
+// An extension's signature is server-owned. The presence of a key selects
+// the client's transport guarantees. Runtime validates the declared kind.
+func invocationOperation(meta methodMeta, options protocol.CommandOptions) operation {
 	if meta.Operation != extensionOperation {
-		return meta.Operation, nil
+		return meta.Operation
 	}
-	call, ok := request.(protocol.CallPluginRequest)
-	if !ok {
-		return 0, protocol.ErrInvalidParams
+	if options.IdempotencyKey != "" {
+		return commandOperation
 	}
-	kind, err := plugincontract.MethodKindFor([]byte(call.Route.Contract), call.Route.Method)
-	if err != nil {
-		return 0, protocol.InvalidParameters(err)
-	}
-	if kind == frame.Command {
-		return commandOperation, nil
-	}
-	return queryOperation, nil
+	return queryOperation
 }
 
 func (r *Client) invoke[Request, Response any](
 	ctx context.Context,
 	name string,
 	request Request,
-	options protocol.CallMetadata,
+	options protocol.CommandOptions,
 ) (Response, error) {
 	var zero Response
 	if r == nil {
@@ -91,7 +82,7 @@ func (r *Client) invokeAck[Request any](
 	ctx context.Context,
 	name string,
 	request Request,
-	options protocol.CallMetadata,
+	options protocol.CommandOptions,
 ) error {
 	_, err := r.invoke[Request, struct{}](ctx, name, request, options)
 	return err
@@ -101,7 +92,7 @@ func (r *Client) invokeStream[Request, Ack, Event any](
 	ctx context.Context,
 	name string,
 	request Request,
-	options protocol.CallMetadata,
+	options protocol.CommandOptions,
 ) (Ack, iter.Seq2[Event, error], error) {
 	var zero Ack
 	if r == nil {

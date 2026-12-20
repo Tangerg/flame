@@ -26,7 +26,7 @@ func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, recei
 	} else if found {
 		return ErrServerAlreadyExists
 	}
-	srv, err := serverCandidate(input, nil)
+	srv, err := serverCandidate(input)
 	if err != nil {
 		return err
 	}
@@ -34,8 +34,8 @@ func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, recei
 }
 
 type DirectoryTarget struct {
-	Server   mcpserver.ID
-	Revision string
+	Server  mcpserver.ID
+	Version string
 }
 
 func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, patch ServerPatch, receipt operation.ReplayClaim) error {
@@ -59,6 +59,11 @@ func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, 
 }
 
 func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server, receipt operation.ReplayClaim) error {
+	if accepted.Enabled {
+		if err := c.connections.CheckLaunch(write.requestCtx, accepted); err != nil {
+			return err
+		}
+	}
 	settlement, err := c.directory.Save(write.requestCtx, accepted, receipt)
 	if err != nil {
 		return err
@@ -81,6 +86,11 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 	if err != nil {
 		return err
 	}
+	release, err := c.connections.ReserveDeletion(target.Server)
+	if err != nil {
+		return err
+	}
+	defer release()
 	settlement, err := c.directory.Remove(write.requestCtx, current, receipt)
 	if err != nil {
 		return err
@@ -101,7 +111,7 @@ func (c *Coordinator) directoryServer(ctx context.Context, target DirectoryTarge
 	if !found {
 		return mcpserver.Server{}, ErrUnknownServer
 	}
-	if current.DirectoryRevision != target.Revision {
+	if current.Version() != target.Version {
 		return mcpserver.Server{}, ErrDirectoryRevisionConflict
 	}
 	return current, nil

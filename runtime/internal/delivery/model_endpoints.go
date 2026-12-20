@@ -3,8 +3,9 @@ package delivery
 import (
 	"context"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -20,40 +21,70 @@ var modelInvocationStates = wireVocabulary[modelref.InvocationState, protocol.Mo
 	{modelref.InvocationUnknown, protocol.ModelInvocationUnknown},
 }
 
-func (s *Handler) ListModelEndpoints(ctx context.Context, in protocol.ListModelEndpointsRequest) (*protocol.Page[protocol.ModelEndpointInvocation], error) {
-	if s.modelEndpoints == nil {
-		return nil, protocol.NewFailure(protocol.ErrCapabilityNotNeg, "model endpoint observations are unavailable")
+var attemptStates = wireVocabulary[modelref.InvocationState, protocol.AttemptState]{
+	{modelref.InvocationStarted, protocol.AttemptReserved},
+	{modelref.InvocationCompleted, protocol.AttemptSucceeded},
+	{modelref.InvocationFailed, protocol.AttemptFailed},
+	{modelref.InvocationUnknown, protocol.AttemptUnknown},
+}
+
+func (s *Handler) ListAttempts(ctx context.Context, in protocol.ListAttemptsRequest) (*protocol.Page[protocol.Attempt], error) {
+	if err := modelref.ValidateInvocationID(in.CallID); err != nil {
+		return nil, protocol.InvalidParameters(err)
 	}
-	limit, err := pagination.ParseLimit(in.Limit)
+	if in.Cursor != "" {
+		return nil, protocol.ErrCursorInvalid
+	}
+	row, found, err := s.queries.ModelAttempt(ctx, in.CallID, "")
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	page, err := s.modelEndpoints.List(ctx, in.ParentCallID, in.Cursor, limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
-	values := make([]protocol.ModelEndpointInvocation, len(page.Rows))
-	for index, row := range page.Rows {
-		value, err := presentModelEndpoint(row)
+	var values []protocol.Attempt
+	if found {
+		attempt, err := s.presentAttempt(ctx, row)
 		if err != nil {
 			return nil, err
 		}
-		values[index] = value
+		values = []protocol.Attempt{attempt}
 	}
-	return protocol.NewPageWithCursor(values, page.NextCursor), nil
+	return protocol.NewPageWithCursor(values, ""), nil
 }
 
-func presentModelEndpoint(observation modelref.EndpointObservation) (protocol.ModelEndpointInvocation, error) {
+func (s *Handler) presentAttempt(ctx context.Context, observation modelref.EndpointObservation) (protocol.Attempt, error) {
 	if err := observation.Validate(); err != nil {
-		return protocol.ModelEndpointInvocation{}, err
+		return protocol.Attempt{}, err
 	}
 	row := observation.Snapshot()
-	value := protocol.ModelEndpointInvocation{CostUSD: row.Cost.OptionalUSD(), ID: row.Invocation.ID, Kind: modelEndpointKinds.mustWire(row.Invocation.Kind()), Caller: row.Invocation.Caller, Provider: row.Invocation.Provider, Model: row.Invocation.Model, SessionID: row.Invocation.SessionID.String(), RunID: row.RunID.String(), SegmentID: row.SegmentID.String(), Request: row.Invocation.Request.JSON().String(), Failure: row.Failure, State: modelInvocationStates.mustWire(row.State), StartedAt: row.Invocation.StartedAt, SettledAt: row.FinishedAt}
-	if observation.HasResponse() {
-		if err := row.ResponseJSON.Validate(); err != nil {
-			return protocol.ModelEndpointInvocation{}, err
+	call := row.Invocation
+	actor := protocol.Actor{Kind: protocol.ActorRuntime, ID: string(call.Caller.Origin)}
+	if call.Caller.Origin == extension.Human {
+		actor = ownerActor()
+	}
+	// The journal admits a single physical dispatch per caller. A parent
+	// identifies an enclosing operation, never another attempt of this call.
+	value := protocol.Attempt{ID: call.ID, CallID: call.Caller.ID, Index: 1, Kind: modelEndpointKinds.mustWire(call.Kind()), Actual: protocol.SessionModel{Provider: call.Provider, Model: observation.ServedModel()}, Caller: actor, Endpoint: call.Provider, State: attemptStates.mustWire(row.State), StartedAt: call.StartedAt, EndedAt: row.FinishedAt, Usage: reportedUsage(observation.ReportedUsage())}
+	if nano, priced := row.Cost.NanoUSD(); priced && value.Usage != nil {
+		value.Pricing = protocol.PriceEstimated
+		value.Usage.Cost = new(presentUSD(nano))
+	}
+	if row.Failure != "" {
+		value.Problem = &protocol.FailureData{Code: "provider_failed", Message: "the provider call failed", Recovery: protocol.RecoverReview}
+		if row.State == modelref.InvocationUnknown {
+			value.Problem = &protocol.FailureData{Code: "dispatch_unknown", Message: "provider delivery could not be confirmed", Recovery: protocol.RecoverReview}
 		}
-		value.Response = row.ResponseJSON.String()
+	}
+	if _, delegated := operation.ActorFrom(ctx); !delegated && call.Kind() == modelref.EndpointChat {
+		var err error
+		value.Request, err = s.attemptReference(ctx, observation, false)
+		if err != nil {
+			return protocol.Attempt{}, err
+		}
+		if observation.HasChatResponse() {
+			value.Response, err = s.attemptReference(ctx, observation, true)
+			if err != nil {
+				return protocol.Attempt{}, err
+			}
+		}
 	}
 	return value, nil
 }

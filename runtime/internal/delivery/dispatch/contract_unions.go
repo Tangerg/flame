@@ -3,7 +3,6 @@ package dispatch
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -26,12 +25,9 @@ func (u UnionSpec) validate() error {
 		return err
 	}
 	for _, variant := range u.Variants {
-		if err := validation.validateLiteralVariant(variant); err != nil {
+		if err := validation.validateVariant(variant); err != nil {
 			return err
 		}
-	}
-	if err := validation.validatePatternVariant(); err != nil {
-		return err
 	}
 	return validation.validateCoverage()
 }
@@ -79,7 +75,7 @@ func (u *unionValidation) validateForbiddenFields() error {
 	return nil
 }
 
-func (u *unionValidation) validateLiteralVariant(variant VariantSpec) error {
+func (u *unionValidation) validateVariant(variant VariantSpec) error {
 	if variant.Tag == "" {
 		return fmt.Errorf("%s: a variant needs a tag", u.name)
 	}
@@ -96,41 +92,6 @@ func (u *unionValidation) validateLiteralVariant(variant VariantSpec) error {
 		return err
 	}
 	return validateVariantAllowedValueSets(owner, u.spec.GoType, variant)
-}
-
-func (u *unionValidation) validatePatternVariant() error {
-	pattern := u.spec.PatternVariant
-	if pattern == nil {
-		return nil
-	}
-	compiled, err := regexp.Compile(pattern.TagPattern)
-	switch {
-	case pattern.TagPattern == "":
-		return fmt.Errorf("%s: pattern variant needs a tag pattern", u.name)
-	case err != nil:
-		return fmt.Errorf(
-			"%s: invalid pattern variant tag %q: %w",
-			u.name,
-			pattern.TagPattern,
-			err,
-		)
-	case pattern.TypeScriptType == "":
-		return fmt.Errorf("%s: pattern variant needs a TypeScript type", u.name)
-	}
-	for tag := range u.tags {
-		if compiled.MatchString(tag) {
-			return fmt.Errorf(
-				"%s: pattern variant also matches literal tag %q",
-				u.name,
-				tag,
-			)
-		}
-	}
-	return u.claimFields(
-		u.name+" pattern variant",
-		pattern.Required,
-		pattern.Optional,
-	)
 }
 
 func (u *unionValidation) claimFields(

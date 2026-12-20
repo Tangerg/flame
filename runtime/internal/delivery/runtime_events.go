@@ -3,90 +3,100 @@ package delivery
 import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) observeFileChanges(observe func(func(workspaceapp.FileChangeNotice))) {
 	observe(func(change workspaceapp.FileChangeNotice) {
-		s.runtimeEvents.publish(protocol.RuntimeEvent{
-			Type:      protocol.RuntimeFilesChanged,
-			Workspace: workspaceRefFromPath(change.CWD),
-			Paths:     change.Paths,
-		})
+		s.runtimeEvents.publish(catalogChange{name: protocol.TopicWorkspace, root: change.CWD, paths: change.Paths})
 	})
 }
 
 func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) {
 	observe(func(notice invalidation.Notice) {
 		s.views.changed(notice)
-		if event, ok := runtimeEventFor(notice); ok {
-			s.runtimeEvents.publish(event)
+		if notice.Resource == invalidation.Resync {
+			s.runtimeEvents.resync()
+			return
+		}
+		for _, topic := range catalogTopics(notice.Resource) {
+			s.publishCatalogChange(topic, notice)
 		}
 	})
 }
 
-func runtimeEventFor(notice invalidation.Notice) (protocol.RuntimeEvent, bool) {
-	switch notice.Resource {
-	case invalidation.Plugins:
-		return protocol.RuntimeEvent{Type: protocol.RuntimePluginsChanged}, true
-	case invalidation.Resync:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeResync, Topics: protocol.RuntimeTopics()}, true
-	case invalidation.Sessions:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimeSessionsChanged, SessionIDs: presentSessionIDs(notice.SessionIDs),
-		}, true
-	case invalidation.Runs:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimeRunsChanged, SessionIDs: presentSessionIDs(notice.SessionIDs), RunIDs: presentRunIDs(notice.RunIDs),
-		}, true
-	case invalidation.Interrupts:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimeInterruptsChanged, SessionIDs: presentSessionIDs(notice.SessionIDs), RunIDs: presentRunIDs(notice.RunIDs),
-		}, true
-	case invalidation.Goals:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimeGoalsChanged, SessionIDs: presentSessionIDs(notice.SessionIDs),
-		}, true
-	case invalidation.Plan:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimePlanChanged, SessionIDs: presentSessionIDs(notice.SessionIDs),
-		}, true
-	case invalidation.PluginData:
-		return protocol.RuntimeEvent{Type: protocol.RuntimePluginDataChanged}, true
-	case invalidation.Hooks:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeHooksChanged}, true
-	case invalidation.Skills:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeSkillsChanged}, true
-	case invalidation.MCP:
-		return protocol.RuntimeEvent{
-			Type: protocol.RuntimeMCPChanged, Servers: presentMCPServerIDs(notice.Servers),
-		}, true
-	case invalidation.Models:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeModelsChanged}, true
-	case invalidation.Approvals:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeApprovalsChanged}, true
-	case invalidation.Projects:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeProjectsChanged}, true
-	case invalidation.TaskWorktrees:
-		return protocol.RuntimeEvent{Type: protocol.RuntimeTaskWorktreesChanged}, true
+func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
+	change := catalogChange{name: topic, source: n.Source, project: n.ProjectID.String()}
+	if !n.ProjectID.IsZero() {
+		change.ref = protocol.Ref{Type: "Project", ID: n.ProjectID.String()}
+	}
+	switch {
+	case topic == protocol.TopicMCP && len(n.Servers) > 0:
+		for _, id := range presentMCPServerIDs(n.Servers) {
+			change.ref = protocol.Ref{Type: "Server", ID: id}
+			s.runtimeEvents.publish(change)
+		}
+	case (topic == protocol.TopicRuns || topic == protocol.TopicRequests) && len(n.RunIDs) > 0 && len(n.SessionIDs) <= 1:
+		if len(n.SessionIDs) == 1 {
+			change.session = n.SessionIDs[0].String()
+		}
+		for _, run := range n.RunIDs {
+			change.ref = protocol.Ref{Type: "Run", ID: run.String()}
+			s.runtimeEvents.publish(change)
+		}
+	case len(n.SessionIDs) > 0:
+		for _, id := range n.SessionIDs {
+			change.session = id.String()
+			s.runtimeEvents.publish(change)
+		}
 	default:
-		return protocol.RuntimeEvent{}, false
+		s.runtimeEvents.publish(change)
 	}
 }
 
-func presentRunIDs(ids []identity.RunID) []string {
-	out := make([]string, len(ids))
-	for index, id := range ids {
-		out[index] = id.String()
+func catalogTopics(resource invalidation.Resource) []protocol.TopicName {
+	switch resource {
+	case invalidation.Plugins:
+		return []protocol.TopicName{protocol.TopicPlugins, protocol.TopicComponents, protocol.TopicBindings, protocol.TopicTools, protocol.TopicPolicy, protocol.TopicModels}
+	case invalidation.Sessions:
+		return []protocol.TopicName{protocol.TopicSessions, protocol.TopicWorkspaces}
+	case invalidation.View:
+		return []protocol.TopicName{protocol.TopicTrajectory}
+	case invalidation.Runs:
+		return []protocol.TopicName{protocol.TopicRuns, protocol.TopicTrajectory, protocol.TopicBackground}
+	case invalidation.Interrupts:
+		return []protocol.TopicName{protocol.TopicRequests}
+	case invalidation.Goals:
+		return []protocol.TopicName{protocol.TopicGoals}
+	case invalidation.Plan:
+		return []protocol.TopicName{protocol.TopicPlan}
+	case invalidation.PluginData:
+		return []protocol.TopicName{protocol.TopicContribution}
+	case invalidation.Hooks:
+		return []protocol.TopicName{protocol.TopicHooks}
+	case invalidation.Skills:
+		return []protocol.TopicName{protocol.TopicSkills}
+	case invalidation.MCP:
+		return []protocol.TopicName{protocol.TopicMCP, protocol.TopicTools, protocol.TopicPolicy}
+	case invalidation.Models:
+		return []protocol.TopicName{protocol.TopicModels, protocol.TopicSettings}
+	case invalidation.Approvals:
+		return []protocol.TopicName{protocol.TopicPolicy}
+	case invalidation.Usage:
+		return []protocol.TopicName{protocol.TopicUsage, protocol.TopicTrajectory}
+	case invalidation.Feedback:
+		return []protocol.TopicName{protocol.TopicFeedback, protocol.TopicTrajectory}
+	case invalidation.Settings:
+		return []protocol.TopicName{protocol.TopicSettings}
+	case invalidation.Background:
+		return []protocol.TopicName{protocol.TopicBackground}
+	case invalidation.Components:
+		return []protocol.TopicName{protocol.TopicComponents}
+	case invalidation.Projects:
+		return []protocol.TopicName{protocol.TopicProjects, protocol.TopicBackground}
+	case invalidation.TaskWorktrees:
+		return []protocol.TopicName{protocol.TopicTasks, protocol.TopicWorkspaces}
+	default:
+		return nil
 	}
-	return out
-}
-
-func presentSessionIDs(ids []identity.SessionID) []string {
-	out := make([]string, len(ids))
-	for index, id := range ids {
-		out[index] = id.String()
-	}
-	return out
 }

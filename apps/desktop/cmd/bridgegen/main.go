@@ -69,6 +69,9 @@ func loadContract(source, receiver string) (*contract, error) {
 			return nil, err
 		}
 	}
+	if _, err := graph.named("DesktopFailure"); err != nil {
+		return nil, err
+	}
 	if err := graph.refine(bridge.Rules()); err != nil {
 		return nil, err
 	}

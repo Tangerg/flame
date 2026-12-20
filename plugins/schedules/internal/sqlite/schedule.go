@@ -26,7 +26,7 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 const scheduleColumns = `id, title, instructions, cwd, workspace_id, project_id, provider, model, reasoning_effort, cron, time_zone, latest_fired_at, latest_session_id, latest_run_id, next_run_at, created_at, revision`
 
 const occurrenceColumns = `schedule_id, title, instructions, workspace_id, project_id, provider, model, reasoning_effort,
-	due_at, fired_at, invocation_json`
+	due_at, fired_at, command_scope, invocation_json`
 
 func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule) error {
 	return s.db.RunInTx(ctx, func(ctx context.Context) error {
@@ -142,14 +142,11 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 			return nil
 		}
 		_, execContextErr = s.db.Executor(ctx).ExecContext(ctx,
-			`INSERT INTO schedule_firings(
-				schedule_id, title, instructions, workspace_id, project_id, provider, model, reasoning_effort,
-				due_at, fired_at, invocation_json, state
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO schedule_firings(`+occurrenceColumns+`,state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ScheduleID, execution.Title, execution.Instructions,
 			execution.WorkspaceID, execution.ProjectID, execution.ModelSelection.Provider(), execution.ModelSelection.Model(), execution.ModelSelection.ReasoningEffort(),
 			snapshot.DueAt.UnixMilli(), snapshot.FiredAt.UnixMilli(),
-			string(invocation), firingPending)
+			snapshot.Scope, string(invocation), firingPending)
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: persist schedule occurrence: %w", execContextErr)
 		}
@@ -311,7 +308,7 @@ func scanOccurrence(scan func(...any) error) (schedule.Occurrence, error) {
 	var dueAt, firedAt int64
 	if err := scan(&snapshot.ScheduleID, &snapshot.Execution.Title, &snapshot.Execution.Instructions,
 		&snapshot.Execution.WorkspaceID, &snapshot.Execution.ProjectID, &provider, &model, &reasoningEffort,
-		&dueAt, &firedAt, &invocation); err != nil {
+		&dueAt, &firedAt, &snapshot.Scope, &invocation); err != nil {
 		return schedule.Occurrence{}, err
 	}
 	if err := json.Unmarshal([]byte(invocation), &snapshot.Invocation, json.RejectUnknownMembers(true)); err != nil {

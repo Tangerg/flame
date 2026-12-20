@@ -64,13 +64,29 @@ func preparePromptInput(runtime Runtime, store *workbench.Store, message authori
 	}
 }
 
+type preparedStart struct {
+	target      protocol.StartTarget
+	attachments *workbench.PreparedAttachments
+}
+
+func prepareStart(runtime Runtime, store *workbench.Store, draft authoring.RunDraft) func(context.Context) (preparedStart, error) {
+	return func(ctx context.Context) (preparedStart, error) {
+		target, err := runtime.PrepareStart(ctx, draft.RunStartParameters)
+		if err != nil {
+			return preparedStart{}, err
+		}
+		attachments, err := preparePromptInput(runtime, store, draft.Message)(ctx)
+		return preparedStart{target: target, attachments: attachments}, err
+	}
+}
+
 func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool {
 	if pending.Dispatch != nil {
-		return r.startPreparedRun(pending, nil, status)
+		return r.startPreparedRun(pending, preparedStart{}, status)
 	}
 	started := r.tasks.sessionFence(inputPreparationOperation,
-		preparePromptInput(r.runtime, r.workbench, pending.Command.Message),
-		func(prepared *workbench.PreparedAttachments, err error) {
+		prepareStart(r.runtime, r.workbench, pending.Command),
+		func(prepared preparedStart, err error) {
 			if err == nil && r.startPreparedRun(pending, prepared, status) {
 				return
 			}
@@ -89,7 +105,7 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool 
 	return started
 }
 
-func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbench.PreparedAttachments, status string) bool {
+func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared preparedStart, status string) bool {
 	if err := r.execution.conversation.Starting(); err != nil {
 		r.fail(err)
 		return false
@@ -101,7 +117,7 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 			return false
 		}
 		command := pending.Command
-		pending, err = r.queue.PrepareDispatch(command.SessionID, command.CommandID, replay, prepared)
+		pending, err = r.queue.PrepareDispatch(command.SessionID, command.CommandID, prepared.target, replay, prepared.attachments)
 		if err != nil {
 			r.link.message("run start blocked: save dispatching run: " + err.Error())
 			if rollbackErr := r.execution.conversation.StopStarting(); rollbackErr != nil {
@@ -121,7 +137,7 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared *workbenc
 		return opened, nil
 	}, streamOpeningObserver{
 		accepted: func(opened runworkflow.Opening) streamOpeningDisposition {
-			r.acceptStartedRun(input, opened.RunID())
+			r.acceptStartedRun(input, opened.RootRunID)
 			return followOpenedStream
 		},
 		rejected: func(err error) error {
@@ -197,97 +213,11 @@ func (r *runs) followOpening(
 	r.startFollowing(func(ctx context.Context, lease *operationLease) {
 		follower := streamFollower{
 			runs: r, ctx: ctx, lease: lease, sessionID: sessionID,
-			open: open, applyEvent: r.apply,
+			open: open,
 		}
 		follower.opening = observer
 		follower.run()
 	})
-}
-
-func (r *runs) apply(event conversation.RunEvent) error {
-	result, err := r.execution.conversation.ApplyRunEvent(event)
-	if err != nil {
-		return fmt.Errorf("apply runtime event %s: %w", event.EventID, err)
-	}
-	if !result.Applied {
-		return nil
-	}
-	if err := r.transcript().ApplyRunEvent(event); err != nil {
-		return err
-	}
-	r.applyPresentationEvent(event)
-	r.steering.observeSteerEvent(event)
-	r.status.setRunningDescendants(r.execution.conversation.RunningDescendants())
-	switch event.Event.(type) {
-	case conversation.SegmentStarted, conversation.RunProgress, conversation.SegmentFinished:
-		r.link.refreshOpenTimeline()
-	}
-	r.syncAnimation()
-	return nil
-}
-
-func (r *runs) applyPresentationEvent(envelope conversation.RunEvent) {
-	switch event := envelope.Event.(type) {
-	case conversation.SegmentStarted:
-		r.transcript().showPendingApprovals(r.execution.conversation.Interrupts())
-		if event.Run.Lineage.IsRoot() {
-			r.noteRootSegmentStarted(event)
-		}
-	case conversation.BlockStarted:
-		r.noteBlockStarted(envelope.RunID, event.Block)
-	case conversation.BlockCompleted:
-		if event.Block.Kind == conversation.BlockTool {
-			r.status.active(statusWorking)
-		}
-	case conversation.PlanChanged:
-		r.activity.Set(r.execution.conversation.PlanItems())
-	case conversation.RunProgress:
-		r.noteProgress(envelope.RunID, event)
-	case conversation.SegmentFinished:
-		r.transcript().showPendingApprovals(r.execution.conversation.Interrupts())
-		r.noteSegmentFinished(envelope.RunID, event)
-	case conversation.BlockDelta, conversation.ToolArgumentsDelta:
-	default:
-	}
-}
-
-func (r *runs) noteRootSegmentStarted(event conversation.SegmentStarted) {
-	r.observeCurrentRunStatus()
-	settling := r.tasks.operations.Active(pendingRunSettlementOperation)
-	if r.execution.opening != nil && r.execution.opening.RunID == event.Run.ID && !settling {
-		r.execution.opening = nil
-	}
-	switch {
-	case r.queuedDispatchCanceling():
-		r.status.active(statusCanceling)
-	case settling:
-		r.status.note(statusWorking + " · retrying local settlement")
-	default:
-		r.status.active(statusWorking)
-	}
-	r.execution.clock.start(event.Run.Usage.Duration, time.Now())
-}
-
-func (r *runs) noteProgress(runID string, event conversation.RunProgress) {
-	if runID == r.execution.conversation.RunID() {
-		r.observeCurrentRunStatus()
-		r.status.progress(event)
-	} else if event.Activity != nil {
-		r.status.active("subagent · " + activityLabel(event.Activity))
-	}
-}
-
-func (r *runs) noteSegmentFinished(runID string, event conversation.SegmentFinished) {
-	switch {
-	case event.Run.Status == protocol.RunStatusFinished:
-		if runID == r.execution.conversation.RunID() {
-			r.noteRunFinished()
-		}
-	case r.execution.conversation.Phase() == conversation.Waiting:
-		r.openInterrupts(r.execution.conversation.Interrupts())
-		r.observeCurrentRunStatus()
-		r.status.note(statusWaitingForAnswers)
-	}
 }
 
 func (r *runs) noteBlockStarted(runID string, block conversation.Block) {
@@ -315,11 +245,6 @@ func (r *runs) noteBlockStarted(runID string, block conversation.Block) {
 		label = "subagent · " + label
 	}
 	r.status.active(label)
-}
-
-func (r *runs) noteRunFinished() {
-	r.observeCurrentRunStatus()
-	r.status.note("finishing run")
 }
 
 func (r *runs) settleObservedRun() {

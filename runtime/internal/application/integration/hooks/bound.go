@@ -56,10 +56,4 @@ func (b *Bound) Run(ctx context.Context, in hookdata.Input) (hookdata.CommandDec
 	return advice.Decision, nil
 }
 
-type Inspection struct {
-	RepositoryRoot    string
-	RepositoryTrusted bool
-	Hooks             []hookdata.Hook
-}
-
 func (b *Bound) Close() error { return b.close() }

@@ -19,41 +19,38 @@ type deliverablesFixture struct {
 	request        func(string, any) protocol.CallPluginRequest
 }
 
-func bindDeliverables(r *poMCPRuntime, installed *protocol.PluginInstallation) deliverablesFixture {
+func bindDeliverables(r *poMCPRuntime, installed *installedFixture) deliverablesFixture {
 	r.t.Helper()
-	for _, contribution := range installed.Selected.Contributions {
+	for _, contribution := range installed.Details.Contributions {
 		if contribution.ID == "deliverables" {
-			return deliverablesFixture{r, installed.ID, installedCapabilityRequests(r.t, installed, contribution.ID, contribution.Contract)}
+			return deliverablesFixture{r, installed.ID, installedCapabilityRequests(r.t, installed, contribution.ID)}
 		}
 	}
 	r.t.Fatal("deliverables capability is missing")
 	return deliverablesFixture{}
 }
 
-func (d deliverablesFixture) invoke(method string, input any, key string) *protocol.CallPluginResponse {
+func (d deliverablesFixture) invoke(method string, input any, key string) *protocol.PluginOutput {
 	d.runtime.t.Helper()
 	request := d.request("flame.deliverables/"+method+".v1", input)
-	return d.runtime.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
+	return d.runtime.must(delivery.PluginsCall, request, key).(*protocol.PluginOutput)
 }
 
 func (d deliverablesFixture) nativeCall(method string, input any, key string, out any) string {
 	t := d.runtime.t
 	t.Helper()
 	reply := d.invoke(method, input, key)
-	if reply.Failure != nil {
-		t.Fatalf("%s: %+v", method, reply.Failure)
-	}
 	if out != nil {
-		if err := json.Unmarshal([]byte(reply.Output), out); err != nil {
+		if err := json.Unmarshal(reply.Output, out); err != nil {
 			t.Fatalf("%s output: %v", method, err)
 		}
 	}
-	return reply.Output
+	return string(reply.Output)
 }
 
 func (d deliverablesFixture) requireRefusal(method string, input any, key, code string) {
 	d.runtime.t.Helper()
-	if failure := d.invoke(method, input, key).Failure; failure == nil || failure.Code != code {
+	if failure := d.runtime.pluginRefusal(d.request("flame.deliverables/"+method+".v1", input), key); failure.Code != code {
 		d.runtime.t.Fatalf("%s: want %s, got %+v", key, code, failure)
 	}
 }
@@ -70,11 +67,11 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	d := bindDeliverables(r, poMCPActivate(r, filepath.Join(firstPartyPackages, "deliverables")))
-	waitCallContributorState(t, r, d.deliverablesID, protocol.MCPServerConnected)
+	waitCallContributorState(t, r, d.deliverablesID, protocol.MCPServerReady)
 	content := `{"title":"Runtime deliverable","blocks":[{"type":"paragraph","runs":[{"text":"Retained original content"}]}]}`
 	input := map[string]any{"title": "Runtime deliverable", "format": "docx", "contentJSON": content, "provenance": map[string]any{"sources": []any{}, "assumptions": []any{}, "units": "", "reproduction": "Isolated public Runtime fixture"}}
 	var first nativeRevision
-	created := d.nativeCall("create", input, "original-deliverable", &first)
+	created := d.nativeCall("create", input, fixtureCommandKey("original-deliverable"), &first)
 	var opened struct {
 		InspectionJSON string `json:"inspectionJSON"`
 	}
@@ -102,17 +99,17 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		return offer.ID
 	}
 	// A valid edit can fill the entire input limit before receipt metadata.
-	fullID := suggest(operations+strings.Repeat(" ", (2<<20)-len(operations)), "full-suggestion")
+	fullID := suggest(operations+strings.Repeat(" ", (2<<20)-len(operations)), fixtureCommandKey("full-suggestion"))
 	dismiss := map[string]any{"id": first.DocumentID, "suggestion": fullID, "outcome": "dismissed", "chosen": []int{}}
-	d.nativeCall("settle", dismiss, "dismiss-full", nil)
-	proposal := suggest(operations, "paragraph-suggestion")
+	d.nativeCall("settle", dismiss, fixtureCommandKey("dismiss-full"), nil)
+	proposal := suggest(operations, fixtureCommandKey("paragraph-suggestion"))
 	change := map[string]any{"id": first.DocumentID, "suggestion": proposal, "outcome": "adopted", "chosen": []int{1}}
-	d.requireRefusal("settle", change, "nonexistent-edit", "invalid_suggestion")
+	d.requireRefusal("settle", change, fixtureCommandKey("nonexistent-edit"), "invalid_suggestion")
 	change["chosen"] = []int{0}
 	var decision struct {
 		Chosen []int `json:"chosen"`
 	}
-	d.nativeCall("settle", change, "into-draft", &decision)
+	d.nativeCall("settle", change, fixtureCommandKey("into-draft"), &decision)
 	if len(decision.Chosen) != 1 || decision.Chosen[0] != 0 {
 		t.Fatalf("selected operations missing from receipt: %+v", decision)
 	}
@@ -151,14 +148,14 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 
 	editInput := map[string]any{"id": first.DocumentID, "expectedRevision": first.ID, "operationsJSON": strings.Replace(operations, "Revised native content", "Different native content", 1),
 		"adopted": []map[string]any{{"suggestion": proposal, "position": 0, "choice": 0}}}
-	d.requireRefusal("edit", editInput, "misattributed-edit", "invalid_suggestion")
+	d.requireRefusal("edit", editInput, fixtureCommandKey("misattributed-edit"), "invalid_suggestion")
 	editInput["operationsJSON"] = operations
 	var second nativeRevision
-	edited := d.nativeCall("edit", editInput, "original-edit", &second)
+	edited := d.nativeCall("edit", editInput, fixtureCommandKey("original-edit"), &second)
 	if second.Parent != first.ID || second.SHA256 == first.SHA256 {
 		t.Fatalf("native revision transition failed: %+v", second)
 	}
-	d.requireRefusal("edit", editInput, "stale-edit", "revision_conflict")
+	d.requireRefusal("edit", editInput, fixtureCommandKey("stale-edit"), "revision_conflict")
 	var transfer struct {
 		Base64 string `json:"base64"`
 		Done   bool   `json:"done"`
@@ -173,11 +170,11 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		t.Fatal("download did not preserve the exact native revision")
 	}
 	d.runtime = reopenPluginRuntime(t, r, &cfg)
-	waitCallContributorState(t, d.runtime, d.deliverablesID, protocol.MCPServerConnected)
-	if d.nativeCall("create", input, "original-deliverable", nil) != created {
+	waitCallContributorState(t, d.runtime, d.deliverablesID, protocol.MCPServerReady)
+	if d.nativeCall("create", input, fixtureCommandKey("original-deliverable"), nil) != created {
 		t.Fatal("original creation receipt changed")
 	}
-	if d.nativeCall("edit", editInput, "original-edit", nil) != edited {
+	if d.nativeCall("edit", editInput, fixtureCommandKey("original-edit"), nil) != edited {
 		t.Fatal("original edit receipt changed")
 	}
 	published, cursor := readSuggestion("", proposal, "adopted")
@@ -198,8 +195,8 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 			t.Fatalf("revision %q lost %q", revision, text)
 		}
 	}
-	d.nativeCall("remove", map[string]any{"id": first.DocumentID, "expectedRevision": second.ID}, "remove-deliverable", nil)
-	if d.nativeCall("create", input, "original-deliverable", nil) != created {
+	d.nativeCall("remove", map[string]any{"id": first.DocumentID, "expectedRevision": second.ID}, fixtureCommandKey("remove-deliverable"), nil)
+	if d.nativeCall("create", input, fixtureCommandKey("original-deliverable"), nil) != created {
 		t.Fatal("deletion changed the original receipt")
 	}
 	var remaining struct {
@@ -229,12 +226,12 @@ func (d deliverablesFixture) checkComments(first nativeRevision) {
 		return value
 	}
 	comment := map[string]any{"id": first.DocumentID, "revision": first.ID, "body": "Explain this paragraph"}
-	old := command("comment", comment, "first-comment")
+	old := command("comment", comment, fixtureCommandKey("first-comment"))
 	decision := func(on thread) map[string]any {
 		return map[string]any{"id": first.DocumentID, "thread": on.ID, "expectedVersion": on.Version}
 	}
-	newer := command("comment", comment, "newer-comment")
-	command("resolve", decision(newer), "resolve-newer")
+	newer := command("comment", comment, fixtureCommandKey("newer-comment"))
+	command("resolve", decision(newer), fixtureCommandKey("resolve-newer"))
 	page := func(filter, before, id string) (thread, string) {
 		t.Helper()
 		query := map[string]any{"id": first.DocumentID, "limit": 1}
@@ -265,14 +262,14 @@ func (d deliverablesFixture) checkComments(first nativeRevision) {
 		t.Fatal("resolved thread counted as open")
 	}
 	reply := func(body string) thread {
-		return command("reply", map[string]any{"id": first.DocumentID, "thread": old.ID, "body": body}, body)
+		return command("reply", map[string]any{"id": first.DocumentID, "thread": old.ID, "body": body}, fixtureCommandKey(body))
 	}
 	reply("first-reply")
 	current := reply("second-reply")
-	d.requireRefusal("resolve", decision(old), "obsolete-decision", "thread_conflict")
-	closed := command("resolve", decision(current), "confirmed-close")
-	reopened := command("reopen", decision(closed), "reopen-thread")
-	if result := command("resolve", decision(current), "confirmed-close"); result.Version != closed.Version || result.Status != "resolved" {
+	d.requireRefusal("resolve", decision(old), fixtureCommandKey("obsolete-decision"), "thread_conflict")
+	closed := command("resolve", decision(current), fixtureCommandKey("confirmed-close"))
+	reopened := command("reopen", decision(closed), fixtureCommandKey("reopen-thread"))
+	if result := command("resolve", decision(current), fixtureCommandKey("confirmed-close")); result.Version != closed.Version || result.Status != "resolved" {
 		t.Fatalf("lost original close receipt: %+v", result)
 	}
 	if result, _ := page("open", "", old.ID); result.Version != reopened.Version || len(result.Messages) != 3 || result.Messages[1].Body != "first-reply" || result.Messages[2].Body != "second-reply" {
@@ -288,7 +285,7 @@ func (d deliverablesFixture) checkWorkbookTransfer(provenance any) {
 		d.nativeCall("create", map[string]any{
 			"title": title, "format": "xlsx", "provenance": provenance,
 			"contentJSON": `{"title":"Workbook","sheets":[{"name":"Data","cells":[{"address":"A1","value":{"type":"number","value":42}}]}]}`,
-		}, "workbook-"+title, &revision)
+		}, fixtureCommandKey("workbook-"+title), &revision)
 		return revision
 	}
 	source, target := create("Source"), create("Target")
@@ -335,7 +332,7 @@ func (d deliverablesFixture) checkWorkbookTransfer(provenance any) {
 		"cells":  []map[string]string{pair},
 	}
 	var revision nativeRevision
-	d.nativeCall("update-cells", update, "first-transfer", &revision)
+	d.nativeCall("update-cells", update, fixtureCommandKey("first-transfer"), &revision)
 	if revision.Parent != target.ID {
 		t.Fatalf("transfer changed lineage: %+v", revision)
 	}
@@ -356,23 +353,23 @@ func (d deliverablesFixture) checkWorkbookTransfer(provenance any) {
 		evidence.Cells[0]["from"] != pair["from"] || evidence.Cells[0]["to"] != pair["to"] {
 		t.Fatalf("workbook source missing: %+v", recorded)
 	}
-	d.requireRefusal("update-cells", update, "outdated-target", "revision_conflict")
+	d.requireRefusal("update-cells", update, fixtureCommandKey("outdated-target"), "revision_conflict")
 	operations := generatedJSON(t, map[string]any{"operations": []any{map[string]any{
 		"type": "setCell", "id": pair["from"], "expect": value(from, "A1", 42),
 		"value": map[string]any{"type": "number", "value": 73},
 	}}})
 	var changed nativeRevision
-	d.nativeCall("edit", map[string]any{"id": source.DocumentID, "expectedRevision": source.ID, "operationsJSON": operations.String()}, "change-source", &changed)
+	d.nativeCall("edit", map[string]any{"id": source.DocumentID, "expectedRevision": source.ID, "operationsJSON": operations.String()}, fixtureCommandKey("change-source"), &changed)
 	if changed.Parent != source.ID {
 		t.Fatalf("edit changed source lineage: %+v", changed)
 	}
 	update["expectedRevision"] = revision.ID
 	evidence.Cells[0]["expect"] = value(sheet(revision), "B1", 42)
 	update["cells"] = evidence.Cells
-	d.requireRefusal("update-cells", update, "outdated-source", "revision_conflict")
+	d.requireRefusal("update-cells", update, fixtureCommandKey("outdated-source"), "revision_conflict")
 	update["source"] = map[string]string{"id": evidence.Workbook.ID, "revision": changed.ID}
 	var refreshed nativeRevision
-	d.nativeCall("update-cells", update, "reuse-transfer", &refreshed)
+	d.nativeCall("update-cells", update, fixtureCommandKey("reuse-transfer"), &refreshed)
 	if refreshed.Parent != revision.ID {
 		t.Fatalf("refresh changed lineage: %+v", refreshed)
 	}

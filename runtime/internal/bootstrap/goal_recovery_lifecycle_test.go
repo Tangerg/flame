@@ -2,24 +2,24 @@ package bootstrap
 
 import (
 	"database/sql/driver"
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
-	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/goalworkflow"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	modernsqlite "modernc.org/sqlite"
-
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/extension"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
+	modernsqlite "modernc.org/sqlite"
 )
 
 func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
@@ -36,7 +36,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	}
 	t.Run("waiting", func(t *testing.T) {
 		before, after := recoverUnsettledGoal(t, attempted, false)
-		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != 0 {
+		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != "0" {
 			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Info.Current.Goal.Reason.Code, after.Info.Current.Goal.Used)
 		}
 		if after.Info.Current.Active.Status != protocol.RunStatusWaiting ||
@@ -48,7 +48,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	t.Run("canceled", func(t *testing.T) {
 		_, after := recoverUnsettledGoal(t, attempted, true)
 		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonRunNotCompleted ||
-			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != 1 {
+			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != "1" {
 			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Info.Current.Goal.Reason, after.Info.Current.Goal.Used)
 		}
 		if after.Info.Current.Latest.Outcome == nil || after.Info.Current.Latest.Outcome.Kind != runoutcome.Canceled || len(after.Requests.Data) != 0 {
@@ -70,15 +70,15 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 			SELECT test_goal_pause_attempted();
 			SELECT RAISE(ABORT, 'test interrupted Goal pause');
 		END`)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, t.TempDir()),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.StartGoal(ctx, protocol.StartGoalRequest{
-		SessionID: session.ID, Objective: "Ask before proceeding.",
+	if _, err := api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
+		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, api, session.Key()).Version, Objective: "Ask before proceeding.",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +86,14 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	close(model.releaseFirstCall)
 	waitForSignal(t, attempted, "the original Goal pause attempt")
 	request := protocol.GetSessionSnapshotRequest{SessionID: session.ID}
-	before, err := api.GetSessionSnapshot(ctx, request)
+	before, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil || before.Info.Current.Goal == nil || before.Info.Current.Goal.Status != protocol.GoalActive ||
 		before.Info.Current.Active == nil || before.Info.Current.Active.Status != protocol.RunStatusWaiting ||
 		len(before.Requests.Data) != 1 {
 		t.Fatalf("Session before restart = %+v, %v; want an active Goal with a committed question", before, err)
 	}
 	if cancelWaiting {
-		if _, err := api.CancelRun(ctx, cancelRequest(t, api, before.Info.Current.Active.ID, "the question is no longer needed")); err != nil {
+		if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, before.Info.Current.Active.ID, "the question is no longer needed")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +101,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	questionCrashDatabase(t, home, `DROP TRIGGER refuse_goal_pause`)
 
 	_, recovered, _ := openProtocolRuntime(t, newReplyStub("resume the original question"))
-	after, err := recovered.GetSessionSnapshot(ctx, request)
+	after, err := recovered.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 
 	if admitErr := cfg.stores.Runs.Admit(ctx, run.Draft{
 		RunID: testsupport.MustRunID(runID), SessionID: testsupport.MustSessionID(sessionID), SegmentID: testsupport.MustSegmentID("seg_goal_lost"),
-		ModelSelection: selection, GoalIncarnationID: testsupport.MustIncarnation(incarnationID), CreatedAt: createdAt,
+		ModelSelection: selection, GoalRevision: 1, GoalIncarnationID: testsupport.MustIncarnation(incarnationID), CreatedAt: createdAt,
 	}); admitErr != nil {
 		t.Fatalf("admit Goal-owned Run: %v", admitErr)
 	}

@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -59,14 +58,9 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	model := delegateRestartModel{chat.ModelFunc(siblingRestartScript{
 		delegations: parts, expectedResults: expectedResults, releaseA: releaseA, calls: &calls,
 	}.Call)}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-		},
-	})
+	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "sibling restart",
 	})
 	if err != nil {
@@ -76,8 +70,8 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if err != nil {
 		t.Fatal(err)
 	}
-	bRunID := awaitRuntimeState(t, ctx, api, protocol.TopicRunsChanged, "sibling B to finish while sibling A is held", func(ctx context.Context) (string, error) {
-		page, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, RootRunID: started.RunID, IncludeChildren: true})
+	bRunID := awaitRuntimeState(t, ctx, api, protocol.Topic{Name: protocol.TopicRuns}, "sibling B to finish while sibling A is held", func(ctx context.Context) (string, error) {
+		page, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, RootRunID: started.RunID, IncludeChildren: true})
 		if err != nil {
 			return "", err
 		}
@@ -90,7 +84,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	}, func(id string) bool { return id != "" })
 	close(releaseA)
 	awaitBoundary(t, events, "waiting sibling A")
-	bBefore, err := api.GetRun(ctx, getRunRequest(t, api, bRunID))
+	bBefore, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, bRunID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +95,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,19 +106,19 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	canceledRunID := ""
 	switch cancelTarget {
 	case "root":
-		if _, err := api.CancelRun(ctx, cancelRequest(t, api, started.RunID, "stop the tree")); err != nil {
+		if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, started.RunID, "stop the tree")); err != nil {
 			t.Fatal(err)
 		}
-		archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+		archive, err := api.exportArchive(ctx, session.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertPartialRoundAfterCancellation(t, archive.Artifact, expectedResults)
+		assertPartialRoundAfterCancellation(t, archive, expectedResults)
 		canceledRunID = pending.Data[0].RunID
 		wantCalls = 3
 	case "child":
 		canceledRunID = pending.Data[0].RunID
-		if _, err := api.CancelRun(ctx, cancelRequest(t, api, canceledRunID, "skip sibling A")); err != nil {
+		if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, canceledRunID, "skip sibling A")); err != nil {
 			t.Fatal(err)
 		}
 		waitForProtocolRunTerminal(t, ctx, api, started.RunID)
@@ -151,7 +145,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	default:
 		t.Fatalf("unknown cancellation target %q", cancelTarget)
 	}
-	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+	finished, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,20 +165,20 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if calls.Load() != wantCalls {
 		t.Fatalf("restored tree made %d provider calls, want %d", calls.Load(), wantCalls)
 	}
-	bAfter, err := api.GetRun(ctx, getRunRequest(t, api, bRunID))
+	bAfter, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, bRunID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(bBefore, bAfter) {
 		t.Fatalf("completed sibling changed across restart: before=%+v after=%+v", bBefore, bAfter)
 	}
-	pending, err = api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err = api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 0 {
 		t.Fatalf("completed tree still has pending input: %+v, %v", pending, err)
 	}
 }
 
-func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.SessionArtifact, expected []string) {
+func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Archive, expected []string) {
 	t.Helper()
 	results := archivedToolResults(t, artifact)
 	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
@@ -196,12 +190,12 @@ func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Sessio
 	}
 }
 
-func archivedToolResults(t *testing.T, artifact *protocol.SessionArtifact) []chat.ToolResult {
+func archivedToolResults(t *testing.T, artifact *protocol.Archive) []chat.ToolResult {
 	t.Helper()
 	var results []chat.ToolResult
 	for _, raw := range artifact.Messages {
 		var message chat.Message
-		if err := json.Unmarshal(raw, &message); err != nil {
+		if err := json.Unmarshal(raw.Payload, &message); err != nil {
 			t.Fatal(err)
 		}
 		for _, part := range message.Parts {
@@ -252,7 +246,7 @@ func (s siblingRestartScript) Call(ctx context.Context, request *chat.Request) (
 	if err != nil {
 		return nil, err
 	}
-	return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
+	return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 		Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 	})
 }
@@ -320,7 +314,7 @@ func waitingSiblingModel() chat.Model {
 			)
 			finish = chat.FinishReasonToolCalls
 		}
-		return chat.NewResponse(&chat.Output{Message: &message, FinishReason: finish}, &chat.ResponseMetadata{
+		return chat.NewResponse(&message, finish, &chat.ResponseMetadata{
 			Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1},
 		})
 	})}
@@ -331,14 +325,9 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := waitingSiblingModel()
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
-		},
-	})
+	ctx := t.Context()
 	_, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "waiting siblings",
 	})
 	if err != nil {
@@ -349,7 +338,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	openingEvents := awaitBoundary(t, events, "first waiting sibling")
-	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +346,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 		t.Fatalf("waiting sibling barrier = %+v, change=%+v", pending, openingEvents.Requests)
 	}
 	canceledRunID := pending.Data[0].RunID
-	if _, err := api.CancelRun(ctx, cancelRequest(t, api, canceledRunID, "skip one sibling")); err != nil {
+	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, canceledRunID, "skip one sibling")); err != nil {
 		t.Fatal(err)
 	}
 	survivor := awaitSurvivingSibling(t, ctx, api, started.RunID, canceledRunID)
@@ -367,7 +356,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	}
 	awaitBoundary(t, resumed, "answered surviving sibling")
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
-	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+	finished, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}

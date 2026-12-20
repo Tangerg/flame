@@ -1,0 +1,22 @@
+{
+  "maintenance": {
+    "id": "operation01",
+    "sessionId": "ses_01",
+    "priorHistoryId": "history01",
+    "historyId": "history02",
+    "state": "committed",
+    "effects": []
+  },
+  "draft": {
+    "id": "draft01",
+    "runId": "run_03",
+    "openingItemId": "item_04",
+    "expiresAt": "2026-07-07T11:00:00Z",
+    "blocks": [
+      {
+        "kind": "text",
+        "text": "Check the diff"
+      }
+    ]
+  }
+}

@@ -23,14 +23,17 @@ import (
 func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	configureIntegrationRuntime(t)
 	workspace := t.TempDir()
-	endpoint := runtimefixture.StartService(t, workspace, os.Environ())
-	target, err := url.Parse(endpoint)
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	target, err := url.Parse(remote.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var deletes atomic.Int32
+	var deletes, lookups atomic.Int32
 	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
 	proxy.ModifyResponse = func(response *http.Response) error {
+		if response.Request.Header.Get("X-Method") == "commands.get" {
+			lookups.Add(1)
+		}
 		if response.Request.Header.Get("X-Method") == "sessions.delete" && deletes.Add(1) == 1 {
 			_ = response.Body.Close()
 			panic(http.ErrAbortHandler)
@@ -39,12 +42,13 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	}
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
-	connection := connectTestRuntime(t, server.URL)
+	remote.Endpoint = server.URL
+	connection := connectTestRuntime(t, remote)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := mutation.NewReplayPolicy(connection.IdempotencyLimits(), time.Now)
+	policy, err := mutation.NewReplayPolicy(connection.Discovery().ServerCapabilities, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,13 +57,13 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	if err != nil || result.LocalCleanupError != nil {
 		t.Fatalf("delete after lost reply = %+v, %v", result, err)
 	}
-	if deletes.Load() != 1 {
-		t.Fatalf("sent %d deletions, want one", deletes.Load())
+	if deletes.Load() != 1 || lookups.Load() != 1 {
+		t.Fatalf("lost response sent %d writes and %d lookups, want one of each", deletes.Load(), lookups.Load())
 	}
 	if _, ok := store.PendingSessionDeletion(created.ID); ok {
 		t.Fatal("confirmed deletion is still in the workbench")
 	}
-	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrSessionNotFound) {
+	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrNotFound) {
 		t.Fatalf("session after deletion = %v", err)
 	}
 }
@@ -67,7 +71,8 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 	configureIntegrationRuntime(t)
 	workspace := t.TempDir()
-	target, err := url.Parse(runtimefixture.StartService(t, workspace, os.Environ()))
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	target, err := url.Parse(remote.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,9 +98,9 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 		case 2:
 			cursor = "page-B"
 		}
-		var result any = protocol.NewPageWithCursor([]protocol.RunRef{}, cursor)
+		var result any = protocol.NewPageWithCursor([]protocol.Run{}, cursor)
 		if method == "items.list" {
-			result = protocol.ListItemsResponse{Page: *protocol.NewPageWithCursor([]protocol.Item{}, cursor), Runs: []protocol.RunRef{}}
+			result = protocol.NewPageWithCursor([]protocol.Item{}, cursor)
 		}
 		w.Header().Set("Flame-Revision", protocol.Version)
 		w.Header().Set("Flame-Scope", r.Header.Get("Flame-Scope"))
@@ -109,7 +114,8 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	connection := connectTestRuntime(t, server.URL)
+	remote.Endpoint = server.URL
+	connection := connectTestRuntime(t, remote)
 	created, err := connection.CreateSession(t.Context(), workspace)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +126,7 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 	}
 	requests.Store(0)
 	var readErr error
-	for _, err := range connection.RecentAssistantReplies(t.Context(), created.ID) {
+	for _, err := range connection.RecentAssistantReplies(t.Context(), created.Key()) {
 		readErr = err
 	}
 	if !errors.Is(readErr, conversation.ErrIncompatibleRuntime) || requests.Load() != 3 {

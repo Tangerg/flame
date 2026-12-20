@@ -38,12 +38,12 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 			ID: questionCallID, Name: string(builtin.AskUser),
 			Arguments: `{"questions":[{"question":"Continue after compaction?"}]}`,
 		})
-		return chat.NewResponse(response.Output, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
+		return chat.NewResponse(response.Message, response.FinishReason, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
 	})}
 	first, api, _ := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "waiting after compaction",
 	})
 	if err != nil {
@@ -58,20 +58,20 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		t.Fatalf("compaction summary = %q, found=%t", summary, found)
 	}
 	readRun := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
-	readCalls := protocol.ListModelInvocationsRequest{RunID: started.RunID}
+	readCalls := protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID}
 	readInterrupts := protocol.ListRequestsRequest{RootRunID: started.RunID}
-	waiting, err := api.GetRun(ctx, readRun)
+	waiting, err := api.query[*protocol.RunDetail](ctx, "runs.get", readRun)
 	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting || waiting.Run.Outcome != nil {
 		t.Fatalf("before restart: Run = %+v, error = %v", waiting, err)
 	}
-	before, err := api.ListModelInvocations(ctx, readCalls)
+	before, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", readCalls)
 	mainCalls, summaries, _, _ := longRun.Snapshot()
 	wantCalls := mainCalls + 2
 	if err != nil || summaries != 1 || len(before.Data) != wantCalls || waiting.Steps != wantCalls || waiting.ContextTokens != fmt.Sprint(waitingContext) || waiting.Usage.Completeness == protocol.UsageUnknown {
 		t.Fatalf("before restart: main calls before summary=%d, summaries=%d, model records=%v, metrics=%+v, context=%s, error=%v",
 			mainCalls, summaries, before, waiting, waiting.ContextTokens, err)
 	}
-	pending, err := api.ListRequests(ctx, readInterrupts)
+	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", readInterrupts)
 	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("before restart: pending = %+v, error = %v", pending, err)
 	}
@@ -95,21 +95,21 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 					return nil, errors.New("resumed request lost the accepted answer")
 				}
 				response := completedTextResponse("continued once after the question")
-				return chat.NewResponse(response.Output, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: resumedContext, OutputTokens: resumedTokens}})
+				return chat.NewResponse(response.Message, response.FinishReason, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: resumedContext, OutputTokens: resumedTokens}})
 			}
 		}
 		return nil, errors.New("resumed request lost the original question result")
 	})}
 	_, restored, _ := openLongContextRuntime(t, resuming)
-	parked, err := restored.GetRun(ctx, readRun)
+	parked, err := restored.query[*protocol.RunDetail](ctx, "runs.get", readRun)
 	if err != nil || !reflect.DeepEqual(parked, waiting) {
 		t.Fatalf("after restart: Run = %+v, want original waiting Run %+v, error = %v", parked, waiting, err)
 	}
-	remaining, err := restored.ListRequests(ctx, readInterrupts)
+	remaining, err := restored.query[*protocol.Page[protocol.Request]](ctx, "requests.list", readInterrupts)
 	if err != nil || !reflect.DeepEqual(remaining, pending) {
 		t.Fatalf("after restart: pending = %+v, want original question %+v, error = %v", remaining, pending, err)
 	}
-	after, err := restored.ListModelInvocations(ctx, readCalls)
+	after, err := restored.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", readCalls)
 	if err != nil || !reflect.DeepEqual(after, before) || callsAfterRestart.Load() != 0 {
 		t.Fatalf("after restart: original model records changed or requests were replayed, calls = %d, error = %v", callsAfterRestart.Load(), err)
 	}
@@ -118,7 +118,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		t.Fatalf("resumed = %+v, error = %v", resumed, err)
 	}
 	awaitBoundary(t, events, "original Run after the answer")
-	finished, err := restored.GetRun(ctx, readRun)
+	finished, err := restored.query[*protocol.RunDetail](ctx, "runs.get", readRun)
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed ||
 		finished.Steps != wantCalls+1 || callsAfterRestart.Load() != 1 {
 		t.Fatalf("after answer: Run = %+v, new model requests = %d, error = %v", finished, callsAfterRestart.Load(), err)

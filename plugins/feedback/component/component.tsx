@@ -1,3 +1,5 @@
+import type { Annotation, Source } from "@flame/runtime-client/wire";
+
 import { useSyncExternalStore } from "react";
 import {
   defineComponent,
@@ -7,9 +9,6 @@ import {
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
-  asItemId,
-  asRunId,
-  asSessionId,
   mutationSettlementIsUnknown,
   type MutationPromise,
 } from "@flame/runtime-client";
@@ -20,9 +19,30 @@ import { ratings as choices } from "./ratings.generated";
 
 type FeedbackRating = (typeof choices)[keyof typeof choices];
 
-type Attempt = { rating: FeedbackRating; command: MutationPromise<void> };
+function recordedRating(entry?: Annotation) {
+  const payload = entry?.payload;
+  if (
+    payload &&
+    typeof payload === "object" &&
+    "rating" in payload &&
+    (payload.rating === choices.positive || payload.rating === choices.negative)
+  )
+    return payload.rating;
+}
+
+function sameSource(a: Source, b: Source) {
+  return (
+    a.installationId === b.installationId &&
+    a.release === b.release &&
+    a.contributionId === b.contributionId &&
+    a.contract === b.contract &&
+    a.contractDigest === b.contractDigest
+  );
+}
+
+type Attempt = { rating: FeedbackRating; command: MutationPromise<Annotation> };
 type Selection = {
-  accepted?: FeedbackRating;
+  accepted?: Annotation;
   busy?: boolean;
   unresolved?: Attempt;
   failure?: unknown;
@@ -51,32 +71,35 @@ class MessageRatings {
     key: string,
     rating: FeedbackRating,
     track: ComponentContext["track"],
-    create: () => MutationPromise<void>,
+    load: (signal: AbortSignal) => Promise<Annotation | undefined>,
+    create: (previous?: Annotation) => MutationPromise<Annotation>,
   ) {
     const { accepted, busy, unresolved } = this.read(key);
     if (
       this.signal.aborted ||
       busy ||
-      (unresolved ? unresolved.rating !== rating : accepted === rating)
+      (unresolved && unresolved.rating !== rating)
     )
       return;
     this.publish(key, { accepted, busy: true });
     let attempt = unresolved;
     try {
+      const latest = unresolved ? accepted : await track(load);
+      if (!unresolved && recordedRating(latest) === rating) {
+        this.publish(key, { accepted: latest });
+        return;
+      }
       const command = track(() =>
-        unresolved ? unresolved.command.retry() : create(),
+        unresolved ? unresolved.command.retry() : create(latest),
       );
       attempt = { rating, command };
-      await command;
-      this.publish(key, { accepted: rating });
+      const annotation = await command;
+      this.publish(key, { accepted: annotation });
     } catch (failure) {
       this.publish(key, {
         accepted,
         failure,
-        unresolved:
-          attempt === unresolved || mutationSettlementIsUnknown(failure)
-            ? attempt
-            : undefined,
+        unresolved: mutationSettlementIsUnknown(failure) ? attempt : undefined,
       });
     }
   }
@@ -90,38 +113,65 @@ export const RateResponse = defineComponent((source) => {
     const t = useTranslator(catalogs, locale);
     const key = JSON.stringify([
       message?.sessionId,
-      message?.runId,
+      message?.historyId,
+      message?.feedback?.digest,
+      binding?.release,
       message?.itemId,
     ]);
     const state = useSyncExternalStore(ratings.subscribe, () =>
       ratings.read(key),
     );
-    if (!message || message.role !== "assistant" || !binding) return null;
+    if (!message?.feedback || message.role !== "assistant" || !binding)
+      return null;
+    const { sessionId, historyId, itemId, feedback } = message;
+    const source = feedback.sources.find((value) => sameSource(value, binding));
+    if (!source) return null;
+    const load = async (signal: AbortSignal) => {
+      const { items } = await context.runtime.trajectory.list(
+        { sessionId, historyId, itemId, kind: "item" },
+        signal,
+      );
+      const annotations =
+        items.find((entry) => entry.itemId === itemId)?.annotations ?? [];
+      const superseded = new Set(
+        annotations.map((entry) => entry.supersedesId),
+      );
+      return annotations.findLast(
+        (entry) =>
+          entry.digest === feedback.digest &&
+          !superseded.has(entry.id) &&
+          entry.author.kind === "owner" &&
+          sameSource(source, entry.source) &&
+          recordedRating(entry) !== undefined,
+      );
+    };
     return (
       <>
         {Object.values(choices).map((rating) => (
-          <Tooltip>
+          <Tooltip key={rating}>
             <Button
-              key={rating}
               aria-label={t(rating === choices.positive ? "good" : "poor")}
-              aria-pressed={state.accepted === rating}
+              aria-pressed={recordedRating(state.accepted) === rating}
               disabled={
                 state.busy ||
                 Boolean(state.unresolved && state.unresolved.rating !== rating)
               }
               onClick={() =>
-                void ratings.submit(key, rating, context.track, () =>
-                  context.runtime.feedback.create({
-                    source: {
-                      installationId: binding.installationId,
-                      release: binding.digest,
-                      contribution: binding.contribution,
-                    },
-                    sessionId: asSessionId(message.sessionId),
-                    runId: message.runId ? asRunId(message.runId) : undefined,
-                    itemId: asItemId(message.itemId),
-                    payload: JSON.stringify({ rating }),
-                  }),
+                void ratings.submit(
+                  key,
+                  rating,
+                  context.track,
+                  load,
+                  (previous) =>
+                    context.runtime.feedback.record({
+                      sessionId,
+                      historyId,
+                      source,
+                      target: feedback.ref,
+                      digest: feedback.digest,
+                      payload: { rating },
+                      supersedesId: previous?.id,
+                    }),
                 )
               }
               variant="ghost"

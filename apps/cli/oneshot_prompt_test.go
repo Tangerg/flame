@@ -14,6 +14,8 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	rpcclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
@@ -27,8 +29,8 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 		"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-chat",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": provider.URL,
 	})
-	endpoint := runtimefixture.StartService(t, t.TempDir(), environment)
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
+	remote := runtimefixture.StartService(t, t.TempDir(), environment)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	binary := standaloneBinary(t)
 	const argument = "  Review this block.  "
 	const piped = "    first()\n    second()\n\n"
@@ -54,19 +56,65 @@ func TestOneShotRunRecordsExactArgumentsAndStdin(t *testing.T) {
 	runTestBinary(t, binary, environment, "-C", local, "run", "--session", result.SessionID, "--file", filename, mixedText)
 	snapshot := decodeCommandJSON[struct {
 		Transcript []struct {
-			Kind conversation.BlockKind `json:"kind"`
-			Text string                 `json:"text"`
+			Kind        conversation.BlockKind `json:"kind"`
+			Text        string                 `json:"text"`
+			Attachments []struct {
+				Name string `json:"name"`
+				Size int64  `json:"size"`
+			} `json:"attachments"`
 		} `json:"transcript"`
 	}](t, runTestBinary(t, binary, environment, "sessions", "show", result.SessionID, "--json"), "saved transcript")
 	var userText []string
 	for _, item := range snapshot.Transcript {
 		if item.Kind == conversation.BlockUser {
+			if len(userText) == 0 {
+				if len(item.Attachments) != 0 {
+					t.Fatalf("stdin became a file: %v", item)
+				}
+			} else if len(item.Attachments) != 1 || item.Attachments[0].Name != filename || item.Attachments[0].Size != int64(len(piped)) {
+				t.Fatalf("missing file metadata: %v", item)
+			}
 			userText = append(userText, item.Text)
 		}
 	}
-	attached := "--- attached file: \"source.txt\" ---\n" + piped + "\n--- end attached file ---"
-	want := []string{argument + "\n\n" + piped, attached, mixedText + "\n\n" + attached}
+	requireStoredAttachments(t, remote, result.SessionID, piped, piped)
+	want := []string{argument + "\n\n" + piped, "", mixedText}
 	if !slices.Equal(userText, want) {
 		t.Fatalf("saved user messages = %q; want %q", userText, want)
+	}
+}
+
+func requireStoredAttachments(t *testing.T, remote rpcclient.RemoteConfig, id string, want ...string) {
+	t.Helper()
+	client, err := rpcclient.Connect(t.Context(), remote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	view, err := client.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, item := range slices.Backward(view.Items.Data) {
+		if item.Kind != protocol.ItemUser {
+			continue
+		}
+		for _, part := range item.Body.Blocks {
+			if part.Kind != protocol.BlockAttachment {
+				continue
+			}
+			if part.Content == nil {
+				t.Fatal("missing attachment reference")
+			}
+			data, err := client.ReadContent(t.Context(), part.Content.Ref)
+			if err != nil || protocol.ContentDigest(data) != part.Content.SHA256 {
+				t.Fatalf("saved attachment = %v, %v", part.Content, err)
+			}
+			files = append(files, string(data))
+		}
+	}
+	if !slices.Equal(files, want) {
+		t.Fatalf("received files %q, want %q", files, want)
 	}
 }

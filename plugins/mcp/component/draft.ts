@@ -1,18 +1,20 @@
 import type {
+  Executable,
+  MCPServer,
+  MCPServerDraft,
   MCPTransport,
   UpdateMCPServerRequest,
+  TestMCPServerRequest,
+  SecretEdit as Slot,
 } from "@flame/runtime-client/wire";
 import {
   directoryTarget,
-  updateRequest,
-  type MCPServerSettings,
+  executableRef,
+  configured,
+  configuredNames,
+  setSlots,
 } from "./model";
-import {
-  type MCPConnectionInput,
-  type MCPServerInput,
-  type MCPServerUpdateInput,
-} from "./input";
-import { positiveHandshakeSeconds } from "./timeout";
+import { defaultHandshakeMs, positiveHandshakeMs } from "./timeout";
 
 export interface ArgumentRow {
   id: number;
@@ -37,38 +39,38 @@ export interface MCPServerFields {
   name: string;
   transport: MCPTransport;
   description: string;
-  command: string;
-  args: readonly ArgumentRow[];
+  executable?: Executable;
+  args: readonly ArgumentRow[] | undefined;
   environment: SecretEdit<readonly PairRow[]>;
-  dir: string;
+  workspaceId: string;
   url: string;
   authorization: SecretEdit<string>;
   headers: SecretEdit<readonly PairRow[]>;
-  timeoutSec: string;
+  timeoutMs: string;
 }
 
 export class MCPServerEdit {
   private constructor(
     readonly fields: MCPServerFields,
-    readonly original: MCPServerSettings | undefined,
+    readonly original: MCPServer | undefined,
   ) {}
 
-  static of(server?: MCPServerSettings): MCPServerEdit {
+  static of(server?: MCPServer): MCPServerEdit {
+    const connection = server?.connection;
+    const process = connection?.transport === "stdio" ? connection : undefined;
     return new MCPServerEdit(
       {
-        name: server?.id.name ?? "",
-        transport: server?.type ?? "stdio",
+        name: server?.name ?? "",
+        transport: connection?.transport ?? "http",
         description: server?.description ?? "",
-        command: server?.command ?? "",
-        args: (server?.args ?? []).map((value, id) => ({ id, value })),
+        executable: process?.executable,
+        args: process ? process.args?.map((value, id) => ({ value, id })) : [],
         environment: PRESERVE,
-        dir: server?.dir ?? "",
-        url: server?.url ?? "",
+        workspaceId: process?.workspaceId ?? "",
+        url: connection?.transport === "http" ? connection.url : "",
         authorization: PRESERVE,
         headers: PRESERVE,
-        timeoutSec: server?.handshakeSeconds
-          ? String(server.handshakeSeconds)
-          : "",
+        timeoutMs: String(server?.handshakeMs ?? defaultHandshakeMs),
       },
       server,
     );
@@ -86,135 +88,195 @@ export class MCPServerEdit {
   }
 
   get isValid(): boolean {
-    const { name, transport, command, url } = this.fields;
+    const f = this.fields;
+    if (!f.name.trim() || !this.handshakeMs || this.transportBlocked)
+      return false;
+    if (f.transport === "stdio")
+      return (
+        Boolean(f.executable?.enabled) &&
+        !this.argumentsRequired &&
+        !this.hasInvalidPairs("environment") &&
+        !this.environmentNeedsDisposition
+      );
     return (
-      name.trim() !== "" &&
-      (transport === "stdio" ? command !== "" : url.trim() !== "") &&
-      !this.hasInvalidPairs(
-        transport === "stdio" ? "environment" : "headers",
-      ) &&
+      Boolean(f.url.trim()) &&
+      !this.hasInvalidPairs("headers") &&
       !this.authorizationNeedsDisposition &&
-      !this.headersNeedDisposition &&
-      !this.environmentNeedsDisposition &&
-      this.handshakeSeconds !== undefined
+      !this.headersNeedDisposition
     );
   }
 
-  get environmentNeedsDisposition(): boolean {
+  get transportBlocked() {
+    const stored = configured(this.original);
+    return (
+      this.original !== undefined &&
+      this.fields.transport !== this.original.connection.transport &&
+      (stored.authorization ||
+        configuredNames(stored.headers).length > 0 ||
+        configuredNames(stored.environment).length > 0)
+    );
+  }
+
+  private get sameProgram() {
+    const f = this.fields;
+    const previous = this.original?.connection;
+    return (
+      previous?.transport === "stdio" &&
+      previous.executable.id === f.executable?.id &&
+      previous.executable.version === f.executable.version &&
+      (previous.workspaceId ?? "") === f.workspaceId
+    );
+  }
+
+  private get sameArgs() {
+    const original = this.original?.connection;
+    const { args } = this.fields;
+    if (original?.transport !== "stdio") return false;
+    if (!args || !original.args)
+      return args === undefined && original.args === undefined;
+    return (
+      args.length === original.args.length &&
+      original.args.every((value, i) => args[i]?.value === value)
+    );
+  }
+
+  get argumentsRequired() {
+    return (
+      this.fields.transport === "stdio" &&
+      !this.fields.args &&
+      (!this.sameProgram || this.fields.environment.disposition !== "preserve")
+    );
+  }
+
+  get environmentNeedsDisposition() {
     return (
       this.fields.transport === "stdio" &&
       this.fields.environment.disposition === "preserve" &&
-      this.original?.type === "stdio" &&
-      Boolean(
-        this.original.envMasked &&
-        Object.keys(this.original.envMasked).length > 0,
-      ) &&
-      !this.sameStdioTarget(this.original)
+      configuredNames(configured(this.original).environment).length > 0 &&
+      (!this.sameProgram || !this.sameArgs)
     );
   }
 
-  get headersNeedDisposition(): boolean {
+  private get sameURL() {
+    const previous = this.original?.connection;
     return (
-      this.fields.transport === "streamableHttp" &&
+      previous?.transport === "http" && this.fields.url.trim() === previous.url
+    );
+  }
+
+  get headersNeedDisposition() {
+    return (
+      this.fields.transport === "http" &&
       this.fields.headers.disposition === "preserve" &&
-      this.original?.type === "streamableHttp" &&
-      Boolean(
-        this.original.headersMasked &&
-        Object.keys(this.original.headersMasked).length > 0,
-      ) &&
-      !sameHTTPOrigin(this.original.url, this.fields.url)
+      configuredNames(configured(this.original).headers).length > 0 &&
+      !this.sameURL
     );
   }
 
-  get authorizationNeedsDisposition(): boolean {
+  get authorizationNeedsDisposition() {
     return (
-      this.fields.transport === "streamableHttp" &&
+      this.fields.transport === "http" &&
       this.fields.authorization.disposition === "preserve" &&
-      this.original?.type === "streamableHttp" &&
-      Boolean(this.original.authorizationMasked) &&
-      !sameHTTPOrigin(this.original.url, this.fields.url)
+      configured(this.original).authorization &&
+      !this.sameURL
     );
   }
 
-  toInput(): MCPServerInput {
-    const handshakeSeconds = this.handshakeSeconds;
-    if (handshakeSeconds === undefined) {
-      throw new Error(
-        "mcp handshake timeout must be blank or a positive integer",
-      );
-    }
-    return {
-      ...this.connectionInput(),
-      name: this.fields.name.trim(),
-      enabled: this.original?.enabled ?? true,
-      description: this.fields.description.trim() || undefined,
-      handshakeSeconds,
+  private get connectionChanged() {
+    const f = this.fields;
+    return f.transport === "stdio"
+      ? !this.sameProgram ||
+          !this.sameArgs ||
+          f.environment.disposition !== "preserve"
+      : !this.sameURL ||
+          f.headers.disposition !== "preserve" ||
+          f.authorization.disposition !== "preserve";
+  }
+
+  private connection(write: "replace" | "draft"): MCPServerDraft["connection"] {
+    const f = this.fields;
+    const slots = (field: PairField) => {
+      const change = f[field];
+      if (change.disposition === "preserve") return undefined;
+      const values = change.disposition === "replace" ? change.value : [];
+      const edits: Record<string, Slot> =
+        setSlots(
+          Object.fromEntries(values.map(({ name, value }) => [name, value])),
+        ) ?? {};
+      if (write === "replace") {
+        const key = (name: string) =>
+          field === "headers" ? name.toLowerCase() : name;
+        const replaced = new Set(Object.keys(edits).map(key));
+        for (const name of configuredNames(configured(this.original)[field])) {
+          if (!replaced.has(key(name)))
+            Object.defineProperty(edits, name, {
+              value: { op: "clear" },
+              enumerable: true,
+            });
+        }
+      }
+      return Object.keys(edits).length ? edits : undefined;
     };
+    if (f.transport === "stdio") {
+      if (!f.executable || !f.args)
+        throw new Error("MCP executable and arguments are required");
+      return {
+        transport: f.transport,
+        executable: executableRef(f.executable),
+        args: f.args.map(({ value }) => value),
+        env: slots("environment"),
+        workspaceId: f.workspaceId || undefined,
+      };
+    }
+    const authorization = f.authorization;
+    return {
+      transport: f.transport,
+      url: f.url.trim(),
+      headers: slots("headers"),
+      authorization:
+        authorization.disposition === "replace"
+          ? { op: "set", value: authorization.value }
+          : authorization.disposition === "clear" && write === "replace"
+            ? { op: "clear" }
+            : undefined,
+    };
+  }
+
+  toDraft(): MCPServerDraft {
+    const handshakeMs = this.handshakeMs;
+    if (!this.isValid || handshakeMs === undefined)
+      throw new Error("invalid MCP draft");
+    return {
+      name: this.fields.name.trim(),
+      description: this.fields.description.trim() || undefined,
+      enabled: this.original?.enabled ?? true,
+      handshakeMs,
+      connection: this.connection("draft"),
+    };
+  }
+
+  toTest(): TestMCPServerRequest {
+    if (this.target && !this.connectionChanged) return this.target;
+    return { draft: this.toDraft() };
   }
 
   toUpdate(): UpdateMCPServerRequest | undefined {
-    const original = this.original;
-    const target = this.target;
-    if (!original || !target)
-      throw new Error("MCP update requires an observed directory revision");
-    const input = this.toInput();
-    const update: MCPServerUpdateInput = {};
-    if ((input.description ?? "") !== (original.description ?? "")) {
-      update.description = input.description ?? "";
-    }
-    if (input.handshakeSeconds !== original.handshakeSeconds) {
-      update.handshakeSeconds = input.handshakeSeconds;
-    }
-    const connectionChanged =
-      input.transport !== original.type ||
-      (input.transport === "stdio"
-        ? !this.sameStdioTarget(this.original) ||
-          this.fields.environment.disposition !== "preserve"
-        : input.url !== original.url ||
-          this.fields.authorization.disposition !== "preserve" ||
-          this.fields.headers.disposition !== "preserve");
-    if (connectionChanged) update.connection = this.connectionInput();
-    return Object.keys(update).length > 0
-      ? updateRequest(target, update)
-      : undefined;
+    const { target, original } = this;
+    if (!original || !target || !this.isValid)
+      throw new Error("invalid MCP update");
+    const update: Partial<UpdateMCPServerRequest> = {};
+    const description = this.fields.description.trim();
+    if (description !== original.description) update.description = description;
+    if (this.handshakeMs !== original.handshakeMs)
+      update.handshakeMs = this.handshakeMs;
+    if (this.connectionChanged) update.connection = this.connection("replace");
+    return Object.keys(update).length ? { ...target, ...update } : undefined;
   }
 
-  private connectionInput(): MCPConnectionInput {
-    const f = this.fields;
-    if (f.transport === "stdio") {
-      return {
-        transport: f.transport,
-        command: f.command,
-        args: f.args.map(({ value }) => value),
-        env: this.submitPairs("environment"),
-        dir: f.dir || undefined,
-      };
-    }
-    return {
-      transport: f.transport,
-      url: f.url.trim() || undefined,
-      authorization: secretValue(f.authorization),
-      headers: this.submitPairs("headers"),
-    };
-  }
-
-  get handshakeSeconds(): number | undefined {
-    const text = this.fields.timeoutSec.trim();
-    if (text === "") return 0;
-    return /^\d+$/.test(text)
-      ? positiveHandshakeSeconds(Number(text))
-      : undefined;
-  }
-
-  private sameStdioTarget(server: MCPServerSettings): boolean {
-    const args = this.fields.args;
-    const storedArgs = server.args ?? [];
-    return (
-      server.command === this.fields.command &&
-      storedArgs.length === args.length &&
-      storedArgs.every((value, index) => value === args[index]?.value) &&
-      (server.dir ?? "") === this.fields.dir
-    );
+  get handshakeMs(): number | undefined {
+    const text = this.fields.timeoutMs.trim();
+    if (text === "") return undefined;
+    return /^\d+$/.test(text) ? positiveHandshakeMs(Number(text)) : undefined;
   }
 
   hasInvalidPairs(field: PairField): boolean {
@@ -227,29 +289,5 @@ export class MCPServerEdit {
       names.add(key);
     }
     return names.size === 0;
-  }
-
-  private submitPairs(
-    field: PairField,
-  ): Record<string, string> | null | undefined {
-    const rows = secretValue(this.fields[field]);
-    if (rows === undefined || rows === null) return rows;
-    if (this.hasInvalidPairs(field))
-      throw new Error("MCP entries need distinct names");
-    return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
-  }
-}
-
-function secretValue<T>(edit: SecretEdit<T>): T | null | undefined {
-  if (edit.disposition === "clear") return null;
-  if (edit.disposition === "replace") return edit.value;
-  return undefined;
-}
-
-function sameHTTPOrigin(left: string | undefined, right: string): boolean {
-  try {
-    return new URL(left ?? "").origin === new URL(right).origin;
-  } catch {
-    return false;
   }
 }

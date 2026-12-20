@@ -57,6 +57,7 @@ export const zh: Record<string, string> = {
   "command.reject": "拒绝 {{name}}",
   "command.restore": "恢复 {{name}}",
   "command.archive": "归档 {{name}}",
+  "notice.unpublished": "已批准，发布未完成。 {{detail}}",
   "notice.completed": "{{label}}已完成。",
   "notice.revisionConflict": "提议已更改。请先读取最新修订，再重新决定。",
   "review.label": "确认提议决定",

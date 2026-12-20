@@ -5,6 +5,7 @@ import {
   type FlameClient,
   type SessionCard,
   type Workspace,
+  getWorkspace,
 } from "@flame/runtime-client";
 import {
   type AgentSessionSummary,
@@ -33,20 +34,9 @@ export async function readRuntimeSessionSummary(
     const { card, defaults } = await client.sessions.get(asSessionId(sessionId), signal);
     return { ...(await summary(client, card, undefined, signal)), defaultModel: defaults.model };
   } catch (error) {
-    if (isErrorType(error, "session_not_found")) return null;
+    if (isErrorType(error, "not_found")) return null;
     throw error;
   }
-}
-
-export async function sessionWorkspace(
-  client: FlameClient,
-  workspaceId: string,
-  signal?: AbortSignal,
-): Promise<Workspace> {
-  const page = await client.workspaces.list({ workspaceId }, signal);
-  const workspace = page.items[0];
-  if (workspace?.id !== workspaceId) throw new Error("session workspace is unavailable");
-  return workspace;
 }
 
 async function failedChildren(client: FlameClient, card: SessionCard, signal?: AbortSignal) {
@@ -96,7 +86,7 @@ async function summary(
   const { session, activity, favorite, lastRootId, lastRootOutcome } = card;
   const workspace =
     known ??
-    (session.workspaceId ? await sessionWorkspace(client, session.workspaceId, signal) : undefined);
+    (session.workspaceId ? await getWorkspace(client, session.workspaceId, signal) : undefined);
   const childFailures = card.hasFailedChild ? await failedChildren(client, card, signal) : [];
   // A copied root precedes the new conversation. It cannot create unread work there.
   const outcome =
@@ -117,6 +107,7 @@ async function summary(
     ...(outcome && { lastRootOutcome: outcome }),
     ...(childFailures.length && { childFailures }),
     workspace: {
+      id: session.workspaceId,
       path: workspace?.root.hostPath ?? "",
       availability:
         workspace?.state === "ready" && workspace.root.hostPath ? "available" : "unavailable",

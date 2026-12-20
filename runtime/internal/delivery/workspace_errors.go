@@ -8,20 +8,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func workspaceRefPath(ref *protocol.WorkspaceRef) string {
-	if ref == nil {
-		return ""
-	}
-	return ref.Path
-}
-
-func workspaceRefFromPath(path string) *protocol.WorkspaceRef {
-	if path == "" {
-		return nil
-	}
-	return &protocol.WorkspaceRef{Path: path}
-}
-
 func wireWorkspaceError(err error) error {
 	if wired, ok := workspaceFailure(err); ok {
 		return wired
@@ -36,13 +22,17 @@ func workspaceFailure(err error) (error, bool) {
 	case errors.Is(err, workspaceapp.ErrPromptSourceTooLarge):
 		return protocol.NewFailure(protocol.ErrPromptSourceTooLarge, "AGENTS.md instructions exceed the supported document or complete guidance budget; shorten the source documents before retrying", err), true
 	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
-		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, err.Error(), err), true
+		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "workspace is unavailable", err), true
 	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
 		return protocol.ErrPathForbidden, true
+	case errors.Is(err, workspaceapp.ErrPageCursor):
+		return protocol.ErrCursorInvalid, true
 	case errors.Is(err, workspaceapp.ErrUnsupportedFile):
-		return protocol.NewFailure(protocol.ErrUnsupportedMime, err.Error(), err), true
+		return protocol.NewFailure(protocol.ErrMediaUnsupported, "file is not supported in this mode", err), true
+	case errors.Is(err, workspaceapp.ErrWorkspaceChanged):
+		return protocol.ErrWorkspaceChanged, true
 	case errors.Is(err, workspaceapp.ErrVCSBaseUnknown):
-		return protocol.NewFailure(protocol.ErrInvalidParams, "git could not find a base commit for this comparison", err), true
+		return protocol.NewFailure(protocol.ErrVcsUnavailable, "git could not find a base commit for this comparison", err), true
 	case errors.Is(err, tool.ErrInvalidArguments),
 		errors.Is(err, workspaceapp.ErrPathRequired),
 		errors.Is(err, workspaceapp.ErrWatchLimit),
@@ -51,14 +41,10 @@ func workspaceFailure(err error) (error, bool) {
 		errors.Is(err, workspaceapp.ErrInvalidFileListPath),
 		errors.Is(err, workspaceapp.ErrInvalidFileGlob),
 		errors.Is(err, workspaceapp.ErrInvalidFileNameQuery),
-		errors.Is(err, workspaceapp.ErrGrepQueryMissing),
 		errors.Is(err, workspaceapp.ErrInvalidGrepQuery),
-		errors.Is(err, workspaceapp.ErrInvalidGrepLimit),
 		errors.Is(err, workspaceapp.ErrGrepResultTooLarge),
 		errors.Is(err, workspaceapp.ErrInvalidFileReadLimit),
 		errors.Is(err, workspaceapp.ErrFileListTooLarge),
-		errors.Is(err, workspaceapp.ErrPageLimit),
-		errors.Is(err, workspaceapp.ErrPageCursor),
 		errors.Is(err, workspaceapp.ErrVCSResultTooLarge),
 		errors.Is(err, workspaceapp.ErrVCSUnpatchablePath):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err), true
@@ -67,4 +53,13 @@ func workspaceFailure(err error) (error, bool) {
 	default:
 		return nil, false
 	}
+}
+
+// The same missing or replaced root invalidates different claims. Only
+// classify a failed address check, never an unrelated storage or I/O error.
+func workspaceTargetError(err, unavailable error) error {
+	if errors.Is(err, workspaceapp.ErrCWDUnavailable) || errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
+		return unavailable
+	}
+	return err
 }

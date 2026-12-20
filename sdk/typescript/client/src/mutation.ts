@@ -1,10 +1,4 @@
-import {
-  isErrorType,
-  RpcError,
-  RpcProtocolError,
-  RpcTransportError,
-  RpcCancellationError,
-} from "./errors";
+import { RpcError, RpcProtocolError, RpcTransportError, RpcCancellationError } from "./errors";
 
 export interface MutationAttemptOptions {
   signal?: AbortSignal;
@@ -46,19 +40,12 @@ export class MutationLookupError extends Error {
 }
 
 export function mutationSettlementIsUnknown(error: unknown): boolean {
-  if (error instanceof RpcError && error.recordedOutcome) return false;
-  if (error instanceof MutationLookupError) return true;
-  if (error instanceof RpcProtocolError) return true;
-  // HTTP admission failure cannot settle an earlier dispatch under this identity.
-  if (error instanceof RpcTransportError) return true;
-  // These responses do not settle the original command. Preserve its identity for
-  // explicit recovery.
-  return (
-    isErrorType(error, "command_processing") ||
-    isErrorType(error, "internal_error") ||
-    isErrorType(error, "key_conflict") ||
-    isErrorType(error, "scope_mismatch")
-  );
+  if (error instanceof RpcError) return error.data.recorded === undefined;
+  if (error instanceof RpcTransportError) {
+    const refusal = error.problem?.failure;
+    return error.status === undefined || error.status >= 500 || refusal?.recorded !== false;
+  }
+  return error instanceof MutationLookupError || error instanceof RpcProtocolError;
 }
 
 export function createMutationPromise<T>(

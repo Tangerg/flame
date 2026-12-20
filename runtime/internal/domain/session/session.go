@@ -173,19 +173,19 @@ func (s Session) NameIfUntitled(title string, updatedAt time.Time) (Session, boo
 	return s.Apply(Patch{Title: &title}, updatedAt)
 }
 
-func (s Session) Fork(id identity.SessionID, title string, createdAt time.Time) (Session, error) {
+func (s Session) Fork(id identity.SessionID, destination Draft, createdAt time.Time) (Session, error) {
 	if s.id.IsZero() {
 		return Session{}, fmt.Errorf("%w: parent was never constructed", ErrInvalid)
 	}
-	title = strings.TrimSpace(title)
+	title := strings.TrimSpace(destination.Title)
 	if title == "" {
 		title = s.title
 	}
 	createdAt = createdAt.UTC()
 	return Restore(Snapshot{
-		ID: id, Title: title, Workspace: s.workspace, Project: s.project, ParentID: s.id,
+		ID: id, Title: title, Workspace: destination.Workspace, Project: destination.Project, ParentID: s.id,
 		CreatedAt: createdAt, UpdatedAt: createdAt,
-		Defaults: Defaults{Selection: s.defaults.Selection, MaxModelCalls: s.defaults.MaxModelCalls}, Isolated: s.isolated, Revision: exactint.First().Value(),
+		Defaults: Defaults{Selection: s.defaults.Selection, MaxModelCalls: s.defaults.MaxModelCalls}, Isolated: destination.Isolated, Revision: exactint.First().Value(),
 	})
 }
 

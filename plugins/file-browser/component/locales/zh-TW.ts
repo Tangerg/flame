@@ -6,6 +6,7 @@ export const zhTW = {
   copy: "複製路徑",
   reveal: "在 Finder 中顯示",
   added: "新增",
+  conflict: "衝突",
   untracked: "未追蹤",
   modified: "已修改",
   deleted: "已刪除",

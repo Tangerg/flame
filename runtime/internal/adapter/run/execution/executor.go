@@ -70,8 +70,6 @@ type InteractionExecutorConfig struct {
 	DeltaBufferCapacity    *int
 	ToolResolver           interactionToolResolver
 	RestoreUserTools       func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
-	ToolInterpreter        interactionToolInterpreter
-	ToolPresenter          interactionToolPresenter
 	ToolAuthorizer         interactionToolAuthorizer
 	ToolHooks              interactionToolHooks
 	Maintenance            RunMaintenance
@@ -108,8 +106,6 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "original Tool results", value: config.OriginalToolResults},
 		{name: "Tool resolver", value: config.ToolResolver},
 		{name: "user MCP tool restoration", value: config.RestoreUserTools},
-		{name: "Tool interpreter", value: config.ToolInterpreter},
-		{name: "Tool presenter", value: config.ToolPresenter},
 		{name: "Tool authorizer", value: config.ToolAuthorizer},
 		{name: "Tool hooks", value: config.ToolHooks},
 		{name: "Run maintenance", value: config.Maintenance},

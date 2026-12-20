@@ -1,0 +1,21 @@
+{
+  "comparison": {
+    "workspaceId": "ws_01",
+    "repositoryId": "repo_01",
+    "mode": "all",
+    "revision": "2b214ddf3326016519afcb268f63623b80b91a65265277668e4d020d87dd9078",
+    "head": "1111111111111111111111111111111111111111",
+    "before": "head",
+    "after": "worktree",
+    "indexDigest": "1bc04b5291c26a46d918139138b992d2de976d6851d0893b0476b85bfbdfc6e6",
+    "treeDigest": "dc9c5edb8b2d479e697b4b0b8ab874f32b325138598ce9e7b759eb8292110622"
+  },
+  "format": "rows",
+  "manifest": {
+    "ref": "diff_content",
+    "purpose": "result",
+    "bytes": "9307144",
+    "sha256": "df087996d45b03e7eb8c133c0298fd98d35113fca26aaba58612fef3cc212cad",
+    "mediaType": "application/json"
+  }
+}

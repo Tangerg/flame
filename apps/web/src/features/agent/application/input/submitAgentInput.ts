@@ -1,4 +1,4 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
@@ -8,7 +8,7 @@ import { type AgentInputSettlement } from "./inputSubmission";
 export function submitAgentInput(
   agentAccess: AgentDependencies,
   sessionId: string,
-  input: InputBlock[],
+  input: DraftPart[],
   options: AgentRunStartOptions = {},
 ): Promise<AgentInputSettlement> | null {
   const session = agentAccess.view.getSession(sessionId);
@@ -17,11 +17,12 @@ export function submitAgentInput(
   const root = selectCurrentRootRun(session.view);
   if (root?.status === "waiting") return null;
   if (root?.status === "running") {
-    if (!root.activeSegmentId || !session.view.historyId) return null;
+    if (!root.actions.steer.allowed || !root.actions.steer.condition || !session.view.historyId)
+      return null;
     return steerRunningTurn(agentAccess, {
       sessionId,
       runId: root.id,
-      segmentId: root.activeSegmentId,
+      condition: root.actions.steer.condition.token,
       historyId: session.view.historyId,
       input,
     });
@@ -32,7 +33,7 @@ export function submitAgentInput(
 export async function submitCapturedAgentInput(
   agentAccess: AgentDependencies,
   sessionId: string,
-  input: InputBlock[],
+  input: DraftPart[],
   signal: AbortSignal,
 ): Promise<AgentInputSettlement> {
   signal.throwIfAborted();

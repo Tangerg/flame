@@ -39,7 +39,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 		c.mu.Unlock()
 	}
 	prepared.oauth = oauth
-	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeSeconds.Duration(), nil)
+	return c.dialAndSwap(attempt.ctx, attempt, prepared, cfg.HandshakeMS.Duration(), nil)
 }
 
 func reusableOAuth(current, candidate mcpserver.Server, handler auth.OAuthHandler) auth.OAuthHandler {
@@ -66,7 +66,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 	c.mu.Unlock()
 
 	// The human flow has its own deadline; a handshake timeout cannot bound it.
-	ctx, cancel := context.WithTimeout(attempt.ctx, oauthFlowTimeout)
+	ctx, cancel := context.WithDeadline(attempt.ctx, attempt.plan.authorization.ExpiresAt)
 	flow, err := newOAuthFlow(ctx)
 	if err != nil {
 		cancel()
@@ -77,6 +77,10 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 		cancel()
 		err = errors.Join(err, flow.close(ctx))
 	}()
+	flow.ready = func() { c.authorizationReady(cfg.ID()) }
+	c.mu.Lock()
+	attempt.flow = flow
+	c.mu.Unlock()
 	handler, err := newOAuthHandler(ctx, c.lifetime, flow.redirectURI, flow.fetch, c.oauthSessions, target)
 	if err != nil {
 		c.failAttempt(attempt, mcpserver.FailureAuthorization, err)

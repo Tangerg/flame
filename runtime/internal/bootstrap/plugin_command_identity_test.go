@@ -12,7 +12,7 @@ import (
 func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.T) {
 	runtime := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(runtime, reviewExamplePackage(t))
-	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
+	server := installedServerKey(installed.ID, "reviews")
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	initial := readReview(runtime, installed)
 	resolved := initial
@@ -46,11 +46,11 @@ func TestReviewExecutableCLIIdentityConflictPreservesOriginalReceipt(t *testing.
 	}
 	success(key, first, original)
 	output, stderr, err := call(key, next)
-	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrIdempotencyConflict.Error()) || strings.Contains(string(stderr), protocol.ErrInternalError.Error()) {
+	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrKeyConflict.Error()) || strings.Contains(string(stderr), protocol.ErrInternal.Error()) {
 		t.Fatalf("changed input reached business execution or uncertainty: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
 	refused := runtime.invoke(delivery.PluginsCall, next, key)
-	if refused.Value != nil || !errors.Is(refused.Failure, protocol.ErrIdempotencyConflict) || refused.Failure.Problem().Type != protocol.ErrIdempotencyConflict.Error() {
+	if refused.Value != nil || !errors.Is(refused.Failure, protocol.ErrKeyConflict) || refused.Failure.Problem().Code != protocol.ErrKeyConflict.Error() {
 		t.Fatalf("Go and CLI entrances disagree about the original binding: %+v", refused)
 	}
 	if got := readReview(runtime, installed); got != resolved {

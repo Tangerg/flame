@@ -8,402 +8,402 @@ import (
 	"iter"
 )
 
-func (r *Runtime) Discover(ctx context.Context, options protocol.CallOptions) (*protocol.DiscoverResponse, error) {
-	return r.invoke[struct{}, *protocol.DiscoverResponse](ctx, delivery.Name("runtime.describe"), struct{}{}, options.Metadata())
+func (r *Runtime) Discover(ctx context.Context) (*protocol.DiscoverResponse, error) {
+	return r.invoke[struct{}, *protocol.DiscoverResponse](ctx, delivery.Name("runtime.describe"), struct{}{}, protocol.CommandOptions{})
 }
-func (r *Runtime) GetCommand(ctx context.Context, request protocol.GetCommandRequest, options protocol.CallOptions) (*protocol.CommandLookup, error) {
-	return r.invoke[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.Name("commands.get"), request, options.Metadata())
+func (r *Runtime) GetCommand(ctx context.Context, request protocol.GetCommandRequest) (*protocol.CommandLookup, error) {
+	return r.invoke[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.Name("commands.get"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) RetireCommand(ctx context.Context, request protocol.RetireCommandRequest, options protocol.CommandOptions) (*protocol.Retirement, error) {
-	return r.invoke[protocol.RetireCommandRequest, *protocol.Retirement](ctx, delivery.Name("commands.retire"), request, options.Metadata())
+	return r.invoke[protocol.RetireCommandRequest, *protocol.Retirement](ctx, delivery.Name("commands.retire"), request, options)
 }
-func (r *Runtime) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.List[protocol.SessionShell], error) {
-	return r.invoke[protocol.GetSessionRequest, *protocol.List[protocol.SessionShell]](ctx, delivery.Name("shells.list"), request, options.Metadata())
+func (r *Runtime) ListShells(ctx context.Context, request protocol.ListShellsRequest) (*protocol.Page[protocol.Shell], error) {
+	return r.invoke[protocol.ListShellsRequest, *protocol.Page[protocol.Shell]](ctx, delivery.Name("shells.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SubscribeSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.SubscriptionOptions) (*protocol.SessionShellRequest, iter.Seq2[protocol.SessionShellOutput, error], error) {
-	return r.invokeStream[protocol.ReadSessionShellRequest, *protocol.SessionShellRequest, protocol.SessionShellOutput](ctx, delivery.Name("shells.watch"), request, options.Metadata())
+func (r *Runtime) WatchShell(ctx context.Context, request protocol.WatchShellRequest) (*protocol.ShellStart, iter.Seq2[protocol.ShellEvent, error], error) {
+	return r.invokeStream[protocol.WatchShellRequest, *protocol.ShellStart, protocol.ShellEvent](ctx, delivery.Name("shells.watch"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
-	return r.invokeAck[protocol.SessionShellRequest](ctx, delivery.Name("shells.stop"), request, options.Metadata())
+func (r *Runtime) StopShell(ctx context.Context, request protocol.StopShellRequest, options protocol.CommandOptions) (*protocol.Shell, error) {
+	return r.invoke[protocol.StopShellRequest, *protocol.Shell](ctx, delivery.Name("shells.stop"), request, options)
 }
-func (r *Runtime) ReleaseSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
-	return r.invokeAck[protocol.SessionShellRequest](ctx, delivery.Name("shells.release"), request, options.Metadata())
+func (r *Runtime) ReleaseShell(ctx context.Context, request protocol.ReleaseShellRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
+	return r.invoke[protocol.ReleaseShellRequest, *protocol.Removed](ctx, delivery.Name("shells.release"), request, options)
 }
-func (r *Runtime) ListSessionTrajectory(ctx context.Context, request protocol.ListSessionTrajectoryRequest, options protocol.CallOptions) (*protocol.Page[protocol.TrajectoryEntry], error) {
-	return r.invoke[protocol.ListSessionTrajectoryRequest, *protocol.Page[protocol.TrajectoryEntry]](ctx, delivery.Name("trajectory.list"), request, options.Metadata())
+func (r *Runtime) ListTrajectory(ctx context.Context, request protocol.ListTrajectoryRequest) (*protocol.Page[protocol.Trace], error) {
+	return r.invoke[protocol.ListTrajectoryRequest, *protocol.Page[protocol.Trace]](ctx, delivery.Name("trajectory.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest, options protocol.CommandOptions) (*protocol.SessionDefaults, error) {
-	return r.invoke[protocol.SetSessionDefaultsRequest, *protocol.SessionDefaults](ctx, delivery.Name("sessions.setDefaults"), request, options.Metadata())
+	return r.invoke[protocol.SetSessionDefaultsRequest, *protocol.SessionDefaults](ctx, delivery.Name("sessions.setDefaults"), request, options)
 }
 func (r *Runtime) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest, options protocol.CommandOptions) (*protocol.Preferences, error) {
-	return r.invoke[protocol.SetFavoriteRequest, *protocol.Preferences](ctx, delivery.Name("sessions.setFavorite"), request, options.Metadata())
+	return r.invoke[protocol.SetFavoriteRequest, *protocol.Preferences](ctx, delivery.Name("sessions.setFavorite"), request, options)
 }
-func (r *Runtime) ExportTrajectory(ctx context.Context, request protocol.ExportTrajectoryRequest, options protocol.CallOptions) (*protocol.ExportTrajectoryResponse, error) {
-	return r.invoke[protocol.ExportTrajectoryRequest, *protocol.ExportTrajectoryResponse](ctx, delivery.Name("sessions.exportTrajectory"), request, options.Metadata())
+func (r *Runtime) ListSessions(ctx context.Context, request protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
+	return r.invoke[protocol.ListSessionsRequest, *protocol.Page[protocol.SessionCard]](ctx, delivery.Name("sessions.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListSessions(ctx context.Context, request protocol.ListSessionsRequest, options protocol.CallOptions) (*protocol.Page[protocol.SessionCard], error) {
-	return r.invoke[protocol.ListSessionsRequest, *protocol.Page[protocol.SessionCard]](ctx, delivery.Name("sessions.list"), request, options.Metadata())
+func (r *Runtime) GetSession(ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionInfo, error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.SessionInfo](ctx, delivery.Name("sessions.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetSession(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.SessionInfo, error) {
-	return r.invoke[protocol.GetSessionRequest, *protocol.SessionInfo](ctx, delivery.Name("sessions.get"), request, options.Metadata())
+func (r *Runtime) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
+	return r.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, delivery.Name("sessions.snapshot"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetSessionSnapshot(ctx context.Context, request protocol.GetSessionSnapshotRequest, options protocol.CallOptions) (*protocol.SessionView, error) {
-	return r.invoke[protocol.GetSessionSnapshotRequest, *protocol.SessionView](ctx, delivery.Name("sessions.snapshot"), request, options.Metadata())
-}
-func (r *Runtime) WatchSession(ctx context.Context, request protocol.WatchSessionRequest, options protocol.SubscriptionOptions) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error) {
-	return r.invokeStream[protocol.WatchSessionRequest, *protocol.WatchStart, protocol.SessionEvent](ctx, delivery.Name("sessions.watch"), request, options.Metadata())
+func (r *Runtime) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error) {
+	return r.invokeStream[protocol.WatchSessionRequest, *protocol.WatchStart, protocol.SessionEvent](ctx, delivery.Name("sessions.watch"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) CreateSession(ctx context.Context, request protocol.CreateSessionRequest, options protocol.CommandOptions) (*protocol.SessionInfo, error) {
-	return r.invoke[protocol.CreateSessionRequest, *protocol.SessionInfo](ctx, delivery.Name("sessions.create"), request, options.Metadata())
+	return r.invoke[protocol.CreateSessionRequest, *protocol.SessionInfo](ctx, delivery.Name("sessions.create"), request, options)
 }
 func (r *Runtime) UpdateSession(ctx context.Context, request protocol.UpdateSessionRequest, options protocol.CommandOptions) (*protocol.Session, error) {
-	return r.invoke[protocol.UpdateSessionRequest, *protocol.Session](ctx, delivery.Name("sessions.update"), request, options.Metadata())
+	return r.invoke[protocol.UpdateSessionRequest, *protocol.Session](ctx, delivery.Name("sessions.update"), request, options)
 }
 func (r *Runtime) DeleteSession(ctx context.Context, request protocol.DeleteSessionRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
-	return r.invoke[protocol.DeleteSessionRequest, *protocol.Removed](ctx, delivery.Name("sessions.delete"), request, options.Metadata())
+	return r.invoke[protocol.DeleteSessionRequest, *protocol.Removed](ctx, delivery.Name("sessions.delete"), request, options)
 }
-func (r *Runtime) PreviewSessionFork(ctx context.Context, request protocol.PreviewSessionForkRequest, options protocol.CallOptions) (*protocol.SessionForkPreview, error) {
-	return r.invoke[protocol.PreviewSessionForkRequest, *protocol.SessionForkPreview](ctx, delivery.Name("history.preview"), request, options.Metadata())
+func (r *Runtime) PreviewHistory(ctx context.Context, request protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
+	return r.invoke[protocol.HistoryProposal, *protocol.HistoryPreview](ctx, delivery.Name("history.preview"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ForkSession(ctx context.Context, request protocol.ForkSessionRequest, options protocol.CommandOptions) (*protocol.Session, error) {
-	return r.invoke[protocol.ForkSessionRequest, *protocol.Session](ctx, delivery.Name("history.fork"), request, options.Metadata())
+func (r *Runtime) HistoryOperation(ctx context.Context, request protocol.HistoryOperationRequest) (*protocol.Maintenance, error) {
+	return r.invoke[protocol.HistoryOperationRequest, *protocol.Maintenance](ctx, delivery.Name("history.operation"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) RollbackSession(ctx context.Context, request protocol.RollbackSessionRequest, options protocol.CommandOptions) (*protocol.RollbackSessionResponse, error) {
-	return r.invoke[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, delivery.Name("history.rollback"), request, options.Metadata())
+func (r *Runtime) ForkHistory(ctx context.Context, request protocol.Confirmation, options protocol.CommandOptions) (*protocol.Forked, error) {
+	return r.invoke[protocol.Confirmation, *protocol.Forked](ctx, delivery.Name("history.fork"), request, options)
 }
-func (r *Runtime) ExportSession(ctx context.Context, request protocol.ExportSessionRequest, options protocol.CallOptions) (*protocol.ExportSessionResponse, error) {
-	return r.invoke[protocol.ExportSessionRequest, *protocol.ExportSessionResponse](ctx, delivery.Name("history.export"), request, options.Metadata())
+func (r *Runtime) RollbackHistory(ctx context.Context, request protocol.Confirmation, options protocol.CommandOptions) (*protocol.RollbackResult, error) {
+	return r.invoke[protocol.Confirmation, *protocol.RollbackResult](ctx, delivery.Name("history.rollback"), request, options)
 }
-func (r *Runtime) ImportSession(ctx context.Context, request protocol.ImportSessionRequest, options protocol.CommandOptions) (*protocol.ImportSessionResponse, error) {
-	return r.invoke[protocol.ImportSessionRequest, *protocol.ImportSessionResponse](ctx, delivery.Name("history.restore"), request, options.Metadata())
+func (r *Runtime) ExportHistory(ctx context.Context, request protocol.ExportHistoryRequest, options protocol.CommandOptions) (*protocol.Exported, error) {
+	return r.invoke[protocol.ExportHistoryRequest, *protocol.Exported](ctx, delivery.Name("history.export"), request, options)
 }
-func (r *Runtime) GetProjectBackground(ctx context.Context, request protocol.GetProjectRequest, options protocol.CallOptions) (*protocol.ProjectBackgroundActivity, error) {
-	return r.invoke[protocol.GetProjectRequest, *protocol.ProjectBackgroundActivity](ctx, delivery.Name("projects.background"), request, options.Metadata())
+func (r *Runtime) PreviewRestore(ctx context.Context, request protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
+	return r.invoke[protocol.PreviewRestoreRequest, *protocol.RestorePreview](ctx, delivery.Name("history.previewRestore"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SetProjectBackgroundPolicy(ctx context.Context, request protocol.SetProjectBackgroundPolicyRequest, options protocol.CommandOptions) (*protocol.ProjectBackgroundPolicy, error) {
-	return r.invoke[protocol.SetProjectBackgroundPolicyRequest, *protocol.ProjectBackgroundPolicy](ctx, delivery.Name("projects.setBackground"), request, options.Metadata())
+func (r *Runtime) RestoreHistory(ctx context.Context, request protocol.Confirmation, options protocol.CommandOptions) (*protocol.Restored, error) {
+	return r.invoke[protocol.Confirmation, *protocol.Restored](ctx, delivery.Name("history.restore"), request, options)
 }
-func (r *Runtime) ListProjects(ctx context.Context, request protocol.ListProjectsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Project], error) {
-	return r.invoke[protocol.ListProjectsRequest, *protocol.Page[protocol.Project]](ctx, delivery.Name("projects.list"), request, options.Metadata())
+func (r *Runtime) GetProjectBackground(ctx context.Context, request protocol.GetBackgroundRequest) (*protocol.Background, error) {
+	return r.invoke[protocol.GetBackgroundRequest, *protocol.Background](ctx, delivery.Name("projects.background"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetProject(ctx context.Context, request protocol.GetProjectRequest, options protocol.CallOptions) (*protocol.Project, error) {
-	return r.invoke[protocol.GetProjectRequest, *protocol.Project](ctx, delivery.Name("projects.get"), request, options.Metadata())
+func (r *Runtime) SetProjectBackgroundPolicy(ctx context.Context, request protocol.SetBackgroundPolicyRequest, options protocol.CommandOptions) (*protocol.BackgroundPolicy, error) {
+	return r.invoke[protocol.SetBackgroundPolicyRequest, *protocol.BackgroundPolicy](ctx, delivery.Name("projects.setBackground"), request, options)
+}
+func (r *Runtime) ListProjects(ctx context.Context, request protocol.ListProjectsRequest) (*protocol.Page[protocol.Project], error) {
+	return r.invoke[protocol.ListProjectsRequest, *protocol.Page[protocol.Project]](ctx, delivery.Name("projects.list"), request, protocol.CommandOptions{})
+}
+func (r *Runtime) GetProject(ctx context.Context, request protocol.GetProjectRequest) (*protocol.Project, error) {
+	return r.invoke[protocol.GetProjectRequest, *protocol.Project](ctx, delivery.Name("projects.get"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) CreateProject(ctx context.Context, request protocol.CreateProjectRequest, options protocol.CommandOptions) (*protocol.Project, error) {
-	return r.invoke[protocol.CreateProjectRequest, *protocol.Project](ctx, delivery.Name("projects.create"), request, options.Metadata())
+	return r.invoke[protocol.CreateProjectRequest, *protocol.Project](ctx, delivery.Name("projects.create"), request, options)
 }
 func (r *Runtime) UpdateProject(ctx context.Context, request protocol.UpdateProjectRequest, options protocol.CommandOptions) (*protocol.Project, error) {
-	return r.invoke[protocol.UpdateProjectRequest, *protocol.Project](ctx, delivery.Name("projects.update"), request, options.Metadata())
+	return r.invoke[protocol.UpdateProjectRequest, *protocol.Project](ctx, delivery.Name("projects.update"), request, options)
 }
-func (r *Runtime) ListModelEndpoints(ctx context.Context, request protocol.ListModelEndpointsRequest, options protocol.CallOptions) (*protocol.Page[protocol.ModelEndpointInvocation], error) {
-	return r.invoke[protocol.ListModelEndpointsRequest, *protocol.Page[protocol.ModelEndpointInvocation]](ctx, delivery.Name("invocations.attempts"), request, options.Metadata())
+func (r *Runtime) ListAttempts(ctx context.Context, request protocol.ListAttemptsRequest) (*protocol.Page[protocol.Attempt], error) {
+	return r.invoke[protocol.ListAttemptsRequest, *protocol.Page[protocol.Attempt]](ctx, delivery.Name("invocations.attempts"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListModelInvocations(ctx context.Context, request protocol.ListModelInvocationsRequest, options protocol.CallOptions) (*protocol.Page[protocol.ModelInvocation], error) {
-	return r.invoke[protocol.ListModelInvocationsRequest, *protocol.Page[protocol.ModelInvocation]](ctx, delivery.Name("invocations.list"), request, options.Metadata())
+func (r *Runtime) ListInvocations(ctx context.Context, request protocol.ListInvocationsRequest) (*protocol.Page[protocol.Invocation], error) {
+	return r.invoke[protocol.ListInvocationsRequest, *protocol.Page[protocol.Invocation]](ctx, delivery.Name("invocations.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) StartRun(ctx context.Context, request protocol.StartRunRequest, options protocol.CommandOptions) (*protocol.Started, error) {
-	return r.invoke[protocol.StartRunRequest, *protocol.Started](ctx, delivery.Name("runs.start"), request, options.Metadata())
+	return r.invoke[protocol.StartRunRequest, *protocol.Started](ctx, delivery.Name("runs.start"), request, options)
 }
 func (r *Runtime) RespondRun(ctx context.Context, request protocol.RespondRunRequest, options protocol.CommandOptions) (*protocol.Responded, error) {
-	return r.invoke[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.Name("runs.respond"), request, options.Metadata())
+	return r.invoke[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.Name("runs.respond"), request, options)
 }
 func (r *Runtime) CancelRun(ctx context.Context, request protocol.CancelRunRequest, options protocol.CommandOptions) (*protocol.Cancellation, error) {
-	return r.invoke[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.Name("runs.cancel"), request, options.Metadata())
+	return r.invoke[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.Name("runs.cancel"), request, options)
 }
 func (r *Runtime) SteerRun(ctx context.Context, request protocol.SteerRunRequest, options protocol.CommandOptions) (*protocol.Delivery, error) {
-	return r.invoke[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.Name("runs.steer"), request, options.Metadata())
+	return r.invoke[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.Name("runs.steer"), request, options)
 }
-func (r *Runtime) GetRun(ctx context.Context, request protocol.GetRunRequest, options protocol.CallOptions) (*protocol.RunDetail, error) {
-	return r.invoke[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.Name("runs.get"), request, options.Metadata())
+func (r *Runtime) GetRun(ctx context.Context, request protocol.GetRunRequest) (*protocol.RunDetail, error) {
+	return r.invoke[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.Name("runs.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListRuns(ctx context.Context, request protocol.ListRunsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Run], error) {
-	return r.invoke[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.Name("runs.list"), request, options.Metadata())
+func (r *Runtime) ListRuns(ctx context.Context, request protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+	return r.invoke[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.Name("runs.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListRequests(ctx context.Context, request protocol.ListRequestsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Request], error) {
-	return r.invoke[protocol.ListRequestsRequest, *protocol.Page[protocol.Request]](ctx, delivery.Name("requests.list"), request, options.Metadata())
+func (r *Runtime) ListRequests(ctx context.Context, request protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
+	return r.invoke[protocol.ListRequestsRequest, *protocol.Page[protocol.Request]](ctx, delivery.Name("requests.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetRequest(ctx context.Context, request protocol.GetRequestRequest, options protocol.CallOptions) (*protocol.Request, error) {
-	return r.invoke[protocol.GetRequestRequest, *protocol.Request](ctx, delivery.Name("requests.get"), request, options.Metadata())
+func (r *Runtime) GetRequest(ctx context.Context, request protocol.GetRequestRequest) (*protocol.Request, error) {
+	return r.invoke[protocol.GetRequestRequest, *protocol.Request](ctx, delivery.Name("requests.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) OpenRequestSet(ctx context.Context, request protocol.OpenSetRequest, options protocol.CallOptions) (*protocol.AnswerSet, error) {
-	return r.invoke[protocol.OpenSetRequest, *protocol.AnswerSet](ctx, delivery.Name("requests.openSet"), request, options.Metadata())
+func (r *Runtime) OpenRequestSet(ctx context.Context, request protocol.OpenSetRequest) (*protocol.AnswerSet, error) {
+	return r.invoke[protocol.OpenSetRequest, *protocol.AnswerSet](ctx, delivery.Name("requests.openSet"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) PreviewApproval(ctx context.Context, request protocol.PreviewRequest, options protocol.CallOptions) (*protocol.ApprovalPreview, error) {
-	return r.invoke[protocol.PreviewRequest, *protocol.ApprovalPreview](ctx, delivery.Name("requests.preview"), request, options.Metadata())
+func (r *Runtime) PreviewApproval(ctx context.Context, request protocol.PreviewRequest) (*protocol.ApprovalPreview, error) {
+	return r.invoke[protocol.PreviewRequest, *protocol.ApprovalPreview](ctx, delivery.Name("requests.preview"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetPlan(ctx context.Context, request protocol.GetPlanRequest, options protocol.CallOptions) (*protocol.Plan, error) {
-	return r.invoke[protocol.GetPlanRequest, *protocol.Plan](ctx, delivery.Name("plans.get"), request, options.Metadata())
+func (r *Runtime) GetPlan(ctx context.Context, request protocol.GetPlanRequest) (*protocol.Plan, error) {
+	return r.invoke[protocol.GetPlanRequest, *protocol.Plan](ctx, delivery.Name("plans.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetItem(ctx context.Context, request protocol.GetItemRequest, options protocol.CallOptions) (*protocol.Item, error) {
-	return r.invoke[protocol.GetItemRequest, *protocol.Item](ctx, delivery.Name("items.get"), request, options.Metadata())
+func (r *Runtime) GetItem(ctx context.Context, request protocol.GetItemRequest) (*protocol.Item, error) {
+	return r.invoke[protocol.GetItemRequest, *protocol.Item](ctx, delivery.Name("items.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Item], error) {
-	return r.invoke[protocol.ListItemsRequest, *protocol.Page[protocol.Item]](ctx, delivery.Name("items.list"), request, options.Metadata())
+func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsRequest) (*protocol.Page[protocol.Item], error) {
+	return r.invoke[protocol.ListItemsRequest, *protocol.Page[protocol.Item]](ctx, delivery.Name("items.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetItemResult(ctx context.Context, request protocol.GetItemRequest, options protocol.CallOptions) (*protocol.ResultRecord, error) {
-	return r.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, delivery.Name("items.result"), request, options.Metadata())
+func (r *Runtime) GetItemResult(ctx context.Context, request protocol.GetItemRequest) (*protocol.ResultRecord, error) {
+	return r.invoke[protocol.GetItemRequest, *protocol.ResultRecord](ctx, delivery.Name("items.result"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListItemResults(ctx context.Context, request protocol.ListResultsRequest, options protocol.CallOptions) (*protocol.Page[protocol.ResultRecord], error) {
-	return r.invoke[protocol.ListResultsRequest, *protocol.Page[protocol.ResultRecord]](ctx, delivery.Name("items.results"), request, options.Metadata())
+func (r *Runtime) ListItemResults(ctx context.Context, request protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
+	return r.invoke[protocol.ListResultsRequest, *protocol.Page[protocol.ResultRecord]](ctx, delivery.Name("items.results"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetInput(ctx context.Context, request protocol.GetInputRequest, options protocol.CallOptions) (*protocol.InputRecord, error) {
-	return r.invoke[protocol.GetInputRequest, *protocol.InputRecord](ctx, delivery.Name("inputs.get"), request, options.Metadata())
+func (r *Runtime) GetInput(ctx context.Context, request protocol.GetInputRequest) (*protocol.InputRecord, error) {
+	return r.invoke[protocol.GetInputRequest, *protocol.InputRecord](ctx, delivery.Name("inputs.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListInputs(ctx context.Context, request protocol.ListInputsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Delivery], error) {
-	return r.invoke[protocol.ListInputsRequest, *protocol.Page[protocol.Delivery]](ctx, delivery.Name("inputs.list"), request, options.Metadata())
+func (r *Runtime) ListInputs(ctx context.Context, request protocol.ListInputsRequest) (*protocol.Page[protocol.Delivery], error) {
+	return r.invoke[protocol.ListInputsRequest, *protocol.Page[protocol.Delivery]](ctx, delivery.Name("inputs.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskWorktreeRequest, options protocol.CommandOptions) (*protocol.TaskWorktree, error) {
-	return r.invoke[protocol.CreateTaskWorktreeRequest, *protocol.TaskWorktree](ctx, delivery.Name("tasks.create"), request, options.Metadata())
+func (r *Runtime) CreateTask(ctx context.Context, request protocol.CreateTaskRequest, options protocol.CommandOptions) (*protocol.TaskTree, error) {
+	return r.invoke[protocol.CreateTaskRequest, *protocol.TaskTree](ctx, delivery.Name("tasks.create"), request, options)
 }
-func (r *Runtime) ListTaskWorktrees(ctx context.Context, request protocol.TaskWorktreeCatalogRequest, options protocol.CallOptions) (*protocol.TaskWorktreeCatalog, error) {
-	return r.invoke[protocol.TaskWorktreeCatalogRequest, *protocol.TaskWorktreeCatalog](ctx, delivery.Name("tasks.list"), request, options.Metadata())
+func (r *Runtime) ListTasks(ctx context.Context, request protocol.ListTasksRequest) (*protocol.TreeCatalog, error) {
+	return r.invoke[protocol.ListTasksRequest, *protocol.TreeCatalog](ctx, delivery.Name("tasks.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) PreviewWorktreeHandoff(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CallOptions) (*protocol.WorktreeHandoff, error) {
-	return r.invoke[protocol.TaskWorktreeRequest, *protocol.WorktreeHandoff](ctx, delivery.Name("tasks.previewHandoff"), request, options.Metadata())
+func (r *Runtime) PreviewTaskHandoff(ctx context.Context, request protocol.TaskKey) (*protocol.Handoff, error) {
+	return r.invoke[protocol.TaskKey, *protocol.Handoff](ctx, delivery.Name("tasks.previewHandoff"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ApplyWorktreeHandoff(ctx context.Context, request protocol.ApplyWorktreeHandoffRequest, options protocol.CommandOptions) (*protocol.WorktreeHandoff, error) {
-	return r.invoke[protocol.ApplyWorktreeHandoffRequest, *protocol.WorktreeHandoff](ctx, delivery.Name("tasks.handoff"), request, options.Metadata())
+func (r *Runtime) HandoffTask(ctx context.Context, request protocol.HandoffRequest, options protocol.CommandOptions) (*protocol.TaskTree, error) {
+	return r.invoke[protocol.HandoffRequest, *protocol.TaskTree](ctx, delivery.Name("tasks.handoff"), request, options)
 }
-func (r *Runtime) ReleaseTaskWorktree(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.TaskWorktreeRequest](ctx, delivery.Name("tasks.release"), request, options.Metadata())
+func (r *Runtime) ReleaseTask(ctx context.Context, request protocol.TaskKey, options protocol.CommandOptions) (*protocol.TaskTree, error) {
+	return r.invoke[protocol.TaskKey, *protocol.TaskTree](ctx, delivery.Name("tasks.release"), request, options)
 }
-func (r *Runtime) ResolveWorkspace(ctx context.Context, request protocol.ResolveWorkspaceRequest, options protocol.CallOptions) (*protocol.Workspace, error) {
-	return r.invoke[protocol.ResolveWorkspaceRequest, *protocol.Workspace](ctx, delivery.Name("workspaces.resolve"), request, options.Metadata())
+func (r *Runtime) ResolveWorkspace(ctx context.Context, request protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
+	return r.invoke[protocol.ResolveWorkspaceRequest, *protocol.Workspace](ctx, delivery.Name("workspaces.resolve"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListWorkspaces(ctx context.Context, request protocol.ListWorkspacesRequest, options protocol.CallOptions) (*protocol.Page[protocol.Workspace], error) {
-	return r.invoke[protocol.ListWorkspacesRequest, *protocol.Page[protocol.Workspace]](ctx, delivery.Name("workspaces.list"), request, options.Metadata())
+func (r *Runtime) ListWorkspaces(ctx context.Context, request protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error) {
+	return r.invoke[protocol.ListWorkspacesRequest, *protocol.Page[protocol.Workspace]](ctx, delivery.Name("workspaces.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetWorkspaceCheckout(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.WorkspaceCheckoutResult, error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.WorkspaceCheckoutResult](ctx, delivery.Name("workspaces.checkout"), request, options.Metadata())
+func (r *Runtime) GetWorkspaceCheckout(ctx context.Context, request protocol.WorkspaceRequest) (*protocol.Checkout, error) {
+	return r.invoke[protocol.WorkspaceRequest, *protocol.Checkout](ctx, delivery.Name("workspaces.checkout"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListWorkspaceFileChanges(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.WorkspaceFileChange], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.WorkspaceFileChange]](ctx, delivery.Name("changes.list"), request, options.Metadata())
+func (r *Runtime) ListChanges(ctx context.Context, request protocol.ListChangesRequest) (*protocol.Changes, error) {
+	return r.invoke[protocol.ListChangesRequest, *protocol.Changes](ctx, delivery.Name("changes.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetWorkspaceDiff(ctx context.Context, request protocol.GetDiffRequest, options protocol.CallOptions) (*protocol.Diff, error) {
-	return r.invoke[protocol.GetDiffRequest, *protocol.Diff](ctx, delivery.Name("changes.diff"), request, options.Metadata())
+func (r *Runtime) GetDiff(ctx context.Context, request protocol.GetDiffRequest) (*protocol.Diff, error) {
+	return r.invoke[protocol.GetDiffRequest, *protocol.Diff](ctx, delivery.Name("changes.diff"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SearchWorkspaceFiles(ctx context.Context, request protocol.GrepRequest, options protocol.CallOptions) (*protocol.GrepResult, error) {
-	return r.invoke[protocol.GrepRequest, *protocol.GrepResult](ctx, delivery.Name("files.search"), request, options.Metadata())
+func (r *Runtime) SearchFiles(ctx context.Context, request protocol.SearchFilesRequest) (*protocol.Search, error) {
+	return r.invoke[protocol.SearchFilesRequest, *protocol.Search](ctx, delivery.Name("files.search"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListWorkspaceFiles(ctx context.Context, request protocol.ListFilesRequest, options protocol.CallOptions) (*protocol.FileListPage, error) {
-	return r.invoke[protocol.ListFilesRequest, *protocol.FileListPage](ctx, delivery.Name("files.list"), request, options.Metadata())
+func (r *Runtime) ListFiles(ctx context.Context, request protocol.ListFilesRequest) (*protocol.Files, error) {
+	return r.invoke[protocol.ListFilesRequest, *protocol.Files](ctx, delivery.Name("files.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ReadWorkspaceFile(ctx context.Context, request protocol.ReadFileRequest, options protocol.CallOptions) (*protocol.FileContent, error) {
-	return r.invoke[protocol.ReadFileRequest, *protocol.FileContent](ctx, delivery.Name("files.read"), request, options.Metadata())
+func (r *Runtime) ReadFile(ctx context.Context, request protocol.ReadFileRequest) (*protocol.FileRead, error) {
+	return r.invoke[protocol.ReadFileRequest, *protocol.FileRead](ctx, delivery.Name("files.read"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SubscribeRuntime(ctx context.Context, request protocol.RuntimeSubscribeRequest, options protocol.SubscriptionOptions) (*protocol.RuntimeSubscribeResponse, iter.Seq2[protocol.RuntimeEvent, error], error) {
-	return r.invokeStream[protocol.RuntimeSubscribeRequest, *protocol.RuntimeSubscribeResponse, protocol.RuntimeEvent](ctx, delivery.Name("runtime.watch"), request, options.Metadata())
+func (r *Runtime) WatchRuntime(ctx context.Context, request protocol.WatchRuntimeRequest) (*protocol.CatalogStart, iter.Seq2[protocol.CatalogEvent, error], error) {
+	return r.invokeStream[protocol.WatchRuntimeRequest, *protocol.CatalogStart, protocol.CatalogEvent](ctx, delivery.Name("runtime.watch"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListDiscoveredSkills(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.SkillDiscovery, error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.SkillDiscovery](ctx, delivery.Name("skills.discover"), request, options.Metadata())
+func (r *Runtime) ListDiscoveredSkills(ctx context.Context, request protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
+	return r.invoke[protocol.DiscoverSkillsRequest, *protocol.Discovered](ctx, delivery.Name("skills.discover"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetDiscoveredSkill(ctx context.Context, request protocol.SkillDetailRequest, options protocol.CallOptions) (*protocol.SkillDetail, error) {
-	return r.invoke[protocol.SkillDetailRequest, *protocol.SkillDetail](ctx, delivery.Name("skills.get"), request, options.Metadata())
+func (r *Runtime) GetDiscoveredSkill(ctx context.Context, request protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
+	return r.invoke[protocol.SkillDetailRequest, *protocol.SkillDetail](ctx, delivery.Name("skills.get"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListManagedSkills(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.ManagedSkill], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.ManagedSkill]](ctx, delivery.Name("skills.library"), struct{}{}, options.Metadata())
+func (r *Runtime) ListManagedSkills(ctx context.Context, request protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
+	return r.invoke[protocol.ListManagedSkillsRequest, *protocol.Page[protocol.ManagedSkill]](ctx, delivery.Name("skills.library"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ArchiveSkill(ctx context.Context, request protocol.SkillNameRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SkillNameRequest](ctx, delivery.Name("skills.library.archive"), request, options.Metadata())
+func (r *Runtime) ListSkillProposals(ctx context.Context, request protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
+	return r.invoke[protocol.ListSkillProposalsRequest, *protocol.Page[protocol.SkillProposal]](ctx, delivery.Name("skills.proposals"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) RestoreSkill(ctx context.Context, request protocol.SkillNameRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SkillNameRequest](ctx, delivery.Name("skills.library.restore"), request, options.Metadata())
+func (r *Runtime) SetSkillState(ctx context.Context, request protocol.SetSkillStateRequest, options protocol.CommandOptions) (*protocol.ManagedSkill, error) {
+	return r.invoke[protocol.SetSkillStateRequest, *protocol.ManagedSkill](ctx, delivery.Name("skills.setState"), request, options)
 }
-func (r *Runtime) ListSkillProposals(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.SkillProposal], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.SkillProposal]](ctx, delivery.Name("skills.proposals"), request, options.Metadata())
+func (r *Runtime) ReviewSkill(ctx context.Context, request protocol.ReviewSkillRequest, options protocol.CommandOptions) (*protocol.Publication, error) {
+	return r.invoke[protocol.ReviewSkillRequest, *protocol.Publication](ctx, delivery.Name("skills.review"), request, options)
 }
-func (r *Runtime) ApproveSkillProposal(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SkillProposalRef](ctx, delivery.Name("skills.proposals.approve"), request, options.Metadata())
+func (r *Runtime) ListGuidance(ctx context.Context, request protocol.ListGuidanceRequest) (*protocol.Page[protocol.Guidance], error) {
+	return r.invoke[protocol.ListGuidanceRequest, *protocol.Page[protocol.Guidance]](ctx, delivery.Name("guidance.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) RejectSkillProposal(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SkillProposalRef](ctx, delivery.Name("skills.proposals.reject"), request, options.Metadata())
+func (r *Runtime) ListExecutables(ctx context.Context, request protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
+	return r.invoke[protocol.PageQuery, *protocol.Page[protocol.Executable]](ctx, delivery.Name("host.executables"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListAgentDocs(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.AgentDoc], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.AgentDoc]](ctx, delivery.Name("guidance.list"), request, options.Metadata())
+func (r *Runtime) ListMCPServers(ctx context.Context, request protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
+	return r.invoke[protocol.ListMCPServersRequest, *protocol.Page[protocol.MCPServer]](ctx, delivery.Name("mcp.servers"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetMCPToolExposure(ctx context.Context, request protocol.MCPServerRequest, options protocol.CallOptions) (*protocol.MCPToolExposure, error) {
-	return r.invoke[protocol.MCPServerRequest, *protocol.MCPToolExposure](ctx, delivery.Name("mcp.exposure"), request, options.Metadata())
+func (r *Runtime) CreateMCPServer(ctx context.Context, request protocol.MCPServerDraft, options protocol.CommandOptions) (*protocol.MCPServer, error) {
+	return r.invoke[protocol.MCPServerDraft, *protocol.MCPServer](ctx, delivery.Name("mcp.create"), request, options)
 }
-func (r *Runtime) SetMCPToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SetMCPToolExposureRequest](ctx, delivery.Name("mcp.setExposure"), request, options.Metadata())
+func (r *Runtime) UpdateMCPServer(ctx context.Context, request protocol.UpdateMCPServerRequest, options protocol.CommandOptions) (*protocol.MCPServer, error) {
+	return r.invoke[protocol.UpdateMCPServerRequest, *protocol.MCPServer](ctx, delivery.Name("mcp.update"), request, options)
 }
-func (r *Runtime) ListMCPServers(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.MCPServer], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.MCPServer]](ctx, delivery.Name("mcp.servers"), struct{}{}, options.Metadata())
+func (r *Runtime) DeleteMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.Removed, error) {
+	return r.invoke[protocol.MCPServerTarget, *protocol.Removed](ctx, delivery.Name("mcp.delete"), request, options)
 }
-func (r *Runtime) CreateMCPServer(ctx context.Context, request protocol.MCPServerCandidate, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.MCPServerCandidate](ctx, delivery.Name("mcp.create"), request, options.Metadata())
+func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.TestMCPServerRequest, options protocol.CommandOptions) (*protocol.Probe, error) {
+	return r.invoke[protocol.TestMCPServerRequest, *protocol.Probe](ctx, delivery.Name("mcp.test"), request, options)
 }
-func (r *Runtime) UpdateMCPServer(ctx context.Context, request protocol.UpdateMCPServerRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.UpdateMCPServerRequest](ctx, delivery.Name("mcp.update"), request, options.Metadata())
+func (r *Runtime) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPServer, error) {
+	return r.invoke[protocol.MCPServerTarget, *protocol.MCPServer](ctx, delivery.Name("mcp.reconnect"), request, options)
 }
-func (r *Runtime) DeleteMCPServer(ctx context.Context, request protocol.MCPDirectoryTarget, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.MCPDirectoryTarget](ctx, delivery.Name("mcp.delete"), request, options.Metadata())
+func (r *Runtime) ListMCPTools(ctx context.Context, request protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
+	return r.invoke[protocol.ListMCPToolsRequest, *protocol.Page[protocol.MCPTool]](ctx, delivery.Name("mcp.tools"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.MCPServerCandidate, options protocol.CallOptions) (*protocol.MCPTestResult, error) {
-	return r.invoke[protocol.MCPServerCandidate, *protocol.MCPTestResult](ctx, delivery.Name("mcp.test"), request, options.Metadata())
+func (r *Runtime) ListMCPExposures(ctx context.Context, request protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
+	return r.invoke[protocol.ListMCPExposureRequest, *protocol.Page[protocol.MCPExposure]](ctx, delivery.Name("mcp.exposure"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListMCPTools(ctx context.Context, request protocol.MCPListToolsRequest, options protocol.CallOptions) (*protocol.List[protocol.MCPTool], error) {
-	return r.invoke[protocol.MCPListToolsRequest, *protocol.List[protocol.MCPTool]](ctx, delivery.Name("mcp.tools"), request, options.Metadata())
+func (r *Runtime) SetMCPToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest, options protocol.CommandOptions) (*protocol.MCPExposure, error) {
+	return r.invoke[protocol.SetMCPToolExposureRequest, *protocol.MCPExposure](ctx, delivery.Name("mcp.setExposure"), request, options)
 }
-func (r *Runtime) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.MCPServerRequest](ctx, delivery.Name("mcp.reconnect"), request, options.Metadata())
+func (r *Runtime) AuthorizeMCPServer(ctx context.Context, request protocol.MCPServerTarget, options protocol.CommandOptions) (*protocol.MCPAuthorization, error) {
+	return r.invoke[protocol.MCPServerTarget, *protocol.MCPAuthorization](ctx, delivery.Name("mcp.authorize"), request, options)
 }
-func (r *Runtime) CreateMCPAuthorizationAttempt(ctx context.Context, request protocol.CreateMCPAuthorizationAttemptRequest, options protocol.CommandOptions) (*protocol.MCPAuthorizationAttemptRef, error) {
-	return r.invoke[protocol.CreateMCPAuthorizationAttemptRequest, *protocol.MCPAuthorizationAttemptRef](ctx, delivery.Name("mcp.authorize"), request, options.Metadata())
+func (r *Runtime) GetMCPAuthorization(ctx context.Context, request protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
+	return r.invoke[protocol.MCPAuthorizationRequest, *protocol.MCPAuthDetail](ctx, delivery.Name("mcp.authorization"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetMCPAuthorizationAttempt(ctx context.Context, request protocol.MCPAuthorizationAttemptRef, options protocol.CallOptions) (*protocol.MCPAuthorizationAttempt, error) {
-	return r.invoke[protocol.MCPAuthorizationAttemptRef, *protocol.MCPAuthorizationAttempt](ctx, delivery.Name("mcp.authorization"), request, options.Metadata())
+func (r *Runtime) OpenRealm(ctx context.Context, request protocol.OpenRealmRequest, options protocol.CommandOptions) (*protocol.RealmOpened, error) {
+	return r.invoke[protocol.OpenRealmRequest, *protocol.RealmOpened](ctx, delivery.Name("host.openRealm"), request, options)
 }
-func (r *Runtime) OpenPluginBrowserRealm(ctx context.Context, request protocol.OpenPluginBrowserRealmRequest, options protocol.CallOptions) (*protocol.PluginBrowserSession, error) {
-	return r.invoke[protocol.OpenPluginBrowserRealmRequest, *protocol.PluginBrowserSession](ctx, delivery.Name("host.openRealm"), request, options.Metadata())
+func (r *Runtime) AcquireComponent(ctx context.Context, request protocol.AcquireComponentRequest, options protocol.CommandOptions) (*protocol.Use, error) {
+	return r.invoke[protocol.AcquireComponentRequest, *protocol.Use](ctx, delivery.Name("host.acquire"), request, options)
 }
-func (r *Runtime) AcquirePluginComponent(ctx context.Context, request protocol.AcquirePluginComponentRequest, options protocol.CallOptions) (*protocol.PluginBrowserUseGrant, error) {
-	return r.invoke[protocol.AcquirePluginComponentRequest, *protocol.PluginBrowserUseGrant](ctx, delivery.Name("host.acquire"), request, options.Metadata())
+func (r *Runtime) SealRealm(ctx context.Context, request protocol.SealRealmRequest, options protocol.CommandOptions) (*protocol.RealmClosure, error) {
+	return r.invoke[protocol.SealRealmRequest, *protocol.RealmClosure](ctx, delivery.Name("host.seal"), request, options)
 }
-func (r *Runtime) ClosePluginBrowserRealm(ctx context.Context, request protocol.ClosePluginBrowserRealmRequest, options protocol.CallOptions) error {
-	return r.invokeAck[protocol.ClosePluginBrowserRealmRequest](ctx, delivery.Name("host.seal"), request, options.Metadata())
+func (r *Runtime) StreamPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.CommandOptions) (*protocol.PluginStart, iter.Seq2[protocol.PluginStreamEvent, error], error) {
+	return r.invokeStream[protocol.CallPluginRequest, *protocol.PluginStart, protocol.PluginStreamEvent](ctx, delivery.Name("plugins.stream"), request, options)
 }
-func (r *Runtime) GetPluginCommand(ctx context.Context, request protocol.PluginCommandRequest, options protocol.CallOptions) (*protocol.CallPluginRequest, error) {
-	return r.invoke[protocol.PluginCommandRequest, *protocol.CallPluginRequest](ctx, delivery.Name("plugins.getCommand"), request, options.Metadata())
+func (r *Runtime) InvalidateContribution(ctx context.Context, request protocol.InvalidateContributionRequest, options protocol.CommandOptions) error {
+	return r.invokeAck[protocol.InvalidateContributionRequest](ctx, delivery.Name("host.invalidate"), request, options)
 }
-func (r *Runtime) StreamPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {
-	return r.invokeStream[protocol.CallPluginRequest, struct{}, protocol.PluginStreamEvent](ctx, delivery.Name("plugins.stream"), request, options.Metadata())
+func (r *Runtime) ReadPluginAsset(ctx context.Context, request protocol.PluginAssetRequest) (*protocol.Content, error) {
+	return r.invoke[protocol.PluginAssetRequest, *protocol.Content](ctx, delivery.Name("plugins.asset"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) NotifyPluginChange(ctx context.Context, request protocol.PluginChangeNotice, options protocol.CallOptions) error {
-	return r.invokeAck[protocol.PluginChangeNotice](ctx, delivery.Name("host.invalidate"), request, options.Metadata())
+func (r *Runtime) ReadPluginLocale(ctx context.Context, request protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error) {
+	return r.invoke[protocol.ReadPluginLocaleRequest, *protocol.PluginLocaleCatalog](ctx, delivery.Name("plugins.locale"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ReadPluginResource(ctx context.Context, request protocol.ReadPluginResourceRequest, options protocol.CallOptions) (*protocol.PluginResource, error) {
-	return r.invoke[protocol.ReadPluginResourceRequest, *protocol.PluginResource](ctx, delivery.Name("plugins.asset"), request, options.Metadata())
+func (r *Runtime) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest) (*protocol.PointResult, error) {
+	return r.invoke[protocol.ResolvePluginPointRequest, *protocol.PointResult](ctx, delivery.Name("bindings.point"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ReadPluginLocale(ctx context.Context, request protocol.ReadPluginLocaleRequest, options protocol.CallOptions) (*protocol.PluginLocaleCatalog, error) {
-	return r.invoke[protocol.ReadPluginLocaleRequest, *protocol.PluginLocaleCatalog](ctx, delivery.Name("plugins.locale"), request, options.Metadata())
+func (r *Runtime) ResolveBindings(ctx context.Context, request protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
+	return r.invoke[protocol.ResolveBindingsRequest, *protocol.Resolved](ctx, delivery.Name("bindings.resolve"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest, options protocol.CallOptions) (*protocol.List[protocol.PluginPointBinding], error) {
-	return r.invoke[protocol.ResolvePluginPointRequest, *protocol.List[protocol.PluginPointBinding]](ctx, delivery.Name("bindings.point"), request, options.Metadata())
+func (r *Runtime) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.CommandOptions) (*protocol.PluginOutput, error) {
+	return r.invoke[protocol.CallPluginRequest, *protocol.PluginOutput](ctx, delivery.Name("plugins.call"), request, options)
 }
-func (r *Runtime) ResolveBindings(ctx context.Context, request protocol.ResolveBindingsRequest, options protocol.CallOptions) (*protocol.Resolved, error) {
-	return r.invoke[protocol.ResolveBindingsRequest, *protocol.Resolved](ctx, delivery.Name("bindings.resolve"), request, options.Metadata())
+func (r *Runtime) ListRoles(ctx context.Context, request protocol.ListRolesRequest) (*protocol.Page[protocol.Role], error) {
+	return r.invoke[protocol.ListRolesRequest, *protocol.Page[protocol.Role]](ctx, delivery.Name("bindings.roles"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*protocol.CallPluginResponse, error) {
-	return r.invoke[protocol.CallPluginRequest, *protocol.CallPluginResponse](ctx, delivery.Name("plugins.call"), request, options.Metadata())
+func (r *Runtime) ChooseRole(ctx context.Context, request protocol.ChooseRoleRequest, options protocol.CommandOptions) (*protocol.Role, error) {
+	return r.invoke[protocol.ChooseRoleRequest, *protocol.Role](ctx, delivery.Name("bindings.choose"), request, options)
 }
-func (r *Runtime) ListPluginProviders(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginProviderSelection], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.PluginProviderSelection]](ctx, delivery.Name("bindings.roles"), struct{}{}, options.Metadata())
+func (r *Runtime) ListCompositions(ctx context.Context, request protocol.ListCompositionsRequest) (*protocol.Page[protocol.Composition], error) {
+	return r.invoke[protocol.ListCompositionsRequest, *protocol.Page[protocol.Composition]](ctx, delivery.Name("bindings.compositions"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SelectPluginProvider(ctx context.Context, request protocol.SelectPluginProviderRequest, options protocol.CommandOptions) (*protocol.PluginProviderSelection, error) {
-	return r.invoke[protocol.SelectPluginProviderRequest, *protocol.PluginProviderSelection](ctx, delivery.Name("bindings.choose"), request, options.Metadata())
+func (r *Runtime) Compose(ctx context.Context, request protocol.ComposeRequest, options protocol.CommandOptions) (*protocol.Composition, error) {
+	return r.invoke[protocol.ComposeRequest, *protocol.Composition](ctx, delivery.Name("bindings.compose"), request, options)
 }
-func (r *Runtime) ListPluginCompositions(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginComposition], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.PluginComposition]](ctx, delivery.Name("bindings.compositions"), struct{}{}, options.Metadata())
+func (r *Runtime) ListRetention(ctx context.Context, request protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {
+	return r.invoke[protocol.ListRetentionRequest, *protocol.Page[protocol.Retention]](ctx, delivery.Name("plugins.retention"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) SetPluginComposition(ctx context.Context, request protocol.SetPluginCompositionRequest, options protocol.CommandOptions) (*protocol.PluginComposition, error) {
-	return r.invoke[protocol.SetPluginCompositionRequest, *protocol.PluginComposition](ctx, delivery.Name("bindings.compose"), request, options.Metadata())
+func (r *Runtime) GetPluginContract(ctx context.Context, request protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
+	return r.invoke[protocol.GetPluginContractRequest, *protocol.ContractDoc](ctx, delivery.Name("plugins.contract"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListPluginBrowserRetention(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginBrowserRetention], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.PluginBrowserRetention]](ctx, delivery.Name("plugins.retention"), struct{}{}, options.Metadata())
+func (r *Runtime) GetPluginRelease(ctx context.Context, request protocol.ReleaseID) (*protocol.Release, error) {
+	return r.invoke[protocol.ReleaseID, *protocol.Release](ctx, delivery.Name("plugins.release"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetPluginContract(ctx context.Context, request protocol.GetPluginContractRequest, options protocol.CallOptions) (*protocol.ContractDoc, error) {
-	return r.invoke[protocol.GetPluginContractRequest, *protocol.ContractDoc](ctx, delivery.Name("plugins.contract"), request, options.Metadata())
+func (r *Runtime) ListPluginCatalog(ctx context.Context, request protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {
+	return r.invoke[protocol.ListPluginCatalogRequest, *protocol.Page[protocol.CatalogEntry]](ctx, delivery.Name("plugins.catalog"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetPluginRelease(ctx context.Context, request protocol.ReleaseID, options protocol.CallOptions) (*protocol.Release, error) {
-	return r.invoke[protocol.ReleaseID, *protocol.Release](ctx, delivery.Name("plugins.release"), request, options.Metadata())
+func (r *Runtime) ListPlugins(ctx context.Context, request protocol.ListPluginsRequest) (*protocol.Page[protocol.PluginInstallation], error) {
+	return r.invoke[protocol.ListPluginsRequest, *protocol.Page[protocol.PluginInstallation]](ctx, delivery.Name("plugins.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListPlugins(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginInstallation], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.PluginInstallation]](ctx, delivery.Name("plugins.list"), struct{}{}, options.Metadata())
+func (r *Runtime) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.InstallPluginRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.install"), request, options)
 }
-func (r *Runtime) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
-	return r.invoke[protocol.InstallPluginRequest, *protocol.PluginReleaseRef](ctx, delivery.Name("plugins.install"), request, options.Metadata())
+func (r *Runtime) StagePlugin(ctx context.Context, request protocol.StagePluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.StagePluginRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.stage"), request, options)
 }
-func (r *Runtime) StagePlugin(ctx context.Context, request protocol.StagePluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
-	return r.invoke[protocol.StagePluginRequest, *protocol.PluginReleaseRef](ctx, delivery.Name("plugins.stage"), request, options.Metadata())
+func (r *Runtime) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.SelectPluginRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.select"), request, options)
 }
-func (r *Runtime) SelectPlugin(ctx context.Context, request protocol.PluginReleaseRef, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
-	return r.invoke[protocol.PluginReleaseRef, *protocol.PluginReleaseRef](ctx, delivery.Name("plugins.select"), request, options.Metadata())
+func (r *Runtime) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.SetPluginReleaseTrackingRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.track"), request, options)
 }
-func (r *Runtime) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, options protocol.CommandOptions) (*protocol.PluginReleaseTracking, error) {
-	return r.invoke[protocol.SetPluginReleaseTrackingRequest, *protocol.PluginReleaseTracking](ctx, delivery.Name("plugins.track"), request, options.Metadata())
+func (r *Runtime) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.ConfigurePluginRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.configure"), request, options)
 }
-func (r *Runtime) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
-	return r.invoke[protocol.ConfigurePluginRequest, *protocol.PluginReleaseRef](ctx, delivery.Name("plugins.configure"), request, options.Metadata())
+func (r *Runtime) SetPluginEnablement(ctx context.Context, request protocol.SetPluginEnablementRequest, options protocol.CommandOptions) (*protocol.PluginInstallation, error) {
+	return r.invoke[protocol.SetPluginEnablementRequest, *protocol.PluginInstallation](ctx, delivery.Name("plugins.setEnabled"), request, options)
 }
-func (r *Runtime) SetPluginEnablement(ctx context.Context, request protocol.SetPluginEnablementRequest, options protocol.CommandOptions) (*protocol.PluginEnablement, error) {
-	return r.invoke[protocol.SetPluginEnablementRequest, *protocol.PluginEnablement](ctx, delivery.Name("plugins.setEnabled"), request, options.Metadata())
+func (r *Runtime) UninstallPlugin(ctx context.Context, request protocol.UninstallPluginRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
+	return r.invoke[protocol.UninstallPluginRequest, *protocol.Removed](ctx, delivery.Name("plugins.uninstall"), request, options)
 }
-func (r *Runtime) UninstallPlugin(ctx context.Context, request protocol.PluginRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.PluginRequest](ctx, delivery.Name("plugins.uninstall"), request, options.Metadata())
+func (r *Runtime) ListHooks(ctx context.Context, request protocol.WorkspaceRequest) (*protocol.Hooks, error) {
+	return r.invoke[protocol.WorkspaceRequest, *protocol.Hooks](ctx, delivery.Name("hooks.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) ListHooks(ctx context.Context, request protocol.ListHooksRequest, options protocol.CallOptions) (*protocol.HooksListResult, error) {
-	return r.invoke[protocol.ListHooksRequest, *protocol.HooksListResult](ctx, delivery.Name("hooks.list"), request, options.Metadata())
-}
-func (r *Runtime) SetHookTrust(ctx context.Context, request protocol.SetHookTrustRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.SetHookTrustRequest](ctx, delivery.Name("hooks.setTrust"), request, options.Metadata())
+func (r *Runtime) SetHookTrust(ctx context.Context, request protocol.SetHookTrustRequest, options protocol.CommandOptions) (*protocol.Hooks, error) {
+	return r.invoke[protocol.SetHookTrustRequest, *protocol.Hooks](ctx, delivery.Name("hooks.setTrust"), request, options)
 }
 func (r *Runtime) PutRule(ctx context.Context, request protocol.PutRuleRequest, options protocol.CommandOptions) (*protocol.Rule, error) {
-	return r.invoke[protocol.PutRuleRequest, *protocol.Rule](ctx, delivery.Name("rules.put"), request, options.Metadata())
+	return r.invoke[protocol.PutRuleRequest, *protocol.Rule](ctx, delivery.Name("rules.put"), request, options)
 }
-func (r *Runtime) GetApprovalMode(ctx context.Context, options protocol.CallOptions) (*protocol.Policy, error) {
-	return r.invoke[struct{}, *protocol.Policy](ctx, delivery.Name("policy.get"), struct{}{}, options.Metadata())
+func (r *Runtime) GetApprovalMode(ctx context.Context) (*protocol.Policy, error) {
+	return r.invoke[struct{}, *protocol.Policy](ctx, delivery.Name("policy.get"), struct{}{}, protocol.CommandOptions{})
 }
-func (r *Runtime) GetSessionApprovalMode(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.EffectiveMode, error) {
-	return r.invoke[protocol.GetSessionRequest, *protocol.EffectiveMode](ctx, delivery.Name("policy.effective"), request, options.Metadata())
+func (r *Runtime) GetSessionApprovalMode(ctx context.Context, request protocol.GetSessionRequest) (*protocol.EffectiveMode, error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.EffectiveMode](ctx, delivery.Name("policy.effective"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest, options protocol.CommandOptions) (*protocol.EffectiveMode, error) {
-	return r.invoke[protocol.SetPlanModeRequest, *protocol.EffectiveMode](ctx, delivery.Name("policy.setPlanMode"), request, options.Metadata())
+	return r.invoke[protocol.SetPlanModeRequest, *protocol.EffectiveMode](ctx, delivery.Name("policy.setPlanMode"), request, options)
 }
 func (r *Runtime) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest, options protocol.CommandOptions) (*protocol.Policy, error) {
-	return r.invoke[protocol.SetApprovalModeRequest, *protocol.Policy](ctx, delivery.Name("policy.setMode"), request, options.Metadata())
+	return r.invoke[protocol.SetApprovalModeRequest, *protocol.Policy](ctx, delivery.Name("policy.setMode"), request, options)
 }
-func (r *Runtime) ListRules(ctx context.Context, request protocol.ListRulesRequest, options protocol.CallOptions) (*protocol.RuleSet, error) {
-	return r.invoke[protocol.ListRulesRequest, *protocol.RuleSet](ctx, delivery.Name("rules.list"), request, options.Metadata())
+func (r *Runtime) ListRules(ctx context.Context, request protocol.ListRulesRequest) (*protocol.RuleSet, error) {
+	return r.invoke[protocol.ListRulesRequest, *protocol.RuleSet](ctx, delivery.Name("rules.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
-	return r.invoke[protocol.RemoveRuleRequest, *protocol.Removed](ctx, delivery.Name("rules.remove"), request, options.Metadata())
+	return r.invoke[protocol.RemoveRuleRequest, *protocol.Removed](ctx, delivery.Name("rules.remove"), request, options)
+}
+func (r *Runtime) GetGoal(ctx context.Context, request protocol.SessionKey) (*protocol.GoalSlot, error) {
+	return r.invoke[protocol.SessionKey, *protocol.GoalSlot](ctx, delivery.Name("goals.get"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) StartGoal(ctx context.Context, request protocol.StartGoalRequest, options protocol.CommandOptions) (*protocol.Goal, error) {
-	return r.invoke[protocol.StartGoalRequest, *protocol.Goal](ctx, delivery.Name("goals.start"), request, options.Metadata())
+	return r.invoke[protocol.StartGoalRequest, *protocol.Goal](ctx, delivery.Name("goals.start"), request, options)
 }
-func (r *Runtime) UpdateGoal(ctx context.Context, request protocol.UpdateGoalRequest, options protocol.CommandOptions) (*protocol.Goal, error) {
-	return r.invoke[protocol.UpdateGoalRequest, *protocol.Goal](ctx, delivery.Name("goals.revise"), request, options.Metadata())
+func (r *Runtime) ReviseGoal(ctx context.Context, request protocol.ReviseGoalRequest, options protocol.CommandOptions) (*protocol.Goal, error) {
+	return r.invoke[protocol.ReviseGoalRequest, *protocol.Goal](ctx, delivery.Name("goals.revise"), request, options)
 }
-func (r *Runtime) ClearGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.GoalTarget](ctx, delivery.Name("goals.clear"), request, options.Metadata())
+func (r *Runtime) ClearGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) (*protocol.GoalSlot, error) {
+	return r.invoke[protocol.GoalTarget, *protocol.GoalSlot](ctx, delivery.Name("goals.clear"), request, options)
 }
-func (r *Runtime) GetGoal(ctx context.Context, request protocol.GetGoalRequest, options protocol.CallOptions) (*protocol.Goal, error) {
-	return r.invoke[protocol.GetGoalRequest, *protocol.Goal](ctx, delivery.Name("goals.get"), request, options.Metadata())
-}
-func (r *Runtime) StopGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.GoalTarget](ctx, delivery.Name("goals.stop"), request, options.Metadata())
+func (r *Runtime) StopGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) (*protocol.Goal, error) {
+	return r.invoke[protocol.GoalTarget, *protocol.Goal](ctx, delivery.Name("goals.stop"), request, options)
 }
 func (r *Runtime) ResumeGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) (*protocol.Goal, error) {
-	return r.invoke[protocol.GoalTarget, *protocol.Goal](ctx, delivery.Name("goals.resume"), request, options.Metadata())
+	return r.invoke[protocol.GoalTarget, *protocol.Goal](ctx, delivery.Name("goals.resume"), request, options)
 }
-func (r *Runtime) ListProviders(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.Provider], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.Provider]](ctx, delivery.Name("providers.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListProviders(ctx context.Context, request protocol.ListProvidersRequest) (*protocol.Page[protocol.Provider], error) {
+	return r.invoke[protocol.ListProvidersRequest, *protocol.Page[protocol.Provider]](ctx, delivery.Name("providers.list"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest, options protocol.CommandOptions) (*protocol.Provider, error) {
-	return r.invoke[protocol.UpdateProviderRequest, *protocol.Provider](ctx, delivery.Name("providers.update"), request, options.Metadata())
+	return r.invoke[protocol.UpdateProviderRequest, *protocol.Provider](ctx, delivery.Name("providers.update"), request, options)
 }
-func (r *Runtime) TestProvider(ctx context.Context, request protocol.TestProviderRequest, options protocol.CallOptions) (*protocol.ProviderTestResult, error) {
-	return r.invoke[protocol.TestProviderRequest, *protocol.ProviderTestResult](ctx, delivery.Name("providers.test"), request, options.Metadata())
+func (r *Runtime) TestProvider(ctx context.Context, request protocol.TestProviderRequest, options protocol.CommandOptions) (*protocol.Probe, error) {
+	return r.invoke[protocol.TestProviderRequest, *protocol.Probe](ctx, delivery.Name("providers.test"), request, options)
 }
-func (r *Runtime) ListModels(ctx context.Context, request protocol.ListModelsRequest, options protocol.CallOptions) (*protocol.List[protocol.Model], error) {
-	return r.invoke[protocol.ListModelsRequest, *protocol.List[protocol.Model]](ctx, delivery.Name("models.list"), request, options.Metadata())
+func (r *Runtime) ListModels(ctx context.Context, request protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
+	return r.invoke[protocol.ListModelsRequest, *protocol.Page[protocol.ModelInfo]](ctx, delivery.Name("models.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetModelRole(ctx context.Context, request protocol.GetModelRoleRequest, options protocol.CallOptions) (*protocol.RoleModel, error) {
-	return r.invoke[protocol.GetModelRoleRequest, *protocol.RoleModel](ctx, delivery.Name("models.role"), request, options.Metadata())
+func (r *Runtime) GetModelRole(ctx context.Context, request protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
+	return r.invoke[protocol.GetModelRoleRequest, *protocol.RoleModel](ctx, delivery.Name("models.role"), request, protocol.CommandOptions{})
 }
 func (r *Runtime) SetModelRole(ctx context.Context, request protocol.RoleModel, options protocol.CommandOptions) (*protocol.RoleModel, error) {
-	return r.invoke[protocol.RoleModel, *protocol.RoleModel](ctx, delivery.Name("models.setRole"), request, options.Metadata())
+	return r.invoke[protocol.RoleModel, *protocol.RoleModel](ctx, delivery.Name("models.setRole"), request, options)
 }
-func (r *Runtime) ListTools(ctx context.Context, request protocol.ListToolsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Tool], error) {
-	return r.invoke[protocol.ListToolsRequest, *protocol.Page[protocol.Tool]](ctx, delivery.Name("tools.list"), request, options.Metadata())
+func (r *Runtime) ListTools(ctx context.Context, request protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
+	return r.invoke[protocol.ListToolsRequest, *protocol.Page[protocol.Tool]](ctx, delivery.Name("tools.list"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) InspectTool(ctx context.Context, request protocol.InspectToolRequest, options protocol.CallOptions) (*protocol.Diagnostic, error) {
-	return r.invoke[protocol.InspectToolRequest, *protocol.Diagnostic](ctx, delivery.Name("tools.inspect"), request, options.Metadata())
+func (r *Runtime) InspectTool(ctx context.Context, request protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
+	return r.invoke[protocol.InspectToolRequest, *protocol.Diagnostic](ctx, delivery.Name("tools.inspect"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) GetUsageReport(ctx context.Context, request protocol.UsageReportRequest, options protocol.CallOptions) (*protocol.UsageReport, error) {
-	return r.invoke[protocol.UsageReportRequest, *protocol.UsageReport](ctx, delivery.Name("usage.report"), request, options.Metadata())
+func (r *Runtime) GetUsageReport(ctx context.Context, request protocol.UsageReportRequest) (*protocol.UsageReport, error) {
+	return r.invoke[protocol.UsageReportRequest, *protocol.UsageReport](ctx, delivery.Name("usage.report"), request, protocol.CommandOptions{})
 }
-func (r *Runtime) CreateFeedback(ctx context.Context, request protocol.FeedbackRequest, options protocol.CommandOptions) error {
-	return r.invokeAck[protocol.FeedbackRequest](ctx, delivery.Name("feedback.record"), request, options.Metadata())
+func (r *Runtime) RecordFeedback(ctx context.Context, request protocol.FeedbackRequest, options protocol.CommandOptions) (*protocol.Annotation, error) {
+	return r.invoke[protocol.FeedbackRequest, *protocol.Annotation](ctx, delivery.Name("feedback.record"), request, options)
 }

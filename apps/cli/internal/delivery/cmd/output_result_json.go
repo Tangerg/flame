@@ -25,48 +25,6 @@ type resultJSONRenderer struct {
 	phase resultPhase
 	scope outputRunScope
 	frame resultFrame
-	prose assistantProse
-}
-
-type assistantProse struct {
-	blocks []*strings.Builder
-	index  map[string]int
-}
-
-func (a *assistantProse) reset() {
-	a.blocks = nil
-	a.index = make(map[string]int)
-}
-
-func (a *assistantProse) delta(delta conversation.BlockDelta) {
-	if at, exists := a.index[delta.BlockID]; exists {
-		a.blocks[at].WriteString(delta.Text)
-	}
-}
-
-func (a *assistantProse) set(block conversation.Block) {
-	if a.index == nil {
-		a.index = make(map[string]int)
-	}
-	at, exists := a.index[block.ID]
-	if !exists {
-		at = len(a.blocks)
-		a.index[block.ID] = at
-		a.blocks = append(a.blocks, new(strings.Builder))
-	}
-	text := a.blocks[at]
-	text.Reset()
-	text.WriteString(block.Text)
-}
-
-func (a *assistantProse) text() string {
-	parts := make([]string, 0, len(a.blocks))
-	for _, block := range a.blocks {
-		if text := block.String(); text != "" {
-			parts = append(parts, text)
-		}
-	}
-	return strings.Join(parts, "\n\n")
 }
 
 type resultFrame struct {
@@ -77,7 +35,7 @@ type resultFrame struct {
 	Text       string          `json:"text,omitzero"`
 	Images     []imageFrame    `json:"images,omitzero"`
 	Options    *runOptionsJSON `json:"options,omitzero"`
-	Interrupts []interruptJSON `json:"interrupts,omitzero"`
+	Interrupts []interruptJSON `json:"requests,omitzero"`
 	Outcome    *outcomeJSON    `json:"outcome,omitzero"`
 	Usage      *usageJSON      `json:"usage,omitzero"`
 }
@@ -110,30 +68,11 @@ func (r *resultJSONRenderer) Begin(run conversation.Run, options authoring.RunOp
 	return nil
 }
 
-func (r *resultJSONRenderer) Render(envelope conversation.RunEvent) error {
-	if r.err != nil {
-		return r.err
+func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
+	if update.Snapshot == nil {
+		return nil
 	}
-	if r.phase == resultClosed {
-		r.err = errors.New("render result after close")
-		return r.err
-	}
-	if err := conversation.ValidateEvent(envelope.Event); err != nil {
-		r.err = fmt.Errorf("render result event: %w", err)
-		return r.err
-	}
-	if err := r.scope.accept(envelope); err != nil {
-		r.err = fmt.Errorf("render result event: %w", err)
-		return r.err
-	}
-	if r.frame.RunID == "" {
-		r.frame.RunID = r.scope.rootID
-	}
-	r.fold(envelope)
-	return r.err
-}
-
-func (r *resultJSONRenderer) Reconcile(snapshot conversation.SessionSnapshot) error {
+	snapshot := *update.Snapshot
 	if r.err != nil {
 		return r.err
 	}
@@ -146,7 +85,7 @@ func (r *resultJSONRenderer) Reconcile(snapshot conversation.SessionSnapshot) er
 		return r.err
 	}
 	r.phase = resultStarted
-	r.prose.reset()
+	var text []string
 	r.frame.Images = nil
 	target, err := resolveSnapshotRun(snapshot, r.frame.RunID)
 	if err != nil {
@@ -160,10 +99,13 @@ func (r *resultJSONRenderer) Reconcile(snapshot conversation.SessionSnapshot) er
 	}
 	for _, block := range snapshot.Transcript {
 		if block.RunID == targetRunID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
-			r.prose.set(block)
+			if block.Text != "" {
+				text = append(text, block.Text)
+			}
 			r.appendImages(block.Images)
 		}
 	}
+	r.frame.Text = strings.Join(text, "\n\n")
 	r.frame.RunID = targetRunID
 	r.frame.SessionID = snapshot.Session.ID
 	r.frame.Status = string(protocol.RunStatusRunning)
@@ -181,65 +123,6 @@ func (r *resultJSONRenderer) Reconcile(snapshot conversation.SessionSnapshot) er
 	case protocol.RunStatusRunning:
 	}
 	return nil
-}
-
-func (r *resultJSONRenderer) fold(envelope conversation.RunEvent) {
-	switch event := envelope.Event.(type) {
-	case conversation.SegmentStarted:
-		if event.Run.Lineage.IsRoot() {
-			r.startSegment(event.Run)
-		}
-	case conversation.BlockStarted:
-		if r.scope.isRoot(envelope.RunID) && event.Block.Kind == conversation.BlockAssistant {
-			r.prose.set(event.Block)
-		}
-	case conversation.BlockDelta:
-		if r.scope.isRoot(envelope.RunID) {
-			r.prose.delta(event)
-		}
-	case conversation.RunProgress:
-		if r.scope.isRoot(envelope.RunID) && event.Usage != nil {
-			r.frame.Usage = encodeUsage(*event.Usage)
-		}
-	case conversation.BlockCompleted:
-		if r.scope.isRoot(envelope.RunID) {
-			r.complete(event.Block)
-		}
-	case conversation.SegmentFinished:
-		r.finishSegment(envelope.RunID, event)
-	case conversation.PlanChanged, conversation.ToolArgumentsDelta:
-	}
-}
-
-func (r *resultJSONRenderer) startSegment(run conversation.Run) {
-	if r.phase == resultPending {
-		r.phase = resultStarted
-		r.frame = resultFrame{Type: recordResult, Status: string(protocol.RunStatusRunning)}
-	}
-	r.frame.RunID, r.frame.SessionID = run.ID, run.SessionID
-	r.frame.Status = string(protocol.RunStatusRunning)
-	r.frame.Interrupts = nil
-}
-
-func (r *resultJSONRenderer) finishSegment(runID string, event conversation.SegmentFinished) {
-	r.frame.Interrupts = append(r.frame.Interrupts, encodeInterrupts(event.Interrupts)...)
-	if !r.scope.isRoot(runID) {
-		return
-	}
-	r.frame.Status = string(event.Run.Status)
-	r.frame.Usage = encodeUsage(event.Run.Usage)
-	if event.Run.Status == protocol.RunStatusFinished {
-		r.frame.Interrupts = nil
-		r.frame.Outcome = encodeOutcome(event.Run.Outcome)
-	}
-}
-
-func (r *resultJSONRenderer) complete(block conversation.Block) {
-	if block.Kind != conversation.BlockAssistant {
-		return
-	}
-	r.prose.set(block)
-	r.appendImages(block.Images)
 }
 
 func (r *resultJSONRenderer) appendImages(images []conversation.InlineImage) {
@@ -260,7 +143,7 @@ func (r *resultJSONRenderer) Close() error {
 	if r.err != nil || !started {
 		return r.err
 	}
-	r.frame.Text = r.prose.text()
+
 	r.err = writeJSONLine(r.out, r.frame)
 	return r.err
 }

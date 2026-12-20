@@ -23,7 +23,7 @@ func reviewCall[P, R any](t *testing.T, b learningBackend, method frame.TypedMet
 
 func TestReviewSurvivesRestartAndKeepsOriginalHumanPermit(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "reviews.db")
-	owner := openLearning(t, db, nil)
+	owner := openLearning(t, db, frame.Service{})
 	propose, _ := skilllearning.ProposeMethod()
 	approve, _ := skilllearning.ApproveMethod()
 	reject, _ := skilllearning.RejectMethod()
@@ -50,7 +50,7 @@ func TestReviewSurvivesRestartAndKeepsOriginalHumanPermit(t *testing.T) {
 		t.Fatalf("permit = %+v %v", permit, err)
 	}
 	owner.close()
-	owner = openLearning(t, db, nil)
+	owner = openLearning(t, db, frame.Service{})
 	if _, err := reviewCall(t, owner, reject, "withdraw", extension.Human, current); err == nil {
 		t.Fatal("withdrawal lost an authorized but unsettled publication")
 	}

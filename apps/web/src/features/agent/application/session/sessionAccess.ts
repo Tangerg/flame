@@ -1,8 +1,8 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
+import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
+import type { RespondRunRequest } from "@flame/runtime-client/wire";
 import {
   type AgentRunView,
   type AgentSessionView,
@@ -23,9 +23,7 @@ import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } fro
 import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
 import { type HiddenSessions, type SessionListEntry } from "./sessionListVisibility";
 
-// A refresh after an authoritative rewrite invalidates run events queued
-// against the replaced projection generation; an ordinary refresh retains them.
-export type QueuedRunEvents = "retain" | "invalidate";
+export type HistoryRefresh = "retain" | "invalidate";
 export type { AgentSessionLifecycle };
 export type SessionSelectionOutcome = "opened" | "missing" | "superseded";
 
@@ -51,7 +49,10 @@ export interface AgentSessionStatePort {
   setSessionHidden(session: SessionListEntry, hidden: boolean): boolean;
   reconcileSessionCatalog(sessions: readonly AgentSessionSummary[]): void;
   markRunOutcomeRead(id: string, outcome: RunOutcomeRead): void;
-  markChildFailureRead(id: string, failure: Pick<AgentSessionChildFailure, "runId" | "rootRunId">): void;
+  markChildFailureRead(
+    id: string,
+    failure: Pick<AgentSessionChildFailure, "runId" | "rootRunId">,
+  ): void;
 }
 
 export type StopCurrentRootRunAction = () => boolean;
@@ -70,7 +71,7 @@ export interface RunCancellationAccess {
 }
 
 export type SendAgentInputAction = (
-  input: InputBlock[],
+  input: DraftPart[],
   options?: AgentRunStartOptions,
 ) => Promise<AgentInputSettlement> | null;
 
@@ -78,9 +79,8 @@ export type RetryOpeningAction = (
   command: AgentOpeningCommand,
 ) => Promise<AgentOpeningAcceptance> | null;
 
-export type ResumeRunAction = (
-  runId: string,
-  responses: InterruptResumeInput[],
+export type RespondAction = (
+  request: RespondRunRequest,
   onSettled?: () => void,
   onStartError?: () => void,
 ) => boolean;
@@ -92,7 +92,7 @@ export interface AgentSessionViewEntry {
   hasAuthoritativeSnapshot: boolean;
   stop: StopCurrentRootRunAction | null;
   send: SendAgentInputAction | null;
-  resume: ResumeRunAction | null;
+  respond: RespondAction | null;
   synchronize: SynchronizeSessionAction | null;
   cancellation: RunCancellationAccess | null;
   openingCommands: readonly AgentOpeningCommand[];
@@ -147,11 +147,7 @@ export interface AgentSessionViewPort {
   getCurrentView(): AgentSessionView;
   getSessions(): Record<string, AgentSessionViewEntry>;
   getSession(sessionId: string): AgentSessionViewEntry | undefined;
-  commitEarlierHistory(
-    sessionId: string,
-    anchor: AgentHistoryAnchor,
-    page: AgentHistoryPage,
-  ): void;
+  commitEarlierHistory(sessionId: string, anchor: AgentHistoryAnchor, page: AgentHistoryPage): void;
   dropMessage(sessionId: string, messageId: string): void;
   appendRetiredSteer(sessionId: string, steer: AgentSteerInput): void;
   projectSteerDelivery(
@@ -168,10 +164,10 @@ export interface AgentSessionViewPort {
   appendSteerInput(
     sessionId: string,
     messageId: string,
-    input: InputBlock[],
+    input: DraftPart[],
     steer: NonNullable<Message["steer"]>,
   ): void;
-  beginViewRefresh(sessionId: string, queued: QueuedRunEvents): AgentViewRefreshToken | null;
+  beginViewRefresh(sessionId: string, history: HistoryRefresh): AgentViewRefreshToken | null;
   commitViewRefresh(
     sessionId: string,
     token: AgentViewRefreshToken,

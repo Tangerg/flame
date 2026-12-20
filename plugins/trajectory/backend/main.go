@@ -33,7 +33,7 @@ func run(ctx context.Context, _ string) error {
 			compactionContribution: compaction, markdownContribution: markdown, titleContribution: title,
 		},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
-			if setup.Host == nil {
+			if !setup.Host.Valid() {
 				return backend.Prepared{}, errors.New("trajectory: the Runtime host is required")
 			}
 			rendering, err := render.ImplementQuery(func(ctx context.Context, id plugin.DocumentIdentity, send frame.Send[string]) (plugin.DocumentIdentity, error) {

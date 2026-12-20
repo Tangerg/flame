@@ -38,16 +38,16 @@ func TestWorkspaceDirectoryPagesKeepNameOrder(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = workspace
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := protocol.ListFilesRequest{
-		Workspace:      protocol.WorkspaceRef{Path: workspace},
+		WorkspaceID:    testWorkspaceID(t, r.api, workspace),
 		IncludeIgnored: true,
 		PageQuery:      protocol.PageQuery{Limit: new(limit)},
 	}
 	pageIndex := 0
 	for expected := range slices.Chunk(wanted, limit) {
 		pageIndex++
-		page, err := r.api.ListWorkspaceFiles(ctx, request)
+		page, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,8 +55,8 @@ func TestWorkspaceDirectoryPagesKeepNameOrder(t *testing.T) {
 			t.Fatalf("page %d has %d entries, want %d", pageIndex, len(page.Data), len(expected))
 		}
 		for index, entry := range page.Data {
-			if entry.Name != expected[index] {
-				t.Fatalf("page %d entry %d is %q, want %q", pageIndex, index, entry.Name, expected[index])
+			if filepath.Base(entry.Path) != expected[index] {
+				t.Fatalf("page %d entry %d is %q, want %q", pageIndex, index, filepath.Base(entry.Path), expected[index])
 			}
 		}
 		request.Cursor = page.NextCursor
@@ -97,17 +97,17 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = workspace
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := protocol.ListFilesRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspace}, Path: "selected", IncludeIgnored: true,
+		WorkspaceID: testWorkspaceID(t, r.api, workspace), Directory: "selected", IncludeIgnored: true,
 		PageQuery: protocol.PageQuery{Limit: new(1)},
 	}
-	first, err := r.api.ListWorkspaceFiles(ctx, request)
+	first, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 	if err != nil || first.NextCursor == "" || len(first.Data) != 1 {
 		t.Fatalf("expected a continuation from the original directory, got %+v, %v", first, err)
 	}
 	request.Cursor = first.NextCursor
-	if page, err := r.api.ListWorkspaceFiles(ctx, request); err != nil || len(page.Data) != 1 {
+	if page, err := r.api.query[*protocol.Files](ctx, "files.list", request); err != nil || len(page.Data) != 1 {
 		t.Fatalf("expected a continuation on the original directory, got %+v, %v", page, err)
 	}
 	if err := os.Rename(selected, filepath.Join(workspace, "previous")); err != nil {
@@ -123,19 +123,19 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 	if os.SameFile(firstInfo, secondInfo) || !firstInfo.ModTime().Equal(secondInfo.ModTime()) || firstInfo.Size() != secondInfo.Size() {
 		t.Fatal("expected distinct directories with identical modification times and sizes")
 	}
-	if page, err := r.api.ListWorkspaceFiles(ctx, request); !errors.Is(err, protocol.ErrInvalidParams) {
+	if page, err := r.api.query[*protocol.Files](ctx, "files.list", request); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("accepted the original cursor on a different directory: %+v, %v", page, err)
 	}
 	request.Cursor = ""
 	want := []string{"d.txt", "e.txt", "f.txt"}
 	var names []string
 	for range want {
-		page, err := r.api.ListWorkspaceFiles(ctx, request)
+		page, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, entry := range page.Data {
-			names = append(names, entry.Name)
+			names = append(names, filepath.Base(entry.Path))
 		}
 		request.Cursor = page.NextCursor
 		if request.Cursor == "" {
@@ -171,26 +171,28 @@ func TestWorkspaceDirectoryCursorReportsRemainingScanWork(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = workspace
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := protocol.ListFilesRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspace}, Path: directory,
+		WorkspaceID: testWorkspaceID(t, r.api, workspace), Directory: directory,
 		PageQuery: protocol.PageQuery{Limit: new(1)},
 	}
-	page, err := r.api.ListWorkspaceFiles(ctx, request)
-	covered := protocol.FileListCoverage{ScannedEntries: entriesAtBudget, ExcludedEntries: entriesAtBudget}
-	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || page.Coverage != covered {
+	page, err := r.api.query[*protocol.Files](ctx, "files.list", request)
+	covered := func(page *protocol.Files, exhausted bool) bool {
+		return page.Scanned == entriesAtBudget && page.Excluded == entriesAtBudget && page.BudgetExhausted == exhausted
+	}
+	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || !covered(page, false) {
 		t.Fatalf("directory ending at the scan budget = %+v, %v; want complete coverage", page, err)
 	}
 
 	writeEntry(entriesAtBudget)
-	page, err = r.api.ListWorkspaceFiles(ctx, request)
-	covered.BudgetExhausted = true
-	if err != nil || len(page.Data) != 0 || page.NextCursor == "" || page.Coverage != covered {
+	page, err = r.api.query[*protocol.Files](ctx, "files.list", request)
+
+	if err != nil || len(page.Data) != 0 || page.NextCursor == "" || !covered(page, true) {
 		t.Fatalf("directory extending beyond the scan budget = %+v, %v; want continuation", page, err)
 	}
 	request.Cursor = page.NextCursor
-	page, err = r.api.ListWorkspaceFiles(ctx, request)
-	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || page.Coverage != (protocol.FileListCoverage{ScannedEntries: 1, ExcludedEntries: 1}) {
+	page, err = r.api.query[*protocol.Files](ctx, "files.list", request)
+	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || page.Scanned != 1 || page.Excluded != 1 || page.BudgetExhausted {
 		t.Fatalf("resumed directory listing = %+v, %v; want the last excluded entry", page, err)
 	}
 }
@@ -219,14 +221,14 @@ func TestWorkspaceFileListsUseTheSelectedGitRepository(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	want := []string{name + "/" + rules, name + "/" + owned}
 
 	verify := func(location string) {
 		t.Helper()
 		for _, recursive := range []bool{false, true} {
-			page, err := r.api.ListWorkspaceFiles(ctx, protocol.ListFilesRequest{
-				Workspace: protocol.WorkspaceRef{Path: source}, Path: name, Recursive: recursive,
+			page, err := r.api.query[*protocol.Files](ctx, "files.list", protocol.ListFilesRequest{
+				WorkspaceID: testWorkspaceID(t, r.api, source), Directory: name, Recursive: recursive,
 			})
 			if err != nil {
 				t.Errorf("list %s, recursive=%t: %v", location, recursive, err)
@@ -234,7 +236,7 @@ func TestWorkspaceFileListsUseTheSelectedGitRepository(t *testing.T) {
 			}
 			paths := make([]string, 0, len(page.Data))
 			for _, entry := range page.Data {
-				if entry.Type != protocol.FileEntryFile {
+				if entry.Kind != protocol.FileEntryFile {
 					t.Errorf("list %s, recursive=%t returned a non-file: %+v", location, recursive, entry)
 				}
 				paths = append(paths, entry.Path)
@@ -280,8 +282,8 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	page, err := r.api.ListWorkspaceFiles(protocolLifecycleContext(t.Context()), protocol.ListFilesRequest{
-		Workspace: protocol.WorkspaceRef{Path: source},
+	page, err := r.api.query[*protocol.Files](t.Context(), "files.list", protocol.ListFilesRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, source),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -296,7 +298,7 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 	}
 }
 
-func TestWorkspaceFileCatalogContinuesAcrossDeletedMatches(t *testing.T) {
+func TestWorkspaceFileCatalogPinsNamesAndVersionsAcrossPages(t *testing.T) {
 	workspace, git := taskWorktreeTestRepository(t)
 	for _, name := range []string{
 		"needle", "needle-a", "needle-b", "needle-c", "needle-d", "where-needle/data.txt", "unrelated.txt",
@@ -316,41 +318,48 @@ func TestWorkspaceFileCatalogContinuesAcrossDeletedMatches(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = workspace
 	r := poMCPOpen(t, cfg)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := protocol.ListFilesRequest{
-		Workspace: protocol.WorkspaceRef{Path: workspace}, Recursive: true,
-		NameQuery: new("needle"), PageQuery: protocol.PageQuery{Limit: new(2)},
+		WorkspaceID: testWorkspaceID(t, r.api, workspace), Recursive: true,
+		NameQuery: "needle", PageQuery: protocol.PageQuery{Limit: new(2)},
 	}
-	first, err := r.api.ListWorkspaceFiles(ctx, request)
+	first, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.NextCursor == "" || len(first.Data) != 2 || first.Data[0].Path != "needle" || first.Data[1].Path != "needle-a" {
+	if first.NextCursor == "" || len(first.Data) != 2 || first.Data[0].Path != "where-needle" || first.Data[0].Kind != protocol.FileEntryDirectory || first.Data[1].Path != "needle" || first.Data[1].Bytes != "6" || first.Data[1].Version == "" || first.Revision == "" {
 		t.Fatalf("first catalog page = %+v", first)
 	}
-	if first.Data[1].Name != "needle-a" || first.Data[1].SizeBytes == nil || *first.Data[1].SizeBytes != int64(len("needle-a")) {
-		t.Fatalf("catalog metadata = %+v", first.Data[1])
+	if first.Scanned != 7 || first.Excluded != 2 {
+		t.Fatalf("first page coverage = %+v", first)
 	}
-	coverage := protocol.FileListCoverage{ScannedEntries: 3, ExcludedEntries: 1}
-	if first.Coverage != coverage {
-		t.Fatalf("first catalog coverage = %+v, want %+v", first.Coverage, coverage)
+	request.Cursor = first.NextCursor
+	second, err := r.api.query[*protocol.Files](ctx, "files.list", request)
+	if err != nil || second.Revision != first.Revision || len(second.Data) != 2 || second.Data[0].Path != "needle-a" || second.Data[1].Path != "needle-c" {
+		t.Fatalf("second page = %+v, %v", second, err)
 	}
+	request.NameQuery = "unrelated"
+	if _, err := r.api.query[*protocol.Files](ctx, "files.list", request); !errors.Is(err, protocol.ErrCursorInvalid) {
+		t.Fatalf("another query accepted a cursor: %v", err)
+	}
+	request.NameQuery = "needle"
 	for _, name := range []string{"needle-a", "needle-d"} {
 		if err := os.Remove(filepath.Join(workspace, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	request.Recursive = false
-	request.Cursor = first.NextCursor
-	last, err := r.api.ListWorkspaceFiles(ctx, request)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := r.api.query[*protocol.Files](ctx, "files.list", request); !errors.Is(err, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("catalog joined different revisions: %v", err)
 	}
-	if last.NextCursor != "" || len(last.Data) != 2 || last.Data[0].Path != "needle-c" || last.Data[1].Path != "where-needle/data.txt" || last.Coverage != coverage {
-		t.Fatalf("last catalog page = %+v", last)
+	request.Cursor = ""
+	request.Revision = first.Revision
+	if _, err := r.api.query[*protocol.Files](ctx, "files.list", request); !errors.Is(err, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("stale explicit revision accepted: %v", err)
 	}
-	request.NameQuery = new("unrelated")
-	if _, err := r.api.ListWorkspaceFiles(ctx, request); !errors.Is(err, protocol.ErrInvalidParams) {
-		t.Fatalf("catalog accepted a cursor for another query: %v", err)
+	request.Revision = ""
+	request.Glob = "needle-*"
+	fresh, err := r.api.query[*protocol.Files](ctx, "files.list", request)
+	if err != nil || len(fresh.Data) != 1 || fresh.Data[0].Path != "needle-c" || fresh.NextCursor != "" || fresh.Revision == first.Revision {
+		t.Fatalf("filtered catalog: %+v, %v", fresh, err)
 	}
 }

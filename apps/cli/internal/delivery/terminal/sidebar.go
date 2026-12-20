@@ -140,7 +140,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 		rows[i+1] = func() {
 			if !a.prompts.parked() {
 				a.screens.inspection.showDiff(workspace.DiffRequest{
-					Workspace: root, Path: change.Path, Mode: protocol.DiffModeWorktree, Format: protocol.DiffFormatRows,
+					Workspace: root, Path: change.Path, Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
 				})
 			}
 		}

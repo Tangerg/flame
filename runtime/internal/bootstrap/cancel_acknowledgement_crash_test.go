@@ -42,7 +42,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 	}
 
 	home := os.Getenv("FLAME_HOME")
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	model := newLifecycleModel()
 	host, api, stores := openProtocolRuntime(t, model)
 	fixture := &protocolLifecycleFixture{t: t, home: home, ctx: ctx, model: model, host: host, api: api, stores: stores}
@@ -72,7 +72,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 	}
 	endpoint := host.Endpoint()
 	if crashStore != nil {
-		endpoint, err = delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
+		endpoint, err = delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 			Lifetime:         t.Context(),
 			IdempotencyStore: crashStore, ValidateStorage: stores.ValidateDirectory,
 		})
@@ -80,7 +80,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result := endpoint.Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, os.Getenv(cancelCrashMarkerEnv), cancelRequest(t, api, fixture.started.RunID, cancelReceiptReason)), protocol.CallMetadata{IdempotencyKey: cancelReceiptKey})
+	result := endpoint.Invoke(ctx, delivery.RunsCancel, saveCancelRequest(t, os.Getenv(cancelCrashMarkerEnv), cancelRequest(t, api, fixture.started.RunID, cancelReceiptReason)), protocol.CommandOptions{IdempotencyKey: cancelReceiptKey})
 	t.Fatalf("cancellation did not reach the %s cut: %+v", cut, result.Failure)
 }
 
@@ -111,16 +111,16 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 	model := newLifecycleModel()
 	model.calls.Store(1)
 	host, api, _ := openProtocolRuntime(t, model)
-	ctx := protocolLifecycleContext(t.Context())
+	ctx := t.Context()
 	request := loadCancelRequest(t, path)
-	meta := protocol.CallMetadata{IdempotencyKey: cancelReceiptKey}
+	meta := protocol.CommandOptions{IdempotencyKey: cancelReceiptKey}
 	endpoint := host.Endpoint()
-	current, err := api.GetRun(ctx, getRunRequest(t, api, request.RunID))
+	current, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, request.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cut == cancelTerminalWrite {
-		waiting, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: request.RunID})
+		waiting, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: request.RunID})
 		if err != nil || current.Run.Status != protocol.RunStatusWaiting || len(waiting.Data) != 1 {
 			t.Fatalf("uncommitted cancellation changed the parked Run or open question: %+v, %+v, %v", current, waiting, err)
 		}
@@ -128,7 +128,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 		if call.Failure != nil {
 			t.Fatalf("same key could not cancel after rollback: %+v", call.Failure)
 		}
-		current, err = api.GetRun(ctx, getRunRequest(t, api, request.RunID))
+		current, err = api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, request.RunID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,12 +137,12 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 		current.Run.Outcome.Kind != runoutcome.Canceled || current.Run.Outcome.Detail != cancelReceiptReason {
 		t.Fatalf("history did not contain the exact canceled Run: %+v", current)
 	}
-	waiting, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: request.RunID})
+	waiting, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: request.RunID})
 	if err != nil || len(waiting.Data) != 0 {
 		t.Fatalf("terminal Run kept its open question: %+v, %v", waiting, err)
 	}
 
-	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, parked.SessionID)); err != nil {
+	if _, err := api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, api, parked.SessionID)); err != nil {
 		t.Fatalf("retire the original Run before receipt recovery: %v", err)
 	}
 	want := cancellationResponseJSON(t, &protocol.Cancellation{RunID: current.Run.ID, State: protocol.CancellationAlreadyEnded, Outcome: current.Run.Outcome})
@@ -156,7 +156,7 @@ func testParkedCancellationAcknowledgementCrash(t *testing.T, cut string) {
 		}
 	}
 	request.Reason = "different cancellation"
-	if changed := endpoint.Invoke(ctx, delivery.RunsCancel, request, meta); !errors.Is(changed.Failure, protocol.ErrIdempotencyConflict) {
+	if changed := endpoint.Invoke(ctx, delivery.RunsCancel, request, meta); !errors.Is(changed.Failure, protocol.ErrKeyConflict) {
 		t.Fatalf("changed cancellation reused the original key: %+v", changed)
 	}
 }
@@ -183,16 +183,16 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 					WHEN NEW.kind <> OLD.kind BEGIN SELECT RAISE(ABORT, 'receipt write refused'); END`)
 			}
 			request := cancelRequest(t, fixture.api, fixture.started.RunID, cancelReceiptReason)
-			meta := protocol.CallMetadata{IdempotencyKey: cancelReceiptKey}
+			meta := protocol.CommandOptions{IdempotencyKey: cancelReceiptKey}
 			endpoint := fixture.host.Endpoint()
-			wantProblem, wantStatus := protocol.ErrInternalError, protocol.RunStatusWaiting
+			wantProblem, wantStatus := protocol.ErrInternal, protocol.RunStatusWaiting
 			if cut == cancelReceiptWrite {
-				wantProblem, wantStatus = protocol.ErrIdempotencyInProgress, protocol.RunStatusFinished
+				wantProblem, wantStatus = protocol.ErrCommandProcessing, protocol.RunStatusFinished
 			}
 			if reply := endpoint.Invoke(fixture.ctx, delivery.RunsCancel, request, meta); !errors.Is(reply.Failure, wantProblem) {
 				t.Fatalf("SQLite refusal returned the wrong outcome: %+v; want %v", reply, wantProblem)
 			}
-			current, err := fixture.api.GetRun(fixture.ctx, getRunRequest(t, fixture.api, request.RunID))
+			current, err := fixture.api.query[*protocol.RunDetail](fixture.ctx, "runs.get", getRunRequest(t, fixture.api, request.RunID))
 			if err != nil || current.Run.Status != wantStatus {
 				t.Fatalf("SQLite refusal moved the wrong boundary: %+v, %v; want %s", current, err, wantStatus)
 			}
@@ -216,8 +216,8 @@ func TestParkedCancellationAcknowledgementSurvivesSQLiteRefusal(t *testing.T) {
 func cancelRequest(t *testing.T, api *protocolFixture, runID, reason string) protocol.CancelRunRequest {
 	t.Helper()
 	target := getRunRequest(t, api, runID)
-	ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
-	detail, err := api.GetRun(ctx, target)
+	ctx := t.Context()
+	detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", target)
 	if err != nil {
 		t.Fatal(err)
 	}

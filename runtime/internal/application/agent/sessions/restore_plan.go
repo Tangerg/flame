@@ -10,6 +10,8 @@ import (
 )
 
 type RestorePlan struct {
+	basis              RestoreBasis
+	favorite           bool
 	sessionReplacement session.Replacement
 	history            HistorySnapshot
 	planReplacement    *plan.Replacement
@@ -17,7 +19,7 @@ type RestorePlan struct {
 }
 
 func newRestorePlan(
-	snapshot Snapshot,
+	snapshot Snapshot, basis RestoreBasis,
 	sessionReplacement session.Replacement,
 	planReplacement *plan.Replacement,
 ) (RestorePlan, error) {
@@ -46,6 +48,7 @@ func newRestorePlan(
 		retirement = &value
 	}
 	return RestorePlan{
+		basis: basis, favorite: snapshot.Favorite,
 		sessionReplacement: sessionReplacement,
 		history:            owned,
 		planReplacement:    replacement,
@@ -98,3 +101,6 @@ func (r RestorePlan) PlanReplacement() *plan.Replacement {
 	}
 	return clonedPlanReplacement
 }
+
+func (r RestorePlan) Basis() RestoreBasis { return r.basis }
+func (r RestorePlan) Favorite() bool      { return r.favorite }

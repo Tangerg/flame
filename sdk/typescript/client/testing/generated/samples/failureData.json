@@ -1,0 +1,6 @@
+{
+  "code": "invalid_params",
+  "message": "must be a 5-field cron expression",
+  "recovery": "fix",
+  "field": "/cron"
+}

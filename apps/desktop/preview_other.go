@@ -3,9 +3,15 @@
 package main
 
 import (
+	"errors"
 	"unsafe"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 )
 
-func nativePreview(unsafe.Pointer, string, string, string, bridge.PreviewBounds) bool { return false }
+func nativePreview(_ unsafe.Pointer, _ string, action string, _ string, _ bridge.PreviewBounds) error {
+	if action == "discard" {
+		return nil
+	}
+	return bridge.Reject(bridge.PreviewUnavailable, errors.New("desktop host: no native browser available"))
+}

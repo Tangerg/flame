@@ -21,13 +21,9 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	script := &steerDelegationScript{childEntered: childEntered, releaseChild: releaseChild}
 	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ClientCapabilities: &protocol.ClientCapabilities{
-			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
-		},
-	})
+	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, model)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "steer mid delegation",
 	})
 	if err != nil {
@@ -44,18 +40,18 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 
 	const guidance = "prefer the shorter approach"
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !root.Run.Actions.Steer.Allowed {
 		t.Fatalf("active root cannot receive input: %+v", root)
 	}
-	options := protocol.CallMetadata{IdempotencyKey: "steer-root-mid-delegation", RequestMeta: waitingChildCancellationMeta()}
+	options := protocol.CommandOptions{IdempotencyKey: "steer-root-mid-delegation"}
 	steer := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: root.Run.Actions.Steer.Condition.Token, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}}}
 	invalid := steer
 	invalid.Condition = "invalid"
-	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, invalid, protocol.CallMetadata{IdempotencyKey: "steer-with-unissued-grant", RequestMeta: options.RequestMeta}).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
+	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, invalid, protocol.CommandOptions{IdempotencyKey: "steer-with-unissued-grant"}).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
 		t.Fatalf("steering with an unissued condition: %v", failure)
 	}
 	receipt, steerErr := host.Endpoint().Call[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.RunsSteer, steer, options)
@@ -104,8 +100,8 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	steer.RootRunID = childRunID
 	options.IdempotencyKey = "steer-rejected-child-run"
 	_, steerErr = host.Endpoint().Call[protocol.SteerRunRequest, *protocol.Delivery](ctx, delivery.RunsSteer, steer, options)
-	if !errors.Is(steerErr, protocol.ErrRunNotRoot) {
-		t.Fatalf("steering a child Run = %v, want run_not_root", steerErr)
+	if !errors.Is(steerErr, protocol.ErrInvalidParams) {
+		t.Fatalf("steering a child Run = %v, want invalid_params", steerErr)
 	}
 }
 
@@ -136,18 +132,18 @@ func (s *steerDelegationScript) Call(ctx context.Context, request *chat.Request)
 			return nil, ctx.Err()
 		}
 		done := chat.NewAssistantMessage(chat.NewTextPart("child done"))
-		return chat.NewResponse(&chat.Output{Message: &done, FinishReason: chat.FinishReasonStop}, meta)
+		return chat.NewResponse(&done, chat.FinishReasonStop, meta)
 	case hasResult:
 		s.mu.Lock()
 		s.parentContinuation = append([]chat.Message(nil), request.Messages...)
 		s.mu.Unlock()
 		stop := chat.NewAssistantMessage(chat.NewTextPart("parent done"))
-		return chat.NewResponse(&chat.Output{Message: &stop, FinishReason: chat.FinishReasonStop}, meta)
+		return chat.NewResponse(&stop, chat.FinishReasonStop, meta)
 	default:
 		call := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{
 			ID: "delegate_child", Name: "delegate_task",
 			Arguments: `{"summary":"child","instructions":"child work"}`,
 		}))
-		return chat.NewResponse(&chat.Output{Message: &call, FinishReason: chat.FinishReasonToolCalls}, meta)
+		return chat.NewResponse(&call, chat.FinishReasonToolCalls, meta)
 	}
 }

@@ -37,7 +37,7 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
   it("reports an expired deletion when the session still exists", async () => {
     const { database, home } = await openAuthoring();
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
-    const limits = fixture.negotiated;
+    const limits = fixture.discovery;
     const earlier = {
       commandId: "cli_0123456789abcdef0123456789abcdef",
       sessionId: session.card.session.id,
@@ -66,6 +66,25 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
     expect(refusal.code).toBe(1);
     expect(refusal.stdout).toBe("");
     expect(refusal.stderr).toContain("the session still exists");
+    await expect(fixture.client.commands.get({ key: earlier.commandId })).resolves.toMatchObject({
+      state: "retired",
+      retirement: { key: earlier.commandId, prior: "absent" },
+    });
+    const late = await fixture.postRPC(
+      "sessions.delete",
+      {
+        sessionId: session.card.session.id,
+        historyId: earlier.historyId,
+        version: earlier.version,
+        expectedLatestRootId: null,
+      },
+      { commandKey: earlier.commandId },
+    );
+    expect(late.status).toBe(200);
+    await expect(late.json()).resolves.toMatchObject({
+      error: { data: { code: "command_retired" } },
+    });
+
     const retry = await deleteSession(home, session.card.session.id);
     expect(retry).toMatchObject({ code: 0, stdout: `${session.card.session.id}\n` });
   }, 30_000);
@@ -82,7 +101,7 @@ describe("Go CLI ↔ HTTP Runtime: session deletion settlement", () => {
     await expect(
       fixture.client.sessions.get(asSessionId(session.card.session.id)),
     ).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "session_not_found",
+      (error: unknown) => error instanceof RpcError && error.data.code === "not_found",
     );
     expect(deletion).toMatchObject({ code: 0, stdout: `${session.card.session.id}\n` });
     expect(deletion.stderr).toContain("local deletion cleanup refused");

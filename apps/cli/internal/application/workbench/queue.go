@@ -53,15 +53,15 @@ func (q *Queue) enqueue(command authoring.RunDraft, draft draftDisposition) (aut
 		EntryID: authoring.QueueEntryID(command.CommandID),
 		Command: command.Clone(),
 	}
-	update := q.store.sessionUpdate(command.SessionID)
+	update := q.store.sessionUpdate(command.QueueKey())
 	if draft == preserveDraft {
-		_, deleting := q.store.sessionDeletions[command.SessionID]
+		_, deleting := q.store.sessionDeletions[command.QueueKey()]
 		if deleting || update.rollback != nil || update.resume != nil || update.steer != nil {
 			return authoring.QueueEntry{}, errors.New("resolve pending session commands before sending a separate prompt")
 		}
 	}
 	update.runs = append(slices.Clone(update.runs), pending)
-	if err := validatePendingRunSequence(command.SessionID, update.runs); err != nil {
+	if err := validatePendingRunSequence(command.QueueKey(), update.runs); err != nil {
 		return authoring.QueueEntry{}, err
 	}
 	if draft == transferDraft {

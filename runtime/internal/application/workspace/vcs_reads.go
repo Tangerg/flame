@@ -3,16 +3,14 @@ package workspace
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/samber/lo"
 )
 
 const (
-	maxWorkspaceChanges   = 10_000
-	maxWorkspaceDiffFiles = 5_000
-	maxWorkspaceDiffRows  = 5_000
+	maxWorkspaceDiffFiles = 10_000
+	maxWorkspaceDiffRows  = 1_000_000
 	maxWorkspaceDiffBytes = 64 << 20
 )
 
@@ -32,13 +30,11 @@ func NewVCS(scope *Scope, git gitReader) (*VCS, error) {
 }
 
 type gitReader interface {
-	Checkout(ctx context.Context, root string) (*Checkout, error)
-	Changes(ctx context.Context, root string, maxChanges int) ([]diff.Change, error)
-	Diff(ctx context.Context, root, path string, mode diff.Mode, format diff.Format, budget diff.Budget) (diff.Result, error)
+	Checkout(context.Context, string) (*Checkout, error)
+	Compare(context.Context, string, diff.Mode, diff.Budget) (diff.Result, error)
 }
-
 type Checkout struct {
-	Root           string
+	RepositoryID   string
 	Head           string
 	Branch         string
 	UpstreamBranch string
@@ -46,59 +42,32 @@ type Checkout struct {
 	Linked         bool
 }
 
-func (v *VCS) Checkout(ctx context.Context, cwd string) (*Checkout, error) {
+type Comparison struct {
+	Checkout
+	diff.Result
+}
+
+var ErrWorkspaceChanged = errors.New("workspace: comparison sources changed")
+
+func (v *VCS) Compare(ctx context.Context, cwd string, mode diff.Mode) (*Comparison, error) {
 	root, err := v.scope.ResolveRoot(cwd)
 	if err != nil {
 		return nil, err
 	}
-	return v.git.Checkout(ctx, root)
-}
-
-type DiffInput struct {
-	CWD      string
-	Path     string
-	Mode     diff.Mode
-	Format   diff.Format
-	RowLimit *int
-}
-
-func (v *VCS) Changes(ctx context.Context, cwd string) ([]diff.Change, error) {
-	root, err := v.scope.ResolveRoot(cwd)
+	checkout, err := v.git.Checkout(ctx, root)
+	if err != nil || checkout == nil {
+		return nil, err
+	}
+	result, err := v.git.Compare(ctx, root, mode, diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes})
 	if err != nil {
 		return nil, err
 	}
-	return v.git.Changes(ctx, root, maxWorkspaceChanges)
-}
-
-func (v *VCS) Diff(ctx context.Context, input DiffInput) (diff.Result, error) {
-	mode := input.Mode
-	if mode == "" {
-		mode = diff.Worktree
-	}
-	format := input.Format
-	if format == "" {
-		format = diff.Rows
-	}
-	budget := diff.Budget{Files: maxWorkspaceDiffFiles, Rows: maxWorkspaceDiffRows, Bytes: maxWorkspaceDiffBytes}
-	if limit := input.RowLimit; limit != nil {
-		if format == diff.Raw {
-			return diff.Result{}, fmt.Errorf("%w: limit is only valid for rows or visual format", ErrPageLimit)
-		}
-		if *limit <= 0 {
-			return diff.Result{}, ErrPageLimit
-		}
-		budget.Rows = min(*limit, budget.Rows)
-	}
-	root, err := v.scope.ResolveRoot(input.CWD)
+	current, err := v.git.Checkout(ctx, root)
 	if err != nil {
-		return diff.Result{}, err
+		return nil, err
 	}
-	path := ""
-	if input.Path != "" {
-		path, err = v.scope.paths.ResolveInRoot(root, input.Path)
-		if err != nil {
-			return diff.Result{}, err
-		}
+	if current == nil || *current != *checkout || mode != diff.Base && result.Baseline.Commit != checkout.Head {
+		return nil, ErrWorkspaceChanged
 	}
-	return v.git.Diff(ctx, root, path, mode, format, budget)
+	return &Comparison{Checkout: *checkout, Result: result}, nil
 }

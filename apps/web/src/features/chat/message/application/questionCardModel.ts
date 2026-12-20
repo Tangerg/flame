@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from "react";
+import type { Request } from "@flame/runtime-client/wire";
+import { useMemo } from "react";
 import {
   type BlockStatus,
   type ContentBlock,
@@ -7,7 +8,6 @@ import {
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useQuestionAnswer } from "@/features/agent/public/hitl";
 import {
-  questionDraftAnswers,
   questionDraftComplete,
   questionSettled,
   type QuestionAnswers,
@@ -22,7 +22,7 @@ type QuestionBlock = Extract<ContentBlock, { kind: "question" }>;
 
 export interface PendingQuestionRequest {
   block: QuestionBlock;
-  resumeRunId: string;
+  request: Request;
   itemId: string;
 }
 
@@ -36,8 +36,9 @@ export function pendingQuestionRequest(
       if (block.kind !== "question" || block.answered || block.questions.length === 0) continue;
       const { itemId } = block;
       if (itemId === undefined) continue;
-      const resumeRunId = facts.awaiting.get(itemId)?.rootRunId;
-      if (resumeRunId !== undefined) return { block, resumeRunId, itemId };
+      const request = facts.awaiting.get(itemId);
+      if (request?.kind === "question" || request?.kind === "planReview")
+        return { block, request, itemId };
     }
   }
   return null;
@@ -62,32 +63,15 @@ export function questionCardSettledView({
 }
 
 export function useQuestionCardActions({
-  sessionId,
-  resumeRunId,
-  itemId,
+  request,
   questions,
   draft,
 }: {
-  sessionId: string;
-  resumeRunId?: string;
-  itemId?: string;
+  request?: Request;
   questions: readonly QuestionItem[];
   draft: QuestionDraft;
 }) {
-  const { submit, pending, available } = useQuestionAnswer(sessionId, resumeRunId, itemId);
+  const { submit, available, pending, canDecline, decline } = useQuestionAnswer(request);
   const complete = useMemo(() => questionDraftComplete(questions, draft), [questions, draft]);
-
-  const submitAnswer = useCallback(
-    (submittedDraft: QuestionDraft = draft) => {
-      submit(questionDraftAnswers(questions, submittedDraft));
-    },
-    [draft, questions, submit],
-  );
-
-  return {
-    pending,
-    complete,
-    disabled: !available,
-    submit: submitAnswer,
-  };
+  return { pending, complete, disabled: !available, submit, canDecline, decline };
 }

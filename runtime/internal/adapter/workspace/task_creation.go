@@ -11,9 +11,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
+
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
@@ -24,6 +26,7 @@ const (
 
 type createWrite struct {
 	Checkout   string   `json:"checkout"`
+	SourceID   string   `json:"sourceId"`
 	Source     string   `json:"source"`
 	Repository string   `json:"repository"`
 	Base       string   `json:"base"`
@@ -32,9 +35,19 @@ type createWrite struct {
 }
 
 func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup string) ([]byte, error) {
-	source, repository, err := b.resolveTaskSource(ctx, path)
+	source, common, err := b.resolveTaskSource(ctx, path)
 	if err != nil {
 		return nil, err
+	}
+	if source != path {
+		return nil, work.ErrTaskWorktreeInput
+	}
+	sourceID, err := repository.DirectoryID(source)
+	if err != nil {
+		return nil, err
+	}
+	if setup != "" && !sandbox.Available() {
+		return nil, work.ErrSetupForbidden
 	}
 	commit, err := b.git.value(ctx, source, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
@@ -45,7 +58,7 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 		return nil, err
 	}
 	action, err := json.Marshal(createWrite{
-		Checkout: b.checkoutPath(id), Source: source, Repository: repository, Base: commit,
+		SourceID: sourceID, Checkout: b.checkoutPath(id), Source: source, Repository: common, Base: commit,
 		Setup: setup, ToolDirs: b.toolDirs,
 	})
 	if err != nil {
@@ -55,7 +68,7 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 }
 
 func (w createWrite) validate() error {
-	if !filepath.IsAbs(w.Checkout) || !isTaskID(filepath.Base(w.Checkout)) ||
+	if w.SourceID == "" || !filepath.IsAbs(w.Checkout) || !isTaskID(filepath.Base(w.Checkout)) ||
 		!filepath.IsAbs(w.Source) || !filepath.IsAbs(w.Repository) || !validTaskSHA(w.Base) {
 		return work.ErrTaskWorktreeInput
 	}
@@ -87,13 +100,21 @@ func (w createWrite) run(ctx context.Context, git taskGit, control *bufio.Reader
 	if _, err := git.value(ctx, w.Repository, "worktree", "add", "--detach", "--quiet", "--", w.Checkout, w.Base); err != nil {
 		return work.TaskWorktree{}, errors.Join(work.ErrVCSUnavailable, err)
 	}
-	record := taskRecord{ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}
+	record := taskRecord{TaskTransition: work.Transition(work.Preparing), SourceID: w.SourceID, ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}
 	if err := git.stampCustody(ctx, w.Checkout, record.ID); err != nil {
 		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 	}
+	record.WorkspaceID, err = repository.DirectoryID(w.Checkout)
+	if err != nil {
+		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+	}
 	if w.Setup != "" {
+		if err := writeTaskRecord(root, record); err != nil {
+			return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+		}
 		record.Setup = w.runSetup(setupCtx)
 	}
+	record.TaskTransition = work.Transition(work.Ready)
 	task, err := (&taskCheckout{path: w.Checkout, record: record, git: git}).Inspect(ctx)
 	if err != nil {
 		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
@@ -113,8 +134,11 @@ func (w createWrite) runSetup(ctx context.Context) *work.TaskWorktreeSetup {
 	_, _ = log.Write(output.Stderr)
 	setup := &work.TaskWorktreeSetup{Command: w.Setup}
 	if err != nil {
+		setup.Failure = "setup execution failed"
 		_, _ = log.Write([]byte(err.Error()))
-	} else if !output.CancellationObserved {
+	} else if output.CancellationObserved {
+		setup.Failure = "setup execution was canceled"
+	} else {
 		setup.ExitCode = new(output.ExitCode)
 	}
 	setup.Output = log.Diagnostic()

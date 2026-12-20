@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -36,9 +35,9 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 		t.Run(string(branch), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
-			ctx := delivery.WithRequestMeta(t.Context(), waitingChildCancellationMeta())
+			ctx := t.Context()
 			first, api, _ := openProtocolRuntime(t, nestedQuestionModel())
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,12 +47,12 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 			}
 			awaitBoundary(t, events, "grandchild question")
 			query := protocol.ListRequestsRequest{RootRunID: root.RunID}
-			pending, err := api.ListRequests(ctx, query)
+			pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", query)
 			if err != nil || len(pending.Data) != 1 || pending.Data[0].Kind != protocol.RequestQuestion {
 				t.Fatalf("grandchild did not park the tree: %+v, %v", pending, err)
 			}
 			question := pending.Data[0]
-			leaf, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: question.SessionKey, RunID: question.RunID})
+			leaf, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: question.SessionKey, RunID: question.RunID})
 			if err != nil || leaf.Run.ParentRunID == "" || leaf.Run.ParentRunID == root.RunID || leaf.Run.RootRunID != root.RunID {
 				t.Fatalf("question belongs to the wrong Run: %+v, %v", leaf, err)
 			}
@@ -62,7 +61,7 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 			}
 			_, api, _ = openProtocolRuntime(t, nestedQuestionModel())
 			if branch == runoutcome.Canceled {
-				if _, err := api.CancelRun(ctx, cancelRequest(t, api, leaf.Run.ParentRunID, "cancel the entire branch")); err != nil {
+				if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, leaf.Run.ParentRunID, "cancel the entire branch")); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -85,11 +84,11 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 			}
 			// CancelRun can complete before root maintenance. Export should
 			// join that work as soon as the terminal Run is observable.
-			archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+			archive, err := api.exportArchive(ctx, session.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			results := archivedToolResults(t, archive.Artifact)
+			results := archivedToolResults(t, archive)
 			if len(results) != 1 || results[0].ID != "branch" || results[0].IsError != (branch == runoutcome.Canceled) {
 				t.Fatalf("unexpected root Tool results after nested delegation: %+v", results)
 			}

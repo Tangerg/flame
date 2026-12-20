@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"crypto/rand"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,67 +15,75 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	loss, evidence := probeFirstParty(t, "memory", messageFault{method: "flame.memory/add.v3", mode: "response"})
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
-	install := func(source, key string) *protocol.PluginInstallation {
-		value := r.installAndInspect(source, key+"-install")
-		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: value.ID, Enabled: true}, key+"-enable")
+	install := func(source, key string) *installedFixture {
+		value := r.installAndInspect(source, fixtureCommandKey(key+"-install"))
+		r.must(delivery.PluginsSetEnablement, r.enablement(value.ID, true), fixtureCommandKey(key+"-enable"))
 		return r.pluginInstallation(value.ID)
 	}
 	first := install(loss, "first")
 	second := install(filepath.Join(firstPartyPackages, "memory"), "second")
-	server := func(value *protocol.PluginInstallation) *protocol.MCPServerID {
-		return &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: value.ID}, Name: "memory"}
+	server := func(value *installedFixture) *string {
+		return new(installedServerKey(value.ID, "memory"))
 	}
 	r.poMCPTools(server(first), memoryToolsReady)
 	r.poMCPTools(server(second), memoryToolsReady)
-	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(choices.Data) != 0 {
-		t.Fatalf("enablement chose a provider: %+v", choices.Data)
+	choice := r.role("memory")
+	if choice.Selected != nil || len(choice.Candidates) != 2 {
+		t.Fatalf("expected two unselected memory candidates, got %+v", choice)
 	}
-	for _, invalid := range []protocol.SelectPluginProviderRequest{
-		{Role: "schedules", InstallationID: first.ID, Contribution: "memory-provider"},
-		{Role: "memory", InstallationID: first.ID, Contribution: "another"},
+	wrong := first.source("memory-provider")
+	wrong.ContributionID = "another"
+	for _, invalid := range []protocol.ChooseRoleRequest{
+		{Role: "schedules", Version: choice.Version, Selected: new(first.source("memory-provider"))},
+		{Role: "memory", Version: choice.Version, Selected: &wrong},
 	} {
-		response := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, invalid, protocol.CallMetadata{IdempotencyKey: rand.Text()})
-		if !errors.Is(response.Failure, protocol.ErrInvalidParams) {
-			t.Fatalf("invalid role/contribution accepted: %+v, %v", invalid, response.Failure)
-		}
+		r.mustFail(delivery.BindingsChoose, invalid, rand.Text(), protocol.ErrRoleInvalid)
 	}
-	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(choices.Data) != 0 {
-		t.Fatalf("refused choice changed configuration: %+v", choices.Data)
+	if current := r.role("memory"); current.Selected != nil || current.Version != choice.Version {
+		t.Fatalf("refused choice changed configuration: %+v", current)
 	}
-	choose := func(value *protocol.PluginInstallation, key string) {
-		r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: "memory", InstallationID: value.ID, Contribution: "memory-provider"}, key)
+	choose := func(value *installedFixture, key string) {
+		r.must(delivery.BindingsChoose, r.choose("memory", value.ID, "memory-provider"), key)
 	}
-	choose(first, "choose-first")
+	choose(first, fixtureCommandKey("choose-first"))
 	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original owner's fact"})
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "uncertain"}); result.Failure == nil {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("uncertain")}); result.Failure == nil {
 		t.Fatal("lost response became confirmed")
 	}
 	if _, err := os.Stat(evidence); err != nil {
 		t.Fatalf("no committed response witnessed: %v", err)
 	}
-	choose(second, "choose-second")
-	assertUnresolvedInstallationIsHeld(t, r, first)
+	choose(second, fixtureCommandKey("choose-second"))
+	assertUnresolvedInstallationIsHeld(t, r, first, protocol.ErrEffectUnresolved)
 	r = reopenPluginRuntime(t, r, &cfg)
-	assertUnresolvedInstallationIsHeld(t, r, first)
+	assertUnresolvedInstallationIsHeld(t, r, first, protocol.ErrEffectUnresolved)
 	r.poMCPTools(server(first), memoryToolsReady)
-	r.must(delivery.PluginsCall, request, "uncertain")
+	r.must(delivery.PluginsCall, request, fixtureCommandKey("uncertain"))
 	r.poMCPTools(server(second), memoryToolsReady)
 	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Rows) != 0 {
 		t.Fatalf("original recovery mutated selected replacement: %+v", page.Rows)
 	}
-	r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "selected owner's fact"}), "new-command")
+	r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "selected owner's fact"}), fixtureCommandKey("new-command"))
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server(second), memoryToolsReady)
 	page = readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Rows) != 1 || page.Rows[0].Content != "selected owner's fact" {
 		t.Fatalf("restart changed provider choice or private data: %+v", page.Rows)
 	}
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: second.ID, Enabled: false}, "disable-selected")
-	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
-	if len(choices.Data) != 1 || choices.Data[0].InstallationID != second.ID {
-		t.Fatalf("availability changed composition: %+v", choices.Data)
+	r.must(delivery.PluginsSetEnablement, r.enablement(second.ID, false), fixtureCommandKey("disable-selected"))
+	choice = r.role("memory")
+	if choice.Selected == nil || choice.Selected.InstallationID != second.ID || len(choice.Candidates) != 1 {
+		t.Fatalf("availability changed composition: %+v", choice)
+	}
+	clear := protocol.ChooseRoleRequest{Role: choice.Role, Version: choice.Version, Selected: nil}
+	cleared := r.must(delivery.BindingsChoose, clear, fixtureCommandKey("clear-role")).(*protocol.Role)
+	if cleared.Selected != nil || cleared.Version == choice.Version {
+		t.Fatalf("clear did not advance the role: %+v", cleared)
+	}
+	r.mustFail(delivery.BindingsChoose, clear, fixtureCommandKey("stale-clear"), protocol.ErrSourceChanged)
+	r = reopenPluginRuntime(t, r, &cfg)
+	if restored := r.role("memory"); restored.Selected != nil || restored.Version != cleared.Version {
+		t.Fatalf("empty choice lost its revision: %+v", restored)
 	}
 }

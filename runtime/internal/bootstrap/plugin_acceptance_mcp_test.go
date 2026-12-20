@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -18,18 +19,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	sdk "github.com/Tangerg/go-sdk/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
+	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -93,13 +96,12 @@ func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) *poMCPRuntime 
 
 func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*protocolFixture, error) {
 	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
-		Name: "plugin-acceptance-test", Version: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
-		DefaultWorkspace: protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Home: cfg.userHome,
+		Build: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &protocolFixture{Handler: handler, host: host}, nil
+	return &protocolFixture{handler: handler, host: host}, nil
 }
 
 func (r *poMCPRuntime) close() {
@@ -109,17 +111,14 @@ func (r *poMCPRuntime) close() {
 	}
 }
 
-func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string, interrupts ...protocol.InterruptType) protocol.OperationResult {
-	options := protocol.CallMetadata{IdempotencyKey: key}
-	if len(interrupts) > 0 {
-		options.RequestMeta.ClientCapabilities = &protocol.ClientCapabilities{InterruptTypes: interrupts}
-	}
+func (r *poMCPRuntime) invoke(method delivery.Name, input any, key string) protocol.OperationResult {
+	options := protocol.CommandOptions{IdempotencyKey: key}
 	return r.Endpoint().Invoke(r.t.Context(), method, input, options)
 }
 
-func (r *poMCPRuntime) must(method delivery.Name, input any, key string, interrupts ...protocol.InterruptType) any {
+func (r *poMCPRuntime) must(method delivery.Name, input any, key string) any {
 	r.t.Helper()
-	result := r.invoke(method, input, key, interrupts...)
+	result := r.invoke(method, input, key)
 	if result.Failure != nil {
 		r.t.Fatalf("%s: %v (%v)", method, result.Failure, errors.Unwrap(result.Failure))
 	}
@@ -133,39 +132,41 @@ func (r *poMCPRuntime) mustFail(method delivery.Name, input any, key string, wan
 	}
 }
 
-func (r *poMCPRuntime) runText(sessionID, text, key string, interrupts ...protocol.InterruptType) string {
+func (r *poMCPRuntime) startText(sessionID, text, key string) *sessionObservation {
 	r.t.Helper()
-	ctx := delivery.WithRequestMeta(r.t.Context(), protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: interrupts}})
-	watch, err := r.api.observe(ctx, sessionID)
-	if err != nil {
-		r.t.Fatal(err)
-	}
+	ctx := r.t.Context()
+	watch := observeBefore(r.t, ctx, r.api, sessionID)
 	result := r.must(delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(&watch.view.Info),
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: text}},
-	}, key, interrupts...).(*protocol.Started)
+	}, key).(*protocol.Started)
 	watch.rootID = result.RunID
+	return watch
+}
+func (r *poMCPRuntime) runText(sessionID, text, key string) string {
+	r.t.Helper()
+	watch := r.startText(sessionID, text, key)
 	awaitBoundary(r.t, watch, key)
-	return result.RunID
+	return watch.rootID
 }
 
-func (r *poMCPRuntime) pendingRequest(runID string, kind protocol.InterruptType) protocol.Request {
+func (r *poMCPRuntime) pendingRequest(runID string, kind protocol.RequestKind) protocol.Request {
 	r.t.Helper()
-	page := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "", kind).(*protocol.Page[protocol.Request])
-	if len(page.Data) != 1 || string(page.Data[0].Kind) != string(kind) || !page.Data[0].Answer.Allowed {
+	page := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "").(*protocol.Page[protocol.Request])
+	if len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].Answer.Allowed {
 		r.t.Fatalf("expected one actionable %s request for %s, got %+v", kind, runID, page.Data)
 	}
 	return page.Data[0]
 }
 
-func (r *poMCPRuntime) respond(input protocol.RespondRunRequest, key string, kind protocol.InterruptType) *protocol.Responded {
+func (r *poMCPRuntime) respond(input protocol.RespondRunRequest, key string) *protocol.Responded {
 	r.t.Helper()
-	ctx := delivery.WithRequestMeta(r.t.Context(), interruptClientMeta(kind))
+	ctx := r.t.Context()
 	watch, err := r.api.observe(ctx, input.SessionID)
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	result := r.must(delivery.RunsRespond, input, key, kind).(*protocol.Responded)
+	result := r.must(delivery.RunsRespond, input, key).(*protocol.Responded)
 	watch.rootID = input.RootRunID
 	awaitBoundary(r.t, watch, key)
 	return result
@@ -198,23 +199,24 @@ func replyTo(request protocol.Request, text string) protocol.RespondRunRequest {
 
 func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request protocol.CallPluginRequest, code string) {
 	t.Helper()
-	key := "refuse-" + code
+	key := fixtureCommandKey("refuse-" + code)
 	invoke := func() protocol.PluginCallFailure {
 		t.Helper()
-		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: key})
-		if result.Failure != nil {
-			t.Fatalf("%s: expected %s, got %v", request.Route.Method, code, result.Failure)
+		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: key})
+
+		if !errors.Is(result.Failure, protocol.ErrPluginRefused) || result.Receipt == nil {
+			t.Fatalf("%s: expected recorded %s, got %+v", request.Operation, code, result)
 		}
-		reply := result.Value.(*protocol.CallPluginResponse)
-		if reply.Failure == nil || reply.Failure.Code != code {
-			t.Fatalf("%s: expected %s, got %+v", request.Route.Method, code, reply)
+		failure := result.Failure.Problem().Plugin
+		if failure == nil || failure.Source != request.Source || failure.Operation != request.Operation || failure.Code != code {
+			t.Fatalf("expected %s from %v, got %+v", code, request.Source, failure)
 		}
 		lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
-		if lookup.State != "accepted" || lookup.Outcome != "failed" || lookup.Receipt == nil || lookup.Receipt.Operation != request.Route.Method ||
-			lookup.Body == nil || lookup.Body.State != "redacted" || lookup.Decision != nil {
+		if lookup.State != "accepted" || lookup.Outcome != "failed" || lookup.Receipt == nil || lookup.Receipt.Operation != request.Operation ||
+			lookup.Body == nil || lookup.Body.State != "included" || lookup.Decision == nil || lookup.Decision.Failure == nil || lookup.Decision.Failure.Plugin == nil || *lookup.Decision.Failure.Plugin != *failure {
 			t.Fatalf("provider refusal has inconsistent public evidence: %+v", lookup)
 		}
-		return *reply.Failure
+		return failure.PluginCallFailure
 	}
 	first := invoke()
 	if replay := invoke(); replay != first {
@@ -222,75 +224,162 @@ func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request proto
 	}
 }
 
-func (r *poMCPRuntime) pluginInstallation(id string) *protocol.PluginInstallation {
-	r.t.Helper()
-	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
-	for _, installation := range page.Data {
-		if installation.ID == id {
-			return &installation
-		}
-	}
-	r.t.Fatalf("installation %q is missing", id)
-	return nil
+type installedFixture struct {
+	*protocol.PluginInstallation
+	Details *protocol.Release
 }
 
-func (r *poMCPRuntime) installAndInspect(source, key string) *protocol.PluginInstallation {
+func (r *poMCPRuntime) installation(id string) *protocol.PluginInstallation {
 	r.t.Helper()
-	receipt := r.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, key).(*protocol.PluginReleaseRef)
-	installation := r.pluginInstallation(receipt.InstallationID)
-	if installation.Selected.Digest != receipt.Digest {
-		r.t.Fatalf("installation selected %s, receipt records %s", installation.Selected.Digest, receipt.Digest)
+	page := r.must(delivery.PluginsList, protocol.ListPluginsRequest{InstallationID: id}, "").(*protocol.Page[protocol.PluginInstallation])
+	if len(page.Data) != 1 || page.Data[0].ID != id {
+		r.t.Fatalf("expected installation %q, got %+v", id, page)
+	}
+	return &page.Data[0]
+}
+
+func selectedRelease(i *protocol.PluginInstallation) protocol.ReleaseID {
+	return protocol.ReleaseID{InstallationID: i.ID, Release: i.Selected.Digest}
+}
+
+func (r *poMCPRuntime) pluginInstallation(id string) *installedFixture {
+	r.t.Helper()
+	installation := r.installation(id)
+	release := r.must(delivery.PluginsRelease, selectedRelease(installation), "").(*protocol.Release)
+	if release.Summary != installation.Selected {
+		r.t.Fatalf("selected release %q disagrees with installation %q", release.Release, id)
+	}
+	return &installedFixture{PluginInstallation: installation, Details: release}
+}
+
+func (r *poMCPRuntime) enablement(id string, enabled bool) protocol.SetPluginEnablementRequest {
+	r.t.Helper()
+	current := r.installation(id)
+	return protocol.SetPluginEnablementRequest{ReleaseID: selectedRelease(current), Version: current.Version, Enabled: enabled}
+}
+
+func (r *poMCPRuntime) uninstall(id string) protocol.UninstallPluginRequest {
+	r.t.Helper()
+	return protocol.UninstallPluginRequest{InstallationID: id, Version: r.installation(id).Version}
+}
+
+func (r *poMCPRuntime) packageSource(path string) protocol.PackageSource {
+	r.t.Helper()
+	data, err := packagefile.Archive(r.t.Context(), path)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return r.uploadPackage(data)
+}
+
+func (r *poMCPRuntime) uploadPackage(data []byte) protocol.PackageSource {
+	r.t.Helper()
+	endpoint := r.Endpoint()
+	staged, _, err := endpoint.StageContent(r.t.Context(), protocol.Upload{Scope: endpoint.Scope(r.t.Context()), Key: rand.Text(), Purpose: "package", MediaType: "application/zip", Data: data}, rand.Text(), protocol.ContentDigest(data))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256}
+}
+
+func (r *poMCPRuntime) installAndInspect(source, key string) *installedFixture {
+	r.t.Helper()
+	receipt := r.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: r.packageSource(source)}, key).(*protocol.PluginInstallation)
+	installation := r.pluginInstallation(receipt.ID)
+	if installation.Selected != receipt.Selected || installation.Version != receipt.Version || installation.Enabled {
+		r.t.Fatalf("unexpected installation: %+v / %+v", installation, receipt)
 	}
 	return installation
 }
 
-func (r *poMCPRuntime) createUserServer(candidate protocol.MCPServerCandidate, key string) protocol.MCPServerID {
+func (r *poMCPRuntime) stage(id, source string) protocol.StagePluginRequest {
 	r.t.Helper()
-	r.must(delivery.MCPServersCreate, candidate, key)
-	return protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: candidate.Name}
+	return protocol.StagePluginRequest{InstallationID: id, Version: r.installation(id).Version, Source: r.packageSource(source)}
 }
 
-func (r *poMCPRuntime) userServerTarget(id protocol.MCPServerID) protocol.MCPDirectoryTarget {
+func selectStaged(installed *protocol.PluginInstallation) protocol.SelectPluginRequest {
+	return protocol.SelectPluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: installed.Staged.Digest}, Version: installed.Version}
+}
+
+func installedServerKey(installation, name string) string {
+	origin := testsupport.Must(mcpserver.InstallationOrigin(testsupport.Must(identity.ParseInstallation(installation))))
+	return testsupport.Must(mcpserver.NewID(origin, testsupport.ServerName(name))).Key()
+}
+
+func userServerKey(name string) string {
+	return testsupport.Must(mcpserver.NewID(mcpserver.UserOrigin(), testsupport.ServerName(name))).Key()
+}
+
+func (r *poMCPRuntime) createUserServer(candidate protocol.MCPServerDraft, key string) string {
 	r.t.Helper()
-	catalog := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
-	for _, server := range catalog.Data {
-		if server.ID == id && server.Revision != "" {
-			return protocol.MCPDirectoryTarget{Server: id, ExpectedRevision: server.Revision}
-		}
+	return r.must(delivery.MCPServersCreate, candidate, key).(*protocol.MCPServer).ID
+}
+
+func (r *poMCPRuntime) serverTarget(id string) protocol.MCPServerTarget {
+	r.t.Helper()
+	catalog := r.must(delivery.MCPServersList, protocol.ListMCPServersRequest{ServerID: id}, "").(*protocol.Page[protocol.MCPServer])
+	if len(catalog.Data) != 1 || catalog.Data[0].ID != id || catalog.Data[0].Version == "" {
+		r.t.Fatalf("no unique version for server %v: %+v", id, catalog.Data)
 	}
-	r.t.Fatalf("no directory revision for user server %v", id)
-	return protocol.MCPDirectoryTarget{}
+	return protocol.MCPServerTarget{ServerID: id, Version: catalog.Data[0].Version}
 }
 
-func (r *poMCPRuntime) waitServerState(ctx context.Context, origin protocol.MCPOrigin, name string, states ...protocol.MCPServerStateType) protocol.MCPServerState {
+func (r *poMCPRuntime) authorization(ctx context.Context, id string) (*protocol.MCPAuthorization, error) {
+	detail, err := r.api.query[*protocol.MCPAuthDetail](ctx, "mcp.authorization", protocol.MCPAuthorizationRequest{AttemptID: id})
+	if err != nil {
+		return nil, err
+	}
+	return &detail.Attempt, nil
+}
+
+func (r *poMCPRuntime) waitServerState(ctx context.Context, id string, states ...protocol.MCPServerState) protocol.MCPServer {
 	r.t.Helper()
-	ready := func(status protocol.MCPServerState) bool { return slices.Contains(states, status.Type) }
-	return awaitRuntimeState(r.t, ctx, r.api, protocol.TopicMCPChanged, fmt.Sprintf("%v/%s to reach %v", origin, name, states), func(ctx context.Context) (protocol.MCPServerState, error) {
-		catalog, err := r.api.ListMCPServers(ctx)
-		var status protocol.MCPServerState
-		if err != nil {
-			return status, err
-		}
-		for _, server := range catalog.Data {
-			if server.ID.Origin == origin && (name == "" || server.ID.Name == name) {
-				status = server.Status
-				if ready(status) {
-					break
+	return r.waitServer(ctx, protocol.ListMCPServersRequest{ServerID: id}, fmt.Sprintf("%s to reach %v", id, states), func(server protocol.MCPServer) bool {
+		return server.ID == id && slices.Contains(states, server.State)
+	})
+}
+
+func (r *poMCPRuntime) waitServer(ctx context.Context, query protocol.ListMCPServersRequest, expectation string, match func(protocol.MCPServer) bool) protocol.MCPServer {
+	r.t.Helper()
+	return awaitRuntimeState(r.t, ctx, r.api, protocol.Topic{Name: protocol.TopicMCP}, expectation, func(ctx context.Context) (protocol.MCPServer, error) {
+		query := query
+		for {
+			catalog, err := r.api.query[*protocol.Page[protocol.MCPServer]](ctx, "mcp.servers", query)
+			if err != nil {
+				return protocol.MCPServer{}, err
+			}
+			for _, server := range catalog.Data {
+				if match(server) {
+					return server, nil
 				}
 			}
+			if catalog.NextCursor == "" {
+				return protocol.MCPServer{}, nil
+			}
+			query.Cursor = catalog.NextCursor
 		}
-		return status, nil
-	}, ready)
+	}, match)
 }
 
-func (r *poMCPRuntime) poMCPTools(server *protocol.MCPServerID, ready func([]protocol.MCPTool) bool) []protocol.MCPTool {
+func (r *poMCPRuntime) poMCPTools(server *string, ready func([]protocol.MCPTool) bool) []protocol.MCPTool {
 	r.t.Helper()
-	return awaitRuntimeState(r.t, r.t.Context(), r.api, protocol.TopicMCPChanged, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
-		page, err := r.api.ListMCPTools(ctx, protocol.MCPListToolsRequest{Server: server})
-		if err != nil {
-			return nil, err
+	return awaitRuntimeState(r.t, r.t.Context(), r.api, protocol.Topic{Name: protocol.TopicMCP}, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
+		var query protocol.ListMCPToolsRequest
+		if server != nil {
+			query.ServerID = *server
 		}
-		return page.Data, nil
+		var tools []protocol.MCPTool
+		for {
+			page, err := r.api.query[*protocol.Page[protocol.MCPTool]](ctx, "mcp.tools", query)
+			if err != nil {
+				return nil, err
+			}
+			tools = append(tools, page.Data...)
+			if page.NextCursor == "" {
+				return tools, nil
+			}
+			query.Cursor = page.NextCursor
+		}
 	}, ready)
 }
 
@@ -365,29 +454,25 @@ func poMCPPackage(t *testing.T, files map[string]string) string {
 	return source
 }
 
-func installExternalConnector(r *poMCPRuntime) *protocol.PluginInstallation {
+func installExternalConnector(r *poMCPRuntime) *installedFixture {
 	r.t.Helper()
 	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "mcp"), "install-external-connector")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-external-connector")
-	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: mcpconnector.Reference, InstallationID: installed.ID, Contribution: mcpconnector.Export}, "select-external-connector")
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), "enable-external-connector")
+	r.must(delivery.BindingsChoose, r.choose(mcpconnector.Reference, installed.ID, mcpconnector.Export), "select-external-connector")
 	return installed
 }
 
-func poMCPActivate(r *poMCPRuntime, source string) *protocol.PluginInstallation {
+func poMCPActivate(r *poMCPRuntime, source string) *installedFixture {
 	r.t.Helper()
-	installed := r.installAndInspect(source, "install")
-	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable")
+	installed := r.installAndInspect(source, fixtureCommandKey("install"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable"))
 	installed = r.pluginInstallation(installed.ID)
-	for _, contribution := range installed.Selected.Contributions {
-		contract, err := plugincontract.ParseCapability([]byte(contribution.Contract))
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		if contract.Config().Composition != plugincontract.Selection {
+	for _, contribution := range installed.Details.Contributions {
+		if contribution.Composition != string(plugincontract.Selection) {
 			continue
 		}
-		role := contract.Config().Reference
-		r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: role, InstallationID: installed.ID, Contribution: contribution.ID}, "select-"+role)
+		role := contribution.Source.Contract
+		r.must(delivery.BindingsChoose, r.choose(role, installed.ID, contribution.ID), fixtureCommandKey("select-"+role))
 	}
 	return installed
 }
@@ -398,21 +483,21 @@ func TestPluginAcceptanceInstalledBackendRefusesAuthorizationAcrossRestart(t *te
 	authorPluginPackage(t, source)
 	first := poMCPOpen(t, cfg)
 	enabled := poMCPActivate(first, source)
-	if enabled.Enabled != true || enabled.Presentation != protocol.PluginPresentationAdmitted || enabled.Realization.Type != protocol.PluginRealizationAvailable {
+	if enabled.Enabled != true || enabled.Presentation != protocol.PluginPresentationAdmitted || enabled.Realization != protocol.PluginRealizationAvailable {
 		t.Fatalf("installation did not activate: %+v", enabled)
 	}
-	owned := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: enabled.ID}, Name: "reviews"}
+	owned := installedServerKey(enabled.ID, "reviews")
 	hasRecord := func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "record" })
 	}
 	first.poMCPTools(&owned, hasRecord)
 	refused := first.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate,
-		protocol.CreateMCPAuthorizationAttemptRequest{Server: owned}, protocol.CallMetadata{IdempotencyKey: "authorize-installed-backend"})
-	if refused.Failure == nil || refused.Failure.Problem().Type != protocol.ErrInvalidParams.Error() {
+		first.serverTarget(owned), protocol.CommandOptions{IdempotencyKey: "authorize-installed-backend"})
+	if refused.Failure == nil || refused.Failure.Problem().Code != protocol.ErrAuthUnsupported.Error() {
 		t.Fatalf("installed backend authorization was not rejected: %+v", refused)
 	}
 	restarted := reopenPluginRuntime(t, first, &cfg)
-	listed := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
+	listed := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
 	if len(listed.Data) != 1 {
 		t.Fatalf("restart lost the installation: %+v", listed.Data)
 	}
@@ -445,34 +530,37 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 	authorPluginPackage(t, source)
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
-	runtime.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
+	runtime.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
 		Name: "reviews", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: userURL},
-		HandshakeSeconds: 0,
-	}, "create-user-reviews")
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: userURL},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-user-reviews"))
 	installed := poMCPActivate(runtime, source)
-	user := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: "reviews"}
-	owned := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
-	userRef := protocol.ToolRef{Type: protocol.ToolRefMCP, Name: "record", Server: &user}
-	ownedRef := protocol.ToolRef{Type: protocol.ToolRefMCP, Name: "record", Server: &owned}
+	user := userServerKey("reviews")
+	owned := installedServerKey(installed.ID, "reviews")
+	conflict := func(id string) func(protocol.ToolID) bool {
+		return func(ref protocol.ToolID) bool {
+			return ref.Origin == protocol.ToolMCP && ref.Name == "record" && ref.ServerID == id && ref.Version != "" && ref.Fingerprint != ""
+		}
+	}
 	tools := runtime.poMCPTools(nil, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	var externalAlias, installedAlias, unrelated string
 	for _, tool := range tools {
 		switch {
-		case tool.Server == user && tool.Name == "record":
+		case tool.ServerID == user && tool.Name == "record":
 			externalAlias = tool.ModelName
-			if !slices.ContainsFunc(tool.NameConflicts, func(ref protocol.ToolRef) bool { return reflect.DeepEqual(ref, ownedRef) }) {
-				t.Fatalf("user tool diagnostic does not name the installation identity: %+v", tool.NameConflicts)
+			if !slices.ContainsFunc(tool.Conflicts, conflict(owned)) {
+				t.Fatalf("user tool diagnostic does not name the installation identity: %+v", tool.Conflicts)
 			}
-		case tool.Server == owned && tool.Name == "record":
+		case tool.ServerID == owned && tool.Name == "record":
 			installedAlias = tool.ModelName
-			if !slices.ContainsFunc(tool.NameConflicts, func(ref protocol.ToolRef) bool { return reflect.DeepEqual(ref, userRef) }) {
-				t.Fatalf("installation tool diagnostic does not name the user identity: %+v", tool.NameConflicts)
+			if !slices.ContainsFunc(tool.Conflicts, conflict(user)) {
+				t.Fatalf("installation tool diagnostic does not name the user identity: %+v", tool.Conflicts)
 			}
-		case tool.Server == owned && tool.Name == "summarize":
+		case tool.ServerID == owned && tool.Name == "summarize":
 			unrelated = tool.ModelName
-			if len(tool.NameConflicts) != 0 {
-				t.Fatalf("unrelated tool reports a conflict: %+v", tool.NameConflicts)
+			if len(tool.Conflicts) != 0 {
+				t.Fatalf("unrelated tool reports a conflict: %+v", tool.Conflicts)
 			}
 		default:
 			t.Fatalf("unexpected tool %+v", tool)
@@ -482,8 +570,8 @@ func TestPluginAcceptanceMCPSameNameAcrossOriginsPublishesDistinctToolAliases(t 
 		t.Fatalf("listing lacks a projected tool: %+v", tools)
 	}
 
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{})
+	ctx := t.Context()
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,26 +609,26 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	source := poMCPPackage(t, echoPackage(t, echoBackend(t, name, "record")))
 	authorPluginPackage(t, source)
 	current := poMCPOpen(t, cfg)
-	external := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginUser}, Name: name}
+	external := userServerKey(name)
 	connector := installExternalConnector(current)
-	current.must(delivery.MCPServersCreate, protocol.MCPServerCandidate{
+	current.must(delivery.MCPServersCreate, protocol.MCPServerDraft{
 		Name: name, Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: poMCPRemote(t, "record")},
-		HandshakeSeconds: 0,
-	}, "create-external")
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: poMCPRemote(t, "record")},
+		HandshakeMS: 5000,
+	}, fixtureCommandKey("create-external"))
 	installation := poMCPActivate(current, source)
-	backend := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installation.ID}, Name: name}
-	expectOwners := func(expected ...protocol.MCPServerID) {
+	backend := installedServerKey(installation.ID, name)
+	expectOwners := func(expected ...string) {
 		t.Helper()
-		current.poMCPTools(nil, func(tools []protocol.MCPTool) bool { return recordToolOwnedBy(tools, name, expected) })
+		current.poMCPTools(nil, func(tools []protocol.MCPTool) bool { return recordToolOwnedBy(tools, expected) })
 	}
 	expectOwners(external, backend)
-	current.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: connector.ID, Enabled: false}, "withdraw-external-connector")
+	current.must(delivery.PluginsSetEnablement, current.enablement(connector.ID, false), "withdraw-external-connector")
 	expectOwners(backend)
 	modelTools := current.poMCPTools(&backend, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	script.target.Store(modelTools[0].ModelName)
-	ctx := protocolLifecycleContext(t.Context())
-	session, err := current.api.CreateSession(ctx, protocol.CreateSessionRequest{})
+	ctx := t.Context()
+	session, err := current.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,13 +642,13 @@ func TestMCPInstallationAndExternalServerWithdrawIndependently(t *testing.T) {
 	}
 	current = reopenPluginRuntime(t, current, &cfg)
 	expectOwners(backend)
-	current.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: connector.ID, Enabled: true}, "restore-external-connector")
+	current.must(delivery.PluginsSetEnablement, current.enablement(connector.ID, true), "restore-external-connector")
 	expectOwners(backend, external)
-	current.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: false}, "disable-backend")
+	current.must(delivery.PluginsSetEnablement, current.enablement(installation.ID, false), fixtureCommandKey("disable-backend"))
 	expectOwners(external)
-	current.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installation.ID, Enabled: true}, "enable-backend")
+	current.must(delivery.PluginsSetEnablement, current.enablement(installation.ID, true), fixtureCommandKey("enable-backend"))
 	expectOwners(backend, external)
-	current.must(delivery.MCPServersDelete, current.userServerTarget(external), "remove-external")
+	current.must(delivery.MCPServersDelete, current.serverTarget(external), fixtureCommandKey("remove-external"))
 	expectOwners(backend)
 	current = reopenPluginRuntime(t, current, &cfg)
 	expectOwners(backend)
@@ -582,24 +670,24 @@ func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationR
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer remote.Close()
-	serverID := r.createUserServer(protocol.MCPServerCandidate{
+	serverID := r.createUserServer(protocol.MCPServerDraft{
 		Name: "signed", Enabled: true,
-		Connection:       protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: remote.URL, Headers: &protocol.MCPHeadersChange{Type: protocol.MCPSecretSet, Value: map[string]string{"X-Fixture-Key": secret}}},
-		HandshakeSeconds: 0,
+		Connection:  protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL, Headers: map[string]protocol.SecretEdit{"X-Fixture-Key": {Op: protocol.SecretSet, Value: new(secret)}}},
+		HandshakeMS: 5000,
 	}, "create-protected-remote")
 	select {
 	case <-seen:
 	case <-time.After(10 * time.Second):
 		t.Fatal("approved transport did not receive its header")
 	}
-	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: serverID},
-		"authorize-protected-remote").(*protocol.MCPAuthorizationAttemptRef)
-	attempt := awaitMCPAuthorization(t, r, ref.AttemptID)
-	if attempt.Status.Type != protocol.MCPAuthorizationAttemptFailed {
-		t.Fatalf("unavailable OAuth endpoint settled as %s", attempt.Status.Type)
+	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, r.serverTarget(serverID),
+		"authorize-protected-remote").(*protocol.MCPAuthorization)
+	attempt := awaitMCPAuthorization(t, r, ref.ID)
+	if attempt.State != protocol.MCPAuthorizationFailed {
+		t.Fatalf("unavailable OAuth endpoint settled as %s", attempt.State)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	restored, err := r.api.GetMCPAuthorizationAttempt(t.Context(), attempt.ID)
+	restored, err := r.authorization(t.Context(), attempt.ID)
 	if err != nil || !reflect.DeepEqual(restored, attempt) {
 		t.Fatalf("original authorization receipt lost: %+v %v", restored, err)
 	}
@@ -647,21 +735,21 @@ func (s *independentToolScript) Call(_ context.Context, req *chat.Request) (*cha
 	}
 	call := deferredToolCall(req, "find-independent-tool", chat.ToolCall{ID: "invoke-independent-tool", Name: name, Arguments: `{"value":"` + s.proof + `"}`})
 	msg := chat.NewAssistantMessage(chat.NewToolCallPart(call))
-	return chat.NewResponse(&chat.Output{Message: &msg, FinishReason: chat.FinishReasonToolCalls}, nil)
+	return chat.NewResponse(&msg, chat.FinishReasonToolCalls, nil)
 }
 
 // recordToolOwnedBy reports whether exactly the expected servers own the
-// "record" tool of the named server, with no conflict left for a sole owner.
-func recordToolOwnedBy(tools []protocol.MCPTool, name string, expected []protocol.MCPServerID) bool {
-	var owners []protocol.MCPServerID
+// "record" tool with no conflict left for a sole owner.
+func recordToolOwnedBy(tools []protocol.MCPTool, expected []string) bool {
+	var owners []string
 	for _, tool := range tools {
-		if tool.Server.Name != name || tool.Name != "record" {
+		if tool.Name != "record" {
 			continue
 		}
-		if len(expected) == 1 && len(tool.NameConflicts) > 0 {
+		if len(expected) == 1 && len(tool.Conflicts) > 0 {
 			return false
 		}
-		owners = append(owners, tool.Server)
+		owners = append(owners, tool.ServerID)
 	}
 	if len(owners) != len(expected) {
 		return false
@@ -672,4 +760,14 @@ func recordToolOwnedBy(tools []protocol.MCPTool, name string, expected []protoco
 		}
 	}
 	return true
+}
+
+func (r *poMCPRuntime) retiredInstallation(id string) protocol.UninstallPluginRequest {
+	r.t.Helper()
+	ctx, cancel := context.WithTimeout(r.t.Context(), lifecycleWaitBudget(r.t))
+	defer cancel()
+	if err := r.framework.WaitRetired(ctx, framehost.InstallationID(id)); err != nil {
+		r.t.Fatalf("retire disabled backend before uninstall: %v", err)
+	}
+	return r.uninstall(id)
 }

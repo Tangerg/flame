@@ -42,7 +42,7 @@ func openTerminalSession(
 		}
 		opened.steer = recovered
 		if pending, ok := authoring.PendingSessionRollback(sessionID); ok && pending.Restoration == nil {
-			opened.rollbackIssue = policy.Admit(pending.Replay)
+			_, opened.rollbackIssue = policy.Delivery(pending.Replay, true)
 			if opened.rollbackIssue == nil {
 				opened.rollbackIssue = errors.New("use /rollback retry to request the original receipt")
 			}

@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 type roleStore interface {
@@ -37,7 +38,7 @@ func (c *Coordinator) Role(ctx context.Context, kind RoleKind) (modelref.RoleSet
 
 func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.RoleSetting, complete operation.Reply[modelref.RoleSetting]) error {
 	var store roleStore
-	var validate func(context.Context, modelref.Role) error
+	var validate func(context.Context, flamemodel.Selection) error
 	switch kind {
 	case Utility:
 		store, validate = c.utilityRole, c.validateUtilityRole
@@ -46,8 +47,8 @@ func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.
 	default:
 		return ErrUnknownRole
 	}
-	if next.Role.Configured() {
-		if err := validate(ctx, next.Role); err != nil {
+	if next.Selection.Configured() {
+		if err := validate(ctx, next.Selection); err != nil {
 			return err
 		}
 	}
@@ -60,17 +61,17 @@ func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.
 	return nil
 }
 
-func (c *Coordinator) validateUtilityRole(ctx context.Context, role modelref.Role) error {
+func (c *Coordinator) validateUtilityRole(ctx context.Context, role flamemodel.Selection) error {
 	if _, _, err := c.configuredProvider(ctx, role.Provider()); err != nil {
 		return err
 	}
-	if err := c.utilityValidator.ValidateChatModel(ctx, role.Provider(), role.Model()); err != nil {
+	if err := c.utilityValidator.ValidateChatModel(ctx, role); err != nil {
 		return fmt.Errorf("models: utility model %q on %q: %w", role.Model(), role.Provider(), err)
 	}
 	return nil
 }
 
-func (c *Coordinator) validateEmbeddingRole(ctx context.Context, role modelref.Role) error {
+func (c *Coordinator) validateEmbeddingRole(ctx context.Context, role flamemodel.Selection) error {
 	meta, _, err := c.configuredProvider(ctx, role.Provider())
 	if err != nil {
 		return err
@@ -78,7 +79,7 @@ func (c *Coordinator) validateEmbeddingRole(ctx context.Context, role modelref.R
 	if !meta.Embedding().Supported() {
 		return fmt.Errorf("%w: provider %q", ErrEmbeddingUnsupported, role.Provider())
 	}
-	if err := c.embeddingValidator.ValidateEmbeddingModel(ctx, role.Provider(), role.Model()); err != nil {
+	if err := c.embeddingValidator.ValidateEmbeddingModel(ctx, role); err != nil {
 		return fmt.Errorf("models: build embedding model %q on %q: %w", role.Model(), role.Provider(), err)
 	}
 	return nil

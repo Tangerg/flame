@@ -20,7 +20,7 @@ export function useSkillSearch(viewport: RefObject<HTMLDivElement | null>) {
     matching(rows: SkillRecord[]): SkillRecord[] {
       const needle = query.toLocaleLowerCase();
       return rows.filter((item) =>
-        `${item.name} ${item.description ?? ""} ${"scope" in item ? item.scope : "lifecycle" in item ? item.lifecycle : ""}`
+        `${item.name} ${item.description ?? ""} ${item.scope} ${"state" in item ? item.state : ""}`
           .toLocaleLowerCase()
           .includes(needle),
       );
