@@ -7,8 +7,8 @@ import {
   useTransformComponent,
   type ReactZoomPanPinchContentRef,
 } from "react-zoom-pan-pinch";
-import { ZoomIn, ZoomOut, Maximize } from "@flame/icons/react";
-import { selectionTransition } from "./selection-motion";
+import { FitToView, ZoomIn, ZoomOut } from "@flame/icons/react";
+import { selectionDurationMs } from "./selection-motion";
 import {
   color,
   radius,
@@ -16,7 +16,6 @@ import {
   surface,
   type as typeStep,
 } from "./tokens.stylex";
-import { Button } from "./button";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
 export interface ImageSource {
@@ -30,6 +29,7 @@ export interface ImageViewportLabels {
   zoomIn: string;
   zoomOut: string;
   fit: string;
+  actualSize?: string;
 }
 const styles = stylex.create({
   frame: {
@@ -53,23 +53,24 @@ const styles = stylex.create({
     maxHeight: "none",
     borderRadius: radius.lg,
   },
+  controls: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1,
+  },
   tray: {
     borderRadius: `calc(${radius.button} + ${space.s1})`,
     position: "absolute",
     bottom: space.s3,
     left: "50%",
     zIndex: 1,
-    display: "flex",
     translate: "-50% 0",
-    alignItems: "center",
-    gap: space.s1,
     backgroundColor: surface.mediaScrim,
     padding: space.s1,
     color: color.onMedia,
   },
   zoomReset: {
     fontVariantNumeric: "tabular-nums",
-    height: "var(--control-height-xl)",
     minWidth: space.s16,
   },
 });
@@ -87,84 +88,73 @@ export const mediaButton = stylex.create({
   },
 });
 
-function Controls({ labels }: { labels: ImageViewportLabels }) {
+export function ZoomControls({
+  labels,
+  media = false,
+}: {
+  labels: ImageViewportLabels;
+  media?: boolean;
+}) {
   const controls = useControls();
-  const percentage = useTransformComponent(({ state }) =>
-    Math.round(state.scale * 100),
-  );
+  const scale = useTransformComponent(({ state }) => state.scale);
+  const { minScale, maxScale } = controls.instance.setup;
+  const percentage = Math.round(scale * 100) + "%";
+  const button = {
+    size: media ? "lg" : "md",
+    variant: "ghost",
+    ...stylex.props(media && mediaButton.tray),
+  } as const;
+
   return (
-    <div {...stylex.props(styles.tray, typeStep.uiSm)}>
-      <Tooltip>
-        <Button
-          aria-label={labels.zoomOut}
-          onClick={() =>
-            void controls.zoomOut(
-              undefined,
-              selectionTransition.duration === 0 ? 0 : undefined,
-            )
-          }
-          variant="ghost"
-          isIconOnly
-          size="lg"
-          {...stylex.props(mediaButton.tray)}
-        >
-          <Icon glyph={ZoomOut} size="md" />
-        </Button>
-        <Tooltip.Content>{labels.zoomOut}</Tooltip.Content>
-      </Tooltip>
-      <Button
-        onClick={() =>
-          void controls.centerView(
-            1,
-            selectionTransition.duration === 0 ? 0 : undefined,
-          )
-        }
-        variant="ghost"
-        size="lg"
-        {...stylex.props(mediaButton.tray, styles.zoomReset)}
+    <div
+      {...stylex.props(styles.controls, media && styles.tray, typeStep.uiSm)}
+    >
+      <Tooltip.Button
+        {...button}
+        aria-label={labels.zoomOut}
+        disabled={scale <= minScale}
+        onClick={() => void controls.zoomOut(undefined, selectionDurationMs())}
+        isIconOnly
       >
-        {percentage}%
-      </Button>
-      <Tooltip>
-        <Button
-          aria-label={labels.zoomIn}
-          onClick={() =>
-            void controls.zoomIn(
-              undefined,
-              selectionTransition.duration === 0 ? 0 : undefined,
-            )
-          }
-          variant="ghost"
-          isIconOnly
-          size="lg"
-          {...stylex.props(mediaButton.tray)}
-        >
-          <Icon glyph={ZoomIn} size="md" />
-        </Button>
-        <Tooltip.Content>{labels.zoomIn}</Tooltip.Content>
-      </Tooltip>
-      <Tooltip>
-        <Button
-          aria-label={labels.fit}
-          onClick={() =>
-            void controls.fitToView(
-              selectionTransition.duration === 0
-                ? { maxScale: 1, animationTime: 0 }
-                : { maxScale: 1 },
-            )
-          }
-          variant="ghost"
-          isIconOnly
-          size="lg"
-          {...stylex.props(mediaButton.tray)}
-        >
-          <Icon glyph={Maximize} size="md" />
-        </Button>
-        <Tooltip.Content>{labels.fit}</Tooltip.Content>
-      </Tooltip>
+        <Icon glyph={ZoomOut} />
+      </Tooltip.Button>
+      <Tooltip.Button
+        {...button}
+        aria-label={
+          labels.actualSize ? percentage + ", " + labels.actualSize : percentage
+        }
+        hint={labels.actualSize ?? "100%"}
+        onClick={() => void controls.centerView(1, selectionDurationMs())}
+        {...stylex.props(media && mediaButton.tray, styles.zoomReset)}
+      >
+        {percentage}
+      </Tooltip.Button>
+      <Tooltip.Button
+        {...button}
+        aria-label={labels.zoomIn}
+        disabled={scale >= maxScale}
+        onClick={() => void controls.zoomIn(undefined, selectionDurationMs())}
+        isIconOnly
+      >
+        <Icon glyph={ZoomIn} />
+      </Tooltip.Button>
+      <Tooltip.Button
+        {...button}
+        aria-label={labels.fit}
+        onClick={() =>
+          void controls.fitToView({
+            maxScale: 1,
+            animationTime: selectionDurationMs(),
+          })
+        }
+        isIconOnly
+      >
+        <Icon glyph={FitToView} />
+      </Tooltip.Button>
     </div>
   );
 }
+
 // Keys inside the camera pan and zoom the image instead of moving between images.
 export function isImageCameraTarget(target: EventTarget | null): boolean {
   return (
@@ -234,7 +224,7 @@ export function ImageViewport({
             {...stylex.props(styles.image)}
           />
         </TransformComponent>
-        <Controls labels={labels} />
+        <ZoomControls labels={labels} media />
       </TransformWrapper>
     </div>
   );

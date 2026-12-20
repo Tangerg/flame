@@ -4,7 +4,15 @@ import {
   failureText,
 } from "@flame/component-sdk";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { catalogs, styles, ShareButton, Snapshot, sendText } from "./surface";
+import {
+  catalogs,
+  styles,
+  ConsoleToggle,
+  ShareButton,
+  Snapshot,
+  sendText,
+  useLaunchFocus,
+} from "./surface";
 import { Terminal } from "@xterm/xterm";
 import { SearchAddon } from "@xterm/addon-search";
 import {
@@ -15,17 +23,50 @@ import {
 } from "./terminal-screen";
 import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
-import { Folder } from "@flame/icons/react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronUp,
+  Columns,
+  FileTerminal,
+  Folder,
+  FontDecrease,
+  FontIncrease,
+  Link,
+  Pencil,
+  Plus,
+  RectangleHorizontal,
+  Rows,
+  Search,
+  TextSelect,
+  X,
+} from "@flame/icons/react";
 import {
   Button,
+  type ButtonProps,
   Icon,
   Input,
+  SearchField,
+  handoffFocus,
+  isImeKey,
   ToggleButton,
+  Tooltip,
   useContentVisible,
 } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useConsoleChannel } from "./channel";
+
+const terminalStyles = `${terminalCSS}
+[data-terminal-split-icon="columns"] { display: none; }
+/* Two 310px terminals and the gap between them. */
+@container flame-terminal (min-width: 628px) {
+  [data-terminal-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-terminal-split-icon="columns"] { display: block; }
+  [data-terminal-split-icon="rows"] { display: none; }
+}
+`;
+
 export function TerminalView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
@@ -48,6 +89,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const [tabs, setTabs] = useState<Tab[]>([{ id: 1, process: 0 }]);
   const [selected, select] = useState(1);
   const [split, setSplit] = useState<number>();
+  const renameButton = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const current = tabs.find((tab) => tab.id === selected)!;
   const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
@@ -59,8 +101,11 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
     setRenaming(false);
   }
   return (
-    <section style={styles.pane} aria-label={t("terminal")}>
-      <style>{terminalCSS}</style>
+    <section
+      style={{ ...styles.pane, container: "flame-terminal / inline-size" }}
+      aria-label={t("terminal")}
+    >
+      <style>{terminalStyles}</style>
       <div style={styles.toolbar}>
         {tabs.map((tab) => (
           <ToggleButton
@@ -83,32 +128,46 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             ) : null}
           </ToggleButton>
         ))}
-        <Button
+        <Tooltip.Button
           size="sm"
           variant="ghost"
+          isIconOnly
           aria-label={t("newTerminal")}
           onClick={() => add(false)}
         >
-          ＋
-        </Button>
-        <Button
+          <Icon glyph={Plus} />
+        </Tooltip.Button>
+        <Tooltip.Button
           size="sm"
           variant="ghost"
+          isIconOnly
+          aria-label={split ? t("single") : t("split")}
           onClick={() => {
             if (split) setSplit(undefined);
             else if (tabs.length === 1) add(true);
             else setSplit(tabs.find((tab) => tab.id !== selected)?.id);
           }}
         >
-          {split ? t("single") : t("split")}
-        </Button>
-        <Button
+          {split ? (
+            <Icon glyph={RectangleHorizontal} />
+          ) : (
+            <>
+              <Icon glyph={Rows} data-terminal-split-icon="rows" />
+              <Icon glyph={Columns} data-terminal-split-icon="columns" />
+            </>
+          )}
+        </Tooltip.Button>
+        <Tooltip.Button
           size="sm"
           variant="ghost"
+          isIconOnly
+          ref={renameButton}
+          aria-expanded={renaming}
+          aria-label={t("rename")}
           onClick={() => setRenaming(!renaming)}
         >
-          {t("rename")}
-        </Button>
+          <Icon glyph={Pencil} />
+        </Tooltip.Button>
         {tabs.length > 1 && (
           <Button
             size="sm"
@@ -139,6 +198,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
                 tab.id === selected ? { ...tab, name: name || undefined } : tab,
               ),
             );
+            handoffFocus(event.currentTarget, renameButton.current);
             setRenaming(false);
           }}
         >
@@ -146,23 +206,27 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             name="name"
             autoFocus
             defaultValue={title(current)}
+            onFocus={(event) => event.currentTarget.select()}
             maxLength={60}
             aria-label={t("rename")}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setRenaming(false);
+              if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              handoffFocus(event.currentTarget, renameButton.current);
+              setRenaming(false);
             }}
           />
         </form>
       )}
       <div
+        data-terminal-split={split ? "" : undefined}
         style={{
           flex: 1,
           display: "grid",
           minHeight: 0,
           gap: space.s2,
-          gridTemplateColumns: split
-            ? "repeat(auto-fit,minmax(min(310px,100%),1fr))"
-            : "minmax(0,1fr)",
+          gridAutoColumns: "minmax(0,1fr)",
           gridAutoRows: "minmax(0,1fr)",
         }}
       >
@@ -246,10 +310,12 @@ function TerminalPane({
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
+  const snapshotTrigger = useRef<HTMLElement>(null);
   const [snapshot, setSnapshot] = useState<{ label: string; text: string }>();
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
   const search = useRef<SearchAddon | null>(null);
+  const findInput = useRef<HTMLInputElement>(null);
   const queued = useRef(0);
   const written = useRef(0);
   const initial = useRef(start);
@@ -267,7 +333,6 @@ function TerminalPane({
     context,
     "terminal",
     (message) => {
-      if (message.type === "ready" && visible) terminal.current?.focus();
       if (message.type === "output" && terminal.current) {
         const seq = message.seq;
         if (seq <= queued.current) {
@@ -287,6 +352,12 @@ function TerminalPane({
     labels,
   );
   const ready = state?.phase === "ready";
+  const connectionButton = useRef<HTMLButtonElement>(null);
+  useLaunchFocus(
+    ready,
+    () => findInput.current ?? terminal.current?.textarea,
+    connectionButton,
+  );
   const reminder = useRef<AbortController | null>(null);
   function cancelReminder() {
     reminder.current?.abort();
@@ -380,15 +451,22 @@ function TerminalPane({
       completed,
       () => setIntegrated(true),
     );
-    const changed = screen.onSelectionChange(() =>
-      setSelected(screen.hasSelection()),
-    );
+    const changed = screen.onSelectionChange(() => {
+      // A search that reselects the same range may only emit the initial clear.
+      queueMicrotask(() => {
+        if (terminal.current === screen) setSelected(screen.hasSelection());
+      });
+    });
     screen.attachCustomKeyEventHandler((event) => {
       if (
         (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
         event.key.toLowerCase() === "f"
       ) {
-        if (event.type === "keydown") setSearching(true);
+        if (event.type === "keydown") {
+          setSearching(true);
+          findInput.current?.focus();
+          findInput.current?.select();
+        }
         event.preventDefault();
         return false;
       }
@@ -455,12 +533,14 @@ function TerminalPane({
 
   function find(value: string, previous = false) {
     setQuery(value);
-    setFound(
-      !value ||
-        !!(previous
-          ? search.current?.findPrevious(value)
-          : search.current?.findNext(value)),
-    );
+    const match = previous
+      ? search.current?.findPrevious(value)
+      : search.current?.findNext(value);
+    setFound(!value || !!match);
+  }
+  function closeFind() {
+    setSearching(false);
+    terminal.current?.focus();
   }
   const reconnect = () => {
     const screen = terminal.current;
@@ -469,8 +549,28 @@ function TerminalPane({
     lastSize.current = screen.cols + "x" + screen.rows;
     open({ width: screen.cols, height: screen.rows }, true);
   };
-  const capture = (label: string, text: string, at = cwd) => {
+  const connecting = state?.phase === "connecting";
+  const connection: ButtonProps = ready
+    ? {
+        variant: "ghost",
+        children: t("detach"),
+        onClick: () => send({ type: "detach" }),
+      }
+    : state?.phase === "detached"
+      ? { variant: "primary", children: t("reconnect"), onClick: reconnect }
+      : {
+          variant: "tertiary",
+          children: connecting ? t("opening") : t("openTerminal"),
+          onClick: startNew,
+        };
+  const capture = (
+    trigger: HTMLElement,
+    label: string,
+    text: string,
+    at = cwd,
+  ) => {
     if (!text) return;
+    snapshotTrigger.current = trigger;
     setFeedback("");
     setSnapshot({ label: title + " · " + label, text: at + "\n" + text });
   };
@@ -487,8 +587,9 @@ function TerminalPane({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() =>
+            onClick={(event) =>
               capture(
+                event.currentTarget,
                 t("command") + " · " + t("status") + " " + last.status,
                 last.clipped ? t("clipped") + "\n" + last.text : last.text,
                 last.directory,
@@ -498,79 +599,107 @@ function TerminalPane({
             {t("status")} {last.status}
           </Button>
         )}
-        <Button
+        <Tooltip.Button
           size="sm"
           variant="ghost"
-          onClick={() => setSearching(!searching)}
+          isIconOnly
+          aria-label={t("find")}
+          aria-expanded={searching}
+          onClick={() => (searching ? closeFind() : setSearching(true))}
         >
-          {t("find")}
-        </Button>
-        {ready ? (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => send({ type: "detach" })}
-            >
-              {t("detach")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={close}>
-              {t("close")}
-            </Button>
-          </>
-        ) : (
-          <>
-            {state?.phase === "detached" && (
-              <Button size="sm" variant="primary" onClick={reconnect}>
-                {t("reconnect")}
-              </Button>
-            )}
-            {state?.phase !== "detached" && (
-              <Button
-                size="sm"
-                variant="tertiary"
-                disabled={state?.phase === "connecting"}
-                onClick={startNew}
-              >
-                {state?.phase === "connecting"
-                  ? t("opening")
-                  : t("openTerminal")}
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-      {searching && (
-        <div style={styles.toolbar}>
-          <Input
-            autoFocus
-            aria-label={t("find")}
-            value={query}
-            onChange={(event) => find(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Enter") find(query, event.shiftKey);
-              if (event.key === "Escape") {
-                setSearching(false);
-                terminal.current?.focus();
-              }
-            }}
-          />
-          <Button size="sm" variant="ghost" onClick={() => find(query, true)}>
-            {t("previous")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => find(query)}>
-            {t("next")}
-          </Button>
-          {!found && <span role="status">{t("empty")}</span>}
+          <Icon glyph={Search} />
+        </Tooltip.Button>
+        <Button
+          ref={connectionButton}
+          size="sm"
+          {...connection}
+          autoFocus={visible && start && !state}
+          isPending={connecting}
+        />
+        {ready && (
           <Button
             size="sm"
             variant="ghost"
-            aria-label={t("closeFind")}
-            onClick={() => setSearching(false)}
+            onClick={(event) => {
+              handoffFocus(event.currentTarget, connectionButton.current);
+              close();
+            }}
           >
-            ×
+            {t("close")}
           </Button>
+        )}
+      </div>
+      {searching && (
+        <div
+          style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}
+          onKeyDownCapture={(event) => {
+            if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeFind();
+          }}
+        >
+          <SearchField
+            variant="secondary"
+            style={{ flex: 1, minWidth: 0 }}
+            value={query}
+            onValueChange={(value) => find(value)}
+          >
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                ref={findInput}
+                autoFocus
+                aria-label={t("find")}
+                placeholder={t("find")}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                onFocus={(event) => event.currentTarget.select()}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || isImeKey(event.nativeEvent))
+                    return;
+                  event.preventDefault();
+                  find(query, event.shiftKey);
+                }}
+              />
+              <span role="status" style={styles.findStatus}>
+                {found ? "" : t("empty")}
+              </span>
+            </SearchField.Group>
+          </SearchField>
+          <Tooltip.Button
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            aria-label={t("previous")}
+            shortcut="⇧⏎"
+            disabled={!query}
+            onClick={() => find(query, true)}
+          >
+            <Icon glyph={ChevronUp} />
+          </Tooltip.Button>
+          <Tooltip.Button
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            aria-label={t("next")}
+            shortcut="⏎"
+            disabled={!query}
+            onClick={() => find(query)}
+          >
+            <Icon glyph={ChevronDown} />
+          </Tooltip.Button>
+          <Tooltip.Button
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            aria-label={t("closeFind")}
+            shortcut="Esc"
+            onClick={closeFind}
+          >
+            <Icon glyph={X} />
+          </Tooltip.Button>
         </div>
       )}
       {origins && (
@@ -600,22 +729,20 @@ function TerminalPane({
       )}
       <div ref={holder} style={styles.terminal} />
       {(ready || queued.current > 0) && (
-        <div style={styles.toolbar}>
+        <div style={{ ...styles.toolbar, gap: space.s1 }}>
           {ready && integrated && (
-            <ToggleButton
-              size="sm"
-              variant="ghost"
+            <ConsoleToggle
+              glyph={Bell}
+              label={armed ? t("waiting") : t("notify")}
               pressed={armed}
               disabled={asking}
               onPressedChange={() => void toggleReminder()}
-            >
-              {armed ? t("waiting") : t("notify")}
-            </ToggleButton>
+            />
           )}
           {context.views && (
-            <ToggleButton
-              size="sm"
-              variant="ghost"
+            <ConsoleToggle
+              glyph={Link}
+              label={t("links")}
               pressed={!!origins}
               onPressedChange={(show) =>
                 setOrigins(
@@ -624,15 +751,13 @@ function TerminalPane({
                     : undefined,
                 )
               }
-            >
-              {t("links")}
-            </ToggleButton>
+            />
           )}
           {failure && (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
+              onClick={(event) => {
                 const screen = terminal.current;
                 if (!screen) return;
                 if (
@@ -640,6 +765,7 @@ function TerminalPane({
                   screen.buffer.active.type !== "normal"
                 )
                   capture(
+                    event.currentTarget,
                     t("status") + " " + failure.status,
                     failure.text,
                     failure.directory,
@@ -653,49 +779,61 @@ function TerminalPane({
               {t("jump")}
             </Button>
           )}
-          <Button
+          <Tooltip.Button
             size="sm"
             variant="ghost"
-            aria-label={t("zoom") + " −"}
+            isIconOnly
+            aria-label={t("decreaseText")}
             disabled={fontSize <= 9}
             onClick={() => setFontSize((n) => n - 1)}
           >
-            −
-          </Button>
-          <Button
+            <Icon glyph={FontDecrease} />
+          </Tooltip.Button>
+          <Tooltip.Button
             size="sm"
             variant="ghost"
-            aria-label={t("zoom") + " +"}
+            isIconOnly
+            aria-label={t("increaseText")}
             disabled={fontSize >= 28}
             onClick={() => setFontSize((n) => n + 1)}
           >
-            ＋
-          </Button>
+            <Icon glyph={FontIncrease} />
+          </Tooltip.Button>
           {context.composer && (
             <>
-              <Button
+              <Tooltip.Button
                 size="sm"
                 variant="ghost"
+                isIconOnly
+                aria-label={t("previewSelection")}
+                style={{ marginInlineStart: "auto" }}
                 disabled={!selected}
-                onClick={() =>
+                onClick={(event) =>
                   capture(
+                    event.currentTarget,
                     t("selection"),
                     terminal.current?.getSelection() ?? "",
                   )
                 }
               >
-                {t("selection")}
-              </Button>
-              <Button
+                <Icon glyph={TextSelect} />
+              </Tooltip.Button>
+              <Tooltip.Button
+                isIconOnly
+                aria-label={t("previewOutput")}
                 size="sm"
                 variant="ghost"
-                onClick={() => {
+                onClick={(event) => {
                   if (terminal.current)
-                    capture(t("screen"), screenText(terminal.current));
+                    capture(
+                      event.currentTarget,
+                      t("screen"),
+                      screenText(terminal.current),
+                    );
                 }}
               >
-                {t("screen")}
-              </Button>
+                <Icon glyph={FileTerminal} />
+              </Tooltip.Button>
               {ready && (
                 <ShareButton
                   label={t("raw")}
@@ -715,8 +853,10 @@ function TerminalPane({
       {snapshot && (
         <Snapshot
           value={snapshot}
+          trigger={snapshotTrigger}
+          returnFocus={() => findInput.current ?? terminal.current?.textarea}
           dismiss={() => setSnapshot(undefined)}
-          added={setFeedback}
+          onFeedback={setFeedback}
           context={context}
           locale={locale}
         />

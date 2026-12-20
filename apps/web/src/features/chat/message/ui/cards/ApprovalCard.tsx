@@ -8,6 +8,7 @@ import type { Interrupt } from "@flame/runtime-client/wire";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { Icon, Surface, Well } from "@/ui/index";
+import { retainDraftFocus } from "@/ui/agent/index";
 import { Button, Disclosure, Dropdown, toneInk, vocab } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
@@ -18,7 +19,7 @@ import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
   title: {
     display: "flex",
-    alignItems: "baseline",
+    alignItems: "center",
     flexWrap: "wrap",
     columnGap: space.s3,
     rowGap: space.s1,
@@ -132,7 +133,11 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
       <div {...stylex.props(ms.cardHead)}>
         <div {...stylex.props(ac.title)}>
           <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
-            <Icon name={toolIconFor(tool)} size="md" {...stylex.props(vocab.hold, vocab.muted)} />
+            <Icon
+              name={toolIconFor(tool, path)}
+              size="md"
+              {...stylex.props(vocab.hold, vocab.muted)}
+            />
             <span {...stylex.props(vocab.wrapText)}>{headline}</span>
           </div>
           {!workspaceCommand && (
@@ -243,6 +248,7 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
           size="sm"
           disabled={disabled}
           focusableWhenDisabled
+          onMouseDown={retainDraftFocus}
           onClick={decline}
         >
           {t("approval.action.deny")}
@@ -252,6 +258,7 @@ export function ApprovalCard({ sessionId, resumeRunId, request }: Props) {
           size="sm"
           disabled={disabled}
           focusableWhenDisabled
+          onMouseDown={retainDraftFocus}
           onClick={() => approve()}
         >
           {t("approval.action.allowOnce")}

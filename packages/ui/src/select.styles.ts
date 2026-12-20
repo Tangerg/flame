@@ -92,12 +92,6 @@ const styles = stylex.create({
       color: "var(--field-placeholder, var(--muted))",
       transition:
         "rotate 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-      width: {
-        ':is([data-slot="select-default-indicator"])': "1rem",
-      },
-      height: {
-        ':is([data-slot="select-default-indicator"])': "1rem",
-      },
     },
   },
   popover: {

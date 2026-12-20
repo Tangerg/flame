@@ -133,15 +133,12 @@ const styles = stylex.create({
       color: "var(--search-icon-ink, var(--field-placeholder, var(--muted)))",
       marginInlineStart: "0.75rem",
       marginInlineEnd: 0,
-      width: "1rem",
-      height: "1rem",
     },
   },
   clearButton: {
     "@layer components": {
       marginInlineEnd: "0.5rem",
       "--close-button-size": "1.25rem",
-      "--close-button-icon-size": "0.75rem",
       flexShrink: 0,
     },
   },

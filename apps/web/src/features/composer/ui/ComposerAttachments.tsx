@@ -26,7 +26,7 @@ import {
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ReferenceBody } from "@/features/composer/public/ReferenceBody";
+import { ReferenceBody, useReferencePresentation } from "@/features/composer/public/ReferenceBody";
 
 const textPreviewSegmenter = new Intl.Segmenter();
 const TEXT_PREVIEW_GRAPHEMES = 64;
@@ -154,7 +154,7 @@ export function ComposerAttachments({
         }
         return (
           <Chip
-            icon="file-text"
+            icon="file-image"
             kind="attached"
             title={status}
             onClose={remove}
@@ -168,11 +168,16 @@ export function ComposerAttachments({
   };
   return (
     <>
-      <span role="status" className="sr-only">
-        {parts
-          .filter((part) => part.kind === "image")
-          .map(imageStatus)
-          .join(" ")}
+      <span role="status" aria-atomic="false" className="sr-only">
+        {parts.map((part) =>
+          part.kind === "text" ? null : (
+            <span key={part.id}>
+              {part.kind === "image"
+                ? imageStatus(part)
+                : t("composer.reference.added", { name: part.label })}
+            </span>
+          ),
+        )}
       </span>
       {parts.length > 0 && (
         <div data-slot="composer-attachments" {...stylex.props(composerStyles.tray)}>
@@ -219,6 +224,7 @@ function ImageThumb({
           close: t("message.image.close"),
           description: t("message.image.description"),
           fit: t("message.image.fit"),
+          actualSize: t("message.media.centerActualSize"),
           zoomIn: t("message.image.zoomIn"),
           zoomOut: t("message.image.zoomOut"),
         }}
@@ -241,7 +247,7 @@ function ImageThumb({
           isIconOnly
           size="sm"
         >
-          <Icon glyph={iconGlyph("x")} size="xs" />
+          <Icon glyph={iconGlyph("x")} size="sm" />
         </Button>
         <Tooltip.Content>{t("composer.removeImage", { name })}</Tooltip.Content>
       </Tooltip>
@@ -260,10 +266,11 @@ function ReferenceChip({
   const t = useT();
   const [open, setOpen] = useState(false);
   const openSource = useRef<(() => void) | null>(null);
+  const presentation = useReferencePresentation(reference.text);
   return (
     <>
       <Chip
-        icon="crosshair"
+        icon={presentation.icon}
         kind="attached"
         title={t("composer.reference.review")}
         onOpen={() => setOpen(true)}
@@ -293,7 +300,7 @@ function ReferenceChip({
                 {...stylex.props([composerStyles.referenceText, face.mono, typeStep.code])}
               >
                 <ReferenceBody
-                  text={reference.text}
+                  reference={presentation}
                   onNavigate={(navigate) => {
                     openSource.current = navigate;
                     setOpen(false);

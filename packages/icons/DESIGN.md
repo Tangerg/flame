@@ -42,10 +42,12 @@ Compare the whole sequence at 14px and both master sizes.
   and battery levels at the same cell. Each change must read in one color.
 - Put the search handle at the lower right. Reuse `search-corner` for a
   search scoped to another object. Keep the lens and outer contour still
-  across zoom actions.
+  across zoom actions. Keep the corners of Maximize for Fit to View, with
+  the entire object visible inside them.
 - A clock inside a message or folder identifies checkpoint scope. Use a
   history arrow for restore and a clockwise arrow for rerun. Reserve the
   skip arrow and bar for media.
+- Keep the same A and horizontal stroke for both font size actions.
 - Align heading baselines and chart axes. Keep the series identifiable
   when switching between line and area.
 

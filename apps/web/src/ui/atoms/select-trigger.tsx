@@ -41,6 +41,7 @@ export function SelectTrigger({
   className,
   ...props
 }: SelectTriggerProps) {
+  const expanded = props["aria-expanded"];
   const styled = stylex.props(styles.trigger, Boolean(detail) && styles.withDetail, extra);
   return (
     <ButtonPrimitive
@@ -63,7 +64,10 @@ export function SelectTrigger({
           {detail}
         </span>
       )}
-      <span data-slot="select-indicator" className={slots.indicator()}>
+      <span
+        data-slot="select-indicator"
+        className={slots.indicator(expanded === true || expanded === "true")}
+      >
         <Icon name="chevron-down" size="sm" />
       </span>
     </ButtonPrimitive>

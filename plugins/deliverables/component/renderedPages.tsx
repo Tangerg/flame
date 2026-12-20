@@ -1,3 +1,4 @@
+import { X } from "@flame/icons/react";
 import { ASSET_MIME } from "../contracts/media";
 import { useEffect, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
@@ -10,6 +11,7 @@ import {
   Form,
   FormActions,
   FormField,
+  Icon,
   Metadata,
   RecordBody,
   RecordGroup,
@@ -361,7 +363,8 @@ export function RenderedPages({
                   aria-label={t("review.removePage", { page: number })}
                   variant="ghost"
                 >
-                  {t("preview.page", { page: number })} ×
+                  {t("preview.page", { page: number })}
+                  <Icon glyph={X} size="sm" />
                 </Button>
               ))}
             </Toolbar>

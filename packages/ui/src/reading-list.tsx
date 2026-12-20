@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -251,8 +252,12 @@ function useFocusedControlVisible({
         clientHeight -
         Math.max(8, parseFloat(scrollPaddingBottom) || 0);
       const bounds = focusedControlBounds(active, row, end - start);
+      // Clicking prose focuses the message itself. A message taller than the
+      // viewport already exposes the clicked passage, even in its middle.
+      const taller = bounds.bottom - bounds.top > end - start;
+      if (taller && bounds.top < end && bounds.bottom > start) return;
       const delta =
-        bounds.top < start || bounds.bottom - bounds.top > end - start
+        bounds.top < start || taller
           ? bounds.top - start
           : Math.max(0, bounds.bottom - end);
       if (Math.abs(delta) <= 0.5) return;
@@ -369,6 +374,18 @@ export function ReadingList<T>({
   const rowSelector = `[data-reading-key][data-reading-owner="${CSS.escape(ownerId)}"]`;
   const root = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<ReadingListHandle | null>(null);
+  // Let end-following own size changes during an animated jump. Corrections
+  // for newly measured rows can otherwise pull the viewport back from the end.
+  // Keep data anchoring for prepended history.
+  const followsEnd = useSyncExternalStore(
+    useCallback(
+      (notify: () => void) =>
+        list?.getState().listen("isFollowingEnd", notify) ?? (() => {}),
+      [list],
+    ),
+    () => list?.getState().isFollowingEnd ?? false,
+    () => false,
+  );
   const currentList = useRef<ReadingListHandle | null>(null);
   const resumeFollowing = useRef<ReadingListHandle | null>(null);
   const [windowed, setWindowed] = useState<{
@@ -580,7 +597,10 @@ export function ReadingList<T>({
         keyExtractor={keyExtractor}
         estimatedItemSize={160}
         recycleItems={false}
-        maintainVisibleContentPosition
+        maintainVisibleContentPosition={{
+          data: true,
+          size: focused !== null || !followsEnd,
+        }}
         maintainScrollAtEnd={focused === null && FOLLOW_END}
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
         onReady={initialEnd.onReady}

@@ -46,15 +46,6 @@ const styles = stylex.create({
       justifyContent: "center",
       padding: "0.25rem",
       userSelect: "none",
-      boxSizing: {
-        ':where(*) [data-slot="alert-default-icon"]': "content-box",
-      },
-      width: {
-        ':where(*) [data-slot="alert-default-icon"]': "1rem",
-      },
-      height: {
-        ':where(*) [data-slot="alert-default-icon"]': "1rem",
-      },
       color: "var(--alert-ink, var(--foreground))",
     },
   },

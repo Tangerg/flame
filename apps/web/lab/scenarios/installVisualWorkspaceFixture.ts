@@ -56,6 +56,7 @@ import {
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
   type WorkspaceFileContent,
+  type WorkspaceFileRead,
   type WorkspaceFileEntry,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
@@ -358,6 +359,7 @@ function visualEntry(
 function workspaceDataPlugin(
   readDiff: (signal?: AbortSignal) => Promise<Diff>,
   runtimeClient: () => FlameClient,
+  connectionGeneration: VisualClient["stream"]["connectionGeneration"],
   state: VisualWorkspaceState,
   directoryState?: VisualDirectoryState,
 ): AnyPlugin {
@@ -602,7 +604,7 @@ function workspaceDataPlugin(
 
       ctx.contributions.add(DATA_PROVIDER, {
         key: WORKSPACE_READ_FILE_KEY,
-        fetcher: async (params) => {
+        fetcher: async (params): Promise<WorkspaceFileRead> => {
           const request = params as WorkspaceReadFileQuery;
           const prefix = (request.cwd ?? VISUAL_WORKSPACE_PATH) + "/";
           const fullPath = request.path.startsWith("/") ? request.path : prefix + request.path;
@@ -617,7 +619,9 @@ function workspaceDataPlugin(
               data: { type: "unsupported_mime" },
             });
           }
-          return visualFileRange(request, fullPath, visualFileText(path));
+          const connection = connectionGeneration();
+          const file = await visualFileRange(request, fullPath, visualFileText(path));
+          return { file, connection };
         },
       });
     },
@@ -814,7 +818,13 @@ export async function installVisualWorkspaceFixture(
     pluginManagementPane,
     createVisualNotifier(visual.messages),
     visualShortcuts,
-    workspaceDataPlugin(readDiff, runtimeClient, state, directoryState),
+    workspaceDataPlugin(
+      readDiff,
+      runtimeClient,
+      visual.stream.connectionGeneration,
+      state,
+      directoryState,
+    ),
     ...(directoryState === "refresh-error"
       ? [createWorkspaceEventsPlugin(visual.agent.access, visual.runtime, runtimeClient)]
       : []),

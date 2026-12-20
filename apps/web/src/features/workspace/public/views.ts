@@ -58,8 +58,9 @@ const environmentPanel = { defaultPlacement: "main", group: "environment" } sati
 const dockByMaterial = new Map<string, DockPlacement>([
   ["files", { ...fileReader, icon: "folder" }],
   ["worktrees", { ...fileReader, icon: "git-branch" }],
+  ["computer-control", { ...fileReader, icon: "monitor" }],
   ["terminal", { ...fileReader, icon: "terminal" }],
-  ["browser", { ...fileReader, icon: "globe" }],
+  ["browser", { ...fileReader, icon: "web-window" }],
   ["trajectory", { defaultPlacement: "dock", group: "activity", icon: "activity" }],
   [
     "diff",

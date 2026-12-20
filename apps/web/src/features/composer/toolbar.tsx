@@ -156,7 +156,7 @@ function AddToMessageMenu() {
                 finishInsertion.current = composerAccess.captureInsertion({ kind: "file" });
               }}
             >
-              <Icon name="file-text" size="md" />
+              <Icon name="file-search" size="md" />
               <span {...stylex.props(addMenu.line)}>
                 <span {...stylex.props(vocab.truncate)}>{t("composer.add.file")}</span>
                 <Kbd variant="inline" aria-hidden="true">
@@ -210,10 +210,10 @@ function AddToMessageMenu() {
 }
 
 const MODE_ICON: Record<ApprovalMode, IconName> = {
-  safe: "shield",
-  balanced: "gauge",
-  auto: "sparkle",
-  yolo: "alert",
+  safe: "shield-lock",
+  balanced: "shield",
+  auto: "shield-check",
+  yolo: "shield-alert",
 };
 
 function ApprovalMenu() {

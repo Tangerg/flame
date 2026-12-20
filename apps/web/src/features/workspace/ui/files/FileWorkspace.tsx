@@ -110,7 +110,10 @@ export function FileWorkspace() {
                 isIconOnly
                 size="sm"
               >
-                <Icon glyph={iconGlyph("panel-l")} size="sm" />
+                <Icon
+                  glyph={iconGlyph(browser.disclosure?.expanded ? "sidebar-close" : "sidebar-open")}
+                  size="sm"
+                />
               </Button>
               <Tooltip.Content>
                 {t(browser.disclosure?.expanded ? "file.browser.hide" : "file.browser.show")}

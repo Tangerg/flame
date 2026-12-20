@@ -9,6 +9,18 @@ export const controlStyles = stylex.create({
     },
   },
   inert: { "@layer components": { pointerEvents: "none" } },
+  checkmark: {
+    "@layer components": {
+      clipPath: "inset(0 100% 0 0)",
+      transition: "clip-path 100ms var(--ease-out)",
+    },
+  },
+  checked: {
+    "@layer components": {
+      clipPath: "inset(0)",
+      transition: "clip-path 150ms var(--ease-out)",
+    },
+  },
   reduceTransition: {
     "@layer components": {
       transitionProperty: {
@@ -19,3 +31,11 @@ export const controlStyles = stylex.create({
     },
   },
 });
+
+export function checkmarkClass(checked: boolean) {
+  return stylex.props(
+    controlStyles.checkmark,
+    checked && controlStyles.checked,
+    controlStyles.reduceTransition,
+  ).className;
+}

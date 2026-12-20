@@ -17,7 +17,7 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { CloseButton, type CloseButtonProps } from "./close-button";
-import { DangerIcon, InfoIcon, SuccessIcon, WarningIcon } from "./icons";
+import { STATUS_ICON } from "./status-icon";
 import { ContentVisibilityContext } from "./content-visibility";
 import { isImeKey } from "./keyboard";
 import { usePressFeedback } from "./press-feedback";
@@ -360,14 +360,6 @@ export type AlertDialogProps = BaseDialog.Root.Props;
 
 type AlertDialogStatus = NonNullable<AlertDialogVariants["status"]>;
 
-const STATUS_ICON = {
-  default: InfoIcon,
-  accent: InfoIcon,
-  success: SuccessIcon,
-  warning: WarningIcon,
-  danger: DangerIcon,
-} satisfies Record<AlertDialogStatus, unknown>;
-
 function AlertDialogIcon({
   children,
   className,
@@ -381,13 +373,7 @@ function AlertDialogIcon({
       {...props}
       className={clsx(alertDialogVariants({ status }).icon(), className)}
     >
-      {children ?? (
-        <Glyph
-          data-slot="alert-dialog-default-icon"
-          width="1.25rem"
-          height="1.25rem"
-        />
-      )}
+      {children ?? <Glyph data-slot="alert-dialog-default-icon" size={20} />}
     </div>
   );
 }
