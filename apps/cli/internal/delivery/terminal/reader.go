@@ -105,7 +105,6 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 type readerPlacement struct {
 	state    base.ReadingState
 	sections map[readerSectionKey]base.BlockID
-	steps    *int
 }
 
 func (r *readerPane) placement() readerPlacement {
@@ -113,7 +112,6 @@ func (r *readerPane) placement() readerPlacement {
 	// At the top a directory refresh must expose newly prepended entries.
 	if r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "" {
 		place.state = r.search.Capture(r.content)
-		place.steps = r.search.restoreSteps(r.content)
 	}
 	return place
 }
@@ -131,13 +129,10 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	r.live, r.alternate = document.live, document.alternate
 	r.shellAction = document.shellAction
 	if placement == nil {
-		// Consecutive log deliveries can precede a frame. A new transcript
-		// cannot recapture an anchor it has not presented yet.
 		if r.mode == readerOutput && document.body != nil {
 			if err := r.content.Replace(r.content.FirstBlock(), document.body); err != nil {
 				panic(err)
 			}
-			r.search.scanned = base.TranscriptLayout{}
 			return
 		}
 		current := r.placement()
@@ -190,7 +185,8 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 		}
 	}
 	r.search.preview.remap(targets)
-	if !r.search.restore(r.content, placement.state, targets, placement.steps) {
+	r.search.problem = nil
+	if !r.search.Restore(r.content, placement.state, targets) {
 		r.scroll.ToTop()
 	}
 	if err := r.group.Set(
@@ -245,7 +241,6 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 		rows = max(height-readerFindHeight, 0)
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
-	r.search.stage(frame, window)
 	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
 	footer.start, footer.end = r.selection.Range()
 	if height > 0 && !finding {
@@ -277,7 +272,7 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	footer.review = r.prompts.shortcut()
 	width = footer.review.draw(view, y, r.theme, &footer.controls)
 	content := window.Content
-	pending := r.search.pending(content)
+	pending := r.search.Pending(content)
 	problem := r.refreshFailure
 	if problem == "" && !pending && r.search.problem != nil {
 		problem = "search: " + statusLineText(r.search.problem.Error())

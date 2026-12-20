@@ -7,91 +7,34 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const clearSearch keymap.Action = "clear-search"
 
-// A width or content change invalidates the matches even for the same query.
-// Keep the requested movement until Oolong admits a scan for that layout.
 type readingSearch struct {
 	base.TranscriptSearch
-	scanned base.TranscriptLayout
-	steps   *int // A queued zero reveals the current match after a view switch.
-	preview *searchBookmark
-	body    scene.Snapshot[searchWindow]
-	folds   func(bool)
-	problem error
+	preview  *searchBookmark
+	folds    func(bool)
+	problem  error
+	feedback searchFeedback
 }
 
-type searchWindow struct{ width, first, end int }
+// Only an explicit navigation command should change the active entry.
+// A restored search reports its count without taking the reader's selection.
+type searchFeedback uint8
 
-// A terminal resize reaches Oolong before any input handler. Renew the reveal
-// before layout so the smaller window can include the hit on its first frame.
-func (a *app) prepareSearchResize() error {
-	cols, rows := a.loop.Size()
-	return a.loop.SetFramePreparation(func(width, height int) (bool, error) {
-		if width != cols || height < rows {
-			a.transcript.search.revealVisible(a.transcript.content)
-			for _, reader := range []*readerSurface{a.reader, a.reviewReader} {
-				if reader.dialog.Open() {
-					reader.pane.search.revealVisible(reader.pane.content)
-				}
-			}
-		}
-		cols, rows = width, height
-		return true, nil
-	})
-}
-
-func (s *readingSearch) revealVisible(content *base.Transcript) {
-	if s.steps == nil && s.visibleMatch(content) {
-		s.Step(content, 0)
-	}
-}
-
-func (s *readingSearch) visibleMatch(content *base.Transcript) bool {
-	return s.Query() != "" && !content.Scroll().FollowingEnd() && s.body.Value().showsCurrent(content, content.Layout())
-}
-
-func (s *readingSearch) stage(frame scene.Frame, window base.TranscriptView) {
-	_, rows := window.Body.Size()
-	s.body.Stage(frame, searchWindow{window.Content.Width(), window.BodyFrom, window.BodyFrom + rows})
-}
-
-func (w searchWindow) showsCurrent(content *base.Transcript, layout base.TranscriptLayout) bool {
-	if w.width != layout.Width() {
-		return false
-	}
-	current := content.CurrentMatch(layout)
-	for index := range content.MatchesIn(layout, w.first, w.end) {
-		if index == current {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *readingSearch) resize(content *base.Transcript, before, after searchWindow) {
-	if s.steps != nil || s.Query() == "" || content.Scroll().FollowingEnd() {
-		return
-	}
-	if before.width == after.width && before.end-before.first <= after.end-after.first {
-		return
-	}
-	// Preserve a visible occurrence, never one the reader already scrolled past.
-	if before.showsCurrent(content, s.scanned) && !after.showsCurrent(content, content.Layout()) {
-		s.step(content, 0)
-	}
-}
+const (
+	searchQuiet searchFeedback = iota
+	searchSummary
+	searchNavigate
+)
 
 // The editor previews results in the real transcript. Only the return point
 // survives cancellation, mapped by the same identities as the visible search.
 type searchBookmark struct {
 	state   base.ReadingState
 	targets map[base.BlockID]base.BlockID
-	steps   *int
 }
 
 func (s *readingSearch) bookmark(content *base.Transcript) {
@@ -102,16 +45,7 @@ func (s *readingSearch) bookmark(content *base.Transcript) {
 	for _, id := range content.BlockIDs() {
 		ids[id] = id
 	}
-	s.preview = &searchBookmark{state: s.Capture(content), targets: ids, steps: s.restoreSteps(content)}
-}
-
-func (s *readingSearch) restoreSteps(content *base.Transcript) *int {
-	// A restored top row can push the last visible hit below a resized or
-	// refreshed viewport. Don't pull readers back to a hit they scrolled past.
-	if s.steps == nil && s.visibleMatch(content) {
-		return new(int)
-	}
-	return s.steps
+	s.preview = &searchBookmark{state: s.Capture(content), targets: ids}
 }
 
 func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
@@ -129,15 +63,11 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 		return
 	}
 	s.preview = nil
-	s.restore(content, before.state, before.targets, before.steps)
+	s.problem, s.feedback = nil, searchSummary
+	s.Restore(content, before.state, before.targets)
 	if s.folds != nil {
 		s.folds(s.Query() != "")
 	}
-}
-
-func (s *readingSearch) restore(content *base.Transcript, state base.ReadingState, targets map[base.BlockID]base.BlockID, steps *int) bool {
-	s.scanned, s.steps, s.problem = base.TranscriptLayout{}, steps, nil
-	return s.Restore(content, state, targets)
 }
 
 func (s *readingSearch) begin(content *base.Transcript, query string) {
@@ -145,23 +75,8 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 	if s.folds != nil && (s.Query() == "") != (query == "") {
 		s.folds(query != "")
 	}
-	s.scanned, s.steps, s.problem = base.TranscriptLayout{}, nil, nil
+	s.problem, s.feedback = nil, searchQuiet
 	s.Find(content, query)
-}
-
-func (s *readingSearch) pending(layout base.TranscriptLayout) bool {
-	return s.Query() != "" && (s.scanned.Width() == 0 || !s.scanned.SameProjection(layout))
-}
-
-func (s *readingSearch) step(content *base.Transcript, delta int) bool {
-	if s.pending(content.Layout()) {
-		if s.steps != nil {
-			delta += *s.steps
-		}
-		s.steps = &delta
-		return true
-	}
-	return s.Step(content, delta)
 }
 
 func matchCount(count int) string {
@@ -241,7 +156,9 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 				notify("search cleared")
 			case view.search.problem != nil:
 				notify(fmt.Sprintf("search failed: %v", view.search.problem))
-			case !view.search.pending(view.content.Layout()):
+			case view.search.Pending(view.content.Layout()):
+				view.search.feedback = searchNavigate
+			default:
 				p.reportMatches(view, true)
 			}
 		},
@@ -263,13 +180,15 @@ func (p *liveSearch) clear() {
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
-	if !view.search.step(view.content, delta) {
+	if !view.search.Step(view.content, delta) {
 		p.config.notify("no active search matches")
 		return
 	}
-	if !view.search.pending(view.content.Layout()) {
-		p.reportMatches(view, true)
+	if view.search.Pending(view.content.Layout()) {
+		view.search.feedback = searchNavigate
+		return
 	}
+	p.reportMatches(view, true)
 }
 
 func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
@@ -289,21 +208,22 @@ func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate, navigate bool) {
+	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
+		feedback := view.search.feedback
+		view.search.feedback = searchQuiet
 		if view.search.preview != nil {
 			return
 		}
 		if update.Err != nil {
 			p.config.notify(fmt.Sprintf("search failed: %v", update.Err))
-		} else {
-			p.reportMatches(view, navigate)
+		} else if update.Initial || feedback != searchQuiet {
+			p.reportMatches(view, update.Initial || feedback == searchNavigate)
 		}
 	})
 }
 
-func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, current func() *base.Transcript, updated func(base.SearchUpdate, bool)) {
+func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, current func() *base.Transcript, updated func(base.SearchUpdate)) {
 	r.operations.Go(slot, func(ctx context.Context, lease *operationLease) {
-		var last searchWindow
 		err := search.Watch(ctx, base.SearchWatch{
 			Changes:  r.scene.Changes,
 			Dispatch: r.dispatch.Dispatch,
@@ -311,26 +231,12 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 				if !r.operations.Current(lease) {
 					return nil
 				}
-				// A growing draft can shorten the viewport without a new scan.
-				// Reflow can also move the occurrence after the initial reveal.
-				content := current()
-				if next := search.body.Value(); next != last {
-					search.resize(content, last, next)
-					last = next
-				}
-				return content
+				return current()
 			},
 			Updated: func(update base.SearchUpdate) {
-				content := current()
 				search.problem = update.Err
-				moved := false
-				if update.Err == nil && search.steps != nil {
-					moved = search.Step(content, *search.steps) && *search.steps != 0
-				}
-				first := search.scanned.Width() == 0
-				search.scanned, search.steps = content.Layout(), nil
-				if updated != nil && (first || moved || update.Err != nil) {
-					updated(update, update.Initial || moved)
+				if updated != nil {
+					updated(update)
 				}
 			},
 		})

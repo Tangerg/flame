@@ -160,8 +160,7 @@ func (p *findBar) do(action keymap.Action) {
 	case base.Submit:
 		search.preview = nil
 		if search.Query() != "" {
-			// Restoring a multiline draft can shrink the transcript below the hit.
-			search.step(content, 0)
+			search.Step(content, 0)
 		}
 		p.dismiss()
 		p.config.accept()
@@ -176,7 +175,7 @@ func (p *findBar) do(action keymap.Action) {
 		if action == previousMatch {
 			delta = -1
 		}
-		search.step(content, delta)
+		search.Step(content, delta)
 	}
 }
 
@@ -187,7 +186,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	status, style := "", theme.Accent
 	view := content.Layout()
 	switch {
-	case search.pending(view):
+	case search.Pending(view):
 		status = "Searching" + glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger

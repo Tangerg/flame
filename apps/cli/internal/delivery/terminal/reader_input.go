@@ -105,7 +105,7 @@ func (r *readerPane) do(action keymap.Action) bool {
 		if action == previousMatch {
 			delta = -1
 		}
-		if r.search.step(r.content, delta) {
+		if r.search.Step(r.content, delta) {
 			r.clearSelection()
 		}
 	case readerSelect:

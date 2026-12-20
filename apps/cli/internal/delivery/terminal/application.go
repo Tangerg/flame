@@ -282,9 +282,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	}
 	a.runs.sessions = a.lifecycle
 	a.buildScreens(cfg)
-	if err := a.prepareSearchResize(); err != nil {
-		return nil, err
-	}
 	a.registerCommands()
 	if result := cfg.recoveredSteer; result.Outcome() == mutation.Confirmed {
 		a.steering.receipts.confirm(result)
@@ -304,7 +301,7 @@ func (a *app) stopWithError(err error) {
 func (a *app) after(delay time.Duration, apply func()) func() {
 	timer, err := a.scope.After(delay, apply)
 	if err != nil {
-		if !scopeCanceled(a.ctx, a.scope, err) {
+		if !deliveryStopped(err) {
 			a.stopWithError(fmt.Errorf("terminal delayed action: %w", err))
 		}
 		return nil
@@ -315,7 +312,7 @@ func (a *app) after(delay time.Duration, apply func()) func() {
 func (a *app) every(interval time.Duration, apply func()) func() {
 	timer, err := a.scope.Every(interval, apply)
 	if err != nil {
-		if !scopeCanceled(a.ctx, a.scope, err) {
+		if !deliveryStopped(err) {
 			a.stopWithError(fmt.Errorf("terminal animation: %w", err))
 		}
 		return nil

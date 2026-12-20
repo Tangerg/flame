@@ -58,12 +58,12 @@ func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose fu
 		},
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs, title: title, search: "search commands",
 		where:  layout.Placement{Width: standardDialogWidth, Height: standardDialogHeight},
-		label:  func(item base.Candidate) string { return item.Label },
+		label:  base.Candidate.DisplayLabel,
 		detail: func(item base.Candidate) string { return item.Detail },
 		choose: choose,
 	})
 	palette.picker.total = catalog.index.Len
 	palette.picker.renderer = completionRows{base.DefaultCompletionRenderer{Marker: a.transcript.glyphs.Marker}}
-	palette.picker.matched = func(item base.Candidate) []int { return item.Matched }
+	palette.picker.matched = func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches }
 	return palette
 }

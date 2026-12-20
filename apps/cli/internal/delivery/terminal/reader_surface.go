@@ -323,7 +323,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	if id, ordinal := a.transcript.currentMatchBlock(); selected && id != 0 && a.transcript.isSelected(id) {
 		r.pane.Find(a.transcript.search.Query())
-		r.pane.search.step(r.pane.content, ordinal)
+		r.pane.search.Step(r.pane.content, ordinal)
 	}
 	a.enableReaderQuotes()
 }
@@ -349,7 +349,7 @@ func (r *readerSurface) enableAlternate(alternate readerMode) {
 		}
 		r.refreshSource()
 		if r.pane.search.Query() != "" {
-			r.pane.search.step(r.pane.content, 0)
+			r.pane.search.Step(r.pane.content, 0)
 		}
 	}
 }

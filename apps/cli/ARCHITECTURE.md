@@ -107,18 +107,18 @@ discards work from a retired observation when the user switches Sessions.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
-  layout, logical selection endpoints, search matches and scrolling. The
-  terminal checks the layout of the last accepted scan before reporting
-  results. It queues navigation during reflow and tracks which folds to
-  release when search ends. The [search bar](internal/delivery/terminal/find_bar.go)
+  layout, logical selection endpoints, search matches and scrolling.
+  It accepts navigation while a scan is pending and keeps a revealed
+  match in view on resize until the reader scrolls away. The terminal
+  reports the accepted result, selects the corresponding entry on
+  navigation and releases temporary folds when search ends.
+  The [search bar](internal/delivery/terminal/find_bar.go)
   shares a layer with its opener so typed input and bracketed pastes
   reach the same editor even before the first paint. An Oolong focus
   bookmark returns focus to the opener. Opening a pending review still
   requires a displayed target.
   Cancel restores the previous Oolong reading state, mapped through any
-  intervening transcript or reader replacements. On resize or restore,
-  the terminal asks Oolong to reveal a previously visible match unless
-  the reader was following the tail or had scrolled away. Readers for the
+  intervening transcript or reader replacements. Readers for the
   attached conversation and its retained shells can quote into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the

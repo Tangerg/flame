@@ -268,24 +268,24 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 	anchor := cursor
 	if start, end, selected := editor.Selection(); selected {
 		anchor = start
-		if cursor == start {
+		if cursor.Compare(start) == 0 {
 			anchor = end
 		}
-	} else if cursor == draftEnd(snapshot.Content.Text()) {
+	} else if cursor.Compare(draftEnd(snapshot.Content.Text())) == 0 {
 		// A missing position already opens at the end, including in older records.
 		return draft, nil
 	}
 	draft.Selection = &workbench.DraftSelection{
-		Anchor:       workbench.DraftPoint(anchor),
-		Cursor:       workbench.DraftPoint(cursor),
-		PreferRowEnd: snapshot.Affinity == text.Backward,
+		Anchor:       workbench.DraftPoint{Line: anchor.Line, Byte: anchor.Byte},
+		Cursor:       workbench.DraftPoint{Line: cursor.Line, Byte: cursor.Byte},
+		PreferRowEnd: cursor.Affinity == text.Backward,
 	}
 	return draft, nil
 }
 
-func draftEnd(value string) base.Caret {
+func draftEnd(value string) text.Position {
 	lastLine := strings.LastIndexByte(value, '\n') + 1
-	return base.Caret{Line: strings.Count(value, "\n"), Byte: len(value) - lastLine}
+	return text.Position{Line: strings.Count(value, "\n"), Byte: len(value) - lastLine}
 }
 
 func installDraft(editor *base.Editor, draft workbench.Draft) {
@@ -298,14 +298,14 @@ func restoreDraftSelection(editor *base.Editor, selection *workbench.DraftSelect
 		return
 	}
 	if selection.Anchor != selection.Cursor {
-		editor.SetCursor(base.Caret(selection.Anchor))
+		editor.SetCursor(text.Position{Line: selection.Anchor.Line, Byte: selection.Anchor.Byte})
 		editor.Anchor()
 	}
 	affinity := text.Forward
 	if selection.PreferRowEnd {
 		affinity = text.Backward
 	}
-	editor.SetCursorWithAffinity(base.Caret(selection.Cursor), affinity)
+	editor.SetCursor(text.Position{Line: selection.Cursor.Line, Byte: selection.Cursor.Byte, Affinity: affinity})
 }
 
 func (c *promptComposer) persistDraft() error {

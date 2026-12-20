@@ -268,13 +268,12 @@ func (o *operationOwner) Close() {
 	o.wg.Wait()
 }
 
+func deliveryStopped(err error) bool {
+	return errors.Is(err, program.ErrStopped) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
 func (o *operationOwner) failDelivery(err error) {
-	// The program can end between creating a scope and starting its first
-	// task. Revoking a live application's task still needs to surface.
-	if errors.Is(err, program.ErrScopeClosed) && o.ctx.Err() != nil {
-		return
-	}
-	if err == nil || errors.Is(err, program.ErrStopped) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if err == nil || deliveryStopped(err) {
 		return
 	}
 	o.mu.Lock()
@@ -328,11 +327,6 @@ func (r taskRunner) admissionMutation[T any](slot operationSlot, work func(conte
 	return runTask(r, operationPolicy{scope: applicationOperationScope, runAdmission: runAdmissionAfterSettlement}, slot, work, apply)
 }
 
-func scopeCanceled(parent context.Context, scope *program.Scope, err error) bool {
-	return (errors.Is(err, program.ErrScopeClosed) || errors.Is(err, program.ErrStopped)) &&
-		(parent.Err() != nil || scope.Context().Err() != nil)
-}
-
 func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, work func(context.Context) (T, error), apply func(T, error)) bool {
 	scope, err := r.loop.NewScope(program.ScopeConfig{Context: r.operations.ctx})
 	if err != nil {
@@ -363,11 +357,7 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 		},
 	})
 	if err != nil {
-		// Shutdown can intervene between NewScope and Start. Check before
-		// Release, which itself closes the scope even on admission failure.
-		canceled := scopeCanceled(r.operations.ctx, scope, err)
-		r.operations.Release(lease)
-		if !canceled {
+		if r.operations.Release(lease) || !errors.Is(err, program.ErrScopeClosed) {
 			r.operations.failDelivery(err)
 		}
 		return false

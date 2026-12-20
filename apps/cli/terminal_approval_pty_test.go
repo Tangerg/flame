@@ -57,9 +57,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "tab approval", "检查第2项")
 	writeTerminalInput(t, session, "\x1f")
-	waitForVisibleTerminalText(t, session, "检查第几项", "tab approval")
-	writeTerminalInput(t, session, "\x1b[1;2C")
-	waitForVisibleTerminalText(t, session, "检查第几项", "esc deselect")
+	waitForVisibleTerminalText(t, session, "检查第几项", "tab approval", "esc deselect")
 	writeTerminalInput(t, session, "3")
 	waitForVisibleTerminalText(t, session, "检查第3项", "tab approval")
 	if pending := readPTYSession(t, connection).Interrupts; len(pending) != 1 {

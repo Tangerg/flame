@@ -59,8 +59,8 @@ func (p *promptView) foldPaste(before uint64) {
 	if change.Before != before || change.After == before {
 		return
 	}
-	source := editor.Text()
-	inserted := source[change.Start:change.NewEnd]
+	start, _, end := change.Bounds()
+	inserted := editor.Text()[start:end]
 	lines := strings.Count(inserted, "\n") + 1
 	label := countedNoun(lines, "line")
 	if lines <= composerMaxRows {
@@ -88,13 +88,13 @@ func (p *promptView) pasteCollapsed() bool {
 
 func (p *promptView) drawPaste(frame scene.Frame) {
 	editor := p.composer.Controller()
-	change := editor.Session().LastChange()
+	start, _, end := editor.Session().LastChange().Bounds()
 	source := editor.Text()
 	width, _ := frame.Size()
 	ellipsis := p.box.Glyphs.Ellipsis
 	badge := text.Of(p.box.Glyphs.Collapsed+" "+p.paste.label, p.theme.Accent)
-	left := text.Of(statusLineText(source[:change.Start]), p.theme.Text)
-	right := text.Of(statusLineText(source[change.NewEnd:]), p.theme.Text)
+	left := text.Of(statusLineText(source[:start]), p.theme.Text)
+	right := text.Of(statusLineText(source[end:]), p.theme.Text)
 	room := max(width-badge.Width()-3, 0)
 	left = left.Truncate(max(room/2, room-right.Width()), ellipsis)
 	x := left.Draw(frame.View, 0, 0)
@@ -106,7 +106,7 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 		frame.PlaceCursor(x, 0, editor.CursorStyle())
 	}
 	if len(right) == 0 {
-		block := strings.TrimSpace(source[change.Start:change.NewEnd])
+		block := strings.TrimSpace(source[start:end])
 		first, _, _ := strings.Cut(block, "\n")
 		if last := strings.LastIndexByte(block, '\n'); last > len(first) {
 			first += " " + ellipsis + " " + block[last+1:]
