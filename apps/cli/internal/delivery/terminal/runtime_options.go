@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -29,7 +30,6 @@ type runOptionScreens struct {
 	observing      func() bool
 	displayOptions func() authoring.RunOptions
 	presentOptions func()
-	appendNote     func(label, body string)
 }
 
 func (o *runOptionScreens) buildModelPicker(theme kit.Theme, glyphs kit.Glyphs) {
@@ -156,21 +156,30 @@ func (o *runOptionScreens) refreshModelPicker() {
 	)
 }
 
-func (o *runOptionScreens) ShowRuntimeStatus() {
+func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 	sessionID := o.session.current.ID
 	o.tasks.session(pickerCatalogOperation,
 		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, o.service, sessionID) },
 		func(result approvalModes, err error) {
-			if err != nil {
-				o.message("could not read runtime status: " + err.Error())
-				return
+			document := readerDocument{Title: "Runtime status"}
+			if outcome.Status == runoutcome.Failed || outcome.Status == runoutcome.Lost {
+				document.Sections = append(document.Sections, toolSection{
+					Title: "Last run · " + string(outcome.Status), Style: toolSectionParagraph, Text: outcome.Explanation(),
+				})
 			}
-			o.appendNote("runtime options", runtimeStatusText(o.service, o.displayOptions(), result))
+			if err != nil {
+				document.Sections = append(document.Sections, toolSection{
+					Title: "Runtime status unavailable", Style: toolSectionParagraph, Text: err.Error(),
+				})
+			} else {
+				document.Sections = append(document.Sections, runtimeStatusSections(o.service, o.displayOptions(), result)...)
+			}
+			o.reader.open(nil, document)
 		},
 	)
 }
 
-func runtimeStatusText(profile RuntimeProfile, options authoring.RunOptions, modes approvalModes) string {
+func runtimeStatusSections(profile RuntimeProfile, options authoring.RunOptions, modes approvalModes) []toolSection {
 	lines := []string{
 		"model: " + modelLabel(options),
 		"session approval mode: " + modes.selected(),
@@ -197,7 +206,10 @@ func runtimeStatusText(profile RuntimeProfile, options authoring.RunOptions, mod
 		fmt.Sprintf("runtime subscriptions: %d topics / %d watches", limits.RuntimeSubscription.MaxTopics, limits.RuntimeSubscription.MaxWatches),
 		fmt.Sprintf("surface: %d run events / %d topics / %d streaming methods", len(capabilities.RunEvents), len(capabilities.RuntimeTopics), len(capabilities.StreamingMethods)),
 	}
-	return strings.Join(slices.Concat(profileLines, lines), "\n")
+	return []toolSection{
+		{Title: "Model and approvals", Style: toolSectionParagraph, Text: strings.Join(lines, "\n")},
+		{Title: "Runtime", Style: toolSectionParagraph, Text: strings.Join(profileLines, "\n")},
+	}
 }
 
 func runConcurrencyLabel(maximum *int) string {

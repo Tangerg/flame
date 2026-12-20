@@ -168,6 +168,13 @@ func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 
 func (t *toolBlock) preview(row *toolRow) kit.Stack {
 	call := row.call
+	if toolRejected(call) {
+		reason := rejectionSection(call)
+		if strings.TrimSpace(reason.Text) == "" {
+			return nil
+		}
+		return kit.Stack{kit.Label{Text: reason.Title + format.Separator + statusLineText(reason.Text), Style: t.theme.Warning, Ellipsis: t.glyphs.Ellipsis}}
+	}
 	if call.Problem != nil {
 		return kit.Stack{kit.Label{Text: statusLineText(failure.String(call.Problem)), Style: t.theme.Danger, Ellipsis: t.glyphs.Ellipsis}}
 	}
@@ -240,9 +247,15 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 		statusStyle = t.theme.Success
 	case conversation.ToolError:
 		status = t.glyphs.Marker + " error"
+		if toolRejected(row.call) {
+			status = t.glyphs.Marker + " rejected"
+		}
 		statusStyle = t.theme.Danger
 	case conversation.ToolCanceled:
 		status = t.glyphs.Bullet + " canceled"
+		if toolRejected(row.call) {
+			status = t.glyphs.Bullet + " denied"
+		}
 		statusStyle = t.theme.Warning
 	default:
 		status = string(row.call.Status)

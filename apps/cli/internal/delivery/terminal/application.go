@@ -301,7 +301,7 @@ func (a *app) stopWithError(err error) {
 func (a *app) after(delay time.Duration, apply func()) func() {
 	timer, err := a.scope.After(delay, apply)
 	if err != nil {
-		if !a.clockCanceled(err) {
+		if !deliveryStopped(err) {
 			a.stopWithError(fmt.Errorf("terminal delayed action: %w", err))
 		}
 		return nil
@@ -312,17 +312,12 @@ func (a *app) after(delay time.Duration, apply func()) func() {
 func (a *app) every(interval time.Duration, apply func()) func() {
 	timer, err := a.scope.Every(interval, apply)
 	if err != nil {
-		if !a.clockCanceled(err) {
+		if !deliveryStopped(err) {
 			a.stopWithError(fmt.Errorf("terminal animation: %w", err))
 		}
 		return nil
 	}
 	return timer.Stop
-}
-
-func (a *app) clockCanceled(err error) bool {
-	return (errors.Is(err, program.ErrScopeClosed) || errors.Is(err, program.ErrStopped)) &&
-		(a.ctx.Err() != nil || a.scope.Context().Err() != nil)
 }
 
 func (a *app) setProgress(progress term.Progress) {
@@ -346,8 +341,6 @@ func (a *app) newPromptEditor() *kit.Editor {
 		Prompt: appearance.glyphs.Marker + " ",
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
-	// A modal may restore its opener after a decision has replaced the draft.
-	editor.Controller().Element().SetFocusable(func() bool { return !a.prompts.parked() })
 	return editor
 }
 
@@ -376,7 +369,9 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompt.completion = a.completion
 	a.prompt.read = a.handleTranscriptAction
 	a.prompt.activate = func(action keymap.Action) {
-		if action == scrollBottom || action == approvalMode || a.focusPrompt() {
+		if a.prompts.parked() {
+			a.handleConfiguredAction(action)
+		} else if action == scrollBottom || action == approvalMode || a.focusPrompt() {
 			a.handleSessionAction(action)
 		}
 	}
@@ -490,6 +485,10 @@ func (a *app) submit() {
 		return
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
+		if a.prompts.parked() {
+			a.message("answer the pending request before running a command")
+			return
+		}
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(message.WithText(""))
 		})
@@ -535,7 +534,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 }
 
 func (a *app) sendNextQueuedIfBusy() {
-	if !a.runs.blocksAdmission() {
+	if !a.runs.blocksAdmission() || a.prompts.parked() {
 		return
 	}
 	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()
@@ -582,8 +581,4 @@ func (a *app) enterSessionHealth() {
 
 func (a *app) presentOptions() {
 	a.prompt.SetOptions(a.displayOptions())
-}
-
-func (a *app) appendNote(label, body string) {
-	a.transcript.Append(&kit.Entry{Theme: a.transcript.theme, Label: label, Body: kit.NewParagraph(body, a.transcript.theme.Text)})
 }

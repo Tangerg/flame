@@ -41,9 +41,9 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 		}
 	}
 	t.search.Restore(t.content, state, targets)
+	t.search.feedback = max(previous.search.feedback, searchSummary)
 	t.search.preview = previous.search.preview
 	t.search.preview.remap(targets)
-	t.search.waiting, t.search.steps = searching, previous.search.restoreSteps(previous.content)
 	return replacement
 }
 

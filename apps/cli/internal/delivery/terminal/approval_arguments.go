@@ -3,6 +3,7 @@ package terminal
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 func (p *interruptPrompts) openApprovalArgumentEditor() {
@@ -32,7 +33,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 
 func (p *interruptPrompts) reviewArguments(override *conversation.ToolArgumentOverride) {
 	p.approvalOverride = override
-	p.setApprovalPreview(p.approvalPreviewSections())
+	p.setApprovalPreview()
 	p.setApprovalForm(p.defaultApprovalAction(), p.approvalPane.reason.Text())
 	if err := p.approvalPane.form.Element().RequestFocusFirst(); err != nil {
 		p.run.message("could not focus the updated decision: " + err.Error())
@@ -44,22 +45,37 @@ func (p *interruptPrompts) reviewArguments(override *conversation.ToolArgumentOv
 	p.approvalDialog.SetDescription(description)
 }
 
-func (p *interruptPrompts) approvalPreviewSections() []toolSection {
+type approvalPreview struct {
+	sections             []toolSection
+	command, replacement string
+}
+
+func (p *interruptPrompts) approvalPreview() approvalPreview {
 	call := *p.approval.Tool
-	original := toolSections(call, fullToolDetail)
-	if p.approvalOverride == nil {
-		return original
+	view := approvalPreview{sections: toolSections(call, fullToolDetail)}
+	if call.Command != "" {
+		view.command = shellCommandLabel(call.Command)
 	}
-	for i := range original {
-		original[i].Title = "Original" + format.Separator + original[i].Title
+	if p.approvalOverride == nil {
+		return view
+	}
+	if view.command != "" {
+		view.command = "Original" + format.Separator + view.command
+	}
+	for i := range view.sections {
+		view.sections[i].Title = "Original" + format.Separator + view.sections[i].Title
 	}
 	var edited []toolSection
 	if preview, ok := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); ok {
+		if call.Builtin() == builtin.Shell {
+			view.replacement = "Edited" + format.Separator + shellCommandLabel(preview.Text)
+		}
 		preview.Title = "Edited" + format.Separator + preview.Title
 		edited = append(edited, preview)
 	}
 	edited = append(edited, jsonSection("Edited arguments", p.editableApprovalArguments()))
-	return append(edited, original...)
+	view.sections = append(edited, view.sections...)
+	return view
 }
 
 func (p *interruptPrompts) dismissApprovalEditor() {

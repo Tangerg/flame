@@ -11,7 +11,7 @@ require (
 	github.com/Tangerg/oolong/extensions/latex v0.31.1
 	github.com/Tangerg/oolong/extensions/markdown v0.34.0
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.0
-	github.com/Tangerg/oolong/ui v0.38.3
+	github.com/Tangerg/oolong/ui v0.39.0
 	github.com/Tangerg/scope/httpguard v0.78.0
 	github.com/Tangerg/scope/tools v0.78.0
 	github.com/mattn/go-shellwords v1.0.17

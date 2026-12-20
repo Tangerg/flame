@@ -86,11 +86,7 @@ func toolLabel(call conversation.ToolCall) string {
 		if primary == "" {
 			return string(category)
 		}
-		first, _, multiline := strings.Cut(primary, "\n")
-		if multiline {
-			first += " …"
-		}
-		return "$ " + first
+		return shellCommandLabel(primary)
 	case builtin.CategoryEdit, builtin.CategoryRead:
 		path := toolPrimary(call.Path, call.Summary)
 		if call.FirstLine > 0 {
@@ -104,6 +100,18 @@ func toolLabel(call conversation.ToolCall) string {
 	default:
 		return toolKindLabel(call.Name, strings.TrimSpace(call.Summary))
 	}
+}
+
+func shellPreviewText(command string) string {
+	return strings.TrimLeft(command, " \t\r\n")
+}
+
+func shellCommandLabel(command string) string {
+	first, _, multiline := strings.Cut(shellPreviewText(command), "\n")
+	if multiline {
+		first += " …"
+	}
+	return "$ " + first
 }
 
 // Previews describe the requested operation, never the current workspace. An
@@ -252,8 +260,21 @@ func outputPageMetadata(page builtin.CommandOutputPage) []string {
 	return metadata
 }
 
+func toolRejected(call conversation.ToolCall) bool {
+	return call.Problem != nil && call.Problem.Type == protocol.ProblemToolRejected
+}
+
+func rejectionSection(call conversation.ToolCall) toolSection {
+	title := "Reason"
+	if call.Status == conversation.ToolCanceled {
+		title = "Feedback"
+	}
+	return toolSection{Title: title, Style: toolSectionParagraph, Text: call.Problem.Detail}
+}
+
 func hasCommandOutput(call conversation.ToolCall) bool {
-	return call.Builtin().ResultShape() == extension.ResultShapeCommand
+	// A rejected call can carry feedback in Output even though no process ran.
+	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
 func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
@@ -262,13 +283,18 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	if recognized {
 		sections = append(sections, preview)
 	}
-	hasOutput := strings.TrimSpace(call.Output) != ""
+	rejected := toolRejected(call)
+	hasOutput := !rejected && strings.TrimSpace(call.Output) != ""
 	var output toolSection
 	if hasOutput && !hasCommandOutput(call) {
 		output = toolOutputSection(call)
 		sections = append(sections, output)
 	}
-	if call.Problem != nil {
+	if rejected && detail == inlineToolDetail {
+		if reason := rejectionSection(call); strings.TrimSpace(reason.Text) != "" {
+			sections = append(sections, reason)
+		}
+	} else if call.Problem != nil {
 		encoded, err := json.Marshal(call.Problem, json.Deterministic(true))
 		if err != nil {
 			encoded = []byte(failure.String(call.Problem))
@@ -282,7 +308,7 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 			sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
 		}
 	}
-	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput) {
+	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput && !rejected) {
 		raw := prettyJSON(call.ResultJSON)
 		if output.Text != raw {
 			sections = append(sections, jsonSection(resultSection, raw))
@@ -290,9 +316,11 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 	}
 	if detail == fullToolDetail {
 		if metadata := executionMetadata(call); len(metadata) > 0 {
-			sections = append(sections, toolSection{
-				Title: "Execution", Style: toolSectionCode, Text: strings.Join(metadata, "\n"),
-			})
+			title := "Execution"
+			if rejected {
+				title = "Request"
+			}
+			sections = append(sections, toolSection{Title: title, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}
 	}
 	return sections

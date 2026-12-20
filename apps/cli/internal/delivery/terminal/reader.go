@@ -56,6 +56,7 @@ type readerPane struct {
 	surface        *kit.Transcript
 	search         readingSearch
 	refreshFailure string
+	mode           readerMode
 	title          string
 	detail         string
 	live           bool
@@ -63,7 +64,7 @@ type readerPane struct {
 	shellAction    keymap.Action
 	confirmShell   func(keymap.Action)
 
-	find         *findDialog
+	find         *findBar
 	prompts      *interruptPrompts
 	close        func()
 	toggleSource func()
@@ -94,6 +95,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 		Element: scene.ElementConfig{
 			Key:     "reader",
 			Preview: r.preview,
+			Enabled: func() bool { return !r.find.bar.Alive() },
 		},
 	})
 	r.resetContent(nil, readerPlacement{})
@@ -103,7 +105,6 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 type readerPlacement struct {
 	state    base.ReadingState
 	sections map[readerSectionKey]base.BlockID
-	steps    *int
 }
 
 func (r *readerPane) placement() readerPlacement {
@@ -111,12 +112,13 @@ func (r *readerPane) placement() readerPlacement {
 	// At the top a directory refresh must expose newly prepended entries.
 	if r.scroll.Offset() != 0 || r.scroll.FollowingEnd() || r.search.Query() != "" {
 		place.state = r.search.Capture(r.content)
-		place.steps = r.search.restoreSteps(r.content)
 	}
 	return place
 }
 
-func (r *readerPane) replace(document readerDocument, placement readerPlacement) {
+// A nil placement refreshes the current view. Opening a document or switching
+// between details and output supplies the destination's own reading state.
+func (r *readerPane) replace(document readerDocument, placement *readerPlacement) {
 	r.refreshFailure = ""
 	r.copyNotice = ""
 	r.title = strings.TrimSpace(document.Title)
@@ -126,6 +128,16 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	r.detail = strings.TrimSpace(document.Detail)
 	r.live, r.alternate = document.live, document.alternate
 	r.shellAction = document.shellAction
+	if placement == nil {
+		if r.mode == readerOutput && document.body != nil {
+			if err := r.content.Replace(r.content.FirstBlock(), document.body); err != nil {
+				panic(err)
+			}
+			return
+		}
+		current := r.placement()
+		placement = &current
+	}
 	var blocks []readerSection
 	if document.body != nil {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
@@ -144,7 +156,7 @@ func (r *readerPane) replace(document readerDocument, placement readerPlacement)
 	if len(blocks) == 0 {
 		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)}})
 	}
-	r.resetContent(blocks, placement)
+	r.resetContent(blocks, *placement)
 }
 
 func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacement) {
@@ -173,11 +185,10 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 		}
 	}
 	r.search.preview.remap(targets)
+	r.search.problem = nil
 	if !r.search.Restore(r.content, placement.state, targets) {
 		r.scroll.ToTop()
 	}
-	r.search.waiting = r.search.Query() != ""
-	r.search.steps = placement.steps
 	if err := r.group.Set(
 		scene.Item{Size: layout.Measured(1, 0), Element: scene.NewElement(scene.ElementConfig{
 			Measure: layout.MeasureRows(r.headingRows),
@@ -193,11 +204,18 @@ func (r *readerPane) Element() scene.Element { return r.group.Element() }
 
 func (r *readerPane) heading(width int) grid.Drawable {
 	title := text.Of(r.title, r.theme.Strong)
-	if query := r.search.Query(); query != "" && !r.find.dialog.Open() {
-		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(width/2, r.glyphs.Ellipsis)
-		title = append(title.Truncate(width-label.Width(), r.glyphs.Ellipsis), label...)
-	}
 	detail := text.Of(r.detail, r.theme.Subtle)
+	room := width
+	// A growing line count or an exit duration should shorten the log title,
+	// not push the selected output down a row. Long diagnostics still wrap.
+	if r.mode == readerOutput && detail.Width()+1 < width {
+		room -= detail.Width() + 1
+		title = title.Truncate(room, r.glyphs.Ellipsis)
+	}
+	if query := r.search.Query(); query != "" && !r.find.bar.Alive() {
+		label := text.Of(" /"+statusLineText(query), r.theme.Accent).Truncate(room/2, r.glyphs.Ellipsis)
+		title = append(title.Truncate(room-label.Width(), r.glyphs.Ellipsis), label...)
+	}
 	if r.detail == "" || title.Width()+1+detail.Width() <= width {
 		return kit.Split{Start: title, End: detail, Ellipsis: r.glyphs.Ellipsis}
 	}
@@ -218,13 +236,11 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	width, height := frame.Size()
 	rows := max(height-1, 0)
-	finding := r.find.dialog.Open()
+	finding := r.find.bar.Alive()
 	if finding {
-		// The bottom search panel covers the reader's border and footer.
-		rows = max(height-(findDialogHeight-1), 0)
+		rows = max(height-readerFindHeight, 0)
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
-	r.search.stage(frame, window)
 	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
 	footer.start, footer.end = r.selection.Range()
 	if height > 0 && !finding {
@@ -233,13 +249,17 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	r.footer.Stage(frame, footer)
 }
 
+func reviewShortcutStyle(theme kit.Theme) grid.Style {
+	return theme.Strong.Merge(theme.Accent)
+}
+
 // Reserve the right edge so a new request never moves the controls under the pointer.
 func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls *[]footerControl) int {
 	width, _ := view.Size()
 	if s.dialog == nil {
 		return width
 	}
-	line := text.Of("tab "+s.label, theme.Warning)
+	line := text.Of("tab "+s.label, reviewShortcutStyle(theme))
 	x := max(0, width-line.Width())
 	line.Draw(view, x, 0)
 	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, row, width-x, 1)})
@@ -251,15 +271,16 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	x, y := 0, r.headingRows(width)+footer.rows
 	footer.review = r.prompts.shortcut()
 	width = footer.review.draw(view, y, r.theme, &footer.controls)
+	content := window.Content
+	pending := r.search.Pending(content)
 	problem := r.refreshFailure
-	if problem == "" && r.search.problem != nil {
+	if problem == "" && !pending && r.search.problem != nil {
 		problem = "search: " + statusLineText(r.search.problem.Error())
 	}
 	if problem != "" {
 		kit.Label{Text: problem, Style: r.theme.Danger, Ellipsis: r.glyphs.Ellipsis}.Draw(view.Sub(grid.Area(0, 0, width, 1)))
 		return
 	}
-	content := window.Content
 	total := content.Height()
 	offset := window.BodyFrom - content.StartRow()
 	last := min(offset+footer.rows, total)
@@ -289,31 +310,28 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
 		x = area.Max.X + 2
 	}
-	switch {
-	case r.selection.Active():
+	if r.selection.Active() {
+		add(base.Close, "clear")
 		if r.quote != nil && footer.review.dialog == nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")
-		add(base.Close, "clear")
 		add(base.ScrollUp, "extend")
 		add(base.ScrollDown, "extend")
-	case footer.query != "":
-		count := r.content.MatchCount(content)
-		label := matchCount(count)
-		if r.search.waiting {
-			label = "finding"
+	} else {
+		add(base.Close, "close")
+		if footer.query != "" {
+			count := r.content.MatchCount(content)
+			label := matchCount(count)
+			if pending {
+				label = "finding"
+			} else if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
+				label = fmt.Sprintf("match %d/%d", index+1, count)
+			}
+			add(searchTranscript, label)
+			add(nextMatch, "next")
+			add(previousMatch, "prev")
 		}
-		if index := r.content.CurrentMatch(content); index >= 0 && count > 1 {
-			label = fmt.Sprintf("match %d/%d", index+1, count)
-		}
-		add(searchTranscript, label)
-		add(nextMatch, "next")
-		add(previousMatch, "prev")
-		add(readerSelect, "select")
-		add(clearSearch, "clear")
-	}
-	if !r.selection.Active() {
 		if r.live && !r.scroll.FollowingEnd() {
 			add(base.ScrollBottom, "follow")
 		}
@@ -331,10 +349,13 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		}
 		if footer.query == "" {
 			add(searchTranscript, "find")
-			add(readerSelect, "select")
+		} else {
+			add(clearSearch, "clear")
+		}
+		add(readerSelect, "select")
+		if footer.query == "" {
 			add(base.Copy, "copy")
 		}
-		add(base.Close, "close")
 	}
 	if r.copyNotice != "" {
 		progress = r.copyNotice

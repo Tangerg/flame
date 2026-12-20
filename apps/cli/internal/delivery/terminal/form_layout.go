@@ -5,7 +5,8 @@ const (
 	standardDialogWidth = 88
 	wideDialogWidth     = 96
 
-	findDialogHeight     = 4
+	findBarHeight        = 4
+	readerFindHeight     = findBarHeight - 1
 	standardDialogHeight = 18
 	tallDialogHeight     = 24
 )

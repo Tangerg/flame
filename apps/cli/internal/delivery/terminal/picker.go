@@ -20,7 +20,7 @@ type picker[T any] struct {
 	*kit.Picker[T]
 	total     func() int
 	indicator func(T) text.Line
-	matched   func(T) []int
+	matched   func(T) (label, detail []int)
 	label     func(T) string
 	detail    func(T) string
 	hint      string
@@ -92,8 +92,19 @@ func (p *picker[T]) row(view grid.View, _ int, item T, match fuzzy.Match, select
 		}
 		row = plain
 	}
+	candidate := base.Candidate{Label: p.label(item), Detail: p.detail(item)}
 	if p.matched != nil {
-		match.At = p.matched(item)
+		candidate.LabelMatches, candidate.DetailMatches = p.matched(item)
+	} else {
+		// Local filters match the two fields joined by one space in itemText.
+		for _, at := range match.At {
+			switch {
+			case at < len(candidate.Label):
+				candidate.LabelMatches = append(candidate.LabelMatches, at)
+			case at > len(candidate.Label):
+				candidate.DetailMatches = append(candidate.DetailMatches, at-len(candidate.Label)-1)
+			}
+		}
 	}
-	row.DrawRow(view, base.Candidate{Label: p.label(item), Detail: p.detail(item), Matched: match.At}, selected, p.theme.Look(p.glyphs))
+	row.DrawRow(view, candidate, selected, p.theme.Look(p.glyphs))
 }

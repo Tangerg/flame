@@ -147,7 +147,6 @@ func (t *transcriptView) mount(pane *scene.Group) {
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	window := t.surface.Draw(frame)
-	t.search.stage(frame, window)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		_, height := frame.Size()
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,

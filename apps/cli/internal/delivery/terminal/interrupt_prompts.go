@@ -120,7 +120,7 @@ func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 		leave = "back"
 	} else if p.leaveReview != nil {
 		leave = "dashboard"
-	} else if p.stack.hasModal() {
+	} else if p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle() {
 		leave = "back"
 	}
 	p.keys.Bind(leave, input.Chord{Code: input.Esc})
@@ -133,6 +133,11 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 		return
 	}
 	dialog.Pause()
+	if !p.stack.hasModal() && p.shell.PromptFocused() && p.shell.promptIdle() {
+		if err := p.shell.FocusTranscript(); err != nil {
+			p.run.message("could not focus the conversation: " + err.Error())
+		}
+	}
 }
 
 type reviewShortcut struct {
@@ -163,6 +168,28 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 	if shown.dialog != nil && shown == p.shortcut() {
 		p.returnToForm(shown.dialog)
 	}
+}
+
+func (p *interruptPrompts) requestLabel() string {
+	if p.questionnaire != nil {
+		return statusLineText(p.questionnaire.Current().field.Prompt)
+	}
+	label := p.approvalPane.title
+	if p.approvalOverride != nil {
+		return statusLineText(label + " · edited arguments")
+	}
+	if call := p.approval.Tool; call != nil {
+		_, total := p.review.Position()
+		switch {
+		case call.Command != "" && total == 1:
+			label = toolLabel(*call)
+		case call.Command != "":
+			label += " · " + toolLabel(*call)
+		case call.Path != "":
+			label += " · " + call.Path
+		}
+	}
+	return statusLineText(string(p.approval.Risk) + " risk · " + label)
 }
 
 func (p *interruptPrompts) restoreDraftFocus() {
@@ -233,9 +260,9 @@ func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
 		return false
 	}
 	p.review = review
-	// Keep in-flight keystrokes with the dialog that already owns them.
-	// A dashboard review is opened explicitly by the user.
-	if p.leaveReview == nil && p.stack.hasModal() {
+	// A digit or Enter intended for the draft must never select a scope or
+	// answer a new request. Dashboard reviews are opened explicitly.
+	if p.leaveReview == nil && (p.stack.hasModal() || p.shell.TranscriptFocused() || !p.shell.promptIdle()) {
 		p.prepareCurrentInterrupt()
 	} else {
 		p.openCurrentInterrupt()

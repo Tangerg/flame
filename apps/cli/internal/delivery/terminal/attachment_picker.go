@@ -60,7 +60,7 @@ func (a *app) attachmentDialog(resolver *attachment.Resolver, choose func(string
 		detail: func(match attachment.PathMatch) string { return match.Detail },
 		choose: func(match attachment.PathMatch) { choose(match.Path) },
 	})
-	chooser.picker.matched = func(match attachment.PathMatch) []int { return match.Matched }
+	chooser.picker.matched = func(match attachment.PathMatch) ([]int, []int) { return match.Matched, nil }
 	chooser.show(nil)
 	return chooser.dialog
 }

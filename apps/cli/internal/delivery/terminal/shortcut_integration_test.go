@@ -16,6 +16,32 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
+func TestTerminalDraftOpensTheDisplayedApproval(t *testing.T) {
+	provider, respond := runtimefixture.PausedInteractiveModel(t)
+	connection, session := openTerminalIntegrationRuntime(t, provider)
+	host := openSessionNavigationTerminal(t, connection, session)
+	if !host.Type("exercise the shell branch") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the shell request")
+	}
+	host.Shows(t, "calling model")
+	host.Type("draft")
+	host.Shows(t, "draft")
+	respond()
+	host.Shows(t, "tab approval")
+	host.Type("2")
+	host.Shows(t, "draft2")
+	clickDisplayedLabel(t, host, "tab approval")
+	host.Shows(t, "● 1. Allow once")
+	host.Press(input.Esc)
+	host.Shows(t, "tab approval")
+	host.Type("!")
+	host.Shows(t, "draft2!")
+	snapshot, err := connection.GetSession(t.Context(), session.ID)
+	if err != nil || len(snapshot.Interrupts) != 1 {
+		t.Fatalf("leaving the form resolved the request: %+v, %v", snapshot.Interrupts, err)
+	}
+}
+
 func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
 	provider, respond := runtimefixture.PausedInteractiveModel(t)
 	connection, session := openTerminalIntegrationRuntime(t, provider)
@@ -48,7 +74,7 @@ func TestTerminalReviewShortcutsRestoreTheDisplayedForm(t *testing.T) {
 	host.Shows(t, "read only")
 	host.Press(input.Esc)
 	host.Shows(t, "/shell branch")
-	host.Type("q")
+	clickDisplayedLabel(t, host, "esc close")
 	host.Shows(t, "tab approval")
 	snapshot, err := connection.GetSession(t.Context(), session.ID)
 	if err != nil || len(snapshot.Interrupts) != 1 {

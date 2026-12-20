@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -62,7 +63,11 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "1/1", "esc cancel")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "[1 tool]")
-	writeTerminalInput(t, session, " here")
+	writeTerminalInput(t, session, "\x06\x1b[200~进度 25%\x1b[201~")
+	waitForVisibleTerminalText(t, session, "Find in the live transcript", "❯ 进度 25%", "1/1")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
+	writeTerminalInput(t, session, "\x06stage 23\x03 here")
 	screen = waitForVisibleTerminalText(t, session, "keep this context", "preserve my draft here!", "[1 tool]")
 	clickTerminalLabel(t, session, screen, "[1 tool]")
 	screen = waitForVisibleTerminalText(t, session, "Reader", "stage 36", "进度 25%", "r details")
@@ -75,6 +80,22 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Reader", "进度 25%", "100%", "running")
 	writeTerminalInput(t, session, "\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	writeTerminalInput(t, session, "/\x1b[200~stage 32\x1b[201~")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage 32", "1/1", "│ stage 32")
+	// Shrinking only the height leaves the scan valid. Changing the width
+	// needs a new scan. Both must keep the actual log line in view.
+	for _, size := range []ptytest.Size{{Cols: 96, Rows: 14}, {Cols: 64, Rows: 10}} {
+		if err := session.Resize(size); err != nil {
+			t.Fatal(err)
+		}
+		waitForVisibleTerminalText(t, session, "❯ stage 32", "1/1", "│ stage 32")
+	}
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "stage 01", "stage 16", "below")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "r output")
 	writeTerminalInput(t, session, "r")
@@ -116,7 +137,55 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	t.Fatal("approved shell result missing from the conversation")
 }
 
+func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 64, Rows: 18}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "follow the build log\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "进度 25%", "f9 live")
+	writeTerminalInput(t, session, "\x1b[20~")
+	waitForVisibleTerminalText(t, session, "Reader", "进度 25%")
+	writeTerminalInput(t, session, "/stage 12\r")
+	before := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "running")
+	advance()
+	finish()
+	after := waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "stage 13", "done")
+	// The duration and line count grow, but the line under the pointer must not move.
+	isHit := func(row string) bool { return strings.Contains(row, "stage 12") && !strings.Contains(row, "/stage 12") }
+	if y := slices.IndexFunc(before.Rows(), isHit); y < 0 || slices.IndexFunc(after.Rows(), isHit) != y {
+		t.Fatalf("finishing the shell moved the search hit:\n%s\n---\n%s", strings.Join(before.Rows(), "\n"), strings.Join(after.Rows(), "\n"))
+	}
+	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 10}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "/stage 12", "1 match", "│ stage 12")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "1 match", "done")
+	// A retained query must not undo a manual scroll during reflow.
+	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 11}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "stage 01", "stage 07", "1 match", "done")
+	writeTerminalInput(t, session, "n")
+	waitForVisibleTerminalText(t, session, "│ stage 12", "1 match")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "branch completed", "enter send")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
+	for _, decision := range []protocol.ApprovalDecision{protocol.ApprovalApprove, protocol.ApprovalDeny} {
+		t.Run(string(decision), func(t *testing.T) {
+			testLiveOutputDuringApprovalDelivery(t, decision)
+		})
+	}
+}
+
+func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.ApprovalDecision) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	target, err := url.Parse(hosted.endpoint)
 	if err != nil {
@@ -141,6 +210,10 @@ func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "Run contract checks", "1. Allow once")
+	if decision == protocol.ApprovalDeny {
+		writeTerminalInput(t, session, "5\tmanual review")
+		waitForVisibleTerminalText(t, session, "Deny once", "manual review")
+	}
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "f9 live", "enter queue")
 	writeTerminalInput(t, session, "校对 e\u0301 ▪️ 🧑‍💻\x1b[1;2D")
@@ -148,9 +221,16 @@ func TestInteractiveLiveOutputDuringApprovalDelivery(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[20~")
 	waitForVisibleTerminalText(t, session, "Reader", "awaiting approval")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
-	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+	if decision == protocol.ApprovalDeny {
+		denied := waitForVisibleTerminalText(t, session, "Reader", "denied", "manual review", protocol.ProblemToolRejected)
+		if screen := strings.Join(denied.Rows(), "\n"); strings.Contains(screen, "r output") || strings.Contains(screen, "r details") {
+			t.Fatal("the live reader retained a log after denial")
+		}
+	} else {
+		waitForVisibleTerminalText(t, session, "Reader", "original", "done", "r details")
+		writeTerminalInput(t, session, "r")
+		waitForVisibleTerminalText(t, session, "Arguments", "printf original", "r output")
+	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ 🧑‍💻", "esc deselect")
 	writeTerminalInput(t, session, "OK")
@@ -402,13 +482,17 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the reader")
 	writeTerminalInput(t, session, "stage 000\r")
 	waitForVisibleTerminalText(t, session, "match 1/9")
+	if err := session.Resize(ptytest.Size{Cols: 78, Rows: 22}); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the next keystroke even if the new width is still being searched.
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9")
 	writeTerminalInput(t, session, "r")
 	waitForVisibleTerminalText(t, session, "Command", "r output")
 	writeTerminalInput(t, session, "r")
-	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9")
-	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "stage 0002", "match 2/9", "esc close")
+	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Reading", "stage 4096", "exit 7")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "enter send")

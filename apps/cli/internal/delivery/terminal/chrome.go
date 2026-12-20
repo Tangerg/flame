@@ -409,7 +409,7 @@ func (a *app) statusPanel() scene.Element {
 					w = panel.shells.Min.X - 2
 				}
 			}
-			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.dialog.Open())
+			panel.usage = a.status.draw(frame.View.Sub(grid.Area(0, 0, w, 1)), a.search.bar.Alive())
 			shown.Stage(frame, panel)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -599,7 +599,11 @@ func (s *statusView) settled(run conversation.Run) {
 	case runoutcome.TimedOut:
 		s.doing = "timed out"
 	case runoutcome.Failed:
-		s.doing = "failed: " + run.Outcome.Explanation()
+		if problem := run.Outcome.Problem; problem != nil && problem.Type == protocol.ProblemProviderRejected {
+			s.doing = "model call failed · see /status"
+		} else {
+			s.doing = "failed: " + run.Outcome.Explanation()
+		}
 	case runoutcome.Lost:
 		s.doing = "lost: " + run.Outcome.Explanation()
 	default:

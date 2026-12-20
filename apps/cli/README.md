@@ -91,7 +91,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
 | Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
 | Edit a selection in the main composer | Type, paste or press `Enter` to replace the selection. `Enter` inserts a newline and leaves the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
-| Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. |
+| Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. Undoing a replacement restores the original selection. |
 | Inspect a large paste | Click the summary or press `Right` to expand it in place. You can also keep editing, undo the entire paste with `Ctrl+_` or send the original text directly. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
 | Steer the current Run | `Ctrl+Enter` sends the draft as an instruction to the running segment. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
@@ -158,6 +158,11 @@ While a Run is active, click `[stop]` to request cancellation and keep your
 draft. The final status comes from Runtime. Click the Queue heading to manage
 waiting prompts or a row to edit that prompt. Click token counts or cost to
 inspect Runtime usage.
+
+Open `/status` to read the model, approval policy and Runtime information.
+If the latest run failed or was lost, its diagnostic appears first.
+With a draft in progress, press `Ctrl+P`, select `/status`, then press
+`Esc` to return to the same draft. The report stays out of the transcript.
 
 Completions follow the caret. Wait for the new selection to appear before
 accepting a suggestion or acting on a search result, queued prompt, run
@@ -281,9 +286,11 @@ recorded result page.
 In the shell list and reader, `Ctrl+C` backs out of the visible control
 without clearing the draft or canceling the Run.
 
-`Ctrl+F` opens a search bar below the conversation. Type to preview matches,
-including text inside folded prompts and reasoning. The same bar works in
-the reader. Results update as new text arrives.
+`Ctrl+F` opens a search bar below the conversation. Type or paste immediately
+after the shortcut to preview matches, including text inside folded prompts
+and reasoning. The same bar works in the reader. Results update as new text
+arrives. Resizing keeps a visible match in view. If you have scrolled away,
+you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
 previous or next match. You can also click the controls below the query.
@@ -317,7 +324,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Switch between shell output and recorded tool details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
-| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. A parked decision keeps the draft unavailable. |
+| Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
 | Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |
 
@@ -399,8 +406,13 @@ text. Press `Enter` to submit the step. Groups still require a final review.
 When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
 The approval opens across the bottom of the terminal and shows the
-command or proposed changes above the decision. Click the preview to
-read the full request with the pending choice. Press `Esc` to return.
+command or proposed changes above the decision. If only one preview row
+fits, it shows the first nonblank line of the shell command. After an edit, the
+short preview follows the choice between allowing the replacement and
+denying the original. In a scrollable comparison, selecting Deny also
+shows the original command next to the choices unless the global scope
+warning takes that space. Press `Ctrl+F` or click the preview to inspect the
+full request and pending choice. Press `Esc` to return.
 Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. The heading shows the selected decision and scope.
 Press `1`–`4` to select Allow or `5`–`8` to select Deny. When space permits,
@@ -419,16 +431,28 @@ for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
 it closes that layer and leaves the approval pending.
 
-If an approval or question arrives while the reader or a search bar is
-open, you can keep typing and scrolling. Press `Tab` or click `tab approval` or
-`tab question` at the bottom right to open the request. You can search
-its details separately. Press `Esc` at the first step to return to the
-same search or reading position with the decision still pending.
+After a denial, the tool shows `denied` and any feedback you sent.
+A tool rejected before execution has no output log. Select the tool and
+press `v` to inspect its arguments and the recorded rejection.
 
-In the conversation, `Esc` at the first step lets you read the chat.
-Press `Tab` or `Space`, or click the waiting request above the shortcuts,
-to resume the same field. Later steps use `Esc` to go back. Submitting
-the decision resumes following the latest output in the conversation.
+If an approval or question arrives while you are writing a draft, reading
+earlier output or searching, keep typing or scrolling. The pending request
+appears at the bottom. Press `Tab` or click the request to review it.
+During file completion, `Tab` still accepts the file and `Shift+Tab` opens
+the request. Use `Right` to accept a dim suggestion. With custom bindings,
+follow the shortcut shown next to the request.
+
+While the request waits, `Enter` on a follow-up queues it for a later turn.
+An empty prompt leaves the queue alone. Finish the review before running
+slash commands or managing the queue. Outside the form, `Ctrl+C` leaves
+the request pending. In the composer it also preserves the draft.
+
+On the first step, `Esc` returns to your draft, search or reading position
+without answering. When the form opens automatically on an empty prompt,
+`Esc` lets you read the chat. With a decision pending, use `Esc` to switch
+between the chat and the draft after clearing any selection or search.
+From the chat, `Tab` or `Space` resumes the same field. Later steps use
+`Esc` to go back. Submitting the decision resumes following the latest output.
 
 During generation, `Esc` leaves the Run active.
 `Ctrl+C` clears an ordinary draft to history first. With an empty composer it

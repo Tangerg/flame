@@ -18,7 +18,7 @@ func RunOnTerminal(ctx context.Context, mouse bool, bind func(context.Context) (
 		return err
 	}
 	// Images must be released before the terminal drains and closes its writer.
-	defer func() { runErr = errors.Join(runErr, host.Close()) }()
+	defer func() { runErr = host.CloseAfter(runErr) }()
 
 	configured, err := bind(ctx)
 	if err != nil {

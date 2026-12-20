@@ -107,26 +107,35 @@ discards work from a retired observation when the user switches Sessions.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
-  layout, logical selection endpoints, search matches and scrolling. The
-  terminal queues navigation received before a scan completes and tracks
-  which folds to release when search ends. The [search bar](internal/delivery/terminal/find_dialog.go)
-  previews edits through that same scanner. Cancel restores the previous
-  Oolong reading state, mapped through any intervening transcript or reader
-  replacements. A visible match stays in view on restore unless the reader
-  was following the tail. Readers for the attached
-  conversation and its retained shells can quote into that session's draft.
+  layout, logical selection endpoints, search matches and scrolling.
+  It accepts navigation while a scan is pending and keeps a revealed
+  match in view on resize until the reader scrolls away. The terminal
+  reports the accepted result, selects the corresponding entry on
+  navigation and releases temporary folds when search ends.
+  The [search bar](internal/delivery/terminal/find_bar.go)
+  shares a layer with its opener so typed input and bracketed pastes
+  reach the same editor even before the first paint. An Oolong focus
+  bookmark returns focus to the opener. Opening a pending review still
+  requires a displayed target.
+  Cancel restores the previous Oolong reading state, mapped through any
+  intervening transcript or reader replacements. Readers for the
+  attached conversation and its retained shells can quote into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
   hidden view can receive new output without keeping a second transcript.
-  The streaming preview clips
+  While output is visible, new log deliveries replace the body of the same
+  Oolong block. This preserves its scroll position even when multiple
+  deliveries arrive before the next frame. The streaming preview clips
   rendered rows. It leaves the source available for search and the reader.
   The status link checks the displayed Run, Segment and live entry again
   before opening that entry independently of the transcript cursor.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
   built-in request and result types for inline summaries. Edit previews
   show requested snippets without reading the workspace. The full reader
-  retains the recorded payload. Pending approval indicators come from the
-  attached conversation's interrupts keyed by Run and Item.
+  retains the recorded payload. A `tool_rejected` problem can carry
+  feedback in the output field. It cannot supply a command log or file
+  contents. Pending approval indicators come from the attached
+  conversation's interrupts keyed by Run and Item.
 - [Shell output](internal/delivery/terminal/shell_output.go) uses Oolong's
   incremental scanner and decoder to render progress in logical rows.
   The committed result replaces the tool preview. When it carries a shell
@@ -147,15 +156,16 @@ discards work from a retired observation when the user switches Sessions.
   displayed form after checking the field identity and revision.
   Preview scrolling and restoring the original arguments leave
   the interrupt open. A rule deletion carries the decision seen during review.
-- [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) wait
-  behind an active dialog until the user opens the pending request. The
-  reader, search bar and prompt bind that action to the displayed item and
-  dialog. Oolong restores focus when the form pauses. Its form submission
-  checks the current field before the questionnaire advances. The review
-  accepts an answer and advances to the next interrupt in one operation.
-  The request details use a separate
-  reader so opening them preserves the original search, scroll position
-  and live output subscription.
+- [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) open
+  automatically at an empty prompt following the latest output. Drafts,
+  transcript navigation and dialogs keep keyboard focus when a request
+  arrives. The composer, reader and search bar bind the review shortcut
+  to the displayed item and dialog. The existing editor retains its selection
+  and undo history. Oolong restores focus when the form pauses. Form
+  submission checks the current field before the questionnaire advances.
+  The review accepts an answer and advances to the next interrupt in one
+  operation. Request details use a separate reader to preserve the original
+  search, scroll position and live output subscription.
 - The [turn navigator](internal/delivery/terminal/turns.go) projects retained
   user entries. A click resolves the displayed Runtime origin against the
   current transcript because a refresh can reuse local block IDs.
@@ -182,6 +192,6 @@ delivery failure, inspect the original command and resulting Session through
 the Runtime binding. For terminal input, resize and restoration, drive the
 [standalone binary through a PTY](terminal_pty_test.go) and check the resulting
 interaction and terminal modes. To target a newly displayed review, use
-[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/review_shortcut_integration_test.go)
+[Oolong's acknowledged repaint and pointer capture](internal/delivery/terminal/shortcut_integration_test.go)
 with the same Runtime. A PTY can read the last byte of a frame before the
 terminal event loop has committed its hit map.

@@ -26,8 +26,10 @@ type approvalPane struct {
 	theme       kit.Theme
 	glyphs      kit.Glyphs
 	title       string
+	risk        text.Line
 	detail      *kit.Paragraph
 	body        kit.Stack
+	preview     approvalPreview
 	view        *kit.Transcript
 	group       *scene.Group
 	heading     scene.Element
@@ -64,7 +66,14 @@ func (action approvalAction) answer(reason string, override *conversation.ToolAr
 
 func (a *approvalPane) initialize() {
 	a.heading = scene.NewElement(scene.ElementConfig{Paint: a.drawHeading, Handle: a.clickDecision})
-	a.description = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { a.detail.Draw(frame.View) }})
+	a.description = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
+		width, height := frame.Size()
+		if height == 1 && a.detail.HeightForWidth(width) > 1 {
+			kit.Split{Start: a.risk, End: text.Of("ctrl+f details", a.theme.Accent), Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
+			return
+		}
+		a.detail.Draw(frame.View)
+	}})
 	a.group = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Element: scene.ElementConfig{
 		Measure: layout.MeasureRows(func(width int) int {
 			if a.form == nil {
@@ -78,8 +87,17 @@ func (a *approvalPane) initialize() {
 		if a.form != nil {
 			formRows = min(a.form.Element().Measure(layout.Down, space.X), max(space.Y-1, 0))
 		}
-		detailRows := min(a.detail.HeightForWidth(space.X), min(approvalDetailMaxRows, max(space.Y-formRows-1, 0)))
-		slots := []layout.Slot{{Size: layout.Fixed(1)}, {Size: layout.Fixed(detailRows)}, {Size: layout.Flex(1)}}
+		headRows := 1
+		available := max(space.Y-formRows-headRows, 0)
+		detailRows := min(a.detail.HeightForWidth(space.X), approvalDetailMaxRows, available)
+		if a.previewCommand() != "" && available > 0 {
+			// Keep the risk and the command together if only one row fits.
+			detailRows = min(detailRows, available-1)
+			if available == 1 {
+				headRows++
+			}
+		}
+		slots := []layout.Slot{{Size: layout.Fixed(headRows)}, {Size: layout.Fixed(detailRows)}, {Size: layout.Flex(1)}}
 		if a.form != nil {
 			slots = append(slots, layout.Slot{Size: layout.Fixed(formRows)})
 		}
@@ -133,7 +151,11 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 
 func (a *approvalPane) drawHeading(frame scene.Frame) {
 	title, decision := text.Of(a.title, a.theme.Strong), a.decision()
-	width, _ := frame.Size()
+	width, height := frame.Size()
+	if height > 1 {
+		line := append(a.risk, text.Of(a.previewCommand(), a.theme.Strong)...)
+		line.Truncate(width, a.glyphs.Ellipsis).Draw(frame.View, 0, 1)
+	}
 	var shortcut approvalShortcut
 	action, link := a.oppositeOnce()
 	x := width - link.Width()
@@ -214,6 +236,15 @@ func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 	return append(text.Of(label, style), text.Of(format.Separator+string(action.remember), theme.Warning)...)
 }
 
+func (a *approvalPane) previewCommand() string {
+	if a.edited && a.choice != nil {
+		if chosen, ok := a.choice.Chosen(); ok && chosen.Value.decision == protocol.ApprovalApprove {
+			return a.preview.replacement
+		}
+	}
+	return a.preview.command
+}
+
 func (a *approvalPane) drawPreview(frame scene.Frame) {
 	width, height := frame.Size()
 	rows := height
@@ -221,22 +252,34 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 		rows--
 	}
 	window := a.view.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
+	// With one row, the section title alone would let the tool's description
+	// stand in for the command. Keep the same scroll and inspection target.
+	if command := a.previewCommand(); rows == 1 && command != "" && window.BodyFrom == window.Content.StartRow() {
+		row := frame.View.Sub(grid.Area(0, 0, width, 1))
+		row.Fill(row.Bounds(), a.theme.Surface)
+		kit.Label{Text: command, Style: a.theme.Strong, Ellipsis: a.glyphs.Ellipsis}.Draw(row)
+	}
 	if height <= 1 {
 		return
 	}
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
 	text.Of(a.glyphs.Rule, a.theme.Divider).Tile(footer, 0)
+	total := window.Content.Height()
 	var hint, position text.Line
 	if a.choice != nil {
 		chosen, ok := a.choice.Chosen()
+		scrollableComparison := a.edited && a.preview.command != "" && rows > 1 && total > rows
 		switch {
 		case ok && chosen.Value.remember == protocol.RememberGlobal:
 			hint = text.Of("Matches across workspaces ", a.theme.Warning)
+		case ok && chosen.Value.decision == protocol.ApprovalDeny && scrollableComparison:
+			// The comparison starts with the replacement, but a denial applies to the original.
+			hint = text.Of(a.preview.command+" ", a.theme.Strong)
 		case ok && chosen.Value.decision == protocol.ApprovalApprove && strings.TrimSpace(a.reason.Text()) != "":
 			hint = text.Of("Only denials send feedback ", a.theme.Muted)
 		}
 	}
-	if total := window.Content.Height(); total > rows {
+	if total > rows {
 		start := window.BodyFrom - window.Content.StartRow()
 		position = text.Of(fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total), a.theme.Muted)
 		if hint.Width()+position.Width() > width {
@@ -305,12 +348,13 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	case protocol.ApprovalRiskHigh:
 		riskStyle = p.theme.Danger
 	}
-	detail := []text.Line{append(text.Of("Risk · "+string(approval.Risk)+"  ", riskStyle), text.Of(format.ApprovalCause(approval.Cause), p.theme.Text)...)}
+	p.approvalPane.risk = text.Of("Risk · "+string(approval.Risk)+"  ", riskStyle)
+	detail := []text.Line{append(p.approvalPane.risk, text.Of(format.ApprovalCause(approval.Cause), p.theme.Text)...)}
 	if problem := p.review.SubmissionFailure(); problem != "" {
 		detail = append(detail, text.Of(statusLineText(problem), p.theme.Danger))
 	}
 	p.approvalPane.detail.SetText(detail)
-	p.setApprovalPreview(p.approvalPreviewSections())
+	p.setApprovalPreview()
 	p.approvalDialog.SetDescription(approval.Title)
 }
 
@@ -320,18 +364,24 @@ func (p *interruptPrompts) approvalSummary() string {
 	}), "\n")
 }
 
-func (p *interruptPrompts) setApprovalPreview(sections []toolSection) {
-	presentation := blockPresentation{Theme: p.approvalPane.theme, Glyphs: p.approvalPane.glyphs, Syntax: p.syntax}
+func (p *interruptPrompts) setApprovalPreview() {
+	pane := &p.approvalPane
+	pane.preview = p.approvalPreview()
+	presentation := blockPresentation{Theme: pane.theme, Glyphs: pane.glyphs, Syntax: p.syntax}
 	var blocks []grid.Drawable
-	for _, section := range sections {
+	for _, section := range pane.preview.sections {
+		if section.Language == codeLanguageBash {
+			// Leave the full request intact for the details reader.
+			section.Text = shellPreviewText(section.Text)
+		}
 		for _, block := range renderToolSections(presentation, []toolSection{section}, fullToolDetail) {
-			blocks = append(blocks, newReaderSectionBlock(p.approvalPane.theme, section.Title, block))
+			blocks = append(blocks, newReaderSectionBlock(pane.theme, section.Title, block))
 		}
 	}
 	if len(blocks) == 0 {
-		blocks = append(blocks, &kit.Entry{Theme: p.approvalPane.theme, Body: kit.NewParagraph("This request has no additional preview.", p.approvalPane.theme.Text)})
+		blocks = append(blocks, &kit.Entry{Theme: pane.theme, Body: kit.NewParagraph("This request has no additional preview.", pane.theme.Text)})
 	}
-	p.approvalPane.replacePreview(blocks)
+	pane.replacePreview(blocks)
 }
 
 func (p *interruptPrompts) answerApproval(action approvalAction) {

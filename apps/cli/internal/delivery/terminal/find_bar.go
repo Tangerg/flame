@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -19,10 +20,14 @@ type findConfig struct {
 	clipboard base.Clipboard
 	target    func() (*readingSearch, *base.Transcript)
 	accept    func()
+	notify    func(string)
+	reader    *base.Layers
 }
 
-type findDialog struct {
-	dialog  *base.Dialog
+type findBar struct {
+	layers  *base.Layers
+	bar     scene.Element
+	opener  scene.FocusBookmark
 	field   *base.Editor
 	config  findConfig
 	prompts *interruptPrompts
@@ -35,36 +40,59 @@ type findFooter struct {
 	controls []footerControl
 }
 
-func newFindDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, config findConfig) *findDialog {
+func newFindBar(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, config findConfig) *findBar {
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{SingleLine: true, Placeholder: "Search text", Clipboard: config.clipboard},
 		Scope:    theme.Scope(), Glyphs: glyphs, Prompt: glyphs.Marker + " ",
 	})
-	p := &findDialog{field: editor.Controller(), config: config}
+	p := &findBar{field: editor.Controller(), config: config}
 	footer := scene.NewElement(scene.ElementConfig{
 		Paint:  func(frame scene.Frame) { p.drawFooter(frame, theme, glyphs) },
 		Handle: p.click,
 	})
 	body := scene.NewGroup(scene.GroupConfig{
-		Axis: layout.Down,
+		Axis:    layout.Down,
+		Element: scene.ElementConfig{Preview: p.preview},
 		Items: []scene.Item{
 			{Element: editor.Element(), Size: layout.Fixed(1)},
 			{Element: footer, Size: layout.Fixed(1)},
 		},
 	})
-	p.dialog = stack.dialog(kit.DialogConfig{
-		Behavior: base.DialogConfig{
-			Title: config.title, Content: body.Element(), Preview: p.preview,
-			Dismissed: func() {
-				search, content := config.target()
-				search.cancelPreview(content)
-			},
+	where := layout.Placement{Anchor: layout.Bottom, Height: findBarHeight}
+	var panel scene.Element
+	var overlay scene.ElementConfig
+	if config.reader != nil {
+		// The reader already supplies the outer border and global shortcuts.
+		p.layers = config.reader
+		where.Height = readerFindHeight
+		heading := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
+			width, _ := frame.Size()
+			text.Of(glyphs.Rule, theme.Divider).Tile(frame.View, 0)
+			text.Of(" "+config.title+" ", theme.Strong).Truncate(max(0, width-1), glyphs.Ellipsis).Draw(frame.View, 1, 0)
+		}})
+		panel = scene.NewGroup(scene.GroupConfig{Axis: layout.Down, Items: []scene.Item{
+			{Element: heading, Size: layout.Fixed(1)},
+			{Element: body.Element(), Size: layout.Flex(1)},
+		}}).Element()
+	} else {
+		p.layers = &stack.Layers
+		overlay.Preview = stack.preview
+		panel = kit.NewPanel(kit.PanelConfig{
+			Scope: theme.Scope(), Content: body.Element(),
+			Box: kit.Box{Title: config.title, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
+		}).Element()
+	}
+	// A local query can start in the same input batch as its shortcut. Keep
+	// it in the current layer so keys and bracketed pastes reach one editor.
+	p.bar = scene.NewGroup(scene.GroupConfig{
+		Overlay: true, Element: overlay,
+		Items: []scene.Item{{Element: panel}},
+		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+			return []image.Rectangle{where.In(space)}
 		},
-		Scope: theme.Scope(), Glyphs: glyphs,
-		Where: layout.Placement{Anchor: layout.Bottom, Height: findDialogHeight},
-	})
+	}).Element()
 	p.field.Session().Subscribe(func(base.ChangeMap) {
-		if !p.dialog.Open() {
+		if !p.bar.Alive() {
 			return
 		}
 		search, content := config.target()
@@ -77,25 +105,39 @@ func newFindDialog(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, co
 	return p
 }
 
-func (p *findDialog) show() {
+func (p *findBar) show() {
 	search, _ := p.config.target()
 	p.field.Session().Reset(search.Query())
 	p.field.SelectAll()
-	p.dialog.Show()
+	p.opener = p.layers.Content().RememberFocus()
+	p.layers.Show(p.bar)
+	if err := p.field.Element().RequestFocus(); err != nil {
+		p.dismiss()
+		p.config.notify("could not focus search: " + err.Error())
+	}
 }
 
-func (p *findDialog) preview(event scene.Event) scene.EventResult {
+func (p *findBar) dismiss() {
+	if p.layers.Dismiss(p.bar) {
+		p.opener.Restore()
+		p.opener = scene.FocusBookmark{}
+		search, content := p.config.target()
+		search.cancelPreview(content)
+	}
+}
+
+func (p *findBar) preview(event scene.Event) scene.EventResult {
 	key, ok := event.Input().(input.Key)
 	if !ok || !key.Down() {
 		return event.Result(false)
 	}
 	switch {
-	case key.Is(input.Tab, 0):
-		shown, ok := p.footer.Presented(p.dialog.Element())
-		if !ok || shown.review.dialog == nil {
-			return event.Result(false)
-		}
+	case key.Is(input.Esc, 0):
 		if key.Transition == input.Press {
+			p.do(base.Cancel)
+		}
+	case key.Is(input.Tab, 0):
+		if shown, ok := p.footer.Presented(p.bar); ok && key.Transition == input.Press {
 			p.prompts.resumeReview(shown.review)
 		}
 	case key.Is(input.Enter, 0):
@@ -112,19 +154,18 @@ func (p *findDialog) preview(event scene.Event) scene.EventResult {
 	return event.Result(true)
 }
 
-func (p *findDialog) do(action keymap.Action) {
+func (p *findBar) do(action keymap.Action) {
 	search, content := p.config.target()
 	switch action {
 	case base.Submit:
 		search.preview = nil
 		if search.Query() != "" {
-			// Restoring a multiline draft can shrink the transcript below the hit.
-			search.step(content, 0)
+			search.Step(content, 0)
 		}
-		p.dialog.Dismiss()
+		p.dismiss()
 		p.config.accept()
 	case base.Cancel:
-		p.dialog.Dismiss()
+		p.dismiss()
 	case previousMatch, nextMatch:
 		if search.Query() == "" {
 			return
@@ -134,22 +175,22 @@ func (p *findDialog) do(action keymap.Action) {
 		if action == previousMatch {
 			delta = -1
 		}
-		search.step(content, delta)
+		search.Step(content, delta)
 	}
 }
 
-func (p *findDialog) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyphs) {
+func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyphs) {
 	search, content := p.config.target()
 	shown := findFooter{revision: p.field.Revision(), review: p.prompts.shortcut()}
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
+	view := content.Layout()
 	switch {
+	case search.Pending(view):
+		status = "Searching" + glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
-	case search.waiting:
-		status = "Searching" + glyphs.Ellipsis
 	case search.Query() != "":
-		view := content.Layout()
 		if count := content.MatchCount(view); count > 0 {
 			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, count)
 		} else {
@@ -176,12 +217,12 @@ func (p *findDialog) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.G
 	p.footer.Stage(frame, shown)
 }
 
-func (p *findDialog) click(event scene.Event) scene.EventResult {
+func (p *findBar) click(event scene.Event) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	if shown, ok := event.Read(&p.footer); ok && p.dialog.Foreground() && shown.revision == p.field.Revision() {
+	if shown, ok := event.Read(&p.footer); ok && p.bar.FocusedWithin() && shown.revision == p.field.Revision() {
 		for _, control := range shown.controls {
 			if mouse.Pos.In(control.area) {
 				if control.action == openReview {

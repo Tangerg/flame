@@ -7,37 +7,34 @@ import (
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const clearSearch keymap.Action = "clear-search"
 
-// An action can arrive after a query or document change but before Oolong
-// publishes its first scan. Keep the requested movement, never a second cursor.
 type readingSearch struct {
 	base.TranscriptSearch
-	waiting bool
-	steps   *int // A queued zero reveals the current match after a view switch.
-	preview *searchBookmark
-	body    scene.Snapshot[searchRows]
-	folds   func(bool)
-	problem error
+	preview  *searchBookmark
+	folds    func(bool)
+	problem  error
+	feedback searchFeedback
 }
 
-type searchRows struct{ first, end int }
+// Only an explicit navigation command should change the active entry.
+// A restored search reports its count without taking the reader's selection.
+type searchFeedback uint8
 
-func (s *readingSearch) stage(frame scene.Frame, window base.TranscriptView) {
-	_, rows := window.Body.Size()
-	s.body.Stage(frame, searchRows{window.BodyFrom, window.BodyFrom + rows})
-}
+const (
+	searchQuiet searchFeedback = iota
+	searchSummary
+	searchNavigate
+)
 
 // The editor previews results in the real transcript. Only the return point
 // survives cancellation, mapped by the same identities as the visible search.
 type searchBookmark struct {
 	state   base.ReadingState
 	targets map[base.BlockID]base.BlockID
-	steps   *int
 }
 
 func (s *readingSearch) bookmark(content *base.Transcript) {
@@ -48,23 +45,7 @@ func (s *readingSearch) bookmark(content *base.Transcript) {
 	for _, id := range content.BlockIDs() {
 		ids[id] = id
 	}
-	s.preview = &searchBookmark{state: s.Capture(content), targets: ids, steps: s.restoreSteps(content)}
-}
-
-func (s *readingSearch) restoreSteps(content *base.Transcript) *int {
-	if s.steps != nil || s.Query() == "" || content.Scroll().FollowingEnd() {
-		return s.steps
-	}
-	// A restored top row can push the last visible hit below a resized or
-	// refreshed viewport. Don't pull readers back to a hit they scrolled past.
-	layout, rows := content.Layout(), s.body.Value()
-	current := content.CurrentMatch(layout)
-	for index := range content.MatchesIn(layout, rows.first, rows.end) {
-		if index == current {
-			return new(int)
-		}
-	}
-	return nil
+	s.preview = &searchBookmark{state: s.Capture(content), targets: ids}
 }
 
 func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
@@ -81,11 +62,11 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 	if before == nil {
 		return
 	}
-	s.preview, s.problem, s.steps = nil, nil, before.steps
+	s.preview = nil
+	s.problem, s.feedback = nil, searchSummary
 	s.Restore(content, before.state, before.targets)
-	s.waiting = s.Query() != ""
 	if s.folds != nil {
-		s.folds(s.waiting)
+		s.folds(s.Query() != "")
 	}
 }
 
@@ -94,20 +75,8 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 	if s.folds != nil && (s.Query() == "") != (query == "") {
 		s.folds(query != "")
 	}
-	s.problem = nil
-	s.waiting, s.steps = query != "", nil
+	s.problem, s.feedback = nil, searchQuiet
 	s.Find(content, query)
-}
-
-func (s *readingSearch) step(content *base.Transcript, delta int) bool {
-	if s.waiting {
-		if s.steps != nil {
-			delta += *s.steps
-		}
-		s.steps = &delta
-		return true
-	}
-	return s.Step(content, delta)
 }
 
 func matchCount(count int) string {
@@ -167,16 +136,15 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 }
 
 type liveSearch struct {
-	*findDialog
+	*findBar
 	transcript func() *transcriptView
 	tasks      taskRunner
-	notify     func(string)
 }
 
 func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
-	p := &liveSearch{transcript: transcript, tasks: tasks, notify: notify}
-	p.findDialog = newFindDialog(stack, theme, glyphs, findConfig{
-		title: "Find in the live transcript", clipboard: transcript().clipboard,
+	p := &liveSearch{transcript: transcript, tasks: tasks}
+	p.findBar = newFindBar(stack, theme, glyphs, findConfig{
+		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()
 			return &view.search, view.content
@@ -185,10 +153,12 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				p.notify("search cleared")
+				notify("search cleared")
 			case view.search.problem != nil:
-				p.notify(fmt.Sprintf("search failed: %v", view.search.problem))
-			case !view.search.waiting:
+				notify(fmt.Sprintf("search failed: %v", view.search.problem))
+			case view.search.Pending(view.content.Layout()):
+				view.search.feedback = searchNavigate
+			default:
 				p.reportMatches(view, true)
 			}
 		},
@@ -199,24 +169,26 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 func (p *liveSearch) find(query string) {
 	view := p.transcript()
 	view.search.begin(view.content, query)
-	p.notify("searching for " + query)
+	p.config.notify("searching for " + query)
 }
 
 func (p *liveSearch) clear() {
 	view := p.transcript()
 	view.search.begin(view.content, "")
-	p.notify("search cleared")
+	p.config.notify("search cleared")
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
-	if !view.search.step(view.content, delta) {
-		p.notify("no active search matches")
+	if !view.search.Step(view.content, delta) {
+		p.config.notify("no active search matches")
 		return
 	}
-	if !view.search.waiting {
-		p.reportMatches(view, true)
+	if view.search.Pending(view.content.Layout()) {
+		view.search.feedback = searchNavigate
+		return
 	}
+	p.reportMatches(view, true)
 }
 
 func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
@@ -231,28 +203,30 @@ func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
 			view.selection.Clear()
 		}
 	}
-	p.notify(label)
+	p.config.notify(label)
 }
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
-	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate, moved bool) {
+	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
+		feedback := view.search.feedback
+		view.search.feedback = searchQuiet
 		if view.search.preview != nil {
 			return
 		}
-		switch {
-		case update.Err != nil:
-			p.notify(fmt.Sprintf("search failed: %v", update.Err))
-		case update.Initial || moved || view.search.waiting:
-			p.reportMatches(view, update.Initial || moved)
+		if update.Err != nil {
+			p.config.notify(fmt.Sprintf("search failed: %v", update.Err))
+		} else if update.Initial || feedback != searchQuiet {
+			p.reportMatches(view, update.Initial || feedback == searchNavigate)
 		}
 	})
 }
 
-func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, current func() *base.Transcript, updated func(base.SearchUpdate, bool)) {
+func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, current func() *base.Transcript, updated func(base.SearchUpdate)) {
 	r.operations.Go(slot, func(ctx context.Context, lease *operationLease) {
 		err := search.Watch(ctx, base.SearchWatch{
-			Dispatch: r.dispatch.Dispatch, Changes: r.scene.Changes,
+			Changes:  r.scene.Changes,
+			Dispatch: r.dispatch.Dispatch,
 			Content: func() *base.Transcript {
 				if !r.operations.Current(lease) {
 					return nil
@@ -261,14 +235,9 @@ func (r taskRunner) watchSearch(slot operationSlot, search *readingSearch, curre
 			},
 			Updated: func(update base.SearchUpdate) {
 				search.problem = update.Err
-				moved := false
-				if update.Err == nil && search.steps != nil {
-					moved = search.Step(current(), *search.steps) && *search.steps != 0
-				}
 				if updated != nil {
-					updated(update, moved)
+					updated(update)
 				}
-				search.waiting, search.steps = false, nil
 			},
 		})
 		r.operations.failDelivery(err)

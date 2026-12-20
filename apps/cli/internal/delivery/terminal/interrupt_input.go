@@ -149,7 +149,7 @@ func (p *interruptPrompts) showReviewDetails() {
 		p.reader.open(&p.details, readerDocument{
 			Title:    "Tool approval",
 			Detail:   "Pending · " + p.approvalPane.decision().String(),
-			Sections: append([]toolSection{summary}, p.approvalPreviewSections()...),
+			Sections: append([]toolSection{summary}, p.approvalPane.preview.sections...),
 		})
 		return
 	}

@@ -23,7 +23,7 @@ type completionRows struct{ base.DefaultCompletionRenderer }
 func (r completionRows) DrawRow(view grid.View, item base.Candidate, selected bool, look base.Look) {
 	// Keep command descriptions aligned, without taking space from long
 	// command names or the right-aligned metadata on file candidates.
-	if strings.HasPrefix(item.Label, commandPrefix) && item.Detail != "" {
+	if strings.HasPrefix(item.DisplayLabel(), commandPrefix) && item.Detail != "" {
 		width, _ := view.Size()
 		detailColumn := min(23, max(16, width/3))
 		if room := width - detailColumn; room > 0 {
@@ -144,7 +144,7 @@ func (c *promptCompletion) currentToken() (base.Token, bool) {
 	if !ok || token.Trigger.Prefix != commandPrefix {
 		return token, ok
 	}
-	if token.Line != 0 {
+	if token.Line != 0 || c.prompt != nil && c.prompt.interrupts.parked() {
 		return base.Token{}, false
 	}
 	prefix := editor.Session().Capture(0, token.PrefixStart())
@@ -240,5 +240,5 @@ func (c *promptCompletion) footer() string {
 }
 
 func completionCandidate(token base.Token, value, detail string, offsets []int) base.Candidate {
-	return (base.Candidate{Text: value, Detail: detail, Matched: offsets}).WithPrefix(token.Trigger.Prefix)
+	return (base.Candidate{Text: value, Detail: detail, LabelMatches: offsets}).WithPrefix(token.Trigger.Prefix)
 }

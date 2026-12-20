@@ -87,6 +87,7 @@ func (a *app) newShellView(version string) *shellView {
 			{Element: a.completion.panel.Element()},
 		},
 		Element: scene.ElementConfig{
+			Enabled: func() bool { return !a.search.bar.Alive() },
 			Preview: a.stack.preview, Handle: func(event scene.Event) scene.EventResult {
 				key, ok := event.Input().(input.Key)
 				if ok {
@@ -102,7 +103,7 @@ func (a *app) newShellView(version string) *shellView {
 			},
 		},
 		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
-			return s.layout(space, items, a.search.dialog.Open())
+			return s.layout(space, items, a.search.bar.Alive())
 		},
 	})
 	return s
@@ -182,7 +183,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
-		editor = layout.Fixed(findDialogHeight)
+		editor = layout.Fixed(findBarHeight)
 	} else if !density.usesMinimalPrompt() {
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}
@@ -222,6 +223,11 @@ func (s *shellView) PromptFocused() bool     { return s.prompt.Element().Focused
 func (s *shellView) TranscriptFocused() bool { return s.transcript.Focused() }
 func (s *shellView) FocusPrompt() error      { return s.prompt.Element().RequestFocusFirst() }
 func (s *shellView) FocusTranscript() error  { return s.pane.Element().RequestFocusFirst() }
+
+func (s *shellView) promptIdle() bool {
+	// Paging through earlier output can leave the caret in an empty prompt.
+	return s.prompt.composer.Controller().Empty() && s.transcript.scroll.FollowingEnd()
+}
 
 func (s *shellView) SetTranscript(transcript *transcriptView) error {
 	s.transcript.pane = nil

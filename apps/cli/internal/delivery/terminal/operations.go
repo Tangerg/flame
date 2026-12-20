@@ -268,13 +268,12 @@ func (o *operationOwner) Close() {
 	o.wg.Wait()
 }
 
+func deliveryStopped(err error) bool {
+	return errors.Is(err, program.ErrStopped) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
 func (o *operationOwner) failDelivery(err error) {
-	// The program can end between creating a scope and starting its first
-	// task. Revoking a live application's task still needs to surface.
-	if errors.Is(err, program.ErrScopeClosed) && o.ctx.Err() != nil {
-		return
-	}
-	if err == nil || errors.Is(err, program.ErrStopped) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if err == nil || deliveryStopped(err) {
 		return
 	}
 	o.mu.Lock()
@@ -358,8 +357,9 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 		},
 	})
 	if err != nil {
-		r.operations.Release(lease)
-		r.operations.failDelivery(err)
+		if r.operations.Release(lease) || !errors.Is(err, program.ErrScopeClosed) {
+			r.operations.failDelivery(err)
+		}
 		return false
 	}
 	return true
