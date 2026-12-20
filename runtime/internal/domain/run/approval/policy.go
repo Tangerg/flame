@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -16,6 +17,7 @@ import (
 var (
 	ErrInvalidMode            = errors.New("approval: invalid mode")
 	ErrInvalidSessionMode     = errors.New("approval: invalid session mode")
+	ErrRuleConflict           = errors.New("approval: rule conflicts with an existing decision")
 	ErrInvalidRule            = errors.New("approval: invalid rule")
 	ErrSourceAuthorityChanged = errors.New("approval: source authority changed")
 )
@@ -118,7 +120,15 @@ func (r Resolution) EffectiveArguments(original tool.Arguments) tool.Arguments {
 	return original
 }
 
+type RuleStamp struct {
+	ID        string
+	Version   string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 type Rule struct {
+	stamp    RuleStamp
 	scope    RuleScope
 	tool     tool.Ref
 	source   framevalue.Digest
@@ -133,19 +143,21 @@ func (r Rule) Subject() Subject                     { return r.subject }
 func (r Rule) Decision() Decision                   { return r.decision }
 
 type Query struct {
+	At                time.Time
 	SessionID         identity.SessionID
-	WorkspaceDir      string
+	WorkspaceID       string
 	Tool              tool.Ref
 	SourceFingerprint framevalue.Digest
-	Subject           string
+	// Empty only for a declaration without arguments. Only whole-tool rules apply.
+	Subject string
 }
 
 type RememberRequest struct {
 	Scope             Scope
 	SessionID         identity.SessionID
-	WorkspaceDir      string
+	WorkspaceID       string
 	Tool              tool.Ref
 	SourceFingerprint framevalue.Digest
-	Subject           Subject
+	Arguments         tool.Arguments
 	Decision          Decision
 }

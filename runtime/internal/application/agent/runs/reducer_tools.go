@@ -27,7 +27,7 @@ type openTool struct {
 func (t *openTool) startedAs(start ToolCallStarted) bool {
 	call, _ := t.item.ToolCall()
 	return t.modelCallSequence == start.ModelCallSequence && t.toolCallIndex == start.ToolCallIndex &&
-		t.sourceCallID == start.SourceCallID && call.Invocation.MatchesSource(start.ToolName, start.Source) &&
+		t.sourceCallID == start.SourceCallID && call.Invocation.MatchesSource(start.ToolName, start.Source, start.SourceFingerprint) &&
 		t.attemptInvocation.Input.Equal(start.Input)
 }
 

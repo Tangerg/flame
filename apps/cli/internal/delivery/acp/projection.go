@@ -194,11 +194,11 @@ func (p *projection) chunk(kind conversation.BlockKind, key string, content acp.
 }
 
 func (p *projection) plan(plan *protocol.Plan) error {
-	if plan == nil || plan.State == nil {
+	if plan == nil {
 		return nil
 	}
-	entries := make([]acp.PlanEntry, 0, len(plan.State.Steps))
-	for _, step := range plan.State.Steps {
+	entries := make([]acp.PlanEntry, 0, len(plan.Steps))
+	for _, step := range plan.Steps {
 		status := acp.PlanEntryStatusPending
 		switch step.Status {
 		case protocol.PlanStatusInProgress:

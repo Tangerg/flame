@@ -97,22 +97,19 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			}
 			start := func(text string) string {
 				t.Helper()
-				started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-					SessionID: session.ID,
-					Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: text}},
-				})
+				started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				waitForRunEvents(t, collectRunEvents(events), text)
+				awaitBoundary(t, events, text)
 				return started.RunID
 			}
 			original := start("Ask before the MCP catalog changes.")
-			interrupts, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: original})
-			if err != nil || len(interrupts.Data) != 1 || len(interrupts.Data[0].Interrupts) != 1 {
+			interrupts, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: original})
+			if err != nil || len(interrupts.Data) != 1 {
 				t.Fatalf("Run did not park with its original catalog: %+v, %v", interrupts, err)
 			}
-			question := interrupts.Data[0].Interrupts[0].ItemID
+			question := interrupts.Data[0]
 			switch tc.change {
 			case withdrawSource:
 				if server.Origin.Type == protocol.MCPOriginUser {
@@ -140,35 +137,29 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			}
 			requireCompleted := func(runID string) {
 				t.Helper()
-				result, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-				if err != nil || result.Outcome == nil || result.Outcome.Type != runoutcome.Completed {
+				result, err := r.api.GetRun(ctx, getRunRequest(t, r.api, runID))
+				if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Kind != runoutcome.Completed {
 					t.Fatalf("Run %s did not complete: %+v, %v", runID, result, err)
 				}
 			}
 			if tc.change == hideTool {
 				r.poMCPTools(&server, toolDiscovered)
-				_, events, err := r.api.ResumeRun(ctx, protocol.ResumeRunRequest{
-					RunID: original,
-					Responses: []protocol.InterruptResponse{{
-						ItemID:   question,
-						Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Continue"}}},
-					}},
-				})
+				_, events, err := r.api.respondObserved(ctx, replyTo(question, "Continue"))
 				if err != nil {
 					t.Fatalf("resume Run with captured MCP catalog: %v", err)
 				}
-				waitForRunEvents(t, collectRunEvents(events), "the original Run to finish")
+				awaitBoundary(t, events, "the original Run to finish")
 				requireCompleted(original)
 			} else {
-				result, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: original})
+				result, err := r.api.GetRun(ctx, getRunRequest(t, r.api, original))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if result.Status != protocol.RunStatusFinished {
+				if result.Run.Status != protocol.RunStatusFinished {
 					waitForRunOutcomeAfter(t, ctx, r.api, original, runoutcome.Lost, r.startWorkers)
-					result, err = r.api.GetRun(ctx, protocol.GetRunRequest{RunID: original})
+					result, err = r.api.GetRun(ctx, getRunRequest(t, r.api, original))
 				}
-				if err != nil || result.Outcome == nil || result.Outcome.Type != runoutcome.Lost || result.Outcome.Loss == nil || result.Outcome.Loss.Reason != protocol.LossConfigurationChanged {
+				if err != nil || result.Run.Outcome == nil || result.Run.Outcome.Kind != runoutcome.Lost || result.Run.Outcome.LossReason != protocol.LossConfigurationChanged {
 					t.Fatalf("Run with changed source authority = %+v, %v; want loss %s", result, err, protocol.LossConfigurationChanged)
 				}
 			}

@@ -23,7 +23,6 @@ type interactionToolResolver interface {
 }
 
 type interactionToolInterpreter interface {
-	ApprovalSubject(ref tool.Ref, arguments tool.Arguments) (string, error)
 	ShellCommand(ref tool.Ref, arguments string) string
 	ProjectOutcome(ctx context.Context, sessionID identity.SessionID, ref tool.Ref, succeeded bool) (runs.ExecutionFact, error)
 }
@@ -42,6 +41,7 @@ type ToolAuthorizationRequest struct {
 	Title                  string
 	QualifiedName          bool
 	SourceFingerprint      framevalue.Digest
+	InputSchema            string
 	Arguments              tool.Arguments
 	FileMutation           tool.FileMutationScope
 	ShellCommand           string
@@ -76,7 +76,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 		return err
 	}
 	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.QualifiedName != request.QualifiedName || prompt.SourceFingerprint != request.SourceFingerprint ||
-		prompt.Arguments != request.Arguments {
+		prompt.InputSchema != request.InputSchema || prompt.Arguments != request.Arguments {
 		return errors.New("execution: Tool approval prompt differs from its invocation")
 	}
 	return nil

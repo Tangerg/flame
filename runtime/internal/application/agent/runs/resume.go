@@ -28,7 +28,10 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
+	if sess.ID() != cmd.SessionID {
+		return StartResult{}, ErrRunNotFound
+	}
 	parked, err := c.readParkedTree(ctx, cmd)
 	if err != nil {
 		return StartResult{}, err
@@ -37,7 +40,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	return c.openResumedSegment(ctx, sess, &runAdmission, parked, prepared, cmd)
+	return c.openResumedSegment(ctx, sess, runAdmission, parked, prepared, cmd)
 }
 
 type parkedTree struct {
@@ -53,6 +56,9 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	}
 	if !found {
 		return parkedTree{}, ErrInterruptNotOpen
+	}
+	if pending.Version == "" || pending.Version != cmd.SetVersion {
+		return parkedTree{}, ErrAnswerSetChanged
 	}
 	items, err := pendingItems(ctx, c.items, pending)
 	if err != nil {
@@ -91,7 +97,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 		input = &value
 	}
 	sessionID, pending := sess.ID(), parked.pending
-	acceptance, err := prepareResumeAcceptance(sessionID, pending, parked.items, cmd.Responses)
+	acceptance, err := c.prepareResumeAcceptance(ctx, sess.Workspace().ID(), segmentID, parked, cmd)
 	if err != nil {
 		return preparedResume{}, err
 	}
@@ -115,16 +121,8 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare waiting continuation: %w", err)
 	}
-	requests, err := c.continuation.PrepareContinuation(ctx, waiting, answers)
-	if err != nil {
+	if err := c.continuation.PrepareContinuation(ctx, waiting, answers); err != nil {
 		return preparedResume{}, err
-	}
-	for _, request := range requests {
-		rule, err := c.approvalRules.PrepareRule(ctx, request)
-		if err != nil {
-			return preparedResume{}, fmt.Errorf("runs: prepare remembered approval rule: %w", err)
-		}
-		acceptance.rememberedRules = append(acceptance.rememberedRules, rule)
 	}
 	continuation, err := treeContinuationForAnswers(pending, parked.runs, parked.items)
 	if err != nil {
@@ -139,7 +137,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 func (c *Coordinator) openResumedSegment(
 	ctx context.Context,
 	sess session.Session,
-	runAdmission *ownership.RunAdmission,
+	runAdmission ownership.RunAdmission,
 	parked parkedTree,
 	prepared preparedResume,
 	cmd ResumeCommand,
@@ -225,6 +223,10 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 	}
 	if !ok {
 		return session.Session{}, ownership.RunAdmission{}, fmt.Errorf("%w: session %q or working tree %q has a run or mutation in flight", run.ErrSessionBusy, sessionID, sess.Workspace().Path())
+	}
+	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
+		runAdmission.Discard()
+		return session.Session{}, ownership.RunAdmission{}, err
 	}
 	return sess, runAdmission, nil
 }

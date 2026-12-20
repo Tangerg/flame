@@ -11,6 +11,9 @@
               "description": {
                 "type": "string"
               },
+              "id": {
+                "type": "string"
+              },
               "status": {
                 "type": "string"
               }
@@ -70,6 +73,9 @@
               "description": {
                 "type": "string"
               },
+              "id": {
+                "type": "string"
+              },
               "status": {
                 "type": "string"
               }
@@ -107,6 +113,9 @@
             "additionalProperties": false,
             "properties": {
               "description": {
+                "type": "string"
+              },
+              "id": {
                 "type": "string"
               },
               "status": {

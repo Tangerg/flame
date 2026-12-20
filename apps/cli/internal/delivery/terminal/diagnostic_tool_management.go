@@ -48,7 +48,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 	if err != nil {
 		return err
 	}
-	workspacePath := d.session.current.Workspace.Path
+	bound := d.session.current.Workspace
 	d.status.note("invoking diagnostic tool " + identity)
 	started := d.tasks.session(diagnosticToolOperation,
 		func(ctx context.Context) (diagnosticInvocationResult, error) {
@@ -61,7 +61,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 				return diagnosticInvocationResult{}, err
 			}
 			result, err := d.service.InvokeDiagnosticTool(ctx, workspace.DiagnosticToolInvocation{
-				Tool: tool, Arguments: arguments, Workspace: workspacePath,
+				Tool: tool, Arguments: arguments, WorkspaceID: bound.ID,
 			})
 			return diagnosticInvocationResult{tool: tool, result: result}, err
 		},
@@ -71,7 +71,7 @@ func (d *diagnosticScreens) InvokeDiagnosticTool(argument string) error {
 				return
 			}
 			d.reader.open(nil, readerDocument{
-				Title: "Diagnostic · " + invocation.tool.Name, Detail: workspacePath,
+				Title: "Diagnostic · " + invocation.tool.Name, Detail: bound.Path,
 				Sections: []toolSection{jsonSection(resultSection, prettyJSON(invocation.result.JSON))},
 			})
 			d.status.note("diagnostic complete · " + invocation.tool.Name)

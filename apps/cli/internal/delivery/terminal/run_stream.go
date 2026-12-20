@@ -158,7 +158,7 @@ func (r *runs) acceptStartedRun(input authoring.RunStartParameters, runID string
 		return
 	}
 	r.status.active(statusCanceling)
-	r.cancelRuntime(conversation.CancelRun{
+	r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(),
 		CommandID: cancellation.CommandID,
 		RunID:     runID,
 		Reason:    unconfirmedStartCancellationReason,

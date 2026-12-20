@@ -70,24 +70,23 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-				ProtocolVersion:    new(protocol.Version),
 				ClientCapabilities: &protocol.ClientCapabilities{Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}},
 			})
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "direct completion", Workspace: &protocol.WorkspaceRef{Path: home}})
+			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "direct completion", WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "answer"}}})
+			started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), "direct completion")
-			finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+			awaitBoundary(t, events, "direct completion")
+			finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Fatalf("direct Run outcome = %+v", finished.Outcome)
+				t.Fatalf("direct Run outcome = %+v", finished.Run.Outcome)
 			}
 			wantCalls := int32(2)
 			if delegated {

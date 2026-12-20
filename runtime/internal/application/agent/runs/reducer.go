@@ -201,7 +201,7 @@ func (r *reducer) applyUserInputs(applied UserInputsApplied) (reduction, error) 
 			}
 			out.completeItem(ItemWrite{item: item})
 		}
-		message, err := MaterializeUserMessage(input.Input())
+		message, err := MaterializeUserMessage(input.ItemID(), input.Input())
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}

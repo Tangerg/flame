@@ -1,12 +1,12 @@
 package execution
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"iter"
 	"slices"
-	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
@@ -18,21 +18,18 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	owned, err := batch.Clone()
-	if err != nil {
-		return err
-	}
 	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, batch.Root.String())
 	if err != nil {
 		return err
 	}
-	history := scoperun.Log{Root: batch.Root}
+	base := &executionTree{log: scoperun.Log{Root: batch.Root}}
 	if found {
-		history, err = i.logCache.decode(ctx, i.executionTrees, head, batch.Root)
+		base, err = i.treeAt(ctx, head, batch.Root)
 		if err != nil {
 			return err
 		}
 	}
+	history := base.log
 	var existing []scoperun.Entry
 	if batch.After < history.Head() {
 		end := min(uint64(batch.After)+uint64(len(batch.Records)), uint64(len(history.Entries)))
@@ -42,22 +39,18 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 	if err != nil || retry {
 		return err
 	}
-	history.Entries = append(slices.Clip(history.Entries), owned.Entries()...)
-	if err := i.logCache.stage(history); err != nil {
-		return err
-	}
-	update, err := runs.NewExecutionTreeUpdate(i.start.SessionID, head, owned)
+	update, err := runs.NewExecutionTreeUpdate(i.start.SessionID, head, batch)
 	if err != nil {
-		i.logCache.forget()
 		return err
 	}
-	if err := i.commitTree(ctx, history, update, batch.Records); err != nil {
-		i.logCache.forget()
+	next, err := base.extend(update.Head(), batch)
+	if err != nil {
 		return err
 	}
-	if err := i.logCache.committed(update.Head(), history); err != nil {
+	if err := i.commitTree(ctx, next, update, batch.Records); err != nil {
 		return err
 	}
+	i.treeCache.Store(next)
 	i.lifetime.wakeState()
 	i.lifetime.wakeUnknown()
 	return nil
@@ -74,26 +67,28 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 	if err != nil || !found {
 		return scoperun.Log{}, found, err
 	}
-	history, err := i.logCache.decode(ctx, i.executionTrees, head, root)
+	i.state.mu.Lock()
+	expected := i.state.restoreHead
+	i.state.mu.Unlock()
+	if expected.CommitID != "" && expected != head {
+		return scoperun.Log{}, false, scoperun.ErrEpochConflict
+	}
+	tree, err := i.treeAt(ctx, head, root)
 	if err != nil {
 		return scoperun.Log{}, false, err
 	}
-	i.state.mu.Lock()
-	expected := i.state.restoreTree
-	i.state.mu.Unlock()
-	if expected.Root.Valid() {
-		if expected.Root != history.Root || expected.Head() != history.Head() || expected.Epoch() != history.Epoch() {
-			return scoperun.Log{}, false, scoperun.ErrEpochConflict
-		}
-	}
+	history := tree.log
 	for index := len(history.Entries) - 1; index >= 0; index-- {
 		if _, checkpoint := history.Entries[index].Record.(scoperun.Checkpoint); checkpoint {
 			history.Entries = history.Entries[index:]
 			break
 		}
 	}
-	history, err = history.Clone()
-	return history, err == nil, err
+	history.Entries = slices.Clone(history.Entries)
+	if err := ownRecords(history.Entries); err != nil {
+		return scoperun.Log{}, false, err
+	}
+	return history, true, nil
 }
 
 func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, after scoperun.LSN) iter.Seq2[scoperun.Entry, error] {
@@ -107,18 +102,32 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 			yield(scoperun.Entry{}, err)
 			return
 		}
-		if !found {
+		if !found || uint64(after) >= head.Sequence {
 			return
 		}
-		entries, err := i.executionTrees.ReadExecutionEntries(ctx, head, after)
-		if err != nil {
-			yield(scoperun.Entry{}, err)
-			return
+		cached := i.treeCache.Load()
+		shared := cached != nil && cached.head == head
+		var entries []scoperun.Entry
+		if shared {
+			entries = cached.log.Entries[after:]
+		} else {
+			entries, err = i.executionTrees.ReadExecutionEntries(ctx, head, after)
+			if err != nil {
+				yield(scoperun.Entry{}, err)
+				return
+			}
 		}
 		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
 				yield(scoperun.Entry{}, err)
 				return
+			}
+			if shared {
+				entry, err = entry.Clone()
+				if err != nil {
+					yield(scoperun.Entry{}, err)
+					return
+				}
 			}
 			if !yield(entry, nil) {
 				return
@@ -128,13 +137,13 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 }
 
 // A storage deadline must not abandon a receipt that can still commit.
-func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, update runs.ExecutionTreeUpdate, records []scoperun.Record) error {
+func (i *interactionSession) commitTree(ctx context.Context, tree *executionTree, update runs.ExecutionTreeUpdate, records []scoperun.Record) error {
 	ctx, cancel := i.lifetime.publicationContext(ctx)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	rounds, err := i.changedToolResults(tree, records)
+	rounds, err := i.changedToolResults(tree.log, records)
 	if err != nil {
 		return err
 	}
@@ -146,7 +155,7 @@ func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, 
 	hasChildren := len(i.state.delegateChildren) > 0
 	contextAdvances := (len(i.state.pendingInputs) > 0 || i.state.deployments.hasToolReceipts()) && i.state.boundary != interactionBoundaryAccepted
 	i.state.mu.Unlock()
-	acceptances, err := i.admittedSteers(tree.Root, records)
+	acceptances, err := i.admittedSteers(tree.log.Root, records)
 	if err != nil {
 		return err
 	}
@@ -160,7 +169,9 @@ func (i *interactionSession) commitTree(ctx context.Context, tree scoperun.Log, 
 			return err
 		}
 	}
-	orderExecutionFacts(tree, settled.fact.Facts)
+	if err := orderExecutionFacts(settled.fact.Facts); err != nil {
+		return err
+	}
 	if err := i.persistSettledTree(ctx, settled.fact); err != nil {
 		return fmt.Errorf("execution: commit execution tree: %w", scopeCommitConflict(err))
 	}
@@ -188,22 +199,22 @@ type settledTree struct {
 	retired          []runs.InvocationID
 }
 
-func (i *interactionSession) observeSettlement(ctx context.Context, tree scoperun.Log, records []scoperun.Record, rounds []interaction.RoundResults, contextAdvances bool, settled *settledTree) error {
+func (i *interactionSession) observeSettlement(ctx context.Context, tree *executionTree, records []scoperun.Record, rounds []interaction.RoundResults, contextAdvances bool, settled *settledTree) error {
 	if contextAdvances {
-		checkpoint, err := i.executorCheckpoint(tree)
+		checkpoint, err := i.executorCheckpoint(tree.inspection)
 		if err != nil {
 			return err
 		}
 		settled.fact.Context = &checkpoint
 	}
 	if containsProcessExit(records) {
-		facts, children, err := i.terminalFacts(tree)
+		facts, children, err := i.terminalFacts(tree.inspection)
 		if err != nil {
 			return err
 		}
 		settled.fact.Facts, settled.terminalChildren = facts, children
 	}
-	retired, err := i.projectSettledToolResults(ctx, tree, rounds, &settled.fact)
+	retired, err := i.projectSettledToolResults(ctx, tree.log, rounds, &settled.fact)
 	if err != nil {
 		return err
 	}
@@ -248,8 +259,17 @@ func containsProcessExit(records []scoperun.Record) bool {
 }
 
 func (i *interactionSession) projectSettledToolResults(ctx context.Context, tree scoperun.Log, rounds []interaction.RoundResults, fact *runs.ExecutionTreeSettled) ([]runs.InvocationID, error) {
+	if len(rounds) == 0 {
+		return nil, nil
+	}
+	// Scope also records results inside canceled subtrees. Their product
+	// members have closed, but the surviving caller still needs its result.
+	closed := i.retiredSubtrees()
 	var retired []runs.InvocationID
 	for _, round := range rounds {
+		if closed.contains(round.ProcessID()) {
+			continue
+		}
 		projections, roundRetired, err := i.projectSettledRound(ctx, tree, round, fact)
 		if err != nil {
 			return nil, err
@@ -292,31 +312,32 @@ func (i *interactionSession) projectSettledRound(ctx context.Context, tree scope
 	return projections, retired, nil
 }
 
-func orderExecutionFacts(tree scoperun.Log, facts []runs.ExecutorEvent) {
-	parents := capturedParents(tree)
-	depth := func(member runs.ExecutorMember) int {
-		id, _ := scoperun.ParseProcessID(member.MemberID)
-		count := 0
-		for parent, found := parents[id]; found; parent, found = parents[parent] {
-			count++
+func orderExecutionFacts(facts []runs.ExecutorEvent) error {
+	if len(facts) < 2 {
+		return nil
+	}
+	depths := make(map[string]uint32, len(facts))
+	for _, fact := range facts {
+		id, err := scoperun.ParseProcessID(fact.Member.MemberID)
+		if err != nil {
+			return fmt.Errorf("execution: order member facts: %w", err)
 		}
-		return count
+		depths[fact.Member.MemberID] = id.Depth()
 	}
 	// Own results precede the child's terminal, which precedes its parent's result.
+	rank := func(fact runs.ExecutorEvent) int {
+		if _, result := fact.Payload.(runs.ToolResultCommitted); result {
+			return 0
+		}
+		return 1
+	}
 	slices.SortStableFunc(facts, func(a, b runs.ExecutorEvent) int {
-		if difference := depth(b.Member) - depth(a.Member); difference != 0 {
-			return difference
+		if order := cmp.Compare(depths[b.Member.MemberID], depths[a.Member.MemberID]); order != 0 {
+			return order
 		}
-		rank := func(payload any) int {
-			switch payload.(type) {
-			case runs.ToolResultCommitted:
-				return 0
-			default:
-				return 1
-			}
-		}
-		return rank(a.Payload) - rank(b.Payload)
+		return rank(a) - rank(b)
 	})
+	return nil
 }
 
 func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []scoperun.Record) (bool, error) {
@@ -361,37 +382,6 @@ func capturedProgram(history scoperun.Log, process scoperun.ProcessID) (scoperun
 		}
 	}
 	return scoperun.ProgramRef{}, false
-}
-
-func (i *interactionSession) committedTree(ctx context.Context, rootID scoperun.ProcessID) (scoperun.Log, error) {
-	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, rootID.String())
-	if err != nil {
-		return scoperun.Log{}, err
-	}
-	if !found {
-		return scoperun.Log{}, errors.New("execution: committed execution tree is missing")
-	}
-	return i.logCache.decode(ctx, i.executionTrees, head, rootID)
-}
-
-func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
-	history, err := readExecutionEntries(ctx, store, head, rootID)
-	if err != nil {
-		return scoperun.Log{}, err
-	}
-	return history, history.Validate()
-}
-
-func readExecutionEntries(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
-	entries, err := store.ReadExecutionEntries(ctx, head, 0)
-	if err != nil {
-		return scoperun.Log{}, err
-	}
-	history := scoperun.Log{Root: rootID, Entries: entries}
-	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
-		return scoperun.Log{}, errors.New("execution: execution log storage identity mismatch")
-	}
-	return history, nil
 }
 
 func (i *interactionSession) changedToolResults(tree scoperun.Log, records []scoperun.Record) ([]interaction.RoundResults, error) {

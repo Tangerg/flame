@@ -96,28 +96,25 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 
 	options.RequestMeta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "ask a question"}}})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "ask a question"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 2 {
+	awaitBoundary(t, events, "parallel questions")
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("pending questions = %+v, %v", pending, err)
 	}
 	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE INSERT ON execution_tree_commits
 		WHEN %s = %d BEGIN SELECT test_question_receipt_crash(); END`, committedAnswerCount, want))
-	request := protocol.ResumeRunRequest{RunID: started.RunID}
-	for _, question := range pending.Data[0].Interrupts {
-		prompt := question.Payload.Question.Fields[0].Prompt
+	request := decision(pending.Data[0], protocol.DecisionAnswer)
+	request.Answers = nil
+	for _, question := range pending.Data {
+		prompt := question.Options.Fields[0].Label
 		var answer string
 		switch prompt {
 		case leftQuestion:
@@ -127,17 +124,13 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 		default:
 			t.Fatalf("unexpected question %q", prompt)
 		}
-		request.Responses = append(request.Responses, protocol.InterruptResponse{ItemID: question.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{answer}}}})
+		request.Answers = append(request.Answers, replyTo(question, answer).Answers[0])
 	}
-	result := host.Endpoint().Invoke(ctx, delivery.RunsResume, request, options)
+	result := host.Endpoint().Invoke(ctx, delivery.RunsRespond, request, options)
 	if result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	for _, err := range result.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	t.Fatal("question receipt crash was not reached")
 }
 
@@ -170,29 +163,35 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 				t.Fatalf("accepted continuation = %+v, %v", bindings, err)
 			}
 			accepted := bindings[0]
-			_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
+			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 			waitForProtocolRunTerminal(t, t.Context(), api, accepted.RootRunID().String())
-			snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String(), IncludeDescendants: true})
+			meta := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}}}}
+			result := host.Endpoint().Invoke(t.Context(), delivery.Name("sessions.snapshot"), protocol.GetSessionSnapshotRequest{SessionID: accepted.SessionID.String(), IncludeChildren: new(true)}, meta)
+			snapshot, err := result.Response[*protocol.SessionView]("sessions.snapshot")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(snapshot.Runs) != 3 {
-				t.Fatalf("recovered tree has %d Runs, want 3", len(snapshot.Runs))
+			tree, err := api.ListRuns(delivery.WithRequestMeta(t.Context(), meta.RequestMeta), protocol.ListRunsRequest{SessionID: snapshot.Info.ID, IncludeChildren: true})
+			if err != nil {
+				t.Fatal(err)
 			}
-			for _, value := range snapshot.Runs {
-				if value.Outcome == nil || value.Outcome.Type != runoutcome.Completed {
+			if len(tree.Data) != 3 {
+				t.Fatalf("recovered tree has %d Runs, want 3", len(tree.Data))
+			}
+			for _, value := range tree.Data {
+				if value.Outcome == nil || value.Outcome.Kind != runoutcome.Completed {
 					t.Errorf("recovered Run %s outcome = %+v", value.ID, value.Outcome)
 				}
 			}
 			want := map[string]string{leftQuestion: leftAnswer, rightQuestion: rightAnswer}
-			for _, item := range snapshot.Items {
-				if item.Question == nil {
+			for _, item := range snapshot.Items.Data {
+				if item.Kind != protocol.ItemQuestion {
 					continue
 				}
-				prompt, answers := item.Question.Fields[0].Prompt, item.Question.Answers
+				prompt, answers := item.Body.Prompt, item.Body.Decisions
 				answer, found := want[prompt]
-				if !found || len(answers) != 1 || len(answers[0]) != 1 || answers[0][0] != answer {
-					t.Errorf("recovered Question Item = %+v", item.Question)
+				if !found || len(answers) != 1 || len(answers[0].Values) != 1 || answers[0].Values[0].Text == nil || *answers[0].Values[0].Text != answer {
+					t.Errorf("recovered Question Item = %+v", item)
 				}
 				delete(want, prompt)
 			}

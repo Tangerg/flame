@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -20,14 +21,14 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	cfg := isolatedConfig(t)
 	binding := openTestRuntime(t, cfg)
 	content := filepath.Join(cfg.DataDirectory, "plugins", "frame")
-	options := protocol.CommandOptions{}
+	options := func() protocol.CommandOptions { return protocol.CommandOptions{IdempotencyKey: rand.Text()} }
 	const packageName = "test.release-ownership"
 	initialSource, _ := buildContentRelease(t, packageName, "selected")
-	first, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options)
+	first, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: first.InstallationID, Enabled: true}, options); err != nil {
+	if _, err := binding.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: first.InstallationID, Enabled: true}, options()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +45,7 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		if err := os.WriteFile(source, archive.Bytes(), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := binding.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: source}, options()); !errors.Is(err, protocol.ErrInvalidParams) {
 			t.Fatalf("install neutral-only archive = %v", err)
 		}
 		requireReleaseContent(t, content, release.Digest.String(), false)
@@ -53,33 +54,33 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		ctx := t.Context()
 		refused, digest := buildContentRelease(t, "test.other-package", "refused")
 		stage := protocol.StagePluginRequest{InstallationID: first.InstallationID, Source: refused}
-		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrInvalidParams) {
 			t.Fatalf("stage an unrelated package = %v", err)
 		}
 		requireReleaseContent(t, content, digest, false)
 
-		sibling, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options)
+		sibling, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: refused}, options())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := binding.StagePlugin(ctx, stage, options); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := binding.StagePlugin(ctx, stage, options()); !errors.Is(err, protocol.ErrInvalidParams) {
 			t.Fatalf("stage an installed sibling package = %v", err)
 		}
 		requireReleaseContent(t, content, digest, true)
-		if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: sibling.InstallationID}, options); err != nil {
+		if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: sibling.InstallationID}, options()); err != nil {
 			t.Fatal(err)
 		}
 		requireReleaseContent(t, content, digest, false)
 	})
 
-	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options)
+	second, err := binding.InstallPlugin(ctx, protocol.InstallPluginRequest{Source: initialSource}, options())
 	if err != nil {
 		t.Fatal(err)
 	}
 	stage := func(installation, contents string) *protocol.PluginReleaseRef {
 		t.Helper()
 		source, _ := buildContentRelease(t, packageName, contents)
-		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: installation, Source: source}, options)
+		result, err := binding.StagePlugin(ctx, protocol.StagePluginRequest{InstallationID: installation, Source: source}, options())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,17 +92,17 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 	requireReleaseContent(t, content, previous.Digest, true)
 	siblingStage := stage(second.InstallationID, "sibling stage")
 	requireReleaseContent(t, content, previous.Digest, false)
-	if _, err := binding.SelectPlugin(ctx, *replacement, options); err != nil {
+	if _, err := binding.SelectPlugin(ctx, *replacement, options()); err != nil {
 		t.Fatal(err)
 	}
 	requireReleaseContent(t, content, first.Digest, true)
-	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: second.InstallationID}, options); err != nil {
+	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: second.InstallationID}, options()); err != nil {
 		t.Fatal(err)
 	}
 	requireReleaseContent(t, content, first.Digest, false)
 	requireReleaseContent(t, content, siblingStage.Digest, false)
 	staged := stage(first.InstallationID, "removed stage")
-	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: first.InstallationID}, options); err != nil {
+	if err := binding.UninstallPlugin(ctx, protocol.PluginRequest{InstallationID: first.InstallationID}, options()); err != nil {
 		t.Fatal(err)
 	}
 	requireReleaseContent(t, content, replacement.Digest, false)

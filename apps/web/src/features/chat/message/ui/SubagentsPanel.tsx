@@ -75,7 +75,7 @@ import {
   isSubagentStopButton,
   SubagentStopButton,
 } from "@/features/chat/message/ui/SubagentStopButton";
-import { SubagentReadingSurface } from "./SubagentReadingSurface";
+import { TranscriptReadingSurface } from "./TranscriptReadingSurface";
 import { revealTranscriptInterrupt, transcriptInterruptMessageId } from "./revealTranscriptTarget";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
@@ -547,7 +547,7 @@ function SubagentTranscript({
     return () => attempt.abort();
   }, [visible, request, setReveal, messageId, list, messages, t]);
   return (
-    <SubagentReadingSurface
+    <TranscriptReadingSurface
       reader={reader?.list ?? null}
       visible={visible}
       fullWidth={fullWidth}
@@ -603,6 +603,6 @@ function SubagentTranscript({
         isRunning={agentRunIsRunning(narrative.run)}
       />
       <AgentJumpToBottom reader={reader} placement="reader-footer" />
-    </SubagentReadingSurface>
+    </TranscriptReadingSurface>
   );
 }

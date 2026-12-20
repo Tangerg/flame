@@ -25,25 +25,17 @@ type interactionApprovalPolicy interface {
 
 type ToolAuthorizer struct {
 	policy   interactionApprovalPolicy
-	subjects approvalSubjectInterpreter
 	reviewer modeladapter.AuxiliaryResolver
 }
 
-type approvalSubjectInterpreter interface {
-	ApprovalSubject(tool.Ref, tool.Arguments) (string, error)
-}
-
-func NewToolAuthorizer(policy interactionApprovalPolicy, subjects approvalSubjectInterpreter, reviewer modeladapter.AuxiliaryResolver) (*ToolAuthorizer, error) {
+func NewToolAuthorizer(policy interactionApprovalPolicy, reviewer modeladapter.AuxiliaryResolver) (*ToolAuthorizer, error) {
 	if lo.IsNil(policy) {
 		return nil, errors.New("execution: Tool approval policy is required")
-	}
-	if lo.IsNil(subjects) {
-		return nil, errors.New("execution: Tool approval subject interpreter is required")
 	}
 	if reviewer == nil {
 		return nil, errors.New("execution: approval reviewer is required")
 	}
-	return &ToolAuthorizer{policy: policy, subjects: subjects, reviewer: reviewer}, nil
+	return &ToolAuthorizer{policy: policy, reviewer: reviewer}, nil
 }
 
 func (t *ToolAuthorizer) AuthorizeTool(
@@ -83,6 +75,7 @@ func (t *ToolAuthorizer) AuthorizeTool(
 			Title:             request.Title,
 			QualifiedName:     request.QualifiedName,
 			SourceFingerprint: request.SourceFingerprint,
+			InputSchema:       request.InputSchema,
 			Arguments:         request.Arguments,
 			Cause:             plan.PromptCause(),
 		}
@@ -108,13 +101,13 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 	if plan.Action() == approval.GateDeny {
 		return plan, nil
 	}
-	subject, err := t.subjects.ApprovalSubject(request.Tool, request.Arguments)
+	subject, err := request.Tool.ApprovalSubject(request.Arguments)
 	if err != nil {
 		return approval.ToolCallPlan{}, fmt.Errorf("execution: derive tool approval subject: %w", err)
 	}
 	return t.remembered(ctx, plan, approval.Query{
-		SessionID: request.SessionID, WorkspaceDir: request.WorkspaceCWD,
-		Tool: request.Tool, SourceFingerprint: request.SourceFingerprint, Subject: subject,
+		SessionID: request.SessionID,
+		Tool:      request.Tool, SourceFingerprint: request.SourceFingerprint, Subject: subject,
 	})
 }
 
@@ -131,16 +124,9 @@ func (t *ToolAuthorizer) AsksForTool(ctx context.Context, scope ToolApprovalScop
 	if plan.Action() != approval.GatePrompt {
 		return false, nil
 	}
-	subject, err := t.subjects.ApprovalSubject(scope.Tool, tool.Arguments{})
-	if errors.Is(err, tool.ErrInvalidArguments) {
-		return true, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("execution: derive Tool approval subject: %w", err)
-	}
 	plan, err = t.remembered(ctx, plan, approval.Query{
-		SessionID: scope.SessionID, WorkspaceDir: scope.WorkspaceCWD,
-		Tool: scope.Tool, SourceFingerprint: scope.SourceFingerprint, Subject: subject,
+		SessionID: scope.SessionID,
+		Tool:      scope.Tool, SourceFingerprint: scope.SourceFingerprint,
 	})
 	if err != nil {
 		return false, err
@@ -173,7 +159,7 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 	if err := request.SessionID.Validate(); err != nil {
 		return err
 	}
-	if _, err := session.NewWorkspace(request.WorkspaceCWD); err != nil {
+	if err := session.ValidateWorkspacePath(request.WorkspaceCWD); err != nil {
 		return fmt.Errorf("execution: Tool authorization workspace: %w", err)
 	}
 	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {

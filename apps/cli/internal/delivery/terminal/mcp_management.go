@@ -20,7 +20,7 @@ type mcpScreens struct {
 	service                    MCPManagement
 	form                       *mcpFormFlow
 	pendingAuthorizationStarts map[protocol.MCPServerID]mcpAuthorizationStart
-	setApprovalRule            func(protocol.SetApprovalRuleRequest) error
+	setApprovalRule            func(protocol.PutRuleRequest) error
 }
 
 func mcpStatusProblem(problem *protocol.MCPStatusProblem) (string, error) {
@@ -264,11 +264,40 @@ func (m *mcpScreens) ConfigureMCPTool(arguments string) error {
 		}
 		m.runMCPAck("setting tool exposure "+mcp.ServerLabel(server)+"/"+name, func(ctx context.Context) error { return m.service.SetToolExposure(ctx, request) })
 	case string(protocol.ApprovalRuleDecisionAllow), string(protocol.ApprovalRuleDecisionDeny):
-		request := protocol.SetApprovalRuleRequest{Subject: protocol.ApprovalSubject{Type: protocol.ApprovalSubjectAll}, Tool: protocol.ToolRef{Type: protocol.ToolRefMCP, Server: &server, Name: name}, Scope: protocol.ApprovalRuleScopeGlobal, Decision: protocol.ApprovalRuleDecision(action)}
-		if err := protocol.ValidateWireTree(request); err != nil {
-			return err
+		if !m.tasks.session(approvalRuleOperation, func(ctx context.Context) (protocol.PutRuleRequest, error) {
+			tools, err := m.service.Tools(ctx, &server)
+			if err != nil {
+				return protocol.PutRuleRequest{}, err
+			}
+			for _, entry := range tools {
+				if entry.Name != name {
+					continue
+				}
+				rules, err := m.service.ListRules(ctx, "")
+				if err != nil {
+					return protocol.PutRuleRequest{}, err
+				}
+				request := protocol.PutRuleRequest{RulesVersion: rules.Version, Spec: protocol.RuleSpec{RuleScope: protocol.RuleScope{Scope: protocol.ApprovalRuleScopeGlobal}, Tool: entry.Identity, Subject: protocol.MatchSubject{Kind: protocol.ApprovalSubjectAll}, Decision: protocol.ApprovalRuleDecision(action)}}
+				for _, rule := range rules.Data {
+					if rule.Scope == request.Spec.Scope && rule.Tool == entry.Identity && rule.Subject.Kind == protocol.ApprovalSubjectAll {
+						request.RuleID = rule.ID
+						break
+					}
+				}
+				return request, nil
+			}
+			return protocol.PutRuleRequest{}, fmt.Errorf("MCP tool %q is not available", name)
+		}, func(request protocol.PutRuleRequest, err error) {
+			if err != nil {
+				m.message(err.Error())
+				return
+			}
+			if err := m.setApprovalRule(request); err != nil {
+				m.message(err.Error())
+			}
+		}) {
+			return approvalRuleOperation.busy()
 		}
-		return m.setApprovalRule(request)
 	default:
 		return errors.New("tool action must be enable, disable, allow, or deny")
 	}

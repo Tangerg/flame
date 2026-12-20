@@ -13,7 +13,8 @@ import (
 type SteerTarget struct {
 	CommandID CommandID
 	RunID     string
-	SegmentID string
+	HistoryID string
+	Condition string
 }
 
 type SteerDraft struct {
@@ -23,7 +24,8 @@ type SteerDraft struct {
 
 type SteerRun struct {
 	SteerTarget
-	Input []protocol.InputBlock
+	SessionID string
+	Input     []protocol.InputBlock
 }
 
 type RunStartParameters struct {
@@ -109,8 +111,8 @@ func (s SteerTarget) validate() error {
 	if err := protocol.ValidateRunID(s.RunID); err != nil {
 		problems = append(problems, err)
 	}
-	if err := protocol.ValidateSegmentID(s.SegmentID); err != nil {
-		problems = append(problems, err)
+	if s.HistoryID == "" || s.Condition == "" {
+		problems = append(problems, errors.New("observed history and steering condition are required"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("steer run: %w", err)
@@ -131,7 +133,7 @@ func (s SteerRun) Validate() error {
 	if len(s.Input) == 0 {
 		return errors.New("steer run: input is empty")
 	}
-	return s.SteerTarget.validate()
+	return errors.Join(protocol.ValidateSessionID(s.SessionID), s.SteerTarget.validate())
 }
 
 func (s RunStartParameters) Clone() RunStartParameters {

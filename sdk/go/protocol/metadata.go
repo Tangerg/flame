@@ -10,15 +10,11 @@ import (
 const RequestMetaMember = "_meta"
 
 type RequestMeta struct {
-	ProtocolVersion    *string             `json:"protocolVersion,omitzero"`
 	ClientInfo         *ClientInfo         `json:"clientInfo,omitzero"`
 	ClientCapabilities *ClientCapabilities `json:"clientCapabilities,omitzero"`
 }
 
 func (m RequestMeta) Clone() RequestMeta {
-	if m.ProtocolVersion != nil {
-		m.ProtocolVersion = new(*m.ProtocolVersion)
-	}
 	if m.ClientInfo != nil {
 		m.ClientInfo = new(*m.ClientInfo)
 	}
@@ -26,36 +22,50 @@ func (m RequestMeta) Clone() RequestMeta {
 	return m
 }
 
-// SplitRequestMeta separates RequestMeta from a request's params object.
-func SplitRequestMeta(encoded jsontext.Value) (jsontext.Value, RequestMeta, error) {
-	if encoded.Kind() != jsontext.KindBeginObject {
-		return encoded, RequestMeta{}, nil
-	}
+const CommandMember = "_command"
+
+type CommandIn struct {
+	Key string `json:"key"`
+}
+
+// SplitRequest separates transport metadata before the operation validates and fingerprints the business input.
+func SplitRequest(encoded jsontext.Value) (jsontext.Value, CallMetadata, error) {
 	var parameters map[string]jsontext.Value
+	var options CallMetadata
+	if encoded.Kind() != jsontext.KindBeginObject {
+		return nil, options, NewFailure(ErrInvalidParams, "params must be an object")
+	}
 	if err := json.Unmarshal(encoded, &parameters); err != nil {
-		return nil, RequestMeta{}, InvalidParameters(err)
+		return nil, options, InvalidParameters(err)
 	}
-	raw, found := parameters[RequestMetaMember]
-	if !found {
-		return encoded, RequestMeta{}, nil
+	if raw, ok := parameters[RequestMetaMember]; ok {
+		if _, err := DecodeRequest(raw, &options.RequestMeta); err != nil {
+			return nil, options, fmt.Errorf("%s: %w", RequestMetaMember, err)
+		}
+		delete(parameters, RequestMetaMember)
 	}
-	var meta RequestMeta
-	if _, err := DecodeRequest(raw, &meta); err != nil {
-		return nil, RequestMeta{}, fmt.Errorf("%s: %w", RequestMetaMember, err)
+	if raw, ok := parameters[CommandMember]; ok {
+		var command CommandIn
+		if _, err := DecodeRequest(raw, &command); err != nil {
+			return nil, options, fmt.Errorf("%s: %w", CommandMember, err)
+		}
+		if command.Key == "" {
+			return nil, options, NewFailure(ErrInvalidParams, "_command.key is required")
+		}
+		options.IdempotencyKey = command.Key
+		delete(parameters, CommandMember)
 	}
-	delete(parameters, RequestMetaMember)
 	if len(parameters) == 0 {
-		return nil, meta, nil
+		return nil, options, nil
 	}
 	remaining, err := json.Marshal(parameters, json.Deterministic(true))
 	if err != nil {
-		return nil, RequestMeta{}, InvalidParameters(fmt.Errorf("%s: %w", RequestMetaMember, err))
+		return nil, options, InvalidParameters(err)
 	}
-	return remaining, meta, nil
+	return remaining, options, nil
 }
 
-// JoinRequestMeta encodes a request's params object with its RequestMeta.
-func JoinRequestMeta(parameters any, meta RequestMeta) (jsontext.Value, error) {
+func JoinRequest(parameters any, meta RequestMeta, key string) (jsontext.Value, error) {
 	encoded, err := json.Marshal(parameters)
 	if err != nil {
 		return nil, err
@@ -67,8 +77,18 @@ func JoinRequestMeta(parameters any, meta RequestMeta) (jsontext.Value, error) {
 	if object == nil {
 		object = map[string]jsontext.Value{}
 	}
-	if object[RequestMetaMember], err = json.Marshal(meta); err != nil {
-		return nil, err
+	if meta.ClientInfo != nil || meta.ClientCapabilities != nil {
+		if object[RequestMetaMember], err = json.Marshal(meta); err != nil {
+			return nil, err
+		}
+	}
+	if key != "" {
+		if err := ValidateIdempotencyKey(key); err != nil {
+			return nil, err
+		}
+		if object[CommandMember], err = json.Marshal(CommandIn{Key: key}); err != nil {
+			return nil, err
+		}
 	}
 	return json.Marshal(object, json.Deterministic(true))
 }

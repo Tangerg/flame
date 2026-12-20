@@ -88,6 +88,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		return nil, errors.New("runs: replay retention budgets must be positive")
 	}
 	return &Segments{
+		registry:     registry{runs: make(map[identity.RunID]liveSegment)},
 		observations: deps.Observations,
 		releases:     deps.Releases,
 		finalizer:    deps.Finalizer,

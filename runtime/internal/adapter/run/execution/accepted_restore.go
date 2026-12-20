@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
@@ -60,20 +61,20 @@ func (i *InteractionExecutor) continuationSession(ctx context.Context, continuat
 // Scope can acknowledge some Resume controls before a crash. The handoff
 // still owns activation until a survivor prepares a new Effect, which may
 // already have reached its external owner by the time of recovery.
-func acceptedReleaseBoundary(cut interactionHandoff, tree scoperun.TreeInspection, retired map[scoperun.ProcessID]bool) ([]scoperun.ProcessID, bool, error) {
+func acceptedReleaseBoundary(cut interactionHandoff, tree scoperun.TreeInspection, retired retiredSubtrees) ([]scoperun.ProcessID, bool, error) {
 	if cut.rootID != tree.Root {
 		return nil, false, fmt.Errorf("%w: accepted tree root changed", runs.ErrExecutorStateLost)
 	}
 	unmatched := 0
 	for id := range cut.progress {
-		if !retired[id] {
+		if !retired.contains(id) {
 			unmatched++
 		}
 	}
 	var paused []scoperun.ProcessID
 	var releaseStarted bool
 	for _, snapshot := range tree.Processes {
-		if retired[snapshot.ID] {
+		if retired.contains(snapshot.ID) {
 			continue
 		}
 		unmatched--
@@ -105,39 +106,31 @@ func acceptedReleaseBoundary(cut interactionHandoff, tree scoperun.TreeInspectio
 	return paused, releaseStarted, nil
 }
 
-func acceptedRetiredProcesses(cut interactionHandoff, head scoperun.Log, children map[scoperun.ProcessID]*managedDelegateCall) map[scoperun.ProcessID]bool {
-	retiredRoots := make(map[scoperun.ProcessID]bool)
+type retiredSubtrees map[scoperun.ProcessID]struct{}
+
+func (r retiredSubtrees) contains(id scoperun.ProcessID) bool {
+	for id.Valid() {
+		if _, retired := r[id]; retired {
+			return true
+		}
+		id, _ = id.Parent()
+	}
+	return false
+}
+
+func projectedSubtrees(children map[scoperun.ProcessID]*managedDelegateCall) retiredSubtrees {
+	roots := make(retiredSubtrees)
 	for id, child := range children {
-		child.mu.Lock()
-		retiredRoots[id] = child.segmentProjected
-		child.mu.Unlock()
-	}
-	return retiredHandoffProcesses(cut, head, retiredRoots)
-}
-
-func retiredHandoffProcesses(cut interactionHandoff, head scoperun.Log, retiredRoots map[scoperun.ProcessID]bool) map[scoperun.ProcessID]bool {
-	parents := capturedParents(head)
-	for id, progress := range cut.progress {
-		if progress.ParentID != "" {
-			parent, _ := scoperun.ParseProcessID(progress.ParentID)
-			parents[id] = parent
+		if child.projected() {
+			roots[id] = struct{}{}
 		}
 	}
-	retired := make(map[scoperun.ProcessID]bool)
-	for id := range parents {
-		for ancestor, depth := id, 0; ancestor.Valid() && depth <= len(parents); ancestor, depth = parents[ancestor], depth+1 {
-			if retiredRoots[ancestor] {
-				retired[id] = true
-				break
-			}
-		}
-	}
-	return retired
+	return roots
 }
 
-func (i *interactionSession) acceptedRetiredProcesses(cut interactionHandoff, head scoperun.Log) map[scoperun.ProcessID]bool {
+func (i *interactionSession) retiredSubtrees() retiredSubtrees {
 	i.state.mu.Lock()
-	children := i.state.delegateChildren
+	children := maps.Clone(i.state.delegateChildren)
 	i.state.mu.Unlock()
-	return acceptedRetiredProcesses(cut, head, children)
+	return projectedSubtrees(children)
 }

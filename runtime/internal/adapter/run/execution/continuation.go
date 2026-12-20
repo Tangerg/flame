@@ -75,16 +75,11 @@ func (i *interactionSession) prepareContinuationRelease(
 	if err != nil {
 		return continuationRelease{}, fmt.Errorf("%w: decode staged Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
-	head, err := i.committedTree(ctx, checkpointState.handoff.rootID)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return continuationRelease{}, err
 	}
-	inspection, err := i.logCache.inspect(head)
-	if err != nil {
-		return continuationRelease{}, err
-	}
-	retired := i.acceptedRetiredProcesses(checkpointState.handoff, head)
-	return planContinuationRelease(checkpointState.handoff, inspection, retired, answers)
+	return planContinuationRelease(checkpointState.handoff, inspection, i.retiredSubtrees(), answers)
 }
 
 type continuationAnswer struct {
@@ -94,7 +89,7 @@ type continuationAnswer struct {
 	payload scoperun.Payload
 }
 
-func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired map[scoperun.ProcessID]bool, answers []runs.InterruptAnswer) (continuationRelease, error) {
+func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer) (continuationRelease, error) {
 	paused, started, err := acceptedReleaseBoundary(cut, inspection, retired)
 	if err != nil {
 		return continuationRelease{}, err
@@ -106,10 +101,10 @@ func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeIns
 	return continuationRelease{paused: paused, answers: planned}, nil
 }
 
-func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspection, retired map[scoperun.ProcessID]bool, answers []runs.InterruptAnswer, releaseStarted bool) ([]continuationAnswer, error) {
+func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspection, retired retiredSubtrees, answers []runs.InterruptAnswer, releaseStarted bool) ([]continuationAnswer, error) {
 	targets := make(map[string]interactionInputTarget)
 	for request, target := range cut.inputs {
-		if !retired[target.processID] {
+		if !retired.contains(target.processID) {
 			targets[request] = target
 		}
 	}
@@ -136,6 +131,15 @@ func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspect
 		}
 		wait, pending := waits[answer.RequestID]
 		if pending {
+			if original := answer.Approval; original != nil {
+				captured, err := runinput.DecodePrompt(wait.Question.JSON())
+				if err != nil {
+					return nil, fmt.Errorf("%w: approval prompt: %w", runs.ErrExecutorStateLost, err)
+				}
+				if approval, ok := captured.(runs.ApprovalPrompt); !ok || approval != *original {
+					return nil, fmt.Errorf("%w: approval differs from its captured Tool invocation", runs.ErrExecutorStateLost)
+				}
+			}
 			if err := wait.Admits(payload); err != nil {
 				return nil, fmt.Errorf("%w: %w", runs.ErrInvalidInterruptResponse, err)
 			}
@@ -145,10 +149,10 @@ func continuationAnswers(cut interactionHandoff, inspection scoperun.TreeInspect
 	return plans, nil
 }
 
-func continuationWaits(inspection scoperun.TreeInspection, retired map[scoperun.ProcessID]bool, targets map[string]interactionInputTarget) (map[string]scoperun.Wait, error) {
+func continuationWaits(inspection scoperun.TreeInspection, retired retiredSubtrees, targets map[string]interactionInputTarget) (map[string]scoperun.Wait, error) {
 	waits := make(map[string]scoperun.Wait)
 	for _, process := range inspection.Processes {
-		if retired[process.ID] {
+		if retired.contains(process.ID) {
 			continue
 		}
 		for _, wait := range process.Waits {

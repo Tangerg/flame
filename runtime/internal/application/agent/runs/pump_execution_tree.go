@@ -26,6 +26,9 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if err := commit.validatePublications(); err != nil {
 		return err
 	}
+	if n := len(commit.Events); n > 0 && commit.Events[n-1].endsRoot() {
+		s.spec.admission.BeginSettlement()
+	}
 	write := func() error { return s.segments.publications.events.CommitExecutionTree(s.ownerCtx, commit) }
 	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
 		return err

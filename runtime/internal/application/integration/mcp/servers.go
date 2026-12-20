@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"maps"
 	"slices"
 
@@ -187,6 +188,7 @@ func resolveStdioConnection(input ConnectionInput, current *mcpserver.Server) (m
 }
 
 type ToolView struct {
+	Authority  framevalue.Digest
 	Reference  tool.Ref
 	Definition toolcontract.Definition
 	Conflicts  []tool.Ref

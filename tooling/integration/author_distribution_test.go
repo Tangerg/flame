@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"crypto/rand"
 	json "encoding/json/v2"
 	"os"
 	"os/exec"
@@ -123,11 +124,11 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 			t.Error(err)
 		}
 	})
-	receipt, err := host.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: files[0]}, protocol.CommandOptions{})
+	receipt, err := host.InstallPlugin(t.Context(), protocol.InstallPluginRequest{Source: files[0]}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, protocol.CommandOptions{}); err != nil {
+	if _, err := host.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: receipt.InstallationID, Enabled: true}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	page, err := host.ListPlugins(t.Context(), protocol.CallOptions{})
@@ -174,7 +175,7 @@ func verifyStandalonePlugin(t *testing.T, author standaloneAuthor) {
 		if len(installed.Selected.Components) == 0 {
 			t.Fatal("author release lost its component")
 		}
-		selected, err := host.SelectPluginProvider(t.Context(), protocol.SelectPluginProviderRequest{Role: "memory", InstallationID: installed.ID, Contribution: "memory-provider"}, protocol.CommandOptions{})
+		selected, err := host.SelectPluginProvider(t.Context(), protocol.SelectPluginProviderRequest{Role: "memory", InstallationID: installed.ID, Contribution: "memory-provider"}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 		if err != nil || selected.InstallationID != installed.ID {
 			t.Fatalf("select independent Memory: %+v, %v", selected, err)
 		}

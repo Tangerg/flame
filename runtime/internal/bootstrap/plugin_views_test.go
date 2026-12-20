@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -40,16 +41,15 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 	}) {
 		t.Fatal("trajectory has no session rename action")
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Inspection", Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Inspection", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, "session").(*protocol.SessionInfo)
 	meta := protocol.RequestMeta{
-		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}},
 	}
-	started, events, err := r.api.StartRun(delivery.WithRequestMeta(t.Context(), meta), protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Record an observation."}}})
+	started, events, err := r.api.startObserved(delivery.WithRequestMeta(t.Context(), meta), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Record an observation."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "view source observations")
+	awaitBoundary(t, events, "view source observations")
 	read := protocol.ListSessionTrajectoryRequest{SessionID: session.ID}
 	page := r.must(delivery.SessionsTrajectory, read, "").(*protocol.Page[protocol.TrajectoryEntry])
 	var models, runs, items int
@@ -102,16 +102,16 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 		t.Fatal("descendant scope omitted the child Run evidence")
 	}
 	get := protocol.GetSessionRequest{SessionID: session.ID}
-	current := r.must(delivery.SessionsGet, get, "").(*protocol.Session)
-	rename := protocol.UpdateSessionRequest{SessionID: session.ID, ExpectedRevision: current.Revision, Title: new("Renamed")}
+	current := r.must(delivery.SessionsGet, get, "").(*protocol.SessionInfo)
+	rename := protocol.UpdateSessionRequest{SessionID: session.ID, Version: current.Version, Title: new("Renamed")}
 	saved := r.must(delivery.SessionsUpdate, rename, "rename").(*protocol.Session)
-	if saved.Title != *rename.Title || saved.Revision != current.Revision+1 {
+	if saved.Title != *rename.Title || saved.Version == "" || saved.Version == current.Version {
 		t.Fatalf("session edit: %+v", saved)
 	}
 	r.mustFail(delivery.SessionsUpdate, rename, "conflict", protocol.ErrRevisionConflict)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	r = reopenPluginRuntime(t, r, &cfg)
-	if replay := r.must(delivery.SessionsUpdate, rename, "rename"); !reflect.DeepEqual(replay, saved) || !reflect.DeepEqual(r.must(delivery.SessionsGet, get, ""), saved) {
+	if replay := r.must(delivery.SessionsUpdate, rename, "rename"); !reflect.DeepEqual(replay, saved) || !reflect.DeepEqual(r.must(delivery.SessionsGet, get, "").(*protocol.SessionInfo).Session, *saved) {
 		t.Fatal("withdrawal and restart changed the edit or its receipt")
 	}
 	if got := r.must(delivery.SessionsTrajectory, read, "").(*protocol.Page[protocol.TrajectoryEntry]); !reflect.DeepEqual(got, page) {
@@ -132,28 +132,28 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	cfg.modelProviders = testChatResolver(client)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usage"))
-	read := protocol.UsageSummaryRequest{}
-	if empty := r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary); empty.Runs != 0 {
+	read := protocol.UsageReportRequest{}
+	if empty := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport); empty.Runs != 0 {
 		t.Fatalf("empty usage invented runs: %+v", empty)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Reported zero"}, "usage-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Reported zero"}, "usage-session").(*protocol.SessionInfo)
 	r.runText(session.ID, "Record zero usage.", "zero")
-	read.SinceDays = new(7)
-	recorded := r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary)
-	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Total.InputTokens != 0 || recorded.Total.CostUSD != nil {
+	read.From = new(time.Now().UTC().AddDate(0, 0, -7))
+	recorded := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport)
+	if recorded.Runs != 1 || recorded.Sessions != 1 || recorded.Totals.Tokens.Input != "0" || recorded.Totals.Coverage.Unpriced != recorded.Totals.Coverage.Possible {
 		t.Fatalf("usage report differs from recorded zero/unpriced usage: %+v", recorded)
 	}
 	invalid := read
-	invalid.SinceDays = new(0)
-	r.mustFail(delivery.UsageSummary, invalid, "", protocol.ErrInvalidParams)
+	invalid.Until = read.From
+	r.mustFail(delivery.UsageReport, invalid, "", protocol.ErrRangeInvalid)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-usage")
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-usage")
 	r = reopenPluginRuntime(t, r, &cfg)
-	retained := *r.must(delivery.UsageSummary, read, "").(*protocol.UsageSummary)
-	if retained.ObservedAt.Before(recorded.ObservedAt) || retained.Since == nil || !retained.Since.Equal(retained.ObservedAt.AddDate(0, 0, -*read.SinceDays)) {
+	retained := *r.must(delivery.UsageReport, read, "").(*protocol.UsageReport)
+	if retained.ObservedAt.Before(recorded.ObservedAt) || retained.From == nil || !retained.From.Equal(*read.From) || !retained.Until.Equal(retained.ObservedAt) {
 		t.Fatalf("invalid observation range after restart: %+v", retained)
 	}
-	retained.ObservedAt, retained.Since = recorded.ObservedAt, recorded.Since
+	retained.ObservedAt, retained.Until = recorded.ObservedAt, recorded.Until
 	if !reflect.DeepEqual(retained, *recorded) {
 		t.Fatalf("uninstall changed accounting: before=%+v after=%+v", recorded, retained)
 	}

@@ -30,7 +30,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build managed fixture: %s: %v", output, err)
 	}
-	method, err := frame.NewTypedMethod[protocol.UsageSummaryRequest, framevalue.JSON](frame.MethodConfig{Name: "fixture.usage", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read core accounting through the calling host."})
+	method, err := frame.NewTypedMethod[protocol.UsageReportRequest, framevalue.JSON](frame.MethodConfig{Name: "fixture.usage", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read core accounting through the calling host."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,16 +90,16 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "managed"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	toolName = tools[0].ModelName
-	request := installationCall(installed, "probe", contract.Identity().String(), method.Method().Name(), `{"sinceDays":1}`)
-	summary := pluginOutput[protocol.UsageSummary](r, request, "")
-	if summary.ObservedAt.IsZero() || summary.Since == nil {
+	request := installationCall(installed, "probe", contract.Identity().String(), method.Method().Name(), `{"from":"2025-01-01T00:00:00Z"}`)
+	summary := pluginOutput[protocol.UsageReport](r, request, "")
+	if summary.ObservedAt.IsZero() || summary.From == nil {
 		t.Fatalf("managed operation did not reach Core: %+v", summary)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Managed Tool"}, "session").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Read accounting with the managed tool.", "run")
-	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	data, err := json.Marshal(items)
-	host := r.must(delivery.RuntimeDiscover, struct{}{}, "").(*protocol.DiscoverResponse)
+	host := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
 	if err != nil || !strings.Contains(string(data), "captured-tool-owner:"+host.ServerInfo.InstanceID+":") {
 		t.Fatalf("ordinary managed Tool did not retain its call-scoped grant: %s: %v", data, err)
 	}

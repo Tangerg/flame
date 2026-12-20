@@ -92,6 +92,7 @@ export {
 } from "./typography";
 export { type IconSize, iconSizePx, iconScaleCssVariables } from "./icon-scale";
 export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
+export { FileIcon, FileIconContext } from "./file-icon";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE, CHOICE_SURFACE } from "./control-surface";
 export { dayKey, formatClock, formatDay, formatRelative } from "./date-time";
@@ -143,6 +144,7 @@ export { TextEditorDialog } from "./text-editor-dialog";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,
+  ZoomControls,
   mediaButton,
   isImageCameraTarget,
   type ImageSource,

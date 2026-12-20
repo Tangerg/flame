@@ -9,13 +9,12 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  File,
-  Folder,
   FolderOpen,
 } from "@flame/icons/react";
 import {
   Button,
   ContextMenu,
+  FileIcon,
   Icon,
   Tooltip,
   handoffFocus,
@@ -153,7 +152,7 @@ function useDirectory(path: string, enabled: boolean) {
   const directory = files.useDirectory(path, enabled && visible);
   return {
     ...directory,
-    entries: directory.pages?.flatMap((page) => page.data) ?? [],
+    entries: directory.pages?.flatMap((page) => page.items) ?? [],
     last: directory.pages?.at(-1),
   };
 }
@@ -413,7 +412,11 @@ function Item({
               <span aria-hidden="true" />
             )}
             <span style={styles.firstLine}>
-              <Icon glyph={folder ? Folder : File} size="sm" />
+              <FileIcon
+                path={entry.path}
+                type={entry.type}
+                expanded={isExpanded}
+              />
             </span>
             <div style={styles.copy}>
               <bdi style={styles.identity}>

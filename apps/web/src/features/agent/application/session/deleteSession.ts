@@ -4,16 +4,21 @@ import { invalidateAgentSessions } from "@/features/agent/application/session/se
 
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 
-export function useDeleteSession(): (id: string) => Promise<void> {
+import type { AgentSessionSummary } from "./sessionQueries";
+
+export function useDeleteSession(): (
+  target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
+) => Promise<void> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id) => {
+    async (target) => {
+      const { id } = target;
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       const state = agentAccess.state;
       try {
-        await owner.run(() => runtime.deleteSession(id));
+        await owner.run(() => runtime.deleteSession(target));
         owner.assertCurrent();
         state.deleteSession(id);
         invalidateAgentSessions([id]);

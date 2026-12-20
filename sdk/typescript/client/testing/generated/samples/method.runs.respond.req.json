@@ -1,0 +1,7 @@
+{
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
+  "rootRunId": "run_01",
+  "condition": "original-set",
+  "answers": [{ "requestId": "req_item_05", "decision": "allow" }]
+}

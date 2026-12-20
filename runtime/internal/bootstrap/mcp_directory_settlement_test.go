@@ -114,8 +114,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			questionCrashDatabase(t, cfg.stores.DataDirectory, scenario.trigger)
 
 			options := protocol.CallMetadata{
-				IdempotencyKey: "withdraw-server", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-			}
+				IdempotencyKey: "withdraw-server"}
 			result := runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
 			if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 				t.Fatalf("withdrawal hid the local storage failure: %+v", result)

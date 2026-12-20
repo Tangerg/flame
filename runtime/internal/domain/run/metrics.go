@@ -14,13 +14,14 @@ import (
 
 type Metrics struct {
 	usage            *accounting.Usage
+	partial          bool
 	unreportedModels []string
 	steps            int
 	activeDuration   time.Duration
 }
 
-func NewMetrics(usage *accounting.Usage, steps int, activeDuration time.Duration) (Metrics, error) {
-	metrics := Metrics{steps: steps, activeDuration: activeDuration}
+func RestoreMetrics(usage *accounting.Usage, partial bool, steps int, activeDuration time.Duration) (Metrics, error) {
+	metrics := Metrics{steps: steps, activeDuration: activeDuration, partial: partial}
 	if usage != nil {
 		owned := *usage
 		metrics.usage = &owned
@@ -50,6 +51,8 @@ func RestoreUnreportedMetrics(models []string, steps int, duration time.Duration
 	return m, nil
 }
 
+func (m Metrics) Partial() bool { return m.partial }
+
 func (m Metrics) UnreportedModels() []string { return slices.Clone(m.unreportedModels) }
 
 func (m Metrics) WithActiveDuration(duration time.Duration) (Metrics, error) {
@@ -61,6 +64,9 @@ func (m Metrics) WithActiveDuration(duration time.Duration) (Metrics, error) {
 }
 
 func (m Metrics) Validate() error {
+	if m.partial && (m.usage == nil || m.steps < 2 || m.usage.Total().Cost != (accounting.Cost{})) {
+		return errors.New("run: partial usage requires reported and unreported calls without a total price")
+	}
 	if m.steps < 0 || m.activeDuration < 0 {
 		return errors.New("run: metrics must not be negative")
 	}
@@ -98,6 +104,9 @@ func (m Metrics) ValidateAdvanceFrom(previous Metrics) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
+	if (previous.partial || previous.usage == nil && previous.steps > 0) && m.usage != nil && !m.partial {
+		return errors.New("run: missing usage became complete")
+	}
 	if m.steps < previous.steps || m.activeDuration < previous.activeDuration {
 		return errors.New("run: cumulative metrics regressed")
 	}
@@ -116,7 +125,7 @@ func (m Metrics) ValidateAdvanceFrom(previous Metrics) error {
 }
 
 func (m Metrics) Equal(other Metrics) bool {
-	if m.steps != other.steps || m.activeDuration != other.activeDuration || !slices.Equal(m.unreportedModels, other.unreportedModels) {
+	if m.partial != other.partial || m.steps != other.steps || m.activeDuration != other.activeDuration || !slices.Equal(m.unreportedModels, other.unreportedModels) {
 		return false
 	}
 	if m.usage == nil || other.usage == nil {
@@ -167,6 +176,7 @@ func (m Metrics) AccrueModelCall(endpoint modelref.EndpointObservation) (Metrics
 				return Metrics{}, err
 			}
 			m.usage = &usage
+			m.partial = true
 		} else if index, found := slices.BinarySearch(m.unreportedModels, model); !found {
 			m.unreportedModels = slices.Insert(slices.Clone(m.unreportedModels), index, model)
 		}
@@ -193,5 +203,9 @@ func (m Metrics) AccrueModelCall(endpoint modelref.EndpointObservation) (Metrics
 	if err != nil {
 		return Metrics{}, err
 	}
-	return NewMetrics(&usage, m.steps+1, m.activeDuration)
+	m.partial = m.partial || m.steps > 0 && m.usage == nil
+	m.unreportedModels = nil
+	m.usage = &usage
+	m.steps++
+	return m, nil
 }

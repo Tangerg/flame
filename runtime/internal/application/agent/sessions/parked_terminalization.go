@@ -215,24 +215,21 @@ func (projection *parkedTerminalItemProjection) projectInterrupt(
 			request.runID,
 		)
 	}
-	switch request.open.Type() {
-	case rundomain.InterruptQuestion:
-		if item.Kind() != transcript.QuestionItem || item.Status() != transcript.ItemCompleted {
-			return fmt.Errorf("sessions: parked question Item %q is not a complete prompt", item.ID())
-		}
-	case rundomain.InterruptApproval:
-		settled, err := item.AbandonToolCall(owner.abandonmentFailure(), owner.finishedAt)
-		if err != nil {
-			return fmt.Errorf(
-				"sessions: terminalize parked ToolCall %q: %w",
-				item.ID(),
-				err,
-			)
-		}
-		projection.items = append(projection.items, settled)
-	default:
-		return fmt.Errorf("sessions: parked interrupt Item %q has unknown kind %s", item.ID(), request.open.Type())
+	by := transcript.ResolutionOwnerCancel
+	switch owner.ending.(type) {
+	case rundomain.TimedOut:
+		by = transcript.ResolutionOwnerTimeout
+	case rundomain.Lost:
+		by = transcript.ResolutionOwnerSuperseded
 	}
+	if (request.open.Type() == rundomain.InterruptQuestion) != (item.Kind() == transcript.QuestionItem) {
+		return fmt.Errorf("sessions: pending prompt %q changed kind", item.ID())
+	}
+	change, err := item.Withdraw(by, owner.finishedAt, owner.abandonmentFailure())
+	if err != nil {
+		return fmt.Errorf("sessions: withdraw prompt %q: %w", item.ID(), err)
+	}
+	projection.items = append(projection.items, change)
 	delete(projection.interrupts, item.ID())
 	return nil
 }

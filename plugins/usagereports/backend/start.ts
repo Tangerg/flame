@@ -39,8 +39,14 @@ backend.implement(
     archive.capture(context, input, async (days) => {
       if (!runtime)
         throw new Error("usage reports: Runtime accounting is unavailable");
-      return runtime["usage.summary"]!(
-        { sinceDays: days },
+      const until = new Date();
+      const from = new Date(until.getTime() - days * 86_400_000);
+      return runtime["usage.report"]!(
+        {
+          from: from.toISOString(),
+          until: until.toISOString(),
+          groupBy: ["day"],
+        },
         { signal: context.signal, invocation: context.invocation },
       );
     }),

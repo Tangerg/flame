@@ -41,7 +41,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.publishHostServices(); err != nil {
@@ -52,13 +52,11 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this call."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Complete this call."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	finished := collectRunEvents(events)
+	finished := events
 	waitForSignal(t, entered, "the live model to enter its observed endpoint")
 	calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 {
@@ -84,10 +82,10 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 		t.Fatalf("startup recovery changed endpoint %s to %s in state %s: %s", original.ID, after.ID, after.State, after.Failure)
 	}
 	release()
-	waitForRunEvents(t, finished, "the live Run to settle")
+	awaitBoundary(t, finished, "the live Run to settle")
 	settled := read()
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed ||
+	run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed ||
 		settled.ID != original.ID || settled.State != protocol.ModelInvocationCompleted || settled.Response == "" {
 		t.Fatalf("live Run after recovery = %+v, %v, endpoint %s state = %s, response present = %t",
 			run, err, settled.ID, settled.State, settled.Response != "")

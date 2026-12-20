@@ -37,8 +37,11 @@ func (a *app) applyRuntimeInvalidation(event changefeed.Event) {
 	if event.Affects(protocol.TopicPluginsChanged) && a.runtime.SupportsFeature(protocol.FeaturePlugins) {
 		a.screens.plugins.loadPluginViews()
 	}
-	if event.Affects(protocol.TopicModelsChanged) && a.screens.options.models.dialog.Open() {
-		a.screens.options.refreshModelPicker()
+	if event.Affects(protocol.TopicModelsChanged) {
+		a.refreshDefaultModel()
+		if a.screens.options.models.dialog.Open() {
+			a.screens.options.refreshModelPicker()
+		}
 	}
 	if event.Affects(protocol.TopicSessionsChanged, protocol.TopicRunsChanged) {
 		a.sessions.advanceAgentQueues(event)

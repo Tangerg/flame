@@ -20,7 +20,7 @@ import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createAppearanceProjection } from "@/lib/appearance";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { queryClient } from "@/lib/queryClient";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
@@ -39,7 +39,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     );
     // Node's localStorage requires a file, while this fixture needs only per-test storage.
     const appearance = createAppearanceStore(() => sessionStorage);
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.scope;
     const installed = createInstalledPlugins(
       {
         client,
@@ -65,7 +65,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   }
 
   it("installs the background panel separately from the Project policy", async () => {
-    const panel = (await fixture.client.plugins.list()).data.find(
+    const panel = (await fixture.client.plugins.list()).items.find(
       ({ selected }) => selected.name === "flame.project-background",
     );
     if (!panel?.enabled) throw new Error("Background work was not installed and enabled");
@@ -88,9 +88,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const { policy } = await fixture.client.projects.background.get(id);
     expect(policy).toEqual({ revision: 0, paused: false, maxActive: 2, maxDailyRuns: 20 });
     const rejected = await fixture.postRPC(
-      "projects.background.setPolicy",
+      "projects.setBackground",
       { projectId: id, policy: { ...policy, maxActive: 33, maxDailyRuns: 1001 } },
-      { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() },
+      { commandKey: crypto.randomUUID() },
     );
     expect(await rejected.json()).toMatchObject({
       error: {
@@ -113,10 +113,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     await fixture.client.plugins.setEnablement({ installationId: panel.id, enabled: false });
     try {
       expect(
-        (await fixture.client.plugins.list()).data.find(({ id }) => id === panel.id)?.enabled,
+        (await fixture.client.plugins.list()).items.find(({ id }) => id === panel.id)?.enabled,
       ).toBe(false);
       await expect(fixture.client.plugins.readResource(resource)).rejects.toMatchObject({
-        code: -32042,
+        code: -32010,
+        data: { type: "plugin_disabled" },
       });
       await expect(fixture.client.projects.background.get(id)).resolves.toMatchObject({
         policy: saved,
@@ -218,7 +219,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
           expect(attempts).toBe(1);
         } else {
           await within(retried.promise, "next installed generation");
-          expect((await installed.access.captureOperations()!.list()).data.length).toBeGreaterThan(
+          expect((await installed.access.captureOperations()!.list()).items.length).toBeGreaterThan(
             0,
           );
         }
@@ -241,7 +242,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   );
 
   it("checks one original provider selection and refreshes only after confirmation", async () => {
-    const provider = (await fixture.client.plugins.listProviders()).data.find(
+    const provider = (await fixture.client.plugins.listProviders()).items.find(
       ({ role }) => role === "memory",
     );
     if (!provider) throw new Error("Runtime did not select its bundled Memory provider");
@@ -257,8 +258,8 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     let refreshes = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const headers = new Headers(init?.headers);
-      if (headers.get(HTTP_HEADERS.method) !== "plugins.selectProvider") return fetch(url, init);
-      commandKeys.add(headers.get(HTTP_HEADERS.idempotencyKey));
+      if (headers.get(HTTP_HEADERS.method) !== "bindings.choose") return fetch(url, init);
+      commandKeys.add(rpcCommandKey(init?.body));
       if (!loseOriginal) {
         checking.resolve();
         await releaseCheck.promise;
@@ -294,7 +295,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       expect(commands.snapshot(provider.role)).toBeUndefined();
       expect(refreshes).toBe(1);
       await expect(fixture.client.plugins.listProviders()).resolves.toMatchObject({
-        data: expect.arrayContaining([expect.objectContaining(request)]),
+        items: expect.arrayContaining([expect.objectContaining(request)]),
       });
     } finally {
       releaseCheck.resolve();
@@ -304,7 +305,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
   }, 30_000);
 
   it("does not publish a stale catalog after a newer settings query", async () => {
-    const initial = (await fixture.client.plugins.list()).data.find(
+    const initial = (await fixture.client.plugins.list()).items.find(
       (row) => row.selected.name === "flame.trajectory" && row.enabled,
     );
     if (!initial) throw new Error("the bundled trajectory package is not enabled");
@@ -321,8 +322,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       }
       return response;
     });
-    const endpoint = () => fixture.baseUrl;
-    const web = openWebSession(client, endpoint(), "");
+    const web = openWebSession(client, "");
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
     web.connection.start(
       runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),

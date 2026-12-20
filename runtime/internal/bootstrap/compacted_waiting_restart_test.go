@@ -3,7 +3,9 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -42,41 +44,38 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	activateContinuityCompaction(t, first)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "waiting after compaction",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "waiting after compaction",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Compact one long turn, then wait for my answer."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Compact one long turn, then wait for my answer."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened := waitForRunEvents(t, collectRunEvents(events), "compaction and question")
-	if summary, found := compactionSummaryFromEvents(opened); !found || summary != longContextCompactionSummary {
+	opened := awaitBoundary(t, events, "compaction and question")
+	if summary, found := compactionSummary(opened); !found || summary != longContextCompactionSummary {
 		t.Fatalf("compaction summary = %q, found=%t", summary, found)
 	}
-	readRun := protocol.GetRunRequest{RunID: started.RunID}
+	readRun := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
 	readCalls := protocol.ListModelInvocationsRequest{RunID: started.RunID}
-	readInterrupts := protocol.ListInterruptsRequest{RootRunID: started.RunID}
+	readInterrupts := protocol.ListRequestsRequest{RootRunID: started.RunID}
 	waiting, err := api.GetRun(ctx, readRun)
-	if err != nil || waiting.Status != protocol.RunStatusWaiting || waiting.Outcome != nil {
+	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting || waiting.Run.Outcome != nil {
 		t.Fatalf("before restart: Run = %+v, error = %v", waiting, err)
 	}
 	before, err := api.ListModelInvocations(ctx, readCalls)
 	mainCalls, summaries, _, _ := longRun.Snapshot()
 	wantCalls := mainCalls + 2
-	if err != nil || summaries != 1 || len(before.Data) != wantCalls || waiting.Metrics.Steps != wantCalls || waiting.ContextTokens != waitingContext || waiting.Metrics.Usage == nil {
-		t.Fatalf("before restart: main calls before summary=%d, summaries=%d, model records=%v, metrics=%+v, context=%d, error=%v",
-			mainCalls, summaries, before, waiting.Metrics, waiting.ContextTokens, err)
+	if err != nil || summaries != 1 || len(before.Data) != wantCalls || waiting.Steps != wantCalls || waiting.ContextTokens != fmt.Sprint(waitingContext) || waiting.Usage.Completeness == protocol.UsageUnknown {
+		t.Fatalf("before restart: main calls before summary=%d, summaries=%d, model records=%v, metrics=%+v, context=%s, error=%v",
+			mainCalls, summaries, before, waiting, waiting.ContextTokens, err)
 	}
-	pending, err := api.ListInterrupts(ctx, readInterrupts)
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	pending, err := api.ListRequests(ctx, readInterrupts)
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("before restart: pending = %+v, error = %v", pending, err)
 	}
-	question := pending.Data[0].Interrupts[0]
+	question := pending.Data[0]
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(parked, waiting) {
 		t.Fatalf("after restart: Run = %+v, want original waiting Run %+v, error = %v", parked, waiting, err)
 	}
-	remaining, err := restored.ListInterrupts(ctx, readInterrupts)
+	remaining, err := restored.ListRequests(ctx, readInterrupts)
 	if err != nil || !reflect.DeepEqual(remaining, pending) {
 		t.Fatalf("after restart: pending = %+v, want original question %+v, error = %v", remaining, pending, err)
 	}
@@ -114,25 +113,21 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(after, before) || callsAfterRestart.Load() != 0 {
 		t.Fatalf("after restart: original model records changed or requests were replayed, calls = %d, error = %v", callsAfterRestart.Load(), err)
 	}
-	resumed, events, err := restored.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: started.RunID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID:   question.ItemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{answer}}},
-		}},
-	})
-	if err != nil || resumed.RunID != started.RunID || resumed.SegmentID == started.SegmentID {
+	resumed, events, err := restored.respondObserved(ctx, replyTo(question, answer))
+	if err != nil || resumed.RootRunID != started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID {
 		t.Fatalf("resumed = %+v, error = %v", resumed, err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "original Run after the answer")
+	awaitBoundary(t, events, "original Run after the answer")
 	finished, err := restored.GetRun(ctx, readRun)
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed ||
-		finished.Metrics.Steps != wantCalls+1 || callsAfterRestart.Load() != 1 {
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed ||
+		finished.Steps != wantCalls+1 || callsAfterRestart.Load() != 1 {
 		t.Fatalf("after answer: Run = %+v, new model requests = %d, error = %v", finished, callsAfterRestart.Load(), err)
 	}
-	usage := finished.Metrics.Usage
-	if usage == nil || usage.InputTokens != waiting.Metrics.Usage.InputTokens+resumedContext ||
-		usage.OutputTokens != waiting.Metrics.Usage.OutputTokens+resumedTokens || finished.ContextTokens != resumedContext {
-		t.Fatalf("resumed call usage = %+v, context = %d, waiting usage = %+v", usage, finished.ContextTokens, waiting.Metrics.Usage)
+	usage := finished.Usage
+	in, inErr := strconv.ParseInt(waiting.Usage.Input, 10, 64)
+	out, outErr := strconv.ParseInt(waiting.Usage.Output, 10, 64)
+	if inErr != nil || outErr != nil || usage.Input != fmt.Sprint(in+resumedContext) ||
+		usage.Output != fmt.Sprint(out+resumedTokens) || finished.ContextTokens != fmt.Sprint(resumedContext) {
+		t.Fatalf("resumed call usage = %+v, context = %s, waiting usage = %+v", usage, finished.ContextTokens, waiting.Usage)
 	}
 }

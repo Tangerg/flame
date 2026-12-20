@@ -44,9 +44,9 @@ Authorization header is rejected, correct the configuration. Resource denials
 and gateway errors retain the refresh grant. An explicit credential rejection
 by the token issuer retires it.
 
-1. `mcp.authorizationAttempts.create` records the attempt and receipt
+1. `mcp.authorize` records the attempt and receipt
    together. Runtime acknowledges its ID before opening the interactive flow.
-2. Subscribe to `mcp.changed` and read `mcp.authorizationAttempts.get` by
+2. Subscribe to `mcp.changed` and read `mcp.authorization` by
    that ID. Reread pending attempts on invalidation or resync, including
    after a Connector switch.
 3. Runtime records the transport outcome and sends it to the original

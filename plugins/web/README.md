@@ -1,7 +1,9 @@
 # Web research
 
 The installed backend serves the [`flame.web.v1` operations](package/io.github.tangerg.flame/contracts/API_REFERENCE.md)
-and the corresponding model Tools. Configure secret inputs `tavily-key`
+and the corresponding model Tools. All four operations are reserved for the
+host. The public `plugins.call` endpoint rejects them before contacting the
+provider or recording a command. Configure secret inputs `tavily-key`
 and `jina-key` on the installation. Missing keys disable the corresponding
 operation. Malformed keys prevent startup. Parent credentials stay private
 to the parent.

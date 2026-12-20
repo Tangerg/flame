@@ -53,12 +53,12 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 	}
 	registry := framework.registry.WithExternalDirectory(framework.external)
 	approvalPolicy, err := approvals.NewRuntimePolicy(
-		cfg.approvalMode,
+		cfg.stores.Idempotency.ActionKey(), cfg.approvalMode,
 		cfg.stores.ApprovalRules,
 		cfg.stores.ApprovalModes,
 		cfg.stores.Sessions,
 		toolset.NewAuthorities(registry.Definition),
-		cfg.stores.ReadSnapshot,
+		cfg.stores.Transactor,
 		invalidations.publish,
 	)
 	if err != nil {
@@ -233,7 +233,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, err
 	}
-	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, toolInterpreter, modelServices.utilityModel)
+	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, modelServices.utilityModel)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}
@@ -287,7 +287,7 @@ func buildExecutionComposition(
 		return executionComposition{}, err
 	}
 	lifetime.executor = interactionExecutor
-	toolRegistry, err := toolset.NewDiagnosticRegistry(cfg.defaultWorkspacePath, workspaceServices.files)
+	toolRegistry, err := toolset.NewDiagnosticRegistry(toolRuntime.tools.Resolver, workspaceServices.files)
 	if err != nil {
 		return executionComposition{}, err
 	}

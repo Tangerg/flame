@@ -159,6 +159,7 @@ type UpdateMCPServerRequest struct {
 }
 
 type MCPTool struct {
+	Identity      ToolID         `json:"identity"`
 	ModelName     string         `json:"modelName"`
 	NameConflicts []ToolRef      `json:"nameConflicts"`
 	Server        MCPServerID    `json:"server"`

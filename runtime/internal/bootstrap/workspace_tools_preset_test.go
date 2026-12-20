@@ -71,22 +71,20 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	})
 	r := poMCPOpen(t, cfg)
 	ctx := protocolLifecycleContext(t.Context())
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, "research-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, "research-session").(*protocol.SessionInfo)
 	start := func(prompt string) string {
 		t.Helper()
-		started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: prompt}},
-		})
+		started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), prompt)
+		awaitBoundary(t, events, prompt)
 		return started.RunID
 	}
 	original := start("Review the evidence and ask before continuing.")
-	pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: original})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: original}, "").(*protocol.RunRef)
+	pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: original})
+	if err != nil || len(pending.Data) != 1 {
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, original), "").(*protocol.RunDetail).Run
 		t.Fatalf("original Run did not wait for its question: interrupts=%+v, error=%v, Run=%s", pending, err, generatedJSON(t, run))
 	}
 
@@ -99,22 +97,14 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		return completedTextResponse("Finished with the admitted workspace tools."), nil
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
-	resumed, events, err := r.api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: original,
-		Responses: []protocol.InterruptResponse{{
-			ItemID: pending.Data[0].Interrupts[0].ItemID,
-			Response: protocol.InterruptResponseValue{
-				Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Continue."}},
-			},
-		}},
-	})
-	if err != nil || resumed.RunID != original {
+	resumed, events, err := r.api.respondObserved(ctx, replyTo(pending.Data[0], "Continue."))
+	if err != nil || resumed.RootRunID != original {
 		t.Fatalf("could not resume the original Run: %+v, %v", resumed, err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "resumed research")
+	awaitBoundary(t, events, "resumed research")
 	for _, id := range []string{original, start(newPrompt)} {
-		finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, id), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run %s failed to use its admitted workspace tools: %+v", id, finished)
 		}
 	}
@@ -132,12 +122,12 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if feature := discovery.Capabilities.Features[protocol.FeatureGit]; feature.Enabled {
+	if feature := discovery.ServerCapabilities.Features[protocol.FeatureGit]; feature.Enabled {
 		t.Fatal("distribution without a Git backend advertised Git")
 	}
 	id := start("Review using the configured file tools.")
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, id), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run failed with the optional backends absent: %+v", finished)
 	}
 }

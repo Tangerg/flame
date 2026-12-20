@@ -57,7 +57,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	title := "Rollback receipt"
-	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{SessionID: created.ID, ExpectedRevision: created.Revision, Title: &title}); err != nil {
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{SessionID: created.ID, Version: created.Version, Title: &title}); err != nil {
 		t.Fatal(err)
 	}
 	startRun := func(prompt string) string {
@@ -108,8 +108,8 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	committed, err := connection.GetSession(ctx, created.ID)
 	if err != nil || len(committed.Runs) != 1 || committed.Runs[0].ID != kept ||
-		committed.Session.Revision != before.Session.Revision {
-		t.Fatalf("committed rollback = %+v, %v; want original surviving Run and unchanged Session revision", committed.Runs, err)
+		committed.Session.HistoryID == before.Session.HistoryID || committed.Session.Version == before.Session.Version || committed.Session.ID != before.Session.ID || committed.Session.Title != before.Session.Title {
+		t.Fatalf("committed rollback = %+v, %v; want original surviving run and a fresh history version", committed.Runs, err)
 	}
 	later := startRun("This later prompt must survive recovery.")
 	reopened := openTestWorkbench(t, directory)

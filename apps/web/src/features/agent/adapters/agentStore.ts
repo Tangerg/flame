@@ -2,7 +2,7 @@ import {
   projectRootRunSettlement,
   type RootRunSettlement,
 } from "@/features/agent/application/run/rootAttention";
-import { type CancelRunResponse, type RunEvent, type RunRef } from "@flame/runtime-client";
+import { type RunEvent } from "@flame/runtime-client";
 import {
   type AgentSessionViewEntry,
   type AgentHistoryAnchor,
@@ -23,8 +23,6 @@ import {
 import { create } from "zustand";
 import { createPublicationSlot } from "@/lib/publicationSlot";
 import { reduceAgentEvent } from "@/features/agent/application/fold/reducer";
-import { foldCancelRunResponse } from "@/features/agent/application/fold/cancelResponse";
-import { foldRunSnapshot } from "@/features/agent/application/fold/runSnapshot";
 import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
 import {
   dropMessage,
@@ -36,11 +34,7 @@ import {
   ProblemPresentation,
 } from "@/features/agent/application/view/problemPresentation";
 import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import {
-  runtimeAgentEvent,
-  runtimeCancelResult,
-  runtimeRunFact,
-} from "@/features/agent/adapters/runtimeAgentFacts";
+import { runtimeAgentEvent } from "@/features/agent/adapters/runtimeAgentFacts";
 import {
   type AgentHistoryPage,
   type AgentOpeningCommand,
@@ -58,12 +52,6 @@ interface AgentStore {
   projectionGenerationSequence: bigint;
 
   applyRunEvents: (sessionId: string, events: RunEvent[]) => boolean;
-  applyRunSnapshot: (sessionId: string, run: RunRef) => void;
-  commitCancelResponse: (
-    sessionId: string,
-    expected: { viewEpoch: bigint; viewRevision: bigint },
-    response: CancelRunResponse,
-  ) => boolean;
   appendLocalMessage: (sessionId: string, message: Message) => void;
   ensureSession: (sessionId: string) => void;
   commitEarlierHistory: (
@@ -213,42 +201,6 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       // Rejected batches never publish partial lifecycle effects.
       if (applied) publishSettlements(generation, settlements);
       return applied;
-    },
-    applyRunSnapshot: (sessionId, run) =>
-      set((state) => {
-        const sessions = patchView(state.sessions, sessionId, (view) =>
-          foldRunSnapshot(view, runtimeRunFact(run)),
-        );
-        return sessions === state.sessions ? state : { sessions };
-      }),
-    commitCancelResponse: (sessionId, expected, response) => {
-      let committed = false;
-      let settlement: RootRunSettlement | null = null;
-      set((state) => {
-        const entry = state.sessions[sessionId];
-        if (
-          !entry ||
-          entry.viewEpoch !== expected.viewEpoch ||
-          entry.viewRevision !== expected.viewRevision
-        ) {
-          return state;
-        }
-        const sessions = patchView(state.sessions, sessionId, (view) => {
-          const next = foldCancelRunResponse(view, runtimeCancelResult(response));
-          const rootId = response.type === "root" ? response.run.id : response.rootRun.id;
-          settlement = projectRootRunSettlement(
-            view,
-            next,
-            rootId,
-            view.runsById.get(rootId)?.activeSegmentId ?? null,
-          );
-          return next;
-        });
-        committed = true;
-        return sessions === state.sessions ? state : { sessions };
-      });
-      if (committed && settlement) publishSettlements(expected.viewEpoch, [settlement]);
-      return committed;
     },
     appendLocalMessage: (sessionId, message) =>
       set((state) => {

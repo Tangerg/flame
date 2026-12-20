@@ -1,18 +1,16 @@
 {
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
   "id": "item_13",
   "runId": "run_01",
-  "status": "completed",
+  "ordinal": "3",
+  "revision": "1",
+  "kind": "question",
+  "state": "open",
   "createdAt": "2026-07-07T10:00:00Z",
-  "type": "question",
-  "question": {
-    "fields": [
-      { "prompt": "Any additional notes?", "type": "text" },
-      {
-        "prompt": "Which environment should I target?",
-        "type": "choice",
-        "options": [{ "label": "Staging" }, { "label": "Production" }],
-        "allowCustom": true
-      }
-    ]
+  "body": {
+    "type": "prompt",
+    "prompt": "Any additional notes?",
+    "decisions": []
   }
 }

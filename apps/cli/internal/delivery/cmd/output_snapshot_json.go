@@ -23,17 +23,21 @@ type sessionPageRecord struct {
 }
 
 type sessionFrame struct {
-	ID              string         `json:"id"`
-	Title           string         `json:"title"`
-	Status          string         `json:"status"`
-	Provider        string         `json:"provider"`
-	Model           string         `json:"model,omitzero"`
-	ReasoningEffort string         `json:"reasoningEffort,omitzero"`
-	Workspace       workspaceFrame `json:"workspace"`
-	CreatedAt       time.Time      `json:"createdAt,omitzero"`
-	UpdatedAt       time.Time      `json:"updatedAt,omitzero"`
-	Favorite        bool           `json:"favorite,omitzero"`
-	Revision        uint64         `json:"revision"`
+	HistoryID            string         `json:"historyId"`
+	ID                   string         `json:"id"`
+	Title                string         `json:"title"`
+	Status               string         `json:"status"`
+	Provider             string         `json:"provider"`
+	Model                string         `json:"model,omitzero"`
+	ReasoningEffort      string         `json:"reasoningEffort,omitzero"`
+	Workspace            workspaceFrame `json:"workspace"`
+	CreatedAt            time.Time      `json:"createdAt,omitzero"`
+	UpdatedAt            time.Time      `json:"updatedAt,omitzero"`
+	DefaultsVersion      string         `json:"defaultsVersion"`
+	DefaultMaxModelCalls int64          `json:"defaultMaxModelCalls,omitzero"`
+	PreferencesVersion   string         `json:"preferencesVersion"`
+	Favorite             bool           `json:"favorite,omitzero"`
+	Version              string         `json:"version"`
 }
 
 type workspaceFrame struct {
@@ -43,6 +47,7 @@ type workspaceFrame struct {
 }
 
 type runJSONFrame struct {
+	HistoryID        string    `json:"historyId,omitzero"`
 	ID               string    `json:"id"`
 	SessionID        string    `json:"sessionId"`
 	SpawnedByBlockID string    `json:"spawnedByBlockId,omitzero"`
@@ -68,25 +73,20 @@ type runContractJSON struct {
 }
 
 type planSnapshotFrame struct {
-	Revision uint64      `json:"revision"`
-	Items    []planFrame `json:"items"`
+	Version string      `json:"version"`
+	Items   []planFrame `json:"items"`
 }
 
 func encodePlanSnapshot(plan *protocol.Plan) *planSnapshotFrame {
-	if plan == nil || plan.State == nil {
+	if plan == nil {
 		return nil
 	}
-	return &planSnapshotFrame{Revision: plan.State.Revision, Items: encodePlan(plan.State.Steps)}
+	return &planSnapshotFrame{Version: plan.Version, Items: encodePlan(plan.Steps)}
 }
 
 type runPageRecord struct {
 	Items      []runJSONFrame `json:"items"`
 	NextCursor string         `json:"nextCursor,omitzero"`
-}
-
-type runCancellationRecord struct {
-	Canceled runJSONFrame `json:"canceled"`
-	Root     runJSONFrame `json:"root"`
 }
 
 func writeSessionJSON(w io.Writer, session conversation.Session) error {
@@ -122,23 +122,17 @@ func writeSessionSnapshotJSON(w io.Writer, snapshot conversation.SessionSnapshot
 }
 
 func encodeSession(session conversation.Session) sessionFrame {
-	return sessionFrame{
+	return sessionFrame{HistoryID: session.HistoryID,
 		ID: session.ID, Title: session.Title, Status: string(session.Status),
 		Provider: session.Provider, Model: session.Model, ReasoningEffort: session.ReasoningEffort,
 		Workspace: workspaceFrame{
 			Path: session.Workspace.Path, RepositoryRoot: session.Workspace.RepositoryRoot,
-			Availability: string(session.Workspace.Availability),
+			Availability: string(session.Workspace.State),
 		},
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt,
-		Favorite: session.Favorite, Revision: session.Revision,
+		DefaultsVersion: session.DefaultsVersion, DefaultMaxModelCalls: session.DefaultMaxModelCalls,
+		PreferencesVersion: session.PreferencesVersion, Favorite: session.Favorite, Version: session.Version,
 	}
-}
-
-func writeRunJSON(w io.Writer, run conversation.Run) error {
-	if err := run.Validate(); err != nil {
-		return fmt.Errorf("render run: %w", err)
-	}
-	return writeJSONLine(w, encodeRun(run))
 }
 
 func writeRunPageJSON(w io.Writer, page conversation.RunPage) error {
@@ -152,19 +146,9 @@ func writeRunPageJSON(w io.Writer, page conversation.RunPage) error {
 	return writeJSONLine(w, record)
 }
 
-func writeRunCancellationJSON(w io.Writer, result conversation.RunCancellation) error {
-	if err := result.Validate(); err != nil {
-		return fmt.Errorf("render run cancellation: %w", err)
-	}
-	return writeJSONLine(w, runCancellationRecord{
-		Canceled: encodeRun(result.Canceled),
-		Root:     encodeRun(result.Root),
-	})
-}
-
 func encodeRun(run conversation.Run) runJSONFrame {
 	encoded := runJSONFrame{
-		ID: run.ID, SessionID: run.SessionID,
+		ID: run.ID, SessionID: run.SessionID, HistoryID: run.HistoryID,
 		SpawnedByBlockID: run.Lineage.SpawnedByBlockID(),
 		ParentRunID:      run.Lineage.ParentRunID(), RootRunID: run.Lineage.RootRunID(),
 		Provider: run.Provider, Model: run.Model, ReasoningEffort: run.ReasoningEffort,

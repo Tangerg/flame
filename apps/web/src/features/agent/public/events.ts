@@ -48,6 +48,3 @@ export interface AgentEventEnvelope {
   segmentId: string;
   timestamp: string;
 }
-
-export type AgentCancelResult =
-  { type: "root"; run: AgentRunFact } | { type: "child"; rootRun: AgentRunFact; run: AgentRunFact };

@@ -30,36 +30,33 @@ func TestRuntimeFailurePreservesUnconfirmedModelCall(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, model)
 
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, stream, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "complete this run"}},
-	})
+	started, stream, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "complete this run"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := collectRunEvents(stream)
+	events := stream
 	waitForSignal(t, entered, "model dispatch")
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_model_settlement BEFORE INSERT ON execution_tree_commits
 		BEGIN SELECT RAISE(ABORT, 'model settlement refused'); END`)
 	close(release)
-	waitForRunEvents(t, events, "writer failure terminal")
+	awaitBoundary(t, events, "writer failure terminal")
 
-	request := protocol.GetRunRequest{RunID: started.RunID}
+	request := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
 	before, err := api.GetRun(ctx, request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before.Status != protocol.RunStatusFinished || before.Outcome == nil || before.Outcome.Type != runoutcome.Lost ||
-		before.Outcome.Loss == nil || before.Outcome.Loss.Reason != protocol.LossUnresolvedModelCall {
-		t.Fatalf("writer stopped without retaining model uncertainty: %+v", before.Outcome)
+	if before.Run.Status != protocol.RunStatusFinished || before.Run.Outcome == nil || before.Run.Outcome.Kind != runoutcome.Lost ||
+		before.Run.Outcome.LossReason != protocol.LossUnresolvedModelCall {
+		t.Fatalf("writer stopped without retaining model uncertainty: %+v", before.Run.Outcome)
 	}
-	effects := before.Outcome.UnresolvedEffects
-	if len(effects) != 1 || effects[0].Cause != protocol.UnresolvedAtRuntimeFailure ||
-		!strings.Contains(effects[0].Detail, "model settlement refused") {
+	effects := before.Run.Outcome.Unresolved
+	if len(effects) != 1 || effects[0].State != protocol.EffectUnknown || effects[0].Problem == nil || effects[0].Problem.Code != string(protocol.UnresolvedAtRuntimeFailure) ||
+		!strings.Contains(effects[0].Problem.Message, "model settlement refused") {
 		t.Fatalf("writer stopped without retaining the original failure: %+v", effects)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER refuse_model_settlement")

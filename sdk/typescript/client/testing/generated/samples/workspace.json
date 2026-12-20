@@ -1,10 +1,12 @@
 {
-  "workspace": {
-    "ref": { "path": "/Users/dev/project" },
-    "repositoryRoot": "/Users/dev/project",
-    "availability": "available"
-  },
+  "id": "workspace_project",
+  "version": "workspace_v1",
   "name": "project",
+  "root": { "id": "workspace_project", "label": "project", "hostPath": "/Users/dev/project" },
+  "kind": "local",
+  "state": "ready",
+  "repositoryId": "repo_project",
+  "isolationAvailable": true,
   "sessionCount": 3,
   "lastActiveAt": "2026-07-07T10:05:00Z"
 }

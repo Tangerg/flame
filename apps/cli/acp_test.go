@@ -185,7 +185,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer rpc.Close()
-		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		items, err := rpc.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: string(session.ID())}}, protocol.CallOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

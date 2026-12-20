@@ -14,7 +14,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, newReplyStub("ok"))
 
 	created, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "isolation",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "isolation",
 	})
 	if err != nil {
 		t.Fatalf("sessions.create: %v", err)
@@ -25,7 +25,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 
 	isolate := true
 	updated, err := api.UpdateSession(ctx, protocol.UpdateSessionRequest{
-		SessionID: created.ID, ExpectedRevision: created.Revision, Isolated: &isolate,
+		SessionID: created.ID, Version: created.Version, Isolated: &isolate,
 	})
 	if err != nil {
 		t.Fatalf("sessions.update: %v", err)
@@ -44,7 +44,7 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 
 	release := false
 	restored, err := api.UpdateSession(ctx, protocol.UpdateSessionRequest{
-		SessionID: created.ID, ExpectedRevision: reread.Revision, Isolated: &release,
+		SessionID: created.ID, Version: reread.Version, Isolated: &release,
 	})
 	if err != nil {
 		t.Fatalf("sessions.update releasing isolation: %v", err)

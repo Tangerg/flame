@@ -10,12 +10,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -62,7 +60,6 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 		delegations: parts, expectedResults: expectedResults, releaseA: releaseA, calls: &calls,
 	}.Call)}
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
@@ -70,57 +67,52 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	})
 	first, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "sibling restart",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "sibling restart",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both siblings"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both siblings"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bCompleted := make(chan string, 1)
-	initialDone := collectRunEvents(reportCompletedChildren(events, started.RunID, bCompleted))
-	var bRunID string
-	select {
-	case bRunID = <-bCompleted:
-	case observed := <-initialDone:
-		snapshot, readErr := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-		var state []byte
-		if snapshot != nil {
-			state, _ = json.Marshal(snapshot.Runs)
+	bRunID := awaitRuntimeState(t, ctx, api, protocol.TopicRunsChanged, "sibling B to finish while sibling A is held", func(ctx context.Context) (string, error) {
+		page, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, RootRunID: started.RunID, IncludeChildren: true})
+		if err != nil {
+			return "", err
 		}
-		t.Fatalf("tree stopped before sibling B completed after %d model calls: runs=%s, stream error=%v, snapshot error=%v", calls.Load(), state, observed.err, readErr)
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatal("completed sibling B was held behind running sibling A")
-	}
+		for _, run := range page.Data {
+			if run.ParentRunID == started.RunID && run.Outcome != nil && run.Outcome.Kind == runoutcome.Completed {
+				return run.ID, nil
+			}
+		}
+		return "", nil
+	}, func(id string) bool { return id != "" })
 	close(releaseA)
-	waitForRunEvents(t, initialDone, "waiting sibling A")
-	bBefore, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: bRunID})
+	awaitBoundary(t, events, "waiting sibling A")
+	bBefore, err := api.GetRun(ctx, getRunRequest(t, api, bRunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bBefore.Status != protocol.RunStatusFinished || bBefore.Outcome == nil || bBefore.Outcome.Type != runoutcome.Completed {
+	if bBefore.CallsUsed != 1 || bBefore.Run.Status != protocol.RunStatusFinished || bBefore.Run.Outcome == nil || bBefore.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("sibling B before restart = %+v", bBefore)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
 	_, api, _ = openProtocolRuntime(t, model)
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	if len(pending.Data) != 1 {
 		t.Fatalf("restarted tree lost sibling A's question: %+v", pending)
 	}
 	wantCalls := int32(5)
 	canceledRunID := ""
 	switch cancelTarget {
 	case "root":
-		if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: started.RunID, Reason: "stop the tree"}); err != nil {
+		if _, err := api.CancelRun(ctx, cancelRequest(t, api, started.RunID, "stop the tree")); err != nil {
 			t.Fatal(err)
 		}
 		archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
@@ -128,35 +120,38 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 			t.Fatal(err)
 		}
 		assertPartialRoundAfterCancellation(t, archive.Artifact, expectedResults)
-		canceledRunID = pending.Data[0].Interrupts[0].RunID
+		canceledRunID = pending.Data[0].RunID
 		wantCalls = 3
 	case "child":
-		canceledRunID = pending.Data[0].Interrupts[0].RunID
-		if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{RunID: canceledRunID, Reason: "skip sibling A"}); err != nil {
+		canceledRunID = pending.Data[0].RunID
+		if _, err := api.CancelRun(ctx, cancelRequest(t, api, canceledRunID, "skip sibling A")); err != nil {
 			t.Fatal(err)
 		}
 		waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 		wantCalls = 4
 	case "":
-		_, resumedEvents, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
-			RunID: started.RunID,
-			Responses: []protocol.InterruptResponse{{
-				ItemID:   pending.Data[0].Interrupts[0].ItemID,
-				Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-			}},
-		})
+		_, resumedEvents, err := api.respondObserved(ctx, replyTo(pending.Data[0], "Yes"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, event := range waitForRunEvents(t, collectRunEvents(resumedEvents), "resumed sibling tree") {
-			if event.RunID == bRunID {
-				t.Fatalf("completed sibling B emitted a new event after restart: %+v", event)
+		after := awaitBoundary(t, resumedEvents, "resumed sibling tree")
+		answers := func(items []protocol.Item) []protocol.Item {
+			var out []protocol.Item
+			for _, item := range items {
+				if item.RunID == bRunID {
+					out = append(out, item)
+				}
 			}
+			return out
+		}
+		before := answers(resumedEvents.view.Items.Data)
+		if len(before) == 0 || !reflect.DeepEqual(before, answers(after.Items)) {
+			t.Fatalf("resuming sibling A changed completed sibling B: %+v", after.Items)
 		}
 	default:
 		t.Fatalf("unknown cancellation target %q", cancelTarget)
 	}
-	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeDescendants: true})
+	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +163,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 		if value.ID == canceledRunID || (cancelTarget == "root" && value.ID == started.RunID) {
 			wantOutcome = runoutcome.Canceled
 		}
-		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Type != wantOutcome {
+		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Kind != wantOutcome {
 			diagnostic, _ := json.Marshal(value)
 			t.Fatalf("restored Run did not finish as %s: %s", wantOutcome, diagnostic)
 		}
@@ -176,20 +171,32 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if calls.Load() != wantCalls {
 		t.Fatalf("restored tree made %d provider calls, want %d", calls.Load(), wantCalls)
 	}
-	bAfter, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: bRunID})
+	bAfter, err := api.GetRun(ctx, getRunRequest(t, api, bRunID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(bBefore, bAfter) {
 		t.Fatalf("completed sibling changed across restart: before=%+v after=%+v", bBefore, bAfter)
 	}
-	pending, err = api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+	pending, err = api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 0 {
 		t.Fatalf("completed tree still has pending input: %+v, %v", pending, err)
 	}
 }
 
 func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.SessionArtifact, expected []string) {
+	t.Helper()
+	results := archivedToolResults(t, artifact)
+	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
+		t.Fatalf("root cancellation lost or duplicated the ordered Tool results: %+v", results)
+	}
+	text, _ := results[1].Output.Text()
+	if !strings.Contains(text, "sibling B completed") {
+		t.Fatalf("root cancellation replaced the completed sibling's result: %q", text)
+	}
+}
+
+func archivedToolResults(t *testing.T, artifact *protocol.SessionArtifact) []chat.ToolResult {
 	t.Helper()
 	var results []chat.ToolResult
 	for _, raw := range artifact.Messages {
@@ -203,13 +210,7 @@ func assertPartialRoundAfterCancellation(t *testing.T, artifact *protocol.Sessio
 			}
 		}
 	}
-	if len(results) != 2 || results[0].ID != expected[0] || !results[0].IsError || results[1].ID != expected[1] || results[1].IsError {
-		t.Fatalf("root cancellation lost or duplicated the ordered Tool results: %+v", results)
-	}
-	text, _ := results[1].Output.Text()
-	if !strings.Contains(text, "sibling B completed") {
-		t.Fatalf("root cancellation replaced the completed sibling's result: %q", text)
-	}
+	return results
 }
 
 // siblingRestartScript is the parent and child model of the sibling restart
@@ -281,24 +282,6 @@ func (s siblingRestartScript) reply(ctx context.Context, seen siblingTranscript)
 
 // reportCompletedChildren forwards a run stream and reports each child run of
 // root whose segment finishes completed.
-func reportCompletedChildren(events iter.Seq2[protocol.RunEvent, error], root string, completed chan<- string) iter.Seq2[protocol.RunEvent, error] {
-	return func(yield func(protocol.RunEvent, error) bool) {
-		for event, err := range events {
-			if err == nil && completedChild(event, root) {
-				completed <- event.RunID
-			}
-			if !yield(event, err) {
-				return
-			}
-		}
-	}
-}
-
-func completedChild(event protocol.RunEvent, root string) bool {
-	return event.RunID != root && event.Event.Type == runevent.SegmentFinished &&
-		event.Event.Run.Outcome != nil && event.Event.Run.Outcome.Type == runoutcome.Completed
-}
-
 type delegateRestartModel struct{ chat.Model }
 
 func (m delegateRestartModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
@@ -349,7 +332,6 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := waitingSiblingModel()
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
@@ -357,52 +339,35 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	})
 	_, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "waiting siblings",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "waiting siblings",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both siblings"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both siblings"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	openingEvents := waitForRunEvents(t, collectRunEvents(events), "first waiting sibling")
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
+	openingEvents := awaitBoundary(t, events, "first waiting sibling")
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) == 0 {
-		for _, event := range openingEvents {
-			if event.Event.Type == runevent.SegmentFinished {
-				encoded, _ := json.Marshal(event.Event.Run.Outcome)
-				t.Logf("run %s outcome: %s", event.RunID, encoded)
-			}
-		}
-		t.Fatalf("waiting sibling barrier = %+v", pending)
+	if len(pending.Data) != 2 || openingEvents.Requests == nil || len(openingEvents.Requests.Data) != 2 {
+		t.Fatalf("waiting sibling barrier = %+v, change=%+v", pending, openingEvents.Requests)
 	}
-	canceledRunID := pending.Data[0].Interrupts[0].RunID
-	if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{
-		RunID: canceledRunID, Reason: "skip one sibling",
-	}); err != nil {
+	canceledRunID := pending.Data[0].RunID
+	if _, err := api.CancelRun(ctx, cancelRequest(t, api, canceledRunID, "skip one sibling")); err != nil {
 		t.Fatal(err)
 	}
 	survivor := awaitSurvivingSibling(t, ctx, api, started.RunID, canceledRunID)
-	_, resumed, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: started.RunID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID:   survivor.ItemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-		}},
-	})
+	_, resumed, err := api.respondObserved(ctx, replyTo(survivor, "Yes"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(resumed), "answered surviving sibling")
+	awaitBoundary(t, resumed, "answered surviving sibling")
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
-	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeDescendants: true})
+	finished, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +379,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 		if value.ID == canceledRunID {
 			want = runoutcome.Canceled
 		}
-		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Type != want {
+		if value.Status != protocol.RunStatusFinished || value.Outcome == nil || value.Outcome.Kind != want {
 			diagnostic, _ := json.Marshal(value)
 			t.Fatalf("Run did not finish as %s: %s", want, diagnostic)
 		}

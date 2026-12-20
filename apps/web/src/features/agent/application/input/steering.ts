@@ -22,27 +22,50 @@ export function steerRunningTurn(
   {
     sessionId,
     runId,
+    historyId,
     segmentId,
     input,
   }: {
     sessionId: string;
     runId: string;
+    historyId: string;
     segmentId: string;
     input: InputBlock[];
   },
 ): Promise<AgentInputSettlement> | null {
   if (input.length === 0) return null;
   const owner = agentAccess.commands.current();
-  let submission: AgentSteerSubmission;
-  try {
-    submission = agentAccess.runtime.steerRun(runId, segmentId, input);
-  } catch (error) {
-    agentAccess.notifications.notify("error", describeRpcError(error) ?? t("session.error.steer"), {
-      source: "session",
-    });
-    return null;
-  }
-  return observeSteer(agentAccess, owner, sessionId, { runId, input, submission });
+  const prepared = structuredClone(input);
+  return owner
+    .run(() => agentAccess.runtime.prepareSteer(sessionId, historyId, runId, prepared))
+    .then(
+      (open) => {
+        owner.assertCurrent();
+        const latest = agentAccess.view.getSession(sessionId)?.view;
+        if (
+          latest?.historyId !== historyId ||
+          latest.runsById.get(runId)?.activeSegmentId !== segmentId
+        )
+          throw new Error("the running turn changed during preparation");
+        const submission = open();
+        const settlement = observeSteer(agentAccess, owner, sessionId, {
+          runId,
+          input: prepared,
+          submission,
+        });
+        if (!settlement) throw new Error("steering identity is already in use");
+        return settlement;
+      },
+      (error: unknown) => {
+        if (owner.isCurrent())
+          agentAccess.notifications.notify(
+            "error",
+            describeRpcError(error) ?? t("session.error.steer"),
+            { source: "session" },
+          );
+        throw error;
+      },
+    );
 }
 
 export function restoreUnresolvedSteers(

@@ -2,6 +2,8 @@ package runtimebinding
 
 import (
 	"context"
+	"fmt"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -19,16 +21,22 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
 		Search:    query.Search,
 		IDPrefix:  query.IDPrefix,
-		Workspace: optionalWorkspaceRef(query.Workspace),
+	}
+	if query.Workspace != "" {
+		resolved, err := r.Resolve(ctx, query.Workspace)
+		if err != nil {
+			return conversation.SessionPage{}, err
+		}
+		request.WorkspaceID = resolved.ID
 	}
 	page, err := r.client.ListSessions(ctx, request, r.callOptions())
 	if err != nil {
 		return conversation.SessionPage{}, classifyError(err)
 	}
-	return projectSessionPage(page, query, limit)
+	return r.projectSessionPage(ctx, page, query, limit)
 }
 
-func projectSessionPage(page *protocol.Page[protocol.Session], query conversation.SessionQuery, limit int) (conversation.SessionPage, error) {
+func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page[protocol.SessionCard], query conversation.SessionQuery, limit int) (conversation.SessionPage, error) {
 	if page == nil {
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions returned a nil page")
 	}
@@ -40,8 +48,27 @@ func projectSessionPage(page *protocol.Page[protocol.Session], query conversatio
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions: %v", err)
 	}
 	result := conversation.SessionPage{Items: make([]conversation.Session, 0, len(page.Data)), NextCursor: page.NextCursor}
+	byID := make(map[string]workspace.Workspace)
+	if len(page.Data) > 0 {
+		catalog, err := r.List(ctx)
+		if err != nil {
+			return conversation.SessionPage{}, err
+		}
+		for _, summary := range catalog {
+			byID[summary.Workspace.ID] = summary.Workspace
+		}
+	}
 	for _, value := range page.Data {
-		projected := projectSession(value)
+		_, found := byID[value.WorkspaceID]
+		if !found && value.WorkspaceID != "" {
+			// The final binding may have moved after the page was read.
+			bound, err := r.sessionWorkspace(ctx, value.WorkspaceID)
+			if err != nil {
+				return conversation.SessionPage{}, err
+			}
+			byID[value.WorkspaceID] = bound
+		}
+		projected := projectSessionCard(value, byID[value.WorkspaceID])
 		if query.Workspace != "" && projected.Workspace.Path != query.Workspace {
 			return conversation.SessionPage{}, runtimeContractViolation(
 				"list sessions for workspace %q returned session %q from %q",
@@ -58,22 +85,84 @@ func projectSessionPage(page *protocol.Page[protocol.Session], query conversatio
 	return result, nil
 }
 
-func projectSession(value protocol.Session) conversation.Session {
+func projectSessionCard(value protocol.SessionCard, bound workspace.Workspace) conversation.Session {
 	session := conversation.Session{
-		ID: value.ID, Title: value.Title, Status: value.Status,
-		Provider: value.Provider, Model: value.Model, ReasoningEffort: value.ReasoningEffort,
-		Workspace: projectWorkspace(value.Workspace), CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
-		Favorite: value.Favorite, Revision: value.Revision,
+		ID: value.ID, Title: value.Title, Status: value.Activity, HistoryID: value.HistoryID, LastRootID: value.LastRootID,
+		Workspace: bound, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, Favorite: value.Favorite, Version: value.Version,
 	}
 	if value.LastRootOutcome != nil {
-		session.LastRootOutcome = value.LastRootOutcome.Type
+		session.LastRootOutcome = value.LastRootOutcome.Kind
 	}
 	return session
 }
 
+func (r *Connection) projectSession(ctx context.Context, value protocol.SessionInfo) (conversation.Session, error) {
+	bound, err := r.sessionWorkspace(ctx, value.WorkspaceID)
+	if err != nil {
+		return conversation.Session{}, err
+	}
+	session := projectSessionCard(value.SessionCard, bound)
+	session.DefaultsVersion = value.Defaults.Version
+	session.DefaultMaxModelCalls = value.Defaults.MaxModelCalls
+	session.PreferencesVersion = value.Preferences.Version
+	if model := value.Defaults.Model; model != nil {
+		session.Provider, session.Model, session.ReasoningEffort = model.Provider, model.Model, model.ReasoningEffort
+	}
+	return session, nil
+}
+
 func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (conversation.Session, error) {
-	created, err := r.client.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: optionalWorkspaceRef(workspacePath)}, r.commandOptions())
-	return projectSessionResult("create session", "", created, err)
+	var request protocol.CreateSessionRequest
+	if workspacePath != "" {
+		resolved, err := r.Resolve(ctx, workspacePath)
+		if err != nil {
+			return conversation.Session{}, err
+		}
+		request.WorkspaceID = resolved.ID
+	}
+	created, err := r.client.CreateSession(ctx, request, r.commandOptions())
+	if err != nil {
+		return conversation.Session{}, classifyError(err)
+	}
+	if created == nil || created.ID == "" {
+		return conversation.Session{}, runtimeContractViolation("create session returned no identity")
+	}
+	return r.projectSession(ctx, *created)
+}
+
+func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
+	saved, err := r.client.SetFavorite(ctx, protocol.SetFavoriteRequest{
+		SessionID: sessionID, Preferences: protocol.Preferences{Version: version, Favorite: favorite},
+	}, r.commandOptions())
+	if err != nil {
+		return conversation.Session{}, classifyError(err)
+	}
+	if saved == nil || saved.Version == "" || saved.Favorite != favorite {
+		return conversation.Session{}, runtimeContractViolation("set favorite returned invalid preferences")
+	}
+	return r.refreshSession(ctx, sessionID, "favorite")
+}
+
+func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.Session, error) {
+	saved, err := r.client.SetSessionDefaults(ctx, request, r.commandOptions())
+	if err != nil {
+		return conversation.Session{}, classifyError(err)
+	}
+	if saved == nil || saved.Version == "" {
+		return conversation.Session{}, runtimeContractViolation("session defaults have no version")
+	}
+	return r.refreshSession(ctx, request.SessionID, "defaults")
+}
+
+func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {
+	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID}, r.callOptions())
+	if err != nil {
+		return conversation.Session{}, fmt.Errorf("%s saved, refresh session: %w", change, classifyError(err))
+	}
+	if current == nil || current.ID != sessionID {
+		return conversation.Session{}, runtimeContractViolation("session lookup did not return %q", sessionID)
+	}
+	return r.projectSession(ctx, *current)
 }
 
 func (r *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (conversation.Session, error) {
@@ -86,18 +175,22 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 		}
 	}
 	request := protocol.UpdateSessionRequest{
-		SessionID: input.SessionID, ExpectedRevision: input.ExpectedRevision,
-		Title: input.Title, Favorite: input.Favorite,
-	}
-	if input.Model != nil {
-		request.Provider = &input.Model.Provider
-		request.Model = &input.Model.Model
+		SessionID: input.SessionID, Version: input.Version,
+		Title: input.Title,
 	}
 	if input.Workspace != nil {
-		request.Workspace = &protocol.WorkspaceRef{Path: *input.Workspace}
+		if *input.Workspace == "" {
+			request.WorkspaceID = protocol.Clear[string]()
+		} else {
+			resolved, err := r.Resolve(ctx, *input.Workspace)
+			if err != nil {
+				return conversation.Session{}, err
+			}
+			request.WorkspaceID = protocol.Set(resolved.ID)
+		}
 	}
 	updated, err := r.client.UpdateSession(ctx, request, r.commandOptions())
-	return projectSessionResult("update session", input.SessionID, updated, err)
+	return r.projectSessionResult(ctx, "update session", input.SessionID, updated, err)
 }
 
 func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession, commandID authoring.CommandID) (conversation.Session, error) {
@@ -108,21 +201,20 @@ func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSes
 	forked, err := r.client.ForkSession(ctx, protocol.ForkSessionRequest{
 		SessionID: input.SessionID, FromRunID: input.FromRunID, Title: input.Title,
 	}, options)
-	return projectSessionResult("fork session", "", forked, err)
+	return r.projectSessionResult(ctx, "fork session", "", forked, err)
 }
 
-func projectSessionResult(operation, expectedID string, result *protocol.Session, err error) (conversation.Session, error) {
+func (r *Connection) projectSessionResult(ctx context.Context, operation, expectedID string, result *protocol.Session, err error) (conversation.Session, error) {
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}
 	if result == nil {
 		return conversation.Session{}, runtimeContractViolation("%s returned nil", operation)
 	}
-	projected := projectSession(*result)
-	if err := requireIdentity(operation, projected.ID, expectedID); err != nil {
+	if err := requireIdentity(operation, result.ID, expectedID); err != nil {
 		return conversation.Session{}, err
 	}
-	return projected, nil
+	return r.refreshSession(ctx, result.ID, operation)
 }
 
 func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession) error {
@@ -133,5 +225,16 @@ func (r *Connection) DeleteSession(ctx context.Context, input conversation.Delet
 	if err != nil {
 		return err
 	}
-	return classifyError(r.client.DeleteSession(ctx, protocol.DeleteSessionRequest{SessionID: input.SessionID}, options))
+	request := protocol.DeleteSessionRequest{SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, Version: input.Version}
+	if input.LatestRootID != "" {
+		request.ExpectedLatestRootID = &input.LatestRootID
+	}
+	removed, err := r.client.DeleteSession(ctx, request, options)
+	if err != nil {
+		return classifyError(err)
+	}
+	if removed == nil || removed.ID != input.SessionID || removed.RemovedAt.IsZero() {
+		return runtimeContractViolation("session deletion has no removal receipt for %q", input.SessionID)
+	}
+	return nil
 }

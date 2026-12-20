@@ -7,21 +7,21 @@ import { reportSessionError } from "@/features/agent/application/session/reportS
 // change while a Run could observe it.
 export function useSetSessionProject(): (
   id: string,
-  expectedRevision: number,
+  version: string,
   projectId: string | null,
 ) => Promise<boolean> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, expectedRevision, projectId) => {
+    async (id, version, projectId) => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
         await editAgentSession(owner, id, () =>
           runtime.updateSession({
             sessionId: id,
-            expectedRevision,
-            project: projectId ? { type: "set", projectId } : { type: "clear" },
+            version,
+            projectId,
           }),
         );
         owner.assertCurrent();

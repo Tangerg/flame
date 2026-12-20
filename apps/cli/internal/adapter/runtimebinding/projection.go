@@ -3,13 +3,33 @@ package runtimebinding
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func projectWork(value protocol.Run) (conversation.Run, error) {
+	lineage := conversation.RootRunLineage()
+	if value.ParentRunID != "" {
+		child, err := conversation.NewChildRunLineage(value.ID, value.SpawnedByItemID, value.ParentRunID, value.RootRunID)
+		if err != nil {
+			return conversation.Run{}, err
+		}
+		lineage = child
+	} else if value.RootRunID != value.ID || value.SpawnedByItemID != "" {
+		return conversation.Run{}, errors.New("invalid root run identity")
+	}
+	projected := conversation.Run{
+		ID: value.ID, SessionID: value.SessionID, HistoryID: value.HistoryID, Lineage: lineage,
+		Model: value.Model.Model, Provider: value.Model.Provider, ReasoningEffort: value.Model.ReasoningEffort,
+		Status: value.Status, CreatedAt: value.CreatedAt, FinishedAt: value.FinishedAt,
+	}
+	if value.Outcome != nil {
+		projected.Outcome = projectRunOutcome(*value.Outcome)
+	}
+	return projected, nil
+}
 
 func projectRun(value protocol.RunRef) (conversation.Run, error) {
 	lineage, err := projectRunLineage(value)
@@ -73,26 +93,15 @@ func cloneUsageByModel(values map[string]protocol.ModelUsage) map[string]protoco
 	return projected
 }
 
-func projectRunOutcome(value protocol.RunOutcome) conversation.Outcome {
-	outcome := conversation.Outcome{Status: value.Type, Detail: value.Detail, Problem: failure.Clone(value.Error)}
-	if value.Loss != nil {
-		outcome.Loss = new(*value.Loss)
+func projectRunOutcome(value protocol.Outcome) conversation.Outcome {
+	outcome := conversation.Outcome{Status: value.Kind, Detail: value.Detail}
+	if value.Problem != nil {
+		outcome.Problem = &protocol.ProblemData{Type: value.Problem.Code, Detail: value.Problem.Message, RetryAfterSeconds: int((value.Problem.RetryAfterMS + 999) / 1000)}
+	}
+	if value.LossReason != "" {
+		outcome.Loss = &protocol.RunLoss{Reason: value.LossReason, Detail: value.Detail}
 	}
 	return outcome
-}
-
-func projectPlan(plan *protocol.Plan) (*protocol.Plan, error) {
-	if plan == nil {
-		return nil, errors.New("plan projection is nil")
-	}
-	if plan.State == nil {
-		return nil, nil
-	}
-	projected := *plan
-	state := *plan.State
-	state.Steps = slices.Clone(plan.State.Steps)
-	projected.State = &state
-	return &projected, nil
 }
 
 func projectInterrupt(value protocol.Interrupt) (conversation.Interrupt, error) {

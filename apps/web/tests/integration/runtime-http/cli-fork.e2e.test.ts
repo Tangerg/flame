@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { join } from "node:path";
 import { HTTP_HEADERS, type Session } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -10,38 +10,34 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
   const fixture = useRuntimeFixture("cli-fork", { packages: ["providers"] });
 
   it("replays the original fork when the CLI exits before receiving the acknowledgement", async () => {
-    const parent = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const parent = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const title = "Original CLI fork";
     const committed = Promise.withResolvers<Session>();
     let captured = false;
-    const proxy = createServer((request, response) => {
-      void (async () => {
-        let body = "";
-        for await (const chunk of request.setEncoding("utf8")) body += chunk;
-        const metadata: Record<string, string> = {};
-        for (const name of [
-          HTTP_HEADERS.method,
-          HTTP_HEADERS.idempotencyKey,
-          HTTP_HEADERS.idempotencyNamespace,
-        ]) {
-          const value = request.headers[name.toLowerCase()];
-          if (typeof value === "string") metadata[name] = value;
-        }
-        const upstream = await fixture.postRPCDocument(body, metadata);
-        const document = await upstream.text();
-        if (!captured && metadata[HTTP_HEADERS.method] === "sessions.fork") {
-          const { result } = JSON.parse(document) as { result?: Session };
-          if (!result) throw new Error("the original fork did not commit: " + document);
-          captured = true;
-          committed.resolve(result);
+    const proxy = createServer((incoming, response) => {
+      const target = new URL(fixture.baseUrl);
+      const forwarded = request(target, {
+        path: incoming.url,
+        method: incoming.method,
+        headers: { ...incoming.headers, host: target.host },
+      });
+      forwarded.on("error", (error) => response.destroy(error));
+      forwarded.on("response", (reply) => {
+        if (captured || incoming.headers[HTTP_HEADERS.method.toLowerCase()] !== "history.fork") {
+          response.writeHead(reply.statusCode!, reply.headers);
+          reply.pipe(response);
           return;
         }
-        response.writeHead(upstream.status, Object.fromEntries(upstream.headers));
-        response.end(document);
-      })().catch((cause: unknown) => {
-        committed.reject(cause);
-        response.destroy(cause instanceof Error ? cause : undefined);
+        captured = true;
+        void (async () => {
+          let document = "";
+          for await (const chunk of reply.setEncoding("utf8")) document += chunk;
+          const { result } = JSON.parse(document) as { result?: { value: Session } };
+          if (!result) throw new Error("the original fork did not commit: " + document);
+          committed.resolve(result.value);
+        })().catch(committed.reject);
       });
+      incoming.pipe(forwarded);
     });
     proxy.listen(0, "127.0.0.1");
     await once(proxy, "listening");
@@ -56,7 +52,7 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
       "http://127.0.0.1:" + address.port,
       "sessions",
       "fork",
-      parent.id,
+      parent.card.session.id,
       "--title",
       title,
     ];
@@ -88,6 +84,6 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
       await within(resumed.done, "the recovered CLI exit");
     }
     const sessions = await fixture.client.sessions.list({ search: title });
-    expect(sessions.data.map(({ id }) => id)).toEqual([child.id]);
+    expect(sessions.items.map(({ session: { id } }) => id)).toEqual([child.id]);
   });
 });

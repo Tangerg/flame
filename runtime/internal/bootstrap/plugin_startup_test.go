@@ -56,7 +56,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+			if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 				t.Fatal(err)
 			}
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}

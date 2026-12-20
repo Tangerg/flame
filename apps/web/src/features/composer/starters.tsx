@@ -23,7 +23,7 @@ export function StarterItems({
   const available = canSend && runtimeAvailable && !needsProviderSetup(providers);
   const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(available && cwd ? { cwd, limit: 32 } : undefined);
-  const files = listing.isSuccess ? listing.data.data.filter(({ type }) => type === "file") : [];
+  const files = listing.isSuccess ? listing.data.items.filter(({ type }) => type === "file") : [];
   const material = files.some(({ name }) => /\.(csv|tsv)$/i.test(name))
     ? "compare"
     : files.some(({ name }) => /\.(md|txt)$/i.test(name))
@@ -36,7 +36,7 @@ export function StarterItems({
       <Header>{t("composer.starters")}</Header>
       {material && (
         <Dropdown.Item onClick={() => onReference(t(`composer.starters.${material}.prompt`))}>
-          <Icon name="file-text" size="md" />
+          <Icon name={material === "compare" ? "file-spreadsheet" : "file-text"} size="md" />
           <span>{t(`composer.starters.${material}`)}</span>
         </Dropdown.Item>
       )}

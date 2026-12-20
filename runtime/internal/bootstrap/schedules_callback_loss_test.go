@@ -20,14 +20,14 @@ import (
 // Wait for the first committed opening so a refused start under a paused
 // Project can be retried before its acknowledgement is lost.
 type lostOpeningFault struct {
-	opening         chan protocol.StartRunResponse
+	opening         chan protocol.Started
 	dropped         atomic.Bool
 	allowRecovery   atomic.Bool
 	startsAfterLoss atomic.Int32
 }
 
 func newLostOpeningFault() *lostOpeningFault {
-	return &lostOpeningFault{opening: make(chan protocol.StartRunResponse, 1)}
+	return &lostOpeningFault{opening: make(chan protocol.Started, 1)}
 }
 
 // wrap loses the acknowledgement of the first committed Run opening a backend
@@ -40,21 +40,20 @@ func (f *lostOpeningFault) wrap(next hostEndpoint) hostEndpoint {
 				f.startsAfterLoss.Add(1)
 				break
 			}
-			forward := emit
-			emit = func(ctx context.Context, part framevalue.JSON) error {
-				var opening struct {
-					Acknowledgement *protocol.StartRunResponse `json:"acknowledgement"`
-				}
-				if err := json.Unmarshal(part.Bytes(), &opening); err != nil {
-					return err
-				}
-				if opening.Acknowledgement != nil && f.dropped.CompareAndSwap(false, true) {
-					f.opening <- *opening.Acknowledgement
-					return io.ErrClosedPipe
-				}
-				return forward(ctx, part)
+			value, err := next.InvokeFrame(ctx, invocation, emit)
+			if err != nil {
+				return value, err
 			}
-		case delivery.RunsGetAcceptance:
+			var opening protocol.Started
+			if err := json.Unmarshal(value.Bytes(), &opening); err != nil {
+				return framevalue.JSON{}, err
+			}
+			if f.dropped.CompareAndSwap(false, true) {
+				f.opening <- opening
+				return framevalue.JSON{}, io.ErrClosedPipe
+			}
+			return value, nil
+		case delivery.CommandsGet:
 			if f.dropped.Load() && !f.allowRecovery.Load() {
 				return framevalue.JSON{}, errors.New("fixture withholding acceptance")
 			}
@@ -84,7 +83,7 @@ func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(host
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := host.bindEndpoint(api, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.Handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
 		t.Fatal(err)
 	}
 	r.api = api
@@ -97,7 +96,7 @@ func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(host
 	return r
 }
 
-func schedulesWithLostOpening(t *testing.T, cfg assemblyConfig) (*poMCPRuntime, <-chan protocol.StartRunResponse) {
+func schedulesWithLostOpening(t *testing.T, cfg assemblyConfig) (*poMCPRuntime, <-chan protocol.Started) {
 	t.Helper()
 	fault := newLostOpeningFault()
 	fault.allowRecovery.Store(true)
@@ -121,17 +120,17 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	r.poMCPTools(server, ready)
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, ProjectId: &project.ID, Title: "original", Instructions: "captured input", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), "create")
 	request := scheduleRunRequest(r, saved.Id)
-	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-core", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	lost := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "lost-core"})
 	if lost.Failure == nil {
 		t.Fatal("lost Core acknowledgement became private success")
 	}
-	var accepted protocol.StartRunResponse
+	var accepted protocol.Started
 	select {
 	case accepted = <-opening:
 	default:
 		t.Fatalf("dispatch returned without witnessing a committed Core opening: %v", lost.Failure)
 	}
-	current := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunID}, "").(*protocol.RunRef)
+	current := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunID), "").(*protocol.RunDetail).Run
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 	if state := activity(); state.Admitted != 1 || len(state.Recent) != 1 || state.Recent[0].RunID != accepted.RunID || current.SessionID != state.Recent[0].SessionID {
 		t.Fatalf("the uncertain response lost the admitted Project event: %+v", state)
@@ -139,7 +138,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	policy.Paused = true
 	r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "pause-project")
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.must(delivery.SessionsDelete, protocol.DeleteSessionRequest{SessionID: current.SessionID}, "retire-accepted-material")
+	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, current.SessionID), "retire-accepted-material")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable")
 	r.poMCPTools(server, ready)
@@ -154,7 +153,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	policy = state.Policy
 	policy.Paused = false
 	r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "unpause-project")
-	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "exceeds-project-budget", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	refused := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "exceeds-project-budget"})
 	if refused.Failure == nil && refused.Value.(*protocol.CallPluginResponse).Failure == nil {
 		t.Fatal("a new event exceeded the Project's daily admission limit")
 	}
@@ -162,7 +161,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	if len(page.Rows) != 1 || generatedInteger(t, page.Rows[0].Revision) != generatedInteger(t, saved.Revision)+1 {
 		t.Fatalf("private acknowledgement did not advance exactly once: %+v", page.Rows)
 	}
-	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
+	sessions := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
 	if len(sessions.Data) != 0 {
 		t.Fatalf("retired material was recreated: %+v", sessions.Data)
 	}

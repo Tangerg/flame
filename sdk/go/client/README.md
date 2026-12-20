@@ -14,9 +14,10 @@ The server's admission and lifecycle handlers
 remain private. `client.ErrClosed` describes a closed transport owner;
 `runtime.ErrClosed` describes a closed in-process host.
 
-Call options use the SDK's compiled protocol version when
-`RequestMeta.ProtocolVersion` is nil. A supplied pointer carries that exact
-version claim to Runtime, where an empty or unsupported version is refused.
+Before sending credentials the client checks the public `GET /info` revision.
+Authenticated calls carry that compiled revision in `Flame-Revision`. The client
+binds to the scope confirmed by `runtime.describe` for its lifetime, even if
+the caller already supplied an intended command scope.
 
 Use `SubscribeSessionShell` with a `protocol.ReadSessionShellRequest` and
 `protocol.SubscriptionOptions`. The first page covers the requested byte
@@ -31,8 +32,15 @@ Compose `CallPluginRequest` with a `PluginCallRoute` and the original input
 text. Command lookup returns that same division between route and input.
 Browser realm, component, and Shell controls take `CallOptions`. Reuse Frame's
 original operation ID to recover a lost creation reply, and seal with the
-issued realm credential. Plugin-command retirement addresses the original
-namespace and key in `PluginCommandRequest`.
+issued realm credential. Use `GetCommand` with the original key to inspect
+published evidence. `RetireCommand` takes a `RetireCommandRequest` naming the
+target key and separate `CommandOptions` for the retirement.
+
+`StageContent` takes a `protocol.Upload` with scope, key, purpose, media type
+and bytes. It computes the digest before dispatch. Preserve the upload across
+an unknown acknowledgement. `ReadContent` checks the complete representation
+against its length and digest. Both operations are available on the local
+Runtime and the HTTP client. A Frame backend has no direct content channel.
 
 Typed plugin bindings capture the admitted contract by value. Replacing the
 caller's Capability cannot retarget a bound method or its delayed stream.

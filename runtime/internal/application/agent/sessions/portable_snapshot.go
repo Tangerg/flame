@@ -37,7 +37,6 @@ type PortableSession struct {
 	Selection flamemodel.Selection
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	Favorite  bool
 }
 
 type PortableRun struct {
@@ -53,6 +52,7 @@ type PortableRun struct {
 	ContextTokens     int64
 	Capabilities      *run.Capabilities
 	MaxModelCalls     int64
+	Generation        run.Generation
 	CreatedAt         time.Time
 	FinishedAt        time.Time
 	UpdatedAt         time.Time
@@ -86,8 +86,8 @@ func (p PortableRun) lineage() (run.Lineage, error) {
 	return lineage, nil
 }
 
-func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
-	restoredSession, err := p.Session.session()
+func (p PortableSnapshot) CanonicalSnapshot(workspace session.Workspace) (Snapshot, error) {
+	restoredSession, err := p.Session.session(workspace)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("%w: Session: %w", ErrInvalidPortableSnapshot, err)
 	}
@@ -128,9 +128,9 @@ func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
 			Metrics:       portable.Metrics,
 			ContextTokens: portable.ContextTokens,
 			Capabilities:  capabilitySets[portable.ID],
-			MaxModelCalls: portable.MaxModelCalls,
-			CreatedAt:     portable.CreatedAt,
-			UpdatedAt:     portable.UpdatedAt,
+			MaxModelCalls: portable.MaxModelCalls, Generation: portable.Generation,
+			CreatedAt: portable.CreatedAt,
+			UpdatedAt: portable.UpdatedAt,
 		})
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("%w: run %q: %w", ErrInvalidPortableSnapshot, portable.ID, err)
@@ -143,15 +143,11 @@ func (p PortableSnapshot) CanonicalSnapshot() (Snapshot, error) {
 	return snapshot, nil
 }
 
-func (p PortableSession) session() (session.Session, error) {
-	workspace, err := session.NewWorkspace(p.CWD)
-	if err != nil {
-		return session.Session{}, err
-	}
+func (p PortableSession) session(workspace session.Workspace) (session.Session, error) {
 	return session.Restore(session.Snapshot{
-		ID: p.ID, Title: p.Title, Workspace: workspace, Selection: p.Selection,
+		ID: p.ID, Title: p.Title, Workspace: workspace, Defaults: session.Defaults{Selection: p.Selection},
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		Favorite: p.Favorite, Revision: 1,
+		Revision: 1,
 	})
 }
 
@@ -164,10 +160,9 @@ func (s Snapshot) PortableSnapshot() (PortableSnapshot, error) {
 			ID:        s.Session.ID(),
 			Title:     s.Session.Title(),
 			CWD:       s.Session.Workspace().Path(),
-			Selection: s.Session.Selection(),
+			Selection: s.Session.Defaults().Selection,
 			CreatedAt: s.Session.CreatedAt(),
 			UpdatedAt: s.Session.UpdatedAt(),
-			Favorite:  s.Session.Favorite(),
 		},
 		Messages:    cloneSnapshotMessages(s.Messages),
 		Items:       slices.Clone(s.Items),
@@ -191,11 +186,11 @@ func (s Snapshot) PortableSnapshot() (PortableSnapshot, error) {
 			UnresolvedEffects: run.UnresolvedEffects(),
 			Metrics:           run.Metrics(),
 			ContextTokens:     run.ContextTokens(),
-			MaxModelCalls:     run.MaxModelCalls(),
-			CreatedAt:         run.CreatedAt(),
-			FinishedAt:        run.FinishedAt(),
-			UpdatedAt:         run.UpdatedAt(),
-			MessageMark:       run.MessageMark(),
+			MaxModelCalls:     run.MaxModelCalls(), Generation: run.Generation(),
+			CreatedAt:   run.CreatedAt(),
+			FinishedAt:  run.FinishedAt(),
+			UpdatedAt:   run.UpdatedAt(),
+			MessageMark: run.MessageMark(),
 		}
 		if run.Lineage().IsRoot() {
 			capabilities := run.Capabilities()

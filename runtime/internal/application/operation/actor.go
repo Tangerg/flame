@@ -18,6 +18,8 @@ type Actor struct {
 	authority       framevalue.Digest
 	server          mcpserver.ServerName
 	backgroundGrant plugin.ContributionID
+	contract        string
+	contractDigest  framevalue.Digest
 	background      *project.BackgroundEvent
 }
 
@@ -46,7 +48,8 @@ func (a Actor) Release() framevalue.Digest              { return a.release }
 func (a Actor) Server() mcpserver.ServerName            { return a.server }
 func (a Actor) Authority() framevalue.Digest            { return a.authority }
 
-func (a Actor) WithBackgroundGrant(contribution plugin.ContributionID) Actor {
+func (a Actor) WithBackgroundGrant(contribution plugin.ContributionID, contract string, digest framevalue.Digest) Actor {
+	a.contract, a.contractDigest = contract, digest
 	a.backgroundGrant = contribution
 	return a
 }
@@ -64,6 +67,7 @@ func (a Actor) Background() (project.BackgroundSource, bool) {
 	}
 	return project.BackgroundSource{
 		BackgroundEvent: *a.background,
+		Contract:        a.contract, ContractDigest: a.contractDigest.String(),
 		ContributionSource: extension.ContributionSource{
 			InstallationID: a.installation.String(),
 			Release:        a.release.String(),
@@ -101,5 +105,9 @@ func ScopedKey(ctx context.Context, key string) string {
 	if key == "" || !found {
 		return key
 	}
-	return scopedIdentity(actor.installation.String(), key)
+	// A caller may choose any public key, including the digest of a delegated
+	// key. The space separates this storage namespace from all public keys.
+	// A grant refresh may change authority without changing the source.
+	owner := actor.installation.String() + "\x00" + actor.release.String() + "\x00" + actor.server.String()
+	return "delegated " + scopedIdentity(owner, key)
 }

@@ -29,7 +29,7 @@ export type PluginCommand = ActivePluginCommand | PluginCommandRecovery;
 
 export function pluginCommandRecovery(
   command: PluginCommandReservation,
-  wire: Pick<WireCallPath, "callUnkeyed" | "dispatchCommand">,
+  wire: Pick<WireCallPath, "callUnkeyed" | "dispatchCommand" | "call">,
 ): PluginCommandRecovery {
   return {
     idempotencyKey: command.idempotencyKey,
@@ -56,7 +56,7 @@ export function pluginCommandRecovery(
                 command.validate(request);
               } catch (error) {
                 if (
-                  isErrorType(error, "plugin_command_retired") ||
+                  isErrorType(error, "command_retired") ||
                   error instanceof MutationJournalError ||
                   mutationSettlementIsUnknown(error)
                 )
@@ -92,14 +92,7 @@ export function pluginCommandRecovery(
         createMutationPromise<void>(
           async (key, attempt) => {
             try {
-              await wire.callUnkeyed(
-                "plugins.retireCommand",
-                {
-                  namespace: reservation.lookup().namespace,
-                  key,
-                },
-                { signal: attempt.signal },
-              );
+              await wire.call("commands.retire", { key }, { signal: attempt.signal });
             } catch (error) {
               throw new MutationLookupError(error);
             }
@@ -149,7 +142,7 @@ async function deliverPluginCommand<T>(
     reply = await wire.dispatchCommand("plugins.call", request, reservation, { signal });
   } catch (error) {
     if (
-      isErrorType(error, "plugin_command_retired") ||
+      isErrorType(error, "command_retired") ||
       error instanceof MutationJournalError ||
       mutationSettlementIsUnknown(error)
     )

@@ -32,11 +32,13 @@ describe("Runtime HTTP MCP crash recovery", () => {
       handshakeSeconds: 0,
       name: server,
     });
-    await fixture.client.approval.setRule({
-      tool: { type: "mcp", server: serverId, name: "ping" },
-      scope: "global",
-      subject: { type: "all" },
-      decision: "allow",
+    const pingTools = await fixture.awaitMCPTools(serverId, (tools) =>
+      tools.some((tool) => tool.name === "ping"),
+    );
+    const ping = pingTools.find((tool) => tool.name === "ping")!;
+    await fixture.client.rules.put({
+      rulesVersion: (await fixture.client.rules.list()).version,
+      spec: { tool: ping.identity, scope: "global", subject: { kind: "all" }, decision: "allow" },
     });
     await expect(
       waitForUserMCPConnection(fixture.client, connection.events, server),
@@ -46,7 +48,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
     await connection.close();
 
     const session = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP SIGKILL active Tool recovery",
     });
     const arrival = Promise.withResolvers<void>();
@@ -56,7 +58,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
     watcher.on("error", arrival.reject);
     onTestFinished(() => watcher.close());
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.id),
+      sessionId: asSessionId(session.card.session.id),
       input: [{ type: "text", text: "E2E_FORCE_KILL_TOOL remain active until process death." }],
     });
     const runId = asRunId(started.result.runId);
@@ -68,7 +70,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
       }),
     ]);
     const items = await fixture.client.items.list({ scope: { type: "run", runId } });
-    expect(items.data).toEqual(
+    expect(items.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           type: "toolCall",
@@ -79,18 +81,29 @@ describe("Runtime HTTP MCP crash recovery", () => {
     );
 
     await fixture.killRuntimeProcess();
-    await within(events.catch(() => undefined), "the killed Tool Run stream to settle");
+    await within(
+      events.catch(() => undefined),
+      "the killed Tool Run stream to settle",
+    );
 
     await fixture.startRuntimeProcess();
 
-    await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
+    await expect(
+      fixture.client.runs
+        .get({
+          sessionId: session.card.session.id,
+          historyId: session.card.session.historyId,
+          runId: runId,
+        })
+        .then(({ run }) => run),
+    ).resolves.toMatchObject({
       status: "finished",
-      outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
+      outcome: { kind: "lost", lossReason: expect.any(String) },
     });
     await expect(
       fixture.client.items.list({ scope: { type: "run", runId } }),
     ).resolves.toMatchObject({
-      data: expect.arrayContaining([
+      items: expect.arrayContaining([
         expect.objectContaining({
           type: "toolCall",
           status: "incomplete",

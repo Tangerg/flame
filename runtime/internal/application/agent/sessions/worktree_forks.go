@@ -3,6 +3,7 @@ package sessions
 import (
 	"context"
 	"errors"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -25,7 +26,7 @@ type worktreeForkJournal interface {
 	AdmitWorktreeFork(context.Context, WorktreeForkIntent, ForkPlan) error
 	PendingWorktreeFork(context.Context, operation.ReplayClaim) (WorktreeForkIntent, error)
 	PendingWorktreeForks(context.Context) ([]WorktreeForkIntent, error)
-	PublishWorktreeFork(context.Context, WorktreeForkIntent, []byte, func(CatalogEntry) ([]byte, error)) (*ForkPublication, error)
+	PublishWorktreeFork(context.Context, WorktreeForkIntent, session.Workspace, []byte, func(CatalogEntry) ([]byte, error)) (*ForkPublication, error)
 }
 
 type forkCheckoutWriter interface {
@@ -39,10 +40,10 @@ type WorktreeForks struct {
 	worktrees *workspace.TaskWorktrees
 	journal   worktreeForkJournal
 	writer    forkCheckoutWriter
-	encode    func(View) ([]byte, error)
+	encode    func(CatalogEntry) ([]byte, error)
 }
 
-func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode func(View) ([]byte, error)) *WorktreeForks {
+func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees, journal worktreeForkJournal, writer forkCheckoutWriter, encode func(CatalogEntry) ([]byte, error)) *WorktreeForks {
 	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode}
 }
 
@@ -71,7 +72,7 @@ func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval Worktr
 		return err
 	}
 	defer release()
-	plan, err := f.sessions.prepareFork(spec, basis, checkout.Path)
+	plan, err := f.sessions.prepareFork(spec, basis, true)
 	if err != nil {
 		return err
 	}
@@ -135,10 +136,18 @@ func (f *WorktreeForks) Recover(ctx context.Context, gitAvailable bool) error {
 }
 
 func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, native workspace.ForkWriteReceipt) error {
-	published, err := f.journal.PublishWorktreeFork(ctx, intent, native.Refusal, func(entry CatalogEntry) ([]byte, error) {
-		checkout := workspace.DirectoryInspection{RepositoryRoot: entry.Session.Workspace().Path()}
-		return f.encode(sessionView(entry, checkout))
-	})
+	var bound session.Workspace
+	if len(native.Refusal) == 0 {
+		var err error
+		bound, err = f.sessions.paths.Bind(intent.Checkout.Path)
+		if err != nil {
+			return errors.Join(operation.ErrOutcomePending, err)
+		}
+		if bound.Path() != intent.Checkout.Path {
+			return errors.Join(operation.ErrOutcomePending, workspace.ErrTaskWorktreeChanged)
+		}
+	}
+	published, err := f.journal.PublishWorktreeFork(ctx, intent, bound, native.Refusal, f.encode)
 	if err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)
 	}

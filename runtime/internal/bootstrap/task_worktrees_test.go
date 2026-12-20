@@ -149,11 +149,11 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 		}
 		requireContents(a.Workspace.Path, "setup.marker", []byte("ready"))
 	}
-	open := func(task *protocol.TaskWorktree, key string) *protocol.Session {
+	open := func(task *protocol.TaskWorktree, key string) *protocol.SessionInfo {
 		t.Helper()
 		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-			Title: key, Workspace: &task.Workspace,
-		}, key).(*protocol.Session)
+			Title: key, WorkspaceID: testWorkspaceID(t, r.api, task.Workspace.Path),
+		}, key).(*protocol.SessionInfo)
 	}
 	first, second := open(a, "worktree-session-a"), open(b, "worktree-session-b")
 	write(a.Workspace.Path, "shared.txt", []byte("first task\n"))
@@ -162,73 +162,57 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	write(b.Workspace.Path, "attachment.bin", binary)
 	requireContents(source, "shared.txt", []byte("base\n"))
 
-	meta := protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{
+	meta := protocol.RequestMeta{ClientCapabilities: &protocol.ClientCapabilities{
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 	}}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	firstRun, firstEvents, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: first.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Verify the first task"}},
-	})
+	firstRun, firstEvents, err := r.api.startObserved(ctx, first.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Verify the first task"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondRun, secondEvents, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: second.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Verify the second task"}},
-	})
+	secondRun, secondEvents, err := r.api.startObserved(ctx, second.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Verify the second task"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range firstEvents {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, err := range secondEvents {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	question := func(runID string) string {
+	awaitBoundary(t, firstEvents, "worktree verification")
+	awaitBoundary(t, secondEvents, "worktree verification")
+	question := func(runID string) protocol.Request {
 		t.Helper()
-		pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: runID})
-		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+		pending, err := r.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: runID})
+		if err != nil || len(pending.Data) != 1 {
 			t.Fatalf("original worktree verification did not keep its interruption: %+v, %v", pending, err)
 		}
-		return pending.Data[0].Interrupts[0].ItemID
+		return pending.Data[0]
 	}
-	questions := map[string]string{firstRun.RunID: question(firstRun.RunID), secondRun.RunID: question(secondRun.RunID)}
-	if firstRun.RunID == secondRun.RunID || questions[firstRun.RunID] == questions[secondRun.RunID] {
+	questions := map[string]protocol.Request{firstRun.RunID: question(firstRun.RunID), secondRun.RunID: question(secondRun.RunID)}
+	if firstRun.RunID == secondRun.RunID || questions[firstRun.RunID].ID == questions[secondRun.RunID].ID {
 		t.Fatal("parallel worktrees reused an independent verification")
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	for _, want := range []*protocol.Session{first, second} {
+	for _, want := range []*protocol.SessionInfo{first, second} {
 		persisted, err := cfg.stores.Sessions.Get(ctx, testsupport.MustSessionID(want.ID))
-		if err != nil || persisted.Workspace().Path() != want.Workspace.Ref.Path {
-			t.Fatalf("reopened SQLite session workspace = %q, %v; want %q", persisted.Workspace().Path(), err, want.Workspace.Ref.Path)
+		if err != nil || persisted.Workspace().Path() != testWorkspace(t, r.api, want.WorkspaceID).Root.HostPath {
+			t.Fatalf("reopened SQLite session workspace = %q, %v; want %q", persisted.Workspace().Path(), err, testWorkspace(t, r.api, want.WorkspaceID).Root.HostPath)
 		}
-		found := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: want.ID}, "").(*protocol.Session)
-		if found.Workspace != want.Workspace {
-			t.Fatalf("restart changed the session workspace: %+v", found.Workspace)
+		found := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: want.ID}, "").(*protocol.SessionInfo)
+		if found.WorkspaceID != want.WorkspaceID {
+			t.Fatalf("restart changed the session workspace: %+v", found.WorkspaceID)
 		}
 	}
 	for runID, original := range questions {
-		if question(runID) != original {
+		if question(runID).ID != original.ID {
 			t.Fatal("restart replaced the original verification permission")
 		}
-		result := r.Endpoint().Invoke(ctx, delivery.RunsResume, protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{
-			ItemID: original, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Continue"}}},
-		}}}, protocol.CallMetadata{IdempotencyKey: "verify-" + runID, RequestMeta: meta})
+		watch := observeBefore(t, ctx, r.api, original.SessionID)
+		watch.rootID = runID
+		result := r.Endpoint().Invoke(ctx, delivery.RunsRespond, replyTo(original, "Continue"), protocol.CallMetadata{IdempotencyKey: "verify-" + runID, RequestMeta: meta})
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
-		for _, err := range result.Events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		verified := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-		if verified.Outcome == nil || verified.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, watch, "verification completion")
+		verified := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if verified.Outcome == nil || verified.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("the original verification did not complete: %+v", verified)
 		}
 	}
@@ -375,7 +359,7 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 				t.Fatalf("reserve working tree %q: acquired=%t, %v", target.path, acquired, err)
 			}
 			defer release()
-			meta := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
+			meta := protocol.CallMetadata{}
 			observed := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesPreview, query, meta)
 			if observed.Failure != nil {
 				t.Fatalf("read handoff while %s is reserved: %v", target.name, observed.Failure)

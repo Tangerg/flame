@@ -89,7 +89,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 
 	start := runs.ToolCallStarted{
 		CallID: callID, ModelCallSequence: attribution.ModelCallSequence(),
-		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref,
+		ToolCallIndex: attribution.ToolCallIndex(), SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref, SourceFingerprint: o.sourceFingerprint,
 		Input: transcript.AdmittedInput(arguments), SafetyClass: o.ref.SafetyClass(),
 	}
 	if err := o.commitStart(ctx, invocation, member, start, prepared.runs()); err != nil {
@@ -202,11 +202,11 @@ func (o *observedInteractionTool) capturePreparedTool(ctx context.Context, invoc
 	if err := o.session.rememberToolMetadata(toolCallMetadata{toolCallCapture: capture}); err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	tree, err := o.session.committedTree(ctx, o.session.rootID)
+	tree, err := o.session.committedTree(ctx)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
-	checkpoint, err := o.session.executorCheckpoint(tree)
+	checkpoint, err := o.session.executorCheckpoint(tree.inspection)
 	if err != nil {
 		return runs.ToolCallPrepared{}, o.projectionFailure(err)
 	}
@@ -288,11 +288,11 @@ func (o *observedInteractionTool) attributedInvocation(
 	if !ok || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.Definition().Name {
 		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, errors.New("execution: Tool invocation differs from its dispatch")
 	}
-	history, err := o.session.committedTree(ctx, o.session.rootID)
+	tree, err := o.session.committedTree(ctx)
 	if err != nil {
 		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, err
 	}
-	attribution, err := o.session.toolAttribution(history, invocation.ProgramRef(), invocation.EffectID())
+	attribution, err := o.session.toolAttribution(tree.log, invocation.ProgramRef(), invocation.EffectID())
 	return invocation, attribution, err
 }
 
@@ -376,17 +376,17 @@ func wrapInteractionTools(
 	config InteractionExecutorConfig,
 	offloadPolicy toolResultOffloadPolicy,
 	start runs.RootExecutionStart,
-) (visible []toolcontract.Tool, deferred []toolcontract.Tool, contracts map[tool.Ref]toolcontract.Contract, owners map[tool.Ref]*observedInteractionTool, err error) {
+) (visible []toolcontract.Tool, deferred []toolcontract.Tool, owners map[tool.Ref]*observedInteractionTool, err error) {
 	wrapping := toolWrapping{
 		session: session, config: config, offloadPolicy: offloadPolicy, start: start,
-		contracts: make(map[tool.Ref]toolcontract.Contract), owners: make(map[tool.Ref]*observedInteractionTool),
+		owners: make(map[tool.Ref]*observedInteractionTool),
 	}
 	visible, err = wrapping.wrapAll(ctx, manifest.Visible)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, err
 	}
 	deferred, err = wrapping.wrapAll(ctx, manifest.Deferred)
-	return visible, deferred, wrapping.contracts, wrapping.owners, err
+	return visible, deferred, wrapping.owners, err
 }
 
 type toolWrapping struct {
@@ -394,7 +394,6 @@ type toolWrapping struct {
 	config        InteractionExecutorConfig
 	offloadPolicy toolResultOffloadPolicy
 	start         runs.RootExecutionStart
-	contracts     map[tool.Ref]toolcontract.Contract
 	owners        map[tool.Ref]*observedInteractionTool
 }
 
@@ -405,7 +404,6 @@ func (w toolWrapping) wrapAll(ctx context.Context, values []toolcontract.Tool) (
 		if err != nil {
 			return nil, fmt.Errorf("execution: Interaction Tool[%d]: %w", index, err)
 		}
-		w.contracts[observed.ref] = observed.binding.Contract()
 		w.owners[observed.ref] = observed
 		wrapped[index] = observed
 	}

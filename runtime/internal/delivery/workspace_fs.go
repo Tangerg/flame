@@ -34,7 +34,7 @@ func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesR
 	for _, entry := range page.Entries {
 		kind, ok := presentFileEntryType(entry.Kind)
 		if !ok {
-			return nil, fmt.Errorf("workspace.files.list: unsupported entry kind %q", entry.Kind)
+			return nil, fmt.Errorf("files.list: unsupported entry kind %q", entry.Kind)
 		}
 		var sizeBytes *int64
 		if entry.Kind == workspaceapp.FileEntryFile {

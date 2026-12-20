@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/repository"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -121,10 +122,34 @@ func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
 		return workspace, nil
 	}
 
+	workspace.ID, err = repository.DirectoryID(cwd)
+	if err != nil {
+		return workspaceapp.Info{}, unavailableWorkspace(path, err)
+	}
 	root, err := repository.Root(cwd)
 	if err != nil {
 		return workspaceapp.Info{}, err
 	}
 	workspace.RepositoryRoot = root
+	if _, statErr := os.Stat(filepath.Join(root, ".git")); statErr == nil {
+		workspace.RepositoryID, err = repository.DirectoryID(root)
+		if err != nil {
+			return workspaceapp.Info{}, unavailableWorkspace(root, err)
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return workspaceapp.Info{}, unavailableWorkspace(root, statErr)
+	}
 	return workspace, nil
+}
+
+func (r Resolver) Bind(path string) (session.Workspace, error) {
+	resolved, err := r.ResolveExistingDir(path)
+	if err != nil {
+		return session.Workspace{}, err
+	}
+	id, err := repository.DirectoryID(resolved)
+	if err != nil {
+		return session.Workspace{}, unavailableWorkspace(path, err)
+	}
+	return session.NewWorkspace(id, resolved)
 }

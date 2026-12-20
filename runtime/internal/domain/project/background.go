@@ -63,6 +63,8 @@ func (s BackgroundEvent) Validate() error {
 }
 
 type BackgroundSource struct {
+	Contract       string
+	ContractDigest string
 	BackgroundEvent
 	extension.ContributionSource
 }

@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -19,99 +20,77 @@ type usageScreens struct {
 const costUnavailable = "cost unavailable"
 
 func (u *usageScreens) ShowUsage(sessionID, argument string) error {
-	request, err := usageSummaryRequest(argument)
-	if err != nil {
-		return err
+	request := protocol.UsageReportRequest{GroupBy: []protocol.UsageDimension{protocol.UsageDay, protocol.UsageProvider, protocol.UsageModel, protocol.UsageOrigin, protocol.UsageProject}}
+	argument = strings.TrimSpace(argument)
+	window := "all time"
+	if argument != "" && !isAllArgument(argument) {
+		days, err := strconv.Atoi(argument)
+		if err != nil || days <= 0 || days > 365000 {
+			return errors.New("usage: /usage [positive-days|all]")
+		}
+		request.From = new(time.Now().UTC().AddDate(0, 0, -days))
+		window = fmt.Sprintf("last %d days", days)
 	}
 	u.reader.show(&readerQuery{status: "loading runtime usage", read: func(ctx context.Context) (readerDocument, error) {
-		var session *protocol.SessionUsage
+		var sections []toolSection
 		if sessionID != "" {
-			usage, err := u.service.SessionUsage(ctx, sessionID)
+			session, err := u.service.ReportUsage(ctx, protocol.UsageReportRequest{SessionID: sessionID, From: request.From})
 			if err != nil {
 				return readerDocument{}, err
 			}
-			session = &usage
+			sections = append(sections, toolSection{Title: "Current session", Style: toolSectionCode, Text: usageReportText(session.Totals)})
 		}
-		summary, err := u.service.Summary(ctx, request)
-		if err != nil {
-			return readerDocument{}, err
+		var traversal pagination.Traversal
+		var lines []string
+		var detail string
+		query := request
+		for {
+			query.Cursor = traversal.Cursor()
+			page, err := u.service.ReportUsage(ctx, query)
+			if err != nil {
+				return readerDocument{}, err
+			}
+			if traversal.Pages() == 0 {
+				sections = append(sections, toolSection{Title: "Runtime total", Style: toolSectionCode, Text: usageReportText(page.Totals)})
+				detail = fmt.Sprintf("%s · %d attempts · %d associated sessions · %d associated runs", window, page.Totals.Coverage.Possible, page.Sessions, page.Runs)
+			}
+			for _, bucket := range page.Data {
+				label := strings.TrimSpace(bucket.Day + "  " + bucket.Provider + "/" + bucket.Model + "  " + bucket.Origin + "  " + bucket.ProjectID)
+				lines = append(lines, label+"  "+usageReportText(bucket))
+			}
+			if err := traversal.Advance(page.NextCursor); err != nil {
+				return readerDocument{}, err
+			}
+			if traversal.Cursor() == "" {
+				break
+			}
 		}
-		return usageDocument(request, session, summary), nil
+		if len(lines) > 0 {
+			sections = append(sections, toolSection{Title: "By UTC day, model, origin and project", Style: toolSectionCode, Text: strings.Join(lines, "\n")})
+		}
+		return readerDocument{Title: "Runtime usage", Detail: detail, Sections: sections}, nil
 	}})
 	return nil
 }
 
-func usageSummaryRequest(argument string) (protocol.UsageSummaryRequest, error) {
-	argument = strings.TrimSpace(argument)
-	if argument == "" || isAllArgument(argument) {
-		return protocol.UsageSummaryRequest{}, nil
+func usageReportText(bucket protocol.UsageBucket) string {
+	c := bucket.Coverage
+	parts := []string{fmt.Sprintf("usage recorded %d/%d", c.Reported, c.Possible)}
+	tokens := bucket.Tokens
+	for _, measure := range []struct{ label, amount string }{{"input", tokens.Input}, {"output", tokens.Output}, {"cache read", tokens.CacheRead}, {"cache write", tokens.CacheWrite}, {"reasoning", tokens.Reasoning}} {
+		if measure.amount != "" {
+			parts = append(parts, measure.label+" "+measure.amount)
+		}
 	}
-	days, err := strconv.Atoi(argument)
-	if err != nil || days <= 0 {
-		return protocol.UsageSummaryRequest{}, errors.New("usage: /usage [positive-days|all]")
+	for _, cost := range bucket.Cost {
+		parts = append(parts, "recorded "+cost.Currency+" "+cost.Amount)
 	}
-	return protocol.UsageSummaryRequest{SinceDays: &days}, nil
-}
-
-func usageDocument(request protocol.UsageSummaryRequest, session *protocol.SessionUsage, summary protocol.UsageSummary) readerDocument {
-	window := "all time"
-	if request.SinceDays != nil {
-		window = fmt.Sprintf("last %d days", *request.SinceDays)
+	for _, cost := range bucket.Estimated {
+		parts = append(parts, "estimated "+cost.Currency+" "+cost.Amount)
 	}
-	var sections []toolSection
-	if session != nil {
-		sections = append(sections, toolSection{Title: "Current session", Style: toolSectionCode, Text: usageReportText(session.RecordedUsage)})
+	if c.Unpriced > 0 {
+		parts = append(parts, fmt.Sprintf("unpriced %d", c.Unpriced))
 	}
-	sections = append(sections, toolSection{Title: "Runtime total", Style: toolSectionCode, Text: usageReportText(summary.RecordedUsage)})
-	sections = appendUsageBreakdown(sections, "By provider", summary.ByProvider)
-	sections = appendUsageBreakdown(sections, "By model", summary.ByModel)
-	sections = appendUsageBreakdown(sections, "By day", summary.ByDay)
-	sections = appendUsageBreakdown(sections, "By origin", summary.ByOrigin)
-	sections = appendUsageBreakdown(sections, "By scope", summary.ByScope)
-	return readerDocument{
-		Title: "Runtime usage", Detail: fmt.Sprintf("%s · %d attempts · %d associated sessions · %d associated runs", window, summary.Coverage.Calls, summary.Sessions, summary.Runs),
-		Sections: sections,
-	}
-}
-
-func appendUsageBreakdown(sections []toolSection, title string, buckets []protocol.UsageBucket) []toolSection {
-	if len(buckets) == 0 {
-		return sections
-	}
-	lines := make([]string, 0, len(buckets))
-	for _, bucket := range buckets {
-		line := bucket.Key + "  " + usageReportText(bucket.RecordedUsage)
-		lines = append(lines, line)
-	}
-	return append(sections, toolSection{Title: title, Style: toolSectionCode, Text: strings.Join(lines, "\n")})
-}
-
-func usageTotalsText(totals protocol.ModelUsage) string {
-	parts := []string{
-		"input " + format.Thousands(totals.InputTokens),
-		"output " + format.Thousands(totals.OutputTokens),
-	}
-	if totals.CacheReadTokens > 0 {
-		parts = append(parts, "cache read "+format.Thousands(totals.CacheReadTokens))
-	}
-	if totals.CacheWriteTokens > 0 {
-		parts = append(parts, "cache write "+format.Thousands(totals.CacheWriteTokens))
-	}
-	if totals.ReasoningTokens > 0 {
-		parts = append(parts, "reasoning "+format.Thousands(totals.ReasoningTokens))
-	}
-	if totals.CostUSD != nil {
-		parts = append(parts, format.USD(*totals.CostUSD))
-	} else {
-		parts = append(parts, costUnavailable)
-	}
+	parts = append(parts, fmt.Sprintf("started %d  · failed %d  · unknown %d", c.Possible-c.Settled-c.Failed-c.Unknown, c.Failed, c.Unknown))
 	return strings.Join(parts, "  · ")
-}
-
-func usageReportText(usage protocol.RecordedUsage) string {
-	text := "known " + usageTotalsText(usage.Total)
-	if usage.RecordedCostUSD != nil {
-		text += "  · recorded price subtotal " + format.USD(*usage.RecordedCostUSD)
-	}
-	return text + fmt.Sprintf("  · usage recorded %d/%d  · priced %d/%d  · started %d  · unknown %d", usage.Coverage.ReportedCalls, usage.Coverage.Calls, usage.Coverage.PricedCalls, usage.Coverage.Calls, usage.Coverage.StartedCalls, usage.Coverage.UnknownCalls)
 }

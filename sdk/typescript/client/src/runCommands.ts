@@ -1,367 +1,126 @@
-import { cloneJSON } from "@frame/sdk/json";
-import { wireAcknowledgementCheck, type WireParams } from "@flame/runtime-client/methods";
-import { checkRequest } from "./request";
-import type { RpcCallOptions } from "./client";
-import {
-  MutationLookupError,
-  mutationSettlementIsUnknown,
-  observedMutation,
-  type MutationPromise,
-} from "./mutation";
-import type { WireCallPath, WireCallPathOptions } from "./wireCallPath";
-import type {
-  ResumeRunRequest,
-  ResumeRunResponse,
-  StartRunResponse,
-  SteerRunResponse,
-  SteerRunRequest,
-  RunEvent,
-  RunAcceptance,
-  GetRunAcceptanceRequest,
-  StartRunRequest,
-} from "@flame/runtime-client/wire";
-import {
-  callOrDispose,
-  streamRunEvents,
-  type RunStreamTarget,
-  type StreamingResult,
-} from "./stream";
-import type { PendingRunCommand } from "./mutationJournal";
-import { RpcCancellationError, RpcProtocolError } from "./errors";
+import {cloneJSON} from "@frame/sdk/json";
+import type { WireParams,WireResult } from "@flame/runtime-client/methods";
+import type {Receipt,Started,Delivery,Responded} from "@flame/runtime-client/wire";
+import {validateMethodResult,projectMethodResult} from "./generated/wire.validate.generated";
+import {checkRequest} from "./request";
+import {MutationLookupError,mutationSettlementIsUnknown,observedMutation,type MutationPromise} from "./mutation";
+import type {WireCallPath} from "./wireCallPath";
+import type {PendingRunCommand,MutationJournal} from "./mutationJournal";
+import {RpcCancellationError,RpcProtocolError,OperationFailure} from "./errors";
 
-import type { MutationJournal, MutationReservation } from "./mutationJournal";
+type Operation=PendingRunCommand["operation"];
+type Method=`runs.${Operation}`;
 
-export interface RunOpeningResult<R> {
-  result: R;
-  observation:
-    | { type: "stream"; events: AsyncIterable<RunEvent> }
-    | { type: "snapshot"; sessionId: string }
-    | { type: "retired"; sessionId: string };
-}
+type Observation=
+    | {type:"unknown";cause:unknown}
+    | {type:"notRecorded"}
+    | {type:"recorded";receipt:Receipt;expired:boolean;acknowledge():void};
 
-export type SteerCommandResult = SteerRunResponse & { type: "accepted" | "retired" };
-
-type RecordedAcceptance = Exclude<RunAcceptance, { type: "notRecorded" }>;
-type RecordedInputAcceptance = RecordedAcceptance & { userItemId: string };
-
-interface CommandObservation {
-  readonly idempotencyKey: string;
-  readonly observation:
-    | { type: "unknown"; cause: unknown }
-    | Extract<RunAcceptance, { type: "notRecorded" }>
-    | {
-        type: "recorded";
-        acceptance: RecordedAcceptance;
-        acknowledge(): void;
-      };
-}
-
-export type RunCommandRecovery = CommandObservation &
-  (
-    | ({ operation: "start"; params: StartRunRequest } & Pick<
-        MutationPromise<RunOpeningResult<StartRunResponse>>,
-        "retry"
-      >)
-    | ({ operation: "resume"; params: ResumeRunRequest } & Pick<
-        MutationPromise<RunOpeningResult<ResumeRunResponse>>,
-        "retry"
-      >)
-    | ({ operation: "steer"; params: SteerRunRequest } & Pick<
-        MutationPromise<SteerCommandResult>,
-        "retry"
-      >)
-  );
-
-export interface RunCommands {
-  attach<R extends RunStreamTarget>(
-    signal: AbortSignal | undefined,
-    request: (options: Pick<RpcCallOptions<R>, "signal" | "observe">) => Promise<R>,
-  ): Promise<StreamingResult<R, RunEvent>>;
-  open(
-    method: "runs.start",
-    params: StartRunRequest,
-    signal?: AbortSignal,
-  ): MutationPromise<RunOpeningResult<StartRunResponse>>;
-  open(
-    method: "runs.resume",
-    params: ResumeRunRequest,
-    signal?: AbortSignal,
-  ): MutationPromise<RunOpeningResult<ResumeRunResponse>>;
-  steer(params: SteerRunRequest, signal?: AbortSignal): MutationPromise<SteerCommandResult>;
-  recover(signal?: AbortSignal): Promise<RunCommandRecovery[]>;
-}
-
-function openingFromReceipt(receipt: RecordedInputAcceptance): RunOpeningResult<StartRunResponse>;
-function openingFromReceipt(receipt: RecordedAcceptance): RunOpeningResult<ResumeRunResponse>;
-function openingFromReceipt(receipt: RecordedAcceptance): RunOpeningResult<ResumeRunResponse> {
-  const { runId, segmentId, userItemId, sessionId } = receipt;
-  return {
-    result: { runId, segmentId, ...(userItemId ? { userItemId } : {}) },
-    observation: { type: receipt.type === "retired" ? "retired" : "snapshot", sessionId },
-  };
-}
-
-export function createRunCommands(
-  {
-    callUnkeyed,
-    dispatchCommand,
-    openMutation,
-  }: Pick<WireCallPath, "callUnkeyed" | "dispatchCommand" | "openMutation">,
-  mutationJournal: MutationJournal,
-  capabilities: WireCallPathOptions["capabilities"],
-): RunCommands {
-  const runEventStreamOptions = (signal?: AbortSignal) => ({
-    signal,
-    replayLimits: capabilities?.()?.limits.runReplay,
-  });
-
-  const attachRunStream = async <R extends RunStreamTarget>(
-    signal: AbortSignal | undefined,
-    request: (options: Pick<RpcCallOptions<R>, "signal" | "observe">) => Promise<R>,
-  ): Promise<StreamingResult<R, RunEvent>> => {
-    const stream = streamRunEvents(runEventStreamOptions(signal));
-    const result = await callOrDispose(stream, () =>
-      request({ signal: stream.signal, observe: stream.observe }),
-    );
-    return { result, events: stream.events };
-  };
-
-  const queryAcceptance = <Operation extends GetRunAcceptanceRequest["operation"]>(
-    operation: Operation,
-    params: WireParams<`runs.${Operation}`>,
-    namespace: string,
-    key: string,
-    signal?: AbortSignal,
-  ) => {
-    const acknowledgement = wireAcknowledgementCheck(`runs.${operation}`, params);
-    return callUnkeyed("runs.getAcceptance", { namespace, key, operation }, { signal })
-      .then((receipt) => {
-        if (receipt.type === "notRecorded") return receipt;
-        const mismatch = acknowledgement?.(receipt);
-        if (mismatch !== undefined)
-          throw new RpcProtocolError("runs.getAcceptance result", [
-            { path: `$.${mismatch}`, detail: "must match the original command" },
-          ]);
-        if (
-          operation !== "resume" &&
-          (!receipt.userItemId || (operation === "steer" && !receipt.input?.length))
-        )
-          throw new RpcProtocolError("runs.getAcceptance result", [
-            {
-              path: "$",
-              detail: `accepted ${operation} omitted its original input identity or content`,
-            },
-          ]);
-        return receipt;
-      })
-      .catch((cause: unknown) => {
-        // A canceled lookup is still a cancellation: the journal's own dispatch
-        // record, not this read, decides whether the reservation may be released.
-        if (cause instanceof RpcCancellationError) throw cause;
-        throw new MutationLookupError(cause);
-      });
-  };
-
-  async function withAcceptance<T, Operation extends GetRunAcceptanceRequest["operation"]>(
-    operation: Operation,
-    params: WireParams<`runs.${Operation}`>,
-    reservation: MutationReservation,
-    signal: AbortSignal | undefined,
-    dispatch: () => Promise<T>,
-    recorded: (receipt: RecordedAcceptance) => T,
-  ): Promise<T> {
-    const { namespace, delivery } = reservation.lookup();
-    const key = reservation.idempotencyKey;
-    if (delivery !== "reserved") {
-      const receipt = await queryAcceptance(operation, params, namespace, key, signal);
-      if (receipt.type !== "notRecorded") return recorded(receipt);
+export type RunCommandRecovery={
+    [K in Operation]:{
+        readonly idempotencyKey:string;
+        readonly operation:K;
+        readonly params:WireParams<`runs.${K}`>;
+        readonly observation:Observation;
+        retry:MutationPromise<WireResult<`runs.${K}`>>["retry"];
     }
-    try {
-      return await dispatch();
-    } catch (error) {
-      const timedOut =
-        signal?.aborted &&
-        signal.reason instanceof DOMException &&
-        signal.reason.name === "TimeoutError";
-      if (!timedOut && (signal?.aborted || !mutationSettlementIsUnknown(error))) throw error;
-      // A delivery deadline ends the write. Receipt observation can still establish its outcome.
-      const receipt = await queryAcceptance(
-        operation,
-        params,
-        namespace,
-        key,
-        timedOut ? undefined : signal,
-      );
-      if (receipt.type === "notRecorded") throw error;
-      return recorded(receipt);
-    }
-  }
+}[Operation];
 
-  function openRun(
-    method: "runs.start",
-    params: StartRunRequest,
-    signal?: AbortSignal,
-    original?: PendingRunCommand,
-  ): MutationPromise<RunOpeningResult<StartRunResponse>>;
-  function openRun(
-    method: "runs.resume",
-    params: ResumeRunRequest,
-    signal?: AbortSignal,
-    original?: PendingRunCommand,
-  ): MutationPromise<RunOpeningResult<ResumeRunResponse>>;
-  function openRun(
-    method: "runs.start" | "runs.resume",
-    params: StartRunRequest | ResumeRunRequest,
-    signal?: AbortSignal,
-    original?: PendingRunCommand,
-  ): MutationPromise<RunOpeningResult<ResumeRunResponse>> {
-    return openMutation(
-      method,
-      params,
-      async (preparedParams, reservation, attemptSignal) => {
-        const operation = method === "runs.start" ? "start" : "resume";
-        const opened = await withAcceptance<
-          RunOpeningResult<ResumeRunResponse> | { result: ResumeRunResponse },
-          "start" | "resume"
-        >(
-          operation,
-          preparedParams,
-          reservation,
-          attemptSignal,
-          async () => {
-            const stream = streamRunEvents(runEventStreamOptions(attemptSignal));
-            let events: AsyncIterable<RunEvent> | undefined;
-            const result = await callOrDispose(stream, () =>
-              dispatchCommand(method, preparedParams, reservation, {
-                signal: stream.signal,
-                observe: (acknowledgement) => {
-                  events = stream.events;
-                  return stream.observe(acknowledgement);
-                },
-              }),
-            );
-            if (events) return { result, observation: { type: "stream", events } };
-            stream.dispose();
-            return { result };
-          },
-          openingFromReceipt,
-        );
-        if ("observation" in opened) return opened;
-        const receipt = await queryAcceptance(
-          operation,
-          preparedParams,
-          reservation.lookup().namespace,
-          reservation.idempotencyKey,
-          attemptSignal,
-        );
-        if (receipt.type === "notRecorded") {
-          throw new MutationLookupError(
-            new RpcProtocolError("runs.getAcceptance result", [
-              { path: "$.type", detail: "must identify the acknowledged command" },
-            ]),
-          );
+type Admission<M extends Method>={receipt:Receipt;value?:WireResult<M>};
+
+function mismatch(path:string):never {
+    throw new RpcProtocolError("commands.get",[{path,detail:"does not prove the original run command"}]);
+}
+
+function verifyReceipt(method:Method,params:WireParams<Method>,receipt:Receipt,value?:Started|Responded|Delivery){
+    const ref=(type:string)=>receipt.refs.find(entry=>entry.type===type)?.id;
+    const sessionId=ref("Session");
+    const runId=ref("Run");
+    const itemId=ref("Item");
+    if(!sessionId || !runId)mismatch("receipt.refs");
+    if("target" in params){
+        if(params.target.kind==="existing" && params.target.sessionId!==sessionId)mismatch("receipt.refs");
+        if(!itemId)mismatch("receipt.refs");
+        if(value && (!("runId" in value) || value.sessionId!==sessionId || value.runId!==runId || value.userItemId!==itemId ||
+            (params.target.kind==="existing" && value.historyId!==params.target.historyId)))mismatch("decision.value");
+    } else if(sessionId!==params.sessionId || runId!==params.rootRunId || Boolean(itemId)!==Boolean(params.input?.length)){
+        mismatch("receipt.refs");
+    }
+    if(!value)return;
+    if("resolutions" in value && value.rootRunId!==runId)mismatch("decision.value.rootRunId");
+    const delivery="origin" in value?value:value.delivery;
+    const expectedOrigin=method==="runs.start"?"opening":method==="runs.respond"?"response":"steer";
+    if(delivery?.userItemId!==itemId || (delivery && (delivery.rootRunId!==runId || delivery.origin!==expectedOrigin)))mismatch("decision.value.delivery");
+}
+
+export function createRunCommands({callUnkeyed,dispatchCommand,openMutation}:WireCallPath,journal:MutationJournal){
+    async function lookup<M extends Method>(method:M,params:WireParams<M>,scope:string,key:string,signal?:AbortSignal):Promise<Admission<M>|undefined>{
+        try{
+            const result=await callUnkeyed("commands.get",{key},{signal});
+            if(result.key!==key)mismatch("key");
+            if(result.state==="absent")return;
+            const {receipt,decision}=result;
+            if(result.state!=="accepted" || result.outcome!=="done" || !receipt || receipt.method!==method || receipt.key!==key || receipt.scope!==scope)mismatch("receipt");
+            if(result.body?.state==="expired"){
+                verifyReceipt(method,params,receipt);
+                return {receipt};
+            }
+            if(!decision || decision.state!=="done" || decision.receipt.key!==key || decision.receipt.requestId!==receipt.requestId ||
+                decision.receipt.method!==method || decision.receipt.scope!==scope)mismatch("decision");
+            const violations=validateMethodResult(method,decision.value);
+            if(violations.length)throw new RpcProtocolError("commands.get decision.value",violations);
+            const value=projectMethodResult(method,decision.value) as WireResult<M> & (Started|Responded|Delivery);
+            verifyReceipt(method,params,receipt,value);
+            return {receipt,value};
+        }catch(error){
+            if(error instanceof RpcCancellationError)throw error;
+            throw new MutationLookupError(error);
         }
-        return { result: opened.result, observation: openingFromReceipt(receipt).observation };
-      },
-      { signal, original },
-    );
-  }
+    }
 
-  const openSteer = (
-    params: SteerRunRequest,
-    signal?: AbortSignal,
-    original?: PendingRunCommand,
-  ): MutationPromise<SteerCommandResult> =>
-    openMutation(
-      "runs.steer",
-      params,
-      (prepared, reservation, attemptSignal) =>
-        withAcceptance<SteerCommandResult, "steer">(
-          "steer",
-          prepared,
-          reservation,
-          attemptSignal,
-          async () => ({
-            type: "accepted",
-            ...(await dispatchCommand("runs.steer", prepared, reservation, {
-              signal: attemptSignal,
-            })),
-          }),
-          (receipt) => ({
-            type: receipt.type,
-            userItemId: (receipt as RecordedInputAcceptance).userItemId,
-          }),
-        ),
-      { signal, original },
-    );
+    function accepted<M extends Method>(admission:Admission<M>):WireResult<M>{
+        if(!admission.value)throw new OperationFailure("result_unavailable","The run was accepted but its history has been removed.");
+        return admission.value;
+    }
 
-  const recover = async (signal?: AbortSignal) =>
-    Promise.all(
-      mutationJournal.pendingCommands().map(async (command): Promise<RunCommandRecovery> => {
-        let observation: RunCommandRecovery["observation"];
+    function execute<M extends Method>(method:M,params:WireParams<M>,signal?:AbortSignal,original?:PendingRunCommand):MutationPromise<WireResult<M>>{
+        return openMutation(method,params,async(prepared,reservation,attemptSignal)=>{
+            const {namespace,delivery}=reservation.lookup();
+            const key=reservation.idempotencyKey;
+            if(delivery!=="reserved"){
+                const admission=await lookup(method,prepared,namespace,key,attemptSignal);
+                if(admission)return accepted(admission);
+            }
+            try {
+                return await dispatchCommand(method,prepared,reservation,{signal:attemptSignal});
+            } catch(error){
+                const timeout=attemptSignal?.aborted && attemptSignal.reason instanceof DOMException && attemptSignal.reason.name==="TimeoutError";
+                if(!timeout && (attemptSignal?.aborted||!mutationSettlementIsUnknown(error)))throw error;
+                const admission=await lookup(method,prepared,namespace,key,timeout?undefined:attemptSignal);
+                if(!admission)throw error;
+                return accepted(admission);
+            }
+        },{signal,original});
+    }
+
+    async function recoverCommand(command:PendingRunCommand,signal?:AbortSignal):Promise<RunCommandRecovery>{
+        const method:Method=`runs.${command.operation}`;
+        const {idempotencyKey,namespace}=command;
+        const params=checkRequest(method,cloneJSON(command.params));
+        let observation:Observation;
+        let admission:Admission<Method>|undefined;
         try {
-          const acceptance = await queryAcceptance(
-            command.operation,
-            command.params,
-            command.namespace,
-            command.idempotencyKey,
-            signal,
-          );
-          observation =
-            acceptance.type === "notRecorded"
-              ? acceptance
-              : { type: "recorded", acceptance, acknowledge: command.acknowledge };
-        } catch (cause) {
-          observation = { type: "unknown", cause };
+            admission=await lookup(method,params,namespace,idempotencyKey,signal);
+            observation=admission?{type:"recorded",receipt:admission.receipt,expired:!admission.value,acknowledge:command.acknowledge}:{type:"notRecorded"};
+        }catch(cause){
+            if(cause instanceof RpcCancellationError)throw cause;
+            observation={type:"unknown",cause};
         }
-        const { idempotencyKey } = command;
-        const observed = { idempotencyKey, observation };
-        const recorded = observation.type === "recorded" ? observation.acceptance : undefined;
-        // A recorded Start or Steer reached this point through the input identity check.
-        switch (command.operation) {
-          case "start": {
-            const receipt =
-              recorded &&
-              observedMutation(
-                idempotencyKey,
-                openingFromReceipt(recorded as RecordedInputAcceptance),
-              );
-            return {
-              ...observed,
-              operation: "start",
-              params: checkRequest("runs.start", cloneJSON(command.params)),
-              retry: (options) =>
-                receipt ?? openRun("runs.start", command.params, options?.signal, command),
-            };
-          }
-          case "resume": {
-            const receipt =
-              recorded && observedMutation(idempotencyKey, openingFromReceipt(recorded));
-            return {
-              ...observed,
-              operation: "resume",
-              params: checkRequest("runs.resume", cloneJSON(command.params)),
-              retry: (options) =>
-                receipt ?? openRun("runs.resume", command.params, options?.signal, command),
-            };
-          }
-          case "steer": {
-            const receipt =
-              recorded &&
-              observedMutation<SteerCommandResult>(idempotencyKey, {
-                type: recorded.type,
-                userItemId: (recorded as RecordedInputAcceptance).userItemId,
-              });
-            return {
-              ...observed,
-              operation: "steer",
-              params: checkRequest("runs.steer", cloneJSON(command.params)),
-              retry: (options) => receipt ?? openSteer(command.params, options?.signal, command),
-            };
-          }
-        }
-      }),
-    );
+        return {
+            idempotencyKey,operation:command.operation,params,observation,
+            retry:(options?:{signal?:AbortSignal})=>admission?observedMutation(idempotencyKey,accepted(admission)):execute(method,command.params,options?.signal,command),
+        } as RunCommandRecovery;
+    }
 
-  return { attach: attachRunStream, open: openRun, steer: openSteer, recover };
+    return {execute,recover:(signal?:AbortSignal)=>Promise.all(journal.pendingCommands().map(command=>recoverCommand(command,signal)))};
 }

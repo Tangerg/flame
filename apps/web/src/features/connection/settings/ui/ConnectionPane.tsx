@@ -30,7 +30,7 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import { color, face, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { face, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
@@ -51,20 +51,12 @@ const cp = stylex.create({
     columnGap: space.s3,
     rowGap: space.s1,
   },
-  checks: {
-    display: "flex",
-    minWidth: 0,
-    flexWrap: "wrap",
-    columnGap: space.s2,
-    color: color.warningSoftForeground,
-  },
 });
 
 const STATUS_TONE: Record<RuntimeServicePhase, "ok" | "running" | "waiting" | "err"> = {
   checking: "running",
   reconnecting: "running",
   ready: "ok",
-  degraded: "waiting",
   unhealthy: "err",
   unavailable: "err",
 };
@@ -73,7 +65,6 @@ const STATUS_KEY: Record<RuntimeServicePhase, MessageKey> = {
   checking: "settings.connection.status.checking",
   reconnecting: "settings.connection.status.reconnecting",
   ready: "settings.connection.status.ready",
-  degraded: "settings.connection.status.degraded",
   unhealthy: "settings.connection.status.unhealthy",
   unavailable: "settings.connection.status.unavailable",
 };
@@ -133,9 +124,6 @@ function RuntimeServiceStatus({
   const status =
     tokenProblem ??
     (failure?.reason === "timeout" ? "settings.connection.status.timeout" : STATUS_KEY[phase]);
-  const unhealthyChecks = Object.entries(observation?.checks ?? {}).filter(
-    ([, health]) => health !== "ready",
-  );
   return (
     <div {...stylex.props(ss.split)}>
       <div {...stylex.props(ss.lineWrap)}>
@@ -173,19 +161,7 @@ function RuntimeServiceStatus({
                       {t("settings.connection.status.protocol")}
                     </dt>
                     <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
-                      {observation.protocolVersion}
-                    </dd>
-                  </>
-                )}
-                {unhealthyChecks.length > 0 && (
-                  <>
-                    <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.checks")}</dt>
-                    <dd {...stylex.props(cp.checks, cp.value, face.mono)}>
-                      {unhealthyChecks.map(([name, health]) => (
-                        <span key={name}>
-                          {name} <span {...stylex.props(vocab.faint)}>{t(STATUS_KEY[health])}</span>
-                        </span>
-                      ))}
+                      {observation.revision}
                     </dd>
                   </>
                 )}

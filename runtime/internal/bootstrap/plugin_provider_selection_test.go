@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 		{Role: "schedules", InstallationID: first.ID, Contribution: "memory-provider"},
 		{Role: "memory", InstallationID: first.ID, Contribution: "another"},
 	} {
-		response := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, invalid, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+		response := r.Endpoint().Invoke(t.Context(), delivery.PluginsSelectProvider, invalid, protocol.CallMetadata{IdempotencyKey: rand.Text()})
 		if !errors.Is(response.Failure, protocol.ErrInvalidParams) {
 			t.Fatalf("invalid role/contribution accepted: %+v, %v", invalid, response.Failure)
 		}
@@ -49,7 +50,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	}
 	choose(first, "choose-first")
 	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original owner's fact"})
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "uncertain", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}); result.Failure == nil {
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "uncertain"}); result.Failure == nil {
 		t.Fatal("lost response became confirmed")
 	}
 	if _, err := os.Stat(evidence); err != nil {

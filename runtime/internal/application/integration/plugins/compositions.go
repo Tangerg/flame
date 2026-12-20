@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	framehost "github.com/Tangerg/frame/sdk/go/host"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -21,7 +22,9 @@ type CompositionStore interface {
 	Save(context.Context, plugin.OrderedComposition) error
 }
 
-type CompositionsConfig struct {
+type BindingsConfig struct {
+	Host          framehost.Host
+	Selections    SelectionStore
 	Store         CompositionStore
 	Installations Store
 	ReadSnapshot  func(context.Context, func(context.Context) error) error
@@ -29,7 +32,9 @@ type CompositionsConfig struct {
 	Publish       invalidation.Publish
 }
 
-type Compositions struct {
+type Bindings struct {
+	host          framehost.Host
+	selections    SelectionStore
 	store         CompositionStore
 	installations Store
 	readSnapshot  func(context.Context, func(context.Context) error) error
@@ -37,21 +42,21 @@ type Compositions struct {
 	publish       invalidation.Publish
 }
 
-func NewCompositions(cfg CompositionsConfig) (*Compositions, error) {
-	if lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.ReadSnapshot == nil || cfg.Transact == nil || cfg.Publish == nil {
-		return nil, errors.New("plugins: compositions, installations, transactions and invalidation are required")
+func NewBindings(cfg BindingsConfig) (*Bindings, error) {
+	if !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.ReadSnapshot == nil || cfg.Transact == nil || cfg.Publish == nil {
+		return nil, errors.New("plugins: host, selections, compositions, installations, transactions and invalidation are required")
 	}
-	return &Compositions{
+	return &Bindings{host: cfg.Host, selections: cfg.Selections,
 		store: cfg.Store, installations: cfg.Installations, readSnapshot: cfg.ReadSnapshot,
 		transact: cfg.Transact, publish: cfg.Publish,
 	}, nil
 }
 
-func (c *Compositions) List(ctx context.Context) ([]plugin.OrderedComposition, error) {
+func (c *Bindings) ListCompositions(ctx context.Context) ([]plugin.OrderedComposition, error) {
 	return c.store.List(ctx)
 }
 
-func (c *Compositions) Resolve(ctx context.Context, required *plugincontract.Capability) ([]ContributionBinding, error) {
+func (c *Bindings) ResolveComposition(ctx context.Context, required *plugincontract.Capability) ([]ContributionBinding, error) {
 	var bindings []ContributionBinding
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -61,7 +66,7 @@ func (c *Compositions) Resolve(ctx context.Context, required *plugincontract.Cap
 	return bindings, err
 }
 
-func (c *Compositions) Set(ctx context.Context, value plugin.OrderedComposition, reply operation.Reply[plugin.OrderedComposition]) error {
+func (c *Bindings) SetComposition(ctx context.Context, value plugin.OrderedComposition, reply operation.Reply[plugin.OrderedComposition]) error {
 	if !value.Valid() {
 		return plugin.ErrInvalid
 	}

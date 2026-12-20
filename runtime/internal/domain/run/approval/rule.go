@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -18,7 +19,7 @@ func Decide(rules []Rule, q Query) (Decision, bool, error) {
 	return ruleSet(rules).decide(q)
 }
 
-func ValidateVisibleRules(rules []Rule, sessionID identity.SessionID, workspaceDir string) error {
+func ValidateVisibleRules(rules []Rule, sessionID identity.SessionID, workspaceID string) error {
 	if len(rules) > MaximumVisibleRules {
 		return fmt.Errorf(
 			"approval: visible rule capacity exceeded: got %d rules, maximum %d",
@@ -31,7 +32,7 @@ func ValidateVisibleRules(rules []Rule, sessionID identity.SessionID, workspaceD
 		if !rule.scope.kind.Valid() {
 			return fmt.Errorf("%w: visible rule %d was never constructed", ErrInvalidRule, index)
 		}
-		if !rule.scope.visibleFrom(sessionID, workspaceDir) {
+		if !rule.scope.visibleFrom(sessionID, workspaceID) {
 			return fmt.Errorf(
 				"%w: visible rule %d with scope %q and key %q is outside the requested scope",
 				ErrInvalidRule,
@@ -64,7 +65,7 @@ func sessionScope(sessionID identity.SessionID) (RuleScope, error) {
 
 func workspaceScope(dir string) (RuleScope, error) {
 	if strings.TrimSpace(dir) == "" {
-		return RuleScope{}, fmt.Errorf("%w: workspace scope requires a directory", ErrInvalidRule)
+		return RuleScope{}, fmt.Errorf("%w: workspace scope requires an identity", ErrInvalidRule)
 	}
 	return RuleScope{kind: ScopeWorkspace, key: dir}, nil
 }
@@ -94,18 +95,18 @@ func (s RuleScope) Kind() Scope { return s.kind }
 func (s RuleScope) Key() string { return s.key }
 
 // Empty session and workspace keys are refused so rules cannot leak across scopes.
-func (s RuleScope) visibleFrom(sessionID identity.SessionID, workspaceDir string) bool {
+func (s RuleScope) visibleFrom(sessionID identity.SessionID, workspaceID string) bool {
 	switch s.kind {
 	case ScopeSession:
 		return !sessionID.IsZero() && s.key == sessionID.String()
 	case ScopeWorkspace:
-		return workspaceDir != "" && s.key == workspaceDir
+		return workspaceID != "" && s.key == workspaceID
 	default:
 		return s.kind == ScopeGlobal
 	}
 }
 
-func NewRule(scope RuleScope, ref tool.Ref, source framevalue.Digest, subject Subject, decision Decision) (Rule, error) {
+func NewRule(stamp RuleStamp, scope RuleScope, ref tool.Ref, source framevalue.Digest, subject Subject, decision Decision) (Rule, error) {
 	if !scope.kind.Valid() {
 		return Rule{}, fmt.Errorf("%w: scope is required", ErrInvalidRule)
 	}
@@ -115,10 +116,16 @@ func NewRule(scope RuleScope, ref tool.Ref, source framevalue.Digest, subject Su
 	if !decision.Valid() {
 		return Rule{}, fmt.Errorf("%w: unknown decision %q", ErrInvalidRule, decision)
 	}
-	if err := subject.Validate(); err != nil {
+	if stamp.ID == "" || stamp.Version == "" || stamp.CreatedAt.IsZero() || (!stamp.ExpiresAt.IsZero() && !stamp.ExpiresAt.After(stamp.CreatedAt)) {
+		return Rule{}, fmt.Errorf("%w: invalid rule identity or lifetime", ErrInvalidRule)
+	}
+	if err := subject.Validate(ref.MatchField()); err != nil {
 		return Rule{}, err
 	}
-	return Rule{scope: scope, tool: ref, source: source, subject: subject, decision: decision}, nil
+	if scope.kind == ScopeWorkspace && subject.WorkspaceID != "" && scope.key != subject.WorkspaceID {
+		return Rule{}, fmt.Errorf("%w: subject and scope name different workspaces", ErrInvalidRule)
+	}
+	return Rule{stamp: stamp, scope: scope, tool: ref, source: source, subject: subject, decision: decision}, nil
 }
 
 func (r Rule) specificity() [2]int {
@@ -142,14 +149,14 @@ func (r ruleSet) decide(q Query) (Decision, bool, error) {
 	if err := q.Validate(); err != nil {
 		return "", false, err
 	}
-	if err := ValidateVisibleRules(r, q.SessionID, q.WorkspaceDir); err != nil {
+	if err := ValidateVisibleRules(r, q.SessionID, q.WorkspaceID); err != nil {
 		return "", false, err
 	}
 	var best [2]int
 	var verdict Decision
 	conflict := false
 	for _, rule := range r {
-		if rule.tool != q.Tool || rule.source != q.SourceFingerprint || !rule.subject.matches(q.Subject) {
+		if rule.tool != q.Tool || rule.source != q.SourceFingerprint || rule.Expired(q.At) || !rule.subject.matches(q.WorkspaceID, q.Subject) {
 			continue
 		}
 		switch score := rule.specificity(); {
@@ -168,25 +175,53 @@ func (r ruleSet) decide(q Query) (Decision, bool, error) {
 	return verdict, true, nil
 }
 
-func (r RememberRequest) Rule() (Rule, error) {
-	var scope RuleScope
-	var err error
+func (r RememberRequest) Target() (RuleScope, error) {
 	switch r.Scope {
 	case ScopeSession:
-		scope, err = sessionScope(r.SessionID)
+		return sessionScope(r.SessionID)
 	case ScopeWorkspace:
-		scope, err = workspaceScope(r.WorkspaceDir)
+		return workspaceScope(r.WorkspaceID)
 	case ScopeGlobal:
-		scope = globalScope()
+		return globalScope(), nil
 	default:
-		err = fmt.Errorf("%w: unknown scope %q", ErrInvalidRule, r.Scope)
+		return RuleScope{}, fmt.Errorf("%w: unknown scope %q", ErrInvalidRule, r.Scope)
 	}
+}
+
+func (r RememberRequest) Rule(stamp RuleStamp, subject Subject) (Rule, error) {
+	scope, err := r.Target()
 	if err != nil {
 		return Rule{}, err
 	}
-	return NewRule(scope, r.Tool, r.SourceFingerprint, r.Subject, r.Decision)
+	return NewRule(stamp, scope, r.Tool, r.SourceFingerprint, subject, r.Decision)
 }
 
-func (r Rule) ID() string {
-	return "rule_" + identity.DigestStrings(string(r.scope.kind), r.scope.key, r.tool.String(), string(r.subject.Type), r.subject.Value).String()
+func (r Rule) ID() string       { return r.stamp.ID }
+func (r Rule) Stamp() RuleStamp { return r.stamp }
+func (r Rule) Expired(now time.Time) bool {
+	return !r.stamp.ExpiresAt.IsZero() && !r.stamp.ExpiresAt.After(now)
+}
+func (r Rule) Selector() string {
+	return identity.DigestStrings(string(r.scope.kind), r.scope.key, r.tool.String(), r.tool.Fingerprint(r.source).String(), string(r.subject.Type), r.subject.WorkspaceID, r.subject.Value).String()
+}
+
+type RuleReview struct {
+	Candidate Rule
+	Version   string
+	Conflicts []string
+}
+
+// The unique selector identifies the stored rule. Reusing the same decision
+// must refer to that rule in both the receipt and the historical resolution.
+func (r *RuleReview) Compare(visible []Rule) {
+	for _, prior := range visible {
+		if prior.Selector() != r.Candidate.Selector() {
+			continue
+		}
+		if prior.Decision() != r.Candidate.Decision() || !prior.Stamp().ExpiresAt.IsZero() {
+			r.Conflicts = append(r.Conflicts, prior.ID())
+		} else {
+			r.Candidate = prior
+		}
+	}
 }

@@ -28,7 +28,8 @@ type openingAction interface {
 
 type admissionOpening struct {
 	draft   run.Draft
-	session OpeningSessionWrite
+	initial *session.Session
+	basis   *OpeningBasis
 	actor   *operation.Actor
 }
 
@@ -37,23 +38,15 @@ type resumeOpening struct {
 	acceptance *ResumeAcceptance
 }
 
-type OpeningSessionWrite interface{ openingSessionWrite() }
-
-type SessionInsert struct{ Session session.Session }
-
-type SessionSave struct{ Replacement session.Replacement }
-
-func (SessionInsert) openingSessionWrite() {}
-func (SessionSave) openingSessionWrite()   {}
-
 func newAdmissionOpeningCommit(
 	commitID CommitID,
 	admit run.Draft,
-	sessionWrite OpeningSessionWrite,
+	initial *session.Session,
+	basis *OpeningBasis,
 	actor *operation.Actor,
 	events []EventCommit,
 ) (OpeningCommit, error) {
-	action := admissionOpening{draft: cloneOpeningAdmission(admit), session: sessionWrite}
+	action := admissionOpening{draft: cloneOpeningAdmission(admit), initial: initial, basis: basis}
 	if actor != nil {
 		action.actor = new(*actor)
 	}
@@ -136,21 +129,14 @@ func (a admissionOpening) validate() error {
 	if err := a.draft.Validate(); err != nil {
 		return fmt.Errorf("runs: opening admission: %w", err)
 	}
-	if a.draft.Lineage().IsChild() && (a.session != nil || a.actor != nil) {
+	if a.draft.Lineage().IsChild() && (a.initial != nil || a.actor != nil || a.basis != nil) {
 		return errors.New("runs: child opening carries root admission facts")
 	}
-	switch write := a.session.(type) {
-	case SessionInsert:
-		if write.Session.ID() != a.draft.SessionID || write.Session.Revision() != 1 {
-			return errors.New("runs: opening initial Session differs from admitted Run")
-		}
-	case SessionSave:
-		if err := write.Replacement.Validate(); err != nil {
-			return fmt.Errorf("runs: invalid opening Session replacement: %w", err)
-		}
-		if _, replacing := write.Replacement.Expected(); !replacing || write.Replacement.State().ID() != a.draft.SessionID {
-			return errors.New("runs: opening Session replacement differs from admitted Run")
-		}
+	if a.basis != nil && (a.initial != nil || a.basis.SessionID != a.draft.SessionID) {
+		return errors.New("runs: start condition addresses a different session")
+	}
+	if a.initial != nil && (a.initial.ID() != a.draft.SessionID || a.initial.Revision() != 1) {
+		return errors.New("runs: opening initial Session differs from admitted Run")
 	}
 	return nil
 }
@@ -182,7 +168,7 @@ func (o OpeningCommit) validateCommandAcceptance() error {
 	if admission, ok := o.action.(admissionOpening); ok && admission.draft.Lineage().IsChild() {
 		return errors.New("runs: child opening carries root admission facts")
 	}
-	expected, err := acceptCommand(o.commandAcceptance.Key, o.commandAcceptance.Fingerprint, o)
+	expected, err := acceptCommand(o.commandAcceptance.Key, o.commandAcceptance.Fingerprint, o.commandAcceptance.RequestID, o)
 	if err != nil {
 		return err
 	}
@@ -281,9 +267,20 @@ func (o OpeningCommit) ResumeAcceptance() (ResumeAcceptance, bool) {
 	return *resume.acceptance, true
 }
 
-func (o OpeningCommit) SessionWrite() OpeningSessionWrite {
+func (o OpeningCommit) InitialSession() (session.Session, bool) {
 	admission, _ := o.action.(admissionOpening)
-	return admission.session
+	if admission.initial == nil {
+		return session.Session{}, false
+	}
+	return *admission.initial, true
+}
+
+func (o OpeningCommit) Basis() (OpeningBasis, bool) {
+	admission, _ := o.action.(admissionOpening)
+	if admission.basis == nil {
+		return OpeningBasis{}, false
+	}
+	return *admission.basis, true
 }
 
 func (o OpeningCommit) Actor() (operation.Actor, bool) {

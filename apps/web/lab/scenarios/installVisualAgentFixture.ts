@@ -1,3 +1,4 @@
+import { VISUAL_USAGE } from "./componentSnapshots";
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
@@ -37,7 +38,7 @@ import {
 
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
-import { type ApprovalModeResult } from "@/features/agent/public/approvalPolicy";
+import { type Policy } from "@/features/agent/public/approvalPolicy";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
@@ -196,12 +197,20 @@ function visualPlanProgress(
   const status = { done: "completed", active: "in_progress", pending: "pending" } as const;
   const runtime: FlameClient = {
     ...client,
-    plan: {
-      get: async (sessionId) => ({
-        sessionId,
-        state: snapshot.plan
+    plans: {
+      get: async ({ sessionId }) =>
+        snapshot.plan
           ? {
-              revision: snapshot.plan.revision,
+              sessionId,
+              id: "visual-plan",
+              version: snapshot.plan.version,
+              author: {
+                installationId: "visual",
+                release: "visual",
+                contributionId: "plan-workflow",
+                contract: "flame.plan-workflow.v1",
+                contractDigest: "1".repeat(64),
+              },
               updatedAt: time,
               steps: snapshot.plan.steps.map(({ id, text, status: step }) => ({
                 id,
@@ -209,8 +218,7 @@ function visualPlanProgress(
                 status: status[step],
               })),
             }
-          : undefined,
-      }),
+          : null,
     },
   };
   return definePlugin({
@@ -238,15 +246,19 @@ function visualSession(
   const root = snapshot.runs.find((run) => run.id === VISUAL_ROOT_RUN_ID);
   return {
     id: VISUAL_SESSION_ID,
-    revision: 7,
+    historyId: "visual-history",
+    version: "visual_7",
+    favorite: false,
     title: `Agent · ${state}`,
     status: root && root.status !== "finished" ? root.status : "idle",
-    provider: VISUAL_MODELS[0]!.provider,
-    model: VISUAL_MODELS[0]!.id,
-    reasoningEffort: VISUAL_MODELS[0]!.capabilities?.reasoningDefaultLevel,
+    defaultModel: {
+      provider: VISUAL_MODELS[0]!.provider,
+      model: VISUAL_MODELS[0]!.id,
+      reasoningEffort: VISUAL_MODELS[0]!.capabilities?.reasoningDefaultLevel,
+    },
     workspace: {
       path: VISUAL_WORKSPACE_PATH,
-      availability: state === "cwd-missing" ? "missing" : "available",
+      availability: state === "cwd-missing" ? "unavailable" : "available",
     },
     time: "2026-07-31T08:00:00.000Z",
   };
@@ -276,20 +288,23 @@ function visualAgentRuntimeGateway(
         (session) =>
           session.projectId === projectId && session.workspace.availability === "available",
       )?.workspace.path,
-    deleteSession: async (id) => {
+    deleteSession: async ({ id }) => {
       sessions.delete(id);
     },
-    updateSession: async ({ sessionId, expectedRevision, title, favorite, cwd, project }) => {
+    setFavorite: async ({ sessionId, favorite }) => {
       const session = sessions.get(sessionId);
-      if (!session || session.revision !== expectedRevision)
-        throw new Error("Visual Session changed");
+      if (!session) throw new Error("visual session not found");
+      sessions.set(sessionId, { ...session, favorite });
+    },
+    updateSession: async ({ sessionId, version, title, cwd, projectId }) => {
+      const session = sessions.get(sessionId);
+      if (!session || session.version !== version) throw new Error("Visual Session changed");
       const updated = {
         ...session,
-        revision: session.revision + 1,
+        version: crypto.randomUUID(),
         ...(title !== undefined ? { title } : {}),
-        ...(favorite !== undefined ? { favorite } : {}),
         ...(cwd !== undefined ? { workspace: { ...session.workspace, path: cwd } } : {}),
-        ...(project ? { projectId: project.type === "set" ? project.projectId : undefined } : {}),
+        ...(projectId !== undefined ? { projectId: projectId ?? undefined } : {}),
       };
       sessions.set(sessionId, updated);
       return updated;
@@ -302,7 +317,7 @@ function visualAgentRuntimeGateway(
       const session = sessions.get(sessionId);
       if (!session) throw new Error("Visual Session is unavailable");
       const id = `${session.id}_fork`;
-      sessions.set(id, { ...session, id, revision: 1 });
+      sessions.set(id, { ...session, id, version: "visual_1" });
       return id;
     },
     loadSessionSnapshot: async (sessionId) => ({
@@ -326,17 +341,31 @@ function visualAgentRuntimeGateway(
       )?.id,
     loadRollbackBoundary: async (_sessionId, runId) =>
       selectRootRollbackBoundary(projectRuntimeAgentSnapshot(snapshot).runs, runId),
-    loadSessionUsage: async () => ({}),
+    loadSessionUsage: async () => VISUAL_USAGE.totals,
     rollbackSession: async () => ({ droppedRuns: [] }),
-    steerRun: (runId, segmentId, input) => {
+    prepareSteer: async (_sessionId, _historyId, runId, input) => () => {
       const mutation = mutationResult(async () => {
         document.documentElement.dataset.visualSteeredRun = runId;
-        document.documentElement.dataset.visualSteeredSegment = segmentId;
+
         document.documentElement.dataset.visualSentInput = JSON.stringify(input);
-        const steers = snapshot.unappliedSteerInputs ?? [];
+        const steers = snapshot.inputs ?? [];
         const userItemId = `item_visual_steer_${steers.length + 1}`;
         // The Runtime keeps an accepted steer in the snapshot until the model reads it.
-        snapshot.unappliedSteerInputs = [...steers, { runId, userItemId, input }];
+        snapshot.inputs = [
+          ...steers,
+          {
+            delivery: {
+              rootRunId: runId,
+              userItemId,
+              origin: "steer",
+              sequence: String(steers.length + 1),
+              acceptedAt: new Date().toISOString(),
+              disposition: "pending",
+              observation: "pending",
+            },
+            blocks: input,
+          },
+        ];
         return { type: "accepted" as const, userItemId };
       });
       return mutation;
@@ -344,8 +373,8 @@ function visualAgentRuntimeGateway(
     isInputReceiptUnknown: () => false,
     isRunGone: () => false,
     isReplayLost: () => false,
-    setApprovalMode: (mode) => runtimeClient().approval.setMode(mode),
-    setPlanMode: (id, enabled) => runtimeClient().approval.setPlanMode(asSessionId(id), enabled),
+    setApprovalMode: (request) => runtimeClient().approval.setMode(request),
+    setPlanMode: (request) => runtimeClient().approval.setPlanMode(request),
     forgetApprovalRule: async () => undefined,
   };
 }
@@ -572,7 +601,7 @@ export async function installVisualAgentFixture(
   queryClient.setQueryData<WorkspaceFolderSummary[]>([WORKSPACE_FOLDERS_KEY], []);
   const generation = visual.stream.connectionGeneration();
   if (generation) {
-    queryClient.setQueryData<ApprovalModeResult>(
+    queryClient.setQueryData<Policy>(
       [APPROVAL_MODE_KEY, generation],
       await runtimeClient().approval.getMode(),
     );
@@ -664,7 +693,11 @@ export async function installVisualAgentFixture(
         ...root,
         status: "finished" as const,
         finishedAt: "2026-07-31T08:02:00.000Z",
-        outcome: { type: "canceled" as const, detail: "The isolated fixture stopped this Run." },
+        outcome: {
+          kind: "canceled" as const,
+          unresolved: [],
+          detail: "The isolated fixture stopped this Run.",
+        },
       };
       delete finished.activeSegmentId;
       snapshot.runs = [finished];
@@ -711,7 +744,11 @@ export async function installVisualAgentFixture(
         ...run,
         status: "finished" as const,
         finishedAt: "2026-07-31T08:02:00.000Z",
-        outcome: { type: "canceled" as const, detail: "The isolated fixture canceled this run." },
+        outcome: {
+          kind: "canceled" as const,
+          unresolved: [],
+          detail: "The isolated fixture canceled this run.",
+        },
       };
       delete finished.activeSegmentId;
       return finished;

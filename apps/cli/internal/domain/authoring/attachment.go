@@ -13,12 +13,12 @@ import (
 const MaxAttachmentBytes int64 = 20 << 20
 
 type Attachment struct {
-	ID       string                    `json:"id"`
-	Kind     protocol.ContentBlockType `json:"kind"`
-	Name     string                    `json:"name"`
-	Path     string                    `json:"path"`
-	MimeType string                    `json:"mimeType"`
-	Size     int64                     `json:"size"`
+	ID       string             `json:"id"`
+	Kind     protocol.InputKind `json:"kind"`
+	Name     string             `json:"name"`
+	Path     string             `json:"path"`
+	MimeType string             `json:"mimeType"`
+	Size     int64              `json:"size"`
 }
 
 func (a Attachment) Validate() error {
@@ -26,10 +26,10 @@ func (a Attachment) Validate() error {
 	if strings.TrimSpace(a.ID) == "" {
 		problems = append(problems, errors.New("id is empty"))
 	}
-	if !slices.Contains([]protocol.ContentBlockType{protocol.ContentBlockImage, protocol.ContentBlockText}, a.Kind) {
+	if !slices.Contains([]protocol.InputKind{protocol.InputImage, protocol.InputAttachment}, a.Kind) {
 		problems = append(problems, fmt.Errorf("kind %q is invalid", a.Kind))
 	}
-	if a.Kind == protocol.ContentBlockImage && !IsImageMediaType(a.MimeType) {
+	if a.Kind == protocol.InputImage && !IsImageMediaType(a.MimeType) {
 		problems = append(problems, fmt.Errorf("image MIME %q is invalid", a.MimeType))
 	}
 	if strings.TrimSpace(a.Name) == "" {

@@ -5,14 +5,14 @@ import {
   type WireParams,
 } from "@flame/runtime-client/methods";
 import { validateMethodParams, validateWire } from "@flame/runtime-client/validation";
-import type { PluginCallRoute, RequestMeta } from "@flame/runtime-client/wire";
+import type { PluginCallRoute, RequestMeta, Source } from "@flame/runtime-client/wire";
 import { RpcProtocolError } from "./errors";
 import { cloneJSON, parseJSON } from "@frame/sdk/json";
 
 export function captureRequestMeta(value: unknown): RequestMeta | null {
   const captured = cloneJSON(value);
   if (captured === undefined || captured === null) return null;
-  const violations = validateWire("RequestMeta", captured, "request");
+  const violations = validateWire("RequestMeta", captured);
   if (violations.length > 0) throw new RpcProtocolError("request metadata", violations);
   return captured as RequestMeta;
 }
@@ -65,6 +65,27 @@ export function pluginContract(text: string) {
     composition: contract.composition,
     scope: contract.scope,
     methods: contract.methods as unknown[],
+  };
+}
+
+export async function contentDigest(data: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export type PluginOperationBinding = Pick<
+  PluginCallRoute,
+  "installationId" | "digest" | "contribution" | "contract"
+>;
+
+export async function pluginSource(binding: PluginOperationBinding): Promise<Source> {
+  const { installationId, digest, contribution, contract } = binding;
+  return {
+    installationId,
+    release: digest,
+    contributionId: contribution,
+    contract: pluginContract(contract).reference,
+    contractDigest: await contentDigest(new TextEncoder().encode(contract)),
   };
 }
 

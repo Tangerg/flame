@@ -23,7 +23,7 @@ func TestDefaultCORSOriginsAuthorizeShippedDesktopClients(t *testing.T) {
 		"http://localhost:5173",
 	} {
 		t.Run(origin, func(t *testing.T) {
-			req, err := netHTTP.NewRequest(netHTTP.MethodOptions, ts.URL+"/v2/rpc", nil)
+			req, err := netHTTP.NewRequest(netHTTP.MethodOptions, ts.URL+"/rpc", nil)
 			if err != nil {
 				t.Fatalf("new preflight: %v", err)
 			}
@@ -85,8 +85,8 @@ func TestAuthGateMissingToken(t *testing.T) {
 	ts := newGatedServer(t)
 	defer ts.Close()
 
-	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.discover"}`)
-	resp, err := netHTTP.Post(ts.URL+"/v2/rpc", "application/json", bytes.NewReader(body))
+	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.describe"}`)
+	resp, err := netHTTP.Post(ts.URL+"/rpc", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("post: %v", err)
 	}
@@ -107,8 +107,8 @@ func TestAuthGateWrongToken(t *testing.T) {
 	ts := newGatedServer(t)
 	defer ts.Close()
 
-	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.discover"}`)
-	req, _ := netHTTP.NewRequest("POST", ts.URL+"/v2/rpc", bytes.NewReader(body))
+	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.describe"}`)
+	req, _ := netHTTP.NewRequest("POST", ts.URL+"/rpc", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer wrong")
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := netHTTP.DefaultClient.Do(req)
@@ -125,8 +125,8 @@ func TestCORSDisallowedOrigin(t *testing.T) {
 	ts := newGatedServer(t)
 	defer ts.Close()
 
-	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.discover","params":{}}`)
-	req, _ := netHTTP.NewRequest("POST", ts.URL+"/v2/rpc", bytes.NewReader(body))
+	body := []byte(`{"jsonrpc":"2.0","id":"1","method":"runtime.describe","params":{}}`)
+	req, _ := netHTTP.NewRequest("POST", ts.URL+"/rpc", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer test-token")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "http://evil")
@@ -144,7 +144,7 @@ func TestWildcardCORSDoesNotAuthorizeAmbientCredentials(t *testing.T) {
 	ts := newGatedServerWithOrigins(t, []string{"*"})
 	defer ts.Close()
 
-	req, err := netHTTP.NewRequest(netHTTP.MethodOptions, ts.URL+"/v2/rpc", nil)
+	req, err := netHTTP.NewRequest(netHTTP.MethodOptions, ts.URL+"/rpc", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

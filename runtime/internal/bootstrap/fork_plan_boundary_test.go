@@ -17,7 +17,7 @@ import (
 func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	const earlierStep = "inspect transient paths"
 	const latestStep = "review committed state"
-	const forkMethod = delivery.Name("sessions.fork")
+	const forkMethod = delivery.Name("history.fork")
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	source, git := taskWorktreeTestRepository(t)
@@ -47,7 +47,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	author := poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "plans"))
 	ctx := protocolLifecycleContext(t.Context())
 	parent, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "Original Plans",
+		WorkspaceID: testWorkspaceID(t, api, source), Title: "Original Plans",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -58,16 +58,14 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		if step != "" {
 			nextPlan.Store(&step)
 		}
-		result, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: parent.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Complete this Plan turn"}},
-		})
+		result, events, err := api.startObserved(ctx, parent.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Complete this Plan turn"}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(events), "Plan boundary")
+		awaitBoundary(t, events, "Plan boundary")
 		waitForProtocolRunTerminal(t, ctx, api, result.RunID)
-		finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: result.RunID})
-		if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		finished, err := api.GetRun(ctx, getRunRequest(t, api, result.RunID))
+		if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Plan Run did not complete: %+v, %v", finished, err)
 		}
 		if step != "" && nextPlan.Load() != nil {
@@ -82,23 +80,34 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 		original.Artifact.PlanSource.InstallationID != author.ID {
 		t.Fatalf("earlier Plan did not retain its author before the fork: %+v, %v", original, err)
 	}
+	firstVersion, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: parent.Key()})
+	if err != nil || firstVersion == nil || len(firstVersion.Steps) != 1 || firstVersion.Steps[0].ID == "" {
+		t.Fatalf("original step identity: %+v, %v", firstVersion, err)
+	}
 	latestRun := start(latestStep)
+	earlier, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: parent.Key(), Version: firstVersion.Version})
+	if err != nil || earlier == nil || earlier.PlanRef != firstVersion.PlanRef || len(earlier.Steps) != 1 || earlier.Steps[0] != firstVersion.Steps[0] {
+		t.Fatalf("reading the earlier immutable version after replacement: %+v, %v", earlier, err)
+	}
 
 	expectPlan := func(sessionID, step string) {
 		t.Helper()
-		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionID: sessionID})
-		if err != nil || current == nil || current.State == nil {
-			t.Errorf("Session %q lost its recorded Plan boundary: %+v, %v", sessionID, current, err)
-			return
+		info, err := api.GetSession(ctx, sessionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		current, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: info.Key()})
+		if err != nil {
+			t.Fatal(err)
 		}
 		if step == "" {
-			if len(current.State.Steps) != 0 {
-				t.Errorf("Session %q did not restore the recorded empty Plan: %+v", sessionID, current.State)
+			if current != nil || info.Current.Plan != nil {
+				t.Errorf("session %q did not restore the empty plan slot: %+v", sessionID, current)
 			}
 			return
 		}
-		if len(current.State.Steps) != 1 || current.State.Steps[0].Description != step {
-			t.Errorf("Session %q Plan = %+v, want %q", sessionID, current.State, step)
+		if current == nil || info.Current.Plan == nil || current.PlanRef != *info.Current.Plan || len(current.Steps) != 1 || current.Steps[0].Description != step {
+			t.Errorf("Session %q Plan = %+v, want %q", sessionID, current, step)
 		}
 	}
 	expectPlan(parent.ID, latestStep)
@@ -112,11 +121,11 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fork.Workspace.Ref != preview.Destination {
-		t.Fatalf("fork workspace = %+v, want %+v", fork.Workspace.Ref, preview.Destination)
+	if fork.WorkspaceID != testWorkspaceID(t, api, preview.Destination.Path) {
+		t.Fatalf("fork workspace = %+v, want %+v", fork.WorkspaceID, preview.Destination)
 	}
 	expectPlan(fork.ID, latestStep)
-	if err := api.DeleteSession(ctx, parent.ID); err != nil {
+	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, parent.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if err := host.Close(); err != nil {
@@ -148,7 +157,7 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	if _, err := endpoint.Call[protocol.RollbackSessionRequest, *protocol.RollbackSessionResponse](ctx, rollbackCrashMethod,
 		protocol.RollbackSessionRequest{
 			SessionID: fork.ID, ToRunID: runs.Data[2].ID,
-			ExpectedLastRootRunID: runs.Data[0].ID, ExpectedWorkspacePath: replayed.Workspace.Ref.Path,
+			ExpectedLastRootRunID: runs.Data[0].ID, ExpectedWorkspacePath: testWorkspace(t, api, replayed.WorkspaceID).Root.HostPath,
 		},
 		protocol.CallMetadata{IdempotencyKey: "restore-recorded-empty-plan"}); err != nil {
 		t.Fatal(err)

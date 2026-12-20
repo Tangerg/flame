@@ -42,7 +42,7 @@ func (r *reducer) settleItem(p *reduction, settlement transcript.Replacement, pa
 func (r *reducer) finishSegment(p *reduction, terminal SegmentFinished) {
 	// Late subscribers need the final Plan before segment.finished.
 	if r.plan != nil {
-		p.events = append(p.events, r.plan.clone())
+		p.events = append(p.events, *r.plan)
 		r.plan = nil
 	}
 	p.commit.Run = &terminal.Run

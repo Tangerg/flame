@@ -77,7 +77,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   const agent = createAgent(
     connection.client,
     navigation.navigator,
-    connection.access,
     connection.stream,
     connection.scope,
     messages,

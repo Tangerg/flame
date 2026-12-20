@@ -131,7 +131,7 @@ func TestStandaloneCLIUsesTheSelectedRuntime(t *testing.T) {
 		profile := decodeCommandJSON[struct {
 			Discovery protocol.DiscoverResponse `json:"discovery"`
 		}](t, runTestBinary(t, linked, environment, "runtime", "info", "--json"), "remote Runtime profile")
-		if profile.Discovery.ProtocolVersion == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.Capabilities.RuntimeTopics) == 0 {
+		if profile.Discovery.Revision == "" || profile.Discovery.ServerInfo.Name == "" || len(profile.Discovery.ServerCapabilities.RuntimeTopics) == 0 {
 			t.Fatalf("incomplete remote Runtime profile: %+v", profile)
 		}
 		if _, err := os.Stat(data.DatabasePath()); !errors.Is(err, os.ErrNotExist) {

@@ -21,7 +21,7 @@ const trajectoryKeys = `SELECT occurred_at, kind, id FROM (
 	  FROM model_invocations WHERE session_id = ?1
 	UNION ALL
 	SELECT occurred_at, '` + string(sessions.TrajectoryKindItem) + `', item_id, run_id
-	  FROM history_items WHERE session_id = ?1
+	  FROM history_items WHERE session_id = ?1 AND json_extract(payload,'$.kind')!='reasoning'
 ) AS evidence WHERE 1 = 1`
 
 func (s *SessionStore) PageTrajectory(ctx context.Context, sessionID identity.SessionID, includeDescendants bool, anchor *sessions.TrajectoryPosition, limit int) ([]sessions.TrajectoryEntry, bool, error) {
@@ -115,9 +115,9 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 			return sessions.TrajectoryEndpoint{Observation: value}, err
 		}
 	case sessions.TrajectoryKindItem:
-		query = `SELECT ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE h.item_id`
+		query = itemRecordSQL + ` AND h.item_id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			value, err := scanTranscriptItem(row)
+			value, err := readItemRecord(row)
 			return sessions.TrajectoryItem{Item: value}, err
 		}
 	default:

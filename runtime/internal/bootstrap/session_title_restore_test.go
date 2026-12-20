@@ -79,7 +79,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
 		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
 	}, "configure-title-provider")
-	if _, err := runtime.api.SetUtilityRole(t.Context(), protocol.UtilityRole{Provider: provider, Model: model}); err != nil {
+	if _, err := selectModelRole(t.Context(), runtime.Endpoint(), protocol.RoleUtility, protocol.ModelChoice{Provider: provider, Model: model}, "utility-title-selection"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,7 +113,8 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		{
 			name: "delete transaction failed", refuseWrite: true,
 			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				return runtime.api.DeleteSession(ctx, artifact.Session.ID)
+				_, err := runtime.api.DeleteSession(ctx, deletionRequest(t, runtime.api, artifact.Session.ID))
+				return err
 			},
 		},
 		{
@@ -125,8 +126,8 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				}
 				_, err = callSessionRollback(ctx, runtime.Endpoint(), protocol.RollbackSessionRequest{
 					SessionID: artifact.Session.ID, RestoreType: protocol.RestoreHistory,
-					ExpectedLastRootRunID: snapshot.Runs[len(snapshot.Runs)-1].ID,
-					ExpectedWorkspacePath: snapshot.Session.Workspace.Ref.Path,
+					ExpectedLastRootRunID: snapshot.Info.Current.Latest.ID,
+					ExpectedWorkspacePath: testWorkspace(t, runtime.api, snapshot.Info.WorkspaceID).Root.HostPath,
 				}, "discard-stale-title-history")
 				return err
 			},
@@ -146,14 +147,11 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			if err != nil || empty.Artifact == nil {
 				t.Fatalf("export empty Session: %v", err)
 			}
-			run, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-				SessionID: session.ID,
-				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the original history."}},
-			})
+			run, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect the original history."}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), "original Run to settle")
+			awaitBoundary(t, events, "original Run to settle")
 			select {
 			case <-attempt.started:
 			case <-ctx.Done():
@@ -179,7 +177,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			} else if !errors.Is(err, test.want) {
 				t.Fatalf("history mutation = %v, want %v", err, test.want)
 			}
-			if _, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: run.RunID}); err != nil {
+			if _, err := runtime.api.GetRun(ctx, getRunRequest(t, runtime.api, run.RunID)); err != nil {
 				t.Fatalf("refused mutation changed the original Run: %v", err)
 			}
 			releaseTitle()

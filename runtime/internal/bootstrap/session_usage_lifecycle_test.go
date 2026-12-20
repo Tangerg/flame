@@ -23,12 +23,12 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	t.Setenv("FLAME_HOME", t.TempDir())
 	host, api, stores := openProtocolRuntime(t, newReplyStub("unused"))
 	endpoint := host.Endpoint()
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	created := endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{}, options)
+	options := protocol.CallMetadata{}
+	created := endpoint.Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{}, protocol.CallMetadata{IdempotencyKey: "usage-test-create-session"})
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}
-	sessionID := created.Value.(*protocol.Session).ID
+	sessionID := created.Value.(*protocol.SessionInfo).ID
 	model := strings.Repeat("模", flamemodel.MaximumModelIdentityCharacters)
 	providers := []string{
 		strings.Repeat("a", flamemodel.MaximumProviderIdentityCharacters),
@@ -68,45 +68,59 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 			t.Fatalf("physical request after caller reuse = %+v, %v", physical, err)
 		}
 	}
-	read := endpoint.Invoke(t.Context(), delivery.UsageSession, protocol.SessionUsageRequest{SessionID: sessionID}, options)
-	if read.Failure != nil {
-		t.Fatal(read.Failure)
+	report := func(request protocol.UsageReportRequest) *protocol.UsageReport {
+		t.Helper()
+		read := endpoint.Invoke(t.Context(), delivery.UsageReport, request, options)
+		if read.Failure != nil {
+			t.Fatal(read.Failure)
+		}
+		return read.Value.(*protocol.UsageReport)
 	}
-	usage := read.Value.(*protocol.SessionUsage)
-	if usage.Total.InputTokens != 20 || len(usage.ByModel) != 2 {
-		t.Fatalf("Session usage = %+v", usage)
+	query := protocol.UsageReportRequest{SessionID: sessionID, GroupBy: []protocol.UsageDimension{protocol.UsageProvider, protocol.UsageModel}}
+	usage := report(query)
+	if usage.Totals.Tokens.Input != "20" || len(usage.Data) != 2 {
+		t.Fatalf("session usage = %+v", usage)
 	}
-	for index, bucket := range usage.ByModel {
-		if bucket.Key != providers[index]+"/"+model || bucket.Total.InputTokens != 10 || bucket.Coverage.Calls != 1 {
+	for index, bucket := range usage.Data {
+		if bucket.Provider != providers[index] || bucket.Model != model || bucket.Tokens.Input != "10" || bucket.Coverage.Possible != 1 || bucket.CallCount != 1 {
 			t.Fatalf("model bucket lost its identity or contribution: %+v", bucket)
 		}
 	}
-	summaryRead := endpoint.Invoke(t.Context(), delivery.UsageSummary, protocol.UsageSummaryRequest{}, options)
-	if summaryRead.Failure != nil {
-		t.Fatal(summaryRead.Failure)
+	query.SessionID = ""
+	summary := report(query)
+	if !reflect.DeepEqual(usage.Data, summary.Data) || !reflect.DeepEqual(usage.Totals, summary.Totals) {
+		t.Fatalf("session and summary account for different calls: %+v / %+v", usage, summary)
 	}
-	summary := summaryRead.Value.(*protocol.UsageSummary)
-	if !reflect.DeepEqual(usage.ByModel, summary.ByModel) || !reflect.DeepEqual(usage.RecordedUsage, summary.RecordedUsage) {
-		t.Fatalf("Session and summary account for different calls: %+v / %+v", usage, summary)
+	if summary.Totals.Coverage != (protocol.UsageCoverage{Possible: 2, Reported: 2, Estimated: 1, Settled: 2, Unpriced: 1}) ||
+		!reflect.DeepEqual(summary.Totals.Estimated, []protocol.Money{{Currency: "USD", Amount: "0"}}) || len(summary.Totals.Cost) != 0 || summary.Totals.Tokens.Cost != nil {
+		t.Fatalf("partial pricing lost the estimated zero or claimed a bill: %+v", summary.Totals)
 	}
-	if summary.Coverage != (protocol.UsageCoverage{Calls: 2, ReportedCalls: 2, PricedCalls: 1, CompletedCalls: 2}) ||
-		summary.RecordedCostUSD == nil || *summary.RecordedCostUSD != 0 || summary.Total.CostUSD != nil {
-		t.Fatalf("partial pricing lost the explicitly recorded zero: %+v", summary.RecordedUsage)
+	if summary.Sessions != 1 || summary.Runs != 0 || summary.Totals.CallCount != 2 {
+		t.Fatalf("physical groups = %+v", summary)
 	}
-	if summary.Sessions != 1 || summary.Runs != 0 || len(summary.ByProvider) != len(providers) {
-		t.Fatalf("unexpected physical call groups: %+v", summary)
+	query.Limit = new(1)
+	first := report(query)
+	if len(first.Data) != 1 || first.NextCursor == "" || !reflect.DeepEqual(first.Totals, summary.Totals) {
+		t.Fatalf("first page: %+v", first)
 	}
-	for index, bucket := range summary.ByProvider {
-		if bucket.Key != providers[index] || !reflect.DeepEqual(bucket.RecordedUsage, usage.ByModel[index].RecordedUsage) {
-			t.Fatalf("provider bucket lost its calls: %+v", bucket)
-		}
+	query.Cursor, query.Limit = first.NextCursor, nil
+	second := report(query)
+	if len(second.Data) != 1 || second.NextCursor != "" || !second.Until.Equal(first.Until) || !reflect.DeepEqual(second.Totals, first.Totals) || !reflect.DeepEqual(append(first.Data, second.Data...), summary.Data) {
+		t.Fatalf("continuation: %+v", second)
 	}
-	for _, group := range []struct {
-		key     string
-		buckets []protocol.UsageBucket
-	}{{now.Format(time.DateOnly), summary.ByDay}, {string(extension.Human), summary.ByOrigin}, {"session", summary.ByScope}} {
-		if len(group.buckets) != 1 || group.buckets[0].Key != group.key || !reflect.DeepEqual(group.buckets[0].RecordedUsage, summary.RecordedUsage) {
-			t.Fatalf("calls grouped under %q = %+v", group.key, group.buckets)
-		}
+	query.Zone = "America/Los_Angeles"
+	if read := endpoint.Invoke(t.Context(), delivery.UsageReport, query, options); read.Failure == nil {
+		t.Fatal("accepted a continuation with different filters")
+	}
+	query.Cursor = ""
+	query.GroupBy = []protocol.UsageDimension{protocol.UsageDay, protocol.UsageOrigin, protocol.UsageSession}
+	query.From = &now
+	day := report(query)
+	if len(day.Data) != 1 || day.Data[0].Day != "2026-10-10" || day.Data[0].SessionID != sessionID || day.Data[0].Origin != string(extension.Human) || day.Data[0].Coverage != summary.Totals.Coverage {
+		t.Fatalf("grouped ledger: %+v", day)
+	}
+	query.From, query.Until = nil, &now
+	if excluded := report(query); excluded.Totals.Coverage.Possible != 0 || len(excluded.Data) != 0 || excluded.Totals.Tokens.Input != "" {
+		t.Fatalf("exclusive upper bound: %+v", excluded)
 	}
 }

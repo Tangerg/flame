@@ -303,8 +303,8 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
       let completedName: string | undefined;
       try {
         // The installation can outlive the settings query's visible observer.
-        const { data } = await operations.track((signal) => operations.list(signal));
-        const release = data?.find(({ id }) => id === receipt.installationId);
+        const { items } = await operations.track((signal) => operations.list(signal));
+        const release = items.find(({ id }) => id === receipt.installationId);
         if (release) completedName = packagePresentation(release, locale).name;
       } finally {
         finish?.({
@@ -663,7 +663,7 @@ function PackageRow({
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
   const request = { installationId: installation.id, digest: installation.selected.digest };
-  const identity = { name, version: installation.selected.version };
+  const identity = { name, version: installation.selected.packageVersion };
   const configureLabel = t("packages.configure");
   const actionsMenuLabel = packageActionLabel(t, t("packages.actions"), identity);
   const { followCatalog, staged } = installation;

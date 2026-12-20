@@ -181,7 +181,11 @@ func (o *openedCommand) settle(ctx context.Context, result framevalue.JSON, err 
 			return framevalue.JSON{}, errors.Join(plugin.ErrCommandUnconfirmed, invalid)
 		}
 	}
-	if observeErr := o.calls.routing.Observe(ctx, o.record.ID); observeErr != nil {
+	outcome := plugin.CommandSucceeded
+	if err != nil {
+		outcome = plugin.CommandRefused
+	}
+	if observeErr := o.calls.routing.Observe(ctx, o.record.ID, outcome); observeErr != nil {
 		return framevalue.JSON{}, errors.Join(plugin.ErrCommandUnconfirmed, err, observeErr)
 	}
 	return result, err

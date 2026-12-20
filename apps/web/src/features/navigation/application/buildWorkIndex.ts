@@ -38,17 +38,25 @@ function toWorkSession(
   pendingReviews: number | undefined,
 ): WorkSession {
   const outcome = session.lastRootOutcome;
-  const unread = readOutcomes && outcome && outcome.type !== "canceled" &&
+  const unread =
+    readOutcomes &&
+    outcome &&
+    outcome.type !== "canceled" &&
     !isRunOutcomeRead(readOutcomes[session.id], outcome);
   const childFailures = unreadChildFailures(session, childFailureReads);
   return {
     id: session.id,
-    revision: session.revision,
+    version: session.version,
+    historyId: session.historyId,
+    lastRootId: session.lastRootId,
     title: session.title,
     status: session.status,
     lastRootOutcome: outcome,
     ...(unread && {
-      unreadOutcome: { runId: outcome.runId, kind: outcome.type === "completed" ? "result" : "failure" },
+      unreadOutcome: {
+        runId: outcome.runId,
+        kind: outcome.type === "completed" ? "result" : "failure",
+      },
     }),
     ...(childFailures.length > 0 && { childFailures }),
     ...(pendingReviews && { pendingReviews }),

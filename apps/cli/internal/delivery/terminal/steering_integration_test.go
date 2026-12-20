@@ -17,7 +17,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	observed := make(chan protocol.SteerRunResponse, 1)
+	observed := make(chan protocol.Delivery, 1)
 	release := make(chan struct{})
 	backend := &heldTerminalSteerReceipt{Connection: connection, accepted: observed, release: release}
 	directory := t.TempDir()
@@ -90,11 +90,11 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 
 type heldTerminalSteerReceipt struct {
 	*runtimebinding.Connection
-	accepted chan<- protocol.SteerRunResponse
+	accepted chan<- protocol.Delivery
 	release  <-chan struct{}
 }
 
-func (r *heldTerminalSteerReceipt) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.SteerRunResponse, error) {
+func (r *heldTerminalSteerReceipt) SteerRun(ctx context.Context, input authoring.SteerRun) (protocol.Delivery, error) {
 	receipt, err := r.Connection.SteerRun(ctx, input)
 	if err != nil {
 		return receipt, err

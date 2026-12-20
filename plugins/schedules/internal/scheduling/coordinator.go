@@ -28,7 +28,7 @@ type Coordinator struct {
 }
 
 type CWDResolver interface {
-	ResolveExistingDir(path string) (string, error)
+	ResolveWorkspace(context.Context, string) (id, canonical string, err error)
 }
 
 type Dependencies struct {
@@ -65,7 +65,7 @@ func New(deps Dependencies) (*Coordinator, error) {
 }
 
 func (c *Coordinator) PrepareCreate(ctx context.Context, draft schedule.Draft) (ScheduleMutation, error) {
-	created, err := c.admit(draft)
+	created, err := c.admit(ctx, draft)
 	if err != nil {
 		return ScheduleMutation{}, err
 	}
@@ -74,16 +74,16 @@ func (c *Coordinator) PrepareCreate(ctx context.Context, draft schedule.Draft) (
 	}}, nil
 }
 
-func (c *Coordinator) admit(draft schedule.Draft) (schedule.Schedule, error) {
+func (c *Coordinator) admit(ctx context.Context, draft schedule.Draft) (schedule.Schedule, error) {
 	if err := draft.Validate(); err != nil {
 		return schedule.Schedule{}, err
 	}
-	resolvedCWD, err := c.resolveCWD(draft.CWD)
+	workspaceID, resolvedCWD, err := c.resolveCWD(ctx, draft.CWD)
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
 	draft.CWD = resolvedCWD
-	return schedule.New(c.newScheduleID(), draft, c.now())
+	return schedule.New(c.newScheduleID(), draft, workspaceID, c.now())
 }
 
 func (c *Coordinator) PrepareUpdate(ctx context.Context, cmd UpdateCommand) (ScheduleMutation, error) {
@@ -92,14 +92,16 @@ func (c *Coordinator) PrepareUpdate(ctx context.Context, cmd UpdateCommand) (Sch
 		return ScheduleMutation{}, err
 	}
 	patch := cmd.Patch
+	var workspaceID string
 	if patch.CWD != nil {
-		resolved, err := c.resolveCWD(*patch.CWD)
+		var resolved string
+		workspaceID, resolved, err = c.resolveCWD(ctx, *patch.CWD)
 		if err != nil {
 			return ScheduleMutation{}, err
 		}
 		patch.CWD = &resolved
 	}
-	replacement, err := current.Edit(patch, c.now())
+	replacement, err := current.Edit(patch, workspaceID, c.now())
 	if err != nil {
 		return ScheduleMutation{}, err
 	}
@@ -135,13 +137,13 @@ func (c *Coordinator) reviewedSchedule(ctx context.Context, id string, expectedR
 	return current, nil
 }
 
-func (c *Coordinator) resolveCWD(cwd string) (string, error) {
+func (c *Coordinator) resolveCWD(ctx context.Context, cwd string) (string, string, error) {
 	if cwd == "" {
-		return "", nil
+		return "", "", nil
 	}
-	resolved, err := c.paths.ResolveExistingDir(cwd)
+	id, resolved, err := c.paths.ResolveWorkspace(ctx, cwd)
 	if err != nil {
-		return "", ErrWorkspaceUnavailable.Wrap(fmt.Errorf("resolve %q: %w", cwd, err))
+		return "", "", ErrWorkspaceUnavailable.Wrap(fmt.Errorf("resolve %q: %w", cwd, err))
 	}
-	return resolved, nil
+	return id, resolved, nil
 }

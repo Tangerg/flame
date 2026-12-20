@@ -40,26 +40,30 @@ func registerPluginTerminalConditions(s *Shapes) {
 }
 
 func registerPluginUnions(s *Shapes) {
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginRendererSelector](), Variants: []VariantSpec{
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ResolveBindingsRequest](), Rules: []ConditionalRule{
+		{When: whenEquals("kind", string(protocol.BindingRequirements)), Required: []string{"owner"}, Forbidden: []string{"contract"}},
+		{When: whenEquals("kind", string(protocol.BindingComposition)), Required: []string{"contract"}, Forbidden: []string{"owner"}},
+	}})
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.PluginRendererSelector](), Variants: []VariantSpec{
 		{Tag: string(extension.RendererBuiltInTool), Required: []string{"name"}},
 		{Tag: string(extension.RendererMCPTool), Required: []string{"server", "name"}},
 		{Tag: string(extension.RendererResultShape), Required: []string{"shape"}},
 		{Tag: string(extension.RendererFileExtension), Required: []string{"name"}},
 	}})
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginValueChange](), Variants: []VariantSpec{{Tag: string(protocol.PluginValueSet), Required: []string{"value"}}, {Tag: string(protocol.PluginValueClear)}}})
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginRealization](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.PluginValueChange](), Variants: []VariantSpec{{Tag: string(protocol.PluginValueSet), Required: []string{"value"}}, {Tag: string(protocol.PluginValueClear)}}})
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.PluginRealization](), Variants: []VariantSpec{
 		{Tag: string(protocol.PluginRealizationAvailable), Optional: []string{"unavailableBackends"}},
 		{Tag: string(protocol.PluginRealizationReleaseUnavailable)},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginServerDeclaration](), Rules: []ConditionalRule{
 		{When: whenEquals("runtime", string(protocol.PluginBackendNode)), Forbidden: []string{"args"}},
 	}})
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginInputState](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.PluginInputState](), Variants: []VariantSpec{
 		{Tag: string(protocol.PluginInputUnset)},
 		{Tag: string(protocol.PluginInputConfigured)},
 		{Tag: string(protocol.PluginInputValue), Required: []string{"value"}},
 	}})
-	s.union(UnionSpec{GoType: typeOf[protocol.PluginComponent](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.PluginComponent](), Variants: []VariantSpec{
 		{Tag: string(protocol.PluginComponentManifestField), Required: []string{"name"}},
 		{Tag: string(protocol.PluginComponentFlameExtension)},
 		{Tag: string(protocol.PluginComponentExtensionField), Required: []string{"name"}},
@@ -117,11 +121,11 @@ func registerPluginValues(s *Shapes) {
 		{GoType: typeOf[protocol.ResolvePluginPointRequest](), Constraints: []FieldConstraint{nonEmpty("contract"), nonEmpty("attributes")}},
 		{GoType: typeOf[protocol.PluginPointReference](), Constraints: []FieldConstraint{installation, declared("contribution")}},
 		{GoType: typeOf[protocol.PluginPointBinding](), Constraints: []FieldConstraint{installation, declared("contribution"), digest, nonEmpty("value")}},
-		{GoType: typeOf[protocol.ResolvePluginRequirementsRequest](), Constraints: []FieldConstraint{installation, digest, declared("contribution")}},
-		{GoType: typeOf[protocol.PluginOperationBinding](), Constraints: []FieldConstraint{installation, digest, declared("contribution"), nonEmpty("contract")}},
+		{GoType: typeOf[protocol.ReleaseID](), Constraints: []FieldConstraint{installation, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
+		{GoType: typeOf[protocol.Source](), Constraints: []FieldConstraint{installation, declared("contributionId"), nonEmpty("contract"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.PluginChangeNotice](), Constraints: []FieldConstraint{declared("contribution")}},
 		{GoType: typeOf[protocol.PluginRequirement](), Constraints: []FieldConstraint{declared("id"), nonEmpty("contract")}},
-		{GoType: typeOf[protocol.PluginCollaborator](), Constraints: []FieldConstraint{declared("id")}},
+		{GoType: typeOf[protocol.Dependency](), Constraints: []FieldConstraint{declared("id")}},
 	} {
 		s.valueConstraint(spec)
 	}
@@ -191,11 +195,8 @@ func registerPluginValues(s *Shapes) {
 		{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()},
 		{Field: "contribution", Kind: ConstraintPattern, Value: identity.DeclarationIDPattern},
 	}})
-	for _, shape := range []reflect.Type{typeOf[protocol.PluginComposition](), typeOf[protocol.SetPluginCompositionRequest](), typeOf[protocol.ResolvePluginCompositionRequest]()} {
-		constraints := []FieldConstraint{{Field: "contract", Kind: ConstraintNonEmpty}}
-		if shape != typeOf[protocol.ResolvePluginCompositionRequest]() {
-			constraints = append(constraints, FieldConstraint{Field: "members", Kind: ConstraintUniqueItems})
-		}
+	for _, shape := range []reflect.Type{typeOf[protocol.PluginComposition](), typeOf[protocol.SetPluginCompositionRequest]()} {
+		constraints := []FieldConstraint{{Field: "contract", Kind: ConstraintNonEmpty}, {Field: "members", Kind: ConstraintUniqueItems}}
 		s.valueConstraint(FieldConstraintSpec{GoType: shape, Constraints: constraints})
 	}
 	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.PluginRequest](), typeOf[protocol.PluginReleaseRef](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.PluginEnablement](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest](), typeOf[protocol.PluginReleaseTracking]()} {

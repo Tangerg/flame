@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	ProjectsGetBackground Name = "projects.background.get"
-	ProjectsSetBackground Name = "projects.background.setPolicy"
+	ProjectsGetBackground Name = "projects.background"
+	ProjectsSetBackground Name = "projects.setBackground"
 )
 
 func registerProjectBackground(registry *Registry) {

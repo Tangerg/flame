@@ -1,7 +1,4 @@
-import {
-  type SessionStatus,
-  type WorkspaceAvailability,
-} from "@/foundation/protocolValues.generated";
+import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import {
   createDataQuery,
   createParameterizedDataQuery,
@@ -11,13 +8,13 @@ import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   path: string;
-  availability: WorkspaceAvailability;
+  availability: "available" | "unavailable";
 }
 
 export interface AgentSessionRootOutcome {
   runId: string;
   type: AgentRunOutcome["type"];
-  finishedAt: string;
+  activityAt: string;
 }
 
 export interface AgentSessionChildFailure extends AgentSessionRootOutcome {
@@ -26,18 +23,18 @@ export interface AgentSessionChildFailure extends AgentSessionRootOutcome {
 }
 
 export interface AgentSessionSummary {
+  historyId: string;
+  lastRootId?: string;
   id: string;
-  revision: number;
+  version: string;
   title: string;
   status: SessionStatus;
   lastRootOutcome?: AgentSessionRootOutcome;
   childFailures?: AgentSessionChildFailure[];
-  provider: string;
-  model: string;
-  reasoningEffort?: string;
+  defaultModel?: { provider: string; model: string; reasoningEffort?: string };
   workspace: AgentSessionWorkspace;
   projectId?: string;
-  favorite?: boolean;
+  favorite: boolean;
   time: string;
 }
 
@@ -65,16 +62,6 @@ export function invalidateAgentSessions(sessionIds?: readonly string[]): void {
       (key === AGENT_SESSION_SUMMARY_KEY &&
         (!affected || (typeof sessionId === "string" && affected.has(sessionId)))),
   });
-}
-
-export function publishAgentSessionSummary(summary: AgentSessionSummary): void {
-  queryClient.setQueryData<AgentSessionSummary | null>(
-    [AGENT_SESSION_SUMMARY_KEY, summary.id],
-    (current) => {
-      if (current === null || (current && current.revision > summary.revision)) return current;
-      return summary;
-    },
-  );
 }
 
 export function subscribeAgentSessionProjection<T>(

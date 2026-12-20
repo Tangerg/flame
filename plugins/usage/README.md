@@ -1,7 +1,7 @@
 # Usage
 
 Open **Usage** to inspect all retained activity or the last 7 or 30 days.
-The [component](component/component.tsx) reads `usage.summary`. A new period
+The [component](component/component.tsx) reads `usage.report`. A new period
 cancels the previous read. If a read fails, the report keeps its last
 successful period and totals. Changing language leaves the request alone.
 
@@ -14,11 +14,10 @@ attempts twice. An empty report only describes the evidence still available.
 
 - Coverage shows how many attempts reported tokens and how many have prices.
   A recorded zero is a measurement. Missing usage contributes no estimate.
-- The known cost is a subtotal until every attempt has a price. Small
+- Catalog estimates are separate from reported charges. Small
   nonzero charges remain visible even below $0.000001.
-- Group by provider, served model, UTC start day, origin or association.
-  A Session bucket contains calls without a Run. Unattached calls have
-  neither a Session nor a Run. Filtering matches labels and original keys
+- Group by provider, served model, UTC start day, origin, session or project.
+  Project attribution is captured at dispatch. Filtering matches labels and original keys
   locally and leaves the totals intact.
 
 Use [saved reports](../usagereports/README.md) to keep a snapshot. For an

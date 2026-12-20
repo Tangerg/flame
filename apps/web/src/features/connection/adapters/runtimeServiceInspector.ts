@@ -1,64 +1,10 @@
 import { type FlameClient, type SidecarClient } from "@flame/runtime-client";
 import {
-  HTTP_ENDPOINTS,
-  type DiscoverResponse,
-  type LivenessStatus,
   type ReadinessStatus,
   type RuntimeInfo,
   type ServerCapabilities,
 } from "@flame/runtime-client";
-import {
-  type RuntimeConnectionInspector,
-  type RuntimeServiceHealth,
-  type RuntimeServiceObservation,
-} from "@/features/connection/application/runtimeService";
-function serviceHealth(status: ReadinessStatus["status"]): RuntimeServiceHealth {
-  return status === "ok" ? "ready" : status;
-}
-
-function assertEndpointIdentity(info: RuntimeInfo): void {
-  const expected = {
-    rpc: HTTP_ENDPOINTS.rpc.path,
-    info: HTTP_ENDPOINTS.info.path,
-    liveness: HTTP_ENDPOINTS.liveness.path,
-    readiness: HTTP_ENDPOINTS.readiness.path,
-  };
-  for (const [name, path] of Object.entries(expected)) {
-    if (info.endpoints[name as keyof RuntimeInfo["endpoints"]] !== path) {
-      throw new Error(`Runtime advertises an incompatible ${name} endpoint`);
-    }
-  }
-}
-
-function assertRuntimeIdentity(info: RuntimeInfo, discovery: DiscoverResponse): void {
-  if (
-    info.server.name !== discovery.serverInfo.name ||
-    info.server.version !== discovery.serverInfo.version
-  ) {
-    throw new Error("Runtime info and discovery identify different servers");
-  }
-  if (info.protocolVersion !== discovery.protocolVersion) {
-    throw new Error("Runtime info and discovery advertise different protocol versions");
-  }
-}
-
-function assertRuntimeProcessGeneration(
-  info: RuntimeInfo,
-  liveness: LivenessStatus,
-  readiness: ReadinessStatus,
-  discovery: DiscoverResponse,
-): string {
-  const generation = info.server.instanceId;
-  if (
-    liveness.instanceId !== generation ||
-    readiness.instanceId !== generation ||
-    discovery.serverInfo.instanceId !== generation
-  ) {
-    throw new Error("Runtime inspection observed different Runtime process generations");
-  }
-  return generation;
-}
-
+import { type RuntimeConnectionInspector } from "@/features/connection/application/runtimeService";
 export function runtimeServiceInspector(
   capture: () => { endpoint: string; client: FlameClient; sidecar: SidecarClient },
 ): RuntimeConnectionInspector<ServerCapabilities> {
@@ -70,43 +16,37 @@ export function runtimeServiceInspector(
       let info: RuntimeInfo;
       let liveness: Awaited<ReturnType<typeof sidecar.liveness>>;
       let readiness: ReadinessStatus;
-      let discovery: Awaited<ReturnType<typeof client.runtime.discover>>;
+      let discovery: Awaited<ReturnType<typeof client.runtime.describe>>;
       try {
         // Own every sibling even when an adapter throws before returning its promise.
         [info, liveness, readiness, discovery] = await Promise.all([
           Promise.resolve().then(() => sidecar.info(linkedSignal)),
           Promise.resolve().then(() => sidecar.liveness(linkedSignal)),
           Promise.resolve().then(() => sidecar.readiness(linkedSignal)),
-          Promise.resolve().then(() => client.runtime.discover(linkedSignal)),
+          Promise.resolve().then(() => client.runtime.describe(linkedSignal)),
         ]);
       } catch (error) {
         cohort.abort();
         throw error;
       }
-      assertEndpointIdentity(info);
-      assertRuntimeIdentity(info, discovery);
-      const processGeneration = assertRuntimeProcessGeneration(
-        info,
-        liveness,
-        readiness,
-        discovery,
-      );
-      if (liveness.status !== "ok") throw new Error("Runtime liveness check failed");
-
-      const checks: RuntimeServiceObservation["checks"] = {};
-      for (const [name, health] of Object.entries(readiness.checks ?? {})) {
-        checks[name] = serviceHealth(health);
-      }
+      if (
+        info.product !== "flame" ||
+        info.revision !== discovery.revision ||
+        info.build !== discovery.build
+      )
+        throw new Error("Runtime info and discovery identify different builds");
+      if (!liveness.live || readiness.ready !== (readiness.state === "ready"))
+        throw new Error("Invalid Runtime health response");
+      const processGeneration = discovery.instanceId;
       return {
         processGeneration,
         endpoint,
         service: {
-          server: { name: info.server.name, version: info.server.version },
-          protocolVersion: info.protocolVersion,
-          health: serviceHealth(readiness.status),
-          checks,
+          server: { name: discovery.name, version: info.build },
+          revision: info.revision,
+          health: readiness.ready ? "ready" : "unhealthy",
         },
-        capabilities: discovery.capabilities,
+        capabilities: discovery,
       };
     },
   };

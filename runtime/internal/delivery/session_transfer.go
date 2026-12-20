@@ -33,7 +33,7 @@ func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSess
 	}
 	artifact, err := artifactFromPortable(result)
 	if err != nil {
-		return nil, fmt.Errorf("sessions.export: encode artifact: %w", err)
+		return nil, fmt.Errorf("history.export: encode artifact: %w", err)
 	}
 
 	if format == protocol.ExportFormatMarkdown {
@@ -59,7 +59,7 @@ func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSess
 }
 
 func (s *Handler) importSession(ctx context.Context, request protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error) {
-	presented, err := completeSessionView(func(complete operation.Reply[sessions.View]) error {
+	presented, err := completeSessionView(func(complete operation.Reply[sessions.CatalogEntry]) error {
 		return s.restoreSession(ctx, request.Artifact, complete)
 	})
 	if err != nil {
@@ -69,14 +69,14 @@ func (s *Handler) importSession(ctx context.Context, request protocol.ImportSess
 }
 
 func (s *Handler) commitImportSession(ctx context.Context, in protocol.ImportSessionRequest, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(view sessions.View) ([]byte, error) {
+	reply := atomicReply(outcome.complete, func(view sessions.CatalogEntry) ([]byte, error) {
 		presented := presentSession(view)
 		return encodeAtomicResult(outcome.method, &protocol.ImportSessionResponse{Session: &presented})
 	})
 	return outcome.settleRefusal(ctx, s.restoreSession(ctx, in.Artifact, reply))
 }
 
-func (s *Handler) restoreSession(ctx context.Context, artifact protocol.SessionArtifact, complete operation.Reply[sessions.View]) error {
+func (s *Handler) restoreSession(ctx context.Context, artifact protocol.SessionArtifact, complete operation.Reply[sessions.CatalogEntry]) error {
 	if err := validatePortableSize(artifact); err != nil {
 		return err
 	}

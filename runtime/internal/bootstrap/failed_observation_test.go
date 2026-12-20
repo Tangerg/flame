@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"iter"
 	"strings"
@@ -30,31 +31,27 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "fail after visible output"}}})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "fail after visible output"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for event, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := protocol.ValidateWireTree(event.Event); err != nil {
-			t.Fatal(err)
-		}
+	view := awaitBoundary(t, events, "provider failure")
+	if err := protocol.ValidateWireTree(view); err != nil {
+		t.Fatal(err)
 	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	current, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || current.Outcome == nil || current.Outcome.Type != runoutcome.Failed {
+	current, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || current.Run.Outcome == nil || current.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reopened run=%+v error=%v", current, err)
 	}
-	items, err := reader.ListItems(ctx, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}})
+	items, err := reader.ListItems(ctx, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,22 +60,21 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 		if err := protocol.ValidateWireTree(item); err != nil {
 			t.Fatal(err)
 		}
-		switch item.Type {
-		case protocol.ItemTypeAgentMessage:
+		switch item.Kind {
+		case protocol.ItemAssistant:
 			visible++
-			if item.Status != protocol.ItemStatusIncomplete || len(item.Content) != 1 || item.Content[0].Text != strings.Repeat("prefix ", 2048)+"ACBdenied" {
+			if item.State != protocol.ItemFailed || len(item.Body.Blocks) != 1 || item.Body.Blocks[0].Text != strings.Repeat("prefix ", 2048)+"ACBdenied" {
 				t.Fatalf("lost text observation: %+v", item)
 			}
-		case protocol.ItemTypeReasoning:
-			visible++
-			if item.Status != protocol.ItemStatusIncomplete || item.Text != "beforeafterlater" {
-				t.Fatalf("lost reasoning observation: %+v", item)
-			}
-		case protocol.ItemTypeToolCall:
+		case protocol.ItemTool:
 			t.Fatal("partial tool call became an executable transcript item")
 		}
 	}
-	if visible != 2 {
+	encoded, err := json.Marshal(items)
+	if err != nil || strings.Contains(string(encoded), "beforeafterlater") {
+		t.Fatalf("list published private reasoning or was invalid: %v", err)
+	}
+	if visible != 1 {
 		t.Fatalf("visible incomplete items=%d", visible)
 	}
 	calls, err := reader.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})

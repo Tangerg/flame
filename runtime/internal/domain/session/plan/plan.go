@@ -36,6 +36,7 @@ func (Status) JSONSchemaEnum() []string {
 }
 
 type Step struct {
+	ID          string
 	Description string
 	Status      Status
 }
@@ -48,7 +49,7 @@ var (
 func ProposalOf(steps []Step) planworkflow.Proposal {
 	proposal := planworkflow.Proposal{Steps: make([]planworkflow.Step, len(steps))}
 	for index, step := range steps {
-		proposal.Steps[index] = planworkflow.Step{Description: step.Description, Status: planworkflow.PlanStatus(step.Status)}
+		proposal.Steps[index] = planworkflow.Step{ID: step.ID, Description: step.Description, Status: planworkflow.PlanStatus(step.Status)}
 	}
 	return proposal
 }
@@ -56,13 +57,18 @@ func ProposalOf(steps []Step) planworkflow.Proposal {
 func StepsOf(proposal planworkflow.Proposal) []Step {
 	steps := make([]Step, len(proposal.Steps))
 	for i, step := range proposal.Steps {
-		steps[i] = Step{Description: step.Description, Status: Status(step.Status)}
+		steps[i] = Step{ID: step.ID, Description: step.Description, Status: Status(step.Status)}
 	}
 	return steps
 }
 
 func ValidateSteps(steps []Step) error {
+	seen := make(map[string]struct{}, len(steps))
 	for index, step := range ProposalOf(steps).Steps {
+		if _, ok := seen[step.ID]; ok {
+			return fmt.Errorf("%w: duplicate step identity at %d", ErrInvalid, index)
+		}
+		seen[step.ID] = struct{}{}
 		if err := step.Validate(); err != nil {
 			return fmt.Errorf("%w: step %d: %w", ErrInvalid, index, err)
 		}
@@ -111,6 +117,8 @@ type Document struct {
 	Steps  []Step
 	Source extension.ContributionSource
 }
+
+func (s State) Authored() bool { return s.source != (extension.ContributionSource{}) }
 
 func (s State) Document() Document { return Document{Source: s.source, Steps: s.Steps()} }
 
@@ -200,7 +208,7 @@ func create(steps []Step, updatedAt time.Time) (State, error) {
 }
 
 func (s State) Validate() error {
-	if s.source != (extension.ContributionSource{}) {
+	if s.Authored() {
 		if err := s.source.Validate(); err != nil {
 			return fmt.Errorf("%w: author: %w", ErrInvalid, err)
 		}

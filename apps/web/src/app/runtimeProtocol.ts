@@ -1,5 +1,4 @@
 import { CLIENT_VERSION, PRODUCT_SLUG } from "@/app/product";
-import { PROTOCOL_VERSION } from "@flame/runtime-client";
 import { type ClientCapabilities, type RequestMeta } from "@flame/runtime-client";
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   features: {
@@ -11,7 +10,6 @@ const CLIENT_CAPABILITIES: ClientCapabilities = {
 
 export function runtimeRequestMeta(surface: "desktop" | "web"): RequestMeta {
   return {
-    protocolVersion: PROTOCOL_VERSION,
     clientInfo: { name: `${PRODUCT_SLUG}-${surface}`, version: CLIENT_VERSION },
     clientCapabilities: CLIENT_CAPABILITIES,
   };

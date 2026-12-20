@@ -21,20 +21,15 @@ import (
 )
 
 func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, error) {
-	root := i.state.processHandle()
-	if root == nil {
+	if i.state.processHandle() == nil {
 		return 0, runs.ErrExecutorNotLive
 	}
-	tree, err := i.committedTree(ctx, root.ID().Root())
-	if err != nil {
-		return 0, err
-	}
-	inspection, err := i.logCache.inspect(tree)
+	tree, err := i.committedTree(ctx)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
-	for _, snapshot := range inspection.Processes {
+	for _, snapshot := range tree.inspection.Processes {
 		if snapshot.Status.Terminal() {
 			continue
 		}
@@ -45,7 +40,7 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
 				continue
 			}
-			confirmed, err := i.investigateToolReceipt(ctx, tree, pending.Request)
+			confirmed, err := i.investigateToolReceipt(ctx, tree.log, pending.Request)
 			if err != nil {
 				return resolved, err
 			}

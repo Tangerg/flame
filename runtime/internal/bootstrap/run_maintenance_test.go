@@ -67,18 +67,16 @@ Use the current test command.
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 			ctx := protocolLifecycleContext(t.Context())
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, "session").(*protocol.Session)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, "session").(*protocol.SessionInfo)
 			run := func() {
 				t.Helper()
-				started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-					SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read the test fixture."}},
-				})
+				started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the test fixture."}}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				waitForRunEvents(t, collectRunEvents(events), "learn from the committed Run")
-				finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-				if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+				awaitBoundary(t, events, "learn from the committed Run")
+				finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, started.RunID))
+				if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 					t.Fatalf("Run did not complete: %+v, %v", finished, err)
 				}
 			}

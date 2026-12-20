@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,8 +13,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -38,17 +35,7 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	rpc, err := runtimehttp.NewRPCHandler(r.Endpoint())
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(rpc)
-	t.Cleanup(server.Close)
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
+	client := connectRuntimeHTTP(t, r.Instance, r.api, 0)
 	read := func(format protocol.DiffFormat) (*protocol.Diff, error) {
 		request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: format}
 		if format != protocol.DiffFormatRaw {
@@ -295,7 +282,7 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	}
 	invalid := read
 	invalid.Path = "../outside"
-	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrPathOutsideRoot)
+	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrPathForbidden)
 	invalid = read
 	invalid.Workspace.Path = t.TempDir()
 	r.mustFail(delivery.WorkspaceDiffGet, invalid, "", protocol.ErrVcsUnavailable)

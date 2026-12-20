@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -138,20 +137,14 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	data, err := connection.QueryJSON(ctx, "sessions.exportTrajectory", request)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var result protocol.ExportTrajectoryResponse
-	host.Until(t, "the original Session to be idle for export", func() bool {
-		data, err := connection.QueryJSON(ctx, "sessions.exportTrajectory", request)
-		if errors.Is(err, conversation.ErrSessionBusy) {
-			return false
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatal(err)
-		}
-		return true
-	})
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatal(err)
+	}
 	notes := result.Trajectory.Annotations
 	if len(notes) != 1 {
 		t.Fatalf("expected one annotation, got %+v", notes)

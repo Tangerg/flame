@@ -1,95 +1,25 @@
 import { createPushPullChannel, type PushPullChannel } from "./channel";
 import { observeNotifications } from "./client";
 import {
-  runEventIsReplayable,
-  type RunEvent,
-  type RunReplayLimits,
   type RuntimeEvent,
+  type WatchSessionRequest,
+  type WatchStart,
+  type ViewChange,
+  type SessionReset,
+  type PreviewDelta,
+  type PreviewEnd,
   type ReadSessionShellRequest,
   type SessionShellOutput,
-  type SubscribeRunResponse,
 } from "@flame/runtime-client/wire";
 import {
-  NOTIFICATIONS_RUN_EVENT,
   NOTIFICATIONS_RUNTIME_EVENT,
   NOTIFICATIONS_SHELL_OUTPUT,
+  SESSION_CHANGE,
+  SESSION_RESET,
+  SESSION_PREVIEW,
+  SESSION_PREVIEW_END,
 } from "@flame/runtime-client/wire";
 import { RpcConnectionError, RpcProtocolError } from "./errors";
-
-interface RunReplayBudget {
-  maxEvents: number;
-  maxBytes: number;
-}
-
-class RunReplayMemory {
-  private readonly delivered = new Map<string, number>();
-  private readonly encoder = new TextEncoder();
-  private readonly maxEvents: number;
-  private readonly maxBytes: number;
-  private retainedBytes = 0;
-
-  constructor(budget: RunReplayBudget) {
-    this.maxEvents = budget.maxEvents;
-    this.maxBytes = budget.maxBytes;
-    for (const [name, value] of [
-      ["event", budget.maxEvents],
-      ["byte", budget.maxBytes],
-    ] as const) {
-      if (!Number.isSafeInteger(value) || value <= 0) {
-        throw new RangeError(`run replay ${name} capacity must be a positive safe integer`);
-      }
-    }
-  }
-
-  alreadyDelivered(eventId: string): boolean {
-    if (this.delivered.has(eventId)) return true;
-    const bytes = this.encoder.encode(eventId).byteLength;
-    this.delivered.set(eventId, bytes);
-    this.retainedBytes += bytes;
-    while (this.delivered.size > this.maxEvents || this.retainedBytes > this.maxBytes) {
-      const oldest = this.delivered.keys().next();
-      if (oldest.done) break;
-      const oldestBytes = this.delivered.get(oldest.value);
-      this.delivered.delete(oldest.value);
-      this.retainedBytes -= oldestBytes ?? 0;
-    }
-    return false;
-  }
-}
-
-const MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS = 256;
-
-const MAXIMUM_UNNEGOTIATED_REPLAY_IDENTITIES = 2_048;
-const MAXIMUM_UNNEGOTIATED_REPLAY_ID_BYTES = 16 * 1024 * 1024;
-
-type RunEventAdmission = "accepted" | "duplicate" | "ephemeralDropped" | "authoritativeOverflow";
-
-class RunEventInbox {
-  readonly channel: PushPullChannel<RunEvent>;
-  private readonly replayMemory: RunReplayMemory;
-
-  constructor(limits?: RunReplayLimits) {
-    const replayBudget: RunReplayBudget = limits ?? {
-      maxEvents: MAXIMUM_UNNEGOTIATED_REPLAY_IDENTITIES,
-      maxBytes: MAXIMUM_UNNEGOTIATED_REPLAY_ID_BYTES,
-    };
-    this.replayMemory = new RunReplayMemory(replayBudget);
-    const capacity = replayBudget.maxEvents + MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS;
-    if (!Number.isSafeInteger(capacity)) {
-      throw new RangeError("run event inbox capacity must be a positive safe integer");
-    }
-    this.channel = createPushPullChannel<RunEvent>({ capacity });
-  }
-
-  admit(event: RunEvent): RunEventAdmission {
-    const replayable = runEventIsReplayable(event.event.type);
-    if (replayable && this.replayMemory.alreadyDelivered(event.eventId)) return "duplicate";
-    // An unread preview must leave room for the committed item that replaces it.
-    const bufferLimit = replayable ? undefined : MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS;
-    if (this.channel.tryPush(event, bufferLimit)) return "accepted";
-    return replayable ? "authoritativeOverflow" : "ephemeralDropped";
-  }
-}
 
 export function iterableOf<T>(
   channel: PushPullChannel<T>,
@@ -154,78 +84,6 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
   };
 }
 
-export interface RunEventStreamOptions {
-  signal?: AbortSignal;
-  replayLimits?: RunReplayLimits;
-}
-
-export type RunStreamTarget = Pick<SubscribeRunResponse, "runId" | "segmentId">;
-
-export function streamRunEvents(options: RunEventStreamOptions = {}) {
-  const inbox = new RunEventInbox(options.replayLimits);
-  const stream = eventStream(inbox.channel, options.signal);
-  return {
-    ...stream,
-    observe: ({ runId, segmentId }: RunStreamTarget) =>
-      observeNotifications(NOTIFICATIONS_RUN_EVENT, {
-        next(event, metadata) {
-          const matchesRun = event.runId === runId;
-          const matchesSegment = event.segmentId === segmentId;
-          if (matchesRun !== matchesSegment) {
-            stream.fail(
-              new RpcProtocolError(
-                "Run event",
-                [
-                  {
-                    path: matchesRun ? "$.segmentId" : "$.runId",
-                    detail: "must match the acknowledged root Run and Segment",
-                  },
-                ],
-                metadata?.requestId,
-              ),
-            );
-            return;
-          }
-          const frame = metadata?.eventStream;
-          if (
-            frame &&
-            runEventIsReplayable(event.event.type) &&
-            (!frame.idSet || frame.cursor !== event.eventId)
-          ) {
-            stream.fail(
-              new RpcProtocolError(
-                "event-stream frame",
-                [{ path: "$.id", detail: "must match the Run event ID" }],
-                metadata?.requestId,
-              ),
-            );
-            return;
-          }
-          const admission = inbox.admit(event);
-          if (admission === "authoritativeOverflow") {
-            stream.fail(
-              new RpcConnectionError(
-                "run event consumer exceeded its bounded inbox before an authoritative event",
-              ),
-            );
-          } else if (
-            admission === "accepted" &&
-            matchesRun &&
-            event.event.type === "segment.finished"
-          ) {
-            stream.finish();
-          }
-        },
-        fail: stream.fail,
-        end: (error) =>
-          stream.fail(
-            error ??
-              new RpcConnectionError("run subscription ended before its root segment finished"),
-          ),
-      }),
-  };
-}
-
 export function streamShellOutput(request: ReadSessionShellRequest, signal?: AbortSignal) {
   const { shellId } = request;
   let offset = request.offset ?? 0;
@@ -263,6 +121,106 @@ export function streamShellOutput(request: ReadSessionShellRequest, signal?: Abo
   };
 }
 
+export type SessionEvent =
+  | { change: ViewChange; reset?: never; preview?: never; previewEnd?: never }
+  | { reset: SessionReset; change?: never; preview?: never; previewEnd?: never }
+  | { preview: PreviewDelta; previewEnd?: never; change?: never; reset?: never }
+  | { previewEnd: PreviewEnd; preview?: never; change?: never; reset?: never };
+
+export function streamSession(request: WatchSessionRequest, signal?: AbortSignal) {
+  const channel = createPushPullChannel<SessionEvent>({ capacity: 0 });
+  const stream = eventStream(channel, signal);
+  return {
+    ...stream,
+    observe(start: WatchStart) {
+      const snapshot =
+        start.kind === "snapshot" &&
+        !start.after &&
+        start.view?.info.card.session.id === request.sessionId &&
+        !!start.view.cursor;
+      const replay =
+        start.kind === "replay" && !!start.after && start.after === request.after && !start.view;
+      if (!snapshot && !replay) {
+        throw new RpcProtocolError("session watch", [
+          { path: "$", detail: "invalid initial position" },
+        ]);
+      }
+      let position = start.view?.cursor ?? start.after;
+      const end = (error?: Error) =>
+        stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
+      const changes = observeNotifications(SESSION_CHANGE, {
+        async next(change, metadata) {
+          const frame = metadata?.eventStream;
+          if (
+            (change.info && change.info.card.session.id !== request.sessionId) ||
+            change.previous !== position ||
+            change.cursor === position ||
+            (frame && (!frame.idSet || frame.cursor !== change.cursor))
+          ) {
+            stream.fail(
+              new RpcProtocolError(
+                "session change",
+                [{ path: "$.cursor", detail: "does not continue the acknowledged view" }],
+                metadata?.requestId,
+              ),
+            );
+            return;
+          }
+          if (await channel.send({ change })) position = change.cursor;
+        },
+        fail: stream.fail,
+        end,
+      });
+      const previews = observeNotifications(SESSION_PREVIEW, {
+        async next(preview) {
+          await channel.send({ preview });
+        },
+        fail: stream.fail,
+        end,
+      });
+      const boundaries = observeNotifications(SESSION_PREVIEW_END, {
+        async next(previewEnd) {
+          await channel.send({ previewEnd });
+        },
+        fail: stream.fail,
+        end,
+      });
+      const resets = observeNotifications(SESSION_RESET, {
+        async next(reset, metadata) {
+          if (!reset.reason || metadata?.eventStream?.idSet) {
+            stream.fail(
+              new RpcProtocolError(
+                "session reset",
+                [{ path: "$", detail: "invalid terminal position" }],
+                metadata?.requestId,
+              ),
+            );
+            return;
+          }
+          if (await channel.send({ reset })) stream.finish();
+        },
+        fail: stream.fail,
+        end,
+      });
+      return {
+        deliver(...args: Parameters<typeof changes.deliver>) {
+          switch (args[0].method) {
+            case SESSION_PREVIEW:
+              return previews.deliver(...args);
+            case SESSION_PREVIEW_END:
+              return boundaries.deliver(...args);
+            case SESSION_RESET:
+              return resets.deliver(...args);
+            default:
+              return changes.deliver(...args);
+          }
+        },
+        end,
+      };
+    },
+  };
+}
+
 export const MAXIMUM_BUFFERED_RUNTIME_EVENTS = 64;
 
 export function streamRuntimeEvents(signal?: AbortSignal) {
@@ -280,7 +238,12 @@ export function streamRuntimeEvents(signal?: AbortSignal) {
             stream.fail(
               new RpcProtocolError(
                 "Runtime event",
-                [{ path: "$.event.sequence", detail: `expected ${nextSequence}, got ${event.sequence}` }],
+                [
+                  {
+                    path: "$.event.sequence",
+                    detail: `expected ${nextSequence}, got ${event.sequence}`,
+                  },
+                ],
                 metadata?.requestId,
               ),
             );

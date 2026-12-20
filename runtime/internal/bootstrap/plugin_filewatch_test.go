@@ -85,18 +85,19 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		request := makeRequest(testsupport.FilewatchEventV1Method, testsupport.FilewatchEventV1Input{Id: id})
 		return pluginOutput[testsupport.FilewatchEventV1Output](r, request, "")
 	}
-	workspace := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "").(*protocol.WorkspaceInfo)
+	workspace := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}}, "").(*protocol.Workspace)
 	const watchedName = " source.txt"
-	path := filepath.Join(workspace.Ref.Path, watchedName)
+	path := filepath.Join(workspace.Root.HostPath, watchedName)
 	if err := os.WriteFile(path, []byte("initial baseline"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	draft := testsupport.FilewatchConfigureV1InputDraft{}
-	draft.Title, draft.Workspace, draft.Paths = strings.Repeat("📂", 200), workspace.Ref.Path, []string{watchedName}
+	draft.WorkspaceId = workspace.ID
+	draft.Title, draft.Workspace, draft.Paths = strings.Repeat("📂", 200), workspace.Root.HostPath, []string{watchedName}
 	draft.Instructions = "Inspect the original observed source."
-	var existing *protocol.Session
+	var existing *protocol.SessionInfo
 	if follow {
-		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original analysis", Workspace: &workspace.Ref}, "original-work").(*protocol.Session)
+		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original analysis", WorkspaceID: workspace.ID}, "original-work").(*protocol.SessionInfo)
 		draft.TargetSessionId = &existing.ID
 	} else {
 		draft.Provider, draft.Model = new(cfg.defaultSelection.Provider()), new(cfg.defaultSelection.Model())
@@ -108,7 +109,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	if err := os.WriteFile(path, []byte("external source edit"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	var accepted protocol.StartRunResponse
+	var accepted protocol.Started
 	select {
 	case accepted = <-fault.opening:
 	case <-time.After(10 * time.Second):
@@ -121,27 +122,25 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		if len(values) != 1 {
 			return false
 		}
-		if values[0].Accepted {
+		if values[0].Destination != nil {
 			t.Fatal("lost opening invented private acceptance")
 		}
 		pending := capture(values[0].Id)
-		if pending.Accepted || pending.AdmittedRunId != nil {
+		if pending.Destination != nil {
 			t.Fatal("pending detail invented an admitted Run")
 		}
 		original = pending.Capture
 		return true
 	})
-	plannedRun := accepted.RunID
 	if original.Trigger.Title != draft.Title {
 		t.Fatalf("captured title differs from the configured title: %q", original.Trigger.Title)
 	}
 	if follow {
-		plannedRun = ""
-		if original.SessionId != existing.ID {
+		if original.Trigger.TargetSessionId == nil || *original.Trigger.TargetSessionId != existing.ID || accepted.SessionID != existing.ID {
 			t.Fatal("continued source went to another Session")
 		}
 	}
-	if original.RunId != plannedRun || original.Invocation.Origin != string(extension.Automatic) || original.Invocation.Target.Reference != installed.ID || original.Kind != "changed" {
+	if accepted.SessionID == "" || accepted.RunID == "" || original.Invocation.Origin != string(extension.Automatic) || original.Invocation.Target.Reference != installed.ID || original.Kind != "changed" {
 		t.Fatalf("capture differs from canonical opening: %+v %+v", original, accepted)
 	}
 	if follow {
@@ -154,18 +153,18 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}), "disable-source")
 	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseDisabled, 3) })
 	if follow {
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunID}, "").(*protocol.RunRef)
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunID), "").(*protocol.RunDetail).Run
 		if run.Outcome != nil || calls.Load() != 1 {
 			t.Fatalf("disabling observation ended active work: %+v calls=%d", run.Outcome, calls.Load())
 		}
 		close(releaseFirst)
 	}
 	wait(func() bool {
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunID}, "").(*protocol.RunRef)
-		if run.SessionID != original.SessionId {
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunID), "").(*protocol.RunDetail).Run
+		if run.SessionID != accepted.SessionID {
 			t.Fatal("canonical Run belongs to another captured Session")
 		}
-		return run.Outcome != nil && run.Outcome.Type == runoutcome.Completed
+		return run.Outcome != nil && run.Outcome.Kind == runoutcome.Completed
 	})
 	modelInput := input.Load().(string)
 	if calls.Load() != 1 || !strings.Contains(modelInput, draft.Instructions) || !strings.Contains(modelInput, watchedName) ||
@@ -174,18 +173,18 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	wait(func() bool { values := events(); return len(values) == 1 && values[0].Accepted })
+	wait(func() bool { values := events(); return len(values) == 1 && values[0].Destination != nil })
 	values := events()
 	settled := capture(values[0].Id)
-	if !settled.Accepted || settled.AdmittedRunId == nil || *settled.AdmittedRunId != accepted.RunID {
+	if settled.Destination == nil || settled.Destination.RunId != accepted.RunID || settled.Destination.SessionId != accepted.SessionID {
 		t.Fatalf("accepted detail did not expose its admitted Run %q", accepted.RunID)
 	}
-	if !reflect.DeepEqual(settled.Capture, original) || values[0].RunId != accepted.RunID || calls.Load() != 1 {
+	if !reflect.DeepEqual(settled.Capture, original) || values[0].Destination.RunId != accepted.RunID || calls.Load() != 1 {
 		t.Fatalf("recovery changed intent or reexecuted the accepted Run: %+v calls=%d", values, calls.Load())
 	}
 	if follow {
-		recovered := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: existing.ID}, "").(*protocol.Session)
-		if recovered.Provider != existing.Provider || recovered.Model != existing.Model {
+		recovered := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: existing.ID}, "").(*protocol.SessionInfo)
+		if !reflect.DeepEqual(recovered.Defaults, existing.Defaults) {
 			t.Fatal("continuation changed the Session default")
 		}
 	}
@@ -205,11 +204,11 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	}
 	wait(func() bool {
 		values := events()
-		if len(values) != 2 || !values[0].Accepted || values[0].RunId == accepted.RunID || follow && values[0].SessionId != original.SessionId {
+		if len(values) != 2 || values[0].Destination == nil || values[0].Destination.RunId == accepted.RunID || follow && values[0].Destination.SessionId != accepted.SessionID {
 			return false
 		}
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: values[0].RunId}, "").(*protocol.RunRef)
-		return run.Outcome != nil && run.Outcome.Type == runoutcome.Completed
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, values[0].Destination.RunId), "").(*protocol.RunDetail).Run
+		return run.Outcome != nil && run.Outcome.Kind == runoutcome.Completed
 	})
 	if calls.Load() != 2 {
 		t.Fatalf("rearmed observation executed %d total model calls, want 2", calls.Load())

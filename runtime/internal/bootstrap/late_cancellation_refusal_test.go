@@ -104,18 +104,16 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	endpoint := host.Endpoint()
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancellation racing natural completion",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancellation racing natural completion",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "complete the original Run"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "complete the original Run"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	terminal := collectRunEvents(events)
+	terminal := events
 	waitForSignal(t, entered, "the original Run's model")
 	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF outcome ON runs
 		WHEN NEW.outcome = 'completed'
@@ -130,7 +128,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 				SELECT RAISE(ABORT, 'refused original cancellation response');
 			END`)
 	}
-	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: activeRootCancelReason}
+	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
 	key := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
 	original := make(chan protocol.OperationResult, 1)
 	go func() { original <- endpoint.Invoke(ctx, delivery.RunsCancel, request, key) }()
@@ -150,8 +148,8 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	releaseCommit()
 	if refuseWrite {
 		waitForSignal(t, writeFailed, "SQLite's refusal of the original cancellation response")
-		value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-		if err != nil || value.Status != protocol.RunStatusRunning || value.Outcome != nil {
+		value, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+		if err != nil || value.Run.Status != protocol.RunStatusRunning || value.Run.Outcome != nil {
 			t.Fatalf("the Run's terminal escaped the refused receipt transaction: %+v, %v", value, err)
 		}
 		if scopeRootCompleted(readWaitingChildScopeLog(t, home)) {
@@ -159,9 +157,9 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 		}
 		questionCrashDatabase(t, home, "DROP TRIGGER refuse_live_cancellation_response")
 	}
-	waitForRunEvents(t, terminal, "the original natural Run completion")
-	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, terminal, "the original natural Run completion")
+	run, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("the original Run's natural completion was replaced: %+v, %v", run, err)
 	}
 	history := readWaitingChildScopeLog(t, home)
@@ -176,7 +174,7 @@ func testLateCancellationRefusal(t *testing.T, refuseWrite bool) {
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER gate_natural_exit_before_cancel")
 	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the original Run is already completed"))
-	if err := cold.DeleteSession(ctx, session.ID); err != nil {
+	if _, err := cold.DeleteSession(ctx, deletionRequest(t, cold, session.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if result := restarted.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(result.Failure, protocol.ErrRunFinished) {

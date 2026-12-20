@@ -97,7 +97,7 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 	reserved, proceed := make(chan struct{}), make(chan struct{})
 	defer close(proceed)
 	gate := cancellationReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: activeChildCancelCrashStore{ReplayStore: gate, path: path},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -105,30 +105,28 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.CancelRunRequest{RunID: child.ID, Reason: activeChildCancelReason}
+	request := saveCancelRequest(t, path, cancelRequest(t, api, child.ID, activeChildCancelReason))
 	options := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: activeChildCancelKey}
 	reserveCompetingCancellation(t, ctx, endpoint, request, options, reserved)
 	reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, options)
 	t.Fatalf("the active child did not reach the receipt cut: %+v", reply.Failure)
 }
 
-func startCancelableActiveChild(t *testing.T, ctx context.Context, api *delivery.Handler, entered <-chan struct{}, home string) protocol.RunRef {
+func startCancelableActiveChild(t *testing.T, ctx context.Context, api *protocolFixture, entered <-chan struct{}, home string) protocol.Run {
 	t.Helper()
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "cancel a live delegate",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live delegate",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "start the delegate"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "start the delegate"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = collectRunEvents(events)
+	_ = events
 	waitForSignal(t, entered, "the active child model")
-	listed, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeDescendants: true})
+	listed, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +136,7 @@ func startCancelableActiveChild(t *testing.T, ctx context.Context, api *delivery
 		}
 	}
 	t.Fatalf("no original running child in %+v", listed.Data)
-	return protocol.RunRef{}
+	return protocol.Run{}
 }
 
 func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
@@ -151,15 +149,15 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reply struct {
-		Value *protocol.CancelRunResponse `json:"value"`
+		Value *protocol.Cancellation `json:"value"`
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
 		t.Fatal(err)
 	}
 	want := reply.Value
-	if want == nil || want.RootRun == nil || want.Type != protocol.CancelRunChild ||
-		want.Run.Outcome == nil || want.Run.Outcome.Type != runoutcome.Canceled ||
-		want.Run.Outcome.Detail != activeChildCancelReason {
+	if want == nil || want.State != protocol.CancellationAlreadyEnded ||
+		want.Outcome == nil || want.Outcome.Kind != runoutcome.Canceled ||
+		want.Outcome.Detail != activeChildCancelReason {
 		t.Fatalf("the original result was not a confirmed child cancellation: %s", data)
 	}
 	if controls := childHostCancelControls(readWaitingChildScopeLog(t, home)); controls != 1 {
@@ -168,18 +166,18 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, newReplyStub("never re-run the old child"))
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	terminal, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.Run.ID})
-	if err != nil || terminal.Outcome == nil || terminal.Outcome.Type != runoutcome.Canceled {
+	terminal, err := api.GetRun(ctx, getRunRequest(t, api, want.RunID))
+	if err != nil || terminal.Run.Outcome == nil || terminal.Run.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("the canceled child did not survive restart: %+v, %v", terminal, err)
 	}
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: want.RootRun.ID})
-	if err != nil || root.Status != protocol.RunStatusFinished || root.Status == want.RootRun.Status {
+	root, err := api.GetRun(ctx, getRunRequest(t, api, terminal.Run.RootRunID))
+	if err != nil || root.Run.Status != protocol.RunStatusFinished || terminal.Run.ParentRunID == "" {
 		t.Fatalf("the parent did not move beyond the original cancellation response: %+v, %v", root, err)
 	}
-	if err := api.DeleteSession(ctx, terminal.SessionID); err != nil {
+	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, terminal.Run.SessionID)); err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.CancelRunRequest{RunID: want.Run.ID, Reason: activeChildCancelReason}
+	request := loadCancelRequest(t, path)
 	options := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: activeChildCancelKey}
 	endpoint := host.Endpoint()
 	assertCompetingCancellationRefused(t, ctx, endpoint, request, options)
@@ -187,7 +185,7 @@ func TestActiveChildCancellationRecoversItsOriginalReceipt(t *testing.T) {
 	if reply := endpoint.Invoke(ctx, delivery.RunsCancel, request, limited); !errors.Is(reply.Failure, protocol.ErrCapabilityNotNeg) {
 		t.Fatalf("pending child receipt replay bypassed capability negotiation: %+v", reply)
 	}
-	got, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
+	got, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
 	if err != nil {
 		t.Fatalf("the original child receipt was lost: %v", err)
 	}
@@ -211,21 +209,19 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 		WHEN NEW.kind = OLD.kind AND length(NEW.payload) > 0
 		BEGIN SELECT RAISE(ABORT, 'active child cancellation receipt refused'); END`)
 	refusal := &cancellationReceiptRefusalStore{ReplayStore: stores.Idempotency, refused: make(chan struct{})}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: refusal, ValidateStorage: stores.ValidateDirectory,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.CancelRunRequest{RunID: child.ID, Reason: activeChildCancelReason}
+	request := cancelRequest(t, api, child.ID, activeChildCancelReason)
 	options := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: activeChildCancelKey}
 	replies := make(chan protocol.OperationResult, 1)
 	go func() { replies <- endpoint.Invoke(ctx, delivery.RunsCancel, request, options) }()
 	waitForSignal(t, refusal.refused, "SQLite refusal of the active child cancellation receipt")
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, SessionID: child.SessionID, RunID: child.ParentRunID},
-	})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +232,7 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 			break
 		}
 	}
-	if parentItem == nil || parentItem.Status != protocol.ItemStatusRunning {
+	if parentItem == nil || parentItem.State != protocol.ItemOpen {
 		t.Fatalf("the spawning Item escaped its rolled-back receipt transaction: %+v", parentItem)
 	}
 	select {
@@ -257,9 +253,9 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 	if result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	reply := result.Value.(*protocol.CancelRunResponse)
-	if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-		reply.RootRun == nil || reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
+	reply := result.Value.(*protocol.Cancellation)
+	if reply.RunID != child.ID || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+		reply.State != protocol.CancellationAlreadyEnded {
 		t.Fatalf("unexpected original child or parent snapshot after retry: %+v", reply)
 	}
 }

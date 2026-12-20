@@ -111,8 +111,8 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 	assertAbandonedCancellationRollsBackOnReceiptRefusal(t, home, request, model)
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
-	value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
-	if err != nil || value.Outcome == nil || value.Outcome.Type != runoutcome.Lost {
+	value, err := api.GetRun(ctx, getRunRequest(t, api, request.RunID))
+	if err != nil || value.Run.Outcome == nil || value.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the Run had no confirmed terminal result after its writer died: %+v, %v", value, err)
 	}
 	key := protocol.CallMetadata{IdempotencyKey: activeRootCancelKey}
@@ -120,7 +120,7 @@ func TestScopeRootCancellationSettlesItsOriginalKeyAfterProcessExit(t *testing.T
 	if !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("recovery did not settle the original cancellation as unconfirmed: %+v", result)
 	}
-	if err := api.DeleteSession(ctx, value.SessionID); err != nil {
+	if _, err := api.DeleteSession(ctx, deletionRequest(t, api, value.Run.SessionID)); err != nil {
 		t.Fatal(err)
 	}
 	if replayed := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, key); !errors.Is(replayed.Failure, protocol.ErrInternalError) {
@@ -158,8 +158,8 @@ func assertAbandonedCancellationRollsBackOnReceiptRefusal(t *testing.T, home str
 		t.Fatalf("startup did not observe the refusal of the original receipt: %v", err)
 	}
 	ctx := protocolLifecycleContext(t.Context())
-	value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: request.RunID})
-	if err != nil || value.Status != protocol.RunStatusRunning || value.Outcome != nil {
+	value, err := api.GetRun(ctx, getRunRequest(t, api, request.RunID))
+	if err != nil || value.Run.Status != protocol.RunStatusRunning || value.Run.Outcome != nil {
 		t.Fatalf("Run loss escaped its rolled-back receipt transaction: %+v, %v", value, err)
 	}
 	history := readWaitingChildScopeLog(t, home)

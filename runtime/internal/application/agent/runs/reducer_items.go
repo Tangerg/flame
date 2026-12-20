@@ -184,7 +184,6 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 	return nil
 }
 
-// The native message retains the original source. Only inline images are rendered as bytes.
 func assistantMediaBlock(value *media.Media) transcript.ContentBlock {
 	kind := value.Type()
 	label := string(kind)
@@ -200,7 +199,10 @@ func assistantMediaBlock(value *media.Media) transcript.ContentBlock {
 	if kind.TopLevel() == media.TopLevelImage {
 		return transcript.ContentBlock{Kind: transcript.ImageContent, MediaType: string(kind), Bytes: value.Source.Bytes}
 	}
-	return transcript.ContentBlock{Kind: transcript.TextContent, Text: fmt.Sprintf("[%s, %d bytes]", label, len(value.Source.Bytes))}
+	if kind != "" {
+		return transcript.ContentBlock{Kind: transcript.AttachmentContent, MediaType: string(kind), Bytes: value.Source.Bytes}
+	}
+	return transcript.ContentBlock{Kind: transcript.AttachmentContent, MediaType: "application/octet-stream", Bytes: value.Source.Bytes}
 }
 
 func (r *reducer) admitToolStart(e ToolCallStarted) error {
@@ -234,7 +236,7 @@ func (r *reducer) toolStart(e ToolCallStarted) (*openTool, []ProjectionEvent, er
 	if err != nil {
 		return nil, nil, err
 	}
-	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, Input: e.Input}
+	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, SourceFingerprint: e.SourceFingerprint, Input: e.Input}
 	item, reused, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
 	if err != nil {
 		return nil, nil, err
@@ -362,8 +364,5 @@ func (r *reducer) planSnapshot(e PlanUpdated) reduction {
 }
 
 func (r *reducer) planState(state plan.State) PlanSnapshot {
-	return PlanSnapshot{
-		SessionID: r.cfg.Opened.SessionID(), Steps: state.Steps(),
-		Revision: state.Revision(), UpdatedAt: state.UpdatedAt(),
-	}
+	return PlanSnapshot{SessionID: r.cfg.Opened.SessionID(), State: state}
 }

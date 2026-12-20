@@ -16,6 +16,7 @@ import (
 )
 
 type runAccountingRow struct {
+	Partial          bool                    `json:"partial,omitzero"`
 	Total            *runTotalsRow           `json:"total,omitzero"`
 	ByModel          map[string]runTotalsRow `json:"byModel,omitempty"`
 	UnreportedModels []string                `json:"unreportedModels,omitempty"`
@@ -107,6 +108,7 @@ func runMetricsRow(metrics rundomain.Metrics) (metricsValues, error) {
 func encodeRunUsage(metrics rundomain.Metrics) (string, error) {
 	var row runAccountingRow
 	if usage, reported := metrics.Usage(); reported {
+		row.Partial = metrics.Partial()
 		if parts := usage.ByModel(); parts != nil {
 			row.ByModel = make(map[string]runTotalsRow, len(parts))
 			for model, totals := range parts {
@@ -242,17 +244,18 @@ func scanRunForRecovery(row scanRow) (rundomain.Run, error) {
 	return scanRunRow(row, allowMissingPendingSet)
 }
 
-func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy) (rundomain.Run, error) {
+func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (rundomain.Run, error) {
 	var r runRow
-	if err := row.Scan(
+	columns := []any{
 		&r.ID, &r.SessionID,
 		&r.SpawnedByItemID, &r.ParentRunID, &r.RootRunID,
 		&r.ActiveSegmentID, &r.Outcome,
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
 		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens, &r.UnresolvedEffects,
-		&r.Capabilities, &r.MaxModelCalls,
+		&r.Capabilities, &r.MaxModelCalls, &r.Generation,
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
-	); err != nil {
+	}
+	if err := row.Scan(append(columns, extra...)...); err != nil {
 		return rundomain.Run{}, fmt.Errorf("scan run row: %w", err)
 	}
 	snapshot, err := r.snapshot()
@@ -290,6 +293,7 @@ type runRow struct {
 	MessageMark   sql.NullInt64
 	Capabilities  string
 	MaxModelCalls int64
+	Generation    string
 	DurationNs    int64
 	CreatedAt     int64
 	FinishedAt    int64
@@ -318,6 +322,10 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 	if err != nil {
 		return runRow{}, err
 	}
+	generation, err := encodeStoredJSON(value.Generation())
+	if err != nil {
+		return runRow{}, err
+	}
 	lineage, selection := value.Lineage(), value.ModelSelection()
 	return runRow{
 		ID: value.ID(), SessionID: value.SessionID(), SpawnedByItemID: lineage.SpawnedByItemID(),
@@ -326,9 +334,9 @@ func encodeTerminalRun(value rundomain.Run) (runRow, error) {
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: encodedEnding,
 		Steps: metrics.steps, DurationNs: metrics.durationNs, Usage: metrics.usage,
 		ContextTokens: value.ContextTokens(), UnresolvedEffects: effects, Capabilities: capabilities,
-		MaxModelCalls: value.MaxModelCalls(),
-		MessageMark:   messageMarkValue(value.MessageMark()),
-		CreatedAt:     value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
+		MaxModelCalls: value.MaxModelCalls(), Generation: string(generation),
+		MessageMark: messageMarkValue(value.MessageMark()),
+		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
 	}, nil
 }
 
@@ -336,6 +344,10 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	lineage, err := rundomain.NewLineage(r.SpawnedByItemID, r.ParentRunID, r.RootRunID)
 	if err != nil {
 		return rundomain.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
+	}
+	var generation rundomain.Generation
+	if err := decodeStoredJSON([]byte(r.Generation), &generation); err != nil {
+		return rundomain.Snapshot{}, fmt.Errorf("decode run %q generation: %w", r.ID, err)
 	}
 	capabilities, err := decodeRunCapabilities(r.Capabilities)
 	if err != nil {
@@ -361,8 +373,8 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
 		Metrics: metrics, ContextTokens: r.ContextTokens, Capabilities: capabilities,
-		MaxModelCalls: r.MaxModelCalls,
-		CreatedAt:     time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
+		MaxModelCalls: r.MaxModelCalls, Generation: generation,
+		CreatedAt: time.Unix(0, r.CreatedAt).UTC(), UpdatedAt: time.Unix(0, r.UpdatedAt).UTC(),
 	}, nil
 }
 
@@ -395,7 +407,7 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 
 func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundomain.Metrics, error) {
 	if encoded == "" {
-		return rundomain.NewMetrics(nil, steps, duration)
+		return rundomain.RestoreMetrics(nil, false, steps, duration)
 	}
 	var row runAccountingRow
 	if err := decodeStoredJSON([]byte(encoded), &row); err != nil {
@@ -404,7 +416,7 @@ func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundom
 	var usage accounting.Usage
 	var err error
 	switch {
-	case row.UnreportedModels != nil && row.Total == nil && row.ByModel == nil:
+	case !row.Partial && row.UnreportedModels != nil && row.Total == nil && row.ByModel == nil:
 		return rundomain.RestoreUnreportedMetrics(row.UnreportedModels, steps, duration)
 	case row.Total != nil && row.ByModel == nil && row.UnreportedModels == nil:
 		totals, decodeErr := row.Total.totals()
@@ -428,7 +440,7 @@ func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundom
 	if err != nil {
 		return rundomain.Metrics{}, err
 	}
-	return rundomain.NewMetrics(&usage, steps, duration)
+	return rundomain.RestoreMetrics(&usage, row.Partial, steps, duration)
 }
 
 func (r runTotalsRow) totals() (accounting.Totals, error) {

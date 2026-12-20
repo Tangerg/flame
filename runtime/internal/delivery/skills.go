@@ -9,12 +9,12 @@ import (
 )
 
 const (
-	SkillsDiscoveredGet    Name = "skills.discovered.get"
-	SkillsDiscoveredList   Name = "skills.discovered.list"
-	SkillsLibraryList      Name = "skills.library.list"
+	SkillsDiscoveredGet    Name = "skills.get"
+	SkillsDiscoveredList   Name = "skills.discover"
+	SkillsLibraryList      Name = "skills.library"
 	SkillsLibraryArchive   Name = "skills.library.archive"
 	SkillsLibraryRestore   Name = "skills.library.restore"
-	SkillsProposalsList    Name = "skills.proposals.list"
+	SkillsProposalsList    Name = "skills.proposals"
 	SkillsProposalsApprove Name = "skills.proposals.approve"
 	SkillsProposalsReject  Name = "skills.proposals.reject"
 )

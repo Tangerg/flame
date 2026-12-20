@@ -1,3 +1,9 @@
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+} from "@flame/icons/react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { clsx } from "clsx";
 import {
@@ -12,12 +18,6 @@ import {
   type RefObject,
 } from "react";
 import { composeClassName } from "./class-name";
-import {
-  IconChevronDown,
-  IconChevronLeft,
-  IconChevronRight,
-  IconChevronUp,
-} from "./icons";
 import { ScrollShadow } from "./scroll-shadow";
 import { tabsVariants, type TabsVariants } from "./tabs.styles";
 
@@ -202,7 +202,7 @@ function TabsList({
             type="button"
             onClick={() => scrollBy(-1)}
           >
-            {vertical ? <IconChevronUp /> : <IconChevronLeft />}
+            {vertical ? <ChevronUp /> : <ChevronLeft />}
           </button>
           <button
             aria-label={vertical ? "Scroll tabs down" : "Scroll tabs right"}
@@ -212,7 +212,7 @@ function TabsList({
             type="button"
             onClick={() => scrollBy(1)}
           >
-            {vertical ? <IconChevronDown /> : <IconChevronRight />}
+            {vertical ? <ChevronDown /> : <ChevronRight />}
           </button>
         </div>
       )}

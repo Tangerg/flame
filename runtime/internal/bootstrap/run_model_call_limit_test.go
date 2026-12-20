@@ -1,8 +1,9 @@
 package bootstrap
 
 import (
+	json "encoding/json/v2"
 	"errors"
-	"fmt"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -27,14 +28,13 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	}.Call)}
 	host, api, _ := openProtocolRuntime(t, model)
 	meta := protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 		},
 	}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Run budget", Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Run budget", WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,16 +44,23 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 		})
 	}
 	startInput := func(limit int) []byte {
-		return fmt.Appendf(nil, `{"sessionId":%q,"input":[{"type":"text","text":"Delegate the work"}],"maxModelCalls":%d}`, session.ID, limit)
+		t.Helper()
+		data, err := json.Marshal(protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Delegate the work"}}, Options: &protocol.RunOptions{MaxModelCalls: new(int64(limit))}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
 	}
 	if invalid := start(startInput(0)); !errors.Is(invalid.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("zero budget was admitted: %v", invalid.Failure)
 	}
-	ack, stream, err := start(startInput(limit)).Stream[*protocol.StartRunResponse, protocol.RunEvent](string(delivery.RunsStart))
+	stream := observeBefore(t, ctx, api, session.ID)
+	ack, err := start(startInput(limit)).Response[*protocol.Started](string(delivery.RunsStart))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(stream), "budgeted child question")
+	stream.rootID = ack.RunID
+	awaitBoundary(t, stream, "budgeted child question")
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("provider calls before restart = %d, want 2", got)
 	}
@@ -61,51 +68,48 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, api, _ = openProtocolRuntime(t, model)
-	replay, err := start(startInput(limit)).Response[*protocol.StartRunResponse](string(delivery.RunsStart))
+	replay, err := start(startInput(limit)).Response[*protocol.Started](string(delivery.RunsStart))
 	if err != nil || *replay != *ack {
 		t.Fatalf("retried start changed the accepted Run: %+v, %v", replay, err)
 	}
 	if changed := start(startInput(limit + 1)); !errors.Is(changed.Failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("retry changed the accepted Run's budget: %v", changed.Failure)
 	}
-	interrupts, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: ack.RunID})
-	if err != nil || len(interrupts.Data) != 1 || len(interrupts.Data[0].Interrupts) != 1 {
+	interrupts, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: ack.RunID})
+	if err != nil || len(interrupts.Data) != 1 {
 		t.Fatalf("reopened tree lost the child question: %+v, %v", interrupts, err)
 	}
-	question := interrupts.Data[0].Interrupts[0]
+	question := interrupts.Data[0]
 	resume := func() protocol.OperationResult {
-		return host.Endpoint().Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{
-			RunID: ack.RunID, Responses: []protocol.InterruptResponse{{
-				ItemID:   question.ItemID,
-				Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-			}},
-		}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "budgeted-resume"})
+		return host.Endpoint().Invoke(t.Context(), delivery.RunsRespond, replyTo(question, "Yes"), protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "budgeted-resume"})
 	}
-	resumed, stream, err := resume().Stream[*protocol.ResumeRunResponse, protocol.RunEvent](string(delivery.RunsResume))
+	stream = observeBefore(t, ctx, api, session.ID)
+	stream.rootID = ack.RunID
+	resumed, err := resume().Response[*protocol.Responded](string(delivery.RunsRespond))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(stream), "budget exhaustion")
-	again, err := resume().Response[*protocol.ResumeRunResponse](string(delivery.RunsResume))
-	if err != nil || again.RunID != resumed.RunID || again.SegmentID != resumed.SegmentID {
+	awaitBoundary(t, stream, "budget exhaustion")
+	again, err := resume().Response[*protocol.Responded](string(delivery.RunsRespond))
+	if err != nil || !reflect.DeepEqual(again, resumed) {
 		t.Fatalf("retry replaced the accepted continuation: %+v, %v", again, err)
 	}
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: ack.RunID})
+	finished, err := api.GetRun(ctx, getRunRequest(t, api, ack.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Failed || finished.Outcome.Error == nil {
-		t.Fatalf("root did not stop with a definite failure: %+v", finished.Outcome)
+	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed || finished.Run.Outcome.Problem == nil {
+		t.Fatalf("root did not stop with a definite failure: %+v", finished.Run.Outcome)
 	}
-	if finished.Outcome.Error.Type != protocol.ProblemModelCallLimit || finished.MaxModelCalls != limit || finished.Metrics.Steps != 1 {
-		t.Fatalf("root limit = %d, steps = %d, failure = %+v", finished.MaxModelCalls, finished.Metrics.Steps, finished.Outcome.Error)
+	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.CallsUsed != limit || finished.Steps != 1 {
+		t.Fatalf("root options = %+v, steps = %d, failure = %+v", finished.Options, finished.Steps, finished.Run.Outcome.Problem)
 	}
-	childRun, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: question.RunID})
-	if err != nil || childRun.Outcome == nil || childRun.Outcome.Type != runoutcome.Completed || childRun.Metrics.Steps != 2 {
+	childRun, err := api.GetRun(ctx, getRunRequest(t, api, question.RunID))
+	if err != nil || childRun.Run.Outcome == nil || childRun.Run.Outcome.Kind != runoutcome.Completed || childRun.Steps != 2 {
 		t.Fatalf("child could not use the remaining original budget: %+v, %v", childRun, err)
 	}
 	catalog, err := api.GetSession(ctx, session.ID)
-	if err != nil || len(catalog.ChildFailures) != 0 {
+	if err != nil || catalog.HasFailedChild {
 		t.Fatalf("successful child appeared as a failure: %+v, %v", catalog, err)
 	}
 	if got := calls.Load(); got != limit {
@@ -118,9 +122,9 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if _, err := callSessionImport(ctx, host.Endpoint(), *saved.Artifact); err != nil {
 		t.Fatal(err)
 	}
-	retained, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: ack.RunID})
-	if err != nil || retained.MaxModelCalls != limit || retained.Outcome == nil ||
-		retained.Outcome.Error == nil || retained.Outcome.Error.Type != protocol.ProblemModelCallLimit {
+	retained, err := api.GetRun(ctx, getRunRequest(t, api, ack.RunID))
+	if err != nil || retained.Options.MaxModelCalls == nil || *retained.Options.MaxModelCalls != limit || retained.Run.Outcome == nil ||
+		retained.Run.Outcome.Problem == nil || retained.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit {
 		t.Fatalf("portable history lost the original limit or refusal: %+v, %v", retained, err)
 	}
 }
@@ -144,59 +148,107 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	}.Call)}
 	host, api, _ := openProtocolRuntime(t, model)
 	meta := protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 		},
 	}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title: "Delegated failure", Workspace: &protocol.WorkspaceRef{Path: workspace},
+		Title: "Delegated failure", WorkspaceID: testWorkspaceID(t, api, workspace),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	change := protocol.SetSessionDefaultsRequest{
+		SessionID: session.ID, Version: session.Defaults.Version, MaxModelCalls: protocol.Set(int64(1)),
+	}
+	setLimit := func() *protocol.SessionDefaults {
+		result := host.Endpoint().Invoke(ctx, delivery.SessionsSetDefaults, change, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "catalog-child-limit"})
+		saved, err := result.Response[*protocol.SessionDefaults](string(delivery.SessionsSetDefaults))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	saved := setLimit()
+	if saved.MaxModelCalls != 1 || saved.Version == session.Defaults.Version || saved.Version != setLimit().Version {
+		t.Fatalf("default budget was not committed once: %+v", saved)
+	}
+	stream := observeBefore(t, ctx, api, session.ID)
 	result := host.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Delegate the work."}},
-		MaxModelCalls: new(int64(1)),
+		Target: existingTarget(&stream.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Delegate the work."}},
 	}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "catalog-child-failure"})
-	ack, stream, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](string(delivery.RunsStart))
+	ack, err := result.Response[*protocol.Started](string(delivery.RunsStart))
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(stream), "delegated budget failure")
+	stream.rootID = ack.RunID
+	awaitBoundary(t, stream, "delegated budget failure")
 
-	page, err := api.ListSessions(ctx, protocol.ListSessionsRequest{IDPrefix: session.ID})
-	if err != nil || len(page.Data) != 1 || len(page.Data[0].ChildFailures) != 1 {
+	page, err := api.ListSessions(ctx, protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(true)})
+	if err != nil || len(page.Data) != 1 || !page.Data[0].HasFailedChild || page.Data[0].LastRootID != ack.RunID {
 		t.Fatalf("expected one child failure in the Session catalog: %+v, %v", page, err)
 	}
-	failure := page.Data[0].ChildFailures[0]
-	if failure.RootRunID != ack.RunID || failure.TaskLabel != label || failure.Type != runoutcome.Failed {
-		t.Fatalf("catalog lost child identity or label: %+v", failure)
+	clean, err := api.ListSessions(ctx, protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(false)})
+	if err != nil || len(clean.Data) != 0 {
+		t.Fatalf("session with a delegated failure passed the no-failure filter: %+v, %v", clean, err)
+	}
+	failedChild := func(t *testing.T, id string) protocol.Run {
+		t.Helper()
+		children, err := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: id, IncludeChildren: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var failed []protocol.Run
+		for _, run := range children.Data {
+			if run.ParentRunID != "" && run.Outcome != nil && run.Outcome.Kind == runoutcome.Failed {
+				failed = append(failed, run)
+			}
+		}
+		if len(failed) != 1 {
+			t.Fatalf("child failures: %+v", failed)
+		}
+		child := failed[0]
+		if child.TaskLabel != label {
+			t.Fatalf("failed child lost label: %+v", child)
+		}
+		launch, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
+		if err != nil || !slices.ContainsFunc(launch.Data, func(item protocol.Item) bool {
+			var args map[string]any
+			return item.ID == child.SpawnedByItemID && item.Body.Tool != nil && json.Unmarshal(item.Body.Arguments, &args) == nil && args["summary"] == label
+		}) {
+			t.Fatalf("lost launch label for child %q: %+v %v", child.ID, launch, err)
+		}
+		return child
+	}
+	failure := failedChild(t, session.ID)
+	if failure.RootRunID != ack.RunID {
+		t.Fatalf("failure belongs to another tree: %+v", failure)
 	}
 	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
-		SessionID: session.ID, IncludeDescendants: true,
-		ItemReadWindow: protocol.ItemReadWindow{ItemByteLimit: new(1)},
+		SessionID: session.ID, IncludeChildren: new(true),
+		ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(1)},
 	})
-	if err != nil || snapshot.BeforeItems == "" || len(snapshot.Session.ChildFailures) != 1 ||
-		snapshot.Session.ChildFailures[0] != failure {
+	if err != nil || snapshot.Items.NextCursor == "" || !snapshot.Info.HasFailedChild || snapshot.Info.LastRootID != failure.RootRunID {
 		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
 	}
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: ack.RunID},
-	})
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: ack.SessionKey, RunID: ack.RunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(items.Runs, func(run protocol.RunRef) bool { return run.ID == failure.RunID }) {
-		t.Fatalf("the launch Item lost its child before the first model call: %+v", items.Runs)
+	if !slices.ContainsFunc(items.Data, func(item protocol.Item) bool {
+		return item.ID == failure.SpawnedByItemID && slices.Contains(item.Body.ChildIDs, failure.ID)
+	}) {
+		t.Fatalf("the launch Item lost its child before the first model call: %+v", items.Data)
 	}
 	trajectory, err := api.ExportTrajectory(ctx, protocol.ExportTrajectoryRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(trajectory.Trajectory.Session.ChildFailures, page.Data[0].ChildFailures) {
-		t.Errorf("trajectory Session failures = %+v, want %+v", trajectory.Trajectory.Session.ChildFailures, failure)
+	if !slices.ContainsFunc(trajectory.Trajectory.Runs, func(value protocol.RunRef) bool {
+		return value.ID == failure.ID && value.ParentRunID == failure.ParentRunID && value.SessionID == failure.SessionID && value.RootRunID == failure.RootRunID && value.SpawnedByItemID == failure.SpawnedByItemID && value.Model == failure.Model.Model && value.Provider == failure.Model.Provider && value.Status == failure.Status && value.CreatedAt.Equal(failure.CreatedAt) && value.FinishedAt.Equal(failure.FinishedAt) && reflect.DeepEqual(value.Outcome, failure.Outcome)
+	}) {
+		t.Fatalf("trajectory lost failed child %q", failure.ID)
 	}
 	preview, err := api.PreviewSessionFork(ctx, protocol.PreviewSessionForkRequest{SessionID: session.ID})
 	if err != nil {
@@ -207,19 +259,19 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		worktree *protocol.ForkWorktreeConfirmation
 	}{{"session", nil}, {"worktree", &preview.Worktree}} {
 		t.Run(tc.name, func(t *testing.T) {
-			fork, err := host.Endpoint().Invoke(ctx, delivery.Name("sessions.fork"), protocol.ForkSessionRequest{
+			fork, err := host.Endpoint().Invoke(ctx, delivery.Name("history.fork"), protocol.ForkSessionRequest{
 				SessionID: session.ID, Worktree: tc.worktree,
-			}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "fork-child-failure-" + t.Name()}).Response[*protocol.Session]("sessions.fork")
+			}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "fork-child-failure-" + t.Name()}).Response[*protocol.Session]("history.fork")
 			if err != nil {
 				t.Fatal(err)
 			}
 			savedFork, err := api.GetSession(ctx, fork.ID)
-			if err != nil || len(savedFork.ChildFailures) != 1 || savedFork.ChildFailures[0].RunID == failure.RunID ||
-				savedFork.ChildFailures[0].RootRunID == failure.RootRunID || savedFork.ChildFailures[0].TaskLabel != label {
-				t.Fatalf("forked history lost the remapped child failure: %+v, %v", savedFork, err)
+			if err != nil || !savedFork.HasFailedChild || savedFork.Session != *fork {
+				t.Fatalf("forked session and receipt differ: %+v %+v %v", fork, savedFork, err)
 			}
-			if !slices.Equal(fork.ChildFailures, savedFork.ChildFailures) {
-				t.Errorf("fork receipt failures = %+v, want %+v", fork.ChildFailures, savedFork.ChildFailures)
+			child := failedChild(t, fork.ID)
+			if child.ID == failure.ID || child.RootRunID == failure.RootRunID || child.RootRunID != savedFork.LastRootID {
+				t.Fatalf("forked tree lost the remapped child failure: %+v", child)
 			}
 		})
 	}
@@ -228,14 +280,22 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		t.Fatal(err)
 	}
 	imported, err := callSessionImport(ctx, host.Endpoint(), *archive.Artifact)
-	if err != nil || !slices.Equal(imported.Session.ChildFailures, page.Data[0].ChildFailures) {
-		t.Errorf("import receipt lost the original child failure: %+v, %v", imported, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, run := range snapshot.Runs {
-		if run.ID == failure.RunID && run.Outcome != nil && run.Outcome.Error != nil &&
-			run.Outcome.Error.Type == protocol.ProblemModelCallLimit {
-			return
-		}
+	restored := failedChild(t, imported.Session.ID)
+	if restored.HistoryID == failure.HistoryID || restored.HistoryID != imported.Session.HistoryID {
+		t.Fatalf("restored child references the wrong history: %+v, imported %+v", restored, imported.Session)
 	}
-	t.Fatalf("the bounded snapshot could not open the recorded child failure: %+v", snapshot.Runs)
+	expected := failure
+	expected.HistoryID = imported.Session.HistoryID
+	if !reflect.DeepEqual(restored, expected) {
+		t.Errorf("import lost the original child failure: %+v, want %+v", restored, expected)
+	}
+	if len(snapshot.Items.Data) != 1 || snapshot.Items.Data[0].Body.Type != protocol.BodyDeferred || snapshot.Items.Data[0].Body.Content == nil {
+		t.Fatalf("bounded view did not provide a recoverable item: %+v", snapshot.Items)
+	}
+	if restored.Outcome == nil || restored.Outcome.Problem == nil || restored.Outcome.Problem.Code != protocol.ProblemModelCallLimit {
+		t.Fatalf("import lost budget failure: %+v", restored)
+	}
 }

@@ -1,7 +1,7 @@
 import { useAgent } from "@/features/agent/public/agent";
 import { iconGlyph } from "@/ui/icons/index";
 import {
-  type ApprovalRuleSummary,
+  type Rule,
   describeApprovalRuleTool,
   describeApprovalSubject,
   useApprovalRules,
@@ -83,7 +83,7 @@ const r = stylex.create({
 interface RemovalReview {
   generation: RuntimeConnectionGeneration;
   sessionId: string;
-  rules: readonly ApprovalRuleSummary[];
+  rules: readonly Rule[];
 }
 
 interface RemovalReceipt {
@@ -230,7 +230,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
                         >
                           {rule.decision === "deny" ? t("approvals.deny") : t("approvals.allow")}
                         </span>
-                        <span {...stylex.props(r.tool, face.mono)}>{rule.modelName}</span>
+                        <span {...stylex.props(r.tool, face.mono)}>{rule.tool.name}</span>
                         {rule.stale ? <Chip color="warning">{t("approvals.stale")}</Chip> : null}
                       </div>
                       <div {...stylex.props(r.details, vocab.muted, typeStep.uiSm)}>
@@ -244,7 +244,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
                         source.current.sessionId === sessionId &&
                         connection.connectionGeneration() === generation
                       }
-                      name={t("approvals.forget", { tool: rule.modelName })}
+                      name={t("approvals.forget", { tool: rule.tool.name })}
                       descriptionId={descriptionId}
                       pending={busy && removal?.kind === "rule" && removal.id === rule.id}
                       disabled={busy}
@@ -282,7 +282,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
   );
 }
 
-function ReviewScope({ rules, t }: { rules: readonly ApprovalRuleSummary[]; t: Translate }) {
+function ReviewScope({ rules, t }: { rules: readonly Rule[]; t: Translate }) {
   const allowed = rules.filter(({ decision }) => decision === "allow").length;
   const scopes = (["session", "workspace", "global"] as const).flatMap((scope) => {
     const count = rules.filter((rule) => rule.scope === scope).length;
@@ -346,11 +346,11 @@ function Literal({ text }: { text: string }) {
   return <span {...stylex.props(face.mono)}>{text}</span>;
 }
 
-function RuleDetails({ rule, t }: { rule: ApprovalRuleSummary; t: Translate }) {
+function RuleDetails({ rule, t }: { rule: Rule; t: Translate }) {
   const source = describeApprovalRuleTool(rule.tool);
   const subject = describeApprovalSubject(rule.subject, t);
   const parts: ReactNode[] = [t(`approvals.scope.${rule.scope}`)];
-  if (rule.dir) parts.push(<Literal text={rule.dir} />);
+  if (rule.scopeId) parts.push(<Literal text={rule.scopeId} />);
   if (source) parts.push(<Literal text={source} />);
   if (subject)
     parts.push(

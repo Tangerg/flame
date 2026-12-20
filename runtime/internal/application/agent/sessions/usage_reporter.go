@@ -3,61 +3,92 @@ package sessions
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"math"
+	"maps"
 	"slices"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/instant"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/samber/lo"
 )
 
-// The callback must not perform storage I/O while the snapshot owns the database
-// connection.
+var ErrUsageRange = errors.New("sessions: invalid usage range")
+
 type usageSource interface {
-	VisitEndpointInvocations(context.Context, identity.SessionID, time.Time, func(modelref.EndpointObservation) error) error
+	VisitEndpointInvocations(context.Context, identity.SessionID, time.Time, time.Time, func(modelref.EndpointObservation) error) error
 }
 
-type UsageCoverage struct {
-	ReportedCalls  int
-	PricedCalls    int
-	StartedCalls   int
-	CompletedCalls int
-	FailedCalls    int
-	UnknownCalls   int
+type UsageFilter struct {
+	SessionID       identity.SessionID
+	ProjectID       identity.ProjectID
+	RunID           identity.RunID
+	Provider, Model string
+	From, Until     time.Time
+	Zone            string
+	GroupBy         []string
 }
 
-func (c UsageCoverage) Calls() int {
-	return c.StartedCalls + c.CompletedCalls + c.FailedCalls + c.UnknownCalls
+type UsageKey struct {
+	Day, Provider, Model, Origin, SessionID, ProjectID string
+}
+
+func (k UsageKey) compare(other UsageKey) int {
+	return cmp.Or(cmp.Compare(k.Day, other.Day), cmp.Compare(k.Provider, other.Provider),
+		cmp.Compare(k.Model, other.Model), cmp.Compare(k.Origin, other.Origin),
+		cmp.Compare(k.SessionID, other.SessionID), cmp.Compare(k.ProjectID, other.ProjectID))
+}
+
+func (f UsageFilter) includes(call modelref.EndpointUsage) bool {
+	return (f.RunID.IsZero() || f.RunID == call.RunID) &&
+		(f.ProjectID.IsZero() || f.ProjectID == call.ProjectID) &&
+		(f.Provider == "" || call.Model.Provider() == f.Provider) &&
+		(f.Model == "" || call.Model.Model() == f.Model)
+}
+
+func (f UsageFilter) key(call modelref.EndpointUsage, zone *time.Location) UsageKey {
+	var key UsageKey
+	for _, dim := range f.GroupBy {
+		switch dim {
+		case "day":
+			key.Day = call.StartedAt.In(zone).Format(time.DateOnly)
+		case "provider":
+			key.Provider = call.Model.Provider()
+		case "model":
+			key.Model = call.Model.Model()
+		case "origin":
+			key.Origin = string(call.Origin)
+		case "session":
+			key.SessionID = call.SessionID.String()
+		case "project":
+			key.ProjectID = call.ProjectID.String()
+		}
+	}
+	return key
 }
 
 type UsageBucket struct {
-	Key          string
-	Usage        accounting.Totals
-	RecordedCost accounting.Cost
-	Coverage     UsageCoverage
+	UsageKey
+	Calls                                                   int
+	Possible, Settled, Failed, Unknown, Reported, Estimated int
+	Tokens                                                  accounting.Tokens
+	Estimate                                                accounting.Cost
 }
 
 type UsageReport struct {
-	Total        accounting.Totals
-	RecordedCost accounting.Cost
-	Coverage     UsageCoverage
-	ByModel      []UsageBucket
-}
-
-type UsageSummary struct {
-	UsageReport
-	ObservedAt time.Time
-	Since      time.Time
-	ByProvider []UsageBucket
-	ByDay      []UsageBucket
-	ByOrigin   []UsageBucket
-	ByScope    []UsageBucket
-	Sessions   int
-	Runs       int
+	Page              pagination.Page[UsageBucket]
+	Totals            UsageBucket
+	ObservedAt, Until time.Time
+	Zone              string
+	Sessions, Runs    int
 }
 
 type UsageDependencies struct {
@@ -80,170 +111,153 @@ func NewUsageReporter(deps UsageDependencies) (*UsageReporter, error) {
 	return &UsageReporter{source: deps.Source, now: deps.Now}, nil
 }
 
-func (r *UsageReporter) Session(ctx context.Context, sessionID identity.SessionID) (UsageReport, error) {
-	if err := sessionID.Validate(); err != nil {
-		return UsageReport{}, err
+func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cursor string) (UsageReport, error) {
+	const namespace = "usage.report"
+	var report UsageReport
+	if f.Zone == "" {
+		f.Zone = "UTC"
 	}
-	return r.collect(ctx, sessionID, time.Time{}, nil)
-}
-
-func (r *UsageReporter) Summary(ctx context.Context, period UsageSummaryPeriod) (UsageSummary, error) {
-	observedAt := r.now().UTC()
-	since, err := period.Since(observedAt)
+	zone, err := time.LoadLocation(f.Zone)
+	if err != nil || f.Zone == "Local" || instant.Validate(f.From, f.Until) != nil {
+		return report, ErrUsageRange
+	}
+	filters := []string{operation.ScopedKey(ctx, namespace), f.SessionID.String(), f.ProjectID.String(), f.RunID.String(), f.Provider, f.Model, f.From.UTC().Format(time.RFC3339Nano), f.Until.UTC().Format(time.RFC3339Nano), f.Zone}
+	filters = append(filters, f.GroupBy...)
+	key, err := pagination.Decode(cursor, namespace, filters)
 	if err != nil {
-		return UsageSummary{}, err
+		return report, err
 	}
-	providers, days, origins, scopes := usageGroups{}, usageGroups{}, usageGroups{}, usageGroups{}
+	report.ObservedAt = r.now().UTC()
+	var start UsageKey
+	if key != nil {
+		if len(key) != 3 {
+			return report, pagination.ErrInvalidCursor
+		}
+		at, err := time.Parse(time.RFC3339Nano, key[0])
+		if err != nil || at.After(report.ObservedAt) || instant.Validate(at) != nil || json.Unmarshal([]byte(key[1]), &start) != nil {
+			return report, pagination.ErrInvalidCursor
+		}
+		report.ObservedAt = at
+	}
+	report.Zone = f.Zone
+	report.Until = f.Until
+	if report.Until.IsZero() {
+		report.Until = report.ObservedAt
+	}
+	if !f.From.IsZero() && !f.From.Before(report.Until) {
+		return report, ErrUsageRange
+	}
+	groups := map[UsageKey]*usageAccumulator{}
 	sessions := map[identity.SessionID]struct{}{}
 	runs := map[identity.RunID]struct{}{}
-	report, err := r.collect(ctx, identity.SessionID{}, since, func(call modelref.EndpointUsage) error {
-		scope := usageScopeUnattached
-		if !call.SessionID.IsZero() {
-			sessions[call.SessionID] = struct{}{}
-			scope = usageScopeSession
-		}
-		if !call.RunID.IsZero() {
-			runs[call.RunID] = struct{}{}
-			scope = usageScopeRun
-		}
-		return addUsage(call, providers.bucket(call.Model.Provider()), days.bucket(call.StartedAt.UTC().Format(time.DateOnly)),
-			origins.bucket(string(call.Origin)), scopes.bucket(scope))
-	})
-	if err != nil {
-		return UsageSummary{}, err
-	}
-	return UsageSummary{
-		UsageReport: report, ObservedAt: observedAt, Since: since,
-		ByProvider: providers.bySpend(), ByDay: days.byKey(), ByOrigin: origins.byKey(), ByScope: scopes.byKey(),
-		Sessions: len(sessions), Runs: len(runs),
-	}, nil
-}
-
-const (
-	usageScopeUnattached = "unattached"
-	usageScopeSession    = "session"
-	usageScopeRun        = "run"
-)
-
-func (r *UsageReporter) collect(ctx context.Context, sessionID identity.SessionID, since time.Time, addSummaryGroups func(modelref.EndpointUsage) error) (UsageReport, error) {
-	var total usageAccumulator
-	models := usageGroups{}
-	err := r.source.VisitEndpointInvocations(ctx, sessionID, since, func(observation modelref.EndpointObservation) error {
+	total := newAccumulator(UsageKey{})
+	// A late settlement can change a bucket without moving its start time.
+	// Reject that continuation so one report cannot mix two sets of evidence.
+	digest := sha256.New()
+	err = r.source.VisitEndpointInvocations(ctx, f.SessionID, f.From, report.Until, func(observation modelref.EndpointObservation) error {
 		call, err := observation.Usage()
 		if err != nil {
 			return err
 		}
-		if err := addUsage(call, &total, models.bucket(call.Model.String())); err != nil {
+		if !f.includes(call) {
+			return nil
+		}
+		if !call.SessionID.IsZero() {
+			sessions[call.SessionID] = struct{}{}
+		}
+		if !call.RunID.IsZero() {
+			runs[call.RunID] = struct{}{}
+		}
+		if err := total.add(call); err != nil {
 			return err
 		}
-		if addSummaryGroups != nil {
-			return addSummaryGroups(call)
+		if len(f.GroupBy) == 0 {
+			return nil
 		}
-		return nil
+		fmt.Fprintf(digest, "%s:%s\n", call.ID, call.State)
+		k := f.key(call, zone)
+		if groups[k] == nil {
+			groups[k] = newAccumulator(k)
+		}
+		return groups[k].add(call)
 	})
 	if err != nil {
-		return UsageReport{}, err
+		return report, err
 	}
-	return UsageReport{Total: total.usage(), RecordedCost: total.cost, Coverage: total.coverage, ByModel: models.bySpend()}, nil
+	report.Sessions, report.Runs = len(sessions), len(runs)
+	report.Totals = total.bucket
+	seal := hex.EncodeToString(digest.Sum(nil))
+	keys := slices.SortedFunc(maps.Keys(groups), UsageKey.compare)
+	if key != nil {
+		index, found := slices.BinarySearchFunc(keys, start, UsageKey.compare)
+		if !found || seal != key[2] {
+			return report, pagination.ErrInvalidCursor
+		}
+		keys = keys[index+1:]
+	}
+	if len(keys) > limit {
+		keys = keys[:limit]
+		encoded, err := json.Marshal(keys[len(keys)-1])
+		if err != nil {
+			return report, err
+		}
+		report.Page.NextCursor, err = pagination.Encode(namespace, filters, []string{report.ObservedAt.Format(time.RFC3339Nano), string(encoded), seal})
+		if err != nil {
+			return report, err
+		}
+	}
+	for _, k := range keys {
+		report.Page.Rows = append(report.Page.Rows, groups[k].bucket)
+	}
+	return report, nil
 }
 
 type usageAccumulator struct {
-	tokens   accounting.Tokens
-	cost     accounting.Cost
-	coverage UsageCoverage
+	bucket UsageBucket
+	calls  map[string]struct{}
 }
 
-func addUsage(call modelref.EndpointUsage, buckets ...*usageAccumulator) error {
-	for _, bucket := range buckets {
-		if err := bucket.add(call); err != nil {
-			return fmt.Errorf("sessions: aggregate endpoint %q: %w", call.ID, err)
-		}
-	}
-	return nil
+func newAccumulator(key UsageKey) *usageAccumulator {
+	return &usageAccumulator{bucket: UsageBucket{UsageKey: key}, calls: make(map[string]struct{})}
 }
 
 func (u *usageAccumulator) add(call modelref.EndpointUsage) error {
-	next := *u
-	if next.coverage.Calls() == math.MaxInt {
-		return errors.New("usage call count overflows")
-	}
+	u.calls[call.CallerID] = struct{}{}
+	b := &u.bucket
+	b.Calls = len(u.calls)
+	b.Possible++
 	switch call.State {
-	case modelref.InvocationStarted:
-		next.coverage.StartedCalls++
 	case modelref.InvocationCompleted:
-		next.coverage.CompletedCalls++
+		b.Settled++
 	case modelref.InvocationFailed:
-		next.coverage.FailedCalls++
+		b.Failed++
 	case modelref.InvocationUnknown:
-		next.coverage.UnknownCalls++
+		b.Unknown++
+	case modelref.InvocationStarted:
+	default:
+		return errors.New("sessions: unknown endpoint outcome")
 	}
-
 	if call.Tokens != nil {
-		tokens, err := next.tokens.Add(*call.Tokens)
+		tokens, err := b.Tokens.Add(*call.Tokens)
 		if err != nil {
 			return err
 		}
-		next.tokens = tokens
-		next.coverage.ReportedCalls++
+		b.Tokens = tokens
+		b.Reported++
 	}
-	if _, priced := call.Cost.NanoUSD(); priced {
-		if next.coverage.PricedCalls == 0 {
-			next.cost = call.Cost
+	// The endpoint records the captured catalog price. No provider currently
+	// reports a bill, including when the estimated price is exactly zero.
+	if _, ok := call.Cost.NanoUSD(); ok {
+		if b.Estimated == 0 {
+			b.Estimate = call.Cost
 		} else {
-			sum, err := next.cost.Add(call.Cost)
+			sum, err := b.Estimate.Add(call.Cost)
 			if err != nil {
 				return err
 			}
-			next.cost = sum
+			b.Estimate = sum
 		}
-		next.coverage.PricedCalls++
+		b.Estimated++
 	}
-	*u = next
 	return nil
-}
-
-func (u *usageAccumulator) usage() accounting.Totals {
-	value := accounting.Totals{Tokens: u.tokens}
-	if u.coverage.PricedCalls == u.coverage.Calls() {
-		value.Cost = u.cost
-	}
-	return value
-}
-
-type usageGroups map[string]*usageAccumulator
-
-func (groups usageGroups) bucket(key string) *usageAccumulator {
-	value := groups[key]
-	if value == nil {
-		value = &usageAccumulator{}
-		groups[key] = value
-	}
-	return value
-}
-
-func (groups usageGroups) buckets() []UsageBucket {
-	result := make([]UsageBucket, 0, len(groups))
-	for key, value := range groups {
-		result = append(result, UsageBucket{Key: key, Usage: value.usage(), RecordedCost: value.cost, Coverage: value.coverage})
-	}
-	return result
-}
-
-func (groups usageGroups) bySpend() []UsageBucket {
-	result := groups.buckets()
-	slices.SortFunc(result, func(a, b UsageBucket) int {
-		return cmp.Or(cmp.Compare(costOf(b.RecordedCost), costOf(a.RecordedCost)), cmp.Compare(b.Usage.InputTokens, a.Usage.InputTokens), cmp.Compare(a.Key, b.Key))
-	})
-	return result
-}
-
-func (groups usageGroups) byKey() []UsageBucket {
-	result := groups.buckets()
-	slices.SortFunc(result, func(a, b UsageBucket) int { return cmp.Compare(a.Key, b.Key) })
-	return result
-}
-
-func costOf(value accounting.Cost) int64 {
-	nano, _ := value.NanoUSD()
-	return nano
 }

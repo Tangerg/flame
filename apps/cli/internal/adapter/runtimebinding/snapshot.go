@@ -16,7 +16,7 @@ func (r *Connection) GetSession(ctx context.Context, sessionID string) (conversa
 	if err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
-	return projectSessionSnapshot(snapshot)
+	return r.projectSessionSnapshot(ctx, snapshot)
 }
 
 func (r *Connection) ReadSessionTranscript(ctx context.Context, sessionID string) (conversation.SessionSnapshot, error) {
@@ -27,13 +27,11 @@ func (r *Connection) ReadSessionTranscript(ctx context.Context, sessionID string
 	if err := r.readEarlierItems(ctx, snapshot); err != nil {
 		return conversation.SessionSnapshot{}, err
 	}
-	return projectSessionSnapshot(snapshot)
+	return r.projectSessionSnapshot(ctx, snapshot)
 }
 
 func (r *Connection) readSessionSnapshot(ctx context.Context, sessionID string) (*protocol.SessionSnapshot, error) {
-	request := protocol.GetSessionSnapshotRequest{
-		SessionID: sessionID, IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
-	}
+	request := protocol.GetSessionSnapshotRequest{SessionID: sessionID}
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return nil, fmt.Errorf("get session: %w", err)
 	}
@@ -51,15 +49,15 @@ func (r *Connection) validateSessionSnapshot(sessionID string, snapshot *protoco
 	if snapshot == nil {
 		return runtimeContractViolation("get session snapshot returned nil")
 	}
-	if snapshot.Session.ID != sessionID {
-		return runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Session.ID, sessionID)
+	if snapshot.Info.ID != sessionID {
+		return runtimeContractViolation("session snapshot returned session %q for %q", snapshot.Info.ID, sessionID)
 	}
-	planEnabled := r.SupportsFeature(protocol.FeaturePlan)
-	if planEnabled && snapshot.Plan == nil {
-		return runtimeContractViolation("get session snapshot omitted plan while the plan feature is enabled")
-	}
-	if !planEnabled && snapshot.Plan != nil {
-		return runtimeContractViolation("get session snapshot returned plan while the plan feature is disabled")
+	if ref := snapshot.Info.Current.Plan; ref != nil {
+		if snapshot.Plan == nil || snapshot.Plan.SessionID != sessionID || snapshot.Plan.PlanRef != *ref {
+			return runtimeContractViolation("session snapshot did not carry its referenced plan")
+		}
+	} else if snapshot.Plan != nil {
+		return runtimeContractViolation("session snapshot returned an unreferenced plan")
 	}
 	if !r.SupportsFeature(protocol.FeatureGoals) && snapshot.Goal != nil {
 		return runtimeContractViolation("get session snapshot returned goal while the goals feature is disabled")
@@ -81,7 +79,7 @@ func (r *Connection) readEarlierItems(ctx context.Context, snapshot *protocol.Se
 	}
 	var history []protocol.Item
 	request := protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Session.ID},
+		Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: snapshot.Info.ID},
 		Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: snapshot.BeforeItems},
 	}
 	for page, err := range r.itemPages(ctx, request) {
@@ -125,7 +123,7 @@ func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.S
 		release()
 		return conversation.SegmentStream{}, err
 	}
-	projected, err := projectSessionSnapshot(snapshot)
+	projected, err := r.projectSessionSnapshot(ctx, snapshot)
 	if err != nil {
 		release()
 		return conversation.SegmentStream{}, err
@@ -139,20 +137,24 @@ func (r *Connection) subscribeSnapshot(ctx context.Context, input conversation.S
 	return stream, nil
 }
 
-func projectSessionSnapshot(read *protocol.SessionSnapshot) (conversation.SessionSnapshot, error) {
-	snapshot, err := projectSnapshot(read)
+func (r *Connection) projectSessionSnapshot(ctx context.Context, read *protocol.SessionSnapshot) (conversation.SessionSnapshot, error) {
+	session, err := r.projectSession(ctx, read.Info)
+	if err != nil {
+		return conversation.SessionSnapshot{}, err
+	}
+	snapshot, err := projectSnapshot(read, session)
 	if err == nil {
 		err = snapshot.Validate()
 	}
 	if err != nil {
-		return conversation.SessionSnapshot{}, runtimeContractViolation("session %s snapshot projection is invalid: %v", read.Session.ID, err)
+		return conversation.SessionSnapshot{}, runtimeContractViolation("session %s snapshot projection is invalid: %v", read.Info.ID, err)
 	}
 	return snapshot, nil
 }
 
-func projectSnapshot(read *protocol.SessionSnapshot) (conversation.SessionSnapshot, error) {
+func projectSnapshot(read *protocol.SessionSnapshot, session conversation.Session) (conversation.SessionSnapshot, error) {
 	snapshot := conversation.SessionSnapshot{
-		Session:     projectSession(read.Session),
+		Session:     session,
 		Transcript:  make([]conversation.Block, 0, len(read.Items)),
 		BeforeItems: read.BeforeItems,
 	}
@@ -171,13 +173,7 @@ func projectSnapshot(read *protocol.SessionSnapshot) (conversation.SessionSnapsh
 		}
 		snapshot.Runs = append(snapshot.Runs, run)
 	}
-	if read.Plan != nil {
-		plan, err := projectPlan(read.Plan)
-		if err != nil {
-			return conversation.SessionSnapshot{}, err
-		}
-		snapshot.Plan = plan
-	}
+	snapshot.Plan = conversation.ClonePlan(read.Plan)
 	if read.Goal != nil {
 		projected := cloneGoal(*read.Goal)
 		snapshot.Goal = &projected

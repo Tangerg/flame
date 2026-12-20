@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -29,35 +30,49 @@ func NewRPCHandler(endpoint *delivery.Endpoint) (http.Handler, error) {
 	return &rpcHandler{router: router, store: endpoint.StoreNamespace()}, nil
 }
 
-const maxRPCBodyBytes = 4 << 20
-
-func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func acceptHeaders(w http.ResponseWriter, r *http.Request, store string, allowDiscovery bool) bool {
+	w.Header().Set(headerRevision, protocol.Version)
+	w.Header().Set(headerCacheControl, cacheNoStore)
 	for _, name := range requestHeaders() {
 		values := r.Header.Values(name)
-		if len(values) > 1 {
-			writeProblem(w, problemInvalidRequest, name+" header must occur at most once")
-			return
-		}
-		if len(values) == 1 && values[0] == "" &&
-			(name == headerIdempotencyKey || name == headerIdempotencyNamespace || name == headerRuntimeStore) {
-			writeProblem(w, problemInvalidRequest, name+" header must not be empty")
-			return
+		if len(values) > 1 || (len(values) == 1 && values[0] == "") {
+			writeProblem(w, problemInvalidRequest, name+" must have one nonempty value")
+			return false
 		}
 	}
-	if expected := r.Header.Get(headerRuntimeStore); expected != "" {
-		if expected != s.store {
-			writeProblem(w, problemRuntimeStoreMismatch, "the endpoint no longer identifies the registered Runtime store")
-			return
-		}
-		w.Header().Set(headerRuntimeStore, s.store)
+	if r.Header.Get(headerRevision) != protocol.Version {
+		writeProblem(w, problemRevisionMismatch, "unsupported or missing Flame-Revision")
+		return false
+	}
+	scope := r.Header.Get(headerScope)
+	if scope != store && (scope != "" || !allowDiscovery) {
+		writeProblem(w, problemScopeMismatch, "the endpoint no longer identifies this store")
+		return false
+	}
+	if r.Header.Get("Content-Encoding") != "" {
+		writeProblem(w, problemUnsupportedMediaType, "content encoding is not supported")
+		return false
+	}
+	w.Header().Set(headerScope, store)
+	return true
+}
+
+func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !acceptHeaders(w, r, s.store, true) {
+		return
+	}
+	scope := r.Header.Get(headerScope)
+	if r.Header.Get(headerIdempotencyKey) != "" {
+		writeProblem(w, problemInvalidRequest, "RPC command identity belongs in params._command")
+		return
+	}
+	if !isJSONMediaType(r.Header.Get(headerContentType)) {
+		writeProblem(w, problemUnsupportedMediaType, "unencoded application/json is required")
+		return
 	}
 	lifetime, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	r = r.WithContext(lifetime)
-	if ct := strings.TrimSpace(r.Header.Get(headerContentType)); ct != "" && !isJSONMediaType(ct) {
-		writeProblem(w, problemUnsupportedMediaType, "content-type must be application/json")
-		return
-	}
 	hint := r.Header.Get(headerMethod)
 	body, err := readRPCBody(r, hint)
 	if errors.Is(err, errRPCBodyTooLarge) {
@@ -76,33 +91,47 @@ func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request, ok := message.(*jsonrpc.Request)
-	if !ok {
-		writeProblem(w, problemInvalidRequest, "POST /v2/rpc accepts only JSON-RPC requests and notifications")
+	if !ok || !request.IsCall() || request.ID.Raw() == "" || len(request.Params) == 0 {
+		writeProblem(w, problemInvalidRequest, "expected a JSON-RPC call with a nonempty string id and named params")
 		return
 	}
-
 	if hint != "" && hint != request.Method {
 		writeProblem(w, problemInvalidRequest, "method header does not match the RPC envelope")
 		return
 	}
-	methodLabel := request.Method
-	if !request.IsCall() {
-		w.Header().Set(headerMethod, methodLabel)
-		w.WriteHeader(http.StatusNoContent)
+	name := delivery.Name(request.Method)
+	if scope == "" && name != delivery.RuntimeDescribe {
+		writeProblem(w, problemScopeMismatch, "Flame-Scope is required")
 		return
 	}
-	options := protocol.CallMetadata{
-		IdempotencyKey:       r.Header.Get(headerIdempotencyKey),
-		IdempotencyNamespace: r.Header.Get(headerIdempotencyNamespace),
-		AfterEventID:         r.Header.Get(headerLastEventID),
+	if !acceptsDelivery(r.Header.Get("Accept"), delivery.Contract().Streams(name)) {
+		writeProblem(w, problemDeliveryMismatch, "Accept does not match the method delivery")
+		return
 	}
-	reply := s.router.Call(r.Context(), request, options)
+	methodLabel := request.Method
+	ctx := operation.WithRequestID(r.Context(), w.Header().Get(headerRequestID))
+	reply := s.router.Call(ctx, request)
 	if reply.EventStream != nil {
 		serveStream(w, r, &reply.Response, reply.EventStream, methodLabel, cancel)
 		return
 	}
 
 	writeRPCResponse(w, r, &reply.Response, methodLabel)
+}
+
+func acceptsDelivery(accept string, stream bool) bool {
+	var document, events bool
+	for value := range strings.SplitSeq(accept, ",") {
+		switch strings.TrimSpace(value) {
+		case protocol.RPCDocumentMediaType:
+			document = true
+		case protocol.RPCStreamMediaType:
+			events = true
+		default:
+			return false
+		}
+	}
+	return document && events == stream
 }
 
 func writeRPCResponse(w http.ResponseWriter, r *http.Request, response *jsonrpc.Response, methodLabel string) {
@@ -127,7 +156,7 @@ func writeRPCResponse(w http.ResponseWriter, r *http.Request, response *jsonrpc.
 var errRPCBodyTooLarge = errors.New("request body exceeds limit")
 
 func readRPCBody(r *http.Request, methodHint string) ([]byte, error) {
-	limit := int64(maxRPCBodyBytes)
+	limit := int64(delivery.MaxRPCBodyBytes)
 	if methodHint == delivery.SessionsImport.String() {
 		limit += protocol.MaximumSessionArtifactBytes
 	}
@@ -141,8 +170,6 @@ func readRPCBody(r *http.Request, methodHint string) ([]byte, error) {
 	return body, err
 }
 
-const transportProblemNamespace = "urn:flame:transport:"
-
 type problemKind struct {
 	name    string
 	status  int
@@ -155,24 +182,27 @@ var (
 	problemRequestTooLarge        = problemKind{name: "request_too_large", status: http.StatusRequestEntityTooLarge, refusal: true}
 	problemInvalidRequest         = problemKind{name: protocol.ProblemInvalidRequest, status: http.StatusBadRequest, refusal: true}
 	problemForbiddenOrigin        = problemKind{name: "forbidden_origin", status: http.StatusForbidden, refusal: true, noStore: true}
-	problemRuntimeStoreMismatch   = problemKind{name: "runtime_store_mismatch", status: http.StatusConflict, refusal: true, noStore: true}
+	problemRevisionMismatch       = problemKind{name: protocol.ErrRevisionMismatch.Error(), status: http.StatusConflict, refusal: true, noStore: true}
+	problemDeliveryMismatch       = problemKind{name: "delivery_mismatch", status: http.StatusNotAcceptable, refusal: true, noStore: true}
+	problemScopeMismatch          = problemKind{name: protocol.ErrIdempotencyStoreMismatch.Error(), status: http.StatusConflict, refusal: true, noStore: true}
 	problemUnauthorized           = problemKind{name: "unauthorized", status: http.StatusUnauthorized, refusal: true, noStore: true}
 	problemResponseEncodingFailed = problemKind{name: "response_encoding_failed", status: http.StatusInternalServerError}
 	problemInternalError          = problemKind{name: protocol.ProblemInternalError, status: http.StatusInternalServerError}
 
 	problemKinds = []problemKind{
+		problemInvalidContent, problemDigestMismatch, problemContentGone, problemPurpose, problemQuota, problemKeyConflict, problemRange,
 		problemUnsupportedMediaType,
 		problemRequestTooLarge,
 		problemInvalidRequest,
 		problemUnauthorized,
 		problemForbiddenOrigin,
-		problemRuntimeStoreMismatch,
+		problemRevisionMismatch, problemScopeMismatch, problemDeliveryMismatch,
 		problemResponseEncodingFailed,
 		problemInternalError,
 	}
 )
 
-func (k problemKind) problemType() string { return transportProblemNamespace + k.name }
+func (k problemKind) problemType() string { return protocol.HTTPProblemNamespace + k.name }
 
 func writeProblem(w http.ResponseWriter, kind problemKind, detail string) {
 	w.Header().Set(headerContentType, protocol.HTTPProblemMediaType+"; charset=utf-8")

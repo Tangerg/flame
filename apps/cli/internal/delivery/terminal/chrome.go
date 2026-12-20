@@ -577,16 +577,6 @@ func modelLabel(options authoring.RunOptions) string {
 	return "runtime default"
 }
 
-// Commands retain the empty pair so Runtime reads the active Session's durable
-// selection instead of a second client-owned default.
-func displayRunOptions(options authoring.RunOptions, session conversation.Session) authoring.RunOptions {
-	if options.Provider == "" && options.Model == "" {
-		options.Provider, options.Model = session.Provider, session.Model
-		options.ReasoningEffort = session.ReasoningEffort
-	}
-	return options
-}
-
 func (s *statusView) tick(elapsed time.Duration) {
 	s.status.Tick()
 	if elapsed >= time.Minute {

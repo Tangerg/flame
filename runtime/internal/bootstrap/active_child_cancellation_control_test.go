@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -42,7 +41,7 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	meta := waitingChildCancellationMeta()
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	child := startCancelableActiveChild(t, ctx, api, modelStarted, home)
-	request := protocol.CancelRunRequest{RunID: child.ID, Reason: activeChildCancelReason}
+	request := cancelRequest(t, api, child.ID, activeChildCancelReason)
 	originalKey := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: activeChildCancelKey}
 	original := make(chan protocol.OperationResult, 1)
 	go func() {
@@ -67,7 +66,8 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}()
 	select {
 	case reply := <-competing:
-		if !errors.Is(reply.Failure, protocol.ErrSessionBusy) {
+		stopping, ok := reply.Value.(*protocol.Cancellation)
+		if reply.Failure != nil || !ok || stopping.RunID != request.RunID || stopping.State != protocol.CancellationAlreadyStopping || stopping.Outcome != nil {
 			t.Errorf("a different request took over the original child cancellation: %+v", reply)
 		}
 	case <-gate.repeated:
@@ -84,24 +84,21 @@ func TestActiveChildCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}
 	gate.drop(t, home)
 	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the canceled child is already terminal"))
-	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, originalKey)
+	reply, err := restarted.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, originalKey)
 	if err != nil {
 		t.Errorf("the original child receipt did not survive restart: %v", err)
-	} else if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-		reply.Run.Outcome.Detail != request.Reason || reply.RootRun == nil ||
-		reply.RootRun.ID != child.RootRunID || reply.RootRun.Status != protocol.RunStatusRunning {
+	} else if reply.RunID != child.ID || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+		reply.Outcome.Detail != request.Reason || reply.State != protocol.CancellationAlreadyEnded {
 		t.Errorf("the original request replayed different child or root snapshots: %+v", reply)
 	}
-	items, err := cold.ListItems(ctx, protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: child.ParentRunID},
-	})
+	items, err := cold.ListItems(ctx, protocol.ListItemsRequest{SessionKey: child.Key(), RunID: child.ParentRunID, Order: protocol.ItemOrderAsc})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range items.Data {
 		if item.ID == child.SpawnedByItemID {
-			if item.Status != protocol.ItemStatusIncomplete || item.Error == nil ||
-				item.Error.Type != protocol.ProblemChildRunCanceled || item.Error.Detail != request.Reason {
+			if item.State != protocol.ItemCanceled || item.Body.Problem == nil ||
+				item.Body.Problem.Code != protocol.ProblemChildRunCanceled || item.Body.Problem.Message != request.Reason {
 				t.Errorf("the original parent Tool Item did not record its child cancellation: %+v", item)
 			}
 			return
@@ -146,7 +143,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	child := startCancelableActiveChild(t, ctx, api, modelStarted, home)
 	installParkCommitGate(t, home)
 	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
-	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
+	endpoint, err := delivery.NewEndpoint(api.Handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{competing, activeChildCancelKey, reserved, proceed},
 		ValidateStorage:  stores.ValidateDirectory,
@@ -154,7 +151,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := protocol.CancelRunRequest{RunID: child.ID, Reason: activeChildCancelReason}
+	request := cancelRequest(t, api, child.ID, activeChildCancelReason)
 	key := protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: activeChildCancelKey}
 	competitor := reserveCompetingCancellation(t, ctx, endpoint, request, key, competingReserved)
 	result := make(chan protocol.OperationResult, 1)
@@ -176,12 +173,12 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	assertCompetingCancellationRefused(t, ctx, host.Endpoint(), request, key)
 	releaseCompeting()
 	waitForCompetingCancellationRefusal(t, competitor)
-	reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, key)
+	reply, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, key)
 	if err != nil {
 		t.Fatalf("the original live request lost its parked child receipt: %v", err)
 	}
-	if reply.Run.ID != child.ID || reply.Run.Outcome == nil || reply.Run.Outcome.Type != runoutcome.Canceled ||
-		reply.Run.Outcome.Detail != request.Reason || reply.RootRun == nil || reply.RootRun.ID != child.RootRunID {
+	if reply.RunID != child.ID || reply.Outcome == nil || reply.Outcome.Kind != runoutcome.Canceled ||
+		reply.Outcome.Detail != request.Reason || reply.State != protocol.CancellationAlreadyEnded {
 		t.Fatalf("the live request did not cancel its original parked child: %+v", reply)
 	}
 	if controls := childHostCancelControls(readWaitingChildScopeLog(t, home)); controls != 1 {
@@ -189,7 +186,7 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	}
 }
 
-func waitForRunOutcomeAfter(t *testing.T, ctx context.Context, api *delivery.Handler, runID string, outcome runoutcome.Kind, release func()) {
+func waitForRunOutcomeAfter(t *testing.T, ctx context.Context, api *protocolFixture, runID string, outcome runoutcome.Kind, release func()) {
 	t.Helper()
 	watching, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()
@@ -208,18 +205,18 @@ func waitForRunOutcomeAfter(t *testing.T, ctx context.Context, api *delivery.Han
 			(event.Type != protocol.RuntimeRunsChanged || !slices.Contains(event.RunIDs, runID)) {
 			continue
 		}
-		root, err := api.GetRun(watching, protocol.GetRunRequest{RunID: runID})
+		root, err := api.GetRun(watching, getRunRequest(t, api, runID))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if root.Status == protocol.RunStatusFinished {
-			if root.Outcome == nil || root.Outcome.Type != outcome {
+		if root.Run.Status == protocol.RunStatusFinished {
+			if root.Run.Outcome == nil || root.Run.Outcome.Kind != outcome {
 				t.Fatalf("Run did not finish as %s: %+v", outcome, root)
 			}
 			return
 		}
 	}
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
+	root, err := api.GetRun(ctx, getRunRequest(t, api, runID))
 	t.Fatalf("the Run's terminal notification was not observed: %v, Run = %+v, read = %v", watching.Err(), root, err)
 }
 

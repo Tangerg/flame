@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -12,8 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 )
 
-// Leaving Plan mode removes the row instead of pinning a copy of the Runtime
-// default to the Session.
 type ModeStore struct{ db *database }
 
 func newModeStore(db *database) *ModeStore {
@@ -26,88 +26,81 @@ func approvalDefaultModeSchema() string {
 	for i, mode := range modes {
 		names[i] = string(mode)
 	}
-	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_default_mode (
-			id   INTEGER PRIMARY KEY CHECK (id = 1),
-			mode TEXT NOT NULL CHECK (mode IN ('%s'))
+	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS approval_policy (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			mode TEXT CHECK (mode IN ('%s')),
+			mode_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+			rules_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
 		)`, strings.Join(names, "', '"))
 }
 
-func (p *ModeStore) DefaultMode(ctx context.Context) (approval.Mode, bool, error) {
-	return scopedPair(ctx, p.db.read, func(ctx context.Context) (approval.Mode, bool, error) {
-		var stored string
-		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT mode FROM approval_default_mode WHERE id = 1`).Scan(&stored)
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", false, nil
+func approvalRulesChanged(event string) string {
+	return fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS rules_changed_%[1]s AFTER %[1]s ON approval_rules
+		BEGIN UPDATE approval_policy SET rules_version = lower(hex(randomblob(16))) WHERE id=1; END`, event)
+}
+
+func (p *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approvals.Policy, error) {
+	return scopedValue(ctx, p.db.read, func(ctx context.Context) (approvals.Policy, error) {
+		var value approvals.Policy
+		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(p.mode,''), p.mode_version, p.rules_version,
+			coalesce(s.plan_only,0), coalesce(s.history_id || '.' || s.plan_mode_version,'')
+			FROM approval_policy p LEFT JOIN sessions s ON s.id=?
+			WHERE p.id=1 AND (?='' OR s.id IS NOT NULL)`, id, id).
+			Scan(&value.Mode, &value.Version, &value.RulesVersion, &value.PlanOnly, &value.PlanVersion)
+		if errors.Is(err, sql.ErrNoRows) && !id.IsZero() {
+			return approvals.Policy{}, session.ErrNotFound
 		}
 		if err != nil {
-			return "", false, fmt.Errorf("sqlite: read default approval mode: %w", err)
+			return approvals.Policy{}, fmt.Errorf("sqlite: read approval policy: %w", err)
 		}
-		mode := approval.Mode(stored)
-		if !mode.ValidDefault() {
-			return "", false, fmt.Errorf("sqlite: decode default approval mode: %w: %q", approval.ErrInvalidMode, stored)
-		}
-		return mode, true, nil
+		return value, nil
 	})
 }
 
 func (p *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) error {
 	return p.db.write(ctx, func(ctx context.Context) error {
-		if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO approval_default_mode(id, mode) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET mode = excluded.mode`, string(mode)); err != nil {
+		_, err := p.db.connection(ctx).ExecContext(ctx, `UPDATE approval_policy
+			SET mode=?, mode_version=lower(hex(randomblob(16))) WHERE id=1`, mode)
+		if err != nil {
 			return fmt.Errorf("sqlite: save default approval mode: %w", err)
 		}
 		return nil
 	})
 }
 
-func (p *ModeStore) PlanModeActive(ctx context.Context, sessionID identity.SessionID) (bool, error) {
-	return scopedValue(ctx, p.db.read, func(ctx context.Context) (bool, error) {
-		if err := validateResource("read Session Plan mode", sessionID); err != nil {
-			return false, err
-		}
-		var active bool
-		if err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_plan_modes WHERE session_id = ?)`, sessionID).Scan(&active); err != nil {
-			return false, fmt.Errorf("sqlite: read session Plan mode: %w", err)
-		}
-		return active, nil
-	})
-}
-
-func (p *ModeStore) StartPlanMode(ctx context.Context, sessionID identity.SessionID) (bool, error) {
+// A plan-only restriction belongs to the Session, independently of whether a
+// Plan document exists. Preserve its generation across both entry and exit.
+func (p *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enabled bool, approved *uint64) (bool, error) {
 	return scopedValue(ctx, p.db.write, func(ctx context.Context) (bool, error) {
-		if err := validateResource("enter Session Plan mode", sessionID); err != nil {
+		if err := validateResource("change Session Plan mode", id); err != nil {
 			return false, err
 		}
-		result, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_plan_modes(session_id) VALUES (?) ON CONFLICT(session_id) DO NOTHING`, sessionID)
-		if err != nil {
-			return false, fmt.Errorf("sqlite: enter session Plan mode: %w", err)
+		statement := `UPDATE sessions SET plan_only=?,plan_mode_version=lower(hex(randomblob(16)))
+			WHERE id=? AND plan_only<>?`
+		args := []any{enabled, id, enabled}
+		if approved != nil {
+			statement += ` AND EXISTS(SELECT 1 FROM session_plans WHERE session_id=sessions.id AND revision=?)`
+			args = append(args, *approved)
 		}
-		return rowChanged(result, "enter session Plan mode")
+		result, err := p.db.connection(ctx).ExecContext(ctx, statement, args...)
+		if err != nil {
+			return false, fmt.Errorf("sqlite: change session Plan mode: %w", err)
+		}
+		return rowChanged(result, "change session Plan mode")
 	})
 }
 
-func (p *ModeStore) EndPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (bool, error) {
-	return scopedValue(ctx, p.db.write, func(ctx context.Context) (bool, error) {
-		if err := validateResource("leave Session Plan mode", sessionID); err != nil {
-			return false, err
-		}
-		result, err := p.db.connection(ctx).ExecContext(ctx, `DELETE FROM session_plan_modes WHERE session_id = ? AND EXISTS (
-			SELECT 1 FROM session_plans p WHERE p.session_id = session_plan_modes.session_id AND p.revision = ?
-		)`, sessionID, revision)
-		if err != nil {
-			return false, fmt.Errorf("sqlite: leave session Plan mode: %w", err)
-		}
-		return rowChanged(result, "leave session Plan mode")
-	})
+func (p *ModeStore) StartPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return p.setPlanMode(ctx, id, true, nil)
 }
 
-func (p *ModeStore) ClearPlanMode(ctx context.Context, sessionID identity.SessionID) error {
-	return p.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete Session Plan mode", sessionID); err != nil {
-			return err
-		}
-		_, err := p.db.connection(ctx).ExecContext(ctx, `DELETE FROM session_plan_modes WHERE session_id = ?`, sessionID)
-		return err
-	})
+func (p *ModeStore) EndPlanMode(ctx context.Context, id identity.SessionID, revision uint64) (bool, error) {
+	return p.setPlanMode(ctx, id, false, &revision)
+}
+
+func (p *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) error {
+	_, err := p.setPlanMode(ctx, id, false, nil)
+	return err
 }
 
 func rowChanged(result sql.Result, operation string) (bool, error) {

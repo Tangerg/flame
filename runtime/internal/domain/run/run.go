@@ -48,6 +48,7 @@ type Run struct {
 	contextTokens     int64
 	capabilities      Capabilities
 	maxModelCalls     int64
+	generation        Generation
 	createdAt         time.Time
 	updatedAt         time.Time
 }
@@ -63,6 +64,7 @@ type Snapshot struct {
 	ContextTokens     int64
 	Capabilities      Capabilities
 	MaxModelCalls     int64
+	Generation        Generation
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -75,8 +77,8 @@ func Admit(draft Draft) (Run, error) {
 		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage(),
 		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
 		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
-		maxModelCalls: draft.MaxModelCalls,
-		createdAt:     draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
+		maxModelCalls: draft.MaxModelCalls, generation: draft.Generation.Clone(),
+		createdAt: draft.CreatedAt.UTC(), updatedAt: draft.CreatedAt.UTC(),
 	}, nil
 }
 
@@ -86,11 +88,14 @@ func Restore(snapshot Snapshot) (Run, error) {
 		modelSelection: snapshot.ModelSelection, goalIncarnationID: snapshot.GoalIncarnationID,
 		metrics: snapshot.Metrics, contextTokens: snapshot.ContextTokens,
 		capabilities:  snapshot.Capabilities.Clone(),
-		maxModelCalls: snapshot.MaxModelCalls,
-		createdAt:     snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
+		maxModelCalls: snapshot.MaxModelCalls, generation: snapshot.Generation.Clone(),
+		createdAt: snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
 	}
 	if err := run.validateIdentity(); err != nil {
 		return Run{}, err
+	}
+	if err := run.generation.Validate(); err != nil {
+		return Run{}, fmt.Errorf("run: generation: %w", err)
 	}
 	if err := run.validateAccrual(); err != nil {
 		return Run{}, err
@@ -142,7 +147,7 @@ func (r Run) Equal(other Run) bool {
 func (r Run) sameIdentity(other Run) bool {
 	return r.sessionID == other.sessionID && r.id == other.id && r.lineage == other.lineage &&
 		r.modelSelection.Equal(other.modelSelection) && r.goalIncarnationID == other.goalIncarnationID &&
-		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls
+		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls && r.generation.Equal(other.generation)
 }
 
 func (r Run) sameProgress(other Run) bool {
@@ -404,6 +409,8 @@ func (r Run) Metrics() Metrics     { return r.metrics }
 func (r Run) ContextTokens() int64 { return r.contextTokens }
 
 func (r Run) Capabilities() Capabilities { return r.capabilities.Clone() }
+
+func (r Run) Generation() Generation { return r.generation.Clone() }
 
 func (r Run) MaxModelCalls() int64     { return r.maxModelCalls }
 func (r Run) CreatedAt() time.Time     { return r.createdAt }

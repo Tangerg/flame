@@ -74,7 +74,7 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 	}
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "logical model attempt",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "logical model attempt",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -82,17 +82,11 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 	if err := os.WriteFile(target, []byte(session.ID), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start a model invocation."}},
-	})
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start a model invocation."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	awaitBoundary(t, events, "model invocation")
 	t.Fatal("did not exit after the logical invocation opened")
 }
 
@@ -146,7 +140,7 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 		t.Fatalf("recovery changed the original Run set: %+v, %v", recovered, err)
 	}
 	root := recovered.Data[0]
-	if root.ID != runID || root.Outcome == nil || root.Outcome.Type != runoutcome.Lost {
+	if root.ID != runID || root.Outcome == nil || root.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("abandoned Run was not recovered as Lost: %+v", root)
 	}
 	calls, err := api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: runID})
@@ -189,15 +183,13 @@ func testModelAttemptRecoversAfterProcessExit(t *testing.T, point modelCrashPoin
 	if issued := modelCalls.Load(); issued != 0 {
 		t.Fatalf("recovery dispatched %d model calls, want zero", issued)
 	}
-	opened, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: sessionID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "continue"}},
-	})
+	opened, events, err := api.startObserved(ctx, sessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "continue"}}, nil)
 	if err != nil {
 		t.Fatalf("the recovered Run retained Session admission: %v", err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "a new Run after model-attempt recovery")
-	final, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: opened.RunID})
-	if err != nil || final.Outcome == nil || final.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "a new Run after model-attempt recovery")
+	final, err := api.GetRun(ctx, getRunRequest(t, api, opened.RunID))
+	if err != nil || final.Run.Outcome == nil || final.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("new Run after recovery: %+v, %v", final, err)
 	}
 	if issued := modelCalls.Load(); issued != 1 {
@@ -230,13 +222,13 @@ func TestModelAttemptRecoversCapturedResponseAndUsageOnce(t *testing.T) {
 			call.Usage.CacheReadTokens == nil || *call.Usage.CacheReadTokens != 0 || call.Usage.CacheWriteTokens != nil {
 			t.Fatalf("recovered logical call lost its captured response or usage: %+v, %v", call, err)
 		}
-		recovered, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: attempt.RunID.String()})
-		if err != nil || recovered.Outcome == nil || recovered.Outcome.Type != runoutcome.Lost ||
-			recovered.Metrics.Steps != 1 || recovered.Metrics.Usage == nil || recovered.Metrics.Usage.InputTokens != 7 || recovered.Metrics.Usage.OutputTokens != 2 {
+		recovered, err := api.GetRun(ctx, getRunRequest(t, api, attempt.RunID.String()))
+		if err != nil || recovered.Run.Outcome == nil || recovered.Run.Outcome.Kind != runoutcome.Lost ||
+			recovered.Steps != 1 || recovered.Usage.Completeness == protocol.UsageUnknown || recovered.Usage.Input != "7" || recovered.Usage.Output != "2" {
 			t.Fatalf("recovered Run accounting = %+v, %v", recovered, err)
 		}
-		usage, err := api.SessionUsage(ctx, sessionID)
-		if err != nil || usage.Coverage.Calls != 1 || usage.Coverage.ReportedCalls != 1 || usage.Total.InputTokens != 7 || usage.Total.OutputTokens != 2 {
+		usage, err := api.UsageReport(ctx, protocol.UsageReportRequest{SessionID: sessionID})
+		if err != nil || usage.Totals.Coverage.Possible != 1 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Tokens.Input != "7" || usage.Totals.Tokens.Output != "2" {
 			t.Fatalf("recovered Session usage = %+v, %v", usage, err)
 		}
 		if err := host.Close(); err != nil {

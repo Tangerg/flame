@@ -48,7 +48,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if !acquired {
 		return ErrRunAdmissionBusy
 	}
-	defer admission.Release()
+	defer admission.Discard()
 	accepted, found, err := c.acceptedContinuations.Find(ctx, rootRunID)
 	if err != nil || !found {
 		return err
@@ -83,7 +83,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID: root.ID(), SegmentID: root.ActiveSegmentID(), SessionID: accepted.SessionID,
 		WorkspaceCWD: sess.Workspace().Path(), Isolated: sess.Isolated(), ExecutorID: ref.ExecutorID,
-		admission: &admission, staged: staged,
+		admission: admission, staged: staged,
 		Opening: treeResumption{Continuation: resumption.continuation},
 		BeginExecution: func(beginCtx context.Context) error {
 			return c.continuation.BeginContinuation(beginCtx, ref, resumption.answers, resumption.input)

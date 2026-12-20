@@ -17,8 +17,13 @@ import {
 } from "@/features/projects/adapters/runtimeProjects";
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { queryClient } from "@/lib/queryClient";
-import { useRuntimeFixture } from "./fixture";
-import { nextSingleSessionChange, observeRuntimeEvent, watchRuntimeEvents, within } from "./observation";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
+import {
+  nextSingleSessionChange,
+  observeRuntimeEvent,
+  watchRuntimeEvents,
+  within,
+} from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
@@ -28,16 +33,16 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const project = await fixture.client.projects.create({ name: "Workspace activity precision" });
     const first = await fixture.client.sessions.create({
       projectId: project.id,
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
     });
     const laterPath = await mkdtemp(join(fixture.root, "recent-"));
     const later = await fixture.client.sessions.create({
       title: "Last workspace before restart",
       projectId: project.id,
-      workspace: { path: laterPath },
+      workspaceId: await fixture.resolveWorkspaceId(laterPath),
     });
 
-    // Seed adjacent nanoseconds while the store is closed. Project edits normally advance the clock.
+    // Only committed activity should choose the folder, even when an older Session is pinned.
     await fixture.stopRuntimeProcess();
     try {
       const database = new DatabaseSync(join(fixture.runtimeStore, "flame-frame.db"));
@@ -46,8 +51,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
           "UPDATE sessions SET created_at = ?, updated_at = ?, favorite = ? WHERE id = ?",
         );
         const second = BigInt(Date.parse("2026-01-02T03:04:05Z")) * 1_000_000n;
-        update.run(second, second + 100_000_000n, 1, first.id);
-        update.run(second, second + 100_000_001n, 0, later.id);
+        update.run(second + 100_000_000n, second + 100_000_000n, 1, first.card.session.id);
+        update.run(second + 100_000_001n, second + 100_000_001n, 0, later.card.session.id);
       } finally {
         database.close();
       }
@@ -55,20 +60,20 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       await fixture.startRuntimeProcess();
     }
     const listed = await fixture.client.sessions.list({ projectId: project.id });
-    expect(listed.data.map(({ id, updatedAt }) => [id, updatedAt])).toEqual([
-      [first.id, "2026-01-02T03:04:05.1Z"],
-      [later.id, "2026-01-02T03:04:05.100000001Z"],
+    expect(listed.items.map(({ session: { id, updatedAt } }) => [id, updatedAt])).toEqual([
+      [first.card.session.id, "2026-01-02T03:04:05.1Z"],
+      [later.card.session.id, "2026-01-02T03:04:05.100000001Z"],
     ]);
-    expect(listed.data[1]?.title).toBe(later.title);
+    expect(listed.items[1]?.session.title).toBe(later.card.session.title);
     const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
-    const web = openWebSession(fixture.client, fixture.baseUrl, "");
+    const web = openWebSession(fixture.client, "");
     try {
       const created = await web.agent.access.createSession({ projectId: project.id });
       expect(created.kind).toBe("selected");
       if (created.kind === "selected") {
         await nextSingleSessionChange(events, "sessions.changed", created.sessionId);
         const session = await fixture.client.sessions.get(asSessionId(created.sessionId));
-        expect(session.workspace.ref.path).toBe(later.workspace.ref.path);
+        expect(session.card.session.workspaceId).toBe(later.card.session.workspaceId);
       }
     } finally {
       web.dispose();
@@ -129,7 +134,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       );
       await expect(
         commands.update(original, { instructions: "A draft based on the original revision" }),
-      ).rejects.toMatchObject({ data: { type: "revision_conflict" } });
+      ).rejects.toMatchObject({ data: { type: "version_conflict" } });
       await expect(fixture.client.projects.get(created.id)).resolves.toEqual(latest);
     } finally {
       release.resolve();
@@ -146,7 +151,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       const response = await fetch(url, init);
       const headers = new Headers(init?.headers);
       if (headers.get(HTTP_HEADERS.method) !== "projects.create") return response;
-      const key = headers.get(HTTP_HEADERS.idempotencyKey);
+      const key = rpcCommandKey(init?.body);
       if (!key) throw new Error("the Project creation omitted its key");
       keys.push(key);
       if (keys.length === 1) {
@@ -214,7 +219,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     const project = await fixture.client.projects.create({ name: "Project with saved reviews" });
     const another = await fixture.client.projects.create({ name: "Independent review project" });
     const rows = await fixture.client.plugins.list();
-    const installation = rows.data.find((item) => item.selected.name === "flame.github");
+    const installation = rows.items.find((item) => item.selected.name === "flame.github");
     if (!installation) throw new Error("the GitHub package was not installed");
     expect(installation.selected.components).toContainEqual(
       expect.objectContaining({
@@ -289,14 +294,26 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
 describe("Go Runtime with an empty plugin distribution", () => {
   const fixture = useRuntimeFixture("empty-distribution", { packages: [], instructions: "" });
 
-  it("opens a fresh core store and refuses new Sessions that need a model provider", async () => {
-    expect((await fixture.client.plugins.list()).data).toEqual([]);
+  it("lets an empty Session survive a refused Run without an installed model provider", async () => {
+    expect((await fixture.client.plugins.list()).items).toEqual([]);
     const project = await fixture.client.projects.create({ name: "Core Project" });
     await expect(fixture.client.projects.get(project.id)).resolves.toEqual(project);
+    const session = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      projectId: project.id,
+    });
+    const sessionId = asSessionId(session.card.session.id);
     await expect(
-      fixture.client.sessions.create({ workspace: { path: fixture.root }, projectId: project.id }),
-    ).rejects.toMatchObject({ data: { type: "plugin_unavailable" } });
-    expect((await fixture.client.sessions.list()).data).toEqual([]);
+      fixture.client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: "Start without a provider." }],
+      }),
+    ).rejects.toMatchObject({ data: { type: "model_unavailable" } });
+    const snapshot = await fixture.client.sessions.snapshot({ sessionId });
+    expect(snapshot.info).toEqual(session);
+    expect(snapshot.runs).toEqual([]);
+    expect(snapshot.items).toEqual([]);
+    expect((await fixture.client.sessions.list()).items).toEqual([session.card]);
   });
 
   it("observes a Project once when it moves between active and archived", async () => {
@@ -349,13 +366,13 @@ describe("Go Runtime with an empty plugin distribution", () => {
       archived: true,
     });
 
-    const { nextCursor } = await fixture.client.projects.list({ limit: 1 });
-    if (!nextCursor) throw new Error("the full catalog should span two pages");
+    const { next } = await fixture.client.projects.list({ limit: 1 });
+    if (!next) throw new Error("the full catalog should span two pages");
     await expect(
-      fixture.client.projects.list({ limit: 1, cursor: nextCursor, archived: false }),
+      fixture.client.projects.list({ limit: 1, cursor: next, archived: false }),
     ).rejects.toMatchObject({ data: { type: "invalid_params" } });
     await expect(
-      fixture.client.projects.list({ limit: 1, cursor: nextCursor, archived: true }),
+      fixture.client.projects.list({ limit: 1, cursor: next, archived: true }),
     ).rejects.toMatchObject({ data: { type: "invalid_params" } });
 
     const ids = async (scope?: { archived: boolean }) =>

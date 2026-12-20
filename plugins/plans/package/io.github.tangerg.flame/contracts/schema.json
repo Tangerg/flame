@@ -22,6 +22,9 @@
         "description": {
           "type": "string"
         },
+        "id": {
+          "type": "string"
+        },
         "status": {
           "type": "string"
         }
@@ -52,6 +55,9 @@
       "additionalProperties": false,
       "properties": {
         "description": {
+          "type": "string"
+        },
+        "id": {
           "type": "string"
         },
         "status": {
@@ -110,6 +116,9 @@
       "additionalProperties": false,
       "properties": {
         "description": {
+          "type": "string"
+        },
+        "id": {
           "type": "string"
         },
         "status": {

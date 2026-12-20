@@ -27,18 +27,16 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	first, api, _ := openProtocolRuntime(t, model)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "original history",
+		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "original history",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "record boundary"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "record boundary"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "checkpoint boundary")
+	awaitBoundary(t, events, "checkpoint boundary")
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +48,7 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	}
 	rollback := protocol.RollbackSessionRequest{
 		SessionID: session.ID, ToRunID: started.RunID, RestoreType: protocol.RestoreFiles,
-		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: session.Workspace.Ref.Path,
+		ExpectedLastRootRunID: started.RunID, ExpectedWorkspacePath: testWorkspace(t, api, session.WorkspaceID).Root.HostPath,
 	}
 	if _, err := callSessionRollback(ctx, second.Endpoint(), rollback, "restore-original-checkpoint"); err != nil {
 		t.Fatalf("original checkpoint is unavailable before import: %v", err)

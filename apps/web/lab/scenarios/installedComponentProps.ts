@@ -1,6 +1,5 @@
 import { type ComponentProps } from "react";
-import { type FlameClient } from "@flame/runtime-client";
-import { type PluginOperationBinding } from "@flame/runtime-client/wire";
+import { type FlameClient, type PluginOperationBinding } from "@flame/runtime-client";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import {

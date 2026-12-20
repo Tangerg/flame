@@ -22,21 +22,21 @@ func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-		Title: "parent", Workspace: &protocol.WorkspaceRef{Path: source},
-	}, "create-fork-parent").(*protocol.Session)
+		Title: "parent", WorkspaceID: testWorkspaceID(t, r.api, source),
+	}, "create-fork-parent").(*protocol.SessionInfo)
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
-		SessionID: parent.ID, ExpectedRevision: parent.Revision,
-		Workspace: &protocol.WorkspaceRef{Path: destination},
+		SessionID: parent.ID, Version: parent.Version,
+		WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, destination)),
 	}, "move-fork-parent").(*protocol.Session)
 
-	const method delivery.Name = "sessions.fork"
-	request := protocol.ForkSessionRequest{SessionID: parent.ID, ExpectedWorkspacePath: parent.Workspace.Ref.Path}
+	const method delivery.Name = "history.fork"
+	request := protocol.ForkSessionRequest{SessionID: parent.ID, ExpectedWorkspacePath: testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath}
 	if result := r.invoke(method, request, "stale-fork-folder"); !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("fork accepted a folder the user did not confirm: %+v", result)
 	}
-	request.ExpectedWorkspacePath = moved.Workspace.Ref.Path
+	request.ExpectedWorkspacePath = testWorkspace(t, r.api, moved.WorkspaceID).Root.HostPath
 	fork := r.must(method, request, "current-fork-folder").(*protocol.Session)
-	if fork.ID == moved.ID || fork.Workspace.Ref != moved.Workspace.Ref {
+	if fork.ID == moved.ID || fork.WorkspaceID != moved.WorkspaceID {
 		t.Fatalf("fork does not use the confirmed folder: %+v", fork)
 	}
 }
@@ -63,17 +63,15 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: source}, Title: "original history",
-	}, "worktree-fork-source").(*protocol.Session)
-	_, events, err := r.api.StartRun(t.Context(), protocol.StartRunRequest{
-		SessionID: parent.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Keep this completed history"}},
-	})
+		WorkspaceID: testWorkspaceID(t, r.api, source), Title: "original history",
+	}, "worktree-fork-source").(*protocol.SessionInfo)
+	_, events, err := r.api.startObserved(t.Context(), parent.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Keep this completed history"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "source session history")
+	awaitBoundary(t, events, "source session history")
 	request := protocol.PreviewSessionForkRequest{SessionID: parent.ID}
-	const previewMethod delivery.Name = "sessions.fork.preview"
+	const previewMethod delivery.Name = "history.preview"
 	// Matching size and cached file times require Git to check the bytes against the original index time.
 	write(trackedFile, "caf\xe9\n")
 	index := git("rev-parse", "--path-format=absolute", "--git-path", "index")
@@ -92,12 +90,12 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	}
 	fork := func(confirmation protocol.ForkWorktreeConfirmation, key string) protocol.OperationResult {
 		t.Helper()
-		return r.Endpoint().Invoke(t.Context(), delivery.Name("sessions.fork"), protocol.ForkSessionRequest{
+		return r.Endpoint().Invoke(t.Context(), delivery.Name("history.fork"), protocol.ForkSessionRequest{
 			SessionID: parent.ID, Worktree: &confirmation,
-		}, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}, IdempotencyKey: key})
+		}, protocol.CallMetadata{IdempotencyKey: key})
 	}
 	stale := preview()
-	if stale.Runs == 0 || stale.Messages == 0 || stale.FromRunID == "" || stale.Source.Path != parent.Workspace.Ref.Path ||
+	if stale.Runs == 0 || stale.Messages == 0 || stale.FromRunID == "" || stale.Source.Path != testWorkspace(t, r.api, parent.WorkspaceID).Root.HostPath ||
 		stale.Destination.Path == source || stale.Head != git("rev-parse", "HEAD") || !strings.Contains(stale.Patch, "carried addition") {
 		t.Fatalf("preview does not describe the original history and local changes: %+v", stale)
 	}
@@ -130,16 +128,16 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	if err != nil || !ok || change.Type != protocol.RuntimeTaskWorktreesChanged {
 		t.Fatalf("fork did not publish its committed task catalog change: %+v, %v", change, err)
 	}
-	if child.ID == parent.ID || child.Workspace.Ref.Path != current.Destination.Path {
+	if child.ID == parent.ID || testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath != current.Destination.Path {
 		t.Fatalf("the fork does not own the previewed worktree: %+v", child)
 	}
 	for file, want := range map[string]string{"tracked.txt": "edited after preview\n", "a-untracked.txt": "carried addition\n"} {
-		content, err := os.ReadFile(filepath.Join(child.Workspace.Ref.Path, file))
+		content, err := os.ReadFile(filepath.Join(testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath, file))
 		if err != nil || string(content) != want {
 			t.Fatalf("fork copy of %s = %q, %v", file, content, err)
 		}
 	}
-	if items, err := r.api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: child.ID}); err != nil || len(items.Runs) == 0 {
+	if items, err := r.api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: child.ID}); err != nil || items.Info.Current.Latest == nil {
 		t.Fatalf("fork lost its retained history: %+v, %v", items, err)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -151,7 +149,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		t.Fatalf("another command created a second Session for the preview: %+v", again)
 	}
 	worktrees := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
-	if len(worktrees.Tasks) != 1 || worktrees.Tasks[0].Workspace.Path != child.Workspace.Ref.Path || !worktrees.Tasks[0].Available {
+	if len(worktrees.Tasks) != 1 || worktrees.Tasks[0].Workspace.Path != testWorkspace(t, r.api, child.WorkspaceID).Root.HostPath || !worktrees.Tasks[0].Available {
 		t.Fatalf("worktree receipt replaced or leaked a checkout: %+v", worktrees)
 	}
 	if git("status", "--porcelain") != "M tracked.txt\n?? a-untracked.txt" {

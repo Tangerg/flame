@@ -21,7 +21,7 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 	}
 	title := "Selected session"
 	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
-		SessionID: target.ID, ExpectedRevision: target.Revision, Title: &title,
+		SessionID: target.ID, Version: target.Version, Title: &title,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 			return created
 		}
 		updated, err := connection.UpdateSession(ctx, conversation.UpdateSession{
-			SessionID: created.ID, ExpectedRevision: created.Revision, Title: &title,
+			SessionID: created.ID, Version: created.Version, Title: &title,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -139,8 +139,8 @@ type heldSessionCatalog struct {
 	favorited chan<- string
 }
 
-func (r *heldSessionCatalog) UpdateSession(ctx context.Context, update conversation.UpdateSession) (conversation.Session, error) {
-	session, err := r.Connection.UpdateSession(ctx, update)
+func (r *heldSessionCatalog) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
+	session, err := r.Connection.SetFavorite(ctx, sessionID, version, favorite)
 	if err == nil && session.Favorite {
 		r.favorited <- session.ID
 	}

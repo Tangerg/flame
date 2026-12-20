@@ -81,20 +81,20 @@ export async function createCompositionTransport(
     scopeId: "composition",
     scopeGeneration: "1",
     unit: {
-          source: {
-            installationId: installation.id,
-            release: installation.selected.digest,
-            unitId: "component/frame",
-          },
-        configurationJson: JSON.stringify({
-          export: entry.export,
-          componentId: entry.id,
-          moduleProfile: moduleGraph.runtimeProfile,
-          sharedModules: moduleGraph.sharedSpecifiers,
-        }),
-        module: { path: entry.entry, digest },
-        imports: [],
-        exports: [{ name: componentExport, contract: session.componentContract }],
+      source: {
+        installationId: installation.id,
+        release: installation.selected.digest,
+        unitId: "component/frame",
+      },
+      configurationJson: JSON.stringify({
+        export: entry.export,
+        componentId: entry.id,
+        moduleProfile: moduleGraph.runtimeProfile,
+        sharedModules: moduleGraph.sharedSpecifiers,
+      }),
+      module: { path: entry.entry, digest },
+      imports: [],
+      exports: [{ name: componentExport, contract: session.componentContract }],
     },
   };
   const prepared = Promise.withResolvers<ReadyReport>();
@@ -140,7 +140,7 @@ export async function createCompositionTransport(
         return { body, mediaType: "text/javascript" };
       },
       resolvePoint: async (request) => ({
-        data: (request.order ?? []).map((member, index) => ({
+        items: (request.order ?? []).map((member, index) => ({
           ...member,
           digest: installation.selected.digest,
           value: JSON.stringify({ component: entry.id, props: { label: `Frame ${index + 1}` } }),

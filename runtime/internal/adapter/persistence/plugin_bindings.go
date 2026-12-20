@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -134,20 +135,37 @@ func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(
 	return err
 }
 
-func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Digest) (bool, error) {
-	text := digest.String()
+func (s *ReleaseStore) RetainsContent(ctx context.Context, digest framevalue.Digest) (bool, error) {
+	return s.retained(ctx, digest, nil)
+}
+
+func (s *ReleaseStore) RetainsRelease(ctx context.Context, ref plugin.Dependency) (bool, error) {
+	id := ref.InstallationID.Host()
+	return s.retained(ctx, ref.Digest, &id)
+}
+
+// Content reclamation is digest-wide. Discovery additionally requires
+// an association with this installation, even for byte-identical packages.
+func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *framehost.InstallationID) (bool, error) {
 	var retained bool
-	err := b.db.read(ctx, func(ctx context.Context) error {
-		return b.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(
-			SELECT 1 FROM plugin_installations WHERE selected_digest=? OR staged_digest=?
-			UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE digest=?
-		)`, text, text, text).Scan(&retained)
+	err := s.db.read(ctx, func(tx context.Context) error {
+		var installation any
+		if owner != nil {
+			installation = owner.String()
+		}
+		return s.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(
+            SELECT 1 FROM plugin_installations WHERE (?1 IS NULL OR id=?1) AND (selected_digest=?2 OR staged_digest=?2)
+            UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE (?1 IS NULL OR installation_id=?1) AND digest=?2
+        )`, installation, digest.String()).Scan(&retained)
 	})
 	if err != nil || retained {
 		return retained, err
 	}
-	executions, err := b.Frame.ExecutionDependencies(ctx)
+	executions, err := s.frame.ExecutionDependencies(ctx)
+	if err != nil {
+		return false, err
+	}
 	return slices.ContainsFunc(executions, func(dependency framehost.ReleaseRef) bool {
-		return dependency.Release == digest
-	}), err
+		return (owner == nil || dependency.InstallationID == *owner) && dependency.Release == digest
+	}), nil
 }

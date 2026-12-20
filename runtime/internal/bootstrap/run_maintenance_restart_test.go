@@ -58,38 +58,31 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerConnected)
 	ctx := protocolLifecycleContext(t.Context())
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, "maintenance-session").(*protocol.Session)
-	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Provider: cfg.defaultSelection.Provider(), Model: limitedModelID,
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: openingInput}},
-	})
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, "maintenance-session").(*protocol.SessionInfo)
+	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: openingInput}}, &protocol.RunOptions{Model: &protocol.SessionModel{Provider: cfg.defaultSelection.Provider(), Model: limitedModelID}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened := waitForRunEvents(t, collectRunEvents(events), "Tool batch, compaction and Question")
-	if summary, found := compactionSummaryFromEvents(opened); !found || summary != longContextCompactionSummary {
-		run := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+	opened := awaitBoundary(t, events, "Tool batch, compaction and Question")
+	if summary, found := compactionSummary(opened); !found || summary != longContextCompactionSummary {
+		run := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
 		t.Fatalf("compaction summary = %q, found=%t, Run = %s", summary, found, generatedJSON(t, run))
 	}
-	pending, err := runtime.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	pending, err := runtime.api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("original Question = %+v, error = %v", pending, err)
 	}
-	question := pending.Data[0].Interrupts[0]
+	question := pending.Data[0]
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerConnected)
-	resumed, events, err := runtime.api.ResumeRun(ctx, protocol.ResumeRunRequest{
-		RunID: started.RunID, Responses: []protocol.InterruptResponse{{
-			ItemID: question.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-		}},
-	})
-	if err != nil || resumed.RunID != started.RunID || resumed.SegmentID == started.SegmentID {
+	resumed, events, err := runtime.api.respondObserved(ctx, replyTo(question, "Yes"))
+	if err != nil || resumed.RootRunID != started.RunID || len(resumed.Resolutions) != 1 || resumed.Resolutions[0].RequestID != question.ID {
 		t.Fatalf("resumed = %+v, error = %v", resumed, err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "Run maintenance after the answer")
-	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "Run maintenance after the answer")
+	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
+	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("resumed Run = %+v", finished.Outcome)
 	}
 	memories := readMemoryPage(runtime, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}).Rows
@@ -101,15 +94,13 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	}
 	followUps := []string{readingInput, lightInput, readingInput}
 	for index, input := range followUps {
-		started, sequence, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: input}},
-		})
+		started, sequence, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(sequence), "subsequent Run")
-		finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, sequence, "subsequent Run")
+		finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("subsequent Run = %+v", finished.Outcome)
 		}
 		if index < len(followUps)-1 && script.miningCalls.Load() != 0 {

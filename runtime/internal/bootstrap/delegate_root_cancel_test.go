@@ -20,26 +20,21 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: childEntered}.Call)}
 
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 		},
 	})
 	_, api, _ := openProtocolRuntime(t, model)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "root cancel mid delegation",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "root cancel mid delegation",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "delegate both children"}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate both children"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	collected := collectRunEvents(events)
 	entered := make(map[string]bool, 2)
 	deadline := time.NewTimer(lifecycleWaitBudget(t))
 	defer deadline.Stop()
@@ -52,60 +47,59 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 		}
 	}
 
-	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: "stop the whole tree"}
+	request := cancelRequest(t, api, started.RunID, "stop the whole tree")
 	cancelAt := time.Now()
 	canceled, err := api.CancelRun(ctx, request)
-	if err != nil || canceled == nil || canceled.Run.Outcome == nil || canceled.Run.Outcome.Detail != request.Reason {
+	if err != nil || canceled == nil || canceled.Outcome == nil || canceled.Outcome.Detail != request.Reason {
 		t.Fatalf("the canceled delegation did not settle after %s: %+v, %v (%v)", time.Since(cancelAt), canceled, err, errors.Unwrap(err))
 	}
-	observed := waitForRunEvents(t, collected, "canceled delegation tree")
+	observed := awaitBoundary(t, events, "canceled delegation tree")
 
-	root, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	root, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root.Outcome == nil || root.Outcome.Type != runoutcome.Canceled || root.Outcome.Detail != request.Reason ||
-		len(root.Outcome.UnresolvedEffects) != 0 {
-		t.Fatalf("the root did not retain its cancellation: %+v", root.Outcome)
+	if root.Run.Outcome == nil || root.Run.Outcome.Kind != runoutcome.Canceled || root.Run.Outcome.Detail != request.Reason ||
+		len(root.Run.Outcome.Unresolved) != 0 {
+		t.Fatalf("the root did not retain its cancellation: %+v", root.Run.Outcome)
 	}
 
 	childRunIDs := map[string]struct{}{}
-	for _, event := range observed {
-		if event.RunID != started.RunID {
-			childRunIDs[event.RunID] = struct{}{}
+	for _, item := range observed.Items {
+		if item.RunID == started.RunID {
+			for _, id := range item.Body.ChildIDs {
+				childRunIDs[id] = struct{}{}
+			}
 		}
 	}
 	if len(childRunIDs) != 2 {
 		t.Fatalf("child Runs in the stream = %d, want both", len(childRunIDs))
 	}
 	for childRunID := range childRunIDs {
-		child, childErr := api.GetRun(ctx, protocol.GetRunRequest{RunID: childRunID})
+		child, childErr := api.GetRun(ctx, getRunRequest(t, api, childRunID))
 		if childErr != nil {
 			t.Fatal(childErr)
 		}
-		if child.Outcome == nil || child.Outcome.Type != runoutcome.Canceled || child.Outcome.Detail != request.Reason ||
-			len(child.Outcome.UnresolvedEffects) != 0 || child.FinishedAt.After(root.FinishedAt) {
-			t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Outcome)
+		if child.Run.Outcome == nil || child.Run.Outcome.Kind != runoutcome.Canceled || child.Run.Outcome.Detail != request.Reason ||
+			len(child.Run.Outcome.Unresolved) != 0 || child.Run.FinishedAt.After(root.Run.FinishedAt) {
+			t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Run.Outcome)
 		}
 	}
 
-	items, err := api.ListItems(ctx, protocol.ListItemsRequest{
-		Scope: protocol.ItemListScope{
-			Type: protocol.ItemScopeRun, SessionID: session.ID, RunID: started.RunID,
-			IncludeDescendants: true,
-		},
+	items, err := api.ListItems(ctx, protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc,
+		IncludeChildren: new(true),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	delegateSettled := 0
 	for _, item := range items.Data {
-		if item.Status == protocol.ItemStatusRunning {
-			t.Fatalf("item %q (%s) is still running after the tree was canceled", item.ID, item.Type)
+		if item.State == protocol.ItemOpen {
+			t.Fatalf("item %q (%s) is still running after the tree was canceled", item.ID, item.Kind)
 		}
-		if item.Tool != nil && item.Tool.Name == "delegate_task" {
-			if item.FinishedAt.IsZero() || item.FinishedAt.After(root.FinishedAt) {
-				t.Fatalf("delegation %q finished at %v, outside the root Run ending at %v", item.ID, item.FinishedAt, root.FinishedAt)
+		if item.Body.Tool != nil && item.Body.Tool.Name == "delegate_task" {
+			if item.FinishedAt.IsZero() || item.FinishedAt.After(root.Run.FinishedAt) {
+				t.Fatalf("delegation %q finished at %v, outside the root Run ending at %v", item.ID, item.FinishedAt, root.Run.FinishedAt)
 			}
 			delegateSettled++
 		}
@@ -115,10 +109,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 			delegateSettled, len(items.Data))
 	}
 
-	if _, _, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "after the cancel"}},
-	}); err != nil {
+	if _, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after the cancel"}}, nil); err != nil {
 		t.Fatalf("start after cancel = %v, want the Session slot freed", err)
 	}
 }

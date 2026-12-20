@@ -62,8 +62,8 @@ func runtimePluginSections(installations []protocol.PluginInstallation) []toolSe
 	for _, installation := range installations {
 		selected := installation.Selected
 		title := selected.Name
-		if selected.Version != "" {
-			title += "@" + selected.Version
+		if selected.PackageVersion != "" {
+			title += "@" + selected.PackageVersion
 		}
 		lines := []string{
 			"installation  " + installation.ID,

@@ -241,6 +241,7 @@ func authoringDirectory(localDirectory, workspace string) string {
 }
 
 func (a *app) announceStartup(notices ...string) {
+	a.refreshDefaultModel()
 	notices = slices.DeleteFunc(notices, func(notice string) bool { return notice == "" })
 	switch len(notices) {
 	case 0:

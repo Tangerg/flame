@@ -1,9 +1,31 @@
 {
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
   "id": "item_10",
   "runId": "run_01",
-  "status": "completed",
+  "ordinal": "1",
+  "revision": "1",
+  "kind": "user",
+  "state": "settled",
   "createdAt": "2026-07-07T10:00:00Z",
-  "type": "userMessage",
-  "inputOrigin": "opening",
-  "input": [{ "type": "text", "text": "Hello, agent" }]
+  "finishedAt": "2026-07-07T10:00:00Z",
+  "body": {
+    "type": "message",
+    "blocks": [
+      {
+        "kind": "text",
+        "text": "Hello, agent"
+      }
+    ],
+    "delivery": {
+      "userItemId": "item_10",
+      "rootRunId": "run_01",
+      "origin": "opening",
+      "sequence": "1",
+      "acceptedAt": "2026-07-07T10:00:00Z",
+      "disposition": "applied",
+      "resolvedAt": "2026-07-07T10:00:00Z",
+      "observation": "included"
+    }
+  }
 }

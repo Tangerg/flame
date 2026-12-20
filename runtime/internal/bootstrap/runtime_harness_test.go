@@ -2,7 +2,11 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
+	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -11,8 +15,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
@@ -30,7 +36,7 @@ func (noMaintenance) Maintain(
 	return nil
 }
 
-func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
+func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)
 	cfg := protocolRuntimeConfig(t, stores, model)
@@ -88,7 +94,7 @@ func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers mode
 	return cfg
 }
 
-func buildProtocolRuntime(t *testing.T, cfg assemblyConfig, cwd string) (*Instance, *delivery.Handler) {
+func buildProtocolRuntime(t *testing.T, cfg assemblyConfig, cwd string) (*Instance, *protocolFixture) {
 	t.Helper()
 	host := assembleTestRuntime(t, cfg)
 	api, err := protocolHandler(host, cwd)
@@ -104,16 +110,16 @@ func buildProtocolRuntime(t *testing.T, cfg assemblyConfig, cwd string) (*Instan
 	return host, api
 }
 
-func startTestRuntime(t *testing.T, host *Instance, api *delivery.Handler, stores *persistence.Bundle) {
+func startTestRuntime(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle) {
 	t.Helper()
 	if err := startTestRuntimeWithReplayStore(t, host, api, stores, stores.Idempotency); err != nil {
 		t.Fatalf("recover uncertain executions: %v; close: %v", err, host.Close())
 	}
 }
 
-func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery.Handler, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
+func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
 	t.Helper()
-	if err := host.bindEndpoint(api, replayStore, stores.ValidateDirectory); err != nil {
+	if err := host.bindEndpoint(api.Handler, replayStore, stores.ValidateDirectory); err != nil {
 		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
 	}
 	if err := host.publishHostServices(); err != nil {
@@ -144,16 +150,20 @@ func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instan
 	return host, framework
 }
 
-func protocolHandler(host *Instance, cwd string) (*delivery.Handler, error) {
-	return host.application.newDeliveryHandler(protocol.ServerInfo{
-		Name: "conformance-test", Version: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
+func protocolHandler(host *Instance, cwd string) (*protocolFixture, error) {
+	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
+		Name: "conformance-test", Version: "0.0.0-test", InstanceID: delivery.NewInstanceID(),
 		DefaultWorkspace: protocol.WorkspaceRef{Path: cwd}, Home: cwd,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &protocolFixture{Handler: handler, host: host}, nil
 }
 
 func callSessionImport(ctx context.Context, endpoint *delivery.Endpoint, artifact protocol.SessionArtifact) (*protocol.ImportSessionResponse, error) {
 	return endpoint.Call[protocol.ImportSessionRequest, *protocol.ImportSessionResponse](
-		ctx, delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: artifact}, protocol.CallMetadata{},
+		ctx, delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: artifact}, protocol.CallMetadata{IdempotencyKey: rand.Text()},
 	)
 }
 
@@ -164,4 +174,64 @@ func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatalf("timed out waiting for %s", phase)
 	}
+}
+
+func requireRestoredSession(t *testing.T, ctx context.Context, api *protocolFixture, previous protocol.SessionView) {
+	t.Helper()
+	window := protocol.GetSessionSnapshotRequest{SessionID: previous.Info.ID}
+	if _, _, err := api.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: window, After: previous.Cursor}); !errors.Is(err, protocol.ErrReplayUnavailable) {
+		t.Fatalf("subscription with a previous runtime position: want cursor_expired, got %v", err)
+	}
+	restored, err := api.GetSessionSnapshot(ctx, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Cursor == "" || previous.Cursor == restored.Cursor {
+		t.Fatal("restart reused the previous observation window")
+	}
+	previous.Cursor, restored.Cursor = "", ""
+	if !reflect.DeepEqual(previous, *restored) {
+		t.Fatalf("committed session changed across restart: before=%+v after=%+v", previous, *restored)
+	}
+}
+
+func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limit int) *runtimeclient.Client {
+	t.Helper()
+	discovery, err := api.Discover(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const token = "runtime-http-test-token"
+	server, err := runtimehttp.NewServer(runtimehttp.Config{
+		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, Authentication: mustLocalToken(t, token),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := server.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	remote := httptest.NewServer(server.Handler())
+	t.Cleanup(remote.Close)
+	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token, MaxMessageBytes: limit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return client
+}
+
+func steerRequest(t *testing.T, ctx context.Context, api *protocolFixture, key protocol.SessionKey, root string, input []protocol.InputBlock) protocol.SteerRunRequest {
+	t.Helper()
+	current, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: root})
+	if err != nil || !current.Run.Actions.Steer.Allowed || current.Run.Actions.Steer.Condition == nil {
+		t.Fatalf("missing steer condition for %s: %+v, %v", root, current, err)
+	}
+	return protocol.SteerRunRequest{SessionKey: key, RootRunID: root, Condition: current.Run.Actions.Steer.Condition.Token, Input: input}
 }

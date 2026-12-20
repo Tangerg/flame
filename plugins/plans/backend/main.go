@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strings"
 
@@ -16,7 +17,16 @@ import (
 
 func author(proposal planworkflow.Proposal) (planworkflow.Decision, error) {
 	active := false
-	for _, step := range proposal.Steps {
+	seen := make(map[string]struct{}, len(proposal.Steps))
+	for index := range proposal.Steps {
+		step := &proposal.Steps[index]
+		if step.ID == "" {
+			step.ID = "step_" + rand.Text()
+		}
+		if _, found := seen[step.ID]; found {
+			return refuse("each step must have a distinct id")
+		}
+		seen[step.ID] = struct{}{}
 		if err := step.Validate(); err != nil {
 			return refuse(err.Error())
 		}

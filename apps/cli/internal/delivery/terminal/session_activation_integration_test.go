@@ -25,7 +25,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	}
 	const title = "Activation target"
 	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
-		SessionID: destination.ID, ExpectedRevision: destination.Revision, Title: new(title),
+		SessionID: destination.ID, Version: destination.Version, Title: new(title),
 	}); err != nil {
 		t.Fatal(err)
 	}

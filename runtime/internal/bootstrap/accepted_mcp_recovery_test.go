@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,7 +11,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -21,7 +19,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/invocation"
@@ -121,7 +118,6 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		t.Fatalf("process did not commit the original Resume: %+v, %v", accepted, err)
 	}
 	id := accepted[0].RootRunID().String()
-	original := accepted[0].Segments[len(accepted[0].Segments)-1]
 	upstream.cold.Store(true)
 	model, enteredModel, releaseModel := holdRecoveryReply(acceptedCrashModel(t, home))
 	defer releaseModel()
@@ -158,103 +154,118 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to reach the held transport")
 	ctx := acceptedCrashContext(t)
 	endpoint := host.Endpoint()
-	get := protocol.GetRunRequest{RunID: id}
-	readRun := func(ctx context.Context) (*protocol.RunRef, error) {
-		return endpoint.Call[protocol.GetRunRequest, *protocol.RunRef](ctx, delivery.RunsGet, get, protocol.CallMetadata{})
+	lookup := func(id string) protocol.GetRunRequest {
+		t.Helper()
+		request, found := findRun(t, func(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+			return endpoint.Call[protocol.ListRunsRequest, *protocol.Page[protocol.Run]](ctx, delivery.RunsList, in, protocol.CallMetadata{RequestMeta: waitingChildCancellationMeta()})
+		}, id)
+		if !found {
+			t.Fatalf("missing run %s in catalog", id)
+		}
+		return request
+	}
+	get := lookup(id)
+	readRun := func(ctx context.Context) (*protocol.RunDetail, error) {
+		return endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet, get, protocol.CallMetadata{})
 	}
 	held, err := readRun(ctx)
-	if err != nil || held.Status != protocol.RunStatusRunning || held.ActiveSegmentID != original.SegmentID.String() {
+	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
-	client, arriving := connectRunObserver(t, host, info)
-	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: &protocol.ItemReadWindow{}}
-	options := protocol.RunSubscriptionOptions{RequestMeta: interruptClientMeta(protocol.InterruptApproval)}
+	client := connectRunObserver(t, host, info)
+	target := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: get.SessionID}, Previews: new(false)}
+	options := protocol.SubscriptionOptions{RequestMeta: interruptClientMeta(protocol.InterruptApproval)}
 	steer := protocol.SteerRunRequest{
-		RunID: id, ExpectedSegmentID: target.SegmentID,
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Inspect the finished effect."}},
+		SessionKey: get.SessionKey, RootRunID: id, Condition: "unissued",
+		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Inspect the finished effect."}},
 	}
 	steerKey := protocol.CommandOptions{IdempotencyKey: "steer-recovering-segment", RequestMeta: options.RequestMeta}
-	stopRun := protocol.CancelRunRequest{RunID: id, Reason: "Stop after the approved effect."}
+	stopRun := protocol.CancelRunRequest{SessionKey: get.SessionKey, RunID: id, Condition: "unissued", Reason: "Stop after the approved effect."}
 	stopKey := protocol.CommandOptions{IdempotencyKey: "cancel-recovering-segment", RequestMeta: options.RequestMeta}
 	if outcome == runoutcome.Canceled {
 		if _, err := client.SteerRun(ctx, steer, steerKey); !errors.Is(err, protocol.ErrSessionBusy) {
 			t.Errorf("steer while the exact Segment was recovering = %v, want session_busy", err)
 		}
-		if _, err := client.CancelRun(ctx, stopRun, stopKey); !errors.Is(err, protocol.ErrSessionBusy) {
-			t.Errorf("cancel while the exact Segment was recovering = %v, want session_busy", err)
+		if _, err := client.CancelRun(ctx, stopRun, stopKey); !errors.Is(err, protocol.ErrConditionStale) {
+			t.Errorf("cancel without an issued condition while recovering = %v, want condition_stale", err)
 		}
 	}
-	detaching, detach := context.WithTimeout(ctx, 150*time.Millisecond)
+	detaching, detach := context.WithCancel(ctx)
 	defer detach()
-	if _, _, err := client.SubscribeRun(detaching, target, options); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("observing the recovering Segment with a caller deadline returned %v", err)
+	first, detached, err := client.WatchSession(detaching, target, options)
+	if err != nil || first.View == nil || first.View.Info.Current.Active == nil || first.View.Info.Current.Active.ID != id || !first.View.Info.Current.Active.Recovering {
+		t.Fatalf("inspect recovering run: %+v, %v", first, err)
 	}
-	waitForSignal(t, arriving, "the detached HTTP observation")
-	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunRef](ctx, delivery.RunsGet,
-		protocol.GetRunRequest{RunID: string(unrelatedID)}, protocol.CallMetadata{})
-	if err != nil || unrelated.Outcome == nil || unrelated.Outcome.Type != runoutcome.Lost {
+	detach()
+	for _, err := range detached {
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("detach recovering observation: %v", err)
+		}
+	}
+	unrelated, err := endpoint.Call[protocol.GetRunRequest, *protocol.RunDetail](ctx, delivery.RunsGet,
+		lookup(string(unrelatedID)), protocol.CallMetadata{})
+	if err != nil || unrelated.Run.Outcome == nil || unrelated.Run.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the connecting source blocked recovery of an unrelated Run: %+v, %v", unrelated, err)
 	}
 	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWatching()
-	type observation struct {
-		reply  *protocol.SubscribeRunResponse
-		events iter.Seq2[protocol.RunEvent, error]
-		err    error
+	target.After = first.View.Cursor
+	resumed, changes, err := client.WatchSession(watching, target, options)
+	if err != nil || resumed.Kind != protocol.WatchReplay || resumed.After != target.After {
+		t.Fatalf("resume session observation: %+v, %v", resumed, err)
 	}
-	opened := make(chan observation, 1)
-	go func() {
-		reply, events, err := client.SubscribeRun(watching, target, options)
-		opened <- observation{reply, events, err}
-	}()
-	waitForSignal(t, arriving, "the waiting HTTP observation")
 	upstream.release()
-	select {
-	case stream := <-opened:
-		if outcome == runoutcome.Lost {
-			if !errors.Is(stream.err, protocol.ErrRunFinished) {
-				t.Fatalf("unrestorable Segment observation = %v, want finished", stream.err)
+	if outcome == runoutcome.Canceled {
+		waitForSignal(t, enteredModel, "the restored model call after the approved effect")
+		live, err := client.GetRun(ctx, get, protocol.CallOptions{RequestMeta: options.RequestMeta})
+		if err != nil || live.Run.Actions.Steer.Condition == nil || live.Run.Actions.Cancel.Condition == nil {
+			t.Fatalf("read steerable run: %+v %v", live, err)
+		}
+		steer.Condition = live.Run.Actions.Steer.Condition.Token
+		steerKey.IdempotencyKey = "steer-restored-run-after-new-condition"
+		admitted, err := client.SteerRun(ctx, steer, steerKey)
+		if err != nil || admitted.UserItemID == "" {
+			t.Fatalf("retry steer on the restored Segment = %+v, %v", admitted, err)
+		}
+		stopRun.Condition = live.Run.Actions.Cancel.Condition.Token
+		stopKey.IdempotencyKey = "stop-restored-run-after-new-condition"
+		canceled, err := client.CancelRun(ctx, stopRun, stopKey)
+		if err != nil || canceled.RunID != id || canceled.State != protocol.CancellationAlreadyEnded || canceled.Outcome == nil || canceled.Outcome.Kind != runoutcome.Canceled || canceled.Outcome.Detail != stopRun.Reason {
+			t.Fatalf("cancel restored run = %+v, %v", canceled, err)
+		}
+		replayed, err := client.SteerRun(ctx, steer, steerKey)
+		if err != nil || *replayed != *admitted {
+			t.Fatalf("steer acceptance changed after cancel = %+v, %v", replayed, err)
+		}
+	}
+	releaseModel()
+	cursor := resumed.After
+	observed := false
+	for event, err := range changes {
+		if err != nil || event.Reset != nil {
+			t.Fatalf("observe reattached run: %+v, %v", event, err)
+		}
+		if event.Change == nil {
+			continue
+		}
+		if event.Change.Previous != cursor {
+			t.Fatalf("session update skipped the last observed position")
+		}
+		cursor = event.Change.Cursor
+		current := event.Change.Info.Current
+		if current.Latest != nil && current.Latest.ID == id && current.Latest.Outcome != nil {
+			if current.Active != nil || current.Latest.Outcome.Kind != outcome || (outcome == runoutcome.Canceled && current.Latest.Outcome.Detail != stopRun.Reason) {
+				t.Fatalf("unexpected restored outcome: %+v", current)
 			}
+			observed = true
 			break
 		}
-		if stream.err != nil {
-			t.Fatal(stream.err)
-		}
-		reply := stream.reply
-		if reply.RunID != id || reply.SegmentID != target.SegmentID || reply.Snapshot == nil ||
-			!slices.ContainsFunc(reply.Snapshot.Runs, func(run protocol.RunRef) bool {
-				return run.ID == id && run.ActiveSegmentID == target.SegmentID && run.Status == protocol.RunStatusRunning
-			}) {
-			t.Fatalf("subscription opened on a different Segment: %+v", reply)
-		}
-		if outcome == runoutcome.Canceled {
-			waitForSignal(t, enteredModel, "the restored model call after the approved effect")
-			admitted, err := client.SteerRun(ctx, steer, steerKey)
-			if err != nil || admitted.UserItemID == "" {
-				t.Fatalf("retry steer on the restored Segment = %+v, %v", admitted, err)
-			}
-			canceled, err := client.CancelRun(ctx, stopRun, stopKey)
-			if err != nil || canceled.Run.ID != id || canceled.Run.Outcome == nil ||
-				canceled.Run.Outcome.Type != runoutcome.Canceled || canceled.Run.Outcome.Detail != stopRun.Reason {
-				t.Fatalf("retry cancel on the restored Segment = %+v, %v", canceled, err)
-			}
-			replayed, err := client.SteerRun(ctx, steer, steerKey)
-			if err != nil || *replayed != *admitted {
-				t.Fatalf("steer acceptance changed after cancel = %+v, %v", replayed, err)
-			}
-		}
-		releaseModel()
-		events := waitForRunEvents(t, collectRunEvents(stream.events), "the resumed HTTP observation")
-		if !slices.ContainsFunc(events, func(event protocol.RunEvent) bool {
-			return event.RunID == id && event.SegmentID == target.SegmentID && event.Event.Type == runevent.SegmentFinished
-		}) {
-			t.Fatal("the restored stream omitted its terminal event")
-		}
-	case <-watching.Done():
-		t.Fatal("the HTTP observation did not follow the restored Segment")
+	}
+	if !observed {
+		t.Fatalf("HTTP observation ended before the restored run settled: %v", context.Cause(watching))
 	}
 	finished, err := readRun(ctx)
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != outcome {
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != outcome {
 		t.Fatalf("terminal Run after the original connection settled = %+v, %v, want %s", finished, err, outcome)
 	}
 	effect, err := os.ReadFile(filepath.Join(home, "effect.txt"))
@@ -268,13 +279,13 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 			t.Fatalf("a different catalog let the approval produce effect %q, %v", effect, err)
 		}
 	}
-	request := acceptedResumeRequest(id, accepted[0].Pending.Interrupts[0].ItemID.String())
-	replay := endpoint.Invoke(ctx, delivery.RunsResume, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
+	request := originalResponse(t, home)
+	replay := endpoint.Invoke(ctx, delivery.RunsRespond, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if replay.Failure != nil {
 		t.Fatalf("replay the original acceptance: %v", replay.Failure)
 	}
-	reply := replay.Value.(*protocol.ResumeRunResponse)
-	if reply.RunID != id || reply.SegmentID != original.SegmentID.String() || reply.UserItemID == nil || *reply.UserItemID != accepted[0].InputItemID.String() {
+	reply := replay.Value.(*protocol.Responded)
+	if reply.RootRunID != id || len(reply.Resolutions) != 1 || reply.Resolutions[0].RequestID != request.Answers[0].RequestID || reply.Delivery == nil || reply.Delivery.UserItemID != accepted[0].InputItemID.String() {
 		t.Fatalf("Resume receipt changed across recovery: %+v", reply)
 	}
 	if replay.Events != nil {
@@ -295,7 +306,7 @@ func holdUnrelatedModelCall(model chat.Model, started chan<- struct{}) chat.Mode
 	})}
 }
 
-func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, probe string, started <-chan struct{}) {
+func startUnrelatedRecoveryProbe(t *testing.T, api *protocolFixture, home, probe string, started <-chan struct{}) {
 	t.Helper()
 	workspace := filepath.Join(home, "unrelated-workspace")
 	if err := os.Mkdir(workspace, 0o700); err != nil {
@@ -303,14 +314,12 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *delivery.Handler, home, prob
 	}
 	ctx := acceptedCrashContext(t)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: workspace}, Title: "Unrelated model call",
+		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "Unrelated model call",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, _, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: unrelatedRecoveryProbePrompt}},
-	})
+	run, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: unrelatedRecoveryProbePrompt}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +347,7 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 	return waiting, entered, sync.OnceFunc(func() { close(release) })
 }
 
-func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.ServerInfo) (*runtimeclient.Client, <-chan struct{}) {
+func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.ServerInfo) *runtimeclient.Client {
 	t.Helper()
 	const token = "recovery-observer-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
@@ -353,15 +362,7 @@ func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.Server
 			t.Error(err)
 		}
 	})
-	arriving := make(chan struct{}, 2)
-	handler := server.Handler()
-	method := runtimehttp.Contract().Headers.Method
-	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(method) == delivery.RunsSubscribe.String() {
-			arriving <- struct{}{}
-		}
-		handler.ServeHTTP(w, r)
-	}))
+	remote := httptest.NewServer(server.Handler())
 	t.Cleanup(remote.Close)
 	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
 	if err != nil {
@@ -372,5 +373,5 @@ func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.Server
 			t.Error(err)
 		}
 	})
-	return client, arriving
+	return client
 }

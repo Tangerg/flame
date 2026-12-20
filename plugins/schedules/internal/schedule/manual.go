@@ -4,7 +4,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -14,13 +13,13 @@ type ManualRun struct {
 	commandID  string
 }
 
-func (s Schedule) ManualRun(commandID string, sessionID identity.SessionID, runID identity.RunID, firedAt time.Time, invocation framecall.Invocation) (ManualRun, error) {
+func (s Schedule) ManualRun(commandID string, firedAt time.Time, invocation framecall.Invocation) (ManualRun, error) {
 	firedAt = canonicalTime(firedAt)
 	if firedAt.Before(s.createdAt) {
 		return ManualRun{}, errRunBeforeCreation
 	}
 	return newManualRun(s.id, commandID, runCapture{
-		execution: s.execution(), firedAt: firedAt, sessionID: sessionID, runID: runID, invocation: invocation,
+		execution: s.execution(), firedAt: firedAt, invocation: invocation,
 	})
 }
 
@@ -44,7 +43,6 @@ func (m ManualRun) EventVersion() string { return m.commandID }
 type ManualSnapshot struct {
 	ScheduleID string               `json:"scheduleId"`
 	Execution  ExecutionSnapshot    `json:"execution"`
-	SessionID  identity.SessionID   `json:"sessionId"`
 	FiredAt    time.Time            `json:"firedAt"`
 	Invocation framecall.Invocation `json:"invocation"`
 	CommandID  string               `json:"commandId"`
@@ -52,12 +50,12 @@ type ManualSnapshot struct {
 
 func (m ManualRun) Snapshot() ManualSnapshot {
 	return ManualSnapshot{
-		ScheduleID: m.ScheduleID(), Execution: m.execution.snapshot(), SessionID: m.sessionID,
+		ScheduleID: m.ScheduleID(), Execution: m.execution.snapshot(),
 		FiredAt: m.firedAt, Invocation: m.invocation, CommandID: m.commandID,
 	}
 }
 
-func RestoreManual(runID identity.RunID, snapshot ManualSnapshot) (ManualRun, error) {
+func RestoreManual(snapshot ManualSnapshot) (ManualRun, error) {
 	id, err := parseScheduleID(snapshot.ScheduleID)
 	if err != nil {
 		return ManualRun{}, err
@@ -67,7 +65,7 @@ func RestoreManual(runID identity.RunID, snapshot ManualSnapshot) (ManualRun, er
 		return ManualRun{}, err
 	}
 	return newManualRun(id, snapshot.CommandID, runCapture{
-		execution: execution, firedAt: canonicalTime(snapshot.FiredAt), sessionID: snapshot.SessionID,
-		runID: runID, invocation: snapshot.Invocation,
+		execution: execution, firedAt: canonicalTime(snapshot.FiredAt),
+		invocation: snapshot.Invocation,
 	})
 }

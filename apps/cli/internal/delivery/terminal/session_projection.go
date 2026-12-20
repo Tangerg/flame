@@ -172,5 +172,16 @@ func (a *app) presentSession(session conversation.Session, changed bool) {
 }
 
 func (a *app) displayOptions() authoring.RunOptions {
-	return displayRunOptions(a.options, a.lifecycle.state.current)
+	// Only the displayed choice resolves defaults. Submission preserves the empty
+	// override so Runtime selects the effective model at admission.
+	options := a.options
+	if options.Provider == "" && options.Model == "" {
+		session := a.lifecycle.state.current
+		options.Provider, options.Model = session.Provider, session.Model
+		options.ReasoningEffort = session.ReasoningEffort
+		if options.Provider == "" && options.Model == "" {
+			options.Provider, options.Model = a.runtimeModel.Provider, a.runtimeModel.Model
+		}
+	}
+	return options
 }

@@ -425,7 +425,7 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 }
 
 func (e EventCommit) validateLifecycle() error {
-	if e.ObsoleteCheckpointRootID != "" && (!e.EndsRun() || !e.Run.Lineage().IsRoot()) {
+	if e.ObsoleteCheckpointRootID != "" && !e.endsRoot() {
 		return errors.New("runs: only a root terminal retires execution checkpoints")
 	}
 	if e.Run == nil {
@@ -455,6 +455,10 @@ func (e EventCommit) validateLifecycle() error {
 
 func (e EventCommit) EndsRun() bool {
 	return e.Run != nil && e.Run.State().IsTerminal()
+}
+
+func (e EventCommit) endsRoot() bool {
+	return e.EndsRun() && e.Run.Lineage().IsRoot()
 }
 
 func (e EventCommit) SuspendsRun() bool {

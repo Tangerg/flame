@@ -8,9 +8,9 @@ const (
 	boundaryRunsegmentOpening              = "runsegment.opening"
 	boundaryRunsegmentWaitingSubtreeCancel = "runsegment.waiting_subtree_cancel"
 	boundarySessionsDelete                 = "sessions.delete"
-	boundarySessionsImport                 = "sessions.import"
+	boundarySessionsImport                 = "history.restore"
 	boundarySessionsParkedTerminal         = "sessions.parked_terminal"
-	boundarySessionsRollback               = "sessions.rollback"
+	boundarySessionsRollback               = "history.rollback"
 )
 
 func systemInvariants() []invariantEntry {

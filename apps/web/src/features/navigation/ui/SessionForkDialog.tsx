@@ -150,7 +150,7 @@ export function SessionForkDialog({
       }
       setOpen(false);
     } catch (failure) {
-      if (isErrorType(failure, "revision_conflict")) {
+      if (isErrorType(failure, "version_conflict")) {
         if (location === "new") setReview(undefined);
         if (location === "shared") setSharedFolderChanged(true);
         setError(

@@ -97,7 +97,7 @@ func newStartedChildRun(
 		return StartedChildRun{}, err
 	}
 	opening, err := newAdmissionOpeningCommit(
-		newRunCommitID(), reservation.draft(model, startedAt), nil, nil, events,
+		newRunCommitID(), reservation.draft(model, startedAt), nil, nil, nil, events,
 	)
 	if err != nil {
 		return StartedChildRun{}, err

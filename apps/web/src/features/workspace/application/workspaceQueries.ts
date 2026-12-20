@@ -47,8 +47,8 @@ export interface WorkspaceFileEntry {
 }
 
 export interface WorkspaceFilePage {
-  data: WorkspaceFileEntry[];
-  nextCursor?: string;
+  items: WorkspaceFileEntry[];
+  next?: string;
   coverage: { scannedEntries: number; excludedEntries: number; budgetExhausted: boolean };
 }
 
@@ -65,7 +65,7 @@ export interface WorkspaceFileContent extends FileContent {
   endLine: number;
 }
 
-interface WorkspaceFileRead {
+export interface WorkspaceFileRead {
   file: WorkspaceFileContent;
   connection: RuntimeConnectionGeneration | null;
 }

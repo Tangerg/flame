@@ -1,14 +1,26 @@
 package protocol
 
-type ApprovalRule struct {
-	ModelName string               `json:"modelName"`
-	Stale     bool                 `json:"stale"`
-	ID        string               `json:"id"`
-	Scope     ApprovalRuleScope    `json:"scope"`
-	Tool      ToolRef              `json:"tool"`
-	Subject   ApprovalSubject      `json:"subject"`
-	Dir       string               `json:"dir,omitempty"`
+import "time"
+
+type RuleScope struct {
+	Scope   ApprovalRuleScope `json:"scope"`
+	ScopeID string            `json:"scopeId,omitempty"`
+}
+
+type RuleSpec struct {
+	RuleScope
+	Tool      ToolID               `json:"tool"`
+	Subject   MatchSubject         `json:"subject"`
 	Decision  ApprovalRuleDecision `json:"decision"`
+	ExpiresAt time.Time            `json:"expiresAt,omitzero"`
+}
+
+type Rule struct {
+	RuleSpec
+	ID        string    `json:"id"`
+	Version   string    `json:"version"`
+	CreatedAt time.Time `json:"createdAt"`
+	Stale     bool      `json:"stale"`
 }
 
 //flame:enum
@@ -28,17 +40,28 @@ const (
 	ApprovalRuleDecisionDeny  ApprovalRuleDecision = "deny"
 )
 
-type ListApprovalRulesRequest struct {
-	SessionID string `json:"sessionId,omitempty"`
+type ListRulesRequest struct {
+	PageQuery
+	SessionID   string            `json:"sessionId,omitempty"`
+	WorkspaceID string            `json:"workspaceId,omitempty"`
+	Scope       ApprovalRuleScope `json:"scope,omitempty"`
+	Stale       *bool             `json:"stale,omitzero"`
 }
 
-type ListApprovalRulesResult struct {
-	Rules []ApprovalRule `json:"rules"`
+type RuleSet struct {
+	Page[Rule]
+	Version string `json:"version"`
 }
 
-type ForgetApprovalRuleRequest struct {
-	ID               string                `json:"id"`
-	ExpectedDecision *ApprovalRuleDecision `json:"expectedDecision,omitempty"`
+type PutRuleRequest struct {
+	RulesVersion string   `json:"rulesVersion"`
+	RuleID       string   `json:"ruleId,omitempty"`
+	Spec         RuleSpec `json:"spec"`
+}
+
+type RemoveRuleRequest struct {
+	RuleID  string `json:"ruleId"`
+	Version string `json:"version"`
 }
 
 //flame:enum
@@ -52,57 +75,59 @@ const (
 )
 
 type SetApprovalModeRequest struct {
-	Mode ApprovalMode `json:"mode"`
-}
-
-//flame:enum
-type ApprovalGate string
-
-const (
-	ApprovalGatePass   ApprovalGate = "pass"
-	ApprovalGatePrompt ApprovalGate = "prompt"
-	ApprovalGateDeny   ApprovalGate = "deny"
-	ApprovalGateReview ApprovalGate = "review"
-)
-
-type ApprovalModePolicy struct {
+	Version string       `json:"version"`
 	Mode    ApprovalMode `json:"mode"`
-	Write   ApprovalGate `json:"write"`
-	Exec    ApprovalGate `json:"exec"`
-	Network ApprovalGate `json:"network"`
 }
-
-type ApprovalModeResult struct {
-	Mode  ApprovalMode         `json:"mode"`
-	Modes []ApprovalModePolicy `json:"modes"`
-}
-
-//flame:enum
-type SessionApprovalMode string
-
-const (
-	SessionApprovalModeSafe                         = SessionApprovalMode(ApprovalModeSafe)
-	SessionApprovalModeBalanced                     = SessionApprovalMode(ApprovalModeBalanced)
-	SessionApprovalModeAuto                         = SessionApprovalMode(ApprovalModeAuto)
-	SessionApprovalModeYolo                         = SessionApprovalMode(ApprovalModeYolo)
-	SessionApprovalModePlan     SessionApprovalMode = "plan"
-)
 
 type SetPlanModeRequest struct {
 	SessionID string `json:"sessionId"`
+	Version   string `json:"version"`
 	Enabled   bool   `json:"enabled"`
 }
 
-type SessionApprovalModeResult struct {
-	Mode SessionApprovalMode `json:"mode"`
+//flame:enum
+type GateVerdict string
+
+const (
+	GateAllow  GateVerdict = "allow"
+	GateAsk    GateVerdict = "ask"
+	GateDeny   GateVerdict = "deny"
+	GateReview GateVerdict = "review"
+)
+
+//flame:enum
+type GateOperation string
+
+const (
+	GateRead     GateOperation = "read"
+	GateEdit     GateOperation = "edit"
+	GateShell    GateOperation = "shell"
+	GateNetwork  GateOperation = "network"
+	GateExternal GateOperation = "external"
+)
+
+type Gate struct {
+	Operation GateOperation `json:"operation"`
+	Verdict   GateVerdict   `json:"verdict"`
+	Cause     string        `json:"cause"`
+	Source    Ref           `json:"source"`
 }
 
-type SetApprovalRuleRequest struct {
-	SessionID string               `json:"sessionId,omitempty"`
-	Scope     ApprovalRuleScope    `json:"scope"`
-	Tool      ToolRef              `json:"tool"`
-	Subject   ApprovalSubject      `json:"subject"`
-	Decision  ApprovalRuleDecision `json:"decision"`
+type Policy struct {
+	Version      string         `json:"version"`
+	Mode         ApprovalMode   `json:"mode"`
+	Allowed      []ApprovalMode `json:"allowed"`
+	Gates        []Gate         `json:"gates"`
+	RulesVersion string         `json:"rulesVersion"`
+}
+
+type EffectiveMode struct {
+	Version      string       `json:"version"`
+	Base         ApprovalMode `json:"base"`
+	PlanOnly     bool         `json:"planOnly"`
+	Gates        []Gate       `json:"gates"`
+	Restrictions []string     `json:"restrictions"`
+	RulesVersion string       `json:"rulesVersion"`
 }
 
 //flame:enum
@@ -119,9 +144,13 @@ type ToolRef struct {
 	Server *MCPServerID `json:"server,omitzero"`
 }
 
-type ApprovalSubject struct {
-	Type  ApprovalSubjectType `json:"type"`
-	Value string              `json:"value,omitempty"`
+type MatchSubject struct {
+	Kind        ApprovalSubjectType `json:"kind"`
+	Field       MatchField          `json:"field,omitempty"`
+	WorkspaceID string              `json:"workspaceId,omitempty"`
+	Value       string              `json:"value,omitempty"`
+	Names       []string            `json:"names,omitempty"`
+	Digest      string              `json:"digest,omitempty"`
 }
 
 //flame:enum

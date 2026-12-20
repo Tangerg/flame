@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -43,7 +44,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders, cfg.approvalMode = testChatResolver(client), approval.ModeYolo
 	var r *poMCPRuntime
-	var opening <-chan protocol.StartRunResponse
+	var opening <-chan protocol.Started
 	if lost {
 		r, opening = schedulesWithLostOpening(t, cfg)
 	} else {
@@ -63,18 +64,24 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	}
 	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), "manual-definition")
 	script.scheduleID = definition.Id
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, "manual-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, "manual-session").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Run this schedule once now.", "manual-from-model")
 	var accepted testsupport.SchedulesRunNowV2Output
 	if lost {
 		select {
 		case committed := <-opening:
-			child := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: committed.RunID}, "").(*protocol.RunRef)
+			child := r.must(delivery.RunsGet, getRunRequest(t, r.api, committed.RunID), "").(*protocol.RunDetail).Run
 			accepted.RunId, accepted.SessionId = child.ID, child.SessionID
 		default:
 			t.Fatal("unknown Tool did not retain the committed Runtime opening")
 		}
-		r.must(delivery.SessionsDelete, protocol.DeleteSessionRequest{SessionID: session.ID}, "delete-original-tool-session")
+		original := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+		if original.Outcome == nil || len(original.Outcome.Unresolved) == 0 {
+			t.Fatalf("lost schedule opening has no unresolved execution evidence: %+v", original)
+		}
+		if _, err := r.api.DeleteSession(t.Context(), deletionRequest(t, r.api, session.ID)); !errors.Is(err, protocol.ErrSessionBusy) {
+			t.Fatalf("deleting evidence for an unresolved tool call: %v", err)
+		}
 		r = reopenPluginRuntime(t, r, &cfg)
 		r.poMCPTools(server, scheduleToolsReady)
 		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
@@ -92,17 +99,17 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		err := json.Unmarshal([]byte(script.receipt.Load().(string)), &received, json.RejectUnknownMembers(true))
 		accepted.RunId, accepted.SessionId = received.RunID, received.SessionID
 		if err != nil || accepted.RunId == "" || accepted.SessionId == "" {
-			root := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+			root := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 			encoded, _ := json.Marshal(root)
 			t.Fatalf("model did not receive original Run acceptance: %+v, %v; issued=%t exchanges=%d run=%s", accepted, err, script.issued.Load(), script.exchanges.Load(), encoded)
 		}
 	}
-	child := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
+	child := r.must(delivery.RunsGet, getRunRequest(t, r.api, accepted.RunId), "").(*protocol.RunDetail).Run
 	if child.SessionID != accepted.SessionId || child.SessionID == session.ID {
 		t.Fatalf("manual tool did not enter the existing new-Session owner: %+v", child)
 	}
-	createdSession := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: accepted.SessionId}, "").(*protocol.Session)
-	if createdSession.Workspace.Ref.Path != session.Workspace.Ref.Path {
+	createdSession := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: accepted.SessionId}, "").(*protocol.SessionInfo)
+	if createdSession.WorkspaceID != session.WorkspaceID {
 		t.Fatalf("omitted schedule workspace did not use Runtime's default: %+v", createdSession)
 	}
 	if !lost {
@@ -117,22 +124,22 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 func verifyScheduledRunTitle(r *poMCPRuntime, scheduledID, initiatingSessionID string) {
 	t := r.t
 	t.Helper()
-	scheduled := awaitRuntimeState(t, t.Context(), r.api, protocol.TopicSessionsChanged, "title for "+scheduledID, func(ctx context.Context) (*protocol.Session, error) {
+	scheduled := awaitRuntimeState(t, t.Context(), r.api, protocol.TopicSessionsChanged, "title for "+scheduledID, func(ctx context.Context) (*protocol.SessionInfo, error) {
 		return r.api.GetSession(ctx, scheduledID)
-	}, func(session *protocol.Session) bool { return session.Title != "" })
+	}, func(session *protocol.SessionInfo) bool { return session.Title != "" })
 	if scheduled.Title != scheduledRunTitle {
 		t.Fatalf("scheduled Session title = %q, want generated title %q", scheduled.Title, scheduledRunTitle)
 	}
 	for _, usage := range []struct {
 		sessionID string
-		wantInput int64
+		wantInput string
 	}{
-		{scheduled.ID, scheduledTitleInput},
-		{initiatingSessionID, 0},
+		{scheduled.ID, "17"},
+		{initiatingSessionID, ""},
 	} {
-		got := r.must(delivery.UsageSession, protocol.SessionUsageRequest{SessionID: usage.sessionID}, "").(*protocol.SessionUsage)
-		if got.Total.InputTokens != usage.wantInput {
-			t.Errorf("Session %q input tokens = %d, want %d", usage.sessionID, got.Total.InputTokens, usage.wantInput)
+		got := r.must(delivery.UsageReport, protocol.UsageReportRequest{SessionID: usage.sessionID}, "").(*protocol.UsageReport)
+		if got.Totals.Tokens.Input != usage.wantInput {
+			t.Errorf("Session %q input tokens = %q, want %q", usage.sessionID, got.Totals.Tokens.Input, usage.wantInput)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"reflect"
 	"slices"
 
@@ -16,63 +17,26 @@ func registerTranscriptItemUnions(s *Shapes) {
 	toolItemFields := slices.Concat(itemIdentityFields, []string{"startedAt"})
 	messagePayload := []string{"phase", "content"}
 	reasoningText := []string{"text"}
-	liveStatuses := allowedItemStatuses(protocol.ItemStatusRunning, protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete)
-	terminalStatuses := allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete)
-	live := []VariantSpec{
-		{
-			Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}),
-			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-		}, {
-			Tag: string(protocol.ItemTypeAgentMessage), Required: createdItemFields, Optional: messagePayload,
-			AllowedValues: liveStatuses,
-		}, {
-			Tag: string(protocol.ItemTypeReasoning), Required: createdItemFields, Optional: slices.Concat(reasoningText, []string{"redacted"}),
-			AllowedValues: liveStatuses,
-		}, {
-			Tag: string(protocol.ItemTypeQuestion), Required: slices.Concat(createdItemFields, []string{"question"}),
-			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-		}, {
-			Tag: string(protocol.ItemTypeToolCall), Required: slices.Concat(toolItemFields, []string{"tool"}), Optional: []string{"finishedAt", "durationMillis", "safetyClass", "approvalDecision", "error"},
-			AllowedValues: liveStatuses,
-		}, {
-			Tag: string(protocol.ItemTypeCompaction), Required: slices.Concat(createdItemFields, []string{"summary"}), Optional: []string{"droppedMessages"},
-			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-		},
+	terminal := allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete)
+	complete := allowedItemStatuses(protocol.ItemStatusCompleted)
+	archive := []VariantSpec{
+		{Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}), AllowedValues: complete},
+		{Tag: string(protocol.ItemTypeAgentMessage), Required: slices.Concat(createdItemFields, messagePayload), AllowedValues: terminal},
+		{Tag: string(protocol.ItemTypeReasoning), Required: slices.Concat(createdItemFields, reasoningText), Optional: []string{"redacted"}, AllowedValues: terminal},
+		{Tag: string(protocol.ItemTypeQuestion), Required: slices.Concat(createdItemFields, []string{"question"}), Optional: []string{"decision"}, AllowedValues: complete},
+		{Tag: string(protocol.ItemTypeToolCall), Required: slices.Concat(toolItemFields, []string{"tool"}), Optional: []string{"finishedAt", "durationMillis", "safetyClass", "decision", "error"}, AllowedValues: slices.Concat(terminal, allowedArtifactProblemTypes(
+			protocol.ArtifactProblemInternalError, protocol.ArtifactProblemToolRejected, protocol.ArtifactProblemToolFailed,
+			protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled,
+		))},
+		{Tag: string(protocol.ItemTypeCompaction), Required: slices.Concat(createdItemFields, []string{"summary"}), Optional: []string{"droppedMessages"}, AllowedValues: complete},
 	}
-	archive := slices.Clone(live)
-	for index := range archive {
-		variant := &archive[index]
-		switch protocol.ItemType(variant.Tag) {
-		case protocol.ItemTypeAgentMessage:
-			variant.Required, variant.Optional = slices.Concat(variant.Required, messagePayload), nil
-			variant.AllowedValues = terminalStatuses
-		case protocol.ItemTypeReasoning:
-			variant.Required, variant.Optional = slices.Concat(variant.Required, reasoningText), []string{"redacted"}
-			variant.AllowedValues = terminalStatuses
-		case protocol.ItemTypeToolCall:
-			variant.AllowedValues = slices.Concat(terminalStatuses, allowedArtifactProblemTypes(
-				protocol.ArtifactProblemInternalError, protocol.ArtifactProblemToolRejected, protocol.ArtifactProblemToolFailed,
-				protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled,
-			))
-		}
-	}
-	s.union(UnionSpec{GoType: typeOf[protocol.Item](), Variants: live})
-	s.union(UnionSpec{GoType: typeOf[protocol.ArtifactItem](), Variants: archive})
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ArtifactItem](), Variants: archive})
 }
 
 func registerItemUnions(s *Shapes) {
 	registerTranscriptItemUnions(s)
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.ItemDelta](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.DeltaContent), Required: []string{"text"}},
-			{Tag: string(protocol.DeltaReasoning), Required: []string{"text"}},
-			{Tag: string(protocol.DeltaToolArguments), Required: []string{"argumentsTextDelta"}},
-			{Tag: string(protocol.DeltaToolOutput), Required: []string{"text"}},
-		},
-	})
 
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.CapabilityRequirement](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.RequirementFeature), Required: []string{"name"}},
@@ -81,19 +45,32 @@ func registerItemUnions(s *Shapes) {
 		},
 	})
 
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.ItemListScope](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.ItemScopeSession), Required: []string{"sessionId"}},
-			{Tag: string(protocol.ItemScopeRun), Required: []string{"runId"}, Optional: []string{"includeDescendants"}},
-			{Tag: string(protocol.ItemScopeToolResults), Required: []string{"tool"}, Optional: []string{"includeDescendants"}},
-		},
-	})
-
-	registerContentBlocks(s, typeOf[protocol.InputBlock]())
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.InputBlock](), Variants: []VariantSpec{
+		{Tag: string(protocol.InputText), Required: []string{"text"}},
+		{Tag: string(protocol.InputImage), Required: []string{"ref", "sha256"}, Optional: []string{"alt"}},
+		{Tag: string(protocol.InputAttachment), Required: []string{"ref", "sha256"}},
+	}})
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Block](), Variants: []VariantSpec{
+		{Tag: string(protocol.BlockText), Required: []string{"text"}},
+		{Tag: string(protocol.BlockImage), Required: []string{"content"}, Optional: []string{"label"}},
+		{Tag: string(protocol.BlockAttachment), Required: []string{"content"}, Optional: []string{"label"}},
+		{Tag: string(protocol.BlockLink), Required: []string{"url", "label"}},
+		{Tag: string(protocol.BlockExcerpt), Required: []string{"text", "content"}},
+		{Tag: string(protocol.BlockRestricted), Required: []string{"reason"}},
+	}})
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ItemBody](), Variants: []VariantSpec{
+		{Tag: string(protocol.BodyMessage), Required: []string{"blocks"}, Optional: []string{"phase", "delivery", "summary"}},
+		{Tag: string(protocol.BodyTool), Required: []string{"tool", "title", "target", "decisions", "childIds", "effects"}, Optional: []string{"arguments", "result", "structured", "resultRef", "problem"}},
+		{Tag: string(protocol.BodyPrompt), Required: []string{"prompt", "decisions"}, Optional: []string{"plan", "result"}},
+		{Tag: string(protocol.BodyNotice), Required: []string{"level", "code", "message"}, Optional: []string{"related"}},
+		{Tag: string(protocol.BodyCompaction), Required: []string{"throughItemId", "reason"}, Optional: []string{"summary"}},
+		{Tag: string(protocol.BodyDeferred), Required: []string{"reason", "content"}, Optional: []string{"preview"}},
+		{Tag: string(protocol.BodyRestricted), Required: []string{"reason"}},
+	}})
+	registerContentBlocks(s, typeOf[protocol.ArtifactInput]())
 	registerContentBlocks(s, typeOf[protocol.ContentBlock](), "citations")
 
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.QuestionField](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.QuestionFieldText), Required: []string{"prompt"}, Optional: []string{"header"}},
@@ -103,11 +80,12 @@ func registerItemUnions(s *Shapes) {
 }
 
 func registerContentBlocks(s *Shapes, typ reflect.Type, textOptional ...string) {
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typ,
 		Variants: []VariantSpec{
 			{Tag: string(protocol.ContentBlockText), Required: []string{"text"}, Optional: textOptional},
-			{Tag: string(protocol.ContentBlockImage), Required: []string{"mime", "data"}},
+			{Tag: string(protocol.ContentBlockImage), Required: []string{"mime", "data"}, Optional: []string{"label", "name"}},
+			{Tag: string(protocol.ContentBlockAttachment), Required: []string{"mime", "data"}, Optional: []string{"name"}},
 			{Tag: string(protocol.ContentBlockReference), Required: []string{"label", "text"}},
 		},
 	})
@@ -115,20 +93,24 @@ func registerContentBlocks(s *Shapes, typ reflect.Type, textOptional ...string) 
 		GoType: typ,
 		Constraints: []FieldConstraint{
 			{Field: "text", Kind: ConstraintPattern, Value: `\S`},
-			{Field: "mime", Kind: ConstraintPattern, Value: `^image/`},
+			{Field: "mime", Kind: ConstraintPattern, Value: `^[^/]+/[^/]+`},
 		},
 	})
 }
 
 func registerItemConditions(s *Shapes) {
-	byteLimit := FieldConstraint{Field: "itemByteLimit", Kind: ConstraintPositive}
+	byteLimit := FieldConstraint{Field: "itemBytes", Kind: ConstraintPositive}
 	for _, request := range []reflect.Type{typeOf[protocol.ItemReadWindow](), typeOf[protocol.ListItemsRequest]()} {
 		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: []FieldConstraint{byteLimit}})
 	}
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.GetSessionSnapshotRequest](),
-		Constraints: append(requiredResourceIdentity("sessionId"), byteLimit),
-	})
+	for _, request := range []reflect.Type{typeOf[protocol.GetSessionSnapshotRequest](), typeOf[protocol.WatchSessionRequest]()} {
+		s.valueConstraint(FieldConstraintSpec{
+			GoType:      request,
+			Constraints: append(requiredResourceIdentity("sessionId"), byteLimit, FieldConstraint{Field: "itemLimit", Kind: ConstraintPositive}),
+		})
+	}
+	nonEmpty[protocol.SessionView](s, "cursor")
+	nonEmpty[protocol.ViewChange](s, "previous", "cursor")
 	terminalToolRules := []ConditionalRule{{
 		When: []delivery.FieldCondition{
 			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeToolCall)},
@@ -148,61 +130,26 @@ func registerItemConditions(s *Shapes) {
 		Rules:  terminalToolRules,
 	})
 
-	runtimeItemRules := slices.Concat(terminalToolRules, []ConditionalRule{{
-		When: []delivery.FieldCondition{
-			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeToolCall)},
-			{Field: "status", Operator: delivery.OperatorEquals, Value: string(protocol.ItemStatusRunning)},
-		},
-		Forbidden: []string{"finishedAt", "durationMillis"},
-	}, {
-		When: []delivery.FieldCondition{
-			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeAgentMessage)},
-			{Field: "status", Operator: delivery.OperatorEquals, Value: string(protocol.ItemStatusRunning)},
-		},
-		Forbidden: []string{"phase"},
-	}, {
-		When: []delivery.FieldCondition{
-			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeAgentMessage)},
-			{Field: "status", Operator: delivery.OperatorEquals, Value: string(protocol.ItemStatusCompleted)},
-		},
-		Required: []string{"phase", "content"},
-	}, {
-		When: []delivery.FieldCondition{
-			{Field: "type", Operator: delivery.OperatorEquals, Value: string(protocol.ItemTypeReasoning)},
-			{Field: "status", Operator: delivery.OperatorEquals, Value: string(protocol.ItemStatusCompleted)},
-		},
-		Required: []string{"text"},
-	}})
-	for _, visible := range []struct {
-		kind   protocol.ItemType
-		fields []string
-	}{
-		{protocol.ItemTypeAgentMessage, []string{"phase", "content"}},
-		{protocol.ItemTypeReasoning, []string{"text"}},
-	} {
-		runtimeItemRules = append(runtimeItemRules, ConditionalRule{
-			When: []delivery.FieldCondition{
-				{Field: "type", Operator: delivery.OperatorEquals, Value: string(visible.kind)},
-				{Field: "status", Operator: delivery.OperatorEquals, Value: string(protocol.ItemStatusIncomplete)},
-			}, Required: visible.fields,
-		})
+	rules := []ConditionalRule{}
+	for _, state := range []protocol.ItemState{protocol.ItemOpen, protocol.ItemSettled, protocol.ItemFailed, protocol.ItemCanceled} {
+		rule := ConditionalRule{When: []delivery.FieldCondition{{Field: "state", Operator: delivery.OperatorEquals, Value: string(state)}}}
+		if state == protocol.ItemOpen {
+			rule.Forbidden = []string{"finishedAt"}
+		} else {
+			rule.Required = []string{"finishedAt"}
+		}
+		rules = append(rules, rule)
 	}
-	s.constraint(ObjectConstraintSpec{
-		GoType: typeOf[protocol.Item](),
-		Rules:  runtimeItemRules,
-	})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Item](), Rules: rules})
+	nonEmpty[protocol.Item](s, "historyId", "revision", "ordinal")
 }
 
 func registerToolRefUnion(s *Shapes) {
-	s.union(UnionSpec{GoType: typeOf[protocol.ToolRef](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ToolRef](), Variants: []VariantSpec{
 		{Tag: string(protocol.ToolRefBuiltIn), Required: []string{"name"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
 		{Tag: string(protocol.ToolRefMCP), Required: []string{"server", "name"}},
 	}})
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.SetApprovalRuleRequest](), Rules: []ConditionalRule{
-		{When: whenEquals("scope", "global"), Forbidden: []string{"sessionId"}},
-		{When: whenEquals("scope", "session"), Required: []string{"sessionId"}},
-		{When: whenEquals("scope", "workspace"), Required: []string{"sessionId"}},
-	}})
+
 }
 
 func registerFeedbackValues(s *Shapes) {
@@ -224,7 +171,15 @@ func registerToolValues(s *Shapes) {
 		GoType:      typeOf[protocol.RecordedToolInvocation](),
 		Constraints: []FieldConstraint{{Field: "name", Kind: ConstraintPattern, Value: `\S`}},
 	})
-	nonEmpty[protocol.InvokeToolRequest](s, "name")
+	nonEmpty[protocol.InspectToolRequest](s, "workspaceId")
+	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
+		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "version", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").Values()}}},
+		{Tag: string(protocol.ToolPlugin), Required: []string{"name", "version", "fingerprint", "source"}},
+		{Tag: string(protocol.ToolMCP), Required: []string{"name", "version", "fingerprint", "serverId"}},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolID](), Constraints: []FieldConstraint{
+		{Field: "name", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "serverId", Kind: ConstraintNonEmpty}, {Field: "fingerprint", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+	}})
 }
 
 func registerItemValues(s *Shapes) {

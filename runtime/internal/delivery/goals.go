@@ -8,7 +8,7 @@ import (
 
 const (
 	goalsStart  Name = "goals.start"
-	goalsUpdate Name = "goals.update"
+	goalsUpdate Name = "goals.revise"
 	goalsClear  Name = "goals.clear"
 	goalsGet    Name = "goals.get"
 	goalsStop   Name = "goals.stop"

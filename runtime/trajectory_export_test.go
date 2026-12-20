@@ -1,10 +1,12 @@
 package runtime
 
 import (
+	"crypto/rand"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"slices"
 	"testing"
 	"time"
@@ -40,7 +42,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	finishedAt := at.Add(time.Minute)
 	sessionID := testsupport.MustSessionID("ses_export")
 	owner := testsupport.Must(session.New(session.Draft{
-		ID: sessionID, Workspace: testsupport.Must(session.NewWorkspace(cfg.DefaultWorkspacePath)),
+		ID: sessionID, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(cfg.DefaultWorkspacePath)),
 		Selection: selection, CreatedAt: at,
 	}))
 	if err := db.Sessions.Insert(t.Context(), owner); err != nil {
@@ -134,7 +136,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	rt := openTestRuntime(t, cfg)
 	if err := rt.CreateFeedback(t.Context(), protocol.FeedbackRequest{
 		SessionID: sessionID.String(), Payload: `{"rating":"negative","text":"  misses the requested behavior  "}`,
-	}, protocol.CommandOptions{}); err != nil {
+	}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	rt = restartRuntime(t, rt, cfg)

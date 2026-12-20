@@ -110,7 +110,7 @@ func (r runtimeChangeMonitor) run(ctx context.Context) error {
 }
 
 func (a *app) runtimeChangeSubscriptionLimits() changefeed.SubscriptionLimits {
-	limits := a.runtime.Discovery().Capabilities.Limits.RuntimeSubscription
+	limits := a.runtime.Discovery().Limits.RuntimeSubscription
 	return changefeed.SubscriptionLimits{MaxTopics: limits.MaxTopics, MaxWatches: limits.MaxWatches}
 }
 

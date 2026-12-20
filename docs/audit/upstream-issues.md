@@ -10,8 +10,11 @@ With `oolong/ui` v0.38.3, the writer can finish a frame before the scene
 commits its hit map. A PTY can then see the complete frame and click a
 control while the scene has withdrawn its input geometry. The click is
 discarded even when the writer proves that exact frame had reached the
-terminal before input arrived. This affected opening review forms, finding
-text in the reader and clearing transcript search.
+terminal before input arrived. This affected opening review forms, inspecting
+edited approval arguments, finding text in the reader and clearing
+transcript search. In a standalone PTY, selecting global approval and
+immediately clicking **Edited arguments** delivered both mouse events
+before the queue returned for the visible frame.
 
 Exercise these newly displayed mouse targets with the acknowledged Oolong
 host and the real Runtime. The standalone PTY exercises their keyboard

@@ -129,32 +129,32 @@ func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	if discovery == nil {
 		return fmt.Errorf("%w: discovery response is nil", conversation.ErrIncompatibleRuntime)
 	}
-	if discovery.ProtocolVersion != protocol.Version {
+	if discovery.Revision != protocol.Version {
 		return fmt.Errorf(
 			"%w: runtime serves %s, CLI requires %s",
 			conversation.ErrIncompatibleRuntime,
-			discovery.ProtocolVersion, protocol.Version,
+			discovery.Revision, protocol.Version,
 		)
 	}
-	if discovery.Capabilities.Limits.RunReplay.Scope != protocol.ReplayScopeRuntimeInstanceRootSegment {
-		return fmt.Errorf("%w: unsupported run replay scope %q", conversation.ErrIncompatibleRuntime, discovery.Capabilities.Limits.RunReplay.Scope)
+	if discovery.ServerCapabilities.Limits.RunReplay.Scope != protocol.ReplayScopeRuntimeInstanceRootSegment {
+		return fmt.Errorf("%w: unsupported run replay scope %q", conversation.ErrIncompatibleRuntime, discovery.ServerCapabilities.Limits.RunReplay.Scope)
 	}
-	for _, method := range []string{"runs.start", "runs.resume", "runs.subscribe", "sessions.shells.subscribe"} {
-		if !slices.Contains(discovery.Capabilities.StreamingMethods, method) {
+	for _, method := range []string{"runs.start", "runs.respond", "runs.subscribe", "shells.watch"} {
+		if !slices.Contains(discovery.ServerCapabilities.StreamingMethods, method) {
 			return fmt.Errorf("%w: runtime does not stream %s", conversation.ErrIncompatibleRuntime, method)
 		}
 	}
-	for _, eventType := range discovery.Capabilities.RunEvents {
+	for _, eventType := range discovery.ServerCapabilities.RunEvents {
 		if _, known := eventType.Reliability(); !known {
 			return fmt.Errorf("%w: runtime advertises unsupported run event %q", conversation.ErrIncompatibleRuntime, eventType)
 		}
 	}
 	for _, eventType := range requiredRunEventTypes() {
-		if !slices.Contains(discovery.Capabilities.RunEvents, eventType) {
+		if !slices.Contains(discovery.ServerCapabilities.RunEvents, eventType) {
 			return fmt.Errorf("%w: runtime does not advertise %s", conversation.ErrIncompatibleRuntime, eventType)
 		}
 	}
-	for _, topic := range discovery.Capabilities.RuntimeTopics {
+	for _, topic := range discovery.ServerCapabilities.RuntimeTopics {
 		if !slices.Contains(protocol.RuntimeTopics(), topic) {
 			return fmt.Errorf("%w: runtime advertises unsupported change topic %q", conversation.ErrIncompatibleRuntime, topic)
 		}

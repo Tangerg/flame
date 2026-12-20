@@ -100,22 +100,17 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 	}, nil
 }
 
-func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operation.Reply[View]) error {
+func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operation.Reply[CatalogEntry]) error {
 	basis, err := c.readForkBasis(ctx, spec.ParentID, spec.FromRunID)
 	if err != nil {
 		return err
 	}
-	fork, err := c.prepareFork(spec, basis, "")
+	fork, err := c.prepareFork(spec, basis, false)
 	if err != nil {
 		return err
 	}
-	inspection, err := c.inspectWorkspace(fork.history.Session.Workspace().Path())
-	if err != nil {
-		return err
-	}
-	if err := complete(ctx, func(tx context.Context) (View, error) {
-		entry, err := c.writes.ApplyFork(tx, fork)
-		return sessionView(entry, inspection), err
+	if err := complete(ctx, func(tx context.Context) (CatalogEntry, error) {
+		return c.writes.ApplyFork(tx, fork)
 	}); err != nil {
 		return err
 	}
@@ -123,7 +118,7 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	return nil
 }
 
-func (c *Coordinator) prepareFork(spec ForkSpec, basis forkBasis, checkout string) (ForkPlan, error) {
+func (c *Coordinator) prepareFork(spec ForkSpec, basis forkBasis, checkout bool) (ForkPlan, error) {
 	source, boundary := basis.material, basis.boundary
 	if spec.ExpectedWorkspacePath != "" && spec.ExpectedWorkspacePath != source.Session.Workspace().Path() {
 		return ForkPlan{}, session.ErrRevisionConflict
@@ -137,15 +132,7 @@ func (c *Coordinator) prepareFork(spec ForkSpec, basis forkBasis, checkout strin
 		return ForkPlan{}, err
 	}
 	var expectedRevision uint64
-	if checkout != "" {
-		workspace, err := session.NewWorkspace(checkout)
-		if err != nil {
-			return ForkPlan{}, err
-		}
-		child, err = child.InstallRestoredWorkspace(workspace)
-		if err != nil {
-			return ForkPlan{}, err
-		}
+	if checkout {
 		expectedRevision = source.Session.Revision()
 	}
 	forked, err := c.copyForkMaterial(source, child, boundary)

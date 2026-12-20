@@ -41,10 +41,7 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 	}
 	for _, request := range interrupts {
 		if _, survives := plan.survivingRuns[request.RunID]; !survives {
-			item := itemsByID[request.ItemID]
-			if item.Kind() == transcript.ToolCall {
-				plan.canceledTools = append(plan.canceledTools, item)
-			}
+			plan.withdrawn = append(plan.withdrawn, itemsByID[request.ItemID])
 		}
 	}
 	return nil

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"slices"
 	"strings"
 	"time"
@@ -59,16 +61,6 @@ func (m MessagePhase) Valid() bool {
 	return m == MessageCommentary || m == MessageFinalAnswer
 }
 
-// The store assigns the position when the Item lands, so it sits beside the Item
-// rather than as a zero every writer must ignore; occurrence timestamps tie and
-// imports can backdate them.
-type SequencedItem struct {
-	Sequence int64
-	Item     Item
-}
-
-type ItemVisitor func(SequencedItem) (more bool, err error)
-
 type SequenceOrder string
 
 const (
@@ -92,8 +84,9 @@ func (s SequenceOrder) String() string { return string(s) }
 type ContentKind string
 
 const (
-	TextContent  ContentKind = "text"
-	ImageContent ContentKind = "image"
+	TextContent       ContentKind = "text"
+	ImageContent      ContentKind = "image"
+	AttachmentContent ContentKind = "attachment"
 	// ReferenceContent preserves a source as labeled text without resolving it.
 	ReferenceContent ContentKind = "reference"
 )
@@ -104,11 +97,12 @@ type ContentBlock struct {
 	MediaType string
 	Bytes     []byte
 	Label     string
+	Name      string
 	Citations []content.Citation
 }
 
 func (c ContentBlock) Equal(other ContentBlock) bool {
-	return c.Kind == other.Kind && c.Text == other.Text && c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
+	return c.Kind == other.Kind && c.Text == other.Text && c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) && c.Name == other.Name && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
 }
 
 func (c ContentBlock) Clone() ContentBlock {
@@ -126,6 +120,7 @@ func CloneContent(blocks []ContentBlock) []ContentBlock {
 }
 
 type Question struct {
+	Review  *plan.Review
 	Fields  []QuestionField
 	Answers [][]string
 }
@@ -148,8 +143,9 @@ type QuestionOption struct {
 }
 
 type ToolInvocation struct {
-	Source tool.Ref
-	Name   string
+	Source            tool.Ref
+	SourceFingerprint framevalue.Digest
+	Name              string
 	// Title is the Tool's own display name when it declares one.
 	Title   string
 	Input   ToolInput
@@ -174,12 +170,12 @@ func (i ToolInput) Equal(other ToolInput) bool {
 	return i.rejected == other.rejected && i.arguments.Equal(other.arguments)
 }
 
-func (t ToolInvocation) MatchesSource(name string, source tool.Ref) bool {
-	return t.Name == name && (t.Source == (tool.Ref{}) || source == (tool.Ref{}) || t.Source == source)
+func (t ToolInvocation) MatchesSource(name string, source tool.Ref, fingerprint framevalue.Digest) bool {
+	return t.Name == name && t.Source == source && t.SourceFingerprint == fingerprint
 }
 
 func (t ToolInvocation) Equal(other ToolInvocation) bool {
-	if t.Name != other.Name || t.Title != other.Title || t.Source != other.Source || !t.Input.Equal(other.Input) {
+	if t.Name != other.Name || t.Title != other.Title || t.Source != other.Source || t.SourceFingerprint != other.SourceFingerprint || !t.Input.Equal(other.Input) {
 		return false
 	}
 	if (t.Result == nil) != (other.Result == nil) {
@@ -299,8 +295,11 @@ func (c ContentBlock) Validate() error {
 			return &ContentError{Field: ContentCitationsField, Detail: err.Error()}
 		}
 	}
-	if c.Kind != ReferenceContent && c.Label != "" {
-		return &ContentError{Field: ContentLabelField, Detail: "only a reference carries a label"}
+	if c.Name != "" && (c.Kind != ImageContent && c.Kind != AttachmentContent || strings.ContainsAny(c.Name, "/\\\r\n\x00") || c.Name == "." || c.Name == "..") {
+		return &ContentError{Field: ContentLabelField, Detail: "invalid attachment name"}
+	}
+	if c.Kind != ReferenceContent && c.Kind != ImageContent && c.Label != "" {
+		return &ContentError{Field: ContentLabelField, Detail: "only a reference or image carries a label"}
 	}
 	switch c.Kind {
 	case TextContent, ReferenceContent:
@@ -313,12 +312,15 @@ func (c ContentBlock) Validate() error {
 		if c.Kind == ReferenceContent && (strings.TrimSpace(c.Label) == "" || strings.ContainsAny(c.Label, "\r\n")) {
 			return &ContentError{Field: ContentLabelField, Detail: "must be one non-empty line"}
 		}
-	case ImageContent:
+	case ImageContent, AttachmentContent:
 		if c.Text != "" {
-			return &ContentError{Field: ContentKindField, Detail: "image content cannot carry text"}
+			return &ContentError{Field: ContentKindField, Detail: "binary content cannot carry text"}
 		}
-		if !strings.HasPrefix(c.MediaType, imageMediaTypePrefix) {
+		if c.Kind == ImageContent && !strings.HasPrefix(c.MediaType, imageMediaTypePrefix) {
 			return &ContentError{Field: ContentMediaTypeField, Detail: fmt.Sprintf("must be an image media type, got %q", c.MediaType)}
+		}
+		if c.Kind == AttachmentContent && (c.MediaType == "" || !strings.Contains(c.MediaType, "/")) {
+			return &ContentError{Field: ContentMediaTypeField, Detail: "attachment requires a media type"}
 		}
 		if len(c.Bytes) == 0 {
 			return &ContentError{Field: ContentBytesField, Detail: "must not be empty"}
@@ -330,6 +332,12 @@ func (c ContentBlock) Validate() error {
 }
 
 func (q Question) Validate() error {
+	if q.Review != nil {
+		if len(q.Fields) > 0 || q.Answers != nil {
+			return errors.New("transcript: plan review cannot include question fields or answers")
+		}
+		return q.Review.Validate()
+	}
 	contract, err := q.AnswerContract()
 	if err != nil {
 		return err
@@ -358,10 +366,12 @@ func (q Question) AnswerContract() (questioncontract.Contract, error) {
 	return questioncontract.New(fields)
 }
 
-func (q Question) Answered() bool { return q.Answers != nil }
+func (q Question) Answered() bool {
+	return q.Answers != nil || q.Review != nil && q.Review.Decision != nil
+}
 
 func (q Question) Equal(other Question) bool {
-	if len(q.Fields) != len(other.Fields) || q.Answered() != other.Answered() {
+	if !q.Review.Equal(other.Review) || len(q.Fields) != len(other.Fields) || q.Answered() != other.Answered() {
 		return false
 	}
 	for index, field := range q.Fields {

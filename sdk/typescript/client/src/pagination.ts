@@ -1,11 +1,11 @@
 import { MAXIMUM_PAGINATION_CURSOR_CHARACTERS } from "@flame/runtime-client/wire";
 
 export interface CursorPage<T = unknown> {
-  data: T[];
-  nextCursor?: string;
+  items: T[];
+  next?: string;
 }
 
-type PageItem<P extends CursorPage> = P["data"][number];
+type PageItem<P extends CursorPage> = P["items"][number];
 
 export interface PaginationPolicy {
   readonly maximumPageRequests: number;
@@ -65,10 +65,10 @@ export function createAutoPagingPromise<P extends CursorPage>(
   const validatedPolicy = createPaginationPolicy(policy);
   const readPage = async (cursor?: string): Promise<P> => {
     const page = await fetchPage(cursor);
-    if (page.data.length > validatedPolicy.maximumRowsPerPage) {
-      throw capacityError("page row", validatedPolicy.maximumRowsPerPage, page.data.length);
+    if (page.items.length > validatedPolicy.maximumRowsPerPage) {
+      throw capacityError("page row", validatedPolicy.maximumRowsPerPage, page.items.length);
     }
-    const cursorError = cursorSizeError(page.nextCursor, validatedPolicy);
+    const cursorError = cursorSizeError(page.next, validatedPolicy);
     if (cursorError) throw cursorError;
     return page;
   };
@@ -89,7 +89,7 @@ export function createAutoPagingPromise<P extends CursorPage>(
 
       let page = await firstPage;
       for (;;) {
-        const cursor = page.nextCursor;
+        const cursor = page.next;
         if (cursor) {
           if (seen.has(cursor)) {
             throw new PaginationError(`cursor did not advance: ${JSON.stringify(cursor)}`);
@@ -124,21 +124,21 @@ export function createAutoPagingPromise<P extends CursorPage>(
 
   const items = async function* (): AsyncIterableIterator<PageItem<P>> {
     for await (const page of pages()) {
-      yield* page.data as PageItem<P>[];
+      yield* page.items as PageItem<P>[];
     }
   };
 
   const autoPagingToArray = async (): Promise<PageItem<P>[]> => {
     const result: PageItem<P>[] = [];
     for await (const page of pages()) {
-      if (result.length > validatedPolicy.maximumCollectedRows - page.data.length) {
+      if (result.length > validatedPolicy.maximumCollectedRows - page.items.length) {
         throw capacityError(
           "collection row",
           validatedPolicy.maximumCollectedRows,
-          result.length + page.data.length,
+          result.length + page.items.length,
         );
       }
-      result.push(...(page.data as PageItem<P>[]));
+      result.push(...(page.items as PageItem<P>[]));
     }
     return result;
   };

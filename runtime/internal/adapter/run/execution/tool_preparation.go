@@ -136,7 +136,7 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 	if err != nil || call.failure != nil {
 		return call, err
 	}
-	if _, err := o.interpreter.ApprovalSubject(o.ref, arguments); err != nil {
+	if _, err := o.ref.ApprovalSubject(arguments); err != nil {
 		if errors.Is(err, tool.ErrInvalidArguments) {
 			return refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err))
 		}

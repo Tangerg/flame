@@ -8,17 +8,17 @@ import (
 )
 
 const (
-	MCPServersList                 Name = "mcp.servers.list"
-	MCPServersCreate               Name = "mcp.servers.create"
-	MCPServersUpdate               Name = "mcp.servers.update"
-	MCPServersDelete               Name = "mcp.servers.delete"
-	mcpServersTest                 Name = "mcp.servers.test"
-	mcpToolsExposure               Name = "mcp.tools.exposure"
-	mcpToolsSetExposure            Name = "mcp.tools.setExposure"
-	MCPToolsList                   Name = "mcp.tools.list"
-	MCPServersReconnect            Name = "mcp.servers.reconnect"
-	MCPAuthorizationAttemptsCreate Name = "mcp.authorizationAttempts.create"
-	mcpAuthorizationAttemptsGet    Name = "mcp.authorizationAttempts.get"
+	MCPServersList                 Name = "mcp.servers"
+	MCPServersCreate               Name = "mcp.create"
+	MCPServersUpdate               Name = "mcp.update"
+	MCPServersDelete               Name = "mcp.delete"
+	mcpServersTest                 Name = "mcp.test"
+	mcpToolsExposure               Name = "mcp.exposure"
+	mcpToolsSetExposure            Name = "mcp.setExposure"
+	MCPToolsList                   Name = "mcp.tools"
+	MCPServersReconnect            Name = "mcp.reconnect"
+	MCPAuthorizationAttemptsCreate Name = "mcp.authorize"
+	mcpAuthorizationAttemptsGet    Name = "mcp.authorization"
 )
 
 func registerMCP(registry *Registry) {

@@ -87,7 +87,7 @@ func (i *interactionSession) submitSteer(
 	if process == nil {
 		return identity.ItemID{}, runs.ErrExecutorNotLive
 	}
-	if command, bound := prepared.Command(); bound && (command.SessionID != i.start.SessionID || command.RunID != i.start.RunID) {
+	if command := prepared.Command(); command.SessionID != i.start.SessionID || command.RunID != i.start.RunID {
 		return identity.ItemID{}, errors.New("execution: steer command addresses another Run")
 	}
 	signalID, signal, err := steerSignal(prepared)
@@ -112,7 +112,7 @@ func steerSignal(input runs.AppliedUserInput) (scoperun.SignalID, scoperun.Signa
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer identity: %w", err)
 	}
-	message, err := runs.MaterializeUserMessage(input.Input())
+	message, err := runs.MaterializeUserMessage(input.ItemID(), input.Input())
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, err
 	}

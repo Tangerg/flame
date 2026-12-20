@@ -19,7 +19,20 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const endpointObservationColumns = `call_id,started_at,endpoint_json,state,finished_at,outcome_evidence,endpoint_failure,COALESCE(run_id,''),COALESCE(segment_id,''),endpoint_cost_nano_usd`
+// Count physical dispatches for the selected Run. Only a root owns a
+// shared budget. Reading a finished child never counts later sibling calls.
+const admittedModelCalls = `(
+SELECT COUNT(*)
+FROM model_invocations AS recorded
+WHERE recorded.endpoint_json IS NOT NULL AND recorded.run_id IN (
+	SELECT r.run_id
+	UNION ALL
+	SELECT child.run_id FROM runs AS child
+	WHERE child.root_run_id = r.run_id AND child.root_run_id != ''
+)
+)`
+
+const endpointObservationColumns = `call_id,started_at,endpoint_json,state,finished_at,outcome_evidence,endpoint_failure,COALESCE(run_id,''),COALESCE(segment_id,''),endpoint_cost_nano_usd,COALESCE(endpoint_project_id,'')`
 
 type storedEndpointInvocation struct {
 	ID        string                `json:"id"`
@@ -133,8 +146,8 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		WHERE runs.state=? AND runs.active_segment_id=owner.segment_id AND owner.started_at<=?`
 			args = []any{ownerCallID, string(modelref.InvocationStarted), ownerCallID, string(runs.ToolInvocationStarted), string(rundomain.Running), invocation.StartedAt.UTC().UnixNano()}
 		}
-		query := `INSERT INTO model_invocations(call_id,session_id,run_id,segment_id,state,started_at,endpoint_json)
- SELECT ?,scope.session_id,scope.run_id,scope.segment_id,?,?,? FROM (` + scope + `) scope
+		query := `INSERT INTO model_invocations(call_id,session_id,run_id,segment_id,state,started_at,endpoint_json,endpoint_project_id)
+ SELECT ?,scope.session_id,scope.run_id,scope.segment_id,?,?,?,(SELECT project_id FROM sessions WHERE id=scope.session_id) FROM (` + scope + `) scope
  WHERE (scope.session_id IS NULL OR EXISTS(SELECT 1 FROM sessions WHERE id=scope.session_id))
  AND (? IS NULL OR scope.session_id=?)
  AND NOT EXISTS(SELECT 1 FROM model_invocations WHERE endpoint_json IS NULL AND call_id=? AND call_id!=?)
@@ -159,19 +172,10 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		var limit int64
 		var admitted int64
 		err = m.db.connection(ctx).QueryRowContext(ctx, `
-			SELECT root.max_model_calls, CASE WHEN root.max_model_calls > 0 THEN (
-				SELECT COUNT(*)
-				FROM model_invocations AS recorded
-				WHERE recorded.endpoint_json IS NOT NULL AND recorded.run_id IN (
-					SELECT root.run_id
-					UNION ALL
-					SELECT child.run_id FROM runs AS child
-					WHERE child.root_run_id = root.run_id AND child.root_run_id != ''
-				)
-			) ELSE 0 END
+			SELECT r.max_model_calls, CASE WHEN r.max_model_calls > 0 THEN `+admittedModelCalls+` ELSE 0 END
 			FROM model_invocations AS admitted
 			JOIN runs AS member ON member.run_id = admitted.run_id
-			JOIN runs AS root ON root.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
+			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
 			WHERE admitted.call_id = ?`, invocation.ID).Scan(&limit, &admitted)
 		if err != nil {
 			return fmt.Errorf("sqlite: inspect endpoint admission against Run limit: %w", err)
@@ -179,7 +183,15 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		if admitted > limit {
 			return &rundomain.FailureError{Kind: rundomain.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
 		}
-		return nil
+		// Index only Runtime-owned conversation calls. A plugin, a background
+		// query or a task inheriting context cannot attest to a root dispatch.
+		_, err = m.db.connection(ctx).ExecContext(ctx, `INSERT INTO endpoint_inputs(item_id,call_id)
+            SELECT DISTINCT i.item_id,m.call_id FROM model_invocations AS m
+            JOIN model_invocations AS parent ON parent.call_id=? AND parent.logical_purpose=? AND parent.run_id=m.run_id
+            JOIN json_each(m.endpoint_json,'$.request.messages') AS msg
+            JOIN session_inputs AS i ON i.item_id=json_extract(msg.value,'$.metadata."`+runs.InputItemMetadata+`"') AND i.run_id=m.run_id
+            WHERE m.call_id=? AND json_extract(msg.value,'$.role')='user'`, ownerCallID, rundomain.ModelConversation.String(), invocation.ID)
+		return err
 	})
 }
 
@@ -269,7 +281,7 @@ func scanEndpointObservation(row scanRow) (modelref.EndpointObservation, error) 
 	var finishedAt *int64
 	var response *string
 	var costNanoUSD *int64
-	if err := row.Scan(&id, &startedAt, &encoded, &value.State, &finishedAt, &response, &value.Failure, &value.RunID, &value.SegmentID, &costNanoUSD); err != nil {
+	if err := row.Scan(&id, &startedAt, &encoded, &value.State, &finishedAt, &response, &value.Failure, &value.RunID, &value.SegmentID, &costNanoUSD, &value.ProjectID); err != nil {
 		return modelref.EndpointObservation{}, err
 	}
 	if value.Cost, err = accounting.CostFromOptionalNanoUSD(costNanoUSD); err != nil {
@@ -377,14 +389,12 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 	})
 }
 
-func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, sessionID identity.SessionID, since time.Time, yield func(modelref.EndpointObservation) error) error {
+func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, sessionID identity.SessionID, since, until time.Time, yield func(modelref.EndpointObservation) error) error {
 	if yield == nil {
 		return errors.New("sqlite: endpoint usage consumer is required")
 	}
-	if !since.IsZero() {
-		if err := instant.Validate(since); err != nil {
-			return err
-		}
+	if err := instant.Validate(since, until); err != nil {
+		return err
 	}
 	return m.db.read(ctx, func(ctx context.Context) error {
 		if !sessionID.IsZero() {
@@ -396,8 +406,8 @@ func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, ses
 				return session.ErrNotFound
 			}
 		}
-		query := `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE endpoint_json IS NOT NULL`
-		var args []any
+		query := `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE endpoint_json IS NOT NULL AND started_at<?`
+		args := []any{until.UnixNano()}
 		if !sessionID.IsZero() {
 			query += ` AND session_id=?`
 			args = append(args, sessionID)

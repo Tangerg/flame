@@ -1,8 +1,23 @@
-import { type CSSProperties } from "react";
-import { Button, ToggleButton } from "@flame/ui";
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import {
+  Button,
+  ToggleButton,
+  Icon,
+  Tooltip,
+  type IconGlyph,
+  handoffFocus,
+  isImeKey,
+} from "@flame/ui";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import {
   color,
+  fontSize,
   layout,
   radius,
   space,
@@ -45,7 +60,7 @@ const en = {
   next: "Next",
   attach: "Add to message",
   selection: "Selection",
-  screen: "Viewport",
+  screen: "Visible output",
   command: "Last command",
   status: "Exit",
   raw: "Share live output",
@@ -53,9 +68,11 @@ const en = {
   reconnect: "Reconnect",
   detached: "Reconnect within one minute to keep this process.",
   cancel: "Cancel",
-  added: "Added to message",
   empty: "No matches",
-  zoom: "Text size",
+  decreaseText: "Decrease text size",
+  increaseText: "Increase text size",
+  previewSelection: "Preview selection",
+  previewOutput: "Preview visible output",
   closeFind: "Close find",
 
   terminal: "Terminal",
@@ -115,7 +132,7 @@ const zh: Record<keyof typeof en, string> = {
   next: "下一个",
   attach: "添加到消息",
   selection: "选区",
-  screen: "当前画面",
+  screen: "可见输出",
   command: "上一条命令",
   status: "退出码",
   raw: "共享实时输出",
@@ -123,9 +140,11 @@ const zh: Record<keyof typeof en, string> = {
   reconnect: "重新连接",
   detached: "一分钟内可重新连接到原进程。",
   cancel: "取消",
-  added: "已添加到消息",
   empty: "无匹配项",
-  zoom: "字号",
+  decreaseText: "减小字号",
+  increaseText: "增大字号",
+  previewSelection: "预览选区",
+  previewOutput: "预览可见输出",
   closeFind: "关闭查找",
 
   terminal: "终端",
@@ -184,7 +203,7 @@ const zhTW: Record<keyof typeof en, string> = {
   next: "下一個",
   attach: "加入訊息",
   selection: "選取範圍",
-  screen: "目前畫面",
+  screen: "可見輸出",
   command: "上一個指令",
   status: "結束碼",
   raw: "分享即時輸出",
@@ -192,9 +211,11 @@ const zhTW: Record<keyof typeof en, string> = {
   reconnect: "重新連線",
   detached: "一分鐘內可重新連線至原程序。",
   cancel: "取消",
-  added: "已加入訊息",
   empty: "無相符項目",
-  zoom: "字級",
+  decreaseText: "縮小字級",
+  increaseText: "放大字級",
+  previewSelection: "預覽選取範圍",
+  previewOutput: "預覽可見輸出",
   closeFind: "關閉尋找",
 
   terminal: "終端機",
@@ -257,13 +278,20 @@ export const styles = {
     color: color.foreground,
   },
   address: {
-    flex: "1 1 18ch",
+    flex: 1,
     minWidth: 0,
     display: "flex",
     alignItems: "center",
-    gap: space.s2,
+    gap: space.s1,
   },
-  addressField: { flex: "1 1 auto", minWidth: 0 },
+  addressField: { flex: 1, minWidth: 0 },
+  secondary: { color: color.foregroundFaint, fontSize: fontSize.uiSm },
+  findStatus: {
+    whiteSpace: "nowrap",
+    paddingInlineEnd: space.s2,
+    color: color.foregroundFaint,
+    fontSize: fontSize.uiSm,
+  },
   screen: {
     flex: "1 1 0",
     minHeight: 0,
@@ -284,6 +312,25 @@ export const styles = {
   error: { overflowWrap: "anywhere", margin: 0 },
 } satisfies Record<string, CSSProperties>;
 
+// The browser removes its launch control. The terminal keeps it for disconnecting.
+// Finish the handoff only if the user hasn't moved to another control.
+export function useLaunchFocus(
+  ready: boolean,
+  input: () => HTMLElement | null | undefined,
+  launch?: RefObject<HTMLElement | null>,
+) {
+  const focusInput = useEffectEvent(() => {
+    const target = input();
+    if (!target) return;
+    const doc = target.ownerDocument;
+    if (doc.activeElement === doc.body) handoffFocus(doc.body, target);
+    else if (launch?.current) handoffFocus(launch.current, target);
+  });
+  useLayoutEffect(() => {
+    if (ready) focusInput();
+  }, [ready]);
+}
+
 function imageFile(source: string) {
   const bytes = Uint8Array.from(
     atob(source.slice(source.indexOf(",") + 1)),
@@ -294,58 +341,152 @@ function imageFile(source: string) {
 
 export function Snapshot({
   value,
+  trigger,
   dismiss,
-  added,
+  returnFocus,
+  onFeedback,
   context,
   locale,
 }: PluginComponentProps & {
   value: { label: string; text: string; image?: string };
+  trigger: RefObject<HTMLElement | null>;
   dismiss: () => void;
-  added: (value: string) => void;
+  returnFocus: () => HTMLElement | null | undefined;
+  onFeedback: (value: string) => void;
 }) {
   const t = useTranslator(catalogs, locale);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+    if (trigger.current) handoffFocus(trigger.current, content.current);
+  }, [trigger, value]);
+
+  function close(source: HTMLElement) {
+    handoffFocus(source, returnFocus());
+    dismiss();
+  }
   return (
-    <div style={{ maxHeight: "45%", overflow: "auto" }}>
-      <bdi>{value.label}</bdi>
-      {value.image && (
-        <img
-          src={value.image}
-          alt={value.label}
-          style={{ display: "block", maxHeight: "170px", maxWidth: "100%" }}
-        />
-      )}
-      <pre
+    <div
+      style={{
+        maxHeight: "45%",
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        gap: space.s2,
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(event.currentTarget);
+      }}
+    >
+      <bdi
         style={{
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
-          userSelect: "text",
+          ...styles.directoryName,
+          flexShrink: 0,
+          fontWeight: weight.medium,
+        }}
+        title={value.label}
+      >
+        {value.label}
+      </bdi>
+      <div
+        ref={content}
+        role="region"
+        aria-label={value.label}
+        tabIndex={0}
+        style={{ minHeight: 0, overflow: "auto" }}
+      >
+        {value.image && (
+          <img
+            src={value.image}
+            alt={value.label}
+            style={{
+              display: "block",
+              maxHeight: "170px",
+              maxWidth: "100%",
+              marginInline: "auto",
+            }}
+          />
+        )}
+        {value.text && (
+          <pre
+            style={{
+              margin: 0,
+              fontSize: fontSize.uiSm,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+              userSelect: "text",
+            }}
+          >
+            {value.text}
+          </pre>
+        )}
+      </div>
+      <div
+        style={{
+          ...styles.toolbar,
+          flexShrink: 0,
+          justifyContent: "flex-end",
+          gap: space.s1,
         }}
       >
-        {value.text}
-      </pre>
-      <div style={styles.toolbar}>
         {context.composer && (
           <Button
             size="sm"
             variant="primary"
-            onClick={() => {
+            onClick={(event) => {
               const accept = value.image
                 ? context.composer?.addImage?.(imageFile(value.image))
                 : context.composer?.addReference(value);
-              if (accept) {
-                added(t("added"));
-                dismiss();
-              } else added(t("composerUnavailable"));
+              onFeedback(accept ? "" : t("composerUnavailable"));
+              if (accept) close(event.currentTarget);
             }}
           >
             {t("attach")}
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={dismiss}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={(event) => close(event.currentTarget)}
+        >
           {t("cancel")}
         </Button>
       </div>
     </div>
+  );
+}
+
+export function ConsoleToggle({
+  glyph,
+  label,
+  pressed,
+  onPressedChange,
+  disabled,
+}: {
+  glyph: IconGlyph;
+  label: string;
+  pressed: boolean;
+  onPressedChange(pressed: boolean): void;
+  disabled?: boolean;
+}) {
+  return (
+    <Tooltip>
+      <ToggleButton
+        isIconOnly
+        aria-label={label}
+        size="sm"
+        variant="ghost"
+        pressed={pressed}
+        disabled={disabled}
+        onPressedChange={onPressedChange}
+      >
+        <Icon glyph={glyph} />
+      </ToggleButton>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
   );
 }
 

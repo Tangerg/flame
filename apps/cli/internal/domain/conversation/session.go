@@ -10,45 +10,44 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-	"github.com/Tangerg/flame/sdk/go/exactint"
+
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Session struct {
-	ID              string
-	Title           string
-	Status          protocol.SessionStatus
-	LastRootOutcome runoutcome.Kind
-	Provider        string
-	Model           string
-	ReasoningEffort string
-	Workspace       workspace.Workspace
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Favorite        bool
-	Revision        uint64
+	HistoryID            string
+	LastRootID           string
+	ID                   string
+	Title                string
+	Status               protocol.SessionStatus
+	LastRootOutcome      runoutcome.Kind
+	Provider             string
+	Model                string
+	ReasoningEffort      string
+	Workspace            workspace.Workspace
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	DefaultsVersion      string
+	DefaultMaxModelCalls int64
+	PreferencesVersion   string
+	Favorite             bool
+	Version              string
+}
+
+func (s Session) Key() protocol.SessionKey {
+	return protocol.SessionKey{SessionID: s.ID, HistoryID: s.HistoryID}
 }
 
 func (s Session) Equal(other Session) bool {
-	return s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
+	return s.HistoryID == other.HistoryID && s.LastRootID == other.LastRootID && s.ID == other.ID && s.Title == other.Title && s.Status == other.Status &&
 		s.LastRootOutcome == other.LastRootOutcome &&
 		s.Provider == other.Provider && s.Model == other.Model && s.ReasoningEffort == other.ReasoningEffort &&
 		s.Workspace == other.Workspace &&
 		s.CreatedAt.Equal(other.CreatedAt) && s.UpdatedAt.Equal(other.UpdatedAt) &&
-		s.Favorite == other.Favorite && s.Revision == other.Revision
-}
-
-func validateCommittedRevision(owner string, value uint64) error {
-	revision, err := exactint.Restore(value)
-	if err != nil {
-		return fmt.Errorf("%s revision: %w", owner, err)
-	}
-	if revision.IsZero() {
-		return fmt.Errorf("%s revision must be positive", owner)
-	}
-	return nil
+		s.DefaultsVersion == other.DefaultsVersion && s.DefaultMaxModelCalls == other.DefaultMaxModelCalls &&
+		s.PreferencesVersion == other.PreferencesVersion && s.Favorite == other.Favorite && s.Version == other.Version
 }
 
 type ModelRef struct {
@@ -163,7 +162,7 @@ func (s SessionSnapshot) Validate() error {
 		return err
 	}
 	if s.Plan != nil {
-		if _, err := committedPlanState(s.Plan); err != nil {
+		if err := validatePlan(*s.Plan); err != nil {
 			return fmt.Errorf("session snapshot: %w", err)
 		}
 		if s.Plan.SessionID != s.Session.ID {
@@ -331,7 +330,9 @@ func (s SessionSnapshot) validateLifecycle(transcript snapshotTranscript, runs s
 	active := s.Runs[runs.activeIndex]
 	switch active.Status {
 	case protocol.RunStatusRunning:
-		if s.Session.Status != protocol.SessionStatusRunning {
+		switch s.Session.Status {
+		case protocol.SessionStatusRunning, protocol.SessionStatusStopping, protocol.SessionStatusRecovering:
+		default:
 			return fmt.Errorf("session snapshot: running run has session status %s", s.Session.Status)
 		}
 		if len(s.Interrupts) != 0 {
@@ -438,19 +439,17 @@ func (c *Conversation) RestoreAttachedSnapshot(snapshot SessionSnapshot, stream 
 }
 
 type UpdateSession struct {
-	SessionID        string
-	Title            *string
-	Workspace        *string
-	Model            *ModelRef
-	Favorite         *bool
-	ExpectedRevision uint64
+	SessionID string
+	Title     *string
+	Workspace *string
+	Version   string
 }
 
 func (u UpdateSession) Validate() error {
 	if err := protocol.ValidateSessionID(u.SessionID); err != nil {
 		return fmt.Errorf("session update: %w", err)
 	}
-	if u.Title == nil && u.Workspace == nil && u.Model == nil && u.Favorite == nil {
+	if u.Title == nil && u.Workspace == nil {
 		return errors.New("session update: no fields are selected")
 	}
 	if u.Title != nil && strings.TrimSpace(*u.Title) == "" {
@@ -459,13 +458,8 @@ func (u UpdateSession) Validate() error {
 	if u.Workspace != nil && strings.TrimSpace(*u.Workspace) == "" {
 		return errors.New("session update: workspace is empty")
 	}
-	if u.Model != nil {
-		if err := u.Model.Validate(); err != nil {
-			return fmt.Errorf("session update: %w", err)
-		}
-	}
-	if err := validateCommittedRevision("session update expected", u.ExpectedRevision); err != nil {
-		return err
+	if u.Version == "" {
+		return fmt.Errorf("session update requires a version")
 	}
 	return nil
 }
@@ -492,6 +486,13 @@ func (f ForkSession) Validate() error {
 }
 
 type DeleteSession struct {
-	CommandID authoring.CommandID
-	SessionID string
+	CommandID    authoring.CommandID `json:"commandId"`
+	SessionID    string              `json:"sessionId"`
+	HistoryID    string              `json:"historyId"`
+	Version      string              `json:"version"`
+	LatestRootID string              `json:"latestRootId,omitempty"`
+}
+
+func (s Session) Deletion(commandID authoring.CommandID) DeleteSession {
+	return DeleteSession{CommandID: commandID, SessionID: s.ID, HistoryID: s.HistoryID, Version: s.Version, LatestRootID: s.LastRootID}
 }

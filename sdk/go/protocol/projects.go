@@ -3,7 +3,6 @@ package protocol
 import (
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/background"
 	"github.com/Tangerg/flame/sdk/go/extension"
 )
 
@@ -39,19 +38,6 @@ type UpdateProjectRequest struct {
 	Archived         *bool   `json:"archived,omitzero"`
 }
 
-//flame:enum
-type SessionProjectChangeType string
-
-const (
-	SessionProjectSet   SessionProjectChangeType = "set"
-	SessionProjectClear SessionProjectChangeType = "clear"
-)
-
-type SessionProjectChange struct {
-	Type      SessionProjectChangeType `json:"type"`
-	ProjectID string                   `json:"projectId,omitempty"`
-}
-
 // BackgroundEvent identifies a version of an event within an installation.
 // Name is assigned by that installation and remains stable across releases.
 type BackgroundEvent struct {
@@ -62,9 +48,16 @@ type BackgroundEvent struct {
 	Title     string `json:"title"`
 }
 
-type BackgroundTrigger struct {
-	BackgroundEvent
-	Restrictions *background.Restrictions `json:"restrictions,omitzero"`
+type Trigger struct {
+	TriggerRef
+	Title        string        `json:"title"`
+	Restrictions *Restrictions `json:"restrictions,omitzero"`
+}
+
+type Restrictions struct {
+	Tools         *[]ToolID `json:"tools,omitzero"`
+	ReadOnly      bool      `json:"readOnly,omitzero"`
+	MaxModelCalls *int64    `json:"maxModelCalls,omitzero"`
 }
 
 type BackgroundSource struct {

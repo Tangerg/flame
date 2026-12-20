@@ -7,131 +7,139 @@ import (
 )
 
 var methodMetadata = map[string]methodMeta{
-	"runtime.discover":                 {Name: "runtime.discover", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.DiscoverResponse](), Event: nil, ResultNullable: false},
-	"sessions.shells.list":             {Name: "sessions.shells.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.SessionShell]](), Event: nil, ResultNullable: false},
-	"sessions.shells.subscribe":        {Name: "sessions.shells.subscribe", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.SessionShellRequest](), Event: reflect.TypeFor[protocol.SessionShellOutput](), ResultNullable: false, AcknowledgementMismatch: acknowledgementMismatchSubscribeSessionShell},
-	"sessions.shells.stop":             {Name: "sessions.shells.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"sessions.shells.release":          {Name: "sessions.shells.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"sessions.trajectory":              {Name: "sessions.trajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.TrajectoryEntry]](), Event: nil, ResultNullable: false},
-	"sessions.exportTrajectory":        {Name: "sessions.exportTrajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ExportTrajectoryResponse](), Event: nil, ResultNullable: false},
-	"sessions.list":                    {Name: "sessions.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Session]](), Event: nil, ResultNullable: false},
-	"sessions.get":                     {Name: "sessions.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false},
-	"sessions.snapshot":                {Name: "sessions.snapshot", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionSnapshot](), Event: nil, ResultNullable: false},
-	"sessions.create":                  {Name: "sessions.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false},
-	"sessions.update":                  {Name: "sessions.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false},
-	"sessions.delete":                  {Name: "sessions.delete", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"sessions.fork.preview":            {Name: "sessions.fork.preview", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionForkPreview](), Event: nil, ResultNullable: false},
-	"sessions.fork":                    {Name: "sessions.fork", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false},
-	"sessions.rollback":                {Name: "sessions.rollback", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.RollbackSessionResponse](), Event: nil, ResultNullable: false},
-	"sessions.export":                  {Name: "sessions.export", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ExportSessionResponse](), Event: nil, ResultNullable: false},
-	"sessions.import":                  {Name: "sessions.import", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ImportSessionResponse](), Event: nil, ResultNullable: false},
-	"projects.background.get":          {Name: "projects.background.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ProjectBackgroundActivity](), Event: nil, ResultNullable: false},
-	"projects.background.setPolicy":    {Name: "projects.background.setPolicy", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ProjectBackgroundPolicy](), Event: nil, ResultNullable: false},
-	"projects.list":                    {Name: "projects.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Project]](), Event: nil, ResultNullable: false},
-	"projects.get":                     {Name: "projects.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false},
-	"projects.create":                  {Name: "projects.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false},
-	"projects.update":                  {Name: "projects.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false},
-	"modelInvocations.endpoints":       {Name: "modelInvocations.endpoints", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ModelEndpointInvocation]](), Event: nil, ResultNullable: false},
-	"modelInvocations.list":            {Name: "modelInvocations.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ModelInvocation]](), Event: nil, ResultNullable: false},
-	"runs.start":                       {Name: "runs.start", Kind: streamMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.StartRunResponse](), Event: reflect.TypeFor[protocol.RunEvent](), ResultNullable: false},
-	"runs.resume":                      {Name: "runs.resume", Kind: streamMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ResumeRunResponse](), Event: reflect.TypeFor[protocol.RunEvent](), ResultNullable: false, AcknowledgementMismatch: acknowledgementMismatchResumeRun},
-	"runs.subscribe":                   {Name: "runs.subscribe", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.SubscribeRunResponse](), Event: reflect.TypeFor[protocol.RunEvent](), ResultNullable: false, AcknowledgementMismatch: acknowledgementMismatchSubscribeRun},
-	"runs.cancel":                      {Name: "runs.cancel", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.CancelRunResponse](), Event: nil, ResultNullable: false},
-	"runs.steer":                       {Name: "runs.steer", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.SteerRunResponse](), Event: nil, ResultNullable: false},
-	"runs.get":                         {Name: "runs.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.RunRef](), Event: nil, ResultNullable: false},
-	"runs.getAcceptance":               {Name: "runs.getAcceptance", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.RunAcceptance](), Event: nil, ResultNullable: false},
-	"runs.list":                        {Name: "runs.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.RunRef]](), Event: nil, ResultNullable: false},
-	"interrupts.list":                  {Name: "interrupts.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.PendingInterruptSet]](), Event: nil, ResultNullable: false},
-	"plan.get":                         {Name: "plan.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Plan](), Event: nil, ResultNullable: false},
-	"items.list":                       {Name: "items.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ListItemsResponse](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.create":          {Name: "workspaces.tasks.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.TaskWorktree](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.list":            {Name: "workspaces.tasks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.TaskWorktreeCatalog](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.handoff.preview": {Name: "workspaces.tasks.handoff.preview", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.handoff.apply":   {Name: "workspaces.tasks.handoff.apply", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.release":         {Name: "workspaces.tasks.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"workspaces.resolve":               {Name: "workspaces.resolve", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorkspaceInfo](), Event: nil, ResultNullable: false},
-	"workspaces.list":                  {Name: "workspaces.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.WorkspaceSummary]](), Event: nil, ResultNullable: false},
-	"workspace.checkout.get":           {Name: "workspace.checkout.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorkspaceCheckoutResult](), Event: nil, ResultNullable: false},
-	"workspace.changes.list":           {Name: "workspace.changes.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.WorkspaceFileChange]](), Event: nil, ResultNullable: false},
-	"workspace.diff.get":               {Name: "workspace.diff.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Diff](), Event: nil, ResultNullable: false},
-	"workspace.files.search":           {Name: "workspace.files.search", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.GrepResult](), Event: nil, ResultNullable: false},
-	"workspace.files.list":             {Name: "workspace.files.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FileListPage](), Event: nil, ResultNullable: false},
-	"workspace.files.read":             {Name: "workspace.files.read", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FileContent](), Event: nil, ResultNullable: false},
-	"runtime.subscribe":                {Name: "runtime.subscribe", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.RuntimeSubscribeResponse](), Event: reflect.TypeFor[protocol.RuntimeEvent](), ResultNullable: false},
-	"skills.discovered.list":           {Name: "skills.discovered.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SkillDiscovery](), Event: nil, ResultNullable: false},
-	"skills.discovered.get":            {Name: "skills.discovered.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SkillDetail](), Event: nil, ResultNullable: false},
-	"skills.library.list":              {Name: "skills.library.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.ManagedSkill]](), Event: nil, ResultNullable: false},
-	"skills.library.archive":           {Name: "skills.library.archive", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"skills.library.restore":           {Name: "skills.library.restore", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"skills.proposals.list":            {Name: "skills.proposals.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.SkillProposal]](), Event: nil, ResultNullable: false},
-	"skills.proposals.approve":         {Name: "skills.proposals.approve", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"skills.proposals.reject":          {Name: "skills.proposals.reject", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"agentDocs.list":                   {Name: "agentDocs.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.AgentDoc]](), Event: nil, ResultNullable: false},
-	"mcp.tools.exposure":               {Name: "mcp.tools.exposure", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPToolExposure](), Event: nil, ResultNullable: false},
-	"mcp.tools.setExposure":            {Name: "mcp.tools.setExposure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"mcp.servers.list":                 {Name: "mcp.servers.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.MCPServer]](), Event: nil, ResultNullable: false},
-	"mcp.servers.create":               {Name: "mcp.servers.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"mcp.servers.update":               {Name: "mcp.servers.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"mcp.servers.delete":               {Name: "mcp.servers.delete", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"mcp.servers.test":                 {Name: "mcp.servers.test", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPTestResult](), Event: nil, ResultNullable: false},
-	"mcp.tools.list":                   {Name: "mcp.tools.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.MCPTool]](), Event: nil, ResultNullable: false},
-	"mcp.servers.reconnect":            {Name: "mcp.servers.reconnect", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"mcp.authorizationAttempts.create": {Name: "mcp.authorizationAttempts.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPAuthorizationAttemptRef](), Event: nil, ResultNullable: false},
-	"mcp.authorizationAttempts.get":    {Name: "mcp.authorizationAttempts.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPAuthorizationAttempt](), Event: nil, ResultNullable: false},
-	"plugins.openBrowserRealm":         {Name: "plugins.openBrowserRealm", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginBrowserSession](), Event: nil, ResultNullable: false},
-	"plugins.acquireComponent":         {Name: "plugins.acquireComponent", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginBrowserUseGrant](), Event: nil, ResultNullable: false},
-	"plugins.closeBrowserRealm":        {Name: "plugins.closeBrowserRealm", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"plugins.getCommand":               {Name: "plugins.getCommand", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.CallPluginRequest](), Event: nil, ResultNullable: false},
-	"plugins.retireCommand":            {Name: "plugins.retireCommand", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"plugins.stream":                   {Name: "plugins.stream", Kind: streamMethod, Operation: extensionOperation, Result: reflect.TypeFor[struct{}](), Event: reflect.TypeFor[protocol.PluginStreamEvent](), ResultNullable: false},
-	"plugins.notifyChange":             {Name: "plugins.notifyChange", Kind: unaryMethod, Operation: noticeOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"plugins.readResource":             {Name: "plugins.readResource", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.PluginResource](), Event: nil, ResultNullable: false},
-	"plugins.readLocale":               {Name: "plugins.readLocale", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.PluginLocaleCatalog](), Event: nil, ResultNullable: false},
-	"plugins.resolvePoint":             {Name: "plugins.resolvePoint", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginPointBinding]](), Event: nil, ResultNullable: false},
-	"plugins.resolveRequirements":      {Name: "plugins.resolveRequirements", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginCollaborator]](), Event: nil, ResultNullable: false},
-	"plugins.call":                     {Name: "plugins.call", Kind: unaryMethod, Operation: extensionOperation, Result: reflect.TypeFor[*protocol.CallPluginResponse](), Event: nil, ResultNullable: false},
-	"plugins.listProviders":            {Name: "plugins.listProviders", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginProviderSelection]](), Event: nil, ResultNullable: false},
-	"plugins.selectProvider":           {Name: "plugins.selectProvider", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginProviderSelection](), Event: nil, ResultNullable: false},
-	"plugins.listCompositions":         {Name: "plugins.listCompositions", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginComposition]](), Event: nil, ResultNullable: false},
-	"plugins.setComposition":           {Name: "plugins.setComposition", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginComposition](), Event: nil, ResultNullable: false},
-	"plugins.resolveComposition":       {Name: "plugins.resolveComposition", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginOperationBinding]](), Event: nil, ResultNullable: false},
-	"plugins.listBrowserRetention":     {Name: "plugins.listBrowserRetention", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginBrowserRetention]](), Event: nil, ResultNullable: false},
-	"plugins.list":                     {Name: "plugins.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginInstallation]](), Event: nil, ResultNullable: false},
-	"plugins.install":                  {Name: "plugins.install", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},
-	"plugins.stage":                    {Name: "plugins.stage", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},
-	"plugins.select":                   {Name: "plugins.select", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},
-	"plugins.setReleaseTracking":       {Name: "plugins.setReleaseTracking", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseTracking](), Event: nil, ResultNullable: false},
-	"plugins.configure":                {Name: "plugins.configure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false},
-	"plugins.setEnablement":            {Name: "plugins.setEnablement", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginEnablement](), Event: nil, ResultNullable: false},
-	"plugins.uninstall":                {Name: "plugins.uninstall", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"hooks.list":                       {Name: "hooks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.HooksListResult](), Event: nil, ResultNullable: false},
-	"hooks.setTrust":                   {Name: "hooks.setTrust", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"approval.setRule":                 {Name: "approval.setRule", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"approval.getMode":                 {Name: "approval.getMode", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ApprovalModeResult](), Event: nil, ResultNullable: false},
-	"approval.getSessionMode":          {Name: "approval.getSessionMode", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionApprovalModeResult](), Event: nil, ResultNullable: false},
-	"approval.setPlanMode":             {Name: "approval.setPlanMode", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"approval.setMode":                 {Name: "approval.setMode", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ApprovalModeResult](), Event: nil, ResultNullable: false},
-	"approval.listRules":               {Name: "approval.listRules", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ListApprovalRulesResult](), Event: nil, ResultNullable: false},
-	"approval.forgetRule":              {Name: "approval.forgetRule", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"goals.start":                      {Name: "goals.start", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false},
-	"goals.update":                     {Name: "goals.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false},
-	"goals.clear":                      {Name: "goals.clear", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"goals.get":                        {Name: "goals.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: true},
-	"goals.stop":                       {Name: "goals.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
-	"goals.resume":                     {Name: "goals.resume", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false},
-	"providers.list":                   {Name: "providers.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.Provider]](), Event: nil, ResultNullable: false},
-	"providers.update":                 {Name: "providers.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Provider](), Event: nil, ResultNullable: false},
-	"providers.test":                   {Name: "providers.test", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ProviderTestResult](), Event: nil, ResultNullable: false},
-	"models.list":                      {Name: "models.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.Model]](), Event: nil, ResultNullable: false},
-	"models.getUtilityRole":            {Name: "models.getUtilityRole", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.UtilityRole](), Event: nil, ResultNullable: false},
-	"models.setUtilityRole":            {Name: "models.setUtilityRole", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.UtilityRole](), Event: nil, ResultNullable: false},
-	"models.getEmbeddingRole":          {Name: "models.getEmbeddingRole", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.EmbeddingRole](), Event: nil, ResultNullable: false},
-	"models.setEmbeddingRole":          {Name: "models.setEmbeddingRole", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.EmbeddingRole](), Event: nil, ResultNullable: false},
-	"tools.list":                       {Name: "tools.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.ToolSpec]](), Event: nil, ResultNullable: false},
-	"tools.invoke":                     {Name: "tools.invoke", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[interface{}](), Event: nil, ResultNullable: false},
-	"usage.session":                    {Name: "usage.session", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionUsage](), Event: nil, ResultNullable: false},
-	"usage.summary":                    {Name: "usage.summary", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.UsageSummary](), Event: nil, ResultNullable: false},
-	"feedback.create":                  {Name: "feedback.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
+	"runtime.describe":          {Name: "runtime.describe", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.DiscoverResponse](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"commands.get":              {Name: "commands.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.CommandLookup](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"commands.retire":           {Name: "commands.retire", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Retirement](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"shells.list":               {Name: "shells.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.SessionShell]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"shells.watch":              {Name: "shells.watch", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.SessionShellRequest](), Event: reflect.TypeFor[protocol.SessionShellOutput](), ResultNullable: false, ReturnsDecision: false, AcknowledgementMismatch: acknowledgementMismatchSubscribeSessionShell},
+	"shells.stop":               {Name: "shells.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"shells.release":            {Name: "shells.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"trajectory.list":           {Name: "trajectory.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.TrajectoryEntry]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"sessions.setDefaults":      {Name: "sessions.setDefaults", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.SessionDefaults](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"sessions.setFavorite":      {Name: "sessions.setFavorite", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Preferences](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"sessions.exportTrajectory": {Name: "sessions.exportTrajectory", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ExportTrajectoryResponse](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"sessions.list":             {Name: "sessions.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.SessionCard]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"sessions.get":              {Name: "sessions.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionInfo](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"sessions.snapshot":         {Name: "sessions.snapshot", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionView](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"sessions.watch":            {Name: "sessions.watch", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.WatchStart](), Event: reflect.TypeFor[protocol.SessionEvent](), ResultNullable: false, ReturnsDecision: false},
+	"sessions.create":           {Name: "sessions.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.SessionInfo](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"sessions.update":           {Name: "sessions.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"sessions.delete":           {Name: "sessions.delete", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Removed](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"history.preview":           {Name: "history.preview", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionForkPreview](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"history.fork":              {Name: "history.fork", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Session](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"history.rollback":          {Name: "history.rollback", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.RollbackSessionResponse](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"history.export":            {Name: "history.export", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ExportSessionResponse](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"history.restore":           {Name: "history.restore", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ImportSessionResponse](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"projects.background":       {Name: "projects.background", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ProjectBackgroundActivity](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"projects.setBackground":    {Name: "projects.setBackground", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ProjectBackgroundPolicy](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"projects.list":             {Name: "projects.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Project]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"projects.get":              {Name: "projects.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"projects.create":           {Name: "projects.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"projects.update":           {Name: "projects.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Project](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"invocations.attempts":      {Name: "invocations.attempts", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ModelEndpointInvocation]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"invocations.list":          {Name: "invocations.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ModelInvocation]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"runs.start":                {Name: "runs.start", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Started](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"runs.respond":              {Name: "runs.respond", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Responded](), Event: nil, ResultNullable: false, ReturnsDecision: true, AcknowledgementMismatch: acknowledgementMismatchRespondRun},
+	"runs.cancel":               {Name: "runs.cancel", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Cancellation](), Event: nil, ResultNullable: false, ReturnsDecision: true, AcknowledgementMismatch: acknowledgementMismatchCancelRun},
+	"runs.steer":                {Name: "runs.steer", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Delivery](), Event: nil, ResultNullable: false, ReturnsDecision: true, AcknowledgementMismatch: acknowledgementMismatchSteerRun},
+	"runs.get":                  {Name: "runs.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.RunDetail](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"runs.list":                 {Name: "runs.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Run]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"requests.list":             {Name: "requests.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Request]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"requests.get":              {Name: "requests.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Request](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"requests.openSet":          {Name: "requests.openSet", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.AnswerSet](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"requests.preview":          {Name: "requests.preview", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ApprovalPreview](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plans.get":                 {Name: "plans.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Plan](), Event: nil, ResultNullable: true, ReturnsDecision: false},
+	"items.get":                 {Name: "items.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Item](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"items.list":                {Name: "items.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Item]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"items.result":              {Name: "items.result", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ResultRecord](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"items.results":             {Name: "items.results", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.ResultRecord]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"inputs.get":                {Name: "inputs.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.InputRecord](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"inputs.list":               {Name: "inputs.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Delivery]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"tasks.create":              {Name: "tasks.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.TaskWorktree](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"tasks.list":                {Name: "tasks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.TaskWorktreeCatalog](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"tasks.previewHandoff":      {Name: "tasks.previewHandoff", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"tasks.handoff":             {Name: "tasks.handoff", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"tasks.release":             {Name: "tasks.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"workspaces.resolve":        {Name: "workspaces.resolve", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Workspace](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"workspaces.list":           {Name: "workspaces.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Workspace]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"workspaces.checkout":       {Name: "workspaces.checkout", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorkspaceCheckoutResult](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"changes.list":              {Name: "changes.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.WorkspaceFileChange]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"changes.diff":              {Name: "changes.diff", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Diff](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"files.search":              {Name: "files.search", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.GrepResult](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"files.list":                {Name: "files.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FileListPage](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"files.read":                {Name: "files.read", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.FileContent](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"runtime.watch":             {Name: "runtime.watch", Kind: streamMethod, Operation: subscriptionOperation, Result: reflect.TypeFor[*protocol.RuntimeSubscribeResponse](), Event: reflect.TypeFor[protocol.RuntimeEvent](), ResultNullable: false, ReturnsDecision: false},
+	"skills.discover":           {Name: "skills.discover", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SkillDiscovery](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"skills.get":                {Name: "skills.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SkillDetail](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"skills.library":            {Name: "skills.library", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.ManagedSkill]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"skills.library.archive":    {Name: "skills.library.archive", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"skills.library.restore":    {Name: "skills.library.restore", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"skills.proposals":          {Name: "skills.proposals", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.SkillProposal]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"skills.proposals.approve":  {Name: "skills.proposals.approve", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"skills.proposals.reject":   {Name: "skills.proposals.reject", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"guidance.list":             {Name: "guidance.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.AgentDoc]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.exposure":              {Name: "mcp.exposure", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPToolExposure](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.setExposure":           {Name: "mcp.setExposure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.servers":               {Name: "mcp.servers", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.MCPServer]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.create":                {Name: "mcp.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.update":                {Name: "mcp.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.delete":                {Name: "mcp.delete", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.test":                  {Name: "mcp.test", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPTestResult](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.tools":                 {Name: "mcp.tools", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.MCPTool]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"mcp.reconnect":             {Name: "mcp.reconnect", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.authorize":             {Name: "mcp.authorize", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.MCPAuthorizationAttemptRef](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"mcp.authorization":         {Name: "mcp.authorization", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.MCPAuthorizationAttempt](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"host.openRealm":            {Name: "host.openRealm", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginBrowserSession](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"host.acquire":              {Name: "host.acquire", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginBrowserUseGrant](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"host.seal":                 {Name: "host.seal", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.getCommand":        {Name: "plugins.getCommand", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.CallPluginRequest](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.stream":            {Name: "plugins.stream", Kind: streamMethod, Operation: extensionOperation, Result: reflect.TypeFor[struct{}](), Event: reflect.TypeFor[protocol.PluginStreamEvent](), ResultNullable: false, ReturnsDecision: false},
+	"host.invalidate":           {Name: "host.invalidate", Kind: unaryMethod, Operation: noticeOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.asset":             {Name: "plugins.asset", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.PluginResource](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.locale":            {Name: "plugins.locale", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.PluginLocaleCatalog](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"bindings.point":            {Name: "bindings.point", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginPointBinding]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"bindings.resolve":          {Name: "bindings.resolve", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Resolved](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.call":              {Name: "plugins.call", Kind: unaryMethod, Operation: extensionOperation, Result: reflect.TypeFor[*protocol.CallPluginResponse](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"bindings.roles":            {Name: "bindings.roles", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginProviderSelection]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"bindings.choose":           {Name: "bindings.choose", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginProviderSelection](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"bindings.compositions":     {Name: "bindings.compositions", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginComposition]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"bindings.compose":          {Name: "bindings.compose", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginComposition](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.retention":         {Name: "plugins.retention", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginBrowserRetention]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.contract":          {Name: "plugins.contract", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ContractDoc](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.release":           {Name: "plugins.release", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Release](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.list":              {Name: "plugins.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.PluginInstallation]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"plugins.install":           {Name: "plugins.install", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.stage":             {Name: "plugins.stage", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.select":            {Name: "plugins.select", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.track":             {Name: "plugins.track", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseTracking](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.configure":         {Name: "plugins.configure", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginReleaseRef](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.setEnabled":        {Name: "plugins.setEnabled", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.PluginEnablement](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"plugins.uninstall":         {Name: "plugins.uninstall", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"hooks.list":                {Name: "hooks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.HooksListResult](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"hooks.setTrust":            {Name: "hooks.setTrust", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"rules.put":                 {Name: "rules.put", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Rule](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"policy.get":                {Name: "policy.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Policy](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"policy.effective":          {Name: "policy.effective", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.EffectiveMode](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"policy.setPlanMode":        {Name: "policy.setPlanMode", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.EffectiveMode](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"policy.setMode":            {Name: "policy.setMode", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Policy](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"rules.list":                {Name: "rules.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.RuleSet](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"rules.remove":              {Name: "rules.remove", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Removed](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"goals.start":               {Name: "goals.start", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"goals.revise":              {Name: "goals.revise", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"goals.clear":               {Name: "goals.clear", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"goals.get":                 {Name: "goals.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: true, ReturnsDecision: false},
+	"goals.stop":                {Name: "goals.stop", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"goals.resume":              {Name: "goals.resume", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Goal](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"providers.list":            {Name: "providers.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.Provider]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"providers.update":          {Name: "providers.update", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.Provider](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"providers.test":            {Name: "providers.test", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ProviderTestResult](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"models.list":               {Name: "models.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.Model]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"models.role":               {Name: "models.role", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.RoleModel](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"models.setRole":            {Name: "models.setRole", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.RoleModel](), Event: nil, ResultNullable: false, ReturnsDecision: true},
+	"tools.list":                {Name: "tools.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.Tool]](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"tools.inspect":             {Name: "tools.inspect", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Diagnostic](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"usage.report":              {Name: "usage.report", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.UsageReport](), Event: nil, ResultNullable: false, ReturnsDecision: false},
+	"feedback.record":           {Name: "feedback.record", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false, ReturnsDecision: true},
 }
 
 func acknowledgementMismatchSubscribeSessionShell(parameters, value any) string {
@@ -147,103 +155,76 @@ func acknowledgementMismatchSubscribeSessionShell(parameters, value any) string 
 	}
 }
 
-func acknowledgementMismatchResumeRun(parameters, value any) string {
-	request := parameters.(protocol.ResumeRunRequest)
-	result := value.(*protocol.ResumeRunResponse)
+func acknowledgementMismatchRespondRun(parameters, value any) string {
+	request := parameters.(protocol.RespondRunRequest)
+	result := value.(*protocol.Responded)
 	switch {
-	case request.RunID != result.RunID:
-		return "runId"
-	case (len(request.Input) != 0) != (result.UserItemID != nil):
-		return "userItemId"
+	case request.RootRunID != result.RootRunID:
+		return "rootRunId"
+	case (len(request.Input) != 0) != (result.Delivery != nil):
+		return "delivery"
 	default:
 		return ""
 	}
 }
 
-func acknowledgementMismatchSubscribeRun(parameters, value any) string {
-	request := parameters.(protocol.SubscribeRunRequest)
-	result := value.(*protocol.SubscribeRunResponse)
+func acknowledgementMismatchCancelRun(parameters, value any) string {
+	request := parameters.(protocol.CancelRunRequest)
+	result := value.(*protocol.Cancellation)
 	switch {
 	case request.RunID != result.RunID:
 		return "runId"
-	case request.SegmentID != result.SegmentID:
-		return "segmentId"
-	case (request.Snapshot != nil) != (result.Snapshot != nil):
-		return "snapshot"
 	default:
 		return ""
 	}
 }
 
-var problemCodes = map[string]int{
-	"capability_not_negotiated":           -32006,
-	"checkpoint_conflict":                 -32037,
-	"checkpoint_unavailable":              -32009,
-	"export_too_large":                    -32039,
-	"idempotency_conflict":                -32020,
-	"idempotency_in_progress":             -32021,
-	"idempotency_store_mismatch":          -32033,
-	"internal_error":                      -32603,
-	"interrupt_not_open":                  -32014,
-	"invalid_params":                      -32602,
-	"invalid_protocol_version":            -32016,
-	"invalid_request":                     -32600,
-	"item_not_found":                      -32004,
-	"mcp_authorization_attempt_not_found": -32032,
-	"mcp_owned_by_installation":           -32044,
-	"mcp_server_already_exists":           -32030,
-	"mcp_server_disabled":                 -32031,
-	"mcp_server_not_found":                -32029,
-	"method_not_found":                    -32601,
-	"path_outside_root":                   -32013,
-	"plugin_changed":                      -32046,
-	"plugin_command_retired":              -32047,
-	"plugin_disabled":                     -32042,
-	"plugin_in_use":                       -32041,
-	"plugin_not_found":                    -32040,
-	"plugin_stale":                        -32043,
-	"plugin_unavailable":                  -32045,
-	"project_not_found":                   -32048,
-	"prompt_rejected":                     -32049,
-	"prompt_source_too_large":             -32038,
-	"provider_error":                      -32001,
-	"replay_cursor_invalid":               -32027,
-	"replay_unavailable":                  -32028,
-	"revision_conflict":                   -32019,
-	"run_finished":                        -32025,
-	"run_not_found":                       -32003,
-	"run_not_root":                        -32022,
-	"run_waiting":                         -32024,
-	"session_busy":                        -32018,
-	"session_has_active_run":              -32023,
-	"session_not_found":                   -32002,
-	"shell_not_found":                     -32051,
-	"skill_not_found":                     -32034,
-	"skill_unavailable":                   -32035,
-	"stale_segment":                       -32026,
-	"unsupported_mime":                    -32011,
-	"vcs_unavailable":                     -32017,
-	"workspace_file_not_found":            -32050,
-	"workspace_unavailable":               -32005,
+func acknowledgementMismatchSteerRun(parameters, value any) string {
+	request := parameters.(protocol.SteerRunRequest)
+	result := value.(*protocol.Delivery)
+	switch {
+	case request.RootRunID != result.RootRunID:
+		return "rootRunId"
+	default:
+		return ""
+	}
 }
+
 var refusalProblems = map[string]int{
+	"urn:flame:transport:content_gone":           410,
+	"urn:flame:transport:content_invalid":        422,
+	"urn:flame:transport:delivery_mismatch":      406,
+	"urn:flame:transport:digest_mismatch":        422,
 	"urn:flame:transport:forbidden_origin":       403,
 	"urn:flame:transport:invalid_request":        400,
+	"urn:flame:transport:key_conflict":           409,
+	"urn:flame:transport:purpose_forbidden":      403,
+	"urn:flame:transport:quota_exceeded":         429,
+	"urn:flame:transport:range_invalid":          416,
 	"urn:flame:transport:request_too_large":      413,
-	"urn:flame:transport:runtime_store_mismatch": 409,
+	"urn:flame:transport:revision_mismatch":      409,
+	"urn:flame:transport:scope_mismatch":         409,
 	"urn:flame:transport:unauthorized":           401,
 	"urn:flame:transport:unsupported_media_type": 415,
 }
 
 const (
-	rpcPath                    = "/v2/rpc"
-	headerIdempotencyKey       = "Idempotency-Key"
-	headerIdempotencyNamespace = "Idempotency-Namespace"
-	headerLastEventID          = "Last-Event-Id"
-	headerRequestID            = "Request-Id"
-	headerMethod               = "X-Method"
-	notificationRunEvent       = "notifications.run.event"
-	notificationRuntimeEvent   = "notifications.runtime.event"
-	notificationPluginStream   = "notifications.plugin.stream"
-	notificationShellOutput    = "notifications.shell.output"
+	stageContentPath              = "/content"
+	readContentPath               = "/content/{ref}"
+	rpcPath                       = "/rpc"
+	headerFilename                = "Flame-Filename"
+	headerPurpose                 = "Flame-Purpose"
+	headerSHA256                  = "Flame-SHA256"
+	headerIdempotencyKey          = "Idempotency-Key"
+	headerScope                   = "Flame-Scope"
+	headerRevision                = "Flame-Revision"
+	headerRequestID               = "X-Request-Id"
+	headerMethod                  = "X-Method"
+	notificationSessionPreview    = "session.preview"
+	notificationSessionPreviewEnd = "session.previewEnd"
+	notificationSessionChange     = "session.change"
+	notificationSessionReset      = "session.reset"
+	notificationRuntimeEvent      = "notifications.runtime.event"
+	notificationPluginStream      = "notifications.plugin.stream"
+	notificationShellOutput       = "notifications.shell.output"
 )

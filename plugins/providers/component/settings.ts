@@ -11,10 +11,9 @@ import {
   type MutationPromise,
 } from "@flame/runtime-client";
 import type {
-  EmbeddingRole,
   Provider,
   ProviderTestResult,
-  UtilityRole,
+  RoleModel,
 } from "@flame/runtime-client/wire";
 import { ProviderCredentialsDraft } from "./draft";
 
@@ -38,8 +37,8 @@ export type Read<T> =
 interface Results {
   providers: Provider[];
   models: ModelCatalog;
-  utility: UtilityRole;
-  embedding: EmbeddingRole;
+  utility: RoleModel;
+  embedding: RoleModel;
 }
 type ReadKey = keyof Results;
 
@@ -52,8 +51,8 @@ function isRoleKind(resource: string): resource is RoleKind {
 interface Snapshot {
   readonly providers: Read<Provider[]>;
   readonly models: Read<ModelCatalog>;
-  readonly utility: Read<UtilityRole>;
-  readonly embedding: Read<EmbeddingRole>;
+  readonly utility: Read<RoleModel>;
+  readonly embedding: Read<RoleModel>;
   readonly observationFailure?: { readonly error: unknown };
   readonly drafts: ReadonlyMap<string, ProviderCredentialsDraft>;
   readonly commands: ReadonlyMap<string, Command>;
@@ -277,15 +276,9 @@ export class ProviderSettings {
     );
   }
 
-  setRole(
-    context: SettingsContext,
-    kind: RoleKind,
-    value: UtilityRole | EmbeddingRole,
-  ) {
-    return this.#command(context, kind, () =>
-      kind === "utility"
-        ? context.runtime.models.setUtilityRole(value)
-        : context.runtime.models.setEmbeddingRole(value),
+  setRole(context: SettingsContext, next: RoleModel) {
+    return this.#command(context, next.role, () =>
+      context.runtime.models.setRole(next),
     );
   }
 
@@ -463,8 +456,9 @@ const readers: {
   ) => Promise<Results[K]>;
 } = {
   providers: async (client, signal) =>
-    (await client.providers.list(signal)).data,
+    (await client.providers.list(signal)).items,
   models: readConfiguredModelCatalog,
-  utility: (client, signal) => client.models.getUtilityRole(signal),
-  embedding: (client, signal) => client.models.getEmbeddingRole(signal),
+  utility: (client, signal) => client.models.role({ role: "utility" }, signal),
+  embedding: (client, signal) =>
+    client.models.role({ role: "embedding" }, signal),
 };

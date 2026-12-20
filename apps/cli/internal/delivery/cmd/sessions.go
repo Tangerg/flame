@@ -26,6 +26,8 @@ func newSessionsCommand(provider runtimeProvider) *cobra.Command {
 		newSessionsListCommand(provider),
 		newSessionsShowCommand(provider),
 		newSessionsUpdateCommand(provider),
+		newSessionsFavoriteCommand(provider),
+		newSessionsDefaultsCommand(provider),
 		newSessionsRenameCommand(provider),
 		newSessionsForkCommand(provider),
 		newSessionsDeleteCommand(provider),
@@ -33,34 +35,108 @@ func newSessionsCommand(provider runtimeProvider) *cobra.Command {
 	return sessions
 }
 
+func newSessionsFavoriteCommand(provider runtimeProvider) *cobra.Command {
+	var version string
+	cmd := &cobra.Command{
+		Use:          "favorite <session-id> <on|off>",
+		Short:        "Set a session favorite using its preferences version",
+		Args:         cobra.ExactArgs(2),
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if args[1] != "on" && args[1] != "off" {
+				return errors.New("favorite expects on or off")
+			}
+			if version == "" {
+				return errors.New("--preferences-version is required")
+			}
+			runtime, err := provider.Open(cmd)
+			if err != nil {
+				return err
+			}
+			updated, err := runtime.SetFavorite(cmd.Context(), args[0], version, args[1] == "on")
+			if err != nil {
+				return err
+			}
+			return writeSessionJSON(cmd.OutOrStdout(), updated)
+		},
+	}
+	cmd.Flags().StringVar(&version, "preferences-version", "", "Use the preferencesVersion from the session listing")
+	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
+	return cmd
+}
+
+func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
+	var version, model string
+	var calls int64
+	var clearModel, clearCalls bool
+	cmd := &cobra.Command{
+		Use:   "defaults <session-id>",
+		Short: "Choose defaults for future runs in a session",
+		Args:  cobra.ExactArgs(1), SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			request := protocol.SetSessionDefaultsRequest{SessionID: args[0], Version: version}
+			if clearModel {
+				request.Model = protocol.Clear[protocol.SessionModel]()
+			} else if cmd.Flags().Changed(modelFlag) {
+				ref, err := conversation.ParseModelRef(model)
+				if err != nil {
+					return err
+				}
+				request.Model = protocol.Set(protocol.SessionModel{Provider: ref.Provider, Model: ref.Model})
+			}
+			if clearCalls {
+				request.MaxModelCalls = protocol.Clear[int64]()
+			} else if cmd.Flags().Changed("max-model-calls") {
+				if calls <= 0 {
+					return errors.New("--max-model-calls must be positive")
+				}
+				request.MaxModelCalls = protocol.Set(calls)
+			}
+			if request.Model.IsZero() && request.MaxModelCalls.IsZero() {
+				return errors.New("select a default to set or clear")
+			}
+			if version == "" {
+				return errors.New("--defaults-version is required")
+			}
+			runtime, err := provider.Open(cmd)
+			if err != nil {
+				return err
+			}
+			updated, err := runtime.SetSessionDefaults(cmd.Context(), request)
+			if err != nil {
+				return err
+			}
+			return writeSessionJSON(cmd.OutOrStdout(), updated)
+		},
+	}
+	cmd.Flags().StringVar(&version, "defaults-version", "", "Use defaultsVersion from the session listing")
+	cmd.Flags().StringVar(&model, modelFlag, "", "Set the session model in provider/model form")
+	cmd.Flags().Int64Var(&calls, "max-model-calls", 0, "Limit model calls in a new run tree")
+	cmd.Flags().BoolVar(&clearModel, "clear-model", false, "Use the runtime model")
+	cmd.Flags().BoolVar(&clearCalls, "clear-max-model-calls", false, "Remove the session model call limit")
+	cmd.MarkFlagsMutuallyExclusive(modelFlag, "clear-model")
+	cmd.MarkFlagsMutuallyExclusive("max-model-calls", "clear-max-model-calls")
+	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
+	return cmd
+}
+
 func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 	var (
-		title, workspace, model string
-		favorite                bool
-		revision                uint64
+		title, workspace string
+		version          string
 	)
 	cmd := &cobra.Command{
 		Use:          "update <session-id>",
-		Short:        "Update session metadata, model, or workspace",
+		Short:        "Update session metadata or workspace",
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			update := conversation.UpdateSession{SessionID: args[0], ExpectedRevision: revision}
+			update := conversation.UpdateSession{SessionID: args[0], Version: version}
 			if cmd.Flags().Changed(titleFlag) {
 				update.Title = &title
 			}
 			if cmd.Flags().Changed(workspaceFlag) {
 				update.Workspace = &workspace
-			}
-			if cmd.Flags().Changed(modelFlag) {
-				ref, err := conversation.ParseModelRef(model)
-				if err != nil {
-					return err
-				}
-				update.Model = &ref
-			}
-			if cmd.Flags().Changed(favoriteFlag) {
-				update.Favorite = &favorite
 			}
 			if err := update.Validate(); err != nil {
 				return err
@@ -81,9 +157,7 @@ func newSessionsUpdateCommand(provider runtimeProvider) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, titleFlag, "", "Replace the session title")
 	cmd.Flags().StringVar(&workspace, workspaceFlag, "", "Relocate the session to this workspace")
-	cmd.Flags().StringVar(&model, modelFlag, "", "Set the session model in provider/model form")
-	cmd.Flags().BoolVar(&favorite, favoriteFlag, false, "Set whether the session is a favorite")
-	addRevisionFlag(cmd, &revision)
+	addSessionVersionFlag(cmd, &version)
 	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
 	return cmd
 }
@@ -189,7 +263,7 @@ func writeSessionSnapshot(cmd *cobra.Command, snapshot conversation.SessionSnaps
 }
 
 func newSessionsRenameCommand(provider runtimeProvider) *cobra.Command {
-	var revision uint64
+	var version string
 	cmd := &cobra.Command{
 		Use:          "rename <session-id> <title>",
 		Short:        "Rename a session",
@@ -202,16 +276,16 @@ func newSessionsRenameCommand(provider runtimeProvider) *cobra.Command {
 			}
 			title := args[1]
 			updated, err := runtime.UpdateSession(cmd.Context(), conversation.UpdateSession{
-				SessionID: args[0], Title: &title, ExpectedRevision: revision,
+				SessionID: args[0], Title: &title, Version: version,
 			})
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\t%d\t%s\n", updated.ID, updated.Revision, updated.Title)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\n", updated.ID, updated.Version, updated.Title)
 			return err
 		},
 	}
-	addRevisionFlag(cmd, &revision)
+	addSessionVersionFlag(cmd, &version)
 	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
 	return cmd
 }
@@ -285,7 +359,7 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			result, err := session.Delete(
+			result, err := session.DeleteCurrent(
 				cmd.Context(), runtime, authoring, args[0],
 				replayPolicy,
 			)

@@ -1,3 +1,4 @@
+import { Search, X } from "@flame/icons/react";
 import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
 import {
@@ -13,7 +14,6 @@ import { clsx } from "clsx";
 import { CloseButton, type CloseButtonProps } from "./close-button";
 import { composeClassName } from "./class-name";
 import { BASE_FIELD, FieldContext } from "./field-text";
-import { IconSearch } from "./icons";
 import { isImeKey } from "./keyboard";
 import { useFieldVariant } from "./surface-context";
 import {
@@ -170,7 +170,7 @@ function SearchFieldSearchIcon({
 }: ComponentPropsWithRef<"svg">) {
   const { slots } = useSearch();
   return (
-    <IconSearch
+    <Search
       data-slot="search-field-search-icon"
       {...props}
       className={clsx(slots.searchIcon(), className)}
@@ -179,6 +179,7 @@ function SearchFieldSearchIcon({
 }
 
 function SearchFieldClearButton({
+  children,
   className,
   onClick,
   ...props
@@ -201,7 +202,9 @@ function SearchFieldClearButton({
         search.slots.clearButton(search.value === ""),
         className,
       )}
-    />
+    >
+      {children ?? <X data-slot="close-button-icon" size={14} />}
+    </CloseButton>
   );
 }
 

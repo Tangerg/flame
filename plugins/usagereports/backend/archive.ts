@@ -90,24 +90,19 @@ function timestamp(value: unknown): Temporal.Instant {
 }
 function summary(value: unknown): asserts value is RecordValue {
   object(value);
-  if (validateWire("UsageSummary", value).length)
+  if (validateWire("UsageReport", value).length || value.next !== undefined)
     throw new Error("usage reports: invalid accounting wire evidence");
   if (
-    Temporal.Instant.compare(
-      timestamp(value.since),
-      timestamp(value.observedAt),
-    ) > 0
+    Temporal.Instant.compare(timestamp(value.from), timestamp(value.until)) >= 0
   )
-    throw new Error(
-      "usage reports: accounting range ends before its lower bound",
-    );
+    throw new Error("usage reports: accounting range is empty or reversed");
 }
 function header(snapshot: Snapshot): Header {
   return {
     id: snapshot.id,
     period: snapshot.period,
     observedAt: snapshot.value.observedAt as string,
-    since: snapshot.value.since as string,
+    since: snapshot.value.from as string,
   };
 }
 function reportId(command: string, period: Period, value: unknown): string {

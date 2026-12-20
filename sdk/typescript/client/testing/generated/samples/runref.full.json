@@ -23,6 +23,7 @@
   "createdAt": "2026-07-07T10:00:00Z",
   "finishedAt": "2026-07-07T10:00:12Z",
   "outcome": {
-    "type": "completed"
+    "kind": "completed",
+    "unresolved": []
   }
 }

@@ -40,9 +40,9 @@
       "id": "skill-library",
       "title": "Managed Skill library",
       "list": {
-        "method": "skills.library.list",
+        "method": "skills.library",
         "refresh": "skills.changed",
-        "rows": "data",
+        "rows": "items",
         "key": "name",
         "columns": [
           {

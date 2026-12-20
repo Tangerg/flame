@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const SessionsTrajectory Name = "sessions.trajectory"
+const SessionsTrajectory Name = "trajectory.list"
 
 func registerSessionTrajectory(registry *Registry) {
 	registry.query(MethodMeta{
@@ -40,7 +40,7 @@ func (s *Handler) ListSessionTrajectory(ctx context.Context, in protocol.ListSes
 	}
 	entries := make([]protocol.TrajectoryEntry, 0, len(page.Rows))
 	for _, row := range page.Rows {
-		entry, err := presentTrajectoryEntry(row)
+		entry, err := s.presentTrajectoryEntry(ctx, row)
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +49,7 @@ func (s *Handler) ListSessionTrajectory(ctx context.Context, in protocol.ListSes
 	return protocol.NewPageWithCursor(entries, page.NextCursor), nil
 }
 
-func presentTrajectoryEntry(row sessions.TrajectoryEntry) (protocol.TrajectoryEntry, error) {
+func (s *Handler) presentTrajectoryEntry(ctx context.Context, row sessions.TrajectoryEntry) (protocol.TrajectoryEntry, error) {
 	entry := protocol.TrajectoryEntry{OccurredAt: row.Position().OccurredAt}
 	switch source := row.(type) {
 	case sessions.TrajectoryRun:
@@ -67,7 +67,11 @@ func presentTrajectoryEntry(row sessions.TrajectoryEntry) (protocol.TrajectoryEn
 		}
 		entry.Type, entry.Endpoint = protocol.TrajectoryEntryEndpoint, &value
 	case sessions.TrajectoryItem:
-		entry.Type, entry.Item = protocol.TrajectoryEntryItem, new(presentItem(source.Item))
+		value, err := s.publicItem(ctx, source.Item)
+		if err != nil {
+			return protocol.TrajectoryEntry{}, err
+		}
+		entry.Type, entry.Item = protocol.TrajectoryEntryItem, &value
 	default:
 		return protocol.TrajectoryEntry{}, fmt.Errorf("delivery: unknown trajectory source %T", source)
 	}

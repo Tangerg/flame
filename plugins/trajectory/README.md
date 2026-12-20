@@ -22,7 +22,7 @@ range. Use a complete trajectory export for a single consistent document.
 | Need | Choose |
 | --- | --- |
 | Readable history | Markdown from the selected renderer, including recorded Tool calls and results |
-| Portable Session | JSON from `sessions.export`, accepted by `sessions.import` |
+| Portable Session | JSON from `history.export`, accepted by `history.restore` |
 | Investigation or evaluation | `sessions.exportTrajectory` from an idle Session, with child evidence when negotiated |
 
 The [Runtime guide](../../runtime/README.md#portable-session-transfer)

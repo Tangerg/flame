@@ -14,7 +14,10 @@ import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
 import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
-import { presentDiff, worktreeReviewProgress } from "../../../../../plugins/diff/component/diffRead";
+import {
+  presentDiff,
+  worktreeReviewProgress,
+} from "../../../../../plugins/diff/component/diffRead";
 import {
   readLineRange,
   reviewReference,
@@ -23,7 +26,17 @@ import {
 } from "../../../../../plugins/diff/component/reviewFeedback";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import { createHash } from "node:crypto";
-import { link, mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setInterval as interval } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
@@ -35,7 +48,7 @@ import {
   watchRuntimeEvents,
   within,
 } from "./observation";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { gitIn } from "./gitCrash";
 import { MemoryMutationStorage } from "./mutationStorage";
 
@@ -61,32 +74,35 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "source baseline");
 
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const namespace = fixture.negotiated.scope;
     const send = async (method: WireMethodName, params: unknown, key: string) => {
       const response = await fixture.postRPC(method, params, {
-        [HTTP_HEADERS.idempotencyKey]: key,
-        [HTTP_HEADERS.idempotencyNamespace]: namespace,
+        commandKey: key,
+        [HTTP_HEADERS.scope]: namespace,
       });
       expect(response.status).toBe(RPC_HTTP.callStatus);
-      return (await response.json()) as { result?: unknown; error?: unknown };
+      const reply = (await response.json()) as { result?: { value: unknown }; error?: unknown };
+      if (reply.result) {
+        expect(reply.result).toMatchObject({
+          state: "done",
+          receipt: { method, key, scope: namespace },
+        });
+      }
+      return reply;
     };
-    const create = [
-      "workspaces.tasks.create",
-      { source: { path: source }, base: "HEAD" },
-      "create",
-    ] as const;
+    const create = ["tasks.create", { source: { path: source }, base: "HEAD" }, "create"] as const;
     const created = await send(...create);
-    expect(created).toHaveProperty("result.workspace.path");
-    const task = created.result as TaskWorktree;
+    expect(created).toHaveProperty("result.value.workspace.path");
+    const task = created.result!.value as TaskWorktree;
     const taskFile = join(task.workspace.path, file);
     await writeFile(taskFile, material);
     const { digest } = await fixture.client.workspaces.tasks.preview(task.id);
-    const apply = ["workspaces.tasks.handoff.apply", { id: task.id, digest }, "apply"] as const;
+    const apply = ["tasks.handoff", { id: task.id, digest }, "apply"] as const;
     const applied = await send(...apply);
-    expect(applied).toMatchObject({ result: { digest } });
+    expect(applied).toMatchObject({ result: { value: { digest } } });
     expect((await git("show", `:${file}`)).stdout).toBe(material);
     await writeFile(taskFile, baseline);
-    const release = ["workspaces.tasks.release", { id: task.id }, "release"] as const;
+    const release = ["tasks.release", { id: task.id }, "release"] as const;
     const draft = join(task.workspace.path, "draft.txt");
     const draftContents = "untracked work\n";
     await git("config", "status.showUntrackedFiles", "no");
@@ -94,19 +110,27 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     const releaseWithDraft = [release[0], release[1], "release-with-draft"] as const;
     const refused = await send(...releaseWithDraft);
     expect(refused).toMatchObject({
-      error: { data: { problem: { type: "revision_conflict" }, recordedOutcome: true } },
+      error: { data: { problem: { type: "version_conflict" }, recordedOutcome: true } },
     });
     await expect(readFile(draft, "utf8")).resolves.toBe(draftContents);
     await unlink(draft);
     await expect(send(...releaseWithDraft)).resolves.toEqual(refused);
 
     const released = await send(...release);
-    expect(released).toEqual({ jsonrpc: JSONRPC_VERSION, id: release[0], result: {} });
+    expect(released).toEqual({
+      jsonrpc: JSONRPC_VERSION,
+      id: release[0],
+      result: { state: "done", receipt: expect.any(Object), value: {} },
+    });
     await expect(stat(task.workspace.path)).rejects.toMatchObject({ code: "ENOENT" });
 
     await git("commit", "--quiet", "-m", "approved handoff");
-    const { id } = await fixture.client.sessions.create({
-      workspace: { path: source },
+    const {
+      card: {
+        session: { id, historyId },
+      },
+    } = await fixture.client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(source),
       title: "Git command receipts",
     });
     const sessionId = asSessionId(id);
@@ -117,7 +141,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await collectRunEvents(originalOpeningEvents(run));
     await writeFile(join(source, file), "edit after the checkpoint\n");
     const rollback = [
-      "sessions.rollback",
+      "history.rollback",
       {
         sessionId,
         restoreType: "files",
@@ -128,18 +152,29 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
       "rollback",
     ] as const;
     const rolledBack = await send(...rollback);
-    expect(rolledBack).toMatchObject({ result: { session: { id }, droppedRuns: [] } });
+    expect(rolledBack).toMatchObject({
+      result: { value: { session: { id, historyId }, droppedRuns: [] } },
+    });
     await expect(readFile(join(source, file), "utf8")).resolves.toBe(material);
 
     const preview = await fixture.client.sessions.previewFork({ sessionId });
-    const fork = ["sessions.fork", { sessionId, worktree: preview.worktree }, "fork"] as const;
+    const fork = ["history.fork", { sessionId, worktree: preview.worktree }, "fork"] as const;
     const unkeyed = await fixture.postRPC(fork[0], fork[1]);
     await expect(unkeyed.json()).resolves.toMatchObject({
       error: { data: { problem: { type: "invalid_params" } } },
     });
     await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
     const forked = await send(...fork);
-    expect(forked).toMatchObject({ result: { workspace: { ref: preview.destination } } });
+    expect(forked).toMatchObject({
+      result: { value: { workspaceId: expect.any(String) } },
+    });
+    const child = (await fixture.client.sessions.list()).items.find(
+      (card) => card.session.id !== sessionId,
+    );
+    await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(
+      preview.destination.path,
+    );
+    expect(forked).toMatchObject({ result: { value: child?.session } });
     expect((await git("worktree", "list", "--porcelain")).stdout).toContain(
       preview.destination.path,
     );
@@ -154,7 +189,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     expect(restricted.features.git?.enabled).toBe(false);
 
     const denied = {
-      error: { data: { problem: { type: "capability_not_negotiated" } } },
+      error: { data: { problem: { type: "capability_unavailable" } } },
     };
     const newKey = "create-after-restart";
     await expect(send(create[0], create[1], newKey)).resolves.toMatchObject(denied);
@@ -170,11 +205,11 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 
     const rebound = await send(apply[0], { id: "different-task", digest }, apply[2]);
     expect(rebound).toMatchObject({
-      error: { data: { problem: { type: "idempotency_conflict" } } },
+      error: { data: { problem: { type: "key_conflict" } } },
     });
     await restart();
     await expect(send(create[0], create[1], newKey)).resolves.toHaveProperty(
-      "result.workspace.path",
+      "result.value.workspace.path",
     );
   }, 30_000);
 });
@@ -205,8 +240,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           fetch: async (url, init) => {
             const headers = new Headers(init?.headers);
             const response = await fetch(url, init);
-            if (headers.get(HTTP_HEADERS.method) === "workspaces.tasks.create") {
-              const key = headers.get(HTTP_HEADERS.idempotencyKey);
+            if (headers.get(HTTP_HEADERS.method) === "tasks.create") {
+              const key = rpcCommandKey(init?.body);
               if (!key) throw new Error("the worktree command omitted its key");
               originalKeys.push(key);
               if (!deliverReceipts && response.ok) {
@@ -299,8 +334,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       const { tasks } = fixture.client.workspaces;
       const task = await tasks.create({ source: { path: source }, base: "HEAD" });
       const taskFile = join(task.workspace.path, file);
-      const method =
-        operation === "apply" ? "workspaces.tasks.handoff.apply" : "workspaces.tasks.release";
+      const method = operation === "apply" ? "tasks.handoff" : "tasks.release";
       const storage = new MemoryMutationStorage();
       const receipts: { key: string; result: unknown }[] = [];
       const openClient = (loseReceipt: boolean) =>
@@ -311,7 +345,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
               const response = await fetch(url, init);
               const headers = new Headers(init?.headers);
               if (headers.get(HTTP_HEADERS.method) !== method) return response;
-              const key = headers.get(HTTP_HEADERS.idempotencyKey);
+              const key = rpcCommandKey(init?.body);
               if (!key) throw new Error("the worktree command omitted its key");
               const envelope = (await response.clone().json()) as { result?: unknown };
               if (Object.hasOwn(envelope, "result"))
@@ -398,7 +432,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         sources,
         tasks: expect.arrayContaining([selected, other]),
       });
-      await expect(tasks.list({ workspace: { path: nested }, source: selected.source })).rejects.toMatchObject({
+      await expect(
+        tasks.list({ workspace: { path: nested }, source: selected.source }),
+      ).rejects.toMatchObject({
         data: { type: "invalid_params" },
       });
 
@@ -424,12 +460,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(workspace.path);
     const filename = "diagnostic-notes.txt";
     const path = join(workspace.path, filename);
-    const request = { workspace, name: "read", arguments: { path: filename } };
-    const read = () => fixture.client.queryJSON("tools.invoke", request);
+    const workspaceId = await fixture.resolveWorkspaceId(workspace.path);
+    const visible = await fixture.client.tools.list({ workspaceId });
+    const diagnostics = await fixture.client.tools
+      .list({ workspaceId, diagnosticOnly: true, limit: 1 })
+      .autoPagingToArray();
+    const readTool = diagnostics.find((entry) => entry.name === "read");
+    expect(readTool).toMatchObject({ safety: "read", diagnostic: true, available: true });
+    const tool = readTool!.identity;
+    const request = { workspaceId, tool, arguments: { path: filename } };
+    const read = async () => JSON.stringify((await fixture.client.tools.inspect(request)).output);
+    const other = visible.items.find(
+      (entry) => !entry.diagnostic && entry.identity.origin === "builtin",
+    );
+    expect(other).toBeDefined();
+    await expect(
+      fixture.client.tools.inspect({ ...request, tool: other!.identity }),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.type === "diagnostic_forbidden",
+    );
+    await expect(
+      fixture.client.tools.inspect({ ...request, tool: { ...tool, fingerprint: "0".repeat(64) } }),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof RpcError && error.data.type === "source_changed",
+    );
     await writeFile(path, "original diagnostic text\n");
     await expect(read()).resolves.toContain("original diagnostic text");
-    const keyed = await fixture.postRPC("tools.invoke", request, {
-      [HTTP_HEADERS.idempotencyKey]: "diagnostic-read",
+    const keyed = await fixture.postRPC("tools.inspect", request, {
+      commandKey: "diagnostic-read",
     });
     await expect(keyed.json()).resolves.toMatchObject({
       error: { data: { problem: { type: "invalid_params" } } },
@@ -443,7 +501,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(workspaceRoot);
     await writeFile(join(workspaceRoot, "agent-write.txt"), "before\n");
     const session = await fixture.client.sessions.create({
-      workspace: { path: workspaceRoot },
+      workspaceId: await fixture.resolveWorkspaceId(workspaceRoot),
       title: "HTTP agent file write",
     });
     const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
@@ -451,23 +509,23 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     });
 
     const started = await fixture.client.runs.start({
-      sessionId: asSessionId(session.id),
+      sessionId: asSessionId(session.card.session.id),
       input: [{ type: "text", text: "E2E_FILE_WRITE update the fixture." }],
     });
     const events = await collectRunEvents(originalOpeningEvents(started));
     expect(events.at(-1)?.event).toMatchObject({
       type: "segment.finished",
-      run: { status: "finished", outcome: { type: "completed" } },
+      run: { status: "finished", outcome: { kind: "completed" } },
     });
 
     const changed = await nextRuntimeEvent(runtimeEvents, "files.changed");
     expect(changed).toMatchObject({
       type: "files.changed",
       paths: ["agent-write.txt"],
-      workspace: session.workspace.ref,
+      workspace: { path: await fixture.workspacePath(session.card.session.workspaceId) },
     });
     const file = await fixture.client
-      .workspace(session.workspace.ref)
+      .workspace({ path: await fixture.workspacePath(session.card.session.workspaceId) })
       .files.read({ path: "agent-write.txt" });
     if (file.content !== "after\n") {
       const toolEvents = events.filter(
@@ -506,8 +564,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     })();
     try {
       await writeFile(join(root, path), "after\n");
-      const changed = observeRuntimeEvent(events, "watched change during sustained writes", (event) =>
-        event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+      const changed = observeRuntimeEvent(
+        events,
+        "watched change during sustained writes",
+        (event) =>
+          event.type === "files.changed" && event.watchId === watchId ? event : undefined,
       );
       await expect(Promise.race([changed, churn])).resolves.toMatchObject({ paths: [path] });
     } finally {
@@ -555,28 +616,37 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(replacement);
     await writeFile(join(root, path), "original\n");
     await writeFile(join(replacement, path), "replacement\n");
-    const subscribe = () => watchRuntimeEvents(fixture.client, {
-      topics: ["files.changed"],
-      watches: [{ watchId, workspace: { path: root }, paths: [path] }],
-    });
+    const subscribe = () =>
+      watchRuntimeEvents(fixture.client, {
+        topics: ["files.changed"],
+        watches: [{ watchId, workspace: { path: root }, paths: [path] }],
+      });
 
     const { events } = await subscribe();
     await rename(root, original);
     await rename(replacement, root);
-    await expect(within(events.next(), "replaced observation boundary"))
-      .rejects.toBeInstanceOf(RpcConnectionError);
+    await expect(within(events.next(), "replaced observation boundary")).rejects.toBeInstanceOf(
+      RpcConnectionError,
+    );
 
     const { events: reopened } = await subscribe();
     await writeFile(join(root, path), "current\n");
-    await expect(observeRuntimeEvent(reopened, "change after reopening", (event) =>
-      event.type === "files.changed" && event.watchId === watchId ? event : undefined,
-    )).resolves.toMatchObject({ paths: [path] });
+    await expect(
+      observeRuntimeEvent(reopened, "change after reopening", (event) =>
+        event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+      ),
+    ).resolves.toMatchObject({ paths: [path] });
   }, 30_000);
 
   it("observes a file through a retargeted intermediate symlink", async () => {
     const root = join(fixture.root, "workspace-link-chain");
     const selectors = join(root, "selectors");
-    for (const directory of [join(root, "before", "nested"), join(root, "after", "nested"), join(root, "pending"), selectors]) {
+    for (const directory of [
+      join(root, "before", "nested"),
+      join(root, "after", "nested"),
+      join(root, "pending"),
+      selectors,
+    ]) {
       await mkdir(directory, { recursive: true });
     }
     await writeFile(join(root, "before", "nested", "data.txt"), "before\n");
@@ -591,15 +661,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       topics: ["files.changed"],
       watches: [{ watchId, workspace: { path: root }, paths: [path] }],
     });
-    const change = () => observeRuntimeEvent(events, "change through a linked directory", (event) =>
-      event.type === "files.changed" && event.watchId === watchId ? event : undefined,
-    );
+    const change = () =>
+      observeRuntimeEvent(events, "change through a linked directory", (event) =>
+        event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+      );
 
     const retargeted = change();
     await rename(join(selectors, "next"), join(selectors, "current"));
     await expect(retargeted).resolves.toMatchObject({ paths: [path] });
-    await expect(fixture.client.workspace({ path: root }).files.read({ path }))
-      .resolves.toMatchObject({ content: "after\n" });
+    await expect(
+      fixture.client.workspace({ path: root }).files.read({ path }),
+    ).resolves.toMatchObject({ content: "after\n" });
 
     const edited = change();
     await writeFile(join(root, "after", "nested", "data.txt"), "updated\n");
@@ -614,8 +686,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(join(root, "pending", "nested"));
     await writeFile(join(root, "pending", "nested", "data.txt"), "arrived\n");
     await expect(appeared).resolves.toMatchObject({ paths: [path] });
-    await expect(fixture.client.workspace({ path: root }).files.read({ path }))
-      .resolves.toMatchObject({ content: "arrived\n" });
+    await expect(
+      fixture.client.workspace({ path: root }).files.read({ path }),
+    ).resolves.toMatchObject({ content: "arrived\n" });
   }, 30_000);
 
   it("identifies the file version behind a quoted line window", async () => {
@@ -631,7 +704,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const reader = fixture.client.workspace({ path: root }).files;
     const originalWindow = await reader.read({ path: alias, startLine: 2, endLine: 2 });
     expect(originalWindow).toMatchObject({
-      version: { path: await realpath(file), sha256: createHash("sha256").update(original).digest("hex") },
+      version: {
+        path: await realpath(file),
+        sha256: createHash("sha256").update(original).digest("hex"),
+      },
       content: "quoted line",
       startLine: 2,
       endLine: 2,
@@ -650,8 +726,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       ["version.sha256", { ...withoutVersion, version: { path: version.path } }],
       ["version.sha256", { ...withoutVersion, version: { ...version, sha256: "bad digest" } }],
     ] as const) {
-      expect(validateMethodResult("workspace.files.read", response).map((v) => v.path))
-        .toContain(`workspace.files.read.result.${field}`);
+      expect(validateMethodResult("files.read", response).map((v) => v.path)).toContain(
+        `files.read.result.${field}`,
+      );
     }
 
     await writeFile(file, updated);
@@ -694,7 +771,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       content: "after\n",
     });
     await expect(workspace.changes.list()).resolves.toMatchObject({
-      data: [{ path: "tracked.txt", status: "modified" }],
+      items: [{ path: "tracked.txt", status: "modified" }],
     });
     await expect(workspace.diff.get()).resolves.toMatchObject({
       type: "rows",
@@ -784,11 +861,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const current = { loading: false, accepted };
     expect(worktreeReviewProgress(current, viewed)).toEqual({ remaining: 0, total: 2 });
     expect(worktreeReviewProgress({ loading: true, accepted }, viewed)).toBeUndefined();
-    expect(worktreeReviewProgress({ ...current, error: { cause: new Error("read failed") } }, viewed))
-      .toBeUndefined();
-    expect(worktreeReviewProgress({ loading: false, accepted: await read(1) }, viewed)).toBeUndefined();
+    expect(
+      worktreeReviewProgress({ ...current, error: { cause: new Error("read failed") } }, viewed),
+    ).toBeUndefined();
+    expect(
+      worktreeReviewProgress({ loading: false, accepted: await read(1) }, viewed),
+    ).toBeUndefined();
 
-    const source = reviewSource(accepted, visual.manifest.find((file) => file.path === "Notes.txt"))!;
+    const source = reviewSource(
+      accepted,
+      visual.manifest.find((file) => file.path === "Notes.txt"),
+    )!;
     expect(readLineRange(source, "after", "7")).toBeUndefined();
     expect(readLineRange(source, "before", "7–15")).toBeUndefined();
     expect(readLineRange(source, "before", "7–9")).toEqual({ side: "before", start: 7, end: 9 });
@@ -803,17 +886,24 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const reference = JSON.parse(reviewReference({ path }, [note], original));
     expect(reference).toMatchObject({
       workspace: path,
-      reviewFeedback: [{
-        file: "Notes.txt", comparison: "worktree", baseline,
-        afterBlob: (await git("rev-parse", "--short", ":Notes.txt")).stdout.trim(),
-        lines: { side: "before", start: 7, end: 7 },
-        excerpt: [{ line: 7, text: "Before\n" }], comment: note.text,
-      }],
+      reviewFeedback: [
+        {
+          file: "Notes.txt",
+          comparison: "worktree",
+          baseline,
+          afterBlob: (await git("rev-parse", "--short", ":Notes.txt")).stdout.trim(),
+          lines: { side: "before", start: 7, end: 7 },
+          excerpt: [{ line: 7, text: "Before\n" }],
+          comment: note.text,
+        },
+      ],
     });
     await writeFile(notes, "Different\n");
     expect(await stale()).toEqual(new Set([note.id]));
-    expect(worktreeReviewProgress({ loading: false, accepted: await read() }, viewed))
-      .toEqual({ remaining: 1, total: 2 });
+    expect(worktreeReviewProgress({ loading: false, accepted: await read() }, viewed)).toEqual({
+      remaining: 1,
+      total: 2,
+    });
     await writeFile(notes, edited);
     await git("commit", "--quiet", "--allow-empty", "--only", "-m", "advance HEAD");
     expect((await read()).clipboardPatch).toBe(accepted.clipboardPatch);
@@ -854,9 +944,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       watches: [{ watchId, workspace: { path: root } }],
     });
     const baseDiff = () => workspace.diff.get({ mode: "base" });
-    const resync = (detail: string) => observeRuntimeEvent(events, detail, (event) =>
-      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
-    );
+    const resync = (detail: string) =>
+      observeRuntimeEvent(events, detail, (event) =>
+        event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+      );
     await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
 
     await git("update-ref", currentBase, head);
@@ -895,9 +986,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       topics: ["files.changed"],
       watches: [{ watchId, workspace: { path: selected } }],
     });
-    const resync = () => observeRuntimeEvent(events, "Git availability change", (event) =>
-      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
-    );
+    const resync = () =>
+      observeRuntimeEvent(events, "Git availability change", (event) =>
+        event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+      );
 
     await git("init", "--quiet", "--template=", "--initial-branch=main");
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { type: "emptyTree" } });
@@ -949,9 +1041,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       topics: ["files.changed"],
       watches: [{ watchId, workspace: { path: selected } }],
     });
-    const resync = () => observeRuntimeEvent(events, "Git locator change", (event) =>
-      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
-    );
+    const resync = () =>
+      observeRuntimeEvent(events, "Git locator change", (event) =>
+        event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+      );
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: initial } });
 
     const linkedGit = gitIn(linked);
@@ -981,7 +1074,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const metadata = join(fixture.root, "workspace-separate-metadata");
     await mkdir(nested, { recursive: true });
     const git = gitIn(root);
-    await git("init", "--quiet", "--template=", "--initial-branch=main", "--separate-git-dir", metadata);
+    await git(
+      "init",
+      "--quiet",
+      "--template=",
+      "--initial-branch=main",
+      "--separate-git-dir",
+      metadata,
+    );
     await git("commit", "--quiet", "--allow-empty", "-m", "initial commit");
     const initial = (await git("rev-parse", "HEAD")).stdout.trim();
     const workspace = fixture.client.workspace({ path: root });
@@ -1001,11 +1101,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "advance the separate Git directory");
     const head = (await git("rev-parse", "HEAD")).stdout.trim();
     const pending = new Set([watchId, nestedWatchId]);
-    await observeRuntimeEvent(events, "advance for both views of the separate Git directory", (event) => {
-      if (event.type !== "resync") return;
-      for (const id of event.watchIds ?? []) pending.delete(id);
-      return pending.size === 0 ? event : undefined;
-    });
+    await observeRuntimeEvent(
+      events,
+      "advance for both views of the separate Git directory",
+      (event) => {
+        if (event.type !== "resync") return;
+        for (const id of event.watchIds ?? []) pending.delete(id);
+        return pending.size === 0 ? event : undefined;
+      },
+    );
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
   }, 30_000);
 
@@ -1107,21 +1211,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       ),
     ]);
 
-    const resolved = await fixture.client.workspaces.resolve({ path: workspaceRoot });
+    const resolved = await fixture.client.workspaces.resolve({
+      kind: "hostPath",
+      path: workspaceRoot,
+    });
     const canonicalWorkspaceRoot = await realpath(workspaceRoot);
     expect(resolved).toMatchObject({
-      ref: { path: canonicalWorkspaceRoot },
-      repositoryRoot: await realpath(repositoryRoot),
-      availability: "available",
+      root: { hostPath: canonicalWorkspaceRoot },
+      repositoryId: expect.any(String),
+      state: "ready",
     });
-    if (!resolved.repositoryRoot) throw new Error("nested Git workspace omitted its project root");
+    const canonicalRepository = await realpath(repositoryRoot);
+    const repository = await fixture.client.workspaces.resolve({
+      kind: "hostPath",
+      path: canonicalRepository,
+    });
+    expect(resolved.repositoryId).toEqual(repository.repositoryId);
 
     const workspace = fixture.client.workspace({ path: workspaceRoot });
     await expect(
       workspace.files.read({ path: "alpha.txt", startLine: 1, endLine: 2 }),
     ).resolves.toMatchObject({ content: "first\nworkspace-side-api-marker", startLine: 1 });
 
-    const searched = await fixture.postRPC("workspace.files.search", {
+    const searched = await fixture.postRPC("files.search", {
       workspace: { path: workspaceRoot },
       query: "workspace-side-api-marker",
       limit: 1,
@@ -1144,7 +1256,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     );
     expect(listed.some((entry) => entry.path === "ignored.log")).toBe(false);
     await expect(workspace.files.list({ nameQuery: "brv", limit: 1 })).resolves.toMatchObject({
-      data: [{ path: "nested/bravo.txt", name: "bravo.txt", type: "file" }],
+      items: [{ path: "nested/bravo.txt", name: "bravo.txt", type: "file" }],
     });
     const includingIgnored = await workspace.files
       .list({ recursive: true, includeIgnored: true, limit: 1 })
@@ -1158,7 +1270,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(join(plainRoot, "empty"), { recursive: true });
     await writeFile(join(plainRoot, "visible.txt"), "visible\n");
     const plainListing = await fixture.client.workspace({ path: plainRoot }).files.list();
-    expect(plainListing.data.toSorted((a, b) => a.path.localeCompare(b.path))).toMatchObject([
+    expect(plainListing.items.toSorted((a, b) => a.path.localeCompare(b.path))).toMatchObject([
       { path: "empty", name: "empty", type: "dir" },
       { path: "visible.txt", name: "visible.txt", type: "file" },
     ]);
@@ -1166,10 +1278,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const plainIncludingIgnored = await fixture.client
       .workspace({ path: plainRoot })
       .files.list({ includeIgnored: true });
-    expect(plainIncludingIgnored.data.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual(
-      plainListing.data.toSorted((a, b) => a.path.localeCompare(b.path)),
+    expect(plainIncludingIgnored.items.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual(
+      plainListing.items.toSorted((a, b) => a.path.localeCompare(b.path)),
     );
-    expect(plainIncludingIgnored.data.some((entry) => entry.path === ".git")).toBe(false);
+    expect(plainIncludingIgnored.items.some((entry) => entry.path === ".git")).toBe(false);
     const outsidePlainRoot = join(fixture.suiteRoot, "workspace-side-api-outside");
     await mkdir(outsidePlainRoot);
     await writeFile(join(outsidePlainRoot, "secret.txt"), "secret\n");
@@ -1177,15 +1289,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(
       fixture.client.workspace({ path: plainRoot }).files.list({ path: "escape" }),
     ).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "path_outside_root",
+      (error: unknown) => error instanceof RpcError && error.data.type === "path_forbidden",
     );
     await expect(workspace.files.read({ path: "../AGENTS.md" })).rejects.toSatisfy(
-      (error: unknown) => error instanceof RpcError && error.data.type === "path_outside_root",
+      (error: unknown) => error instanceof RpcError && error.data.type === "path_forbidden",
     );
 
     const untrusted = await workspace.hooks.list();
     expect(untrusted).toMatchObject({
-      repositoryRoot: resolved.repositoryRoot,
+      repositoryRoot: canonicalRepository,
       repositoryTrusted: false,
     });
     expect(untrusted.hooks).toEqual([
@@ -1207,19 +1319,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       topics: ["files.changed", "hooks.changed"],
       watches: [{ watchId: "hook-files", workspace: { path: workspaceRoot } }],
     });
-    await fixture.client.hooks.setTrust(resolved.repositoryRoot, true);
+    await fixture.client.hooks.setTrust(canonicalRepository, true);
     await expect(nextRuntimeEvent(hookEvents, "hooks.changed")).resolves.toMatchObject({
       type: "hooks.changed",
     });
     await expect(workspace.hooks.list()).resolves.toMatchObject({
-      repositoryRoot: resolved.repositoryRoot,
+      repositoryRoot: canonicalRepository,
       repositoryTrusted: true,
       hooks: [
         expect.objectContaining({ scope: "global", active: true }),
         expect.objectContaining({ scope: "repository", active: true }),
       ],
     });
-    await fixture.client.hooks.setTrust(resolved.repositoryRoot, false);
+    await fixture.client.hooks.setTrust(canonicalRepository, false);
     await expect(nextRuntimeEvent(hookEvents, "hooks.changed")).resolves.toMatchObject({
       type: "hooks.changed",
     });

@@ -114,7 +114,7 @@ func writeGoClientMetadata(remote string, metas []delivery.MethodMeta) error {
 		if meta.Event != nil {
 			event = "reflect.TypeFor[" + goType(meta.Event) + "]()"
 		}
-		fmt.Fprintf(&body, "%q: {Name:%q, Kind:%sMethod, Operation:%sOperation, Result:reflect.TypeFor[%s](), Event:%s, ResultNullable:%t", meta.Name, meta.Name, meta.Kind, meta.Operation, goType(meta.Result), event, meta.ResultNullable)
+		fmt.Fprintf(&body, "%q: {Name:%q, Kind:%sMethod, Operation:%sOperation, Result:reflect.TypeFor[%s](), Event:%s, ResultNullable:%t, ReturnsDecision:%t", meta.Name, meta.Name, meta.Kind, meta.Operation, goType(meta.Result), event, meta.ResultNullable, meta.ReturnsDecision())
 		if len(meta.Acknowledgement) > 0 {
 			fmt.Fprintf(&body, ", AcknowledgementMismatch: acknowledgementMismatch%s", meta.GoName)
 		}
@@ -126,12 +126,7 @@ func writeGoClientMetadata(remote string, metas []delivery.MethodMeta) error {
 			writeGoAcknowledgementCheck(&body, meta)
 		}
 	}
-	body.WriteString("var problemCodes = map[string]int{\n")
-	codes := dispatch.ProblemCodes()
-	for _, name := range slices.Sorted(maps.Keys(codes)) {
-		fmt.Fprintf(&body, "%q:%d,\n", name, codes[name])
-	}
-	body.WriteString("}\nvar refusalProblems = map[string]int{\n")
+	body.WriteString("var refusalProblems = map[string]int{\n")
 	refusals := runtimehttp.RefusalProblems()
 	for _, name := range slices.Sorted(maps.Keys(refusals)) {
 		fmt.Fprintf(&body, "%q:%d,\n", name, refusals[name])
@@ -139,14 +134,20 @@ func writeGoClientMetadata(remote string, metas []delivery.MethodMeta) error {
 	body.WriteString("}\nconst (\n")
 	httpContract := runtimehttp.Contract()
 	for _, endpoint := range httpContract.Endpoints {
+		if endpoint.Kind == runtimehttp.EndpointKindContent {
+			fmt.Fprintf(&body, "%sPath = %q\n", endpoint.Name, endpoint.Path)
+		}
 		if endpoint.Kind == runtimehttp.EndpointKindRPC {
 			fmt.Fprintf(&body, "rpcPath = %q\n", endpoint.Path)
 		}
 	}
-	fmt.Fprintf(&body, "headerIdempotencyKey = %q\nheaderIdempotencyNamespace = %q\nheaderLastEventID = %q\nheaderRequestID = %q\nheaderMethod = %q\n",
-		httpContract.Headers.IdempotencyKey, httpContract.Headers.IdempotencyNamespace,
-		httpContract.Headers.LastEventID, httpContract.Headers.RequestID, httpContract.Headers.Method)
-	fmt.Fprintf(&body, "notificationRunEvent = %q\nnotificationRuntimeEvent = %q\nnotificationPluginStream = %q\nnotificationShellOutput = %q\n)\n", dispatch.NotificationRunEvent, dispatch.NotificationRuntimeEvent, dispatch.NotificationPluginStream, dispatch.NotificationShellOutput)
+	fmt.Fprintf(&body, "headerFilename = %q\nheaderPurpose = %q\nheaderSHA256 = %q\n", httpContract.Headers.Filename, httpContract.Headers.Purpose, httpContract.Headers.SHA256)
+	fmt.Fprintf(&body, "headerIdempotencyKey = %q\nheaderScope = %q\nheaderRevision = %q\nheaderRequestID = %q\nheaderMethod = %q\n",
+		httpContract.Headers.IdempotencyKey, httpContract.Headers.Scope, httpContract.Headers.Revision,
+		httpContract.Headers.RequestID, httpContract.Headers.Method)
+	fmt.Fprintf(&body, "notificationSessionPreview = %q\nnotificationSessionPreviewEnd = %q\n", dispatch.NotificationSessionPreview, dispatch.NotificationSessionPreviewEnd)
+	fmt.Fprintf(&body, "notificationSessionChange = %q\nnotificationSessionReset = %q\n", dispatch.NotificationSessionChange, dispatch.NotificationSessionReset)
+	fmt.Fprintf(&body, "notificationRuntimeEvent = %q\nnotificationPluginStream = %q\nnotificationShellOutput = %q\n)\n", dispatch.NotificationRuntimeEvent, dispatch.NotificationPluginStream, dispatch.NotificationShellOutput)
 	return writeGoProjection(remote, "metadata.generated.go", body.String())
 }
 
@@ -254,8 +255,6 @@ func goOptions(meta delivery.MethodMeta) string {
 		return "PluginCallOptions"
 	case meta.Operation == delivery.OperationCommand && meta.Idempotency.Replays():
 		return "CommandOptions"
-	case meta.ReplayCursor == delivery.ReplayCursorRun:
-		return "RunSubscriptionOptions"
 	case meta.Operation == delivery.OperationSubscription:
 		return "SubscriptionOptions"
 	default:

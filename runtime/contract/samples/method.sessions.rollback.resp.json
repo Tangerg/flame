@@ -1,18 +1,14 @@
 {
   "session": {
     "id": "ses_01",
-      "title": "Refactor the runtime protocol",
-      "status": "idle",
-      "provider": "anthropic",
-      "model": "claude-opus-4-8",
-    "workspace": {
-      "ref": { "path": "/Users/dev/project" },
-      "repositoryRoot": "/Users/dev/project",
-      "availability": "available"
-    },
+    "historyId": "d567db1fcfeb42ccafd152a287d55911",
+    "title": "Refactor the runtime protocol",
+    "workspaceId": "workspace_project",
     "createdAt": "2026-07-07T10:00:00Z",
+    "lastActivityAt": "2026-07-07T10:00:00Z",
     "updatedAt": "2026-07-07T10:05:00Z",
-    "revision": 3
+    "isolated": false,
+    "version": "session_v3"
   },
   "droppedRuns": [
     {
@@ -25,7 +21,8 @@
         "createdAt": "2026-07-07T10:00:00Z",
         "finishedAt": "2026-07-07T10:00:20Z",
         "outcome": {
-          "type": "completed"
+          "kind": "completed",
+          "unresolved": []
         }
       },
       "userInput": [

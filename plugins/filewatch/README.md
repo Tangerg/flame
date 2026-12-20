@@ -6,7 +6,9 @@ rule, retained observations and the Sessions they opened or continued.
 
 ## Configure one trigger per installation
 
-1. Use `workspaces.resolve` to choose an available workspace. Supply 1–32
+1. Use `workspaces.resolve` to choose an available workspace. Capture its
+   `id` as `workspaceId` and the canonical `root.hostPath` as `workspace`.
+   A replacement at the same path requires a new selection. Supply 1–32
    exact relative paths, a title and instructions. Traversal and symlinks
    cannot take the watch outside that workspace.
 2. Select a Provider and Model for new Sessions, with optional reasoning
@@ -36,16 +38,17 @@ archived.
 ## Recover pending work
 
 The [backend](backend/background.go) records dispatch intent in
-`PLUGIN_DATA/filewatch.db` before opening a Run. It checks `runs.getAcceptance`
-with the original identity before `runs.start`. Restart, reconfiguration
+`PLUGIN_DATA/filewatch.db` before opening a Run. It checks `commands.get`
+with the captured invocation key before `runs.start`. Restart, reconfiguration
 and disablement preserve pending work. A different Runtime idempotency
 namespace cannot settle it. Keep the installation and its data until work
 settles.
 
-An accepted observation confirms Run admission. Check the linked Run for
+An accepted observation has a `destination` with the Session and Run identities
+assigned by Runtime. Pending observations have no destination. Check the linked Run for
 execution status. A refused opening or unavailable model leaves the original
-selection pending with `dispatchError`. A retired acceptance also settles
-the intent, including after Run deletion.
+selection pending with `dispatchError`. The receipt still settles the intent
+after Run deletion. Use a fresh plugin store for this schema.
 
 The [store](backend/store.go) keeps up to 32 pending intents and 256
 observations in total. It prunes the oldest confirmed entries first.

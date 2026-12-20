@@ -66,7 +66,7 @@ export function visualSkillDiscovery(documents: readonly SkillDetail[]): SkillDi
 }
 
 export const VISUAL_SKILL_LIBRARY: List<ManagedSkill> = {
-  data: [
+  items: [
     {
       name: "risk-first-review",
       description: "Review the riskiest change first.",
@@ -77,7 +77,7 @@ export const VISUAL_SKILL_LIBRARY: List<ManagedSkill> = {
 };
 
 export const VISUAL_SKILL_PROPOSALS: List<SkillProposal> = {
-  data: [
+  items: [
     {
       name: "risk-first-review",
       description: "Proposed review instructions.",

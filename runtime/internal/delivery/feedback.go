@@ -6,7 +6,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const feedbackCreate Name = "feedback.create"
+const feedbackCreate Name = "feedback.record"
 
 func registerFeedback(registry *Registry) {
 	registry.commandAck(MethodMeta{

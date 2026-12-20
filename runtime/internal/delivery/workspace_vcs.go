@@ -140,7 +140,7 @@ func presentDiffRows(rows []diff.Row) ([]protocol.DiffRow, error) {
 	for _, row := range rows {
 		kind, ok := presentDiffRowType(row.Type)
 		if !ok {
-			return nil, fmt.Errorf("workspace.diff.get: unsupported row type %q", row.Type)
+			return nil, fmt.Errorf("changes.diff: unsupported row type %q", row.Type)
 		}
 		entry := protocol.DiffRow{
 			Type: kind, Text: row.Text, LeftLine: row.LeftLine, RightLine: row.RightLine, NoNewline: row.NoNewline,

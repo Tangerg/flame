@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,17 +79,17 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		waitForChange := watchPluginData(r)
 		setEnabled(true, key)
 		waitForChange()
-		if err := db.QueryRowContext(ctx, `SELECT state, run_id, cwd FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &cwd); err != nil {
+		if err := db.QueryRowContext(ctx, `SELECT state, run_id, workspace_id FROM schedule_firings WHERE schedule_id = ? AND due_at = ?`, saved.Id, due.UnixMilli()).Scan(&state, &runID, &cwd); err != nil {
 			t.Fatalf("missing firing at %v: %v", due, err)
 		}
 		return state, runID, cwd
 	}
 	state, rejected, captured := scan(first, "scan-captured-unavailable-workspace")
-	if state != "refused" || captured != saved.Cwd {
+	if state != "refused" || saved.WorkspaceId == nil || captured != *saved.WorkspaceId {
 		t.Fatalf("unavailable captured workspace left its firing in state %q for %q", state, captured)
 	}
-	if _, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: rejected}); !errors.Is(err, protocol.ErrRunNotFound) {
-		t.Fatalf("refused firing produced a Run: %v", err)
+	if run, found := findRun(t, r.api.ListRuns, rejected); found {
+		t.Fatalf("refused firing produced a Run: %+v", run)
 	}
 	var reason string
 	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE run_id = ?`, rejected).Scan(&reason); err != nil || !strings.Contains(reason, saved.Cwd) {
@@ -104,13 +103,13 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	}
 	setEnabled(false, "stop-before-next-firing")
 	state, accepted, captured := scan(second, "scan-next-firing-with-repaired-workspace")
-	canonical, err := filepath.EvalSymlinks(newWorkspace)
-	if err != nil || state != "accepted" || captured != canonical || accepted == rejected {
-		t.Fatalf("next firing = %q, %q in %q, want a new accepted Run in %q, path error %v", state, accepted, captured, canonical, err)
+	expectedWorkspace := testWorkspaceID(t, r.api, newWorkspace)
+	if state != "accepted" || captured != expectedWorkspace || accepted == rejected {
+		t.Fatalf("next firing = %q, %q in %q, want a new accepted Run in %q", state, accepted, captured, expectedWorkspace)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, accepted)
-	run, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: accepted})
-	if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
+	run, err := r.api.GetRun(ctx, getRunRequest(t, r.api, accepted))
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("repaired occurrence did not run: %+v, %v", run, err)
 	}
 }
@@ -172,8 +171,8 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		t.Fatalf("occurrence captured Project %q, want %q", capturedProject, project.ID)
 	}
 	if restart {
-		if _, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID}); !errors.Is(err, protocol.ErrRunNotFound) {
-			t.Fatalf("the paused Project should retain an unadmitted occurrence, got %v", err)
+		if run, found := findRun(t, r.api.ListRuns, runID); found {
+			t.Fatalf("the paused Project should retain an unadmitted occurrence, got %+v", run)
 		}
 		r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID}, "stop-with-pending-occurrence")
 		policy.Paused = false
@@ -192,8 +191,8 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		t.Fatalf("automatic dispatch changed its captured occurrence: %+v", entry)
 	}
 	waitForProtocolRunTerminal(t, ctx, r.api, runID)
-	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, runID))
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
 	page := readSchedulePage(r)

@@ -392,7 +392,7 @@ export function openDurableMutationJournal(
             "Runtime mutation key belongs to a different command",
           );
         }
-      } else if (method === "sessions.import") {
+      } else if (method === "history.restore") {
         // Reselecting the archive supplies the original bytes after a client reload.
         entry = entries.find((pending) =>
           matchesCommand(pending, method, params, pending.requestMeta),

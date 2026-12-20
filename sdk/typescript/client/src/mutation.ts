@@ -54,10 +54,10 @@ export function mutationSettlementIsUnknown(error: unknown): boolean {
   // These responses do not settle the original command. Preserve its identity for
   // explicit recovery.
   return (
-    isErrorType(error, "idempotency_in_progress") ||
+    isErrorType(error, "command_processing") ||
     isErrorType(error, "internal_error") ||
-    isErrorType(error, "idempotency_conflict") ||
-    isErrorType(error, "idempotency_store_mismatch")
+    isErrorType(error, "key_conflict") ||
+    isErrorType(error, "scope_mismatch")
   );
 }
 

@@ -100,12 +100,12 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		return client
 	}
 	options := func(key string) protocol.CommandOptions {
-		return protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace}
+		return protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: discovery.Scope}
 	}
 	first := connect()
 	defer first.Close()
 	session, err := first.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title: "Remote shell", Workspace: &protocol.WorkspaceRef{Path: workspace},
+		Title: "Remote shell", WorkspaceID: testWorkspaceID(t, api, workspace),
 	}, options("remote-shell-session"))
 	if err != nil {
 		t.Fatal(err)
@@ -124,22 +124,25 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 			return ""
 		}
 	}
-	call := func(client *runtimeclient.Client, key, name, arguments string) string {
+	start := func(client *runtimeclient.Client, key string) (*protocol.Started, *sessionObservation) {
 		t.Helper()
-		selected.Store(&chat.ToolCall{ID: key, Name: name, Arguments: arguments})
-		ack, events, err := client.StartRun(ctx, protocol.StartRunRequest{
-			SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: key}},
+		observation := observeRemote(t, ctx, client, session.ID, protocol.RequestMeta{})
+		started, err := client.StartRun(ctx, protocol.StartRunRequest{
+			Target: existingTarget(&observation.view.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: key}},
 		}, options(key))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, err := range events {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		run, err := client.GetRun(ctx, protocol.GetRunRequest{RunID: ack.RunID}, protocol.CallOptions{})
-		if err != nil || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
+		observation.rootID = started.RunID
+		return started, observation
+	}
+	call := func(client *runtimeclient.Client, key, name, arguments string) string {
+		t.Helper()
+		selected.Store(&chat.ToolCall{ID: key, Name: name, Arguments: arguments})
+		ack, events := start(client, key)
+		awaitBoundary(t, events, key)
+		run, err := client.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: ack.RunID}, protocol.CallOptions{})
+		if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("%s ended without an observed tool result: %+v %v", key, run, err)
 		}
 		return toolOutput(key)
@@ -201,7 +204,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Fatalf("workspace reader diverged from the shell's directory: %+v %v", info, err)
 	}
 	other, err := second.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title: "Another Session", Workspace: &protocol.WorkspaceRef{Path: workspace},
+		Title: "Another Session", WorkspaceID: testWorkspaceID(t, api, workspace),
 	}, options("other-shell-session"))
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +217,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("release before exit = %v", err)
 	}
-	if result := host.Endpoint().Invoke(ctx, delivery.Name("sessions.shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+	if result := host.Endpoint().Invoke(ctx, delivery.Name("shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
 		t.Fatalf("shell stop admitted a key the Shell does not own: %v", result.Failure)
 	}
 	resume := protocol.ReadSessionShellRequest{SessionShellRequest: ref, Offset: int64(len(log))}
@@ -236,43 +239,22 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	const follow = "follow-watcher"
 	selected.Store(&chat.ToolCall{ID: follow, Name: "read_shell_output",
 		Arguments: `{"shell_id":"` + ref.ShellID + `","offset":` + strconv.FormatInt(prefixLength, 10) + `,"wait":true}`})
-	_, watcher, err := second.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: follow}},
-	}, options(follow))
-	if err != nil {
+	_, watcher := start(second, follow)
+	advance := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > advance")
+	advance.Dir = workspace
+	if err := advance.Run(); err != nil {
 		t.Fatal(err)
 	}
-	const tail = initial + "advanced\n"
-	var streamed string
-	for event, err := range watcher {
-		if err != nil {
-			t.Fatalf("following the retained command after %q: %v", streamed, err)
-		}
-		if delta := event.Event.Delta; delta != nil && delta.Type == protocol.DeltaToolOutput {
-			streamed += delta.Text
-			switch streamed {
-			case initial:
-				advance := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > advance")
-				advance.Dir = workspace
-				if err := advance.Run(); err != nil {
-					t.Fatal(err)
-				}
-			case tail:
-				page, err, ok := next()
-				if !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset ||
-					page.Base64 != base64.StdEncoding.EncodeToString([]byte("advanced\n")) {
-					t.Fatalf("missing live output alongside model observation: %+v %v", page, err)
-				}
-				if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
-					t.Fatal(err)
-				}
-			default:
-				t.Fatalf("wrong watcher output at offset %d: %q", prefixLength, streamed)
-			}
-		}
+	page, err, ok := next()
+	if !ok || err != nil || page.Exit != nil || page.Offset != resume.Offset || page.Base64 != base64.StdEncoding.EncodeToString([]byte("advanced\n")) {
+		t.Fatalf("missing live output alongside model observation: %+v %v", page, err)
 	}
-	if streamed != tail || !strings.Contains(toolOutput(follow), "advanced") {
-		t.Fatalf("waiting for the watcher did not stream its output: %q", streamed)
+	if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, watcher, "read_shell_output")
+	if raw := toolOutput(follow); !strings.Contains(raw, "advanced") || !strings.Contains(raw, "origin=server workspace") {
+		t.Fatalf("model missed output since the requested offset: %q", raw)
 	}
 	arguments := `{"shell_id":"` + launched.ShellID + `","wait":true}`
 	read := func(key string) string {
@@ -308,7 +290,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	last, closeReplay := iter.Pull2(replay)
 	defer closeReplay()
-	page, err, ok := last()
+	page, err, ok = last()
 	if !ok || err != nil || page.ShellID != ref.ShellID || page.Exit == nil || !page.Exit.Killed ||
 		page.Base64 != base64.StdEncoding.EncodeToString([]byte(want[prefixLength:])) ||
 		page.Offset != prefixLength || page.NextOffset != int64(len(want)) || page.HasMore || page.Dropped {
@@ -320,53 +302,36 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if _, _, err := second.SubscribeSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.SubscriptionOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
 		t.Fatalf("the released log remained attached: %v", err)
 	}
-	if output, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "foreground-release")).CombinedOutput(); err != nil {
+	if output, err := exec.CommandContext(ctx, "mkfifo", filepath.Join(workspace, "foreground-release"), filepath.Join(workspace, "foreground-started")).CombinedOutput(); err != nil {
 		t.Fatalf("create foreground gate: %s %v", output, err)
 	}
 	const foreground = "foreground-shell"
-	selected.Store(&chat.ToolCall{ID: foreground, Name: "shell", Arguments: `{"command":"printf 'before\\n\\344\\270' >&2; read -r line < foreground-release; printf '\\255文 foreground result\\n'","description":"Read one line in the foreground","auto_background_after_seconds":20}`})
-	_, events, err := second.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: foreground}},
-	}, options(foreground))
-	if err != nil {
+	selected.Store(&chat.ToolCall{ID: foreground, Name: "shell", Arguments: `{"command":"printf 'before\\n\\344\\270' >&2; printf ready > foreground-started; read -r line < foreground-release; printf '\\255文 foreground result\\n'","description":"Read one line in the foreground","auto_background_after_seconds":20}`})
+	acknowledged, events := start(second, foreground)
+	ready := exec.CommandContext(ctx, "/bin/sh", "-c", "cat foreground-started")
+	ready.Dir = workspace
+	if out, err := ready.Output(); err != nil || string(out) != "ready" {
+		t.Fatalf("foreground shell did not reach barrier: %s %v", out, err)
+	}
+	retained, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
+	if err != nil || len(retained.Data) != 0 {
+		t.Fatalf("foreground shell published a retained handle: %+v %v", retained, err)
+	}
+	unblock := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > foreground-release")
+	unblock.Dir = workspace
+	if err := unblock.Run(); err != nil {
 		t.Fatal(err)
 	}
-	const prefix = "distribution shell\nbefore\n"
-	const complete = prefix + "中文 foreground result\n"
-	var preview, itemID string
-	for event, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-		delta := event.Event.Delta
-		if delta == nil || delta.Type != protocol.DeltaToolOutput {
-			continue
-		}
-		if itemID == "" {
-			itemID = event.Event.ItemID
-		}
-		if itemID == "" || event.Event.ItemID != itemID {
-			t.Fatalf("shell output changed items from %q to %q", itemID, event.Event.ItemID)
-		}
-		preview += delta.Text
-		if !strings.HasPrefix(complete, preview) {
-			t.Fatalf("unexpected streamed bytes: %q", preview)
-		}
-		if preview != prefix {
-			continue
-		}
-		retained, err := second.ListSessionShells(ctx, protocol.GetSessionRequest{SessionID: session.ID}, protocol.CallOptions{})
-		if err != nil || len(retained.Data) != 0 {
-			t.Fatalf("foreground shell was published before transferring its output: %+v %v", retained, err)
-		}
-		unblock := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'continue\\n' > foreground-release")
-		unblock.Dir = workspace
-		if err := unblock.Run(); err != nil {
-			t.Fatal(err)
+	const complete = "distribution shell\nbefore\n中文 foreground result\n"
+	view := awaitBoundary(t, events, foreground)
+	var completed int
+	for _, item := range view.Items {
+		if item.RunID == acknowledged.RunID && item.Kind == protocol.ItemTool && item.State == protocol.ItemSettled {
+			completed++
 		}
 	}
-	if preview != complete {
-		t.Fatalf("foreground output stream = %q, want %q", preview, complete)
+	if completed != 1 {
+		t.Fatalf("expected a single committed foreground tool, got %d", completed)
 	}
 	var immediate struct {
 		ShellID string          `json:"shell_id"`

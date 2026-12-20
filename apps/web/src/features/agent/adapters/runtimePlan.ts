@@ -6,20 +6,13 @@ const PLAN_STATUS: Record<RuntimePlanStep["status"], PlanStep["status"]> = {
   pending: "pending",
 };
 
-export function runtimePlan(plan: RuntimePlan): AgentPlan | undefined {
-  if (!plan.state) return undefined;
+export function runtimePlan(plan: RuntimePlan): AgentPlan {
   return {
-    revision: plan.state.revision,
-    steps: plan.state.steps.map((step) => ({
+    version: plan.version,
+    steps: plan.steps.map((step) => ({
       id: step.id,
       text: step.description,
       status: PLAN_STATUS[step.status],
     })),
   };
-}
-
-export function runtimePlanUpdate(plan: RuntimePlan): AgentPlan {
-  const projected = runtimePlan(plan);
-  if (!projected) throw new Error("plan.updated has no committed state");
-  return projected;
 }

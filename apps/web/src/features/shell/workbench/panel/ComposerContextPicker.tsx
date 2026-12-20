@@ -173,7 +173,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
         kind: "relocate",
         sessionId: session.id,
         projectId: session.projectId,
-        revision: session.revision,
+        version: session.version,
       });
   };
   const selectFolder = async (cwd: string) => {
@@ -184,7 +184,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
     }
     setBusy(true);
     try {
-      await relocate(session.id, session.revision, cwd);
+      await relocate(session.id, session.version, cwd);
     } finally {
       setBusy(false);
     }

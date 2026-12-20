@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -284,11 +285,12 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	}
 	cost := fmt.Sprintf("$%.4f", *snapshot.Runs[0].Usage.CostUSD)
 	waitForVisibleTerminalText(t, session, cost)
+	estimate := "estimated USD " + strconv.FormatFloat(*snapshot.Runs[0].Usage.CostUSD, 'f', -1, 64)
 	for _, test := range []struct{ command, window string }{
 		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
 	} {
 		writeTerminalInput(t, session, test.command+"\r")
-		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", cost)
+		waitForVisibleTerminalText(t, session, "Runtime usage", test.window, "Current session", "Runtime total", estimate)
 		writeTerminalInput(t, session, "\x1b")
 		waitForVisibleTerminalText(t, session, "enter send", "Ask flame")
 	}
@@ -816,7 +818,7 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 		t.Fatal(err)
 	}
 	title := "Documentation"
-	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: other.ID, Title: &title, ExpectedRevision: other.Revision}); err != nil {
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: other.ID, Title: &title, Version: other.Version}); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "examine patch\r")
@@ -1041,7 +1043,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 		if item.ID != source.ID {
 			title := "Project review"
 			if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
-				SessionID: item.ID, ExpectedRevision: item.Revision, Title: &title,
+				SessionID: item.ID, Version: item.Version, Title: &title,
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -1112,7 +1114,7 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	}
 	title := "Mobile QA"
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
-		SessionID: other.ID, ExpectedRevision: other.Revision, Title: &title,
+		SessionID: other.ID, Version: other.Version, Title: &title,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1440,8 +1442,8 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	answerPTYReview(t, session, target.Interrupts, false)
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "review completed", "2 idle")
-	finished, err := connection.GetRun(t.Context(), root.ID)
-	if err != nil || finished.Outcome.Status != runoutcome.Completed {
+	finished, err := connection.GetRun(t.Context(), protocol.GetRunRequest{SessionKey: target.Session.Key(), RunID: root.ID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("reviewed root = %+v, %v", finished, err)
 	}
 	for _, item := range target.Interrupts {
@@ -1815,15 +1817,19 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
 	}
 	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
-	rules := decodeCommandJSON[protocol.ListApprovalRulesResult](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
-	if len(rules.Rules) != 1 || rules.Rules[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Rules[0].Subject.Value != "printf edited" {
-		t.Fatalf("remembered shell scope and subject = %+v", rules.Rules)
+	rules := decodeCommandJSON[protocol.RuleSet](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
+	if len(rules.Data) != 1 || rules.Data[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Data[0].Subject.Value != "printf edited" {
+		t.Fatalf("remembered shell scope and subject = %+v", rules.Data)
 	}
-	rule := rules.Rules[0]
-	runTestBinary(t, binary, env, "approvals", "delete", rule.ID, "--expect", "deny", "--yes")
-	remaining, err := connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
-	if err != nil || len(remaining) != 1 || remaining[0].ID != rule.ID {
-		t.Fatalf("mismatched decision removed a reviewed rule: %v, %v", remaining, err)
+	rule := rules.Data[0]
+	stale := exec.CommandContext(t.Context(), binary, "approvals", "delete", rule.ID, "--version", "outdated", "--yes")
+	stale.Env = env
+	if output, err := stale.CombinedOutput(); err == nil {
+		t.Fatalf("stale rule deletion succeeded: %s", output)
+	}
+	remaining, err := connection.ListRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining.Data) != 1 || remaining.Data[0].ID != rule.ID {
+		t.Fatalf("mismatched version removed a reviewed rule: %v, %v", remaining, err)
 	}
 	writeTerminalInput(t, session, "/rule-delete\r")
 	waitForVisibleTerminalText(t, session, "Forget approval rule", "printf edited", "allow · workspace")
@@ -1831,8 +1837,8 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	waitForVisibleTerminalText(t, session, "Forget permanently", "Rule ID", "printf edited")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "No remembered approval rules.")
-	remaining, err = connection.ListApprovalRules(t.Context(), snapshot.Session.ID)
-	if err != nil || len(remaining) != 0 {
+	remaining, err = connection.ListRules(t.Context(), snapshot.Session.ID)
+	if err != nil || len(remaining.Data) != 0 {
 		t.Fatalf("forgotten rules = %v, %v", remaining, err)
 	}
 	writeTerminalInput(t, session, "\x1b")
@@ -1854,7 +1860,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 
 	ended := readPTYSession(t, connection).Session
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
-		SessionID: ended.ID, ExpectedRevision: ended.Revision, Title: &title,
+		SessionID: ended.ID, Version: ended.Version, Title: &title,
 	}); err != nil {
 		t.Fatal(err)
 	}

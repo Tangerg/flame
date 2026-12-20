@@ -1,82 +1,191 @@
 package sessions
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"strconv"
+	"strings"
+	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
-var ErrItemExceedsWindow = errors.New("sessions: an item exceeds the requested byte budget")
+var ErrItemNotCommitted = errors.New("sessions: input has not committed a transcript item")
+var ErrItemExceedsWindow = errors.New("sessions: the first item cannot fit in this window")
 
-type ItemWindow struct {
-	items   int
-	bytes   int
-	measure func(transcript.Item) (int, error)
+type ItemFilter struct {
+	SessionID       identity.SessionID
+	HistoryID       string
+	RunID           identity.RunID
+	IncludeChildren bool
+	AllowChildRun   bool
+	Kinds           []string
+	Order           transcript.SequenceOrder
+	ResultSource    tool.Ref
+	Authority       string
+	ItemID          identity.ItemID
 }
 
-func NewItemWindow(count, size pagination.RequestedLimit, maximumBytes int, measure func(transcript.Item) (int, error)) (ItemWindow, error) {
-	items, err := count.Resolve(itemPageLimit)
+type ItemPosition struct {
+	Ordinal   int64
+	SettledAt int64
+	ItemID    identity.ItemID
+}
+
+type ItemRecord struct {
+	transcript.Item
+	HistoryID     string
+	Position      ItemPosition
+	Revision      int64
+	Delivery      *InputRecord
+	Children      []identity.RunID
+	ThroughItemID identity.ItemID
+	Effects       []run.UnresolvedEffect
+	EffectsAt     time.Time
+}
+
+type ItemConsumer func(ItemRecord) (bool, error)
+
+func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID, allowChild bool) (ItemRecord, bool, error) {
+	var item ItemRecord
+	var found bool
+	err := c.readSnapshot(ctx, func(tx context.Context) error {
+		if history == "" {
+			return ErrHistoryChanged
+		}
+		if err := c.checkHistory(tx, id, history); err != nil {
+			return err
+		}
+		filter := ItemFilter{SessionID: id, HistoryID: history, ItemID: itemID, IncludeChildren: allowChild, Order: transcript.NewestFirst}
+		err := c.transcript.WalkItems(tx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
+			item, found = row, true
+			return false, nil
+		})
+		if err != nil || found {
+			return err
+		}
+		records, err := c.material.ReadInputs(tx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID, Limit: 1})
+		if err != nil {
+			return err
+		}
+		if len(records) > 0 && records[0].AppliedAt.IsZero() {
+			return ErrItemNotCommitted
+		}
+		return nil
+	})
+	return item, found, err
+}
+
+func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.SessionID, history string) error {
+	current, err := c.sessions.HistoryID(ctx, id)
 	if err != nil {
-		return ItemWindow{}, err
+		return err
 	}
-	bytes, err := size.Resolve(maximumBytes)
+	if current != history {
+		return ErrHistoryChanged
+	}
+	return nil
+}
+
+func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
+	var next string
+	err := c.readSnapshot(ctx, func(tx context.Context) error {
+		if !filter.SessionID.IsZero() {
+			current, err := c.sessions.HistoryID(tx, filter.SessionID)
+			if err != nil {
+				return err
+			}
+			if filter.HistoryID != "" && current != filter.HistoryID {
+				return ErrHistoryChanged
+			}
+			filter.HistoryID = current
+		}
+		if !filter.RunID.IsZero() {
+			value, err := c.Run(tx, RunQuery{ID: filter.RunID, AllowChildRun: filter.AllowChildRun})
+			if err != nil {
+				return err
+			}
+			if value.SessionID() != filter.SessionID {
+				return runs.ErrRunNotFound
+			}
+		}
+		var err error
+		next, err = c.readItems(tx, filter, cursor, limit, consume)
+		return err
+	})
+	return next, err
+}
+
+func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
+	namespace := "items.list"
+	kinds := slices.Clone(f.Kinds)
+	slices.Sort(kinds)
+	scope := []string{f.SessionID.String(), f.HistoryID, f.RunID.String(), strconv.FormatBool(f.IncludeChildren), f.Order.String(), strings.Join(kinds, ",")}
+	results := f.ResultSource != (tool.Ref{})
+	if results {
+		namespace = "items.results"
+		scope = append(scope, f.ResultSource.String(), f.Authority)
+	}
+	key, err := pagination.Decode(cursor, namespace, scope)
 	if err != nil {
-		return ItemWindow{}, err
+		return "", err
 	}
-	return ItemWindow{items: items, bytes: bytes, measure: measure}, nil
-}
-
-type ItemWalker func(limit int, visit transcript.ItemVisitor) error
-
-func (w ItemWindow) ReadSessionTail(sessionID identity.SessionID, walk ItemWalker) (ItemPage, error) {
-	return w.read(Items(sessionID), transcript.NewestFirst, true, walk)
-}
-
-func (w ItemWindow) read(scope ItemScope, order transcript.SequenceOrder, allowEmpty bool, walk ItemWalker) (ItemPage, error) {
-	var page ItemPage
-	var last, omitted int64
-	remaining := w.bytes
-	err := walk(w.items+1, func(entry transcript.SequencedItem) (bool, error) {
-		if len(page.Items) == w.items {
-			omitted = entry.Sequence
+	var after ItemPosition
+	if key != nil {
+		switch {
+		case results && len(key) == 2:
+			after.SettledAt, err = strconv.ParseInt(key[0], 10, 64)
+			if err != nil {
+				return "", pagination.ErrInvalidCursor
+			}
+			after.ItemID, err = identity.ParseItem(key[1])
+			if err != nil {
+				return "", pagination.ErrInvalidCursor
+			}
+		case !results && len(key) == 1:
+			after.Ordinal, err = strconv.ParseInt(key[0], 10, 64)
+			if err != nil || after.Ordinal <= 0 {
+				return "", pagination.ErrInvalidCursor
+			}
+		default:
+			return "", pagination.ErrInvalidCursor
+		}
+	}
+	var last ItemPosition
+	count := 0
+	more := false
+	err = c.transcript.WalkItems(ctx, f, after, limit+1, func(row ItemRecord) (bool, error) {
+		if count == limit {
+			more = true
 			return false, nil
 		}
-		size, err := w.measure(entry.Item)
+		accepted, err := consume(row)
 		if err != nil {
 			return false, err
 		}
-		if len(page.Items) != 0 {
-			size++
-		}
-		if size > remaining {
-			omitted = entry.Sequence
+		if !accepted {
+			if count == 0 {
+				return false, ErrItemExceedsWindow
+			}
+			more = true
 			return false, nil
 		}
-		remaining -= size
-		last = entry.Sequence
-		page.Items = append(page.Items, entry.Item)
+		count++
+		last = row.Position
 		return true, nil
 	})
-	if err != nil {
-		return ItemPage{}, err
+	if err != nil || !more {
+		return "", err
 	}
-	if omitted == 0 {
-		return page, nil
+	key = []string{strconv.FormatInt(last.Ordinal, 10)}
+	if results {
+		key = []string{strconv.FormatInt(last.SettledAt, 10), last.ItemID.String()}
 	}
-	if last == 0 {
-		if !allowEmpty {
-			return ItemPage{}, ErrItemExceedsWindow
-		}
-		// A snapshot can retain the Session and its cursor even if its latest Item is too large.
-		last = omitted + 1
-	}
-	filters, err := scope.cursorFilters(order)
-	if err != nil {
-		return ItemPage{}, err
-	}
-	page.NextCursor, err = pagination.Encode(itemPageNamespace, filters, []string{strconv.FormatInt(last, 10)})
-	return page, err
+	return pagination.Encode(namespace, scope, key)
 }

@@ -2,11 +2,13 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -25,6 +27,49 @@ func (s *SessionStore) Insert(ctx context.Context, value session.Session) error 
 	})
 }
 
+// Preferences share the row lifetime, but never participate in a Session
+// replacement. A concurrent title update cannot undo a pin or advance its version.
+func (s *SessionStore) SetFavorite(ctx context.Context, id identity.SessionID, next sessions.Preferences) (sessions.Preferences, error) {
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (sessions.Preferences, error) {
+		var saved sessions.Preferences
+		err := s.db.connection(ctx).QueryRowContext(ctx, `UPDATE sessions
+			SET favorite=?, preferences_version=lower(hex(randomblob(16)))
+			WHERE id=? AND preferences_version=? RETURNING favorite,preferences_version`,
+			boolToInt(next.Favorite), id, next.Version).Scan(&saved.Favorite, &saved.Version)
+		if errors.Is(err, sql.ErrNoRows) {
+			found, err := s.Exists(ctx, id)
+			if err != nil {
+				return sessions.Preferences{}, err
+			}
+			if !found {
+				return sessions.Preferences{}, session.ErrNotFound
+			}
+			return sessions.Preferences{}, session.ErrRevisionConflict
+		}
+		return saved, err
+	})
+}
+
+func (s *SessionStore) SetDefaults(ctx context.Context, id identity.SessionID, next session.Defaults) (session.Defaults, error) {
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (session.Defaults, error) {
+		err := s.db.connection(ctx).QueryRowContext(ctx, `UPDATE sessions
+ SET provider=?,model=?,reasoning_effort=?,max_model_calls=?,defaults_version=lower(hex(randomblob(16)))
+ WHERE id=? AND defaults_version=? RETURNING defaults_version`,
+			next.Selection.Provider(), next.Selection.Model(), next.Selection.ReasoningEffort(), next.MaxModelCalls, id, next.Version).Scan(&next.Version)
+		if errors.Is(err, sql.ErrNoRows) {
+			found, err := s.Exists(ctx, id)
+			if err != nil {
+				return session.Defaults{}, err
+			}
+			if !found {
+				return session.Defaults{}, session.ErrNotFound
+			}
+			return session.Defaults{}, session.ErrRevisionConflict
+		}
+		return next, err
+	})
+}
+
 func (s *SessionStore) Save(ctx context.Context, change session.Replacement) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
 		expected, replacing := change.Expected()
@@ -38,14 +83,13 @@ func (s *SessionStore) Save(ctx context.Context, change session.Replacement) err
 		if err != nil {
 			return fmt.Errorf("sqlite: normalize Session title search material: %w", err)
 		}
-		workspaceSearch, err := session.NormalizeCatalogText(snapshot.Workspace.Path())
-		if err != nil {
-			return fmt.Errorf("sqlite: normalize Session workspace search material: %w", err)
+		if err := recordWorkspace(ctx, s.db.connection(ctx), snapshot.Workspace); err != nil {
+			return err
 		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE sessions SET
-		title = ?, title_search = ?, workspace_path = ?, workspace_search = ?, project_id = ?, parent_id = ?, created_at = ?, updated_at = ?,
-		provider = ?, model = ?, reasoning_effort = ?, favorite = ?, isolated = ?, revision = ?
-		WHERE id = ? AND revision = ?`, snapshot.Title, titleSearch, snapshot.Workspace.Path(), workspaceSearch, storedProject(snapshot.Project), snapshot.ParentID, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Selection.Provider(), snapshot.Selection.Model(), snapshot.Selection.ReasoningEffort(), boolToInt(snapshot.Favorite), boolToInt(snapshot.Isolated), snapshot.Revision, snapshot.ID, expectedRevision)
+		title = ?, title_search = ?, workspace_id = NULLIF(?,''), project_id = ?, parent_id = ?, created_at = ?, updated_at = ?,
+		isolated = ?, revision = ?
+		WHERE id = ? AND revision = ?`, snapshot.Title, titleSearch, snapshot.Workspace.ID(), storedProject(snapshot.Project), snapshot.ParentID, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), boolToInt(snapshot.Isolated), snapshot.Revision, snapshot.ID, expectedRevision)
 		if err != nil {
 			return fmt.Errorf("sqlite: save Session: %w", err)
 		}
@@ -83,13 +127,34 @@ func (s *SessionStore) execInsert(ctx context.Context, executor sqlite.Executor,
 	if err != nil {
 		return fmt.Errorf("sqlite: normalize Session title search material: %w", err)
 	}
-	workspaceSearch, err := session.NormalizeCatalogText(snapshot.Workspace.Path())
-	if err != nil {
-		return fmt.Errorf("sqlite: normalize Session workspace search material: %w", err)
+	if err := recordWorkspace(ctx, executor, snapshot.Workspace); err != nil {
+		return err
 	}
-	_, err = executor.ExecContext(ctx, `INSERT INTO sessions(`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, snapshot.ID, snapshot.Title, titleSearch, snapshot.Workspace.Path(), workspaceSearch, storedProject(snapshot.Project), snapshot.ParentID, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Selection.Provider(), snapshot.Selection.Model(), snapshot.Selection.ReasoningEffort(), boolToInt(snapshot.Favorite), boolToInt(snapshot.Isolated), snapshot.Revision)
+	_, err = executor.ExecContext(ctx, `INSERT INTO sessions(`+sessionInsertColumns+`) VALUES (?, ?, ?, NULLIF(?,''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, snapshot.ID, snapshot.Title, titleSearch, snapshot.Workspace.ID(), storedProject(snapshot.Project), snapshot.ParentID, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Defaults.Selection.Provider(), snapshot.Defaults.Selection.Model(), snapshot.Defaults.Selection.ReasoningEffort(), boolToInt(snapshot.Isolated), snapshot.Revision, snapshot.Defaults.MaxModelCalls)
 	if err != nil {
 		return fmt.Errorf("sqlite: insert Session: %w", err)
 	}
 	return nil
+}
+
+func recordWorkspace(ctx context.Context, executor sqlite.Executor, root session.Workspace) error {
+	if root.Empty() {
+		return nil
+	}
+	if err := root.Validate(); err != nil {
+		return err
+	}
+	search, err := session.NormalizeCatalogText(root.Path())
+	if err != nil {
+		return err
+	}
+	_, err = executor.ExecContext(ctx, `INSERT INTO workspace_roots(id,path,path_search) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING`, root.ID(), root.Path(), search)
+	if err != nil {
+		return fmt.Errorf("sqlite: register workspace: %w", err)
+	}
+	return nil
+}
+
+func (s *SessionStore) RegisterWorkspace(ctx context.Context, root session.Workspace) error {
+	return s.db.write(ctx, func(tx context.Context) error { return recordWorkspace(tx, s.db.connection(tx), root) })
 }

@@ -29,8 +29,6 @@ type Capture struct {
 	Paths      []string             `json:"paths"`
 	ObservedAt time.Time            `json:"observedAt"`
 	Trigger    Draft                `json:"trigger"`
-	SessionID  identity.SessionID   `json:"sessionId"`
-	RunID      identity.RunID       `json:"runId"`
 	Invocation framecall.Invocation `json:"invocation"`
 }
 
@@ -46,14 +44,6 @@ func NewObservation(capture Capture) (Observation, error) {
 	trigger, err := newTrigger(capture.Trigger)
 	if err != nil {
 		return Observation{}, err
-	}
-	if capture.SessionID.IsZero() {
-		return Observation{}, ErrInvalid
-	}
-	target := trigger.Draft().TargetSessionID
-	if target == "" && capture.RunID.IsZero() ||
-		target != "" && (target != capture.SessionID.String() || !capture.RunID.IsZero()) {
-		return Observation{}, ErrInvalid
 	}
 	if err := extension.ValidateInvocation(capture.Invocation); err != nil {
 		return Observation{}, ErrInvalid.Wrap(err)
@@ -107,30 +97,27 @@ func (o Observation) Input() (string, error) {
 	return o.capture.Trigger.Instructions + "\n\n<flame-file-observation>\n" + string(context) + "\n</flame-file-observation>", nil
 }
 
+type Destination struct {
+	SessionID identity.SessionID `json:"sessionId"`
+	RunID     identity.RunID     `json:"runId"`
+}
+
 type Event struct {
-	Capture       Capture        `json:"capture"`
-	Accepted      bool           `json:"accepted"`
-	AdmittedRunID identity.RunID `json:"admittedRunId,omitzero"`
+	Capture     Capture      `json:"capture"`
+	Destination *Destination `json:"destination,omitzero"`
 }
 
 type Header struct {
-	ID         string             `json:"id"`
-	Revision   int64              `json:"revision"`
-	Kind       Kind               `json:"kind"`
-	ObservedAt time.Time          `json:"observedAt"`
-	PathCount  int                `json:"pathCount"`
-	SessionID  identity.SessionID `json:"sessionId"`
-	RunID      identity.RunID     `json:"runId"`
-	Accepted   bool               `json:"accepted"`
+	ID          string       `json:"id"`
+	Revision    int64        `json:"revision"`
+	Kind        Kind         `json:"kind"`
+	ObservedAt  time.Time    `json:"observedAt"`
+	PathCount   int          `json:"pathCount"`
+	Destination *Destination `json:"destination,omitzero"`
 }
 
 func (e Event) Header() Header {
-	runID := e.Capture.RunID
-	if !e.AdmittedRunID.IsZero() {
-		runID = e.AdmittedRunID
-	}
-	return Header{ID: e.Capture.Invocation.ID, Revision: e.Capture.Revision, Kind: e.Capture.Kind, ObservedAt: e.Capture.ObservedAt,
-		PathCount: len(e.Capture.Paths), SessionID: e.Capture.SessionID, RunID: runID, Accepted: e.Accepted}
+	return Header{ID: e.Capture.Invocation.ID, Revision: e.Capture.Revision, Kind: e.Capture.Kind, ObservedAt: e.Capture.ObservedAt, PathCount: len(e.Capture.Paths), Destination: e.Destination}
 }
 
 type Phase string

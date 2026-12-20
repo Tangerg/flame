@@ -43,15 +43,23 @@ type retirementFixture struct {
 }
 
 func (f *retirementFixture) deleteSession(ctx context.Context, id string) error {
-	return f.coordinator.DeleteSession(ctx, testsupport.MustSessionID(id), func(ctx context.Context, write func(context.Context) (struct{}, error)) error {
+	entry, err := f.coordinator.Info(ctx, testsupport.MustSessionID(id))
+	if err != nil {
+		return err
+	}
+	target := sessions.DeleteTarget{SessionID: entry.Session.ID(), HistoryID: entry.HistoryID, Version: entry.Version()}
+	if entry.LastRoot != nil {
+		target.LatestRootID = entry.LastRoot.ID()
+	}
+	return f.coordinator.DeleteSession(ctx, target, func(ctx context.Context, write func(context.Context) (sessions.Removal, error)) error {
 		_, err := write(ctx)
 		return err
 	})
 }
 
-func (f *retirementFixture) restoreSession(ctx context.Context, snapshot sessions.PortableSnapshot) (sessions.View, error) {
-	var restored sessions.View
-	err := f.coordinator.RestorePortableSession(ctx, snapshot, func(ctx context.Context, write func(context.Context) (sessions.View, error)) error {
+func (f *retirementFixture) restoreSession(ctx context.Context, snapshot sessions.PortableSnapshot) (sessions.CatalogEntry, error) {
+	var restored sessions.CatalogEntry
+	err := f.coordinator.RestorePortableSession(ctx, snapshot, func(ctx context.Context, write func(context.Context) (sessions.CatalogEntry, error)) error {
 		var err error
 		restored, err = write(ctx)
 		return err
@@ -180,7 +188,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
 		Sessions: stores.bundle.Sessions, Interrupts: stores.bundle.Interrupts, Transcript: stores.bundle.Transcript, Runs: stores.bundle.Runs, Now: time.Now,
-		Snapshots: stores.SessionStores, MaterialSnapshots: stores.SessionStores, Writes: writes,
+		Snapshots: stores.SessionStores, Material: stores.SessionStores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: stores.bundle.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: stores.bundle.Plan, Now: time.Now})},
 		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},
 		Paths: workspacePaths, Projects: stores.bundle.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
@@ -199,14 +207,14 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 	t.Helper()
 	at := time.Now().UTC()
 	owner := testsupport.Must(session.New(session.Draft{
-		ID: testsupport.MustSessionID(sessionID), Title: title, Workspace: testsupport.Must(session.NewWorkspace(f.workspace)),
+		ID: testsupport.MustSessionID(sessionID), Title: title, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(f.workspace)),
 		Selection: f.coordinator.DefaultModelSelection(), CreatedAt: at,
 	}))
 	if err := f.stores.bundle.Sessions.Insert(t.Context(), owner); err != nil {
 		t.Fatal(err)
 	}
 	finished := testsupport.Must(run.Restore(run.Snapshot{
-		ID: testsupport.MustRunID(runID), SessionID: owner.ID(), ModelSelection: owner.Selection(),
+		ID: testsupport.MustRunID(runID), SessionID: owner.ID(), ModelSelection: owner.Defaults().Selection,
 		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
 		CreatedAt: at, UpdatedAt: at,
 	}))
@@ -336,7 +344,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					if err != nil {
 						t.Fatalf("committed restore reported unexecuted: %v", err)
 					}
-					if view.Title != "replacement" {
+					if view.Session.Title() != "replacement" {
 						t.Fatalf("restore result = %+v", view)
 					}
 				}
@@ -361,7 +369,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					t.Fatalf("Session admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
 				if admission, ok, err := f.gate.AcquireRun(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace); ok || !errors.Is(err, refusal) {
-					admission.Release()
+					admission.Discard()
 					t.Fatalf("Run admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
 				if err := f.stores.bundle.Runs.Admit(t.Context(), run.Draft{

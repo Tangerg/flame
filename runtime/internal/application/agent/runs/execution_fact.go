@@ -3,6 +3,7 @@ package runs
 import (
 	"errors"
 	"fmt"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"iter"
 	"slices"
 	"strings"
@@ -153,6 +154,7 @@ type ToolCallStarted struct {
 	ToolCallIndex     uint32
 	SourceCallID      string
 	Source            tool.Ref
+	SourceFingerprint framevalue.Digest
 	ToolName          string
 	// Title is the installed Tool's own display name, recorded with the call.
 	Title       string

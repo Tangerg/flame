@@ -50,6 +50,7 @@ var (
 	ownershipSettlementOperation  = exclusiveSlot("")
 	searchOperation               = latestSlot()
 	shellCatalogOperation         = latestSlot()
+	defaultModelOperation         = latestSlot()
 	shellControlOperation         = exclusiveSlot("shell control")
 	pickerCatalogOperation        = latestSlot()
 	sessionCatalogOperation       = exclusiveSlot("session catalog read")
@@ -171,7 +172,7 @@ func (o *operationOwner) goWithPolicy(
 // A stream must join the wait group in the same critical section as
 // admission, before Close can start waiting for the workers.
 func (o *operationOwner) admitLocked(policy operationPolicy, slot operationSlot, cancel context.CancelFunc) *operationLease {
-	if o.closed {
+	if o.closed || o.ctx.Err() != nil {
 		return nil
 	}
 	if previous := o.active[slot.key]; previous != nil {
@@ -268,6 +269,11 @@ func (o *operationOwner) Close() {
 }
 
 func (o *operationOwner) failDelivery(err error) {
+	// The program can end between creating a scope and starting its first
+	// task. Revoking a live application's task still needs to surface.
+	if errors.Is(err, program.ErrScopeClosed) && o.ctx.Err() != nil {
+		return
+	}
 	if err == nil || errors.Is(err, program.ErrStopped) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return
 	}

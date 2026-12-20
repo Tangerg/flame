@@ -33,7 +33,12 @@ func (r *Connection) GetPluginCommand(ctx context.Context, request protocol.Plug
 }
 
 func (r *Connection) RetirePluginCommand(ctx context.Context, request protocol.PluginCommandRequest) error {
-	return classifyError(r.client.RetirePluginCommand(ctx, request, r.callOptions()))
+	options := r.commandOptions()
+	if options.IdempotencyNamespace != request.Namespace {
+		return classifyError(protocol.ErrIdempotencyStoreMismatch)
+	}
+	_, err := r.client.RetireCommand(ctx, protocol.RetireCommandRequest{Key: request.Key}, options)
+	return classifyError(err)
 }
 
 func (r *Connection) ListPluginCompositions(ctx context.Context) ([]protocol.PluginComposition, error) {
@@ -71,28 +76,24 @@ func (r *Connection) SetPluginComposition(ctx context.Context, request protocol.
 	return value, nil
 }
 
-func (r *Connection) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest) ([]protocol.PluginOperationBinding, error) {
-	result, err := r.client.ResolvePluginComposition(ctx, request, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	return result.Data, nil
+func (r *Connection) GetPluginRelease(ctx context.Context, request protocol.ReleaseID) (*protocol.Release, error) {
+	result, err := r.client.GetPluginRelease(ctx, request, r.callOptions())
+	return result, classifyError(err)
 }
 
-func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest) ([]protocol.PluginPointBinding, error) {
+func (r *Connection) GetPluginContract(ctx context.Context, request protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
+	result, err := r.client.GetPluginContract(ctx, request, r.callOptions())
+	return result, classifyError(err)
+}
+
+func (r *Connection) ResolveBindings(ctx context.Context, request protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
+	result, err := r.client.ResolveBindings(ctx, request, r.callOptions())
+	return result, classifyError(err)
+}
+
+func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
 	result, err := r.client.ResolvePluginPoint(ctx, request, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	return result.Data, nil
-}
-
-func (r *Connection) ResolvePluginRequirements(ctx context.Context, request protocol.ResolvePluginRequirementsRequest) ([]protocol.PluginCollaborator, error) {
-	result, err := r.client.ResolvePluginRequirements(ctx, request, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	return result.Data, nil
+	return result, classifyError(err)
 }
 
 func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, commandID authoring.CommandID) (*protocol.CallPluginResponse, error) {

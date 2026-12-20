@@ -30,11 +30,8 @@ func (i *interactionSession) admittedSteers(root scoperun.ProcessID, records []s
 		if !found {
 			continue
 		}
-		acceptance, bound := steer.Acceptance()
-		if !bound {
-			continue
-		}
-		message, err := runs.MaterializeUserMessage(acceptance.SteerInput)
+		acceptance := steer.Acceptance()
+		message, err := runs.MaterializeUserMessage(acceptance.UserItemID, acceptance.SteerInput)
 		if err != nil {
 			return nil, err
 		}

@@ -1,4 +1,5 @@
 {
-  "type": "canceled",
+  "kind": "canceled",
+  "unresolved": [],
   "detail": "user canceled"
 }

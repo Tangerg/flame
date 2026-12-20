@@ -83,7 +83,7 @@ export function WorkingDirectoryDialog() {
     try {
       const completed =
         target.kind === "relocate"
-          ? await relocate(target.sessionId, target.revision, current.path, "caller")
+          ? await relocate(target.sessionId, target.version, current.path, "caller")
           : await create({
               cwd: current.path,
               projectId: target.projectId,

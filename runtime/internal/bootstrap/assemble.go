@@ -162,12 +162,13 @@ func buildAssemblyCore(
 			pluginsReady:  policy.framework.ready,
 			delivery: delivery.HandlerConfig{
 				IdempotencyStore:       cfg.stores.Idempotency,
+				ActionKey:              cfg.stores.Idempotency.ActionKey(),
 				Sessions:               sessionCoordinator,
 				SessionShells:          execution.tools.tools.Shells,
 				MCP:                    mcpCoordinator,
 				Plugins:                pluginCoordinator,
 				PluginSelections:       coordinators.selections,
-				PluginCompositions:     coordinators.compositions,
+				PluginBindings:         coordinators.bindings,
 				PluginCalls:            execution.tools.pluginCalls,
 				PluginBrowser:          policy.framework.browser,
 				Approvals:              policy.approvals,
@@ -257,7 +258,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 		Transcript:            cfg.stores.Transcript,
 		Runs:                  cfg.stores.Runs,
 		Snapshots:             sessionStores,
-		MaterialSnapshots:     sessionStores,
+		Material:              sessionStores,
 		Writes:                sessionStores,
 		TransientState:        execution.transientSessions,
 		ExecutionReleaser:     execution.executor,
@@ -309,10 +310,10 @@ func assembleModels(cfg assemblyConfig, policy policyComposition, execution exec
 }
 
 type integrationAssembly struct {
-	mcp          *mcpapp.Coordinator
-	plugins      *plugins.Coordinator
-	selections   *plugins.Selections
-	compositions *plugins.Compositions
+	mcp        *mcpapp.Coordinator
+	plugins    *plugins.Coordinator
+	selections *plugins.Selections
+	bindings   *plugins.Bindings
 }
 
 func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy policyComposition, execution executionComposition) (integrationAssembly, error) {
@@ -338,7 +339,8 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 	if err != nil {
 		return integrationAssembly{}, err
 	}
-	pluginCompositions, err := plugins.NewCompositions(plugins.CompositionsConfig{
+	pluginBindings, err := plugins.NewBindings(plugins.BindingsConfig{
+		Host: policy.framework.host, Selections: cfg.stores.ProviderSelections,
 		Store: cfg.stores.PluginCompositions, Installations: cfg.stores.Installations,
 		ReadSnapshot: cfg.stores.ReadSnapshot, Transact: cfg.stores.Transactor,
 		Publish: policy.invalidations.publish,
@@ -347,7 +349,7 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		return integrationAssembly{}, err
 	}
 
-	return integrationAssembly{mcp: mcpCoordinator, plugins: pluginCoordinator, selections: pluginSelections, compositions: pluginCompositions}, nil
+	return integrationAssembly{mcp: mcpCoordinator, plugins: pluginCoordinator, selections: pluginSelections, bindings: pluginBindings}, nil
 }
 
 func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*persistence.RecoveryStore, *ownership.RecoveryCoordinator, error) {

@@ -2,8 +2,10 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -75,54 +77,71 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
 	options := runCommandOptions(endpoint, steerCrashKey, protocol.InterruptApproval)
-	input := []protocol.InputBlock{
-		{Type: protocol.ContentBlockText, Text: "retain this original steer"},
-		{Type: protocol.ContentBlockImage, Mime: "image/png", Data: "Zg=="},
-		{Type: protocol.ContentBlockReference, Label: "page", Text: "captured reference"},
-	}
+	requestPath := filepath.Join(home, "steer-request.json")
 	if phase == steerCommitCrash {
-		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+		client := connectRuntimeHTTP(t, host, api, 1<<20)
+		upload, err := client.StageContent(t.Context(), protocol.Upload{Key: "steer-image", Scope: endpoint.StoreNamespace(), Purpose: "attachment", MediaType: "image/png", Data: []byte("f")})
 		if err != nil {
 			t.Fatal(err)
 		}
-		started, events, err := api.StartRun(t.Context(), protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "wait"}}})
+		input := []protocol.InputBlock{
+			{Kind: protocol.InputText, Text: "retain this original steer"},
+			{Kind: protocol.InputImage, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256, Alt: "captured reference"},
+		}
+		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = collectRunEvents(events)
+		started, events, err := api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "wait"}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer events.cancel()
 		select {
 		case <-entered:
 		case <-time.After(10 * time.Second):
 			t.Fatal("model did not begin")
 		}
-		result := endpoint.Invoke(t.Context(), delivery.RunsSteer, protocol.SteerRunRequest{RunID: started.RunID, ExpectedSegmentID: started.SegmentID, Input: input}, options)
+		request := steerRequest(t, t.Context(), api, session.Key(), started.RunID, input)
+		encoded, err := json.Marshal(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(requestPath, encoded, 0600); err != nil {
+			t.Fatal(err)
+		}
+		result := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options)
 		t.Fatalf("steer crash cut not reached: %v", result.Failure)
 	}
-	query := protocol.GetRunAcceptanceRequest{Namespace: endpoint.StoreNamespace(), Key: steerCrashKey, Operation: protocol.RunCommandSteer}
-	receipt, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, query, protocol.CallMetadata{})
-	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || !slices.Equal(receipt.Input, input) {
-		t.Fatalf("cold receipt=%+v,%v", receipt, err)
+	receipt := recordedCommand[protocol.Delivery](t, t.Context(), endpoint, delivery.RunsSteer, steerCrashKey)
+	encoded, err := os.ReadFile(requestPath)
+	if err != nil {
+		t.Fatal(err)
 	}
-	snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: receipt.SessionID})
-	if err != nil || len(snapshot.UnappliedSteerInputs) != 1 || snapshot.UnappliedSteerInputs[0].UserItemID != receipt.UserItemID {
-		t.Fatalf("cold pending snapshot=%+v,%v", snapshot, err)
+	var request protocol.SteerRunRequest
+	if err := json.Unmarshal(encoded, &request); err != nil {
+		t.Fatal(err)
 	}
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].ID != receipt.RunID || snapshot.Runs[0].Status != protocol.RunStatusFinished {
-		t.Fatalf("unapplied input left its original Run live: %+v", snapshot.Runs)
+	query := protocol.GetInputRequest{SessionKey: request.SessionKey, UserItemID: receipt.UserItemID}
+	saved, err := api.GetInput(t.Context(), query)
+	if err != nil || saved.Delivery.RootRunID != request.RootRunID || saved.Delivery.Disposition != protocol.InputNotApplied || saved.Delivery.Reason == "" || len(saved.Blocks) != 2 || saved.Blocks[0].Text != request.Input[0].Text || saved.Blocks[1].Kind != protocol.BlockImage || saved.Blocks[1].Label != request.Input[1].Alt || saved.Blocks[1].Content == nil || saved.Blocks[1].Content.SHA256 != request.Input[1].SHA256 {
+		t.Fatalf("cold input=%+v,%v", saved, err)
 	}
-	for _, item := range snapshot.Items {
-		if item.ID == receipt.UserItemID {
-			t.Fatalf("input pending at the crash acquired a committed Item: %+v", item)
-		}
+	snapshot, err := api.GetSessionSnapshot(t.Context(), protocol.GetSessionSnapshotRequest{SessionID: request.SessionID})
+	if err != nil || len(snapshot.Inputs.Data) != 0 || snapshot.Info.Current.Latest == nil || snapshot.Info.Current.Latest.ID != request.RootRunID || snapshot.Info.Current.Latest.Status != protocol.RunStatusFinished {
+		t.Fatalf("unapplied input left its original Run live: %+v, %v", snapshot, err)
+	}
+	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == receipt.UserItemID }) {
+		t.Fatal("input pending at the crash acquired a committed Item")
 	}
 	for range 2 {
-		replay := endpoint.Invoke(t.Context(), delivery.RunsSteer, protocol.SteerRunRequest{RunID: receipt.RunID, ExpectedSegmentID: receipt.SegmentID, Input: input}, options)
-		if replay.Failure != nil || replay.Value.(*protocol.SteerRunResponse).UserItemID != receipt.UserItemID {
+		replay := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options)
+		if replay.Failure != nil || replay.Value.(*protocol.Delivery).UserItemID != receipt.UserItemID {
 			t.Fatalf("cold original replay=%+v,%v", replay.Value, replay.Failure)
 		}
 	}
-	input[0].Text = "changed draft"
-	if err := endpoint.Invoke(t.Context(), delivery.RunsSteer, protocol.SteerRunRequest{RunID: receipt.RunID, ExpectedSegmentID: receipt.SegmentID, Input: input}, options).Failure; !errors.Is(err, protocol.ErrIdempotencyConflict) {
+	request.Input[0].Text = "changed draft"
+	if err := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options).Failure; !errors.Is(err, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("changed original command=%v", err)
 	}
 	db, err := persistencefixture.OpenRawSQL(home)
@@ -139,8 +158,8 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	if rows, err := changed.RowsAffected(); err != nil || rows != 1 {
 		t.Fatalf("damaged receipt rows=%d, %v", rows, err)
 	}
-	if received, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, query, protocol.CallMetadata{}); err == nil {
-		t.Fatalf("corrupt original receipt was reported as accepted: %+v", received)
+	if received, err := api.GetInput(t.Context(), query); err == nil {
+		t.Fatalf("corrupt original input was reported as readable: %+v", received)
 	}
 }
 

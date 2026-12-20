@@ -8,20 +8,6 @@ type WorkspaceRef struct {
 	Path string `json:"path"`
 }
 
-//flame:enum
-type WorkspaceAvailability string
-
-const (
-	WorkspaceAvailable WorkspaceAvailability = "available"
-	WorkspaceMissing   WorkspaceAvailability = "missing"
-)
-
-type WorkspaceInfo struct {
-	Ref            WorkspaceRef          `json:"ref"`
-	RepositoryRoot string                `json:"repositoryRoot,omitempty"`
-	Availability   WorkspaceAvailability `json:"availability"`
-}
-
 type WorkspaceCheckout struct {
 	Root           string `json:"root"`
 	Head           string `json:"head,omitempty"`
@@ -35,15 +21,63 @@ type WorkspaceCheckoutResult struct {
 	Checkout *WorkspaceCheckout `json:"checkout,omitzero"`
 }
 
-type WorkspaceSummary struct {
-	Workspace    WorkspaceInfo `json:"workspace"`
-	Name         string        `json:"name"`
-	SessionCount int           `json:"sessionCount"`
-	LastActiveAt *time.Time    `json:"lastActiveAt,omitzero"`
+//flame:enum
+type LocatorKind string
+
+const (
+	LocatorDefault  LocatorKind = "default"
+	LocatorHostPath LocatorKind = "hostPath"
+	LocatorRoot     LocatorKind = "root"
+)
+
+type Locator struct {
+	Kind   LocatorKind `json:"kind"`
+	Path   string      `json:"path,omitempty"`
+	RootID string      `json:"rootId,omitempty"`
+}
+type Root struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	HostPath string `json:"hostPath,omitempty"`
 }
 
+//flame:enum
+type WorkspaceKind string
+
+const (
+	WorkspaceLocal WorkspaceKind = "local"
+	WorkspaceTask  WorkspaceKind = "task"
+)
+
+//flame:enum
+type WorkspaceState string
+
+const (
+	WorkspaceReady        WorkspaceState = "ready"
+	WorkspaceStateMissing WorkspaceState = "missing"
+	WorkspaceUnavailable  WorkspaceState = "unavailable"
+	WorkspaceReleased     WorkspaceState = "released"
+)
+
+type Workspace struct {
+	ID                 string         `json:"id"`
+	Version            string         `json:"version"`
+	Name               string         `json:"name"`
+	Root               Root           `json:"root"`
+	Kind               WorkspaceKind  `json:"kind"`
+	State              WorkspaceState `json:"state"`
+	RepositoryID       string         `json:"repositoryId,omitempty"`
+	SessionCount       int            `json:"sessionCount"`
+	LastActiveAt       *time.Time     `json:"lastActiveAt,omitzero"`
+	IsolationAvailable bool           `json:"isolationAvailable"`
+}
 type ResolveWorkspaceRequest struct {
-	Ref *WorkspaceRef `json:"ref,omitzero"`
+	Locator Locator `json:"locator"`
+}
+type ListWorkspacesRequest struct {
+	PageQuery
+	ProjectID   string `json:"projectId,omitempty"`
+	WorkspaceID string `json:"workspaceId,omitempty"`
 }
 
 type TaskWorktree struct {

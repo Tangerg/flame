@@ -26,10 +26,12 @@ describe("independent Session fork commit", () => {
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "baseline");
 
-    parent = await fixture.client.sessions.create({
-      workspace: { path: source },
-      title: "Parent",
-    });
+    parent = (
+      await fixture.client.sessions.create({
+        workspaceId: await fixture.resolveWorkspaceId(source),
+        title: "Parent",
+      })
+    ).card.session;
     const originalTurn = await fixture.client.runs.start({
       sessionId: asSessionId(parent.id),
       input: [{ type: "text", text: prompt }],
@@ -38,7 +40,7 @@ describe("independent Session fork commit", () => {
       (await collectRunEvents(originalOpeningEvents(originalTurn))).at(-1)?.event,
     ).toMatchObject({
       type: "segment.finished",
-      run: { outcome: { type: "completed" } },
+      run: { outcome: { kind: "completed" } },
     });
 
     originalRunId = originalTurn.result.runId;
@@ -50,18 +52,18 @@ describe("independent Session fork commit", () => {
     const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
     expect(preview.runs).toBe(1);
     expect(preview.patch).toContain(approved.trim());
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
-    const method = "sessions.fork";
+    const namespace = fixture.negotiated.scope;
+    const method = "history.fork";
     const call = async () => {
       const response = await fixture.postRPC(
         method,
         { sessionId: parent.id, worktree: preview.worktree },
         {
-          [HTTP_HEADERS.idempotencyKey]: "original-worktree-fork",
-          [HTTP_HEADERS.idempotencyNamespace]: namespace,
+          commandKey: "original-worktree-fork",
+          [HTTP_HEADERS.scope]: namespace,
         },
       );
-      return response.json() as Promise<{ result: Session }>;
+      return response.json() as Promise<{ result: { value: Session } }>;
     };
     const checkout = gitIn(preview.destination.path);
     await crashAfterGit(
@@ -77,9 +79,9 @@ describe("independent Session fork commit", () => {
         await expect(readFile(join(preview.destination.path, file), "utf8")).resolves.toBe(
           approved,
         );
-        expect((await fixture.client.sessions.list()).data.map(({ id }) => id)).toEqual([
-          parent.id,
-        ]);
+        expect(
+          (await fixture.client.sessions.list()).items.map(({ session: { id } }) => id),
+        ).toEqual([parent.id]);
       },
       async () => {
         await writeFile(join(source, file), "new source state\n");
@@ -91,12 +93,18 @@ describe("independent Session fork commit", () => {
     await fixture.startRuntimeProcess({ executableSearchPath: "" });
 
     expect(fixture.negotiated.features.git?.enabled).toBe(false);
-    await fixture.client.sessions.delete(asSessionId(parent.id));
+    await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(parent.id)));
     const receipt = await call();
     expect(receipt).toMatchObject({
-      result: { id: expect.any(String), title: "Parent", workspace: { ref: preview.destination } },
+      result: {
+        receipt: { key: "original-worktree-fork" },
+        value: { id: expect.any(String), title: "Parent", workspaceId: expect.any(String) },
+      },
     });
-    const child = asSessionId(receipt.result.id);
+    const child = asSessionId(receipt.result.value.id);
+    await expect(fixture.workspacePath(receipt.result.value.workspaceId)).resolves.toBe(
+      preview.destination.path,
+    );
     const copied = await fixture.client.sessions.snapshot({ sessionId: child });
     expect(copied.runs).toHaveLength(1);
     expect(copied.runs[0]).not.toMatchObject({ id: originalRunId });
@@ -107,7 +115,7 @@ describe("independent Session fork commit", () => {
     );
     await fixture.client.sessions.update({
       sessionId: child,
-      expectedRevision: receipt.result.revision,
+      version: receipt.result.value.version,
       title: "Renamed after publication",
     });
     await expect(call()).resolves.toEqual(receipt);
@@ -134,20 +142,22 @@ describe("independent Session fork admission", () => {
     await git("commit", "--quiet", "-m", "baseline");
 
     const parent = await fixture.client.sessions.create({
-      workspace: { path: source },
+      workspaceId: await fixture.resolveWorkspaceId(source),
       title: "Parent",
     });
     await writeFile(join(source, file), approved);
-    const preview = await fixture.client.sessions.previewFork({ sessionId: parent.id });
-    const namespace = fixture.negotiated.limits.idempotency.namespace;
+    const preview = await fixture.client.sessions.previewFork({
+      sessionId: parent.card.session.id,
+    });
+    const namespace = fixture.negotiated.scope;
     const call = async () =>
       (
         await fixture.postRPC(
-          "sessions.fork",
-          { sessionId: parent.id, worktree: preview.worktree },
+          "history.fork",
+          { sessionId: parent.card.session.id, worktree: preview.worktree },
           {
-            [HTTP_HEADERS.idempotencyKey]: "fork-before-native-write",
-            [HTTP_HEADERS.idempotencyNamespace]: namespace,
+            commandKey: "fork-before-native-write",
+            [HTTP_HEADERS.scope]: namespace,
           },
         )
       ).json();
@@ -157,7 +167,7 @@ describe("independent Session fork admission", () => {
     await rename(writer, unavailable);
     try {
       expect(await call()).toMatchObject({
-        error: { data: { problem: { type: "idempotency_in_progress" } } },
+        error: { data: { problem: { type: "command_processing" } } },
       });
       await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
       await fixture.client.close();
@@ -177,17 +187,27 @@ describe("independent Session fork admission", () => {
     });
 
     await expect(call()).resolves.toMatchObject({
-      error: { data: { problem: { type: "idempotency_in_progress" } } },
+      error: { data: { problem: { type: "command_processing" } } },
     });
     await expect(stat(preview.destination.path)).rejects.toMatchObject({ code: "ENOENT" });
-    expect((await fixture.client.sessions.list()).data.map(({ id }) => id)).toEqual([parent.id]);
+    expect((await fixture.client.sessions.list()).items.map(({ session: { id } }) => id)).toEqual([
+      parent.card.session.id,
+    ]);
     await fixture.stopRuntimeProcess();
     await fixture.startRuntimeProcess();
 
-    const child = (await fixture.client.sessions.list()).data.find(({ id }) => id !== parent.id);
-    expect(child).toMatchObject({ title: "Parent", workspace: { ref: preview.destination } });
+    const child = (await fixture.client.sessions.list()).items.find(
+      ({ session: { id } }) => id !== parent.card.session.id,
+    );
+    expect(child?.session).toMatchObject({ title: "Parent", workspaceId: expect.any(String) });
+    await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(
+      preview.destination.path,
+    );
     await expect(call()).resolves.toMatchObject({
-      result: { id: child?.id, workspace: { ref: preview.destination } },
+      result: {
+        receipt: { key: "fork-before-native-write" },
+        value: { id: child?.session.id, workspaceId: child?.session.workspaceId },
+      },
     });
     const checkout = gitIn(preview.destination.path);
     expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(preview.head);

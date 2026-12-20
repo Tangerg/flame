@@ -1,3 +1,4 @@
+import { Check, Minus } from "@flame/icons/react";
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import {
   createContext,
@@ -129,7 +130,7 @@ function CheckboxIndicator({
 }: Omit<ComponentPropsWithRef<"span">, "children"> & {
   children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
 }) {
-  const { slots, isSelected, control, invalid } = useCheckbox();
+  const { slots, isSelected, control } = useCheckbox();
   const showCheckmark = isSelected && !control.indeterminate;
   return (
     <span
@@ -144,35 +145,15 @@ function CheckboxIndicator({
         children
       ) : (
         <>
-          <svg
-            aria-hidden="true"
+          <Check
             data-slot="checkbox-default-indicator--checkmark"
-            className={slots.checkmark(showCheckmark, invalid)}
-            fill="none"
-            role="presentation"
-            stroke="currentColor"
-            strokeDasharray={22}
-            strokeDashoffset={showCheckmark ? 44 : 66}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            viewBox="0 0 17 18"
-          >
-            <polyline points="1 9 7 14 15 4" />
-          </svg>
-          <svg
-            aria-hidden="true"
+            className={slots.checkmark(showCheckmark)}
+          />
+          <Minus
+            size={14}
             data-slot="checkbox-default-indicator--indeterminate"
-            className={slots.indeterminateMark(control.indeterminate, invalid)}
-            fill="none"
-            role="presentation"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeWidth={3}
-            viewBox="0 0 24 24"
-          >
-            <line x1="21" x2="3" y1="12" y2="12" />
-          </svg>
+            className={slots.indeterminateMark(control.indeterminate)}
+          />
         </>
       )}
     </span>

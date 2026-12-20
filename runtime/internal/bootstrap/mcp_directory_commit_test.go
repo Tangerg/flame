@@ -43,8 +43,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 
 	request := protocol.UpdateMCPServerRequest{MCPDirectoryTarget: runtime.userServerTarget(serverID), Enabled: new(false)}
 	options := protocol.CallMetadata{
-		IdempotencyKey: "disable-once", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	}
+		IdempotencyKey: "disable-once"}
 	callCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan protocol.OperationResult, 1)

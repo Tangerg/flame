@@ -92,8 +92,8 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
         const includeDescendants =
           capturedDescendants ??
           Boolean(
-            (await track(() => runtime.runtime.discover(signal))).capabilities
-              .features?.childRuns?.enabled,
+            (await track(() => runtime.runtime.describe(signal))).features
+              ?.childRuns?.enabled,
           );
         signal.throwIfAborted();
         const page = await track(() =>
@@ -138,7 +138,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
       summary.current?.focus();
   }, [accepted]);
   const runOptions = useMemo(() => {
-    const rows = accepted?.page.data ?? [];
+    const rows = accepted?.page.items ?? [];
     const ids = new Set(rows.map(runId));
     if (run !== UNFILTERED) ids.add(run);
 
@@ -309,8 +309,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
             t={t}
             locale={locale}
           />
-          {(accepted.cursors.length > 1 ||
-            Boolean(accepted.page.nextCursor)) && (
+          {(accepted.cursors.length > 1 || Boolean(accepted.page.next)) && (
             <PanelFooter>
               {" "}
               <Toolbar label={t("pages.label")}>
@@ -330,10 +329,10 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
                 </Button>
                 <Button
                   focusableWhenDisabled={read.loading}
-                  disabled={read.loading || !accepted.page.nextCursor}
+                  disabled={read.loading || !accepted.page.next}
                   onClick={(event) =>
                     void load(
-                      [...accepted.cursors, accepted.page.nextCursor!],
+                      [...accepted.cursors, accepted.page.next!],
                       accepted.includeDescendants,
                       event.currentTarget,
                     )
@@ -382,7 +381,7 @@ export function RenameSession({
     ? t("rename.unconfirmed")
     : rename.phase === "editing" && rename.failed
       ? t("rename.failure")
-      : base.revision !== session.revision
+      : base.version !== session.version
         ? t("rename.changed", { title: base.title })
         : undefined;
 
@@ -399,7 +398,7 @@ export function RenameSession({
         : context.track(() =>
             context.runtime.sessions.update({
               sessionId: base.id,
-              expectedRevision: base.revision,
+              version: base.version,
               title: next,
             }),
           );
@@ -412,20 +411,20 @@ export function RenameSession({
         setRename({ phase: "unknown", original: command });
         return;
       }
-      if (isErrorType(error, "revision_conflict")) {
+      if (isErrorType(error, "version_conflict")) {
         try {
           const latest = await context.track((signal) =>
             context.runtime.sessions.get(asSessionId(base.id), signal),
           );
           if (context.signal.aborted) return;
-          if (latest.title === next) {
+          if (latest.card.session.title === next) {
             close();
             return;
           }
           setBase({
-            id: latest.id,
-            revision: latest.revision,
-            title: latest.title,
+            id: latest.card.session.id,
+            version: latest.card.session.version,
+            title: latest.card.session.title,
           });
           setRename({ phase: "editing" });
           return;

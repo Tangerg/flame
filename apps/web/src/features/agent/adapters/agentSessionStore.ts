@@ -10,7 +10,10 @@ import {
   type RunOutcomeRead,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
-import { type AgentSessionChildFailure, type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
+import {
+  type AgentSessionChildFailure,
+  type AgentSessionSummary,
+} from "@/features/agent/application/session/sessionQueries";
 import {
   isSessionHidden,
   type HiddenSessions,
@@ -20,14 +23,24 @@ const sessionPersistSchema = z.object({
   lastSessionId: z.string(),
   openSessionIds: z.array(z.string()),
   hiddenSessions: z.record(z.string(), z.iso.datetime({ offset: true }).nullable()),
-  readOutcomes: z.record(z.string(), z.object({
-    runId: z.string(),
-    finishedAt: z.string(),
-  })).nullable(),
-  readChildFailures: z.record(z.string(), z.object({
-    rootRunId: z.string(),
-    runIds: z.array(z.string()),
-  })).nullable(),
+  readOutcomes: z
+    .record(
+      z.string(),
+      z.object({
+        runId: z.string(),
+        activityAt: z.string(),
+      }),
+    )
+    .nullable(),
+  readChildFailures: z
+    .record(
+      z.string(),
+      z.object({
+        rootRunId: z.string(),
+        runIds: z.array(z.string()),
+      }),
+    )
+    .nullable(),
 });
 
 interface AgentSessionState {
@@ -47,7 +60,10 @@ interface AgentSessionActions {
   setSessionHidden: (session: SessionListEntry, hidden: boolean) => boolean;
   forgetSessionVisibility: (id: string) => void;
   markRunOutcomeRead: (id: string, outcome: RunOutcomeRead) => void;
-  markChildFailureRead: (id: string, outcome: Pick<AgentSessionChildFailure, "runId" | "rootRunId">) => void;
+  markChildFailureRead: (
+    id: string,
+    outcome: Pick<AgentSessionChildFailure, "runId" | "rootRunId">,
+  ) => void;
   forgetOutcomeRead: (id: string) => void;
 }
 
@@ -85,7 +101,7 @@ export function createAgentSessionStore() {
           if (persistence.scope === null || (hidden && session.status !== "idle")) return false;
           if (hidden) {
             // Runtime time survives client restarts and keeps rolled-back history hidden.
-            const through = session.lastRootOutcome?.finishedAt ?? null;
+            const through = session.lastRootOutcome?.activityAt ?? null;
             set({ hiddenSessions: { ...get().hiddenSessions, [session.id]: through } });
           } else {
             get().forgetSessionVisibility(session.id);
@@ -103,7 +119,10 @@ export function createAgentSessionStore() {
           const { hiddenSessions } = get();
           let next: Record<string, string | null> | undefined;
           for (const session of sessions) {
-            if (!Object.hasOwn(hiddenSessions, session.id) || isSessionHidden(session, hiddenSessions)) {
+            if (
+              !Object.hasOwn(hiddenSessions, session.id) ||
+              isSessionHidden(session, hiddenSessions)
+            ) {
               continue;
             }
             next ??= { ...hiddenSessions };
@@ -114,28 +133,35 @@ export function createAgentSessionStore() {
 
         establishOutcomeReads: (sessions) => {
           const { readOutcomes, readChildFailures } = get();
-          if (persistence.scope === null || (readOutcomes !== null && readChildFailures !== null)) return;
+          if (persistence.scope === null || (readOutcomes !== null && readChildFailures !== null))
+            return;
           // An initial catalog sets the baseline for this client. Later catalog
           // reads preserve unseen results even when they finished offline.
           const roots: Record<string, RunOutcomeRead> = {};
           const children: Record<string, ChildFailureRead> = {};
           for (const { id, lastRootOutcome, childFailures } of sessions) {
             if (readOutcomes === null && lastRootOutcome) {
-              const { runId, finishedAt } = lastRootOutcome;
-              roots[id] = { runId, finishedAt };
+              const { runId, activityAt } = lastRootOutcome;
+              roots[id] = { runId, activityAt };
             }
             const first = childFailures?.[0];
             if (readChildFailures === null && childFailures && first) {
-              children[id] = { rootRunId: first.rootRunId, runIds: childFailures.map(({ runId }) => runId) };
+              children[id] = {
+                rootRunId: first.rootRunId,
+                runIds: childFailures.map(({ runId }) => runId),
+              };
             }
           }
-          set({ readOutcomes: readOutcomes ?? roots, readChildFailures: readChildFailures ?? children });
+          set({
+            readOutcomes: readOutcomes ?? roots,
+            readChildFailures: readChildFailures ?? children,
+          });
         },
         markRunOutcomeRead: (id, outcome) => {
           const { readOutcomes } = get();
           if (!readOutcomes || isRunOutcomeRead(readOutcomes[id], outcome)) return;
-          const { runId, finishedAt } = outcome;
-          set({ readOutcomes: { ...readOutcomes, [id]: { runId, finishedAt } } });
+          const { runId, activityAt } = outcome;
+          set({ readOutcomes: { ...readOutcomes, [id]: { runId, activityAt } } });
         },
         markChildFailureRead: (id, { runId, rootRunId }) => {
           const { readChildFailures } = get();
@@ -143,7 +169,12 @@ export function createAgentSessionStore() {
           const stored = readChildFailures[id];
           const read = stored?.rootRunId === rootRunId ? stored.runIds : [];
           if (read.includes(runId)) return;
-          set({ readChildFailures: { ...readChildFailures, [id]: { rootRunId, runIds: [...read, runId] } } });
+          set({
+            readChildFailures: {
+              ...readChildFailures,
+              [id]: { rootRunId, runIds: [...read, runId] },
+            },
+          });
         },
         forgetOutcomeRead: (id) => {
           const { readOutcomes, readChildFailures } = get();

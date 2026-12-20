@@ -127,20 +127,19 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			}
 			contributor := installCallContributor(t, r, binary, test.contributor, trace.URL, contract)
 			r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: contributor.ID, Contribution: "contributor"}}}, "select-proposals")
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "public proposal"}, "session").(*protocol.Session)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "public proposal"}, "session").(*protocol.SessionInfo)
 			runID := r.runText(session.ID, "update review", "start", protocol.InterruptApproval)
-			pending := r.must(delivery.InterruptsList, protocol.ListInterruptsRequest{RootRunID: runID}, "", protocol.InterruptApproval).(*protocol.Page[protocol.PendingInterruptSet])
+			pending := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "", protocol.InterruptApproval).(*protocol.Page[protocol.Request])
 			var approvedArguments map[string]any
 			if test.approvable {
 				encoded, err := json.Marshal(pending)
-				if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+				if err != nil || len(pending.Data) != 1 {
 					t.Fatalf("approval does not contain the final installed proposal: %s, %v", encoded, err)
 				}
-				payload := pending.Data[0].Interrupts[0].Payload
-				if payload == nil || payload.Tool == nil || payload.Tool.Name != "reviews_update_review" || payload.Tool.Arguments["status"] != "resolved" || payload.Tool.Arguments["id"] != "example-review" {
+				proposal := pending.Data[0].Options.Proposal
+				if proposal == nil || proposal.Tool.Name != "update_review" || json.Unmarshal(proposal.Arguments, &approvedArguments) != nil || approvedArguments["status"] != "resolved" || approvedArguments["id"] != "example-review" {
 					t.Fatalf("approval retained original or unrelated arguments: %s", encoded)
 				}
-				approvedArguments = payload.Tool.Arguments
 				switch test.loss {
 				case withdrawnContributor:
 					r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: contributor.ID, Enabled: false}, "withdraw-captured-contributor")
@@ -153,34 +152,35 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				r = reopenPluginRuntime(t, r, &cfg)
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 				if test.loss != keptContributor {
-					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+					lost := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 					if lost.Status != protocol.RunStatusFinished {
 						// A contributor still connecting at startup fails later; recovery learns it from the source change.
 						waitForRunOutcomeAfter(t, t.Context(), r.api, runID, runoutcome.Lost, r.startWorkers)
-						lost = r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+						lost = r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 					}
-					if lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {
+					if lost.Outcome == nil || lost.Outcome.Kind != runoutcome.Lost {
 						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {
 					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerConnected)
-					r.resumeRun(approveInterrupt(runID, pending.Data[0].Interrupts[0].ItemID), "approve", protocol.InterruptApproval)
+					r.respond(decision(pending.Data[0], protocol.DecisionAllow), "approve", protocol.InterruptApproval)
 				}
 			} else if len(pending.Data) != 0 {
 				t.Fatalf("invalid transformed arguments reached approval: %+v", pending.Data)
 			}
-			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+			items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 			found := false
 			for _, item := range items.Data {
-				if item.Tool == nil || item.Tool.Name != "reviews_update_review" {
+				if item.Body.Tool == nil || item.Body.Tool.Name != "update_review" {
 					continue
 				}
 				found = true
-				if test.executes() && !reflect.DeepEqual(item.Tool.Arguments, approvedArguments) {
-					t.Fatalf("executed/history arguments differ from approval: approved=%+v executed=%+v", approvedArguments, item.Tool.Arguments)
+				var executed map[string]any
+				if test.executes() && (json.Unmarshal(item.Body.Arguments, &executed) != nil || !reflect.DeepEqual(executed, approvedArguments)) {
+					t.Fatalf("executed/history arguments differ from approval: approved=%+v executed=%+v", approvedArguments, item.Body.Arguments)
 				}
-				encoded, err := json.Marshal(item.Tool)
-				if err != nil || (test.executes() && (item.Status != protocol.ItemStatusCompleted || !strings.Contains(string(encoded), `resolved`) || !strings.Contains(string(encoded), `updated`))) || (!test.executes() && item.Status == protocol.ItemStatusCompleted) {
+				encoded, err := json.Marshal(item.Body)
+				if err != nil || (test.executes() && (item.State != protocol.ItemSettled || !strings.Contains(string(encoded), `resolved`) || !strings.Contains(string(encoded), `updated`))) || (!test.executes() && item.State == protocol.ItemSettled) {
 					t.Fatalf("executed/history outcome differs from final admission: %+v, %s, %v", item, encoded, err)
 				}
 			}

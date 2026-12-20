@@ -33,7 +33,9 @@ func configureKnowledgeProviders(r *poMCPRuntime, baseURL, token string) {
 			APIKey:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &token},
 		}, "research-provider-"+name)
 	}
-	r.must(delivery.ModelsSetEmbeddingRole, protocol.EmbeddingRole{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding")
+	if _, err := selectModelRole(r.t.Context(), r.Endpoint(), protocol.RoleEmbedding, protocol.ModelChoice{Provider: "openai", Model: "text-embedding-3-small"}, "research-embedding"); err != nil {
+		r.t.Fatal(err)
+	}
 }
 
 func openResearchFixture(t *testing.T) *researchFixture {

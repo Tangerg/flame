@@ -158,6 +158,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
           }
         },
         "required": [
@@ -336,6 +339,9 @@
                 "type": "string"
               },
               "title": {
+                "type": "string"
+              },
+              "workspaceId": {
                 "type": "string"
               }
             },
@@ -576,6 +582,9 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          },
+          "workspaceId": {
             "type": "string"
           }
         },

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/httpguard"
@@ -32,6 +33,7 @@ type RemoteConfig struct {
 // Closing a Client never stops the Runtime or cancels an accepted Run. Calls are
 // safe concurrently; do not copy a Client.
 type Client struct {
+	scope           atomic.Pointer[string]
 	endpoint        string
 	token           string
 	runtime         map[string]frameBinding
@@ -81,7 +83,7 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 		cfg.MaxMessageBytes = defaultMaximumMessageBytes
 	}
 	client := &Client{
-		endpoint: endpoint.CanonicalBase() + rpcPath, token: cfg.Token, calls: make(map[*remoteCall]struct{}),
+		endpoint: endpoint.CanonicalBase(), token: cfg.Token, calls: make(map[*remoteCall]struct{}),
 		maxMessageBytes: cfg.MaxMessageBytes,
 		http: &http.Client{
 			Transport:     transport,

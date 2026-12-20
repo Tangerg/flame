@@ -49,7 +49,11 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 					t.Error(err)
 				}
 			})
-			if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+			reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+			if policyErr != nil {
+				t.Fatal(policyErr)
+			}
+			if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: reviewedPolicy.Version}); err != nil {
 				t.Fatal(err)
 			}
 			session, err := connection.CreateSession(t.Context(), workspace)

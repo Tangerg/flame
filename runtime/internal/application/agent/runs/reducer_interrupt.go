@@ -62,7 +62,7 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) (tr
 	case ApprovalPrompt:
 		name, arguments := prompt.ToolCall()
 		invocation := transcript.ToolInvocation{
-			Name: name, Title: prompt.Title, Source: prompt.Tool, Input: transcript.AdmittedInput(arguments),
+			Name: name, Title: prompt.Title, Source: prompt.Tool, SourceFingerprint: prompt.SourceFingerprint, Input: transcript.AdmittedInput(arguments),
 		}
 		var reused bool
 		var err error

@@ -2,12 +2,10 @@ package sessions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -15,47 +13,33 @@ import (
 )
 
 type workspaceResolver interface {
-	ResolveExistingDir(path string) (string, error)
+	Bind(path string) (session.Workspace, error)
 	Inspect(path string) (workspaceapp.DirectoryInspection, error)
 }
 
 type Patch struct {
-	Title            *string
-	ModelSelection   flamemodel.Patch
-	WorkspacePath    *string
-	Project          *identity.ProjectID
-	Favorite         *bool
-	Isolated         *bool
-	ExpectedRevision uint64
+	Title     *string
+	Workspace *session.Workspace
+	Project   *identity.ProjectID
+	Isolated  *bool
+	Version   string
 }
 
 // A Run reads the Project with the workspace whenever a Segment opens, so
 // both change only while no Run can observe them.
 func (p Patch) changesRunScope() bool {
-	return p.WorkspacePath != nil || p.Isolated != nil || p.Project != nil
+	return p.Workspace != nil || p.Isolated != nil || p.Project != nil
 }
 
 func (p Patch) clone() Patch {
 	if p.Title != nil {
 		p.Title = new(*p.Title)
 	}
-	if p.ModelSelection.Provider != nil {
-		p.ModelSelection.Provider = new(*p.ModelSelection.Provider)
-	}
-	if p.ModelSelection.Model != nil {
-		p.ModelSelection.Model = new(*p.ModelSelection.Model)
-	}
-	if p.ModelSelection.ReasoningEffort != nil {
-		p.ModelSelection.ReasoningEffort = new(*p.ModelSelection.ReasoningEffort)
-	}
-	if p.WorkspacePath != nil {
-		p.WorkspacePath = new(*p.WorkspacePath)
+	if p.Workspace != nil {
+		p.Workspace = new(*p.Workspace)
 	}
 	if p.Project != nil {
 		p.Project = new(*p.Project)
-	}
-	if p.Favorite != nil {
-		p.Favorite = new(*p.Favorite)
 	}
 	if p.Isolated != nil {
 		p.Isolated = new(*p.Isolated)
@@ -67,22 +51,35 @@ func (c *Coordinator) Get(ctx context.Context, id identity.SessionID) (session.S
 	return c.sessions.Get(ctx, id)
 }
 
-func (c *Coordinator) Create(ctx context.Context, title, cwd string, project identity.ProjectID, complete operation.Reply[View]) error {
-	workspace, release, err := c.bindWorkspace(cwd)
+func (c *Coordinator) RequireWorkspace(bound session.Workspace) error {
+	if bound.Empty() {
+		return session.ErrBindingInvalid
+	}
+	observed, err := c.paths.Bind(bound.Path())
+	if err != nil {
+		return err
+	}
+	if observed != bound {
+		return workspaceapp.ErrCWDUnavailable
+	}
+	return nil
+}
+
+func (c *Coordinator) Create(ctx context.Context, draft session.Draft, complete operation.Reply[Info]) error {
+	release, err := c.claimWorkspace(draft.Workspace)
 	if err != nil {
 		return err
 	}
 	defer release()
-	created, err := c.newSession(ctx, session.Draft{ID: c.newID(), Title: title, Workspace: workspace, Project: project})
+	created, err := c.PrepareOpening(ctx, draft)
 	if err != nil {
 		return err
 	}
-	view, err := c.view(CatalogEntry{Session: created})
-	if err != nil {
-		return err
-	}
-	if err := complete(ctx, func(tx context.Context) (View, error) {
-		return view, c.sessions.Insert(tx, created)
+	if err := complete(ctx, func(tx context.Context) (Info, error) {
+		if err := c.sessions.Insert(tx, created); err != nil {
+			return Info{}, err
+		}
+		return c.Info(tx, created.ID())
 	}); err != nil {
 		return err
 	}
@@ -90,40 +87,15 @@ func (c *Coordinator) Create(ctx context.Context, title, cwd string, project ide
 	return nil
 }
 
-func (c *Coordinator) PrepareOpening(ctx context.Context, opening runs.SessionOpening, selection flamemodel.Selection) (session.Session, error) {
-	_, err := c.Get(ctx, opening.SessionID)
-	if err == nil {
-		return session.Session{}, fmt.Errorf("%w: new opening Session already exists", session.ErrInvalid)
-	}
-	if !errors.Is(err, session.ErrNotFound) {
-		return session.Session{}, err
-	}
-	workspace, err := c.resolveSessionWorkspace(opening.CWD)
-	if err != nil {
-		return session.Session{}, err
-	}
-	return c.newSession(ctx, session.Draft{
-		ID: opening.SessionID, Title: opening.Title, Workspace: workspace, Project: opening.Project, Selection: selection,
-	})
-}
-
 func (c *Coordinator) DefaultModelSelection() flamemodel.Selection {
 	return c.defaultModelSelection
 }
 
-func (c *Coordinator) newSession(ctx context.Context, draft session.Draft) (session.Session, error) {
+func (c *Coordinator) PrepareOpening(ctx context.Context, draft session.Draft) (session.Session, error) {
 	if err := c.requireProject(ctx, draft.Project); err != nil {
 		return session.Session{}, err
 	}
-	if !draft.Selection.Configured() {
-		draft.Selection = c.defaultModelSelection
-	}
-	if validateErr := draft.Selection.ValidateExact(); validateErr != nil {
-		return session.Session{}, fmt.Errorf("sessions: initial model selection: %w", validateErr)
-	}
-	if admitErr := c.models.AdmitSelection(ctx, draft.Selection); admitErr != nil {
-		return session.Session{}, fmt.Errorf("sessions: initial model selection is not admitted: %w", admitErr)
-	}
+	draft.ID = c.newID()
 	draft.CreatedAt = c.now()
 	return session.New(draft)
 }
@@ -138,16 +110,50 @@ func (c *Coordinator) requireProject(ctx context.Context, id identity.ProjectID)
 	return err
 }
 
-func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch Patch, complete operation.Reply[View]) error {
+func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, version string, model *flamemodel.Selection, limit *int64, complete operation.Reply[session.Defaults]) error {
+	current, err := c.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	next, err := current.Defaults().Change(version, model, limit)
+	if err != nil {
+		return err
+	}
+	if model != nil && model.Configured() {
+		if err := c.models.AdmitSelection(ctx, *model); err != nil {
+			return fmt.Errorf("sessions: model selection is not admitted: %w", err)
+		}
+	}
+	if err := complete(ctx, func(tx context.Context) (session.Defaults, error) {
+		return c.sessions.SetDefaults(tx, id, next)
+	}); err != nil {
+		return err
+	}
+	c.publishSessionMoved(id)
+	return nil
+}
+
+func (c *Coordinator) SetFavorite(ctx context.Context, id identity.SessionID, next Preferences, complete operation.Reply[Preferences]) error {
+	if next.Version == "" {
+		return session.ErrInvalid
+	}
+	if err := complete(ctx, func(tx context.Context) (Preferences, error) {
+		return c.sessions.SetFavorite(tx, id, next)
+	}); err != nil {
+		return err
+	}
+	c.publishSessionMoved(id)
+	return nil
+}
+
+func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch Patch, complete operation.Reply[CatalogEntry]) error {
 	patch = patch.clone()
-	var workspace *session.Workspace
-	if patch.WorkspacePath != nil {
-		resolved, release, err := c.bindWorkspace(*patch.WorkspacePath)
+	if patch.Workspace != nil && !patch.Workspace.Empty() {
+		release, err := c.claimWorkspace(*patch.Workspace)
 		if err != nil {
 			return err
 		}
 		defer release()
-		workspace = &resolved
 	}
 	if patch.Project != nil {
 		if err := c.requireProject(ctx, *patch.Project); err != nil {
@@ -161,61 +167,50 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 		}
 		defer releaseSession()
 	}
-	current, err := c.Get(ctx, id)
+	entry, err := c.sessions.CatalogEntry(ctx, id)
 	if err != nil {
 		return err
 	}
-	selection, err := c.admittedSelection(ctx, patch.ModelSelection, current.Selection())
-	if err != nil {
-		return err
+	if patch.Version != entry.Version() {
+		return session.ErrRevisionConflict
 	}
-	updated, changed, err := current.Edit(patch.ExpectedRevision, session.Patch{
-		Title: patch.Title, Selection: selection, Workspace: workspace,
-		Project: patch.Project, Favorite: patch.Favorite, Isolated: patch.Isolated,
+	current := entry.Session
+	updated, changed, err := current.Apply(session.Patch{
+		Title: patch.Title, Workspace: patch.Workspace, Project: patch.Project, Isolated: patch.Isolated,
 	}, c.now())
 	if err != nil {
 		return err
 	}
 	if !changed {
-		return complete(ctx, func(tx context.Context) (View, error) {
-			return c.View(tx, id)
+		return complete(ctx, func(tx context.Context) (CatalogEntry, error) {
+			latest, err := c.sessions.CatalogEntry(tx, id)
+			if err == nil && latest.Version() != patch.Version {
+				return CatalogEntry{}, session.ErrRevisionConflict
+			}
+			return latest, err
 		})
 	}
 	replacement, err := session.NextReplacement(current, updated)
 	if err != nil {
 		return fmt.Errorf("sessions: prepare Session replacement: %w", err)
 	}
+	if replacement.ChangesBinding() {
+		if err := c.sessions.CheckBinding(ctx, id); err != nil {
+			return err
+		}
+	}
 	if !current.SharesExecutionPolicy(updated) {
 		if err := c.retireExecutionPolicy(id); err != nil {
 			return err
 		}
 	}
-	inspection, err := c.inspectWorkspace(updated.Workspace().Path())
-	if err != nil {
-		return err
-	}
-	if err := complete(ctx, func(tx context.Context) (View, error) {
-		entry, err := c.sessions.SaveCatalogEntry(tx, replacement)
-		return sessionView(entry, inspection), err
+	if err := complete(ctx, func(tx context.Context) (CatalogEntry, error) {
+		return c.sessions.SaveCatalogEntry(tx, replacement, entry.HistoryID)
 	}); err != nil {
 		return err
 	}
 	c.publishSessionMoved(id)
 	return nil
-}
-
-func (c *Coordinator) admittedSelection(ctx context.Context, patch flamemodel.Patch, current flamemodel.Selection) (*flamemodel.Selection, error) {
-	if patch.Empty() {
-		return nil, nil
-	}
-	resolved, err := patch.Apply(current)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.models.AdmitSelection(ctx, resolved); err != nil {
-		return nil, fmt.Errorf("sessions: model selection is not admitted: %w", err)
-	}
-	return &resolved, nil
 }
 
 // A committed execution-policy change must not inherit processes, context evidence
@@ -232,18 +227,6 @@ func (c *Coordinator) retireExecutionPolicy(id identity.SessionID) error {
 	return nil
 }
 
-func (c *Coordinator) resolveSessionWorkspace(path string) (session.Workspace, error) {
-	resolved, err := c.paths.ResolveExistingDir(path)
-	if err != nil {
-		return session.Workspace{}, err
-	}
-	workspace, err := session.NewWorkspace(resolved)
-	if err != nil {
-		return session.Workspace{}, fmt.Errorf("sessions: resolved workspace: %w", err)
-	}
-	return workspace, nil
-}
-
 func (c *Coordinator) bindWorkspace(path string) (session.Workspace, func(), error) {
 	release, acquired, err := c.admissions.AcquireWorkspaceBinding(path)
 	if err != nil {
@@ -253,10 +236,22 @@ func (c *Coordinator) bindWorkspace(path string) (session.Workspace, func(), err
 		return session.Workspace{}, nil, fmt.Errorf("%w: %q is being released", workspaceapp.ErrCWDUnavailable, path)
 	}
 	// Keep the checkout present from directory validation through the Session commit.
-	workspace, err := c.resolveSessionWorkspace(path)
+	workspace, err := c.paths.Bind(path)
 	if err != nil {
 		release()
 		return session.Workspace{}, nil, err
 	}
 	return workspace, release, nil
+}
+
+func (c *Coordinator) claimWorkspace(bound session.Workspace) (func(), error) {
+	current, release, err := c.bindWorkspace(bound.Path())
+	if err != nil {
+		return nil, err
+	}
+	if current != bound {
+		release()
+		return nil, workspaceapp.ErrCWDUnavailable
+	}
+	return release, nil
 }

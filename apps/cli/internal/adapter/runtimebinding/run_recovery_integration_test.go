@@ -52,7 +52,11 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	t.Setenv("FLAME_BASEURL", provider.URL)
 	workspace := disttest.TempDirectory(t)
 	connection := openIntegrationRuntime(t, workspace)
-	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeYolo); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeYolo, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := connection.CreateSession(t.Context(), workspace)
@@ -129,7 +133,11 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	t.Setenv("FLAME_BASEURL", provider.URL)
 
 	connection := openIntegrationRuntime(t, disttest.TempDirectory(t))
-	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := connection.CreateSession(t.Context(), disttest.TempDirectory(t))

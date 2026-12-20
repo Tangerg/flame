@@ -38,20 +38,24 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
-	failed := r.Endpoint().Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, protocol.CallMetadata{IdempotencyKey: "without-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("absent provider = %v", failed.Failure)
-	}
+	empty := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, "without-provider").(*protocol.SessionInfo)
+	start := protocol.StartRunRequest{Target: existingTarget(empty), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Use the configured provider."}}}
+	r.mustFail(delivery.RunsStart, start, "start-without-provider", protocol.ErrModelUnavailable)
 	installed := activateModelProviders(r)
-	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "historical session"}, "with-provider")
+	historical := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "historical session"}, "with-provider").(*protocol.SessionInfo)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-provider")
-	failed = r.Endpoint().Invoke(t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "disabled provider"}, protocol.CallMetadata{IdempotencyKey: "without-enabled-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	if !errors.Is(failed.Failure, protocol.ErrPluginUnavailable) {
-		t.Fatalf("disabled provider = %v", failed.Failure)
+	start.Target = existingTarget(historical)
+	r.mustFail(delivery.RunsStart, start, "start-without-enabled-provider", protocol.ErrModelUnavailable)
+	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
+	expected := map[string]string{empty.ID: empty.Title, historical.ID: historical.Title}
+	for _, current := range page.Data {
+		if title, found := expected[current.ID]; !found || current.Title != title || current.LastActivityAt != current.CreatedAt {
+			t.Fatalf("rejected opening changed history: %+v", current)
+		}
+		delete(expected, current.ID)
 	}
-	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.Session])
-	if len(page.Data) != 1 || page.Data[0].Title != "historical session" {
-		t.Fatalf("provider withdrawal changed history: %+v", page.Data)
+	if len(expected) != 0 {
+		t.Fatalf("provider withdrawal removed sessions: %v", expected)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-provider-again")
 	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "enabled again"}, "with-reenabled-provider")
@@ -106,13 +110,13 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Provider: "openai-compatible", BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &endpoint}, APIKey: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &key}}, command)
 	}
 	configure(original.URL, "original-key", "configure-original")
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, "create-original").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, "create-original").(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "ask before continuing", "start-original", protocol.InterruptQuestion)
-	waiting := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+	waiting := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if waiting.Status != protocol.RunStatusWaiting || calls.Load() != 1 {
 		t.Fatalf("run did not retain its original wait: %+v calls=%d", waiting, calls.Load())
 	}
-	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "remove-captured-provider", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
+	blocked := r.Endpoint().Invoke(t.Context(), delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, protocol.CallMetadata{IdempotencyKey: "remove-captured-provider"})
 	if !errors.Is(blocked.Failure, protocol.ErrPluginInUse) {
 		t.Fatalf("waiting provider was not retained: %v", blocked.Failure)
 	}
@@ -121,16 +125,10 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 	if _, err := r.application.delivery.Models.ListProviders(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	pending := r.pendingInterrupt(runID, protocol.InterruptQuestion)
-	r.resumeRun(protocol.ResumeRunRequest{
-		RunID: runID,
-		Responses: []protocol.InterruptResponse{{
-			ItemID:   pending.ItemID,
-			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
-		}},
-	}, "resume-original", protocol.InterruptQuestion)
-	finished := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || calls.Load() != 2 || replacementCalls.Load() != 0 {
+	pending := r.pendingRequest(runID, protocol.InterruptQuestion)
+	r.respond(replyTo(pending, "Yes"), "resume-original", protocol.InterruptQuestion)
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || calls.Load() != 2 || replacementCalls.Load() != 0 {
 		t.Fatalf("original provider was replaced or repeated: %+v original=%d replacement=%d", finished, calls.Load(), replacementCalls.Load())
 	}
 }
@@ -140,7 +138,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	first := activateModelProviders(r)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Work with the available provider"}, "provider-session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Work with the available provider"}, "provider-session").(*protocol.SessionInfo)
 	other := r.installAndInspect(filepath.Join(firstPartyPackages, "providers"), "other-install")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: other.ID, Enabled: true}, "other-enable")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: extension.ModelProviderRole("openai"), InstallationID: other.ID, Contribution: "model-provider"}, "other-openai")
@@ -158,16 +156,13 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	}, "configure-available-provider")
 	memory := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 	ctx := protocolLifecycleContext(t.Context())
-	started, events, err := r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID, Provider: "openai", Model: completedResponsesModel,
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish this run."}},
-	})
+	started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish this run."}}, &protocol.RunOptions{Model: &protocol.SessionModel{Provider: "openai", Model: completedResponsesModel}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "Run with the utility provider withdrawn")
-	finished, err := r.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	awaitBoundary(t, events, "Run with the utility provider withdrawn")
+	finished, err := r.api.GetRun(ctx, getRunRequest(t, r.api, started.RunID))
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run using the available provider = %+v, %v", finished, err)
 	}
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: memory.ID}, "remove-memory-after-run")
@@ -203,10 +198,10 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
-		params    *protocol.GenerationParams
+		params    *protocol.RunOptions
 		wantSteps int
 	}{
-		{name: "preparation refused", params: &protocol.GenerationParams{Stop: []string{"end"}}},
+		{name: "preparation refused", params: &protocol.RunOptions{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}},
 		{name: "dispatched without a response", wantSteps: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -217,24 +212,20 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, events, err := runtime.api.StartRun(protocolLifecycleContext(ctx), protocol.StartRunRequest{
-				SessionID: session.ID,
-				Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
-				Params:    test.params,
-			})
+			started, events, err := runtime.api.startObserved(protocolLifecycleContext(ctx), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, test.params)
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForRunEvents(t, collectRunEvents(events), "model exchange to settle")
-			settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || settled.Status != protocol.RunStatusFinished || settled.Outcome == nil {
+			awaitBoundary(t, events, "model exchange to settle")
+			settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil {
 				t.Fatalf("Run did not settle: %+v, %v", settled, err)
 			}
-			if !wantDispatch && settled.Outcome.Type != runoutcome.Failed {
-				t.Fatalf("preparation refusal outcome = %+v, want failed", settled.Outcome)
+			if !wantDispatch && settled.Run.Outcome.Kind != runoutcome.Failed {
+				t.Fatalf("preparation refusal outcome = %+v, want failed", settled.Run.Outcome)
 			}
-			if settled.Metrics.Steps != test.wantSteps || (len(settled.Outcome.UnresolvedEffects) != 0) != wantDispatch {
-				t.Fatalf("Run metrics = %+v, outcome = %+v", settled.Metrics, settled.Outcome)
+			if settled.Steps != test.wantSteps || (len(settled.Run.Outcome.Unresolved) != 0) != wantDispatch {
+				t.Fatalf("Run metrics = %+v, outcome = %+v", settled, settled.Run.Outcome)
 			}
 			calls, err := runtime.api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
 			if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed {
@@ -299,20 +290,17 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := runtime.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Answer the question."}},
-	})
+	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Answer the question."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "inconsistent provider stream to settle")
-	settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || settled.Status != protocol.RunStatusFinished || settled.Outcome == nil || settled.Outcome.Type != runoutcome.Failed {
+	awaitBoundary(t, events, "inconsistent provider stream to settle")
+	settled, err := runtime.api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || settled.Run.Status != protocol.RunStatusFinished || settled.Run.Outcome == nil || settled.Run.Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("Run accepted an inconsistent receipt: %+v, %v", settled, err)
 	}
-	if dispatched.Load() != 1 || settled.Metrics.Steps != 1 || len(settled.Outcome.UnresolvedEffects) != 1 {
-		t.Fatalf("dispatches = %d, metrics = %+v, outcome = %+v", dispatched.Load(), settled.Metrics, settled.Outcome)
+	if dispatched.Load() != 1 || settled.Steps != 1 || len(settled.Run.Outcome.Unresolved) != 1 {
+		t.Fatalf("dispatches = %d, metrics = %+v, outcome = %+v", dispatched.Load(), settled, settled.Run.Outcome)
 	}
 	calls, err := runtime.api.ListModelInvocations(ctx, protocol.ListModelInvocationsRequest{RunID: started.RunID})
 	if err != nil || len(calls.Data) != 1 || calls.Data[0].State != protocol.ModelInvocationFailed || calls.Data[0].KnownResponse != "" {
@@ -360,10 +348,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = r.api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Start with the selected provider."}},
-	})
+	_, _, err = r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start with the selected provider."}}, nil)
 	if err == nil || !strings.Contains(err.Error(), "original construction identity changed") {
 		t.Fatalf("opening accepted the changed construction identity: %v", err)
 	}

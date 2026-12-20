@@ -4,7 +4,8 @@ import type { PluginComponent, ComponentContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { createFlameClient, createHttpTransport } from "@flame/runtime-client";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { PROTOCOL_VERSION, createFlameClient, createHttpTransport } from "@flame/runtime-client";
 import { canonicalJSON, parseJSON, stringifyJSON } from "@frame/sdk/json";
 import type { CallPluginRequest, ServerCapabilities } from "@flame/runtime-client/wire";
 import { CAPABILITY_JSON } from "../../../../plugins/computer/component/methods.generated";
@@ -35,7 +36,13 @@ const styles = stylex.create({
   frame: { display: "flex", height: "100dvh", minHeight: 0, minWidth: 0 },
 });
 
-function ConsoleFixture({ Computer, context }: { Computer: PluginComponent; context: ComponentContext }) {
+function ConsoleFixture({
+  Computer,
+  context,
+}: {
+  Computer: PluginComponent;
+  context: ComponentContext;
+}) {
   return <Computer context={context} locale={useLocale()} />;
 }
 
@@ -46,7 +53,7 @@ type Receipt = ReceiptEvidence & {
 };
 
 function frame(value: unknown) {
-  return `event: message\ndata: ${JSON.stringify(value)}\n\n`;
+  return `event: rpc\ndata: ${JSON.stringify(value)}\n\n`;
 }
 
 async function digestJSON(value: unknown) {
@@ -293,6 +300,11 @@ export async function createComputerConsoleFixture(requestedState: string | null
       return receipt && record(receipt);
     },
   };
+  const scope = "idp_" + "4".repeat(32);
+  const identityHeaders = {
+    [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
+    [HTTP_HEADERS.scope]: scope,
+  };
   const streamResponse = (id: string | number, signal: AbortSignal | null | undefined) => {
     let stream: ReadableStreamDefaultController<Uint8Array>;
     const remove = () => {
@@ -312,21 +324,42 @@ export async function createComputerConsoleFixture(requestedState: string | null
           signal?.removeEventListener("abort", remove);
         },
       }),
-      { headers: { "Content-Type": "text/event-stream" } },
+      { headers: { ...identityHeaders, "Content-Type": "text/event-stream" } },
     );
   };
   const transport = createHttpTransport({
     baseUrl: "https://computer-fixture.invalid",
+    expectedRuntimeStore: scope,
     fetch: async (_url, init) => {
       const request = JSON.parse(init!.body as string) as {
         id: string | number;
         method: string;
-        params: CallPluginRequest;
+        params: CallPluginRequest & { _command?: { key: string } };
       };
       const params = request.params;
-      const key = new Headers(init!.headers).get("Idempotency-Key");
+      const key = params._command?.key;
       const success = (result: unknown) =>
-        Response.json({ jsonrpc: "2.0", id: request.id, result });
+        Response.json(
+          {
+            jsonrpc: "2.0",
+            id: request.id,
+            result: key
+              ? {
+                  state: "done",
+                  receipt: {
+                    scope,
+                    key,
+                    method: request.method,
+                    requestId: String(request.id),
+                    decidedAt: new Date().toISOString(),
+                    refs: [],
+                  },
+                  value: result,
+                }
+              : result,
+          },
+          { headers: identityHeaders },
+        );
       const output = (value: unknown) => success({ output: stringifyJSON(value) });
       if (request.method === "plugins.getCommand") {
         return success(commands.get((params as unknown as { key: string }).key));
@@ -478,7 +511,15 @@ export async function createComputerConsoleFixture(requestedState: string | null
     capabilities: () =>
       ({
         features: { plugins: { enabled: true } },
-        limits: { idempotency: { namespace: "idp_" + "4".repeat(32), retentionSeconds: 3600 } },
+        scope,
+        limits: {
+          waitMs: 30000,
+          requestBytes: 4194304,
+          archiveBytes: "67108864",
+          stagingMs: 3600000,
+          uploadBytes: { attachment: "67108864", restore: "67108864", package: "67108864" },
+          receiptMs: 3600000,
+        },
       }) as unknown as ServerCapabilities,
   });
   const context: ComponentContext = {

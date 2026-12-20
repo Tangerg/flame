@@ -8,10 +8,12 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type ReleaseStore struct {
+	frame       sqlite.Store
 	db          *database
 	mu          sync.Mutex
 	projections map[framevalue.Digest]releaseProjection
@@ -21,8 +23,8 @@ type releaseProjection struct {
 	release     plugin.Release
 }
 
-func newReleaseStore(db *database) *ReleaseStore {
-	return &ReleaseStore{db: db, projections: make(map[framevalue.Digest]releaseProjection)}
+func newReleaseStore(db *database, frame sqlite.Store) *ReleaseStore {
+	return &ReleaseStore{db: db, frame: frame, projections: make(map[framevalue.Digest]releaseProjection)}
 }
 
 func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugin.Release, error) {

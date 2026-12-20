@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,13 +13,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
-	"github.com/Tangerg/flame/sdk/go/runevent"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.T) {
+func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := chat.ModelFunc(questionContractScript)
@@ -30,99 +28,73 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
 
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "ask for the contract"}}})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "ask for the contract"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range events {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-	if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+	awaitBoundary(t, events, "question ready")
+	pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+	if err != nil || len(pending.Data) != 1 {
 		t.Fatalf("pending = %+v, %v", pending, err)
 	}
-	interrupt := pending.Data[0].Interrupts[0]
-	definition := interrupt.Payload.Question
-	fields := make([]questioncontract.Field, len(definition.Fields))
-	for i, field := range definition.Fields {
-		labels := make([]string, len(field.Options))
-		for j, option := range field.Options {
-			labels[j] = option.Label
-		}
-		fields[i] = questioncontract.Field{Kind: questioncontract.Kind(field.Type), Options: labels, Multiple: field.Multiple, AllowCustom: field.AllowCustom}
+	question := pending.Data[0]
+	fields := question.Options.Fields
+	if len(fields) != 3 || fields[0].Kind != protocol.FieldText || fields[1].Kind != protocol.FieldSingle || fields[2].Kind != protocol.FieldMulti || len(fields[1].Choices) != 2 || len(fields[2].Choices) != 2 || fields[2].Choices[0].Label != "unit" || !fields[2].AllowCustom {
+		t.Fatalf("invalid question fields: %+v", fields)
 	}
-	contract, err := questioncontract.New(fields)
-	if err != nil {
-		t.Fatal(err)
+	first, second, third := fields[0].ID, fields[1].ID, fields[2].ID
+	choice := fields[2].Choices[0].ID
+	requestFor := func(values ...protocol.Value) protocol.RespondRunRequest {
+		request := decision(question, protocol.DecisionAnswer)
+		request.Answers[0].Values = values
+		return request
 	}
-	requestFor := func(answers [][]string) protocol.ResumeRunRequest {
-		return protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{ItemID: interrupt.ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: answers}}}}
-	}
-	for i, answers := range [][][]string{
-		nil, {{}}, {{"a", "b"}, {}, {}}, {{" "}, {}, {}},
-		{{}, {"linux", "darwin"}, {}}, {{}, {" linux"}, {}},
-		{{}, {}, {"one", "two"}}, {{}, {}, {"unit", "unit"}}, {{}, {}, {"custom "}},
+	for index, values := range [][]protocol.Value{
+		{{FieldID: first}},
+		{{FieldID: first}, {FieldID: first}, {FieldID: third}},
+		{{FieldID: first, Text: new(" ")}, {FieldID: second}, {FieldID: third}},
+		{{FieldID: first}, {FieldID: second, ChoiceIDs: []string{fields[1].Choices[0].ID, fields[1].Choices[1].ID}}, {FieldID: third}},
+		{{FieldID: first}, {FieldID: second, ChoiceID: "linux"}, {FieldID: third}},
+		{{FieldID: first}, {FieldID: second}, {FieldID: third, ChoiceIDs: []string{"unknown"}}},
+		{{FieldID: first}, {FieldID: second}, {FieldID: third, ChoiceIDs: []string{choice, choice}}},
+		{{FieldID: first}, {FieldID: second}, {FieldID: third, ChoiceIDs: []string{}, CustomText: new("custom ")}},
 	} {
-		local := contract.Validate(answers)
-		if local == nil {
-			t.Fatalf("invalid fixture passed the public contract: %q", answers)
-		}
-		options.IdempotencyKey = fmt.Sprintf("invalid-question-%d", i)
-		result := host.Endpoint().Invoke(ctx, delivery.RunsResume, requestFor(answers), options)
-		if result.Failure == nil {
-			t.Fatalf("invalid answers reached execution: %q", answers)
-		}
-		constraint, ok := errors.AsType[*protocol.ConstraintError](result.Failure)
-		if !ok || len(constraint.Fields) != 1 {
-			t.Fatalf("failure has no single field location: %v", result.Failure)
-		}
-		want := "responses[0].response.answers"
-		if field, ok := errors.AsType[*questioncontract.FieldError](local); ok {
-			want += fmt.Sprintf("[%d]", field.Index)
-		}
-		if constraint.Fields[0].Field != want {
-			t.Fatalf("field = %q, public contract wants %q", constraint.Fields[0].Field, want)
+		options.IdempotencyKey = fmt.Sprintf("invalid-question-%d", index)
+		result := host.Endpoint().Invoke(ctx, delivery.RunsRespond, requestFor(values...), options)
+		if !errors.Is(result.Failure, protocol.ErrAnswerInvalid) {
+			t.Fatalf("invalid field %d: got %v, want answer_invalid", index, result.Failure)
 		}
 	}
-	accepted := [][]string{{}, {}, {"unit", "custom, one"}}
+	accepted := []protocol.Value{{FieldID: first}, {FieldID: second}, {FieldID: third, ChoiceIDs: []string{choice}, CustomText: new("custom, one")}}
 	options.IdempotencyKey = "accept-question-skips"
-	result := host.Endpoint().Invoke(ctx, delivery.RunsResume, requestFor(accepted), options)
+	watch := observeBefore(t, ctx, api, session.ID)
+	watch.rootID = started.RunID
+	result := host.Endpoint().Invoke(ctx, delivery.RunsRespond, requestFor(accepted...), options)
 	if result.Failure != nil {
 		t.Fatal(result.Failure)
 	}
-	completed := false
-	assertQuestion := func(question *protocol.Question) {
+	resolutions := result.Value.(*protocol.Responded).Resolutions
+	if len(resolutions) != 1 || resolutions[0].RequestID != question.ID || !reflect.DeepEqual(resolutions[0].Values, accepted) {
+		t.Fatalf("resolved answers: %+v", resolutions)
+	}
+	assertQuestion := func(items []protocol.Item) {
 		t.Helper()
-		if question == nil || question.Answers == nil || len(question.Answers) != 3 || len(question.Answers[0]) != 0 || len(question.Answers[1]) != 0 || !slices.Equal(question.Answers[2], accepted[2]) {
-			t.Fatalf("accepted question = %+v", question)
+		for _, item := range items {
+			if item.Kind == protocol.ItemQuestion && item.State == protocol.ItemSettled && len(item.Body.Decisions) == 1 && reflect.DeepEqual(item.Body.Decisions[0].Values, accepted) {
+				return
+			}
 		}
+		t.Fatalf("committed answer lost explicit skips: %+v", items)
 	}
-	for value, err := range result.Events {
-		if err != nil {
-			t.Fatal(err)
-		}
-		event, ok := value.(protocol.RunEvent)
-		if !ok {
-			t.Fatalf("resume event type = %T", value)
-		}
-		if event.Event.Type == runevent.ItemCompleted && event.Event.Item != nil && event.Event.Item.Question != nil && event.Event.Item.Question.Answers != nil {
-			assertQuestion(event.Event.Item.Question)
-			completed = true
-		}
+	complete := awaitBoundary(t, watch, "question resolved")
+	if last := complete.Info.Current.Latest; last == nil || last.Outcome == nil || last.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("model did not accept selected values: %+v", last)
 	}
-	if !completed {
-		t.Fatal("accepted skip did not appear in the completion stream")
-	}
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
-		t.Fatalf("question results did not reach the model: %+v, %v", finished, err)
-	}
+	assertQuestion(complete.Items)
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -130,34 +102,25 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, cold := buildProtocolRuntime(t, protocolRuntimeConfig(t, reopened, model), home)
-	assertItems := func(api *delivery.Handler, scope protocol.ItemListScope) {
+	restarted, cold := buildProtocolRuntime(t, protocolRuntimeConfig(t, reopened, model), home)
+	assertItems := func(key protocol.SessionKey, runID string) {
 		t.Helper()
-		items, err := api.ListItems(ctx, protocol.ListItemsRequest{Scope: scope})
+		items, err := cold.ListItems(ctx, protocol.ListItemsRequest{SessionKey: key, RunID: runID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		found := false
-		for _, item := range items.Data {
-			if item.Question != nil {
-				assertQuestion(item.Question)
-				found = true
-			}
-		}
-		if !found {
-			t.Fatal("accepted question is absent from history")
-		}
+		assertQuestion(items.Data)
 	}
-	assertItems(cold, protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: started.RunID})
+	assertItems(started.SessionKey, started.RunID)
 	exported, err := cold.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
 	if err != nil || exported.Artifact == nil {
 		t.Fatalf("export = %+v, %v", exported, err)
 	}
-	imported, err := callSessionImport(ctx, second.Endpoint(), *exported.Artifact)
+	imported, err := callSessionImport(ctx, restarted.Endpoint(), *exported.Artifact)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertItems(cold, protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: imported.Session.ID})
+	assertItems(imported.Session.Key(), "")
 }
 
 // questionContractScript asks one text, one single-choice and one multi-select

@@ -9,17 +9,17 @@ import (
 )
 
 func registerDiffUnions(s *Shapes) {
-	s.union(UnionSpec{GoType: typeOf[protocol.Diff](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.Diff](), Variants: []VariantSpec{
 		{Tag: string(protocol.DiffFormatRows), Required: []string{"baseline", "rows"}},
 		{Tag: string(protocol.DiffFormatRaw), Required: []string{"baseline", "patch"}},
 		{Tag: string(protocol.DiffFormatVisual), Required: []string{"baseline", "visual"}},
 	}})
-	s.union(UnionSpec{GoType: typeOf[protocol.DiffBaseline](), Variants: []VariantSpec{
+	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.DiffBaseline](), Variants: []VariantSpec{
 		{Tag: "head", Required: []string{"commit"}},
 		{Tag: "mergeBase", Required: []string{"commit"}},
 		{Tag: "emptyTree"},
 	}})
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.DiffRow](),
 		Variants: []VariantSpec{
 			{Tag: string(protocol.DiffRowHunk), Required: []string{"text"}},
@@ -35,6 +35,12 @@ func registerDiffUnions(s *Shapes) {
 }
 
 func registerWorkspaceConditions(s *Shapes) {
+	s.union(UnionSpec{Discriminator: "kind", GoType: typeOf[protocol.Locator](), Variants: []VariantSpec{
+		{Tag: string(protocol.LocatorDefault)},
+		{Tag: string(protocol.LocatorHostPath), Required: []string{"path"}},
+		{Tag: string(protocol.LocatorRoot), Required: []string{"rootId"}, Optional: []string{"path"}},
+	}})
+
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.ReadFileRequest](),
 		Rules: []ConditionalRule{{
@@ -95,7 +101,6 @@ func registerWorkspaceValues(s *Shapes) {
 			{Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
 		},
 	})
-	nonEmpty[protocol.WorkspaceInfo](s, "repositoryRoot")
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.WorkspaceCheckout](),
 		Constraints: []FieldConstraint{
@@ -105,7 +110,7 @@ func registerWorkspaceValues(s *Shapes) {
 		},
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.WorkspaceSummary](),
+		GoType: typeOf[protocol.Workspace](),
 		Constraints: []FieldConstraint{
 			{Field: "name", Kind: ConstraintNonEmpty},
 			{Field: "sessionCount", Kind: ConstraintNonNegative},

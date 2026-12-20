@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"strings"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 	}
 	for _, tree := range trees {
 		owner := testsupport.Must(session.New(session.Draft{
-			ID: tree.sessionID, Workspace: testsupport.Must(session.NewWorkspace(cfg.defaultWorkspacePath)),
+			ID: tree.sessionID, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(cfg.defaultWorkspacePath)),
 			Selection: cfg.defaultSelection, CreatedAt: openedAt,
 		}))
 		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
@@ -36,7 +37,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
 			RunID: tree.rootID, SessionID: tree.sessionID,
 			SegmentID:      testsupport.MustSegmentID("seg_" + tree.callID),
-			ModelSelection: owner.Selection(), CreatedAt: openedAt,
+			ModelSelection: owner.Defaults().Selection, CreatedAt: openedAt,
 		}); err != nil {
 			t.Fatal(err)
 		}

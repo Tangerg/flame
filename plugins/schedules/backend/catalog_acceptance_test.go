@@ -30,7 +30,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	now := time.UnixMilli(1700000000634).UTC()
 	definition, err := schedule.New("sch_acceptance", schedule.Draft{
 		Instructions: "Review the workspace.", Cron: "* * * * *", TimeZone: "UTC", Enabled: true,
-	}, now.Add(-time.Hour))
+	}, "", now.Add(-time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,6 +42,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	accepted := make(map[string]schedule.RunReference)
 	capture := func(suffix, commandID string, firedAt time.Time) schedule.ManualRun {
 		t.Helper()
 		sessionID, err := identity.NewSession(suffix)
@@ -52,7 +53,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, err := definition.ManualRun(commandID, sessionID, runID, firedAt, invocation)
+		request, err := definition.ManualRun(commandID, firedAt, invocation)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,6 +63,7 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		if err := store.QueueManual(ctx, request); err != nil {
 			t.Fatal(err)
 		}
+		accepted[request.EventVersion()] = schedule.RunReference{SessionID: sessionID.String(), RunID: runID.String()}
 		return request
 	}
 	first := capture("zz", "manual-one", now)
@@ -75,12 +77,12 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 		}
 		return command
 	}
-	if err := store.AcceptManual(ctx, first, admissionFor(second)); err == nil {
+	if err := store.AcceptManual(ctx, first, accepted[first.EventVersion()], admissionFor(second)); err == nil {
 		t.Fatal("a different command acknowledged the first firing")
 	}
 	accept := func(request schedule.ManualRun) {
 		t.Helper()
-		if err := store.AcceptManual(ctx, request, admissionFor(request)); err != nil {
+		if err := store.AcceptManual(ctx, request, accepted[request.EventVersion()], admissionFor(request)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,8 +93,8 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 			t.Fatalf("catalog: %+v, %v", page, err)
 		}
 		row := page.Rows[0]
-		if row.Revision != revision || !row.LatestRun.FiredAt.Equal(want.FiredAt()) || row.LatestRun.RunID != want.RunID().String() || row.LatestRun.SessionID != want.SessionID().String() {
-			t.Fatalf("catalog revision %d latest %+v, want revision %d Run %s in Session %s", row.Revision, row.LatestRun, revision, want.RunID(), want.SessionID())
+		if row.Revision != revision || !row.LatestRun.FiredAt.Equal(want.FiredAt()) || row.LatestRun.RunID != accepted[want.EventVersion()].RunID || row.LatestRun.SessionID != accepted[want.EventVersion()].SessionID {
+			t.Fatalf("catalog revision %d latest %+v, want revision %d Run %s in Session %s", row.Revision, row.LatestRun, revision, accepted[want.EventVersion()].RunID, accepted[want.EventVersion()].SessionID)
 		}
 	}
 	accept(first)
@@ -122,21 +124,23 @@ func TestCatalogKeepsTheLastAcceptedIdentityAtTheSameFiringTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := current.Claim(cronSession, cronRun, now, invocation)
+	claim, err := current.Claim(now, invocation)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cronRef := schedule.RunReference{SessionID: cronSession.String(), RunID: cronRun.String()}
+	accepted[claim.Occurrence().EventVersion()] = cronRef
 	claimed, err := store.Claim(ctx, claim)
 	if err != nil || !claimed {
 		t.Fatalf("claim cron occurrence: %t, %v", claimed, err)
 	}
-	if err := store.AcceptOccurrence(ctx, claim.Occurrence()); err != nil {
+	if err := store.AcceptOccurrence(ctx, claim.Occurrence(), cronRef); err != nil {
 		t.Fatal(err)
 	}
 	assertLatest(claim.Occurrence(), 6)
 	last := capture("after-cron", "manual-last", now)
 	accept(last)
-	if err := store.AcceptOccurrence(ctx, claim.Occurrence()); err != nil {
+	if err := store.AcceptOccurrence(ctx, claim.Occurrence(), cronRef); err != nil {
 		t.Fatal(err)
 	}
 	assertLatest(last, 7)

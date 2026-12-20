@@ -40,6 +40,7 @@ function visualFeatureCapabilities(): Record<
 }
 
 export const VISUAL_CAPABILITIES: ServerCapabilities = {
+  scope: "idp_11111111111111111111111111111111",
   runEvents: [],
   runtimeTopics: [
     "files.changed",
@@ -50,7 +51,7 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
     "approvals.changed",
   ],
   features: visualFeatureCapabilities(),
-  streamingMethods: ["runtime.subscribe"],
+  streamingMethods: ["runtime.watch"],
   limits: {
     runReplay: { scope: "runtimeInstanceRootSegment", maxEvents: 2_048, maxBytes: 16_777_216 },
     runtimeSubscription: {
@@ -60,7 +61,12 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
       maxDirectoryEntries: 10000,
       maxFileBytes: 1048576,
     },
-    idempotency: { namespace: "idp_11111111111111111111111111111111", retentionSeconds: 86_400 },
+    waitMs: 30000,
+    requestBytes: 4194304,
+    archiveBytes: "67108864",
+    stagingMs: 3600000,
+    uploadBytes: { attachment: "67108864", restore: "67108864", package: "67108864" },
+    receiptMs: 86_400_000,
     mcpAuthorizationAttempts: { retentionSeconds: 600 },
   },
 };
@@ -68,7 +74,7 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
 export const VISUAL_RUNTIME_ENDPOINT = "https://visual.flame.test";
 export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
   "visual-runtime-connection",
-  VISUAL_CAPABILITIES.limits.idempotency.namespace,
+  VISUAL_CAPABILITIES.scope,
   VISUAL_RUNTIME_ENDPOINT,
 );
 

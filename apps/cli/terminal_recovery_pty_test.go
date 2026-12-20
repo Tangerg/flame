@@ -55,7 +55,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	profile := decodeCommandJSON[struct {
 		Discovery protocol.DiscoverResponse `json:"discovery"`
 	}](t, runTestBinary(t, binary, environment, "runtime", "info", "--json"), "runtime profile")
-	namespace := profile.Discovery.Capabilities.Limits.Idempotency.Namespace
+	namespace := profile.Discovery.Scope
 	openWorkbench := func() *workbench.Store {
 		t.Helper()
 		store, err := workbenchFactory(filepath.Join(home, "cli"))(

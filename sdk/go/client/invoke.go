@@ -17,6 +17,7 @@ type methodMeta struct {
 	Operation               operation
 	Result                  reflect.Type
 	Event                   reflect.Type
+	ReturnsDecision         bool
 	ResultNullable          bool
 	AcknowledgementMismatch func(parameters, result any) string
 }

@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	json "encoding/json/v2"
 	"errors"
+	"iter"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runevent"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -139,25 +141,25 @@ func waitForLiveCrashFile(
 	}
 }
 
-func assertRecoveredShellIncomplete(t *testing.T, runtime *flameruntime.Runtime, ctx context.Context, runID string) {
+func assertRecoveredShellIncomplete(t *testing.T, runtime *flameruntime.Runtime, ctx context.Context, run protocol.Run) {
 	t.Helper()
 	limit := 100
 	items, err := runtime.ListItems(ctx, protocol.ListItemsRequest{
-		Scope:     protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
+		SessionKey: run.Key(), RunID: run.ID, IncludeChildren: new(false),
 		PageQuery: protocol.PageQuery{Limit: &limit},
 	}, protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, item := range items.Data {
-		if item.Type == protocol.ItemTypeToolCall && item.Tool != nil && item.Tool.Name == "shell" {
-			if item.Status != protocol.ItemStatusIncomplete {
+		if item.Kind == protocol.ItemTool && item.Body.Tool != nil && item.Body.Tool.Name == "shell" {
+			if item.State != protocol.ItemFailed {
 				t.Fatalf("recovered shell Item = %+v, want incomplete", item)
 			}
 			return
 		}
 	}
-	t.Fatalf("recovered Run %s has no shell Item", runID)
+	t.Fatalf("recovered Run %s has no shell Item", run.ID)
 }
 
 func (f *liveDeepSeekFixture) config() flameruntime.Config {
@@ -185,30 +187,31 @@ func (f *liveDeepSeekFixture) pendingQuestion(
 	t *testing.T,
 	sessionID, runID string,
 	requestMeta protocol.RequestMeta,
-) protocol.PendingInterruptSet {
+) protocol.Request {
 	t.Helper()
-	interrupts, err := f.runtime.ListInterrupts(f.ctx, protocol.ListInterruptsRequest{
+	interrupts, err := f.runtime.ListRequests(f.ctx, protocol.ListRequestsRequest{RootRunID: runID,
 		SessionID: sessionID,
 	}, protocol.CallOptions{RequestMeta: requestMeta})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(interrupts.Data) != 1 || interrupts.Data[0].RootRunID != runID ||
-		len(interrupts.Data[0].Interrupts) != 1 ||
-		interrupts.Data[0].Interrupts[0].Type != protocol.InterruptQuestion ||
-		interrupts.Data[0].Interrupts[0].Payload == nil ||
-		interrupts.Data[0].Interrupts[0].Payload.Question == nil {
+		interrupts.Data[0].Kind != protocol.RequestQuestion || len(interrupts.Data[0].Options.Fields) != 1 || interrupts.Data[0].Options.Fields[0].Kind != protocol.FieldText || !interrupts.Data[0].Answer.Allowed {
 		t.Fatalf("pending interrupts = %+v, want one question for Run %s", interrupts.Data, runID)
 	}
 	return interrupts.Data[0]
 }
 
-func (f liveDeepSeekFixture) createSession(t *testing.T, title string) *protocol.Session {
+func (f liveDeepSeekFixture) createSession(t *testing.T, title string) *protocol.SessionInfo {
 	t.Helper()
+	workspace, err := f.runtime.ResolveWorkspace(f.ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: f.workspace}}, protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := f.runtime.CreateSession(f.ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: f.workspace},
-		Title:     title,
-	}, protocol.CommandOptions{})
+		WorkspaceID: workspace.ID,
+		Title:       title,
+	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,61 +221,93 @@ func (f liveDeepSeekFixture) createSession(t *testing.T, title string) *protocol
 type liveTurn struct {
 	finalText      string
 	compactionSeen bool
-	run            *protocol.RunRef
+	run            *protocol.RunDetail
+}
+
+func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string, meta protocol.RequestMeta) (*protocol.SessionInfo, iter.Seq2[protocol.SessionEvent, error]) {
+	t.Helper()
+	ctx, stop := context.WithCancel(f.ctx)
+	t.Cleanup(stop)
+	start, events, err := f.runtime.WatchSession(ctx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: sessionID}, Previews: new(false)}, protocol.SubscriptionOptions{RequestMeta: meta})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &start.View.Info, events
+}
+
+func liveTarget(info *protocol.SessionInfo) protocol.StartTarget {
+	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition.Token}
+}
+
+func liveBoundary(t *testing.T, events iter.Seq2[protocol.SessionEvent, error], runID string, waiting bool) *protocol.ViewChange {
+	t.Helper()
+	for event, err := range events {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Reset != nil {
+			t.Fatalf("unexpected reset: %+v", event.Reset)
+		}
+		if change := event.Change; change != nil && change.Info != nil {
+			current := change.Info.Current
+			if active := current.Active; waiting && active != nil && active.ID == runID && active.Status == protocol.RunStatusWaiting {
+				return change
+			}
+			if last := current.Latest; last != nil && last.ID == runID && last.Status == protocol.RunStatusFinished {
+				return change
+			}
+		}
+	}
+	t.Fatalf("session watch ended before %s settled", runID)
+	return nil
 }
 
 func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liveTurn {
 	t.Helper()
-
-	started, events, err := f.runtime.StartRun(f.ctx, protocol.StartRunRequest{
-		SessionID: sessionID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: prompt}},
+	info, events := f.observe(t, sessionID, protocol.RequestMeta{})
+	started, err := f.runtime.StartRun(f.ctx, protocol.StartRunRequest{
+		Target: liveTarget(info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}},
 	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	compactionSeen := false
-	var boundaryContextTokens *int64
-	for event, eventErr := range events {
-		if eventErr != nil {
-			t.Fatal(eventErr)
-		}
-		if event.Event.Type == runevent.ItemCompleted && event.Event.Item != nil &&
-			event.Event.Item.Type == protocol.ItemTypeCompaction {
-			compactionSeen = true
-		}
-		if event.RunID == started.RunID && event.Event.Type == runevent.SegmentFinished {
-			contextTokens := event.Event.Run.ContextTokens
-			boundaryContextTokens = &contextTokens
-		}
+	change := liveBoundary(t, events, started.RunID, false)
+	compactionSeen := slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+		return item.RunID == started.RunID && item.Kind == protocol.ItemCompaction
+	})
+	run := f.getCompletedRun(t, sessionID, started.RunID)
+	if last := change.Info.Current.Latest; last.Outcome == nil || last.Outcome.Kind != run.Run.Outcome.Kind || !last.FinishedAt.Equal(run.Run.FinishedAt) {
+		t.Fatalf("session boundary disagrees with completed run: %+v, %+v", last, run.Run)
 	}
-	run := f.getCompletedRun(t, started.RunID)
-	if boundaryContextTokens == nil {
-		t.Fatalf("Run %s stream omitted its final segment boundary", started.RunID)
-	}
-	if *boundaryContextTokens != run.ContextTokens {
-		t.Fatalf("Run %s final stream context = %d, cold Run context = %d", started.RunID, *boundaryContextTokens, run.ContextTokens)
-	}
-	return liveTurn{finalText: f.finalAnswer(t, started.RunID), compactionSeen: compactionSeen, run: run}
+	return liveTurn{finalText: f.finalAnswer(t, run.Run), compactionSeen: compactionSeen, run: run}
 }
 
-func (f liveDeepSeekFixture) getCompletedRun(t *testing.T, runID string) *protocol.RunRef {
+func (f liveDeepSeekFixture) runTarget(t *testing.T, sessionID, runID string) protocol.GetRunRequest {
 	t.Helper()
-	run, err := f.runtime.GetRun(f.ctx, protocol.GetRunRequest{RunID: runID}, protocol.CallOptions{})
+	info, err := f.runtime.GetSession(f.ctx, protocol.GetSessionRequest{SessionID: sessionID}, protocol.CallOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != protocol.RunStatusFinished || run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
+	return protocol.GetRunRequest{SessionKey: info.Key(), RunID: runID}
+}
+
+func (f liveDeepSeekFixture) getCompletedRun(t *testing.T, sessionID, runID string) *protocol.RunDetail {
+	t.Helper()
+	run, err := f.runtime.GetRun(f.ctx, f.runTarget(t, sessionID, runID), protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run %s = %+v, want completed", runID, run)
 	}
 	return run
 }
 
-func (f liveDeepSeekFixture) finalAnswer(t *testing.T, runID string) string {
+func (f liveDeepSeekFixture) finalAnswer(t *testing.T, run protocol.Run) string {
 	t.Helper()
 	limit := 100
 	items, err := f.runtime.ListItems(f.ctx, protocol.ListItemsRequest{
-		Scope:     protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID},
+		SessionKey: run.Key(), RunID: run.ID, IncludeChildren: new(false), Order: protocol.ItemOrderAsc,
 		PageQuery: protocol.PageQuery{Limit: &limit},
 	}, protocol.CallOptions{})
 	if err != nil {
@@ -280,26 +315,29 @@ func (f liveDeepSeekFixture) finalAnswer(t *testing.T, runID string) string {
 	}
 	for index := len(items.Data) - 1; index >= 0; index-- {
 		item := items.Data[index]
-		if item.Type != protocol.ItemTypeAgentMessage || item.Phase != protocol.MessagePhaseFinalAnswer {
+		if item.Kind != protocol.ItemAssistant || item.Body.Phase != protocol.MessagePhaseFinalAnswer {
 			continue
 		}
 		var text strings.Builder
-		for _, block := range item.Content {
-			if block.Type == protocol.ContentBlockText {
+		for _, block := range item.Body.Blocks {
+			if block.Kind == protocol.BlockText {
 				text.WriteString(block.Text)
 			}
 		}
 		return text.String()
 	}
-	t.Fatalf("Run %s has no final AgentMessage", runID)
+	t.Fatalf("Run %s has no final assistant message", run.ID)
 	return ""
 }
 
-func assertDeepSeekRun(t *testing.T, run *protocol.RunRef) {
+func assertDeepSeekRun(t *testing.T, run *protocol.RunDetail) {
 	t.Helper()
-	if run.Provider != "deepseek" || run.Model == "" || run.Metrics.Usage == nil ||
-		run.Metrics.Usage.CostUSD == nil || *run.Metrics.Usage.CostUSD <= 0 {
+	if run.Run.Model.Provider != "deepseek" || run.Run.Model.Model == "" || run.Usage.Cost == nil || run.Usage.Cost.Currency != "USD" {
 		t.Fatalf("Run did not use metered DeepSeek: %+v", run)
+	}
+	cost, err := strconv.ParseFloat(run.Usage.Cost.Amount, 64)
+	if err != nil || cost <= 0 {
+		t.Fatalf("missing DeepSeek cost: %+v", run.Usage)
 	}
 }
 

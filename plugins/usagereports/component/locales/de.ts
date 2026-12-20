@@ -61,8 +61,8 @@ export const de: Record<string, string> = {
   "fact.tokens.outputTokens": "Ausgabe-Tokens",
   "accounting.title": "Abrechnungsdetails",
   "fact.attempts": "Modellversuche",
-  "fact.knownSubtotal": "Zwischensumme bekannter Preise (USD)",
-  "fact.totalCost": "Gesamtkosten (USD)",
+  "fact.knownSubtotal": "Geschätzte Kosten (USD)",
+  "fact.totalCost": "Erfasste Kosten (USD)",
   "fact.usageRecorded": "Nutzung erfasst",
   "fact.pricedAttempts": "Versuche mit Preis",
   "fact.outcomeUnknown": "Ergebnis unbekannt",
@@ -79,7 +79,8 @@ export const de: Record<string, string> = {
     "Kernbericht gespeichert: {{title}}. Er ist im Archiv aufgeführt.",
   "message.removed":
     "Gespeicherter Bericht gelöscht. Die Kernabrechnung bleibt unverändert.",
-  "message.refused": "Die Runtime hat die ursprüngliche Archivänderung abgelehnt.",
+  "message.refused":
+    "Die Runtime hat die ursprüngliche Archivänderung abgelehnt.",
   "message.archiveFailed": "Die Archivänderung ist fehlgeschlagen: {{error}}",
   "message.captureRejected":
     "Die Erfassung konnte nicht zugelassen werden: {{error}}",

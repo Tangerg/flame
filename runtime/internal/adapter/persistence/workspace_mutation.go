@@ -49,9 +49,9 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 			return false, operation.ErrInProgress
 		}
 		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, cwd, to_run_id, restore_history, receipt_key)
-			 SELECT sessions.id, sessions.workspace_path, runs.run_id, ?, ?
-			   FROM sessions JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
-			  WHERE sessions.id = ? AND sessions.workspace_path = ?`, m.RestoreHistory, m.Receipt.Key, m.ToRunID, m.SessionID, m.CWD)
+			 SELECT sessions.id, workspace_roots.path, runs.run_id, ?, ?
+			   FROM sessions JOIN workspace_roots ON workspace_roots.id=sessions.workspace_id JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
+			  WHERE sessions.id = ? AND workspace_roots.path = ?`, m.RestoreHistory, m.Receipt.Key, m.ToRunID, m.SessionID, m.CWD)
 		if err != nil {
 			return false, err
 		}

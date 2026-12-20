@@ -10,25 +10,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) GetRun(ctx context.Context, runID string) (conversation.Run, error) {
-	if err := protocol.ValidateRunID(runID); err != nil {
-		return conversation.Run{}, fmt.Errorf("get run: %w", err)
+func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) (*protocol.RunDetail, error) {
+	if err := protocol.ValidateRunID(target.RunID); err != nil {
+		return nil, fmt.Errorf("get run: %w", err)
 	}
-	value, err := r.client.GetRun(ctx, protocol.GetRunRequest{RunID: runID}, r.callOptions())
+	value, err := r.client.GetRun(ctx, target, r.callOptions())
 	if err != nil {
-		return conversation.Run{}, classifyError(err)
+		return nil, classifyError(err)
 	}
-	if value == nil {
-		return conversation.Run{}, runtimeContractViolation("get run returned nil")
+	if value == nil || value.Run.ID != target.RunID || value.Run.SessionID != target.SessionID || value.Run.HistoryID != target.HistoryID {
+		return nil, runtimeContractViolation("get run returned a different target for %q", target.RunID)
 	}
-	projected, err := projectRun(*value)
-	if err != nil {
-		return conversation.Run{}, runtimeContractViolation("get run returned an invalid run: %v", err)
-	}
-	if projected.ID != runID {
-		return conversation.Run{}, runtimeContractViolation("get run returned id %q for %q", projected.ID, runID)
-	}
-	return projected, nil
+	return value, nil
 }
 
 func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (conversation.RunPage, error) {
@@ -52,7 +45,7 @@ func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, 
 		statuses = nil
 	}
 	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
-		SessionID: query.SessionID, Statuses: statuses, IncludeDescendants: query.IncludeDescendants,
+		SessionID: query.SessionID, Status: statuses, IncludeChildren: query.IncludeDescendants,
 		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
 	}, r.callOptions())
 	if err != nil {
@@ -82,7 +75,7 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, sessionID string) ([]c
 	}
 }
 
-func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.RunQuery, limit int, pages *pagination.Traversal) (conversation.RunPage, error) {
+func projectRunPage(page *protocol.Page[protocol.Run], query conversation.RunQuery, limit int, pages *pagination.Traversal) (conversation.RunPage, error) {
 	if page == nil {
 		return conversation.RunPage{}, runtimeContractViolation("list runs returned a nil page")
 	}
@@ -94,7 +87,7 @@ func projectRunPage(page *protocol.Page[protocol.RunRef], query conversation.Run
 	}
 	projected := conversation.RunPage{Items: make([]conversation.Run, 0, len(page.Data)), NextCursor: page.NextCursor}
 	for _, value := range page.Data {
-		run, err := projectRun(value)
+		run, err := projectWork(value)
 		if err != nil {
 			return conversation.RunPage{}, runtimeContractViolation("list runs returned an invalid run: %v", err)
 		}

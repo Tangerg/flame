@@ -5,19 +5,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"slices"
 
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/samber/lo"
 )
 
+var ErrDiagnosticForbidden = errors.New("workspace: tool is not registered for diagnostics")
+
 type diagnosticToolRegistry interface {
-	List(ctx context.Context) ([]domaintool.Tool, error)
-	Invoke(ctx context.Context, root, name string, arguments domaintool.Arguments) (domaintool.Result, error)
+	List(ctx context.Context, sessionID identity.SessionID, root string, diagnosticOnly bool) ([]domaintool.Tool, error)
+	Invoke(ctx context.Context, root string, ref domaintool.Ref, arguments domaintool.Arguments) (domaintool.Result, error)
 }
 
 type DiagnosticToolInvocation struct {
-	Name      string
+	Tool      domaintool.Ref
 	Arguments domaintool.Arguments
 	CWD       string
 }
@@ -34,8 +37,8 @@ func NewDiagnosticTools(registry diagnosticToolRegistry, roots *Scope) (*Diagnos
 	return &DiagnosticTools{registry: registry, roots: roots}, nil
 }
 
-func (c *DiagnosticTools) List(ctx context.Context) ([]domaintool.Tool, error) {
-	tools, err := c.registry.List(ctx)
+func (c *DiagnosticTools) List(ctx context.Context, sessionID identity.SessionID, root string, diagnosticOnly bool) ([]domaintool.Tool, error) {
+	tools, err := c.registry.List(ctx, sessionID, root, diagnosticOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +46,7 @@ func (c *DiagnosticTools) List(ctx context.Context) ([]domaintool.Tool, error) {
 		if err := candidate.Validate(); err != nil {
 			return nil, fmt.Errorf("workspace: diagnostic tool catalog contains an invalid definition: %w", err)
 		}
-		if candidate.SafetyClass != domaintool.SafetyClassSafe {
+		if diagnosticOnly && !candidate.Diagnostic {
 			return nil, fmt.Errorf("workspace: diagnostic tool %q is not safe for direct invocation", candidate.Name)
 		}
 	}
@@ -63,5 +66,5 @@ func (c *DiagnosticTools) Invoke(ctx context.Context, in DiagnosticToolInvocatio
 	if err != nil {
 		return domaintool.Result{}, err
 	}
-	return c.registry.Invoke(ctx, root, in.Name, in.Arguments)
+	return c.registry.Invoke(ctx, root, in.Tool, in.Arguments)
 }

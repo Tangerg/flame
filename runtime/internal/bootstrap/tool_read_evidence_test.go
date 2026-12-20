@@ -33,16 +33,16 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	git("commit", "--quiet", "-m", "before edit")
 	script := &readEvidenceScript{}
 	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
-	if _, err := runtime.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeBalanced}); err != nil {
+	if _, err := runtime.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, runtime.api).Version, Mode: protocol.ApprovalModeBalanced}); err != nil {
 		t.Fatal(err)
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: work}, Title: "read evidence"}, "session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}, "session").(*protocol.SessionInfo)
 	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
 	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
 		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "unsupported file mode"},
 		{call: chat.ToolCall{ID: "read_before", Name: "read", Arguments: `{"path":"notes.txt"}`}},
-		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: fmt.Sprintf(`{"path":%q,"old_string":"before","new_string":"applied"}`, filepath.Join(session.Workspace.Ref.Path, "notes.txt"))}},
+		{call: chat.ToolCall{ID: "first_edit", Name: "edit", Arguments: fmt.Sprintf(`{"path":%q,"old_string":"before","new_string":"applied"}`, filepath.Join(testWorkspace(t, runtime.api, session.WorkspaceID).Root.HostPath, "notes.txt"))}},
 		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},
 		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		// A patch that fails leaves the file as read, so the next change still holds that read.
@@ -59,13 +59,13 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	}
 	var receipt builtin.PatchResult
 	index := slices.IndexFunc(items, func(item protocol.Item) bool {
-		return item.Tool != nil && item.Tool.Name == string(builtin.ApplyPatch) && item.Error == nil
+		return item.Body.Tool != nil && item.Body.Tool.Name == string(builtin.ApplyPatch) && item.Body.Problem == nil
 	})
 	if index < 0 {
 		t.Fatal("the applied patch has no Tool receipt")
 	}
 	want := []builtin.AppliedChange{{Path: "notes.txt", Status: builtin.Modified, Hunks: 1}}
-	if err := json.Unmarshal(items[index].Tool.Result, &receipt, json.RejectUnknownMembers(true)); err != nil || !slices.Equal(receipt.Changes, want) {
+	if err := json.Unmarshal(items[index].Body.Structured, &receipt, json.RejectUnknownMembers(true)); err != nil || !slices.Equal(receipt.Changes, want) {
 		t.Fatalf("applied patch receipt: %+v, %v", items[index], err)
 	}
 	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(session.ID))
@@ -109,21 +109,21 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 		patch("from", "diff --git a/.git/config b/moved.txt\nsimilarity index 100%\nrename from .git/config\nrename to moved.txt\n"),
 	}}
 	_, r, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
-	if _, err := r.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeYolo}); err != nil {
+	if _, err := r.api.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, r.api).Version, Mode: protocol.ApprovalModeYolo}); err != nil {
 		t.Fatal(err)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: work}, Title: "File boundaries"}, "session").(*protocol.Session)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, work), Title: "File boundaries"}, "session").(*protocol.SessionInfo)
 	run := r.runText(session.ID, "Try the file changes", "mutations", protocol.InterruptApproval)
 	for _, key := range []string{"external", "traversal"} {
-		pending := r.pendingInterrupt(run, protocol.InterruptApproval)
-		if pending.Payload == nil || pending.Payload.Cause != protocol.ApprovalCauseOutsideWorkspace {
-			t.Fatalf("%s approval: %+v", key, pending.Payload)
+		pending := r.pendingRequest(run, protocol.InterruptApproval)
+		if pending.Options.Proposal == nil || !slices.Contains(pending.Options.Proposal.Risk.Reasons, "outsideWorkspace") {
+			t.Fatalf("%s approval: %+v", key, pending.Options.Proposal)
 		}
-		r.resumeRun(approveInterrupt(run, pending.ItemID), "approve-"+key, protocol.InterruptApproval)
+		r.respond(decision(pending, protocol.DecisionAllow), "approve-"+key, protocol.InterruptApproval)
 	}
 	rejected := 0
 	for _, item := range script.finishedItems(t, r, run) {
-		if item.Tool != nil && item.Error != nil && item.Error.Type == protocol.ProblemToolRejected {
+		if item.Body.Tool != nil && item.Body.Problem != nil && item.Body.Problem.Code == protocol.ProblemToolRejected {
 			rejected++
 		}
 	}
@@ -144,11 +144,11 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 
 func (s *readEvidenceScript) finishedItems(t *testing.T, r *poMCPRuntime, id string) []protocol.Item {
 	t.Helper()
-	ended := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-	if ended.Outcome == nil || ended.Outcome.Type != runoutcome.Completed || len(s.results) != len(s.steps) {
+	ended := r.must(delivery.RunsGet, getRunRequest(t, r.api, id), "").(*protocol.RunDetail).Run
+	if ended.Outcome == nil || ended.Outcome.Kind != runoutcome.Completed || len(s.results) != len(s.steps) {
 		t.Fatalf("file changes: outcome=%+v, received %d of %d results", ended.Outcome, len(s.results), len(s.steps))
 	}
-	return r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: id}}, "").(*protocol.ListItemsResponse).Data
+	return r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(r.t, r.api, id).SessionKey, RunID: id, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item]).Data
 }
 
 type readEvidenceStep struct {

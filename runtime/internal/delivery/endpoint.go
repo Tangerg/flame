@@ -16,6 +16,7 @@ import (
 
 type Endpoint struct {
 	target               any
+	store                operation.ReplayStore
 	idempotency          *operation.Replay
 	idempotencyNamespace operation.ReplayNamespace
 	invocations          *invocationGroup
@@ -39,6 +40,7 @@ func NewEndpoint(target any, config EndpointConfig) (*Endpoint, error) {
 	return &Endpoint{
 		validateStorage:      config.ValidateStorage,
 		target:               target,
+		store:                config.IdempotencyStore,
 		idempotency:          replay,
 		idempotencyNamespace: config.IdempotencyStore.Namespace(),
 		invocations:          newInvocationGroup(config.Lifetime),
@@ -81,12 +83,24 @@ func (e *Endpoint) InvokeWire(ctx context.Context, name Name, encoded []byte, op
 	})
 }
 
+func (e *Endpoint) admit(ctx context.Context) (context.Context, func(), error) {
+	ctx, release, err := e.invocations.attach(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := e.validateStorage(); err != nil {
+		release()
+		return nil, nil, err
+	}
+	return ctx, release, nil
+}
+
 func (e *Endpoint) StoreNamespace() string {
 	return e.idempotencyNamespace.String()
 }
 
 func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallMetadata, admit func(MethodMeta) (admittedParameters, protocol.Failure)) protocol.OperationResult {
-	ctx, release, err := e.invocations.attach(ctx)
+	ctx, release, err := e.admit(ctx)
 	if err != nil {
 		return failed(projectError(err))
 	}
@@ -95,15 +109,9 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallM
 			release()
 		}
 	}()
-	if err := e.validateStorage(); err != nil {
-		return failed(projectError(err))
-	}
 	method, found := contract.lookup(name)
 	if !found {
 		return failed(protocol.NewFailure(protocol.ErrMethodNotFound, fmt.Sprintf("unknown method %q", name)))
-	}
-	if version := options.RequestMeta.ProtocolVersion; version != nil && *version != protocol.Version {
-		return failed(protocol.NewFailure(protocol.ErrInvalidProtocolVersion, fmt.Sprintf("protocolVersion %q is unsupported; expected %q", *version, protocol.Version)))
 	}
 	if failure := validateCallerIdentity(options); failure != nil {
 		return failed(failure)
@@ -129,11 +137,25 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallM
 	if failure := validateMethodOptions(method.Meta, options); failure != nil {
 		return failed(failure)
 	}
+	publicKey := options.IdempotencyKey
 	ctx, options, err = e.bind(ctx, method, parameters.value, options)
 	if err != nil {
 		return failed(projectError(err))
 	}
 	result := e.dispatch(ctx, method, parameters, options.IdempotencyKey)
+	if options.IdempotencyKey != "" {
+		e.store.CommandsChanged()
+	}
+	if result.Failure == nil && publicKey != "" && method.Meta.ReturnsDecision() {
+		record, err := e.idempotency.CommittedEvidence(ctx, options.IdempotencyKey)
+		if err != nil {
+			return failed(projectError(err))
+		}
+		result.Receipt = commandReceipt(e.StoreNamespace(), publicKey, record)
+		if result.Receipt.Method != name.String() || result.Receipt.RequestID == "" {
+			return failed(projectError(operation.ErrOutcomeConflict))
+		}
+	}
 	if result.Events == nil {
 		return result
 	}
@@ -146,8 +168,11 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CallM
 func (e *Endpoint) bind(ctx context.Context, method *Method, parameters any, options protocol.CallMetadata) (context.Context, protocol.CallMetadata, error) {
 	options.IdempotencyKey = operation.ScopedKey(ctx, options.IdempotencyKey)
 	ctx = operation.Bind(ctx, e.idempotencyNamespace.String(), options.IdempotencyKey)
+	ctx = operation.Originate(ctx, method.Meta.Name.String())
+	if method.Meta.Idempotency == idempotencyOwnerPlugin {
+		ctx = operation.BindPlugin(ctx, options.IdempotencyKey, operation.Identity(ctx))
+	}
 	ctx = WithRequestMeta(ctx, options.RequestMeta)
-	ctx = withAfterEventID(ctx, options.AfterEventID)
 	if method.Meta.Idempotency != IdempotencyOwnerRun {
 		return ctx, options, nil
 	}
@@ -160,7 +185,7 @@ func (e *Endpoint) bind(ctx context.Context, method *Method, parameters any, opt
 
 func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admittedParameters, key string) protocol.OperationResult {
 	policy := method.Meta.Idempotency
-	if key != "" && policy.ReplaysResponse() {
+	if policy.ReplaysResponse() {
 		return e.replayOperation(ctx, method, parameters, key)
 	}
 	if failure := e.enforceCapabilities(ctx, method.Meta, parameters.members); failure != nil {
@@ -184,7 +209,7 @@ func (e *Endpoint) execute(ctx context.Context, method *Method, parameters any) 
 	if err := method.Meta.ValidateResult(raw.value); err != nil {
 		return failed(runtimeProduced("an invalid response", err))
 	}
-	if method.Meta.Kind == KindStream && method.Meta.Idempotency != IdempotencyOwnerRun && raw.events == nil {
+	if method.Meta.Kind == KindStream && raw.events == nil {
 		return failed(runtimeProduced("a missing event stream", fmt.Errorf("%s requires an observation", method.Meta.Name)))
 	}
 	return protocol.OperationResult{Value: raw.value, Events: validateEvents(ctx, method.Meta.Event, raw.events)}
@@ -214,31 +239,11 @@ func validateEvents(ctx context.Context, eventType reflect.Type, events iter.Seq
 				yield(nil, runtimeProduced("an invalid event", err))
 				return
 			}
-			if !allowsEvent(ctx, event) {
-				continue
-			}
 			if !yield(event, nil) {
 				return
 			}
 		}
 	}
-}
-
-func allowsEvent(ctx context.Context, event any) bool {
-	runEvent, ok := event.(protocol.RunEvent)
-	if !ok {
-		return true
-	}
-	capabilities, ok := clientCapabilitiesFrom(ctx)
-	if !ok {
-		return true
-	}
-	for _, excluded := range capabilities.ExcludedEphemeralEvents {
-		if excluded == protocol.SuppressibleRunEventType(runEvent.Event.Type) {
-			return false
-		}
-	}
-	return true
 }
 
 func validateCallerIdentity(options protocol.CallMetadata) protocol.Failure {
@@ -267,21 +272,8 @@ func validateMethodOptions(method MethodMeta, options protocol.CallMetadata) pro
 	switch {
 	case options.IdempotencyKey != "" && !method.Idempotency.Replays():
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this operation does not accept an idempotency key")
-	case options.IdempotencyKey == "" && method.Idempotency.requiresCallerKey():
+	case options.IdempotencyKey == "" && method.RequiresCommand():
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this command requires an idempotency key retained by its caller")
-	}
-	return validateReplayCursor(method, options)
-}
-
-func validateReplayCursor(method MethodMeta, options protocol.CallMetadata) protocol.Failure {
-	switch {
-	case options.AfterEventID == "":
-		return nil
-	case method.ReplayCursor != ReplayCursorRun:
-		return protocol.NewFailure(protocol.ErrInvalidParams, "this operation does not accept a run replay cursor")
-	}
-	if err := protocol.ValidateRunEventID(options.AfterEventID); err != nil {
-		return protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("run replay cursor: %v", err))
 	}
 	return nil
 }

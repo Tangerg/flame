@@ -12,8 +12,6 @@ const IDPrefixEvent = flameidentity.EventPrefix
 
 const MaximumResourceIdentityCharacters = flameidentity.MaximumResourceCharacters
 
-const MaximumRunEventIDCharacters = flameidentity.MaximumEventCharacters
-
 const MaximumIdempotencyKeyCharacters = 255
 
 // Keys must round-trip unchanged through both an HTTP field and JSON.
@@ -46,8 +44,4 @@ func ValidateSegmentID(value string) error {
 
 func ValidateItemID(value string) error {
 	return flameidentity.ValidateResource("item", value, MaximumResourceIdentityCharacters)
-}
-
-func ValidateRunEventID(value string) error {
-	return flameidentity.ValidateEventIdentity(value)
 }

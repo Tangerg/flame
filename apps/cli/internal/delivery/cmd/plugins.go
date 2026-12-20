@@ -19,9 +19,11 @@ type pluginRuntime interface {
 	RetirePluginCommand(context.Context, protocol.PluginCommandRequest) error
 	ListPluginCompositions(context.Context) ([]protocol.PluginComposition, error)
 	SetPluginComposition(context.Context, protocol.SetPluginCompositionRequest, authoring.CommandID) (*protocol.PluginComposition, error)
-	ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest) ([]protocol.PluginOperationBinding, error)
-	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) ([]protocol.PluginPointBinding, error)
-	ResolvePluginRequirements(context.Context, protocol.ResolvePluginRequirementsRequest) ([]protocol.PluginCollaborator, error)
+	GetPluginContract(context.Context, protocol.GetPluginContractRequest) (*protocol.ContractDoc, error)
+	GetPluginRelease(context.Context, protocol.ReleaseID) (*protocol.Release, error)
+	ResolveBindings(context.Context, protocol.ResolveBindingsRequest) (*protocol.Resolved, error)
+	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error)
+
 	CallPlugin(context.Context, protocol.CallPluginRequest, authoring.CommandID) (*protocol.CallPluginResponse, error)
 	ListPluginProviders(context.Context) ([]protocol.PluginProviderSelection, error)
 	SelectPluginProvider(context.Context, protocol.SelectPluginProviderRequest, authoring.CommandID) (*protocol.PluginProviderSelection, error)
@@ -59,9 +61,11 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 		return runtime.RetirePluginCommand(cmd.Context(), request)
 	}))
 	root.AddCommand(newPluginCallCommand(provider))
-	root.AddCommand(pluginResolveCommand(provider, "requirements", "Resolve one contribution's declared collaborators", "Exact installation, release digest and contribution as JSON", pluginRuntime.ResolvePluginRequirements))
+	root.AddCommand(pluginResolveCommand(provider, "release", "Read a selected, staged or retained release", "Installation ID and release digest as JSON", pluginRuntime.GetPluginRelease))
+	root.AddCommand(pluginResolveCommand(provider, "contract", "Inspect the operations on an exact contribution", "Original contribution source as JSON", pluginRuntime.GetPluginContract))
+	root.AddCommand(pluginResolveCommand(provider, "resolve", "Inspect the current dependency or composition bindings", "A requirements owner or composition contract as JSON", pluginRuntime.ResolveBindings))
 	root.AddCommand(pluginResolveCommand(provider, "point", "Resolve values of a consumer-defined point", "Point request as JSON; contract and attributes contain JSON strings", pluginRuntime.ResolvePluginPoint))
-	root.AddCommand(pluginResolveCommand(provider, "resolve-composition", "Resolve current bindings in the explicit composition order", "Consumer contract as a JSON string inside the request", pluginRuntime.ResolvePluginComposition))
+
 	root.AddCommand(pluginListCommand(provider, "compositions", "Inspect explicit outer-to-inner plugin compositions", pluginRuntime.ListPluginCompositions))
 	root.AddCommand(pluginListCommand(provider, "providers", "Inspect explicit plugin provider choices", pluginRuntime.ListPluginProviders))
 	root.AddCommand(pluginListCommand(provider, "list", "Inspect releases, installation state and component diagnostics", pluginRuntime.ListPlugins))
@@ -73,7 +77,7 @@ func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 		pluginMutationCommand(provider, "install", "Install an immutable directory or ZIP on the Runtime", pluginRuntime.InstallPlugin),
 		pluginMutationCommand(provider, "stage", "Stage a release without changing active code", pluginRuntime.StagePlugin),
 		pluginMutationCommand(provider, "select", "Select a staged release when dependencies are quiescent", pluginRuntime.SelectPlugin),
-		pluginMutationCommand(provider, "follow", "Follow an HTTPS catalog or pin the current release when catalog is omitted", pluginRuntime.SetPluginReleaseTracking),
+		pluginMutationCommand(provider, "follow", "Stage updates from an HTTPS catalog for review or omit the catalog to stop tracking", pluginRuntime.SetPluginReleaseTracking),
 		pluginMutationCommand(provider, "configure", "Change inputs and enable or disable components of an exact selected release", pluginRuntime.ConfigurePlugin),
 		pluginMutationCommand(provider, "set-enablement", "Enable or disable an installation with an explicit enabled value", pluginRuntime.SetPluginEnablement),
 		pluginCommand(provider, "uninstall", "Remove installation while retaining private data", func(runtime pluginRuntime, cmd *cobra.Command, request protocol.PluginRequest, commandID authoring.CommandID) error {
@@ -97,7 +101,7 @@ func pluginListCommand[T any](provider runtimeProvider, use, short string, list 
 	}}
 }
 
-func pluginResolveCommand[R, T any](provider runtimeProvider, use, short, requestHelp string, resolve func(pluginRuntime, context.Context, R) ([]T, error)) *cobra.Command {
+func pluginResolveCommand[R, T any](provider runtimeProvider, use, short, requestHelp string, resolve func(pluginRuntime, context.Context, R) (T, error)) *cobra.Command {
 	var input string
 	command := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		request, err := decodePluginRequest[R](input)
@@ -108,11 +112,11 @@ func pluginResolveCommand[R, T any](provider runtimeProvider, use, short, reques
 		if err != nil {
 			return err
 		}
-		values, err := resolve(runtime, cmd.Context(), request)
+		value, err := resolve(runtime, cmd.Context(), request)
 		if err != nil {
 			return err
 		}
-		return writeList(cmd, values)
+		return writeJSONLine(cmd.OutOrStdout(), value)
 	}}
 	command.Flags().StringVar(&input, requestFlag, "{}", requestHelp)
 	return command

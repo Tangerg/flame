@@ -27,16 +27,21 @@ type CommandPhase string
 const (
 	CommandPrepared   CommandPhase = "prepared"
 	CommandDispatched CommandPhase = "dispatched"
-	CommandObserved   CommandPhase = "observed"
+	CommandSucceeded  CommandPhase = "succeeded"
+	CommandRefused    CommandPhase = "refused"
 	CommandRetired    CommandPhase = "retired"
 )
 
 func (p CommandPhase) Valid() bool {
-	return p == CommandPrepared || p == CommandDispatched || p == CommandObserved || p == CommandRetired
+	return p == CommandPrepared || p.WasDispatched() || p == CommandRetired
 }
 
 func (p CommandPhase) WasDispatched() bool {
-	return p == CommandDispatched || p == CommandObserved
+	return p == CommandDispatched || p.Settled()
+}
+
+func (p CommandPhase) Settled() bool {
+	return p == CommandSucceeded || p == CommandRefused
 }
 
 func validCommandText(value string) bool {
@@ -56,7 +61,10 @@ type CommandBinding struct {
 	Invocation   framecall.Invocation
 }
 
-type Command struct{ record CommandBinding }
+type Command struct {
+	record            CommandBinding
+	contractReference string
+}
 
 func NewCommand(record CommandBinding) (*Command, error) {
 	record.Phase = CommandPrepared
@@ -90,32 +98,32 @@ func RestoreCommand(record CommandBinding) (*Command, error) {
 	if err := record.validateProvenance(); err != nil {
 		return nil, err
 	}
-	record.Contract = contract
-	return &Command{record: record}, nil
+	record.Contract = contract.Identity()
+	return &Command{record: record, contractReference: contract.Config().Reference}, nil
 }
 
-func (record CommandBinding) validateContract() (framevalue.JSON, error) {
+func (record CommandBinding) validateContract() (*plugincontract.Capability, error) {
 	if err := record.Input.Validate(); err != nil {
-		return framevalue.JSON{}, err
+		return nil, err
 	}
 	contract, err := plugincontract.ParseCapability(record.Contract.Bytes())
 	if err != nil {
-		return framevalue.JSON{}, err
+		return nil, err
 	}
 	method, found := contract.Method(record.Method)
 	if !found || method.Kind() != frame.Command {
-		return framevalue.JSON{}, fmt.Errorf("%w: command does not belong to its original capability", ErrInvalid)
+		return nil, fmt.Errorf("%w: command does not belong to its original capability", ErrInvalid)
 	}
 	if err := method.ValidateInput(record.Input); err != nil {
-		return framevalue.JSON{}, fmt.Errorf("%w: command input differs from its original contract: %w", ErrInvalid, err)
+		return nil, fmt.Errorf("%w: command input differs from its original contract: %w", ErrInvalid, err)
 	}
 	if err := extension.ValidateInvocation(record.Invocation); err != nil {
-		return framevalue.JSON{}, err
+		return nil, err
 	}
 	if record.Invocation.ID != record.ID || record.Invocation.Target.Scope != method.Target() {
-		return framevalue.JSON{}, fmt.Errorf("%w: command invocation differs from its identity or target contract", ErrInvalid)
+		return nil, fmt.Errorf("%w: command invocation differs from its identity or target contract", ErrInvalid)
 	}
-	return contract.Identity(), nil
+	return contract, nil
 }
 
 func (record CommandBinding) validateProvenance() error {
@@ -137,6 +145,8 @@ func (record CommandBinding) validateProvenance() error {
 func (c *Command) Snapshot() CommandBinding {
 	return c.record
 }
+
+func (c *Command) ContractReference() string { return c.contractReference }
 
 func (c *Command) HasBinding() bool { return c.record.Method != "" }
 
@@ -184,10 +194,13 @@ func (c *Command) Retire() error {
 	}
 }
 
-func (c *Command) Observe() error {
-	if !c.record.Phase.WasDispatched() {
-		return fmt.Errorf("%w: command has no dispatch admission", ErrInvalid)
+func (c *Command) Observe(outcome CommandPhase) error {
+	if !outcome.Settled() || !c.record.Phase.WasDispatched() {
+		return fmt.Errorf("%w: invalid observation for command phase %s", ErrInvalid, c.record.Phase)
 	}
-	c.record.Phase = CommandObserved
+	if c.record.Phase.Settled() && c.record.Phase != outcome {
+		return ErrCommandConflict
+	}
+	c.record.Phase = outcome
 	return nil
 }

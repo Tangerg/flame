@@ -1,7 +1,10 @@
+import { contentDigest } from "../request";
+import { createSidecarClient } from "../sidecar";
 import { bodyCancellation, isExpectedAbort, isPrimaryFailure } from "./body";
 import {
   readProblemDetail,
   readResponseDocument,
+  readResponseBytes,
   responseDocumentLimit,
   responseMediaType,
 } from "./document";
@@ -17,7 +20,8 @@ import {
 } from "@opentelemetry/api";
 import { createParser, type EventSourceMessage } from "eventsource-parser";
 import { createPushPullChannel } from "../channel";
-import { stringifyJSON } from "@frame/sdk/json";
+import { validateWire, projectWire } from "../generated/wire.validate.generated";
+import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import {
   type Transport,
@@ -26,12 +30,15 @@ import {
   type TransportResponseMetadata,
   type TransportSendOptions,
 } from "../transport";
-import { isResponse, parseRpcMessage, type RpcId, type RpcResponse } from "../rpcMessage";
-import { HTTP_ENDPOINTS, HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
+import { isResponse, parseRpcMessage, type RpcResponse } from "../rpcMessage";
 import {
-  isWireStreamingMethodName,
-  type WireStreamingMethodName,
-} from "@flame/runtime-client/methods";
+  type ContentDecision,
+  HTTP_ENDPOINTS,
+  HTTP_HEADERS,
+  PROTOCOL_VERSION,
+  RPC_HTTP,
+} from "@flame/runtime-client/wire";
+import { isWireStreamingMethodName, WIRE_METHOD_POLICY } from "@flame/runtime-client/methods";
 import {
   admitStreamFrame,
   consumedBeforeAbort,
@@ -97,8 +104,34 @@ function requireExactHeaderValues(headers: Record<string, string>): void {
   }
 }
 
-export function createHttpTransport(config: HttpTransportConfig): Transport {
+export interface ContentUpload {
+  key: string;
+  purpose: "attachment" | "restore" | "package";
+  name?: string;
+  mediaType: string;
+  data: Uint8Array;
+}
+
+export interface HttpTransport extends Transport {
+  stageContent(upload: ContentUpload, signal?: AbortSignal): Promise<ContentDecision>;
+  readContent(ref: string, signal?: AbortSignal): Promise<Uint8Array>;
+}
+
+export function createHttpTransport(config: HttpTransportConfig): HttpTransport {
   const { localToken, expectedRuntimeStore, maximumEventStreamFrameBytes } = config;
+  let scope: string | undefined;
+  const info = createSidecarClient(config);
+
+  async function checkRevision(signal: AbortSignal) {
+    const advertised = await info.info(signal);
+    if (advertised.product !== "flame" || advertised.revision !== PROTOCOL_VERSION)
+      throw new RpcProtocolError("Runtime info", [
+        {
+          path: "revision",
+          detail: "The endpoint does not support this build's protocol revision",
+        },
+      ]);
+  }
   const documentLimit = responseDocumentLimit(config.maximumResponseBytes);
   const baseUrl = requireRuntimeEndpoint(config.baseUrl);
   if (localToken && !endpointAcceptsBearer(baseUrl))
@@ -122,7 +155,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   const channel = createPushPullChannel<TransportEvent>({ capacity: 0 });
   const closeController = new AbortController();
   const cleanupFailures = new Map<object, unknown>();
-  const activeSends = new Set<Promise<void>>();
+  const activeSends = new Set<Promise<unknown>>();
   const activeDrains = new Set<Promise<void>>();
   let closePromise: Promise<void> | undefined;
 
@@ -134,26 +167,26 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
 
   async function drainStream(
     body: ReadableStream<Uint8Array>,
-    requestId: RpcId,
-    method: WireStreamingMethodName,
+    msg: TransportRequest,
+    key: string | undefined,
     metadata: TransportResponseMetadata,
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    awaitConsumption: boolean,
   ): Promise<void> {
+    const { id: requestId } = msg;
     let streamError: Error | undefined;
     let readFailure: { error: unknown } | undefined;
     let cursor: string | undefined;
     let delivery: Promise<boolean> | undefined;
     const deliver = async (event: EventSourceMessage) => {
-      const message = admitStreamFrame(
+      const frame = admitStreamFrame(
         event,
         cursor,
         maximumEventStreamFrameBytes,
         metadata.requestId,
       );
-      const consumed =
-        method === "plugins.stream" || method === "sessions.shells.subscribe"
-          ? Promise.withResolvers<void>()
-          : undefined;
+      const message = isResponse(frame) ? projectDecision(frame, msg, key, metadata) : frame;
+      const consumed = awaitConsumption ? Promise.withResolvers<void>() : undefined;
       const accepted = await channel.send({
         type: "message",
         message,
@@ -237,12 +270,24 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   ): Promise<void> {
     const method = msg.method;
     const url = `${baseUrl}${HTTP_ENDPOINTS.rpc.path}`;
-    const rpcId = msg.id;
     const requestSignal = signal
       ? AbortSignal.any([signal, closeController.signal])
       : closeController.signal;
 
+    // A saved store is a constraint, never proof that this endpoint was
+    // authenticated. Only a negotiated capability set supplies options.scope.
+    if (!scope && !options.scope) await checkRevision(requestSignal);
     const headers = rpcHeaders(method, options);
+    const key = options.idempotencyKey;
+    if (key !== undefined && !isIdempotencyKey(key))
+      throw new TypeError("runtime idempotency key is invalid");
+    const params = msg.params ?? {};
+    if (typeof params !== "object" || Array.isArray(params) || "_command" in params)
+      throw new TypeError("Expected named business parameters");
+    const body = stringifyJSON({
+      ...msg,
+      params: key === undefined ? params : { ...params, _command: { key } },
+    });
     const span = tracer.startSpan(`rpc ${method}`, {
       kind: SpanKind.CLIENT,
       attributes: { "rpc.system": "jsonrpc", "rpc.method": method },
@@ -255,7 +300,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
         method: HTTP_ENDPOINTS.rpc.method,
         redirect: "error",
         headers,
-        body: stringifyJSON(msg),
+        body,
         signal: requestSignal,
       });
     } catch (err) {
@@ -270,17 +315,19 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     };
     if (metadata.requestId) span.setAttribute("flame.request_id", metadata.requestId);
 
+    const confirmed = res.headers.get(HTTP_HEADERS.scope);
     if (
       res.ok &&
-      expectedRuntimeStore &&
-      res.headers.get(HTTP_HEADERS.runtimeStore) !== expectedRuntimeStore
+      (!confirmed ||
+        (headers[HTTP_HEADERS.scope] && headers[HTTP_HEADERS.scope] !== confirmed) ||
+        res.headers.get(HTTP_HEADERS.revision) !== PROTOCOL_VERSION)
     ) {
       return refuseResponse(
         res,
         span,
         new RpcProtocolError(
           "RPC response",
-          [{ path: "$", detail: "Runtime did not confirm the registered store" }],
+          [{ path: "$", detail: "Runtime did not confirm the protocol revision and scope" }],
           metadata.requestId,
         ),
       );
@@ -297,7 +344,15 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
 
     const mediaType = responseMediaType(res);
     if (res.ok && mediaType === RPC_HTTP.streamMediaType)
-      return acceptStream(res, span, rpcId, method, metadata, requestSignal);
+      return acceptStream(
+        res,
+        span,
+        msg,
+        key,
+        metadata,
+        requestSignal,
+        options.awaitConsumption === true,
+      );
     if (res.ok && mediaType !== RPC_HTTP.documentMediaType) {
       return refuseResponse(
         res,
@@ -309,7 +364,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
         ),
       );
     }
-    return acceptDocument(res, span, msg, metadata, requestSignal);
+    return acceptDocument(res, span, msg, metadata, requestSignal, key);
   }
 
   function rpcHeaders(
@@ -319,18 +374,17 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     const headers = requestHeaders({
       [HTTP_HEADERS.contentType]: RPC_HTTP.documentMediaType,
       [HTTP_HEADERS.method]: method,
-      Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
+      [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
+      Accept: isWireStreamingMethodName(method)
+        ? `${RPC_HTTP.streamMediaType}, ${RPC_HTTP.documentMediaType}`
+        : RPC_HTTP.documentMediaType,
     });
-    const key = options.idempotencyKey;
-    if (key !== undefined) {
-      if (!isIdempotencyKey(key)) throw new TypeError("runtime idempotency key is invalid");
-      headers[HTTP_HEADERS.idempotencyKey] = key;
-    }
-    if (options.idempotencyNamespace !== undefined) {
-      headers[HTTP_HEADERS.idempotencyNamespace] = options.idempotencyNamespace;
-    }
-    if (expectedRuntimeStore) headers[HTTP_HEADERS.runtimeStore] = expectedRuntimeStore;
-    if (options.lastEventId) headers[HTTP_HEADERS.lastEventId] = options.lastEventId;
+    const expected = scope ?? expectedRuntimeStore;
+    if (options.scope !== undefined && expected !== undefined && options.scope !== expected)
+      throw new TypeError("Connection belongs to a different runtime scope");
+    scope ??= options.scope;
+    const bound = scope ?? expectedRuntimeStore;
+    if (bound) headers[HTTP_HEADERS.scope] = bound;
     requireExactHeaderValues(headers);
     return headers;
   }
@@ -340,11 +394,13 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   async function acceptStream(
     res: Response,
     span: Span,
-    rpcId: RpcId,
-    method: TransportRequest["method"],
+    msg: TransportRequest,
+    key: string | undefined,
     metadata: TransportResponseMetadata,
     requestSignal: AbortSignal,
+    awaitConsumption: boolean,
   ): Promise<void> {
+    const method = msg.method;
     if (!isWireStreamingMethodName(method)) {
       const err = new RpcProtocolError(
         "RPC response",
@@ -363,7 +419,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       throw err;
     }
     endSpan(span);
-    const draining = drainStream(res.body, rpcId, method, metadata, requestSignal);
+    const draining = drainStream(res.body, msg, key, metadata, requestSignal, awaitConsumption);
     activeDrains.add(draining);
     void draining.then(
       () => activeDrains.delete(draining),
@@ -374,12 +430,99 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     );
   }
 
+  function projectDecision(
+    inbound: RpcResponse,
+    msg: TransportRequest,
+    key: string | undefined,
+    metadata: TransportResponseMetadata,
+  ): RpcResponse {
+    if (
+      key === undefined ||
+      !WIRE_METHOD_POLICY[msg.method].returnsDecision ||
+      !("result" in inbound)
+    )
+      return inbound;
+    const decision = inbound.result;
+    const violations = validateWire("CommandDecision", decision);
+    if (violations.length)
+      throw new RpcProtocolError("Command decision", violations, metadata.requestId);
+    const { receipt, state, value, failure } =
+      decision as import("@flame/runtime-client/wire").CommandDecision;
+    if (
+      (state !== "done" && !(state === "failed" && msg.method === "plugins.call")) ||
+      receipt.key !== key ||
+      receipt.method !== msg.method ||
+      receipt.scope !== (scope ?? expectedRuntimeStore) ||
+      !receipt.requestId
+    )
+      throw new RpcProtocolError(
+        "Command decision",
+        [{ path: "receipt", detail: "Receipt does not match the submitted command" }],
+        metadata.requestId,
+      );
+    if (msg.method === "plugins.call") {
+      const { route } = msg.params as import("@flame/runtime-client/wire").CallPluginRequest;
+      const source = receipt.source;
+      if (
+        !source ||
+        source.installationId !== route.installationId ||
+        source.release !== route.digest ||
+        source.contributionId !== route.contribution ||
+        receipt.operation !== route.method ||
+        !source.contract ||
+        !source.contractDigest
+      )
+        throw new RpcProtocolError(
+          "Command decision",
+          [{ path: "receipt.source", detail: "Receipt does not match the original provider" }],
+          metadata.requestId,
+        );
+      if (state === "failed") {
+        const refused = failure?.plugin;
+        if (
+          !refused ||
+          failure.code !== "plugin_refused" ||
+          failure.recovery !== "review" ||
+          refused.operation !== receipt.operation ||
+          refused.source.installationId !== source.installationId ||
+          refused.source.release !== source.release ||
+          refused.source.contributionId !== source.contributionId ||
+          refused.source.contract !== source.contract ||
+          refused.source.contractDigest !== source.contractDigest
+        )
+          throw new RpcProtocolError(
+            "Command decision",
+            [
+              {
+                path: "failure.plugin",
+                detail: "Refusal does not match the original provider",
+              },
+            ],
+            metadata.requestId,
+          );
+      } else if (value && typeof value === "object" && "failure" in value) {
+        throw new RpcProtocolError(
+          "Command decision",
+          [{ path: "value", detail: "A successful plugin command cannot carry a refusal" }],
+          metadata.requestId,
+        );
+      }
+    }
+    return {
+      ...inbound,
+      result: failure?.plugin
+        ? { failure: { code: failure.plugin.code, message: failure.plugin.message } }
+        : value,
+    };
+  }
+
   async function acceptDocument(
     res: Response,
     span: Span,
     msg: TransportRequest,
     metadata: TransportResponseMetadata,
     requestSignal: AbortSignal,
+    key?: string,
   ): Promise<void> {
     let text: string;
     try {
@@ -409,6 +552,25 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     let inbound: RpcResponse;
     try {
       inbound = readRPCDocument(text, metadata.requestId);
+      inbound = projectDecision(inbound, msg, key, metadata);
+      if (msg.method === "runtime.describe" && inbound.id === msg.id && "result" in inbound) {
+        const confirmed = res.headers.get(HTTP_HEADERS.scope);
+        const description = inbound.result as Partial<
+          import("@flame/runtime-client/wire").DiscoverResponse
+        > | null;
+        if (
+          !confirmed ||
+          (scope && scope !== confirmed) ||
+          description?.scope !== confirmed ||
+          description.revision !== PROTOCOL_VERSION
+        )
+          throw new RpcProtocolError(
+            "runtime.describe",
+            [{ path: "$", detail: "Discovery disagrees with the HTTP connection" }],
+            metadata.requestId,
+          );
+        scope = confirmed;
+      }
     } catch (error) {
       endSpan(span, error);
       throw error;
@@ -476,5 +638,169 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     return closePromise;
   }
 
-  return { send, recv, close };
+  async function transfer<T>(
+    signal: AbortSignal | undefined,
+    run: (scope: string, requestSignal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const bound = scope ?? expectedRuntimeStore;
+    if (!bound) throw new TypeError("Content requires a negotiated Runtime scope");
+    const requestSignal = signal
+      ? AbortSignal.any([signal, closeController.signal])
+      : closeController.signal;
+    requestSignal.throwIfAborted();
+    const task = scope
+      ? run(bound, requestSignal)
+      : checkRevision(requestSignal).then(() => run(bound, requestSignal));
+    activeSends.add(task);
+    try {
+      return await task;
+    } finally {
+      activeSends.delete(task);
+    }
+  }
+
+  async function requestContent(
+    path: string,
+    boundScope: string,
+    signal: AbortSignal,
+    extra: Record<string, string>,
+    body?: Uint8Array<ArrayBuffer>,
+  ) {
+    const headers = requestHeaders({
+      [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
+      [HTTP_HEADERS.scope]: boundScope,
+      ...extra,
+    });
+    requireExactHeaderValues(headers);
+    const response = await fetchImpl(baseUrl + path, {
+      method: body ? HTTP_ENDPOINTS.stageContent.method : HTTP_ENDPOINTS.readContent.method,
+      redirect: "error",
+      signal,
+      headers,
+      body,
+    });
+    const id = response.headers.get(HTTP_HEADERS.requestId) ?? undefined;
+    if (!response.ok) {
+      const text = await readResponseDocument(
+        response,
+        documentLimit,
+        "Content refusal",
+        id,
+        signal,
+      );
+      throw new RpcTransportError(
+        readProblemDetail(text, response) ?? "Content request failed",
+        response.status,
+        id,
+      );
+    }
+    if (
+      response.headers.get(HTTP_HEADERS.revision) !== PROTOCOL_VERSION ||
+      response.headers.get(HTTP_HEADERS.scope) !== boundScope
+    ) {
+      await response.body?.cancel();
+      throw new RpcProtocolError(
+        "Content",
+        [{ path: "$", detail: "Runtime did not confirm the protocol revision and scope" }],
+        id,
+      );
+    }
+    return { response, id };
+  }
+
+  function stageContent(upload: ContentUpload, signal?: AbortSignal) {
+    return transfer(signal, async (boundScope, requestSignal) => {
+      const { key, purpose, name, mediaType } = upload;
+      if (!isIdempotencyKey(key)) throw new TypeError("Invalid upload key");
+      const data = new Uint8Array(upload.data);
+      const digest = await contentDigest(data);
+      const { response, id } = await requestContent(
+        HTTP_ENDPOINTS.stageContent.path,
+        boundScope,
+        requestSignal,
+        {
+          Accept: RPC_HTTP.documentMediaType,
+          [HTTP_HEADERS.contentType]: mediaType,
+          [HTTP_HEADERS.purpose]: purpose,
+          [HTTP_HEADERS.idempotencyKey]: key,
+          [HTTP_HEADERS.sha256]: digest,
+          ...(name !== undefined ? { [HTTP_HEADERS.filename]: encodeURIComponent(name) } : {}),
+        },
+        data,
+      );
+      const text = await readResponseDocument(
+        response,
+        documentLimit,
+        "Content receipt",
+        id,
+        requestSignal,
+      );
+      if (
+        ![200, 201].includes(response.status) ||
+        responseMediaType(response) !== RPC_HTTP.documentMediaType
+      )
+        throw new RpcProtocolError(
+          "Content receipt",
+          [{ path: "$", detail: "Invalid response type or status" }],
+          id,
+        );
+      const raw = parseJSON(text);
+      const violations = validateWire("ContentDecision", raw);
+      if (violations.length) throw new RpcProtocolError("Content receipt", violations, id);
+      const result = projectWire("ContentDecision", raw) as ContentDecision;
+      const { receipt, value } = result;
+      if (
+        result.state !== "done" ||
+        receipt.method !== "content.stage" ||
+        receipt.key !== key ||
+        receipt.scope !== boundScope ||
+        value.purpose !== purpose ||
+        value.name !== name ||
+        !value.ref ||
+        value.sha256 !== digest ||
+        value.bytes !== String(data.length)
+      )
+        throw new RpcProtocolError(
+          "Content receipt",
+          [{ path: "$", detail: "Receipt does not match the uploaded bytes" }],
+          id,
+        );
+      return result;
+    });
+  }
+
+  function readContent(ref: string, signal?: AbortSignal) {
+    return transfer(signal, async (boundScope, requestSignal) => {
+      if (!/^[A-Za-z0-9_-]+$/u.test(ref)) throw new TypeError("Invalid content reference");
+      const { response, id } = await requestContent(
+        HTTP_ENDPOINTS.readContent.path.replace("{ref}", ref),
+        boundScope,
+        requestSignal,
+        {},
+      );
+      const bytes = await readResponseBytes(response, documentLimit, "Content", id, requestSignal);
+      if (
+        response.status !== 200 ||
+        response.headers.get("Content-Length") !== String(bytes.length) ||
+        response.headers.get(HTTP_HEADERS.sha256) !== (await contentDigest(bytes))
+      )
+        throw new RpcProtocolError(
+          "Content",
+          [{ path: "$", detail: "Content integrity check failed" }],
+          id,
+        );
+      return bytes;
+    });
+  }
+
+  return {
+    send,
+    recv,
+    close,
+    stageContent,
+    readContent,
+    get needsDiscovery() {
+      return scope === undefined;
+    },
+  };
 }

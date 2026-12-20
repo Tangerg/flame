@@ -324,7 +324,7 @@ function TaskWorktreePane({
       if (
         operation === "apply" &&
         current.phase === "failed" &&
-        isErrorType(current.error, "revision_conflict")
+        isErrorType(current.error, "version_conflict")
       ) {
         remember(undefined);
         setPreview((previous) =>
@@ -349,20 +349,25 @@ function TaskWorktreePane({
     if (!context.openSession) return;
     setOpening({ phase: "opening" });
     try {
-      const workspace = { path: task.workspace.path };
+      const { id: workspaceId } = await track((reading) =>
+        runtime.workspaces.resolve(
+          { kind: "hostPath", path: task.workspace.path },
+          reading,
+        ),
+      );
       const projectId = context.project?.id;
       const {
-        data: [found],
+        items: [found],
       } = await track((reading) =>
-        runtime.sessions.list({ workspace, limit: 1 }, reading),
+        runtime.sessions.list({ workspaceId, limit: 1 }, reading),
       );
       const session =
         found ??
         (await track((creating) =>
-          runtime.sessions.create({ workspace, projectId }, creating),
+          runtime.sessions.create({ workspaceId, projectId }, creating),
         ));
       if (signal.aborted) return;
-      await context.openSession(session.id);
+      await context.openSession(session.session.id);
       setOpening(undefined);
     } catch (error) {
       setOpening({ phase: "failed", error });

@@ -18,13 +18,13 @@ import (
 const serverReadHeaderTimeout = 10 * time.Second
 
 type Server struct {
-	info     RuntimeInfo
-	serverID string
+	info protocol.RuntimeInfo
 
 	authentication Authentication
 	corsOrigins    []string
 	healthProbes   []*healthProbeRunner
 
+	endpoint      *delivery.Endpoint
 	rpc           http.Handler
 	pluginControl http.Handler
 	web           http.Handler
@@ -43,8 +43,6 @@ type Config struct {
 	Addr string
 
 	ServerInfo protocol.ServerInfo
-
-	ServerID string
 
 	Authentication Authentication
 
@@ -81,27 +79,23 @@ func NewServer(cfg Config) (*Server, error) {
 		}
 		seenProbes[probe.Name] = struct{}{}
 	}
-	serverID := cfg.ServerID
-	if serverID == "" {
-		serverID = cfg.ServerInfo.Name + "/" + cfg.ServerInfo.Version
-	}
 	rpc, err := NewRPCHandler(cfg.Endpoint)
 	if err != nil {
 		return nil, err
 	}
 	handlerCtx, stopHandlers := context.WithCancel(context.Background())
 	s := &Server{
-		serverID:       serverID,
 		authentication: cfg.Authentication,
 		corsOrigins:    slices.Clone(cfg.CORSOrigins),
 		healthProbes:   newHealthProbeRunners(cfg.HealthProbes),
+		endpoint:       cfg.Endpoint,
 		rpc:            rpc,
 		pluginControl:  cfg.PluginControl,
 		web:            cfg.WebApplication,
 		handlerCtx:     handlerCtx,
 		stopHandlers:   stopHandlers,
 		unstarted:      unstartedConnections{waiting: make(map[net.Conn]struct{})},
-		info:           newInfoResponse(cfg.ServerInfo),
+		info:           protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Version},
 	}
 	s.httpServer = &http.Server{
 		Addr:              cfg.Addr,
@@ -117,8 +111,8 @@ func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(s.instrumentRequests, corsMiddleware(s.corsOrigins))
 
-	r.NotFound(s.protectRPC(http.NotFoundHandler()).ServeHTTP)
-	r.MethodNotAllowed(s.protectRPC(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+	r.NotFound(s.protectRuntime(http.NotFoundHandler()).ServeHTTP)
+	r.MethodNotAllowed(s.protectRuntime(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		methods := make(map[string]bool)
 		for _, route := range endpointRegistry.Endpoints {
 			if !methods[route.Method] && r.Match(chi.NewRouteContext(), route.Method, request.URL.Path) {
@@ -135,9 +129,12 @@ func (s *Server) Handler() http.Handler {
 	}
 	web := s.instrumentRequests(s.web)
 	return s.withServerLifecycle(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.URL.Path == endpointPrefix || strings.HasPrefix(request.URL.Path, endpointPrefix+"/") {
-			r.ServeHTTP(w, request)
-			return
+		for _, route := range endpointRegistry.Endpoints {
+			root, _, _ := strings.Cut(route.Path[1:], "/")
+			if request.URL.Path == "/"+root || strings.HasPrefix(request.URL.Path, "/"+root+"/") {
+				r.ServeHTTP(w, request)
+				return
+			}
 		}
 		web.ServeHTTP(w, request)
 	}))

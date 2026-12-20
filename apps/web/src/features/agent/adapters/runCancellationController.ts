@@ -2,17 +2,10 @@ import { isErrorType } from "@flame/runtime-client";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
 import { type RunCancellationAccess } from "@/features/agent/application/session/sessionAccess";
-interface RunCancellationTarget {
-  terminal: boolean;
-  viewEpoch: bigint;
-  viewRevision: bigint;
-}
-
-interface RunCancellationControllerOptions<Response> {
+interface RunCancellationControllerOptions {
   markInteracted: () => void;
-  readTarget: (runId: string) => RunCancellationTarget | null;
-  execute: (runId: string) => Promise<Response>;
-  commitIfCurrent: (response: Response, target: RunCancellationTarget) => boolean;
+  readHistory: (runId: string) => string | null;
+  execute: (runId: string, historyId: string) => Promise<void>;
   revalidateTerminal: (runId: string) => Promise<boolean>;
   onSettled: () => Promise<void>;
   onFailure: (runId: string, error: unknown) => void;
@@ -23,16 +16,15 @@ interface RunCancellationController extends RunCancellationAccess {
   retire(): void;
 }
 
-export function createRunCancellationController<Response>({
+export function createRunCancellationController({
   markInteracted,
-  readTarget,
+  readHistory,
   execute,
-  commitIfCurrent,
   revalidateTerminal,
   onSettled,
   onFailure,
   onSynchronizationFailed,
-}: RunCancellationControllerOptions<Response>): RunCancellationController {
+}: RunCancellationControllerOptions): RunCancellationController {
   const pending = new Set<string>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
@@ -47,18 +39,15 @@ export function createRunCancellationController<Response>({
     },
     cancel(runId) {
       if (cohort.retired) return false;
-      const target = readTarget(runId);
-      if (!target || target.terminal || pending.has(runId)) return false;
+      const historyId = readHistory(runId);
+      if (!historyId || pending.has(runId)) return false;
       pending.add(runId);
       notify();
       markInteracted();
 
       void cohort
-        .run(() => execute(runId))
-        .then((response) => {
-          commitIfCurrent(response, target);
-          return onSettled();
-        })
+        .run(() => execute(runId, historyId))
+        .then(onSettled)
         .catch(async (error: unknown) => {
           if (error === retiredError) return;
           let superseded = false;

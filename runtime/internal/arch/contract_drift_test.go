@@ -34,51 +34,11 @@ func TestProtocolVersionAgreesEverywhere(t *testing.T) {
 		t.Errorf("OpenRPC protocol %q != code %q", openRPC.Info.Version, protocol.Version)
 	}
 
-	samples, err := filepath.Glob(filepath.Join(contract, "samples", "*.json"))
-	if err != nil {
-		t.Fatalf("glob canonical samples: %v", err)
+	var discovery protocol.DiscoverResponse
+	if err := json.Unmarshal(readArtifact(t, contract, "samples/method.discover.resp.json"), &discovery); err != nil {
+		t.Fatalf("decode discovery sample: %v", err)
 	}
-	if len(samples) == 0 {
-		t.Fatal("no canonical samples found; the sweep below would pass on nothing")
-	}
-	stated := 0
-	for _, path := range samples {
-		var decoded any
-		if err := json.Unmarshal(readArtifact(t, filepath.Dir(path), filepath.Base(path)), &decoded); err != nil {
-			t.Fatalf("decode %s: %v", filepath.Base(path), err)
-		}
-		for _, version := range collectProtocolVersions(decoded) {
-			stated++
-			if version != protocol.Version {
-				t.Errorf("canonical sample %s states protocol version %q, which this build does not serve",
-					filepath.Base(path), version)
-			}
-		}
-	}
-	if stated == 0 {
-		t.Error("no canonical sample states a protocol version; the handshake fixtures stopped covering it")
-	}
-}
-
-func collectProtocolVersions(node any) []string {
-	switch typed := node.(type) {
-	case map[string]any:
-		var out []string
-		for key, value := range typed {
-			if version, ok := value.(string); ok && key == "protocolVersion" {
-				out = append(out, version)
-				continue
-			}
-			out = append(out, collectProtocolVersions(value)...)
-		}
-		return out
-	case []any:
-		var out []string
-		for _, value := range typed {
-			out = append(out, collectProtocolVersions(value)...)
-		}
-		return out
-	default:
-		return nil
+	if discovery.Revision != protocol.Version {
+		t.Errorf("discovery revision %q != code %q", discovery.Revision, protocol.Version)
 	}
 }

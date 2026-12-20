@@ -179,7 +179,7 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	}
 	live, cancelLive := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelLive()
-	request, err := http.NewRequestWithContext(live, http.MethodGet, endpoint+"/v2/health/live", nil)
+	request, err := http.NewRequestWithContext(live, http.MethodGet, endpoint+"/health/live", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

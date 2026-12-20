@@ -1,15 +1,36 @@
 {
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
   "id": "item_12",
   "runId": "run_01",
-  "status": "completed",
-  "type": "toolCall",
-  "startedAt": "2026-07-07T10:00:03Z",
+  "ordinal": "2",
+  "revision": "1",
+  "kind": "tool",
+  "state": "settled",
+  "createdAt": "2026-07-07T10:00:03Z",
   "finishedAt": "2026-07-07T10:00:04Z",
-  "durationMillis": 1000,
-  "safetyClass": "safe",
-  "tool": {
-    "name": "read",
-    "arguments": { "path": "internal/config/config.go", "limit": 200 },
-    "result": "package config\n\ntype Config struct{}\n"
+  "body": {
+    "type": "tool",
+    "tool": {
+      "name": "read",
+      "origin": "builtin",
+      "version": "1",
+      "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "title": "Read",
+    "target": "internal/config/config.go",
+    "arguments": {
+      "path": "internal/config/config.go",
+      "limit": 200
+    },
+    "decisions": [],
+    "childIds": [],
+    "effects": [],
+    "result": [
+      {
+        "kind": "text",
+        "text": "package config\n\ntype Config struct{}\n"
+      }
+    ]
   }
 }

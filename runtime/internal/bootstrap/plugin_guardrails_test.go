@@ -57,20 +57,20 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	r.must(delivery.PluginsSetComposition, protocol.SetPluginCompositionRequest{Contract: contract.Identity().String(), Members: []protocol.PluginCompositionMember{{InstallationID: installed.ID, Contribution: "guardrails-input"}}}, "guard-input")
 	for index, text := range []string{"Public fixture input.", protected} {
 		key := strconv.Itoa(index)
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, "session-"+key).(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, "session-"+key).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, text, "start-"+key)
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		want := runoutcome.Completed
 		if text == protected {
 			want = runoutcome.Failed
 		}
-		if run.Outcome == nil || run.Outcome.Type != want {
+		if run.Outcome == nil || run.Outcome.Kind != want {
 			t.Fatalf("guarded outcome: %+v", run)
 		}
-		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}}, "").(*protocol.ListItemsResponse)
+		items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 		authored := false
 		for _, item := range items.Data {
-			if item.Type == protocol.ItemTypeUserMessage && len(item.Input) == 1 && item.Input[0].Text == text {
+			if item.Kind == protocol.ItemUser && len(item.Body.Blocks) == 1 && item.Body.Blocks[0].Text == text {
 				authored = true
 			}
 		}

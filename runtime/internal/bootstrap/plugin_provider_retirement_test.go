@@ -50,32 +50,35 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		APIKey:   &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new("test-key")},
 		BaseURL:  &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: &upstream.URL},
 	}, "configure-retirement-provider")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Cancel a parked provider Run"}, "retirement-session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Cancel a parked provider Run"}, "retirement-session").(*protocol.SessionInfo)
 	options := protocol.CallMetadata{IdempotencyKey: "start-retirement", RequestMeta: protocol.RequestMeta{
-		ProtocolVersion:    new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion}},
 	}}
 	ctx := t.Context()
+	events := observeBefore(t, delivery.WithRequestMeta(ctx, options.RequestMeta), runtime.api, session.ID)
 	opening := runtime.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Ask before continuing."}},
+		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask before continuing."}},
 	}, options)
-	started, events, err := opening.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
+	started, err := opening.Response[*protocol.Started](delivery.RunsStart.String())
+	if err == nil {
+		events.rootID = started.RunID
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "the Run to park with its selected provider")
-	get := protocol.GetRunRequest{RunID: started.RunID}
-	if waiting := runtime.must(delivery.RunsGet, get, "").(*protocol.RunRef); waiting.Status != protocol.RunStatusWaiting {
+	awaitBoundary(t, events, "the Run to park with its selected provider")
+	get := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
+	if waiting := runtime.must(delivery.RunsGet, get, "").(*protocol.RunDetail).Run; waiting.Status != protocol.RunStatusWaiting {
 		t.Fatalf("Run did not park: %+v", waiting)
 	}
-	request := protocol.CancelRunRequest{RunID: started.RunID, Reason: "Stop the parked Run."}
+	request := cancelRequest(t, runtime.api, started.RunID, "Stop the parked Run.")
 	options.IdempotencyKey = "cancel-retirement"
 	first := runtime.Endpoint().Invoke(ctx, delivery.RunsCancel, request, options)
 	if !errors.Is(first.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost provider release acknowledgement = %v, want unconfirmed cancellation", first.Failure)
 	}
-	committed := runtime.must(delivery.RunsGet, get, "").(*protocol.RunRef)
-	if committed.Outcome == nil || committed.Outcome.Type != runoutcome.Canceled {
+	committed := runtime.must(delivery.RunsGet, get, "").(*protocol.RunDetail).Run
+	if committed.Outcome == nil || committed.Outcome.Kind != runoutcome.Canceled {
 		t.Fatalf("lost release acknowledgement erased the committed outcome: %+v", committed)
 	}
 	readCommand := func(suffix string) string {
@@ -90,9 +93,9 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 	if readCommand(".receipt") != original {
 		t.Fatal("initial receipt lookup addressed another provider command")
 	}
-	settled, err := runtime.Endpoint().Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, request, options)
-	if err != nil || settled.Run.ID != request.RunID || settled.Run.Outcome == nil ||
-		settled.Run.Outcome.Type != runoutcome.Canceled || settled.Run.Outcome.Detail != request.Reason {
+	settled, err := runtime.Endpoint().Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, request, options)
+	if err != nil || settled.RunID != request.RunID || settled.Outcome == nil ||
+		settled.Outcome.Kind != runoutcome.Canceled || settled.Outcome.Detail != request.Reason {
 		t.Fatalf("original cancellation retry = %+v, %v", settled, err)
 	}
 	if recovered := readCommand(".recovered"); recovered != original || calls.Load() != 1 {

@@ -7,7 +7,6 @@ import (
 )
 
 type requestMetaKey struct{}
-type afterEventIDKey struct{}
 
 func WithRequestMeta(ctx context.Context, meta protocol.RequestMeta) context.Context {
 	return context.WithValue(ctx, requestMetaKey{}, meta.Clone())
@@ -24,13 +23,4 @@ func clientCapabilitiesFrom(ctx context.Context) (*protocol.ClientCapabilities, 
 		return nil, false
 	}
 	return meta.ClientCapabilities, true
-}
-
-func withAfterEventID(ctx context.Context, eventID string) context.Context {
-	return context.WithValue(ctx, afterEventIDKey{}, eventID)
-}
-
-func afterEventIDFrom(ctx context.Context) string {
-	eventID, _ := ctx.Value(afterEventIDKey{}).(string)
-	return eventID
 }

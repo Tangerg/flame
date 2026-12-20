@@ -3,7 +3,9 @@
 `flame.sandbox` executes a bounded `/bin/sh` script in a fresh private scratch
 workspace through the existing native confinement mechanism. The typed `execute`
 command and the `execute` model Tool, which the model calls as `sandbox_execute`,
-share one execution/admission owner.
+share one execution/admission owner. The typed command is reserved for
+the host. Public `plugins.call` clients may query `limits`. The model Tool runs
+through the Runtime's approval and Run lifecycle.
 
 `limits` publishes actual platform availability and bounds. Today the native
 backend is macOS Seatbelt; other platforms refuse explicitly. Writes are confined

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -15,8 +15,6 @@ type OccurrenceSnapshot struct {
 	Execution  ExecutionSnapshot
 	DueAt      time.Time
 	FiredAt    time.Time
-	SessionID  flameidentity.SessionID
-	RunID      flameidentity.RunID
 	Invocation framecall.Invocation
 }
 
@@ -39,14 +37,13 @@ type Claim struct {
 	state            Schedule
 }
 
-// Stable Session/Run identities are chosen before persistence so retry cannot open a second Run.
-func (s Schedule) Claim(sessionID flameidentity.SessionID, runID flameidentity.RunID, firedAt time.Time, invocation framecall.Invocation) (Claim, error) {
+func (s Schedule) Claim(firedAt time.Time, invocation framecall.Invocation) (Claim, error) {
 	if !s.Enabled() {
 		return Claim{}, errors.New("schedule: only an enabled due schedule can form an occurrence")
 	}
 	firedAt = canonicalTime(firedAt)
 	occurrence := Occurrence{
-		runCapture: runCapture{execution: s.execution(), firedAt: firedAt, sessionID: sessionID, runID: runID, invocation: invocation},
+		runCapture: runCapture{execution: s.execution(), firedAt: firedAt, invocation: invocation},
 		key:        OccurrenceKey{scheduleID: s.id, dueAt: s.nextRunAt},
 	}
 	if err := occurrence.validate(); err != nil {
@@ -93,8 +90,8 @@ func RestoreOccurrence(snapshot OccurrenceSnapshot) (Occurrence, error) {
 	}
 	value := Occurrence{
 		runCapture: runCapture{
-			execution: execution, firedAt: canonicalTime(snapshot.FiredAt), sessionID: snapshot.SessionID,
-			runID: snapshot.RunID, invocation: snapshot.Invocation,
+			execution: execution, firedAt: canonicalTime(snapshot.FiredAt),
+			invocation: snapshot.Invocation,
 		},
 		key: OccurrenceKey{scheduleID: scheduleID, dueAt: canonicalTime(snapshot.DueAt)},
 	}
@@ -108,7 +105,7 @@ func (o Occurrence) Snapshot() OccurrenceSnapshot {
 	return OccurrenceSnapshot{
 		ScheduleID: o.ScheduleID(), Execution: o.execution.snapshot(),
 		DueAt: o.key.dueAt, FiredAt: o.firedAt,
-		SessionID: o.sessionID, RunID: o.runID,
+
 		Invocation: o.invocation,
 	}
 }

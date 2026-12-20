@@ -201,7 +201,7 @@ export function PackageConfigurationDialog({
 
   const invalidInputs = new Set<string>();
   for (const [name, change] of Object.entries(form?.valueChanges ?? {})) {
-    if (validateWire("PluginValueChange", change, "request").length > 0) invalidInputs.add(name);
+    if (validateWire("PluginValueChange", change).length > 0) invalidInputs.add(name);
   }
   const formChanged = !!form && Object.values(form).some((group) => Object.keys(group).length > 0);
 

@@ -195,7 +195,7 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Approv
 	resume := make(chan struct{})
 	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("X-Method") == "runs.resume" {
+		if req.Header.Get("X-Method") == "runs.respond" {
 			select {
 			case <-req.Context().Done():
 				return
@@ -251,7 +251,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	disconnect := make(chan context.CancelFunc, 1)
 	reconnect := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("X-Method") == "sessions.shells.subscribe" {
+		if req.Header.Get("X-Method") == "shells.watch" {
 			if follows.Add(1) == 1 {
 				ctx, cancel := context.WithCancel(req.Context())
 				defer cancel()

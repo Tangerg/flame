@@ -46,19 +46,16 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	activateHookProvider(t, api)
 	t.Cleanup(release)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "compaction hook configuration failure",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "compaction hook configuration failure",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Continue the long tool loop."}},
-	})
+	started, sequence, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Continue the long tool loop."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := collectRunEvents(sequence)
+	events := sequence
 	select {
 	case <-opening:
 	case <-time.After(lifecycleWaitBudget(t)):
@@ -71,15 +68,15 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 		t.Fatal(err)
 	}
 	release()
-	waitForRunEvents(t, events, "compaction hook configuration failure")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, events, "compaction hook configuration failure")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Lost ||
-		finished.Outcome.Loss == nil || finished.Outcome.Loss.Reason != protocol.LossUnresolvedEffects ||
-		len(finished.Outcome.UnresolvedEffects) != 1 || !strings.Contains(finished.Outcome.UnresolvedEffects[0].Detail, "hooks") {
-		t.Fatalf("unreadable compaction policy did not stop the Run: %+v", finished.Outcome)
+	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Lost ||
+		finished.Run.Outcome.LossReason != protocol.LossUnresolvedEffects ||
+		len(finished.Run.Outcome.Unresolved) != 1 || finished.Run.Outcome.Unresolved[0].Problem == nil || !strings.Contains(finished.Run.Outcome.Unresolved[0].Problem.Message, "hooks") {
+		t.Fatalf("unreadable compaction policy did not stop the Run: %+v", finished.Run.Outcome)
 	}
 	_, summaries, _, _ := longRun.Snapshot()
 	if summaries != 0 {

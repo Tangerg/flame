@@ -25,9 +25,9 @@ const FINGERPRINT_HEX_LENGTH = 32;
 
 const FINGERPRINT_PATTERN = new RegExp(`^[0-9a-f]{${FINGERPRINT_HEX_LENGTH}}$`);
 
-export const CREATE_TASK_WORKTREE = "workspaces.tasks.create";
-export const APPLY_WORKTREE_HANDOFF = "workspaces.tasks.handoff.apply";
-export const RELEASE_TASK_WORKTREE = "workspaces.tasks.release";
+export const CREATE_TASK_WORKTREE = "tasks.create";
+export const APPLY_WORKTREE_HANDOFF = "tasks.handoff";
+export const RELEASE_TASK_WORKTREE = "tasks.release";
 
 export type RuntimeCommandMethod = {
   [M in WireMutationMethodName]: (typeof WIRE_METHOD_POLICY)[M]["idempotency"] extends "ownerRun"
@@ -47,7 +47,9 @@ export interface PendingRuntimeCommand extends MutationKey {
 function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {
   if (typeof value !== "string" || !Object.hasOwn(WIRE_METHOD_POLICY, value)) return false;
   const method = value as WireMethodName;
-  return wireMethodRequiresIdempotency(method) && WIRE_METHOD_POLICY[method].idempotency !== "ownerRun";
+  return (
+    wireMethodRequiresIdempotency(method) && WIRE_METHOD_POLICY[method].idempotency !== "ownerRun"
+  );
 }
 
 function commandParams<M extends WireMethodName>(method: M) {
@@ -63,7 +65,7 @@ function commandParams<M extends WireMethodName>(method: M) {
 
 const runCommand = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("start"), params: commandParams("runs.start") }),
-  z.strictObject({ operation: z.literal("resume"), params: commandParams("runs.resume") }),
+  z.strictObject({ operation: z.literal("respond"), params: commandParams("runs.respond") }),
   z.strictObject({ operation: z.literal("steer"), params: commandParams("runs.steer") }),
 ]);
 
@@ -117,7 +119,7 @@ const entrySchema = z.strictObject({
   command: journalCommand,
   requestMeta: z
     .custom<RequestMeta>(
-      (value) => value !== undefined && validateWire("RequestMeta", value, "request").length === 0,
+      (value) => value !== undefined && validateWire("RequestMeta", value).length === 0,
     )
     .nullable(),
 });
@@ -169,7 +171,7 @@ export function validText(value: unknown, maximum: number): value is string {
 }
 
 function isInstalledCommandRoute(value: unknown): value is PluginCallRoute {
-  if (validateWire("PluginCallRoute", value, "request").length !== 0) return false;
+  if (validateWire("PluginCallRoute", value).length !== 0) return false;
   try {
     return pluginMethod(value as PluginCallRoute).kind === "command";
   } catch {
@@ -207,10 +209,10 @@ export function captureJournalCommand(
         kind: "run",
         request: { operation: "start", params: checkRequest(method, cloneJSON(params)) },
       };
-    case "runs.resume":
+    case "runs.respond":
       return {
         kind: "run",
-        request: { operation: "resume", params: checkRequest(method, cloneJSON(params)) },
+        request: { operation: "respond", params: checkRequest(method, cloneJSON(params)) },
       };
     case "runs.steer":
       return {

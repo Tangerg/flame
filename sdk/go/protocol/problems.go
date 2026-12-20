@@ -6,7 +6,23 @@ import (
 	"slices"
 )
 
+const (
+	rpcInvalidRequest = -32600
+	rpcMethodNotFound = -32601
+	rpcInvalidParams  = -32602
+	RPCInternalError  = -32603
+	rpcAccess         = -32001
+	rpcConnection     = -32002
+	rpcCommand        = -32003
+	rpcCondition      = -32004
+	rpcCursor         = -32005
+	rpcLimit          = -32006
+	rpcUnavailable    = -32007
+	rpcDomain         = -32010
+)
+
 type problemSpec struct {
+	rpcCode           int
 	sentinel          error
 	retryAfterSeconds int
 	methodDeclarable  bool
@@ -14,67 +30,101 @@ type problemSpec struct {
 }
 
 var problemSpecs = mustProblemSpecs([]problemSpec{
-	frameworkProblem(ErrInvalidRequest, RecoveryStop),
-	frameworkProblem(ErrInternalError, RecoveryStop),
-	frameworkProblem(ErrMethodNotFound, RecoveryStop),
-	frameworkProblem(ErrInvalidParams, RecoveryStop),
-	declaredProblem(ErrSessionNotFound, RecoveryRefetch),
-	declaredProblem(ErrShellNotFound, RecoveryRefetch),
-	declaredProblem(ErrProjectNotFound, RecoveryRefetch),
-	declaredProblem(ErrRunNotFound, RecoveryRefetch),
-	declaredProblem(ErrItemNotFound, RecoveryRefetch),
-	declaredProblem(ErrPluginUnavailable, RecoveryPromptUser),
-	declaredProblem(ErrPluginNotFound, RecoveryPromptUser),
-	declaredProblem(ErrPluginInUse, RecoveryPromptUser),
-	declaredProblem(ErrPluginDisabled, RecoveryPromptUser),
-	declaredProblem(ErrPluginStale, RecoveryPromptUser),
-	declaredProblem(ErrPluginCommandRetired, RecoveryStop),
-	declaredProblem(ErrPluginChanged, RecoveryPromptUser),
-	declaredProblem(ErrMCPOwnedByInstallation, RecoveryPromptUser),
-	declaredProblem(ErrMCPServerNotFound, RecoveryRefetch),
-	declaredProblem(ErrSkillNotFound, RecoveryRefetch),
-	declaredProblem(ErrSkillUnavailable, RecoveryPromptUser),
-	declaredProblem(ErrMCPServerAlreadyExists, RecoveryRefetch),
-	declaredProblem(ErrMCPServerDisabled, RecoveryRefetch),
-	declaredProblem(ErrMCPAuthorizationAttemptNotFound, RecoveryStop),
-	declaredProblem(ErrRunNotRoot, RecoveryRefetch),
-	declaredProblem(ErrSessionBusy, RecoveryRefetch),
-	declaredProblem(ErrRevisionConflict, RecoveryRefetch),
-	declaredProblem(ErrInterruptNotOpen, RecoveryColdRecover),
-	declaredProblem(ErrReplayUnavailable, RecoveryColdRecover),
-	declaredProblem(ErrRunWaiting, RecoveryColdRecover),
-	declaredProblem(ErrRunFinished, RecoveryColdRecover),
-	declaredProblem(ErrStaleSegment, RecoveryRefetch),
-	declaredProblem(ErrReplayCursorInvalid, RecoveryResubscribe),
-	declaredProblem(ErrSessionHasActiveRun, RecoveryPromptUser),
-	declaredProblem(ErrCapabilityNotNeg, RecoveryPromptUser),
-	declaredProblem(ErrWorkspaceUnavailable, RecoveryPromptUser),
-	declaredProblem(ErrWorkspaceFileNotFound, RecoveryRefetch),
-	declaredProblem(ErrCheckpointUnavailable, RecoveryPromptUser),
-	declaredProblem(ErrCheckpointConflict, RecoveryPromptUser),
-	declaredProblem(ErrPromptSourceTooLarge, RecoveryPromptUser),
-	declaredProblem(ErrPromptRejected, RecoveryStop),
-	declaredProblem(ErrExportTooLarge, RecoveryPromptUser),
-	declaredProblem(ErrUnsupportedMime, RecoveryPromptUser),
-	declaredProblem(ErrPathOutsideRoot, RecoveryPromptUser),
-	declaredProblem(ErrVcsUnavailable, RecoveryPromptUser),
-	frameworkProblem(ErrInvalidProtocolVersion, RecoveryPromptUser),
-	frameworkProblem(ErrIdempotencyConflict, RecoveryPromptUser),
-	frameworkProblem(ErrIdempotencyStoreMismatch, RecoveryColdRecover),
-	declaredProblem(ErrProviderError, RecoveryPromptUser),
-	retryingProblem(ErrIdempotencyInProgress, 1),
+	frameworkProblem(ErrInvalidRequest, rpcInvalidRequest, RecoveryStop),
+	frameworkProblem(ErrInternalError, RPCInternalError, RecoveryStop),
+	frameworkProblem(ErrMethodNotFound, rpcMethodNotFound, RecoveryStop),
+	frameworkProblem(ErrInvalidParams, rpcInvalidParams, RecoveryStop),
+	declaredProblem(ErrSessionNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrShellNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrProjectNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrRunNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrItemNotCommitted, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrResultUnavailable, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrItemNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrRangeInvalid, rpcDomain, RecoveryStop),
+	declaredProblem(ErrInputUnavailable, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrHistoryChanged, rpcCursor, RecoveryRefetch),
+	declaredProblem(ErrPlanUnavailable, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrPluginUnavailable, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrPluginNotFound, rpcAccess, RecoveryPromptUser),
+	declaredProblem(ErrPluginInUse, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrPluginDisabled, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrSourceChanged, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrAudienceForbidden, rpcAccess, RecoveryStop),
+	declaredProblem(ErrReleaseUnavailable, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrContractInvalid, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrPluginCommandRetired, rpcCommand, RecoveryStop),
+	declaredProblem(ErrPluginChanged, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrMCPOwnedByInstallation, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrMCPServerNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrSkillNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrSkillUnavailable, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrMCPServerAlreadyExists, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrMCPServerDisabled, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrMCPAuthorizationAttemptNotFound, rpcAccess, RecoveryStop),
+	declaredProblem(ErrRunNotRoot, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrSessionBusy, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrMaintenancePending, rpcDomain, RecoveryColdRecover),
+	declaredProblem(ErrRunStopping, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrRunNotCancellable, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrNotResumable, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrPreviewExpired, rpcCondition, RecoveryRefetch),
+	declaredProblem(ErrPreviewChanged, rpcCondition, RecoveryRefetch),
+	declaredProblem(ErrTriggerBlocked, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrBudgetExceeded, rpcLimit, RecoveryPromptUser),
+	declaredProblem(ErrInputInvalid, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrEditForbidden, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrRememberForbidden, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrProposalChanged, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrAnswersIncomplete, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrAnswerInvalid, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrRequestClosed, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrConditionStale, rpcCondition, RecoveryRefetch),
+	declaredProblem(ErrModeForbidden, rpcDomain, RecoveryReauthenticate),
+	declaredProblem(ErrRevisionConflict, rpcCondition, RecoveryRefetch),
+	declaredProblem(ErrInterruptNotOpen, rpcDomain, RecoveryColdRecover),
+	declaredProblem(ErrReplayUnavailable, rpcCursor, RecoveryColdRecover),
+	declaredProblem(ErrRunWaiting, rpcDomain, RecoveryColdRecover),
+	declaredProblem(ErrRunFinished, rpcDomain, RecoveryColdRecover),
+	declaredProblem(ErrStaleSegment, rpcCondition, RecoveryRefetch),
+	declaredProblem(ErrReplayCursorInvalid, rpcCursor, RecoveryResubscribe),
+	declaredProblem(ErrCapabilityNotNeg, rpcConnection, RecoveryPromptUser),
+	declaredProblem(ErrBindingInvalid, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrBindingLocked, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrIsolationUnavailable, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrWorkspaceUnavailable, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrWorkspaceFileNotFound, rpcAccess, RecoveryRefetch),
+	declaredProblem(ErrCheckpointUnavailable, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrCheckpointConflict, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrPromptSourceTooLarge, rpcLimit, RecoveryPromptUser),
+	declaredProblem(ErrPromptRejected, rpcDomain, RecoveryStop),
+	declaredProblem(ErrExportTooLarge, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrUnsupportedMime, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrRuleInvalid, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrRuleConflict, rpcDomain, RecoveryRefetch),
+	declaredProblem(ErrDiagnosticForbidden, rpcAccess, RecoveryStop),
+	declaredProblem(ErrPathForbidden, rpcAccess, RecoveryPromptUser),
+	declaredProblem(ErrVcsUnavailable, rpcDomain, RecoveryPromptUser),
+	frameworkProblem(ErrRevisionMismatch, rpcConnection, RecoveryPromptUser),
+	declaredProblem(ErrDispatchUnconfirmed, rpcCommand, RecoveryStop),
+	frameworkProblem(ErrIdempotencyConflict, rpcCommand, RecoveryPromptUser),
+	frameworkProblem(ErrIdempotencyStoreMismatch, rpcConnection, RecoveryColdRecover),
+	declaredProblem(ErrProviderError, rpcDomain, RecoveryPromptUser),
+	declaredProblem(ErrModelUnavailable, rpcDomain, RecoveryPromptUser),
+	retryingProblem(ErrIdempotencyInProgress, rpcCommand, 1),
 })
 
-func frameworkProblem(sentinel error, recovery RecoveryAction) problemSpec {
-	return problemSpec{sentinel: sentinel, recovery: recovery}
+func frameworkProblem(sentinel error, code int, recovery RecoveryAction) problemSpec {
+	return problemSpec{rpcCode: code, sentinel: sentinel, recovery: recovery}
 }
 
-func declaredProblem(sentinel error, recovery RecoveryAction) problemSpec {
-	return problemSpec{sentinel: sentinel, methodDeclarable: true, recovery: recovery}
+func declaredProblem(sentinel error, code int, recovery RecoveryAction) problemSpec {
+	return problemSpec{rpcCode: code, sentinel: sentinel, methodDeclarable: true, recovery: recovery}
 }
 
-func retryingProblem(sentinel error, retryAfterSeconds int) problemSpec {
+func retryingProblem(sentinel error, code int, retryAfterSeconds int) problemSpec {
 	return problemSpec{
+		rpcCode:           code,
 		sentinel:          sentinel,
 		retryAfterSeconds: retryAfterSeconds,
 		recovery:          RecoveryWaitRetryAfter,
@@ -221,9 +271,6 @@ func decodedFailure(data ProblemData, recorded bool) (Failure, error) {
 func cloneProblemData(data ProblemData) ProblemData {
 	data.RequiredCapabilities = slices.Clone(data.RequiredCapabilities)
 	data.Errors = slices.Clone(data.Errors)
-	if data.ActiveRun != nil {
-		data.ActiveRun = new(*data.ActiveRun)
-	}
 	return data
 }
 
@@ -235,6 +282,19 @@ func RecoveryFor(problemType string) (RecoveryAction, bool) {
 func IsMethodProblemType(problemType string) bool {
 	spec, ok := problemSpecForType(problemType)
 	return ok && spec.methodDeclarable
+}
+
+func ProblemCode(problemType string) (int, bool) {
+	spec, ok := problemSpecForType(problemType)
+	return spec.rpcCode, ok
+}
+
+func ProblemCodes() map[string]int {
+	codes := make(map[string]int, len(problemSpecs))
+	for _, spec := range problemSpecs {
+		codes[spec.sentinel.Error()] = spec.rpcCode
+	}
+	return codes
 }
 
 func ProblemTypes() []string {
@@ -272,6 +332,8 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 	seen := make(map[string]bool, len(specs))
 	for index, spec := range specs {
 		switch {
+		case spec.rpcCode == 0:
+			panic(fmt.Sprintf("operation: problem spec %d has no RPC category", index))
 		case spec.sentinel == nil:
 			panic(fmt.Sprintf("operation: problem spec %d has no sentinel", index))
 		case seen[spec.sentinel.Error()]:

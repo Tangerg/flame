@@ -19,9 +19,8 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		key                = "configure-original-composition"
-		listCompositions   = delivery.Name("plugins.listCompositions")
-		resolveComposition = delivery.Name("plugins.resolveComposition")
+		key              = "configure-original-composition"
+		listCompositions = delivery.Name("bindings.compositions")
 	)
 	request := protocol.SetPluginCompositionRequest{
 		Contract: contract.Identity().String(),
@@ -29,8 +28,7 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsSetComposition, request, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("set composition succeeded with a refused receipt")
@@ -42,11 +40,18 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		t.Fatalf("%d compositions escaped the acknowledgement transaction", len(page.Data))
 	}
 	first := r.must(delivery.PluginsSetComposition, request, key).(*protocol.PluginComposition)
-	resolution := protocol.ResolvePluginCompositionRequest{Contract: request.Contract}
-	bindings := r.must(resolveComposition, resolution, "").(*protocol.List[protocol.PluginOperationBinding])
-	if len(bindings.Data) != 1 || bindings.Data[0].InstallationID != installed.ID || bindings.Data[0].Digest != installed.Selected.Digest {
+	resolution := protocol.ResolveBindingsRequest{Kind: protocol.BindingComposition, Contract: &request.Contract}
+	bindings := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved)
+	source := protocol.Source{InstallationID: installed.ID, Release: installed.Selected.Digest, ContributionID: "guardrails-input", Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
+	if !bindings.Ready || bindings.Version == "" || !slices.Equal(bindings.Bindings, []protocol.Source{source}) {
 		t.Fatal("composition did not resolve the exact installed release")
 	}
+	requirements := protocol.ResolveBindingsRequest{Kind: protocol.BindingRequirements, Owner: &source}
+	if !r.must(delivery.BindingsResolve, requirements, "").(*protocol.Resolved).Ready {
+		t.Fatal("original owner is not ready")
+	}
+	source.ContractDigest = installed.Selected.Digest
+	r.mustFail(delivery.BindingsResolve, requirements, "", protocol.ErrSourceChanged)
 	clear := protocol.SetPluginCompositionRequest{Contract: request.Contract, Members: []protocol.PluginCompositionMember{}}
 	r.must(delivery.PluginsSetComposition, clear, "clear-after-original-composition")
 	replayed := r.must(delivery.PluginsSetComposition, request, key).(*protocol.PluginComposition)
@@ -58,7 +63,7 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if len(page.Data) != 1 || page.Data[0].Contract != request.Contract || len(page.Data[0].Members) != 0 {
 		t.Fatal("replay changed the later cleared composition")
 	}
-	if bindings := r.must(resolveComposition, resolution, "").(*protocol.List[protocol.PluginOperationBinding]); len(bindings.Data) != 0 {
+	if current := r.must(delivery.BindingsResolve, resolution, "").(*protocol.Resolved); len(current.Bindings) != 0 || current.Version == bindings.Version {
 		t.Fatal("replay restored the original executable composition")
 	}
 }

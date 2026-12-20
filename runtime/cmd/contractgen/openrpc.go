@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/wiregen"
@@ -21,11 +22,6 @@ type openrpcDocument struct {
 	Info          openrpcInfo           `json:"info"`
 	Methods       []openrpcMethod       `json:"methods"`
 	Notifications []openrpcNotification `json:"x-flame-notifications"`
-	Components    openrpcComponents     `json:"components"`
-}
-
-type openrpcComponents struct {
-	Schemas map[string]*wiregen.Schema `json:"schemas"`
 }
 
 type openrpcNotification struct {
@@ -50,7 +46,6 @@ type openrpcMethod struct {
 	Kind         string          `json:"x-flame-kind"`
 	Operation    string          `json:"x-flame-operation"`
 	Idempotency  string          `json:"x-flame-idempotency"`
-	ReplayCursor string          `json:"x-flame-replayCursor"`
 	Pagination   string          `json:"x-flame-pagination"`
 	Features     []string        `json:"x-flame-features,omitempty"`
 	Capabilities []capabilityRow `json:"x-flame-capabilityRules,omitempty"`
@@ -77,7 +72,6 @@ type openrpcError struct {
 
 func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet) openrpcDocument {
 	codes := problemCodes(registry)
-	requests := requestSchemas{set: set, definitions: make(map[string]*wiregen.Schema)}
 	document := openrpcDocument{
 		OpenRPC: openrpcVersion,
 		Info: openrpcInfo{
@@ -86,9 +80,8 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 			Description: "Generated from the Contract Registry. Shapes live in schema.json; this document is the method surface.",
 		},
 	}
-	document.Components.Schemas = requests.definitions
 	for _, meta := range registry.Metas() {
-		document.Methods = append(document.Methods, openrpcMethodFor(meta, &requests, codes))
+		document.Methods = append(document.Methods, openrpcMethodFor(meta, set, codes))
 	}
 	for _, notification := range shapes.Notifications() {
 		document.Notifications = append(document.Notifications, openrpcNotification{
@@ -99,8 +92,7 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 	return document
 }
 
-func openrpcMethodFor(meta delivery.MethodMeta, requests *requestSchemas, codes map[string]int) openrpcMethod {
-	set := requests.set
+func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet, codes map[string]int) openrpcMethod {
 	requestFrame := set.walk(meta.Params)
 	method := openrpcMethod{
 		Name:           meta.Name.String(),
@@ -109,28 +101,56 @@ func openrpcMethodFor(meta delivery.MethodMeta, requests *requestSchemas, codes 
 		Kind:           meta.Kind.String(),
 		Operation:      meta.Operation.String(),
 		Idempotency:    meta.Idempotency.String(),
-		ReplayCursor:   meta.ReplayCursor.String(),
 		Pagination:     meta.Pagination.String(),
 		Features:       meta.Features(),
 		Capabilities:   capabilityRowsFor(meta),
-		RequestFrame:   requests.frame(requestFrame),
+		RequestFrame:   set.requestFrame(requestFrame),
 	}
 	for _, field := range protocol.WireFields(meta.Params) {
 		method.Params = append(method.Params, openrpcParam{
 			Name:     field.Name,
 			Required: !field.Optional,
-			Schema:   requests.project(requestPropertySchema(set, requestFrame, meta.Params, field.Name)),
+			Schema:   external(requestPropertySchema(set, requestFrame, meta.Params, field.Name)),
 		})
 	}
 	method.Params = append(method.Params, openrpcParam{
 		Name:   protocol.RequestMetaMember,
-		Schema: requests.project(set.walk(reflect.TypeFor[protocol.RequestMeta]())),
+		Schema: external(set.walk(reflect.TypeFor[protocol.RequestMeta]())),
 	})
-	result := &wiregen.Schema{Type: wiregen.SchemaTypeObject}
+	if meta.Idempotency.Replays() {
+		command := external(set.walk(reflect.TypeFor[protocol.CommandIn]()))
+		method.Params = append(method.Params, openrpcParam{
+			Name: protocol.CommandMember, Required: meta.RequiresCommand(), Schema: command,
+		})
+		method.RequestFrame.Properties[protocol.CommandMember] = command
+		if meta.RequiresCommand() {
+			method.RequestFrame.Required = append(method.RequestFrame.Required, protocol.CommandMember)
+		}
+	}
+	result := &wiregen.Schema{Type: wiregen.SchemaTypeObject, UnevaluatedProps: new(false)}
 	if meta.Result != nil {
 		result = set.walk(meta.Result)
 		if meta.ResultNullable {
 			result = &wiregen.Schema{AnyOf: []*wiregen.Schema{result, {Type: wiregen.SchemaTypeNull}}}
+		}
+	}
+	if meta.ReturnsDecision() {
+		decision := &wiregen.Schema{
+			AllOf:      []*wiregen.Schema{set.walk(reflect.TypeFor[protocol.CommandDecision]())},
+			Properties: map[string]any{"state": &wiregen.Schema{Const: "done"}, "value": result},
+			Required:   []string{"value"},
+		}
+		if meta.Name == delivery.PluginsCall {
+			decision = &wiregen.Schema{AnyOf: []*wiregen.Schema{decision, {
+				AllOf:      []*wiregen.Schema{set.walk(reflect.TypeFor[protocol.CommandDecision]())},
+				Properties: map[string]any{"state": &wiregen.Schema{Const: "failed"}},
+				Required:   []string{"failure"},
+			}}}
+		}
+		if meta.RequiresCommand() {
+			result = decision
+		} else {
+			result = &wiregen.Schema{AnyOf: []*wiregen.Schema{result, decision}}
 		}
 	}
 	method.Result = &openrpcResult{Name: "result", Schema: external(result)}
@@ -147,82 +167,19 @@ func openrpcMethodFor(meta delivery.MethodMeta, requests *requestSchemas, codes 
 	return method
 }
 
-type requestSchemas struct {
-	set         *schemaSet
-	definitions map[string]*wiregen.Schema
-}
-
-func (r *requestSchemas) frame(business *wiregen.Schema) *wiregen.Schema {
-	body := business
-	if business.Ref != "" {
-		name, _ := strings.CutPrefix(business.Ref, wiregen.RefPrefix)
-		body = r.set.defs[name]
+// The RPC envelope adds transport members to a closed business object.
+// Give it its own property map so these keys never become business parameters.
+func (s *schemaSet) requestFrame(business *wiregen.Schema) *wiregen.Schema {
+	if name, ok := strings.CutPrefix(business.Ref, wiregen.RefPrefix); ok {
+		business = s.defs[name]
 	}
-	frame := r.closure(body)
-	frame.AllOf = []*wiregen.Schema{external(business)}
+	frame := external(business)
+	frame.Required = slices.Clone(frame.Required)
 	if frame.Properties == nil {
 		frame.Properties = make(map[string]any)
 	}
-	frame.Properties[protocol.RequestMetaMember] = r.project(r.set.walk(reflect.TypeFor[protocol.RequestMeta]()))
+	frame.Properties[protocol.RequestMetaMember] = external(s.walk(reflect.TypeFor[protocol.RequestMeta]()))
 	return frame
-}
-
-func (r *requestSchemas) project(node *wiregen.Schema) *wiregen.Schema {
-	if node.Ref != "" {
-		name, _ := strings.CutPrefix(node.Ref, wiregen.RefPrefix)
-		body := r.set.defs[name]
-		if body == nil {
-			panic("contractgen: request references an undefined shape " + name)
-		}
-		if body.Type != wiregen.SchemaTypeObject {
-			return external(node)
-		}
-		if _, defined := r.definitions[name]; !defined {
-			// Reserve the component before walking its recursive references.
-			r.definitions[name] = nil
-			projection := r.closure(body)
-			projection.AllOf = []*wiregen.Schema{external(node)}
-			r.definitions[name] = projection
-		}
-		return &wiregen.Schema{Ref: "#/components/schemas/" + name}
-	}
-	if node.Type != wiregen.SchemaTypeObject && node.Type != wiregen.SchemaTypeArray {
-		return external(node)
-	}
-	projection := r.closure(node)
-	projection.AllOf = []*wiregen.Schema{external(node)}
-	return projection
-}
-
-func (r *requestSchemas) closure(node *wiregen.Schema) *wiregen.Schema {
-	if node.Ref != "" {
-		name, _ := strings.CutPrefix(node.Ref, wiregen.RefPrefix)
-		if body := r.set.defs[name]; body != nil && body.Type == wiregen.SchemaTypeObject {
-			return r.project(node)
-		}
-		return &wiregen.Schema{}
-	}
-	switch node.Type {
-	case wiregen.SchemaTypeArray:
-		return &wiregen.Schema{Items: r.closure(node.Items)}
-	case wiregen.SchemaTypeObject:
-		out := &wiregen.Schema{Properties: make(map[string]any, len(node.Properties))}
-		for name, property := range node.Properties {
-			if child, ok := property.(*wiregen.Schema); ok {
-				out.Properties[name] = r.closure(child)
-			} else {
-				out.Properties[name] = property
-			}
-		}
-		if child, ok := node.AdditionalProps.(*wiregen.Schema); ok {
-			out.AdditionalProps = r.closure(child)
-		} else if node.AdditionalProps == nil {
-			out.UnevaluatedProps = new(false)
-		}
-		return out
-	default:
-		return &wiregen.Schema{}
-	}
 }
 
 func requestPropertySchema(set *schemaSet, frame *wiregen.Schema, owner reflect.Type, field string) *wiregen.Schema {

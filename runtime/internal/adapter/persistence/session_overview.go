@@ -3,14 +3,11 @@ package persistence
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func (s *SessionStore) CatalogEntry(ctx context.Context, id identity.SessionID) (sessions.CatalogEntry, error) {
@@ -23,18 +20,58 @@ func (s *SessionStore) CatalogEntry(ctx context.Context, id identity.SessionID) 
 	})
 }
 
-func (s *SessionStore) SaveCatalogEntry(ctx context.Context, change session.Replacement) (sessions.CatalogEntry, error) {
+func (s *SessionStore) CheckBinding(ctx context.Context, id identity.SessionID) error {
+	return s.db.read(ctx, func(tx context.Context) error {
+		var used bool
+		err := s.db.connection(tx).QueryRowContext(tx, `SELECT
+          EXISTS(SELECT 1 FROM runs WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM history_items WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM messages WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM goals WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM pending_workspace_mutations WHERE session_id=?1)
+        `, id).Scan(&used)
+		if err != nil {
+			return fmt.Errorf("sqlite: check session binding: %w", err)
+		}
+		if used {
+			return session.ErrBindingLocked
+		}
+		return nil
+	})
+}
+
+func (s *SessionStore) SaveCatalogEntry(ctx context.Context, change session.Replacement, historyID string) (sessions.CatalogEntry, error) {
 	return scopedValue(ctx, s.db.write, func(ctx context.Context) (sessions.CatalogEntry, error) {
+		id := change.State().ID()
+		var same bool
+		if err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND history_id=?)`, id, historyID).Scan(&same); err != nil {
+			return sessions.CatalogEntry{}, err
+		}
+		if !same {
+			return sessions.CatalogEntry{}, session.ErrRevisionConflict
+		}
+		if change.ChangesBinding() {
+			if err := s.CheckBinding(ctx, id); err != nil {
+				return sessions.CatalogEntry{}, err
+			}
+		}
 		if err := s.Save(ctx, change); err != nil {
 			return sessions.CatalogEntry{}, err
 		}
-		return s.entryFor(ctx, change.State())
+		return s.CatalogEntry(ctx, change.State().ID())
 	})
 }
 
 func (s *SessionStore) entryFor(ctx context.Context, value session.Session) (sessions.CatalogEntry, error) {
 	entries := []sessions.CatalogEntry{{Session: value}}
-	err := s.readRunOverviews(ctx, entries)
+	entry := &entries[0]
+	var activityAt int64
+	err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT `+catalogFields+` FROM `+sessionCatalog+` WHERE id=?`, value.ID()).Scan(&entry.HistoryID, &entry.Preferences.Favorite, &entry.Preferences.Version, &activityAt, &entry.Activity, &entry.HasFailedChild)
+	if err != nil {
+		return sessions.CatalogEntry{}, fmt.Errorf("sqlite: load session catalog: %w", err)
+	}
+	entry.LastActivityAt = time.Unix(0, activityAt).UTC()
+	err = s.readRunOverviews(ctx, entries)
 	return entries[0], err
 }
 
@@ -50,68 +87,25 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 		byID[id] = &entries[i].RunOverview
 		args[i] = id
 	}
-	selected := strings.TrimSuffix(strings.Repeat("(?), ", len(args)), ", ")
-	rows, err := s.db.connection(ctx).QueryContext(ctx, `WITH selected(session_id) AS (VALUES `+selected+`),
-		latest_roots(session_id, run_id) AS MATERIALIZED (
-		  SELECT selected.session_id, (
-			SELECT root.run_id FROM runs AS root
-			 WHERE root.session_id = selected.session_id AND root.`+rootRunPredicate+`
-			 ORDER BY root.created_at DESC, root.run_id DESC LIMIT 1
-		  ) FROM selected
-		)
-		SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', '', 0
-		  FROM `+nonTerminalRuns+` AND session_id IN (SELECT session_id FROM selected)
-		UNION ALL
-		SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', '', latest.updated_at
-		  FROM latest_roots JOIN runs AS latest ON latest.run_id = latest_roots.run_id
-		UNION ALL
-		SELECT child.session_id, child.state, child.run_id, child.outcome, child.finished_at, child.root_run_id,
-			CASE WHEN json_type(launch.payload, '$.tool.arguments.summary') = 'text'
-			     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END, 0
-		  FROM latest_roots CROSS JOIN runs AS child ON child.root_run_id = latest_roots.run_id AND child.session_id = latest_roots.session_id
-		  LEFT JOIN history_items AS launch ON launch.item_id = child.spawned_by_item_id
-		 WHERE child.root_run_id != '' AND child.outcome IN (?, ?, ?)
-		 ORDER BY finished_at DESC, 3 DESC`, append(args, runoutcome.Failed, runoutcome.TimedOut, runoutcome.Lost)...)
+	rows, err := s.db.connection(ctx).QueryContext(ctx, `WITH selected AS MATERIALIZED (
+        SELECT latest_root_id,settled_root_id FROM `+sessionCatalog+` WHERE id IN (`+placeholders(len(args))+`)
+    )
+    SELECT `+runRecordColumns+` FROM runs AS r `+runRecordJoins+`
+        WHERE r.run_id IN (SELECT latest_root_id FROM selected UNION SELECT settled_root_id FROM selected)`, args...)
 	if err != nil {
-		return fmt.Errorf("sqlite: read Session Run overviews: %w", err)
+		return fmt.Errorf("sqlite: read session roots: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var sessionID identity.SessionID
-		var rawState, taskLabel string
-		var result sessions.RootOutcome
-		var rootRunID identity.RunID
-		var finishedAt, rootUpdatedAt int64
-		if err := rows.Scan(&sessionID, &rawState, &result.RunID, &result.Type, &finishedAt, &rootRunID, &taskLabel, &rootUpdatedAt); err != nil {
-			return fmt.Errorf("sqlite: scan Session Run overview: %w", err)
-		}
-		state, err := parseRunState(rawState)
+		root, err := scanRunRecord(rows)
 		if err != nil {
-			return err
+			return fmt.Errorf("sqlite: read session root: %w", err)
 		}
-		overview := byID[sessionID]
-		if !result.RunID.IsZero() && rootRunID.IsZero() {
-			overview.LatestRootRunUpdatedAt = time.Unix(0, rootUpdatedAt).UTC()
-		}
-		switch state {
-		case run.Running:
-			overview.Activity = sessions.ActivityRunning
-		case run.Waiting:
-			if overview.Activity == sessions.ActivityIdle {
-				overview.Activity = sessions.ActivityWaiting
-			}
-		case run.Finished:
-			if !result.Type.Valid() {
-				return fmt.Errorf("sqlite: unknown Run outcome %q", result.Type)
-			}
-			result.FinishedAt = time.Unix(0, finishedAt).UTC()
-			if rootRunID.IsZero() {
-				overview.LastRootOutcome = &result
-			} else {
-				overview.ChildFailures = append(overview.ChildFailures, sessions.ChildFailure{
-					RootOutcome: result, RootRunID: rootRunID, TaskLabel: strings.TrimSpace(taskLabel),
-				})
-			}
+		overview := byID[root.SessionID()]
+		if root.State().IsTerminal() {
+			overview.LastRoot = &root
+		} else {
+			overview.ActiveRoot = &root
 		}
 	}
 	return rows.Err()

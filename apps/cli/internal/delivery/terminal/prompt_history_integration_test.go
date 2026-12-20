@@ -21,7 +21,7 @@ func TestPromptHistoryDoesNotRestoreAnotherSessionsDraft(t *testing.T) {
 	}
 	const title = "History navigation destination"
 	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{
-		SessionID: destination.ID, ExpectedRevision: destination.Revision, Title: new(title),
+		SessionID: destination.ID, Version: destination.Version, Title: new(title),
 	}); err != nil {
 		t.Fatal(err)
 	}

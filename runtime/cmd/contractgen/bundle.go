@@ -1,6 +1,8 @@
 package main
 
 import (
+	"reflect"
+
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
@@ -19,6 +21,7 @@ type bundle struct {
 func walkWireTypes(registry *delivery.Registry, shapes *dispatch.Shapes) *schemaSet {
 	contracts := toolset.PresentationContracts()
 	set := newSchemaSet(shapes)
+	set.walk(reflect.TypeFor[protocol.CommandIn]())
 	httpContract := runtimehttp.Contract()
 	for _, enum := range httpContract.Enums {
 		set.registerEnum(enum.Type, enum.Values)

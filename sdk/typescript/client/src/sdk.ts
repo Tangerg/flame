@@ -34,12 +34,17 @@ export function createFlameClient(
   const mutationJournal = createMutationJournal({
     storage: mutationStorage,
     onCleanupFailure: onMutationJournalCleanupFailure,
-    scope: () => capabilities?.()?.limits.idempotency,
+    scope: () => {
+      const current = capabilities?.();
+      return (
+        current && { namespace: current.scope, retentionSeconds: current.limits.receiptMs / 1000 }
+      );
+    },
     admitNewCommand: (method, params, metadata) => {
       requireCapabilities(method, params, capabilities?.(), metadata?.clientCapabilities);
     },
   });
-  const rpc = createRpcClient(transport);
+  const rpc = createRpcClient(transport, () => capabilities?.()?.scope);
   const wire = createWireCallPath(rpc, { capabilities, requestMeta, mutationJournal });
   let closePromise: Promise<void> | undefined;
   const close = (): Promise<void> => {

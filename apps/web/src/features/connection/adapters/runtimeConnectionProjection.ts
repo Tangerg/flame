@@ -176,7 +176,7 @@ export function createRuntimeConnectionProjection() {
     #replace(inspection: RuntimeConnectionInspection<ServerCapabilities>): void {
       if (!this.#ownsGeneration()) return;
       const current = useRuntimeConnectionStore.getState();
-      const storeNamespace = inspection.capabilities.limits.idempotency.namespace;
+      const storeNamespace = inspection.capabilities.scope;
       const replacedStore =
         current.storeNamespace !== null && current.storeNamespace !== storeNamespace;
       const { processGeneration, endpoint } = inspection;

@@ -3,11 +3,11 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -41,7 +41,6 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		dispatched: dispatched, releaseDispatch: releaseDispatch,
 	}.Call)}
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
 		ClientCapabilities: &protocol.ClientCapabilities{
 			Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
@@ -51,7 +50,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open := func() (*Instance, *delivery.Handler) {
+	open := func() (*Instance, *protocolFixture) {
 		stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 		if err != nil {
 			t.Fatal(err)
@@ -69,51 +68,39 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		}
 	})
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: "Consecutive questions",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "Consecutive questions",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Delegate the questions."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Delegate the questions."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opening := collectRunEvents(events)
-	select {
-	case <-childEntered:
-	case finished := <-opening:
-		t.Fatalf("opening ended before the child model: %v", finished.err)
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatal("timed out waiting for the child model")
-	}
+	waitForSignal(t, childEntered, "the child model call")
 	options := runCommandOptions(host.Endpoint(), "pending-root-steer", protocol.InterruptApproval)
-	steered := host.Endpoint().Invoke(ctx, delivery.RunsSteer, protocol.SteerRunRequest{
-		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
-		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: steer}},
-	}, options)
+	steerCommand := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: steer}})
+	steered := host.Endpoint().Invoke(ctx, delivery.RunsSteer, steerCommand, options)
 	if steered.Failure != nil {
 		t.Fatal(steered.Failure)
 	}
-	steerItemID := steered.Value.(*protocol.SteerRunResponse).UserItemID
+	steerItemID := steered.Value.(*protocol.Delivery).UserItemID
 	close(releaseChild)
-	waitForRunEvents(t, opening, "first question")
+	awaitBoundary(t, events, "first question")
 
 	for index := range questions {
 		if index == questions-1 {
 			pendingSnapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
-				SessionID: session.ID, ItemReadWindow: protocol.ItemReadWindow{ItemByteLimit: new(32)},
+				SessionID: session.ID, ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(32)},
 			})
-			if err != nil || len(pendingSnapshot.UnappliedSteerInputs) != 1 || pendingSnapshot.UnappliedSteerInputs[0].UserItemID != steerItemID {
+			if err != nil || len(pendingSnapshot.Inputs.Data) != 1 || pendingSnapshot.Inputs.Data[0].UserItemID != steerItemID || pendingSnapshot.Inputs.Data[0].Disposition != protocol.InputPending {
 				t.Fatalf("pending steer: %+v, %v", pendingSnapshot, err)
 			}
-			if pendingSnapshot.BeforeItems == "" || len(pendingSnapshot.Interrupts) != 1 ||
-				!slices.ContainsFunc(pendingSnapshot.Items, func(item protocol.Item) bool { return item.Type == protocol.ItemTypeQuestion }) {
+			if pendingSnapshot.Items.NextCursor == "" || len(pendingSnapshot.Requests.Data) != 1 ||
+				!slices.ContainsFunc(pendingSnapshot.Items.Data, func(item protocol.Item) bool { return item.Kind == protocol.ItemQuestion }) {
 				t.Fatal("the recent history window did not preserve the open question")
 			}
-			if slices.ContainsFunc(pendingSnapshot.Items, func(item protocol.Item) bool { return item.ID == steerItemID }) {
+			if slices.ContainsFunc(pendingSnapshot.Items.Data, func(item protocol.Item) bool { return item.ID == steerItemID }) {
 				t.Fatal("root input was applied before the child completed")
 			}
 			if err := host.Close(); err != nil {
@@ -121,55 +108,49 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			}
 			host, api = open()
 		}
-		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+		pending, err := api.ListRequests(ctx, protocol.ListRequestsRequest{RootRunID: started.RunID})
+		if err != nil || len(pending.Data) != 1 {
 			t.Fatalf("question %d: %+v, %v", index+1, pending, err)
 		}
-		request := protocol.ResumeRunRequest{
-			RunID: started.RunID,
-			Responses: []protocol.InterruptResponse{{
-				ItemID:   pending.Data[0].Interrupts[0].ItemID,
-				Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"yes"}}},
-			}},
-		}
+		request := replyTo(pending.Data[0], "yes")
 		if index < len(inputs) {
-			request.Input = []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: inputs[index]}}
+			request.Input = []protocol.InputBlock{{Kind: protocol.InputText, Text: inputs[index]}}
 		}
-		released, resumed, err := api.ResumeRun(ctx, request)
+		_, resumed, err := api.respondObserved(ctx, request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		observed := collectRunEvents(resumed)
 		if index == questions-1 {
 			waitForSignal(t, dispatched, "the resumed root to call its model")
-			if _, err := api.SteerRun(ctx, protocol.SteerRunRequest{
-				RunID: started.RunID, ExpectedSegmentID: released.SegmentID,
-				Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: lateSteer}},
-			}); err != nil {
-				t.Fatal(err)
+			late := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: lateSteer}})
+			stale := late
+			stale.Condition = steerCommand.Condition
+			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, stale, runCommandOptions(host.Endpoint(), "previous-window-steering", protocol.InterruptApproval)).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
+				t.Fatalf("previous steer condition crossed a response: %v", failure)
+			}
+			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, late, runCommandOptions(host.Endpoint(), "late-steer-after-response", protocol.InterruptApproval)).Failure; failure != nil {
+				t.Fatal(failure)
 			}
 			close(releaseDispatch)
 		}
-		waitForRunEvents(t, observed, "answered question")
+		awaitBoundary(t, resumed, "answered question")
 	}
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Completed {
 		var outcome []byte
 		if finished != nil {
-			outcome, _ = json.Marshal(finished.Outcome)
+			outcome, _ = json.Marshal(finished.Run.Outcome)
 		}
 		t.Fatalf("Run did not deliver queued inputs: outcome=%s, %v", outcome, err)
 	}
-	receipt, err := host.Endpoint().Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](ctx, delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{
-		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandSteer,
-	}, protocol.CallMetadata{})
-	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || receipt.UserItemID != steerItemID {
-		t.Fatalf("steer receipt=%+v, %v, want original input %q", receipt, err, steerItemID)
+	receipt := recordedCommand[protocol.Delivery](t, ctx, host.Endpoint(), delivery.RunsSteer, options.IdempotencyKey)
+	if receipt.UserItemID != steerItemID || receipt.RootRunID != started.RunID {
+		t.Fatalf("steer receipt=%+v, want original input %q", receipt, steerItemID)
 	}
 	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-	if err != nil || len(snapshot.UnappliedSteerInputs) != 0 || !slices.ContainsFunc(snapshot.Items, func(item protocol.Item) bool {
-		return item.ID == steerItemID && item.RunID == started.RunID && item.InputOrigin == protocol.UserInputSteer
+	if err != nil || len(snapshot.Inputs.Data) != 0 || !slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool {
+		return item.ID == steerItemID && item.RunID == started.RunID && item.Body.Delivery != nil && item.Body.Delivery.Origin == protocol.DeliverySteer
 	}) {
 		t.Fatalf("the original steer has no committed user Item in the Session: %v", err)
 	}

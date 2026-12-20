@@ -17,7 +17,7 @@ import (
 )
 
 var setDescription = fmt.Sprintf("Update the checklist the user sees for this session.\n\n"+
-	"Use it for work with several steps, and call it again whenever a step starts or finishes or the plan changes. Each call replaces the whole list, so always pass every step; an empty list clears the plan. "+
+	"Use it for work with several steps, and call it again whenever a step starts or finishes or the plan changes. Keep each existing step id from the last result and omit id for new steps. Each call replaces the whole list, so always pass every step; an empty list clears the plan. "+
 	"Give each step a short description and a status of `%s`, `%s` or `%s`, with at most one step `%s`. Setting the plan does not change files or Plan mode.",
 	plandomain.StatusPending, plandomain.StatusInProgress, plandomain.StatusCompleted, plandomain.StatusInProgress)
 
@@ -26,6 +26,7 @@ type setArgs struct {
 }
 
 type stepArg struct {
+	ID          string            `json:"id,omitempty" jsonschema_description:"The original id of an existing step. Omit for a new step."`
 	Description string            `json:"description" jsonschema:"minLength=1" jsonschema_description:"A short action the user can follow, such as Run the upload tests."`
 	Status      plandomain.Status `json:"status" jsonschema_description:"Current progress of this step. Only one step can be in progress at a time."`
 }
@@ -33,7 +34,7 @@ type stepArg struct {
 func (s setArgs) steps() []plandomain.Step {
 	steps := make([]plandomain.Step, len(s.Steps))
 	for index, step := range s.Steps {
-		steps[index] = plandomain.Step{Description: step.Description, Status: step.Status}
+		steps[index] = plandomain.Step{ID: step.ID, Description: step.Description, Status: step.Status}
 	}
 	return steps
 }

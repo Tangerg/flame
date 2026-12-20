@@ -11,7 +11,7 @@ import {
   VISUAL_FILE_MENTION_DRAFT,
   type VisualFileListState,
 } from "./agentFixtureFacts";
-import { type ServerCapabilities, type Diff, type Session } from "@flame/runtime-client/wire";
+import { type ServerCapabilities, type Diff, type SessionCard } from "@flame/runtime-client/wire";
 import {
   VISUAL_REMOVE_SCHEDULE_EVENT,
   createVisualRuntimeTransport,
@@ -23,12 +23,8 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
 import { type ReactNode } from "react";
 import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../selection";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MotionConfig } from "motion/react";
+import { ApplicationSurface } from "@/app/ApplicationSurface";
 import "@flame/ui/styles.css";
-import { FontScaleProvider } from "@flame/ui";
-import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
-import { queryClient } from "@/lib/queryClient";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
@@ -238,7 +234,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       capabilities: ServerCapabilities,
       readDiff: (signal?: AbortSignal) => Promise<Diff>,
       acceptSkillProposals = false,
-      sessionCatalog?: readonly Session[],
+      sessionCatalog?: readonly SessionCard[],
     ): Promise<FlameClient> {
       const transport = createVisualRuntimeTransport(snapshot, capabilities, readDiff, {
         acceptSkillProposals,
@@ -514,13 +510,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     function FixturePresentation({ children }: { children: ReactNode }) {
       return (
         <visualClient.Wrapper>
-          <QueryClientProvider client={queryClient}>
-            <MotionConfig reducedMotion="user">
-              <FontScaleProvider fontSize={visualClient.theme.store.getState().fontSize ?? 14}>
-                <CodeHighlighting>{children}</CodeHighlighting>
-              </FontScaleProvider>
-            </MotionConfig>
-          </QueryClientProvider>
+          <ApplicationSurface>{children}</ApplicationSurface>
         </visualClient.Wrapper>
       );
     }

@@ -33,14 +33,15 @@ type inputBlock struct {
 	MediaType string                 `json:"mediaType,omitempty"`
 	Data      imageData              `json:"data,omitempty"`
 	Label     string                 `json:"label,omitempty"`
+	Name      string                 `json:"name,omitempty"`
 }
 
 func capture(block transcript.ContentBlock) inputBlock {
-	return inputBlock{Kind: block.Kind, Text: block.Text, MediaType: block.MediaType, Data: block.Bytes, Label: block.Label}
+	return inputBlock{Kind: block.Kind, Text: block.Text, MediaType: block.MediaType, Data: block.Bytes, Label: block.Label, Name: block.Name}
 }
 
 func (b inputBlock) block() transcript.ContentBlock {
-	return transcript.ContentBlock{Kind: b.Kind, Text: b.Text, MediaType: b.MediaType, Bytes: b.Data, Label: b.Label}
+	return transcript.ContentBlock{Kind: b.Kind, Text: b.Text, MediaType: b.MediaType, Bytes: b.Data, Label: b.Label, Name: b.Name}
 }
 
 type Input []inputBlock

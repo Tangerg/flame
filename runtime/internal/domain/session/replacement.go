@@ -32,6 +32,10 @@ func (r Replacement) Expected() (Session, bool) {
 	return r.expected, !r.initial
 }
 
+func (r Replacement) ChangesBinding() bool {
+	return !r.initial && (!r.expected.SharesExecutionPolicy(r.state) || r.expected.Project() != r.state.Project())
+}
+
 func (r Replacement) State() Session { return r.state }
 
 func (r Replacement) Validate() error {

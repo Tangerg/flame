@@ -1,7 +1,37 @@
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { catalogs, styles, ShareButton, Snapshot, sendText } from "./surface";
-import { Button, Input, ToggleButton, useContentVisible } from "@flame/ui";
+import {
+  catalogs,
+  styles,
+  ConsoleToggle,
+  ShareButton,
+  Snapshot,
+  sendText,
+  useLaunchFocus,
+} from "./surface";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bug,
+  Camera,
+  ChevronDown,
+  Crosshair,
+  ExternalLink,
+  RotateRight,
+  SquareStop,
+  TextSelect,
+  X,
+} from "@flame/icons/react";
+import {
+  Button,
+  Icon,
+  Input,
+  SearchField,
+  isImeKey,
+  Tooltip,
+  useContentVisible,
+} from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import { type Frame, useConsoleChannel } from "./channel";
 import { useWebKit } from "./webkit";
 
@@ -39,6 +69,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [frame, setFrame] = useState<Frame>();
   const [picking, pick] = useState(false);
+  const snapshotTrigger = useRef<HTMLElement>(null);
   const [snapshot, setSnapshot] = useState<{
     label: string;
     text: string;
@@ -64,9 +95,14 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   >(undefined);
 
   const [query, setQuery] = useState("");
+  const [noMatch, setNoMatch] = useState(false);
+  function focusAddress() {
+    address.current?.focus();
+    address.current?.select();
+  }
   const native = useWebKit(context, t("unavailable"), (state) => {
-    if (state.focusAddress) address.current?.focus();
-    if (state.found !== undefined) setFeedback(state.found ? "" : t("empty"));
+    if (state.focusAddress) focusAddress();
+    if (state.found !== undefined) setNoMatch(!state.found);
     if (state.selection !== undefined) {
       const source = webAddress(state.url);
       setFeedback(state.selection ? "" : t("noContent"));
@@ -127,8 +163,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   );
   const chromeReady = state?.phase === "ready";
   const ready = chromeReady || !!preview;
+  useLaunchFocus(ready, () => address.current);
   const connecting = state?.phase === "connecting" || native.opening;
   const page = preview ? native.page : frame;
+  const engine = preview ? "WebKit" : "Chrome";
+  const [stoppedEngine, setStoppedEngine] = useState<typeof engine>();
   const navigate = useCallback(
     (url: string) => {
       if (preview) {
@@ -144,6 +183,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     else send({ type: action });
   }
   function stop() {
+    setStoppedEngine(engine);
     if (preview) native.close();
     else close();
     setDraft(null);
@@ -151,6 +191,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     setSnapshot(undefined);
     setFeedback("");
     setQuery("");
+    setNoMatch(false);
   }
   useEffect(
     () =>
@@ -173,6 +214,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       setDraft(null);
     }
   }, [ready, navigate]);
+  useEffect(() => {
+    setNoMatch(false);
+  }, [native.page?.url]);
   useEffect(() => {
     drag.current = undefined;
     lastClick.current = undefined;
@@ -219,7 +263,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 
   return (
     <section aria-label={t("browser")} style={styles.pane}>
-      <div style={styles.toolbar}>
+      <div style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}>
         {!ready ? (
           <div style={{ display: "grid", gap: "0.5rem" }}>
             {draft && <bdi style={{ overflowWrap: "anywhere" }}>{draft}</bdi>}
@@ -228,8 +272,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 <Button
                   size="sm"
                   variant="primary"
+                  autoFocus={visible && stoppedEngine === "WebKit"}
+                  isPending={native.opening}
                   disabled={connecting}
                   onClick={() => {
+                    setStoppedEngine(undefined);
                     setFrame(undefined);
                     if (viewport.current) void native.open(viewport.current);
                   }}
@@ -243,11 +290,14 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               <Button
                 size="sm"
                 variant={native.available ? "ghost" : "primary"}
+                autoFocus={visible && stoppedEngine === "Chrome"}
+                isPending={state?.phase === "connecting"}
                 disabled={connecting}
                 onClick={() => {
                   const size =
                     viewport.current && viewportSize(viewport.current);
                   if (!size) return;
+                  setStoppedEngine(undefined);
                   native.close();
                   setFrame(undefined);
                   setDraft(pending.current);
@@ -261,8 +311,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           </div>
         ) : (
           <>
-            <bdi>{preview ? "WebKit" : "Chrome"}</bdi>
-            <Button
+            <Tooltip.Button
               size="sm"
               variant="ghost"
               isIconOnly
@@ -270,9 +319,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               disabled={!page?.back}
               onClick={() => history("back")}
             >
-              ←
-            </Button>
-            <Button
+              <Icon glyph={ArrowLeft} />
+            </Tooltip.Button>
+            <Tooltip.Button
               size="sm"
               variant="ghost"
               isIconOnly
@@ -280,9 +329,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               disabled={!page?.forward}
               onClick={() => history("forward")}
             >
-              →
-            </Button>
-            <Button
+              <Icon glyph={ArrowRight} />
+            </Tooltip.Button>
+            <Tooltip.Button
               size="sm"
               variant="ghost"
               isIconOnly
@@ -293,8 +342,8 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   : history("reload")
               }
             >
-              {native.page?.loading ? "×" : "↻"}
-            </Button>
+              <Icon glyph={native.page?.loading ? X : RotateRight} />
+            </Tooltip.Button>
             <form
               style={styles.address}
               onSubmit={(event) => {
@@ -318,7 +367,18 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   aria-label={t("address")}
                   placeholder={t("address")}
                   inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(event) => {
+                    if (isImeKey(event.nativeEvent)) return;
+                    if (event.key === "Escape" && draft !== null) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDraft(null);
+                    }
+                  }}
                   value={url}
                   onChange={(event) => setDraft(event.target.value)}
                 />
@@ -327,29 +387,21 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 type="submit"
                 size="sm"
                 variant="ghost"
+                style={{ flexShrink: 0, whiteSpace: "nowrap" }}
                 disabled={!url.trim()}
               >
                 {t("go")}
               </Button>
             </form>
-            {chromeReady && frame?.document && (
-              <ShareButton
-                label={t("body")}
-                reference={state.reference}
-                toggle={() =>
-                  send({
-                    type: "share",
-                    enabled: !state.reference,
-                    document: frame.document,
-                  })
-                }
-                t={t}
-                supported={!!context.composer}
-              />
-            )}
-            <Button size="sm" variant="ghost" onClick={stop}>
-              {t("close")}
-            </Button>
+            <Tooltip.Button
+              size="sm"
+              variant="ghost"
+              isIconOnly
+              aria-label={t("close") + " " + engine}
+              onClick={stop}
+            >
+              <Icon glyph={SquareStop} />
+            </Tooltip.Button>
           </>
         )}
       </div>
@@ -363,101 +415,164 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           {state.error}
         </p>
       )}
-      {preview && page?.url && (
-        <div style={styles.toolbar}>
-          <form
-            style={styles.address}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (query) run(preview.perform("find", query));
-            }}
-          >
-            <div style={styles.addressField}>
-              <Input
-                fullWidth
-                aria-label={t("find")}
-                placeholder={t("find")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-            <Button type="submit" size="sm" variant="ghost" disabled={!query}>
-              {t("next")}
-            </Button>
-          </form>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => run(preview.perform("selection"))}
-          >
-            {t("selection")}
-          </Button>
-          {context.composer?.addImage && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => run(preview.perform("screenshot"))}
-            >
-              {t("screenshot")}
-            </Button>
-          )}
-          {webAddress(page.url) && (
-            <a target="_blank" href={page.url} rel="noreferrer noopener">
-              {t("external")}
-            </a>
-          )}
-          {feedback && <span role="status">{feedback}</span>}
-        </div>
-      )}
-      {chromeReady && frame?.url && frame.url !== "about:blank" && (
-        <div style={styles.toolbar}>
-          <ToggleButton
-            size="sm"
-            variant="ghost"
-            pressed={picking}
-            onPressedChange={pick}
-          >
-            {t("inspect")}
-          </ToggleButton>
-          {(["selection", "diagnostics"] as const).map((type) => (
-            <Button
-              key={type}
-              size="sm"
-              variant="ghost"
-              onClick={() => send({ type, document: frame.document })}
-            >
-              {t(type)}
-            </Button>
-          ))}
-          {context.composer?.addImage && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setFeedback("");
-                setSnapshot({
-                  label: t("screenshot"),
-                  text: frame.title ?? "",
-                  image: "data:image/jpeg;base64," + frame.data,
-                });
+      {ready && (
+        <div style={{ ...styles.toolbar, gap: space.s1 }}>
+          <bdi style={{ ...styles.secondary, marginInlineEnd: space.s1 }}>
+            {engine}
+          </bdi>
+          {preview && page?.url && (
+            <form
+              style={styles.address}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (query) run(preview.perform("find", query));
               }}
             >
-              {t("screenshot")}
-            </Button>
+              <SearchField
+                variant="secondary"
+                style={styles.addressField}
+                value={query}
+                onValueChange={(value) => {
+                  setQuery(value);
+                  setNoMatch(false);
+                }}
+              >
+                <SearchField.Group>
+                  <SearchField.SearchIcon />
+                  <SearchField.Input
+                    aria-label={t("find")}
+                    placeholder={t("find")}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  />
+                  <span role="status" style={styles.findStatus}>
+                    {noMatch && query ? t("empty") : ""}
+                  </span>
+                </SearchField.Group>
+              </SearchField>
+              <Tooltip.Button
+                type="submit"
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                aria-label={t("next")}
+                shortcut="⏎"
+                disabled={!query}
+              >
+                <Icon glyph={ChevronDown} />
+              </Tooltip.Button>
+            </form>
           )}
-          {webAddress(frame.url) && (
-            <a target="_blank" href={frame.url} rel="noreferrer noopener">
-              {t("external")}
-            </a>
+          {chromeReady && frame?.url && frame.url !== "about:blank" && (
+            <>
+              <ConsoleToggle
+                glyph={Crosshair}
+                label={t("inspect")}
+                pressed={picking}
+                onPressedChange={pick}
+              />
+              <Tooltip.Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                aria-label={t("diagnostics")}
+                onClick={(event) => {
+                  snapshotTrigger.current = event.currentTarget;
+                  send({ type: "diagnostics", document: frame.document });
+                }}
+              >
+                <Icon glyph={Bug} />
+              </Tooltip.Button>
+            </>
           )}
-          {feedback && <span role="status">{feedback}</span>}
+          {page?.url && page.url !== "about:blank" && (
+            <>
+              <Tooltip.Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                aria-label={t("previewSelection")}
+                onClick={(event) => {
+                  snapshotTrigger.current = event.currentTarget;
+                  if (preview) run(preview.perform("selection"));
+                  else if (frame)
+                    send({ type: "selection", document: frame.document });
+                }}
+              >
+                <Icon glyph={TextSelect} />
+              </Tooltip.Button>
+              {context.composer?.addImage && (
+                <Tooltip.Button
+                  size="sm"
+                  variant="ghost"
+                  isIconOnly
+                  aria-label={t("screenshot")}
+                  onClick={(event) => {
+                    snapshotTrigger.current = event.currentTarget;
+                    if (preview) run(preview.perform("screenshot"));
+                    else if (frame) {
+                      setFeedback("");
+                      setSnapshot({
+                        label: t("screenshot"),
+                        text: frame.title ?? "",
+                        image: "data:image/jpeg;base64," + frame.data,
+                      });
+                    }
+                  }}
+                >
+                  <Icon glyph={Camera} />
+                </Tooltip.Button>
+              )}
+              {webAddress(page.url) && (
+                <Tooltip.Button
+                  size="sm"
+                  variant="ghost"
+                  isIconOnly
+                  nativeButton={false}
+                  render={
+                    <a
+                      target="_blank"
+                      href={page.url}
+                      rel="noreferrer noopener"
+                    />
+                  }
+                  aria-label={t("external")}
+                >
+                  <Icon glyph={ExternalLink} />
+                </Tooltip.Button>
+              )}
+            </>
+          )}
+          {chromeReady && frame?.document && (
+            <ShareButton
+              label={t("body")}
+              reference={state.reference}
+              toggle={() =>
+                send({
+                  type: "share",
+                  enabled: !state.reference,
+                  document: frame.document,
+                })
+              }
+              t={t}
+              supported={!!context.composer}
+            />
+          )}
+          {feedback && (
+            <span role="status" style={styles.secondary}>
+              {feedback}
+            </span>
+          )}
         </div>
       )}
       {snapshot && (
         <Snapshot
           value={snapshot}
+          trigger={snapshotTrigger}
+          returnFocus={() => address.current}
           dismiss={() => setSnapshot(undefined)}
-          added={setFeedback}
+          onFeedback={setFeedback}
           context={context}
           locale={locale}
         />
@@ -482,6 +597,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           if (!position || ![0, 2].includes(event.button) || !frame) return;
           event.preventDefault();
           if (picking) {
+            snapshotTrigger.current = null;
             send({ type: "inspect", ...position, document: frame.document });
             pick(false);
             return;
@@ -573,7 +689,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               event.key.toLowerCase() === "l")
           ) {
             event.preventDefault();
-            address.current?.focus();
+            focusAddress();
             return;
           }
           if (

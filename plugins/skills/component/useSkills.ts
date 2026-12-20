@@ -158,10 +158,11 @@ export function useSkills(context: ComponentContext, locale: string) {
           loading: false,
           error: {
             kind:
-              isErrorType(error, "capability_not_negotiated") &&
+              isErrorType(error, "capability_unavailable") &&
               error.data.requiredCapabilities.some(
                 (requirement) =>
-                  requirement.type === "feature" && requirement.name === "skills",
+                  requirement.type === "feature" &&
+                  requirement.name === "skills",
               )
                 ? "unavailable"
                 : "failed",
@@ -218,7 +219,11 @@ export function useSkills(context: ComponentContext, locale: string) {
           ...(workspace ? ["files.changed" as const] : []),
         ],
         ...(workspace
-          ? { watches: [{ watchId: "skills-workspace", workspace: workspace.ref }] }
+          ? {
+              watches: [
+                { watchId: "skills-workspace", workspace: workspace.ref },
+              ],
+            }
           : {}),
       },
       refreshOwners,
@@ -308,7 +313,7 @@ export function useSkills(context: ComponentContext, locale: string) {
       } else {
         setCommand(undefined);
         setNotice(
-          isErrorType(error, "revision_conflict")
+          isErrorType(error, "version_conflict")
             ? { kind: "revisionConflict", intent: captured.intent }
             : {
                 kind: "failure",
@@ -386,7 +391,7 @@ export function useSkills(context: ComponentContext, locale: string) {
   const rows: SkillRecord[] =
     snapshot?.type === "available"
       ? snapshot.data.skills
-      : (snapshot?.data.data ?? []);
+      : (snapshot?.data.items ?? []);
   const matching = search.matching(rows);
   const disabled = Boolean(command) || read.loading || Boolean(read.error);
   const title = t(`section.${target}`);

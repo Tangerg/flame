@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"reflect"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -170,19 +169,17 @@ func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) 
 		return errors.New("segment: opening admission is required")
 	}
 	// The Run row references its Session, so a created Session is inserted first.
-	write := opening.SessionWrite()
-	if insert, ok := write.(runs.SessionInsert); ok {
-		if err := e.sessions.Insert(ctx, insert.Session); err != nil {
+	if initial, ok := opening.InitialSession(); ok {
+		if err := e.sessions.Insert(ctx, initial); err != nil {
 			return fmt.Errorf("segment: persist opening initial Session: %w", err)
+		}
+	} else if basis, ok := opening.Basis(); ok {
+		if err := e.sessions.CheckOpening(ctx, basis); err != nil {
+			return err
 		}
 	}
 	if err := e.runState.Admit(ctx, admission); err != nil {
 		return err
-	}
-	if save, ok := write.(runs.SessionSave); ok {
-		if err := e.sessions.Save(ctx, save.Replacement); err != nil {
-			return fmt.Errorf("segment: persist opening Session replacement: %w", err)
-		}
 	}
 	if actor, present := opening.Actor(); present {
 		if err := e.actorAuthority.Admit(ctx, actor); err != nil {
@@ -336,33 +333,23 @@ func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningC
 	if !present {
 		return nil
 	}
-	expected := acceptance.Pending()
-	consumed, found, err := e.interrupts.Consume(ctx, expected.Root().RunID)
-	if err != nil {
-		return fmt.Errorf("segment: consume accepted interrupt set: %w", err)
-	}
-	if !found {
-		return runs.ErrInterruptNotOpen
-	}
-	if !reflect.DeepEqual(consumed, expected) {
-		return errors.New("segment: waiting hand-off changed before answer acceptance")
+	if err := e.interrupts.Accept(ctx, acceptance); err != nil {
+		return fmt.Errorf("segment: accept interrupt set: %w", err)
 	}
 	for _, replacement := range acceptance.ItemReplacements() {
 		if err := e.itemReplacer.ReplaceItem(ctx, replacement); err != nil {
 			return fmt.Errorf("segment: record answered interrupt %q: %w", replacement.Expected().ID(), err)
 		}
 	}
-	for _, rule := range acceptance.RememberedRules() {
-		if err := e.rememberedRules.Put(ctx, rule); err != nil {
-			return fmt.Errorf("segment: persist remembered approval rule %q: %w", rule.ID(), err)
-		}
+	if err := e.rememberedRules.Remember(ctx, acceptance.RulesVersion(), acceptance.RememberedRules()); err != nil {
+		return fmt.Errorf("segment: persist remembered approval decisions: %w", err)
 	}
 	resume, _ := opening.Resume()
 	inputItemID, err := opening.UserInputItemID()
 	if err != nil {
 		return fmt.Errorf("segment: derive accepted continuation input: %w", err)
 	}
-	accepted, err := runs.NewAcceptedContinuation(acceptance.SessionID(), consumed, resume, inputItemID)
+	accepted, err := runs.NewAcceptedContinuation(acceptance.SessionID(), acceptance.Pending(), resume, inputItemID)
 	if err != nil {
 		return fmt.Errorf("segment: derive accepted continuation: %w", err)
 	}

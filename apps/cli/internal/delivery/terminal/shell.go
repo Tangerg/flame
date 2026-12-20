@@ -66,7 +66,9 @@ func (a *app) newShellView(version string) *shellView {
 		FocusChanged: func(has bool) { s.transcript.Focus(has) },
 		Preview: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
-			return scene.EventResult{Focus: ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout()}
+			// A repaint can overtake a press that still targets this pane.
+			// Focus must follow the same press that opens the reader.
+			return scene.EventResult{Focus: ok && mouse.Presses(input.ButtonLeft)}
 		},
 	}})
 	s.transcript.mount(s.pane)
@@ -131,15 +133,24 @@ func (a *app) headerPanel() scene.Element {
 }
 
 func (a *app) planPanel() scene.Element {
-	config := scene.Passive(a.activity)
-	config.Handle = func(event scene.Event) scene.EventResult {
-		if mouse, ok := event.Input().(input.Mouse); ok && mouse.Presses(input.ButtonLeft) && event.CurrentLayout() {
-			a.showPlan()
+	var shown scene.Snapshot[*sessionContextLease]
+	return scene.NewElement(scene.ElementConfig{
+		Measure: layout.MeasureRows(a.activity.HeightForWidth),
+		Paint: func(frame scene.Frame) {
+			shown.Stage(frame, a.lifecycle.state.context)
+			a.activity.Draw(frame.View)
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if !ok || !mouse.Presses(input.ButtonLeft) {
+				return event.Result(false)
+			}
+			if session, ok := event.Read(&shown); ok && session.current(a.lifecycle.state.context) {
+				a.showPlan()
+			}
 			return event.Result(true)
-		}
-		return event.Result(false)
-	}
-	return scene.NewElement(config)
+		},
+	})
 }
 
 func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {

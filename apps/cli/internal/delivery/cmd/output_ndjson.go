@@ -59,7 +59,7 @@ type eventRecord struct {
 	SegmentID        string             `json:"segmentId,omitzero"`
 	StreamSegmentID  string             `json:"streamSegmentId,omitzero"`
 	Status           string             `json:"status,omitzero"`
-	Revision         uint64             `json:"revision,omitzero"`
+	PlanVersion      string             `json:"planVersion,omitzero"`
 	At               time.Time          `json:"at,omitzero"`
 	RunID            string             `json:"runId,omitzero"`
 	SpawnedByBlockID string             `json:"spawnedByBlockId,omitzero"`
@@ -90,10 +90,10 @@ type runOptionsJSON struct {
 }
 
 type generationParamsJSON struct {
-	Temperature *float64 `json:"temperature,omitzero"`
-	MaxTokens   *int64   `json:"maxTokens,omitzero"`
-	TopP        *float64 `json:"topP,omitzero"`
-	Stop        []string `json:"stop,omitempty"`
+	Temperature     *float64 `json:"temperature,omitzero"`
+	MaxOutputTokens *int64   `json:"maxOutputTokens,omitzero"`
+	TopP            *float64 `json:"topP,omitzero"`
+	Stop            []string `json:"stop,omitempty"`
 }
 
 type blockFrame struct {
@@ -149,6 +149,7 @@ type toolFrame struct {
 }
 
 type planFrame struct {
+	ID     string `json:"id"`
 	Title  string `json:"title"`
 	Status string `json:"status"`
 }
@@ -266,8 +267,8 @@ func (n *ndjsonRenderer) Reconcile(snapshot conversation.SessionSnapshot) error 
 		}
 	}
 	if latest, ok := snapshot.LatestRun(); ok && latest.ID == target.ID {
-		if snapshot.Plan != nil && snapshot.Plan.State != nil {
-			frame.Revision, frame.Plan = snapshot.Plan.State.Revision, encodePlan(snapshot.Plan.State.Steps)
+		if snapshot.Plan != nil {
+			frame.PlanVersion, frame.Plan = snapshot.Plan.Version, encodePlan(snapshot.Plan.Steps)
 		}
 	}
 	if target.Status == protocol.RunStatusWaiting {
@@ -307,7 +308,7 @@ func encodeEventFrame(envelope conversation.RunEvent) (eventRecord, error) {
 	case conversation.BlockCompleted:
 		return eventRecord{Type: recordBlockCompleted, Block: encodeBlock(event.Block)}, nil
 	case conversation.PlanChanged:
-		return eventRecord{Type: recordPlanChanged, Revision: event.Plan.State.Revision, Plan: encodePlan(event.Plan.State.Steps)}, nil
+		return eventRecord{Type: recordPlanChanged, PlanVersion: event.Plan.Version, Plan: encodePlan(event.Plan.Steps)}, nil
 	case conversation.SegmentFinished:
 		run := encodeRun(event.Run)
 		frame := eventRecord{Type: recordSegmentFinished, Run: &run}
@@ -371,11 +372,11 @@ func encodeRunOptions(options authoring.RunOptions) *runOptionsJSON {
 }
 
 func encodeGenerationParams(params protocol.GenerationParams) *generationParamsJSON {
-	if params.Temperature == nil && params.MaxTokens == nil && params.TopP == nil && len(params.Stop) == 0 {
+	if params.Temperature == nil && params.MaxOutputTokens == nil && params.TopP == nil && len(params.Stop) == 0 {
 		return nil
 	}
 	return &generationParamsJSON{
-		Temperature: params.Temperature, MaxTokens: params.MaxTokens, TopP: params.TopP,
+		Temperature: params.Temperature, MaxOutputTokens: params.MaxOutputTokens, TopP: params.TopP,
 		Stop: slices.Clone(params.Stop),
 	}
 }
@@ -476,7 +477,7 @@ func encodeTool(tool *conversation.ToolCall) *toolFrame {
 func encodePlan(items []protocol.PlanStep) []planFrame {
 	out := make([]planFrame, 0, len(items))
 	for _, it := range items {
-		out = append(out, planFrame{Title: it.Description, Status: string(it.Status)})
+		out = append(out, planFrame{ID: it.ID, Title: it.Description, Status: string(it.Status)})
 	}
 	return out
 }

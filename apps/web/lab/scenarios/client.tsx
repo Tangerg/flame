@@ -93,7 +93,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       },
     }),
   };
-  const agent = composeAgent(runtimeClient, navigation, runtime, stream, scope, messages);
+  const agent = composeAgent(runtimeClient, navigation, stream, scope, messages);
   agent.dependencies = {
     ...agent.dependencies,
     useObserveActiveSession: () => {},

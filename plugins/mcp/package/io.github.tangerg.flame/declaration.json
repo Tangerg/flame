@@ -39,9 +39,9 @@
       "id": "mcp",
       "title": "MCP servers",
       "list": {
-        "method": "mcp.servers.list",
+        "method": "mcp.servers",
         "refresh": "mcp.changed",
-        "rows": "data",
+        "rows": "items",
         "key": "id/name",
         "columns": [
           {

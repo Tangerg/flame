@@ -106,6 +106,21 @@ func rawMaterialFits(namespace string, groups ...[]string) bool {
 	return true
 }
 
+const (
+	DefaultPageSize = 50
+	MaximumPageSize = 500
+)
+
+func PageSize(value *int) (int, error) {
+	if value == nil {
+		return DefaultPageSize, nil
+	}
+	if *value <= 0 || *value > MaximumPageSize {
+		return 0, fmt.Errorf("%w: expected a page size between 1 and %d", ErrInvalidLimit, MaximumPageSize)
+	}
+	return *value, nil
+}
+
 // The zero value leaves the page size to its owner.
 type RequestedLimit struct{ value int }
 

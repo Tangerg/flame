@@ -111,7 +111,7 @@ func writeSSEMessage(sw *sse.Writer, eventID string, message jsonrpc.Message) er
 	if err != nil {
 		return err
 	}
-	event := sse.Message{Data: body}
+	event := sse.Message{Data: body, Event: "rpc"}
 	if eventID != "" {
 		event.ID = &eventID
 	}

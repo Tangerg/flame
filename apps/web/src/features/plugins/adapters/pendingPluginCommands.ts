@@ -82,7 +82,7 @@ export class PendingPluginCommands {
         outcome = { type: "confirmed", ...command, output };
       }
     } catch (error) {
-      outcome = isErrorType(error, "plugin_command_retired")
+      outcome = isErrorType(error, "command_retired")
         ? { type: "retired", ...command }
         : { type: error instanceof OperationFailure ? "refused" : "unknown", ...command, error };
     }

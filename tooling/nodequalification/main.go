@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	json "encoding/json/v2"
 	"errors"
 	"flag"
@@ -301,7 +302,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err := json.Unmarshal([]byte(original.Output), &header); err != nil {
 		return err
 	}
-	read, err := reportRequest(request, firstparty.UsageReportsGetV1Method, firstparty.UsageReportsGetV1Input{Id: header.Id})
+	read, err := reportRequest(request, firstparty.UsageReportsGetV2Method, firstparty.UsageReportsGetV2Input{Id: header.Id})
 	if err != nil {
 		return err
 	}
@@ -339,7 +340,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	_, err = d.client.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: request.Route.InstallationID, Enabled: false}, protocol.CommandOptions{})
+	_, err = d.client.SetPluginEnablement(ctx, protocol.SetPluginEnablementRequest{InstallationID: request.Route.InstallationID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	return err
 }
 

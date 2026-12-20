@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"database/sql/driver"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"path/filepath"
 	"testing"
 	"time"
@@ -35,28 +36,28 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	}
 	t.Run("waiting", func(t *testing.T) {
 		before, after := recoverUnsettledGoal(t, attempted, false)
-		if after.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Goal.Used.Runs != 0 {
-			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Goal.Reason.Code, after.Goal.Used)
+		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonAwaitingInput || after.Info.Current.Goal.Used.Runs != 0 {
+			t.Fatalf("Goal after restart = %s, usage %+v; want awaiting input without charging a Run", after.Info.Current.Goal.Reason.Code, after.Info.Current.Goal.Used)
 		}
-		if after.Runs[0].Status != protocol.RunStatusWaiting ||
-			len(after.Interrupts) != 1 || len(after.Interrupts[0].Interrupts) != 1 ||
-			after.Interrupts[0].Interrupts[0].ItemID != before.Interrupts[0].Interrupts[0].ItemID {
-			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the same committed question", after.Runs[0], after.Interrupts)
+		if after.Info.Current.Active.Status != protocol.RunStatusWaiting ||
+			len(after.Requests.Data) != 1 ||
+			after.Requests.Data[0].ItemID != before.Requests.Data[0].ItemID {
+			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the same committed question", after.Info.Current.Active, after.Requests.Data)
 		}
 	})
 	t.Run("canceled", func(t *testing.T) {
 		_, after := recoverUnsettledGoal(t, attempted, true)
-		if after.Goal.Reason.Code != goalworkflow.GoalReasonRunNotCompleted ||
-			after.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Goal.Used.Runs != 1 {
-			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Goal.Reason, after.Goal.Used)
+		if after.Info.Current.Goal.Reason.Code != goalworkflow.GoalReasonRunNotCompleted ||
+			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != 1 {
+			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Info.Current.Goal.Reason, after.Info.Current.Goal.Used)
 		}
-		if after.Runs[0].Outcome == nil || after.Runs[0].Outcome.Type != runoutcome.Canceled || len(after.Interrupts) != 0 {
-			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", after.Runs[0], after.Interrupts)
+		if after.Info.Current.Latest.Outcome == nil || after.Info.Current.Latest.Outcome.Kind != runoutcome.Canceled || len(after.Requests.Data) != 0 {
+			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", after.Info.Current.Latest, after.Requests.Data)
 		}
 	})
 }
 
-func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting bool) (*protocol.SessionSnapshot, *protocol.SessionSnapshot) {
+func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting bool) (*protocol.SessionView, *protocol.SessionView) {
 	t.Helper()
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
@@ -71,7 +72,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 		END`)
 	ctx := protocolLifecycleContext(t.Context())
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: t.TempDir()},
+		WorkspaceID: testWorkspaceID(t, api, t.TempDir()),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,15 +87,13 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	waitForSignal(t, attempted, "the original Goal pause attempt")
 	request := protocol.GetSessionSnapshotRequest{SessionID: session.ID}
 	before, err := api.GetSessionSnapshot(ctx, request)
-	if err != nil || before.Goal == nil || before.Goal.Status != protocol.GoalActive ||
-		len(before.Runs) != 1 || before.Runs[0].Status != protocol.RunStatusWaiting ||
-		len(before.Interrupts) != 1 || len(before.Interrupts[0].Interrupts) != 1 {
+	if err != nil || before.Info.Current.Goal == nil || before.Info.Current.Goal.Status != protocol.GoalActive ||
+		before.Info.Current.Active == nil || before.Info.Current.Active.Status != protocol.RunStatusWaiting ||
+		len(before.Requests.Data) != 1 {
 		t.Fatalf("Session before restart = %+v, %v; want an active Goal with a committed question", before, err)
 	}
 	if cancelWaiting {
-		if _, err := api.CancelRun(ctx, protocol.CancelRunRequest{
-			RunID: before.Runs[0].ID, Reason: "the question is no longer needed",
-		}); err != nil {
+		if _, err := api.CancelRun(ctx, cancelRequest(t, api, before.Info.Current.Active.ID, "the question is no longer needed")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,8 +102,15 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 
 	_, recovered, _ := openProtocolRuntime(t, newReplyStub("resume the original question"))
 	after, err := recovered.GetSessionSnapshot(ctx, request)
-	if err != nil || after.Goal == nil || after.Goal.Status != protocol.GoalPaused || after.Goal.Reason == nil ||
-		len(after.Runs) != 1 || after.Runs[0].ID != before.Runs[0].ID {
+	if err != nil {
+		t.Fatal(err)
+	}
+	recoveredRun := after.Info.Current.Active
+	if cancelWaiting {
+		recoveredRun = after.Info.Current.Latest
+	}
+	if after.Info.Current.Goal == nil || after.Info.Current.Goal.Status != protocol.GoalPaused || after.Info.Current.Goal.Reason == nil ||
+		recoveredRun == nil || recoveredRun.ID != before.Info.Current.Active.ID {
 		t.Fatalf("Session after restart = %+v, %v; want the original Run and a paused Goal", after, err)
 	}
 	return before, after
@@ -230,7 +236,7 @@ func openRuntimeWithActiveGoal(t *testing.T, cfg assemblyConfig, sessionID, inca
 		t.Fatal(err)
 	}
 	owner := testsupport.Must(session.New(session.Draft{
-		ID: sid, Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		ID: sid, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(t.TempDir())),
 		Selection: selection, CreatedAt: createdAt,
 	}))
 	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {

@@ -23,27 +23,42 @@ func optionalWorkspaceRef(path string) *protocol.WorkspaceRef {
 }
 
 func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Workspace, error) {
-	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Ref: optionalWorkspaceRef(path)}, r.callOptions())
+	locator := protocol.Locator{Kind: protocol.LocatorDefault}
+	if path != "" {
+		locator = protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}
+	}
+	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator}, r.callOptions())
 	if err != nil {
 		return workspace.Workspace{}, classifyError(err)
 	}
 	if resolved == nil {
 		return workspace.Workspace{}, runtimeContractViolation("resolve workspace returned nil")
 	}
-	return projectWorkspace(*resolved), nil
+	return resolvedWorkspace(*resolved), nil
 }
 
 func (r *Connection) List(ctx context.Context) ([]workspace.Summary, error) {
-	result, err := r.client.ListWorkspaces(ctx, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
+	var query protocol.ListWorkspacesRequest
+	var values []protocol.Workspace
+	for {
+		result, err := r.client.ListWorkspaces(ctx, query, r.callOptions())
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		values = append(values, result.Data...)
+		if result.NextCursor == "" {
+			break
+		}
+		if result.NextCursor == query.Cursor {
+			return nil, runtimeContractViolation("workspace catalog did not advance")
+		}
+		query.Cursor = result.NextCursor
 	}
-	values := result.Data
 	summaries, err := projectUniqueValues(
 		"list workspaces",
 		values,
 		projectWorkspaceSummary,
-		func(summary workspace.Summary) string { return summary.Workspace.Path },
+		func(summary workspace.Summary) string { return summary.Workspace.ID },
 	)
 	if err != nil {
 		return nil, err
@@ -271,15 +286,27 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	return result, nil
 }
 
-func projectWorkspace(value protocol.WorkspaceInfo) workspace.Workspace {
-	return workspace.Workspace{
-		Path: value.Ref.Path, RepositoryRoot: value.RepositoryRoot, Availability: value.Availability,
+func (r *Connection) sessionWorkspace(ctx context.Context, id string) (workspace.Workspace, error) {
+	if id == "" {
+		return workspace.Workspace{}, nil
 	}
+	page, err := r.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id}, r.callOptions())
+	if err != nil {
+		return workspace.Workspace{}, classifyError(err)
+	}
+	if page == nil || len(page.Data) != 1 || page.Data[0].ID != id {
+		return workspace.Workspace{}, runtimeContractViolation("workspace lookup did not return %q", id)
+	}
+	return resolvedWorkspace(page.Data[0]), nil
 }
 
-func projectWorkspaceSummary(value protocol.WorkspaceSummary) workspace.Summary {
+func resolvedWorkspace(value protocol.Workspace) workspace.Workspace {
+	return workspace.Workspace{ID: value.ID, Path: value.Root.HostPath, State: value.State}
+}
+
+func projectWorkspaceSummary(value protocol.Workspace) workspace.Summary {
 	return workspace.Summary{
-		Workspace:  projectWorkspace(value.Workspace),
+		Workspace:  resolvedWorkspace(value),
 		Name:       value.Name,
 		Sessions:   value.SessionCount,
 		LastActive: value.LastActiveAt,

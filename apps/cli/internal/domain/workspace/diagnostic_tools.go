@@ -5,11 +5,13 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"slices"
 	"strings"
 )
 
 type DiagnosticToolDescriptor struct {
+	Identity    protocol.ToolID
 	Name        string
 	Description string
 	Schema      jsontext.Value
@@ -32,16 +34,16 @@ func (d DiagnosticToolDescriptor) Clone() DiagnosticToolDescriptor {
 }
 
 type DiagnosticToolInvocation struct {
-	Tool      DiagnosticToolDescriptor
-	Arguments jsontext.Value
-	Workspace string
+	Tool        DiagnosticToolDescriptor
+	Arguments   jsontext.Value
+	WorkspaceID string
 }
 
 func (i DiagnosticToolInvocation) Validate() error {
 	if err := i.Tool.Validate(); err != nil {
 		return fmt.Errorf("diagnostic tool invocation: %w", err)
 	}
-	if strings.TrimSpace(i.Workspace) == "" {
+	if strings.TrimSpace(i.WorkspaceID) == "" {
 		return errors.New("diagnostic tool invocation workspace is empty")
 	}
 	return validateObject("diagnostic tool arguments", i.Arguments)

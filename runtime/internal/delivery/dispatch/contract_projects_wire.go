@@ -5,16 +5,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func registerProjectUnions(s *Shapes) {
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.SessionProjectChange](),
-		Variants: []VariantSpec{
-			{Tag: string(protocol.SessionProjectSet), Required: []string{"projectId"}},
-			{Tag: string(protocol.SessionProjectClear)},
-		},
-	})
-}
-
 func registerProjectValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.Project](),
@@ -35,9 +25,6 @@ func registerProjectValues(s *Shapes) {
 			FieldConstraint{Field: "expectedRevision", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger},
 			FieldConstraint{Field: "name", Kind: ConstraintNonEmpty},
 		),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.SessionProjectChange](), Constraints: resourceIdentity("projectId"),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.SetProjectBackgroundPolicyRequest](), Constraints: requiredResourceIdentity("projectId"),

@@ -91,20 +91,12 @@ func (h *healthProbeRunner) invoke(
 
 const healthBudget = 2 * time.Second
 
-func runHealthProbes(ctx context.Context, probes []*healthProbeRunner) (HealthStatus, map[string]HealthStatus) {
-	return runHealthProbesWithBudget(ctx, probes, healthBudget)
-}
-
-func runHealthProbesWithBudget(
-	ctx context.Context,
-	probes []*healthProbeRunner,
-	budget time.Duration,
-) (HealthStatus, map[string]HealthStatus) {
+func runHealthProbes(ctx context.Context, probes []*healthProbeRunner) HealthStatus {
 	if len(probes) == 0 {
-		return HealthOK, nil
+		return HealthOK
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, budget)
+	ctx, cancel := context.WithTimeout(ctx, healthBudget)
 	defer cancel()
 
 	type probeResult struct {
@@ -120,7 +112,7 @@ func runHealthProbesWithBudget(
 		}
 	}
 	for i, p := range probes {
-		invocation := p.start(ctx, budget)
+		invocation := p.start(ctx, healthBudget)
 		go func() {
 			select {
 			case <-invocation.done:
@@ -139,11 +131,9 @@ func runHealthProbesWithBudget(
 	}
 
 aggregate:
-	checks := make(map[string]HealthStatus, len(probes))
 	overall := HealthOK
 	for i, r := range results {
 		status := normalizedHealth(r.Status)
-		checks[probes[i].name] = status
 		overall = worseHealth(overall, status)
 		if status != HealthOK {
 			slog.ErrorContext(ctx, "http: health probe is not ok",
@@ -151,7 +141,7 @@ aggregate:
 			)
 		}
 	}
-	return overall, checks
+	return overall
 }
 
 func normalizedHealth(status HealthStatus) HealthStatus {

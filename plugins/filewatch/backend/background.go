@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-	"github.com/Tangerg/flame/sdk/go/identity"
+
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -305,26 +305,11 @@ func (w *watcher) captureNotice(configuration filewatch.Configuration, generatio
 	default:
 		return filewatch.Observation{}, false, nil
 	}
-	sessionID, err := identity.ParseOptionalSession(draft.TargetSessionID)
-	if err != nil {
-		return filewatch.Observation{}, false, err
-	}
-	var runID identity.RunID
-	if sessionID.IsZero() {
-		sessionID, err = identity.NewSession(uuid.NewString())
-		if err != nil {
-			return filewatch.Observation{}, false, err
-		}
-		runID, err = identity.NewRun(uuid.NewString())
-		if err != nil {
-			return filewatch.Observation{}, false, err
-		}
-	}
 	invocation, err := w.invocation()
 	if err != nil {
 		return filewatch.Observation{}, false, err
 	}
-	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, SessionID: sessionID, RunID: runID, Invocation: invocation}
+	capture := filewatch.Capture{Generation: generation, Sequence: event.Sequence, Revision: configuration.Revision(), Kind: kind, Paths: paths, ObservedAt: time.Now(), Trigger: draft, Invocation: invocation}
 	observation, err := filewatch.NewObservation(capture)
 	return observation, true, err
 }
@@ -350,10 +335,10 @@ func (w *watcher) reconcile(ctx context.Context) {
 		admission, cancel := context.WithTimeout(ctx, triggerAdmissionTimeout)
 		admission, err := framecall.WithInvocation(admission, capture.Invocation)
 		if err == nil {
-			var runID identity.RunID
-			runID, err = w.host.Admit(admission, w.namespace, observation)
+			var destination filewatch.Destination
+			destination, err = w.host.Admit(admission, w.namespace, observation)
 			if err == nil {
-				err = w.store.recordAcceptedRun(admission, capture, runID)
+				err = w.store.recordAcceptedRun(admission, capture, destination)
 			}
 		}
 		cancel()

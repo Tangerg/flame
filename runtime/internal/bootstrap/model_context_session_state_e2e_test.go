@@ -35,23 +35,20 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 	stores, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
 	api := runtime.api
 	sessionID := createSessionWithInitialPlan(t, stores, runtime, ctx, home, "Plan replacement across compaction")
-	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: sessionID,
-		Input: []protocol.InputBlock{{
-			Type: protocol.ContentBlockText,
-			Text: "Replace the Plan, then keep this Run alive across context compaction.",
-		}},
-	})
+	started, sequence, err := api.startObserved(ctx, sessionID, []protocol.InputBlock{{
+		Kind: protocol.InputText,
+		Text: "Replace the Plan, then keep this Run alive across context compaction.",
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(sequence), "Plan-changing compacting Run")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, sequence, "Plan-changing compacting Run")
+	finished, err := api.GetRun(ctx, getRunRequest(t, api, started.RunID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil ||
-		finished.Outcome.Type != runoutcome.Completed {
+	if finished.Run.Status != protocol.RunStatusFinished || finished.Run.Outcome == nil ||
+		finished.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run = %+v, want completed", finished)
 	}
 	mainCalls, summaryCalls, staleSeen, currentSeen := model.Snapshot()
@@ -64,12 +61,12 @@ func TestRuntimeCompactionKeepsOnlyTheCurrentSessionPlan(t *testing.T) {
 			currentSeen,
 		)
 	}
-	currentPlan, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionID: sessionID})
+	currentPlan, err := api.GetPlan(ctx, protocol.GetPlanRequest{SessionKey: finished.Run.Key()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if currentPlan.State == nil || len(currentPlan.State.Steps) != 1 ||
-		currentPlan.State.Steps[0].Description != currentPlanText {
+	if currentPlan == nil || len(currentPlan.Steps) != 1 ||
+		currentPlan.Steps[0].Description != currentPlanText {
 		t.Fatalf("durable Plan = %+v, want current replacement", currentPlan)
 	}
 }
@@ -133,7 +130,7 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 	if !cleared {
 		current, readErr := api.GetGoal(ctx, protocol.GetGoalRequest{SessionID: sessionID})
 		runs, listErr := api.ListRuns(ctx, protocol.ListRunsRequest{SessionID: sessionID})
-		var outcome *protocol.RunOutcome
+		var outcome *protocol.Outcome
 		if listErr == nil && len(runs.Data) > 0 {
 			outcome = runs.Data[0].Outcome
 		}
@@ -178,9 +175,7 @@ func newSessionStateE2ERuntime(
 	t.Setenv("FLAME_HOME", home)
 	host, api, stores := openLongContextRuntime(t, model)
 	fixture := &poMCPRuntime{t: t, Instance: host, api: api}
-	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
-		ProtocolVersion: new(protocol.Version),
-	})
+	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{})
 	return stores, fixture, ctx, home
 }
 
@@ -198,15 +193,15 @@ func createSessionWithInitialPlan(
 		Role: pluginsdk.CompactionReference, InstallationID: plans.ID, Contribution: "plan-compaction",
 	}, "select-plan-compaction")
 	session, err := runtime.api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Workspace: &protocol.WorkspaceRef{Path: home}, Title: title,
+		WorkspaceID: testWorkspaceID(t, runtime.api, home), Title: title,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Now: time.Now}).Replace(
+	if _, err := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Author: runtime.application.delivery.PluginCalls.(sessions.PlanAuthor), Now: time.Now}).Replace(
 		ctx,
 		testsupport.MustSessionID(session.ID),
-		[]plandomain.Step{{Description: stalePlanText, Status: plandomain.StatusInProgress}},
+		[]plandomain.Step{{ID: "initial", Description: stalePlanText, Status: plandomain.StatusInProgress}},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -440,14 +435,11 @@ func TestPlanChangeKeepsEveryEarlierMessageACachePrefix(t *testing.T) {
 	stores, runtime, ctx, home := newSessionStateE2ERuntime(t, model)
 	api := runtime.api
 	sessionID := createSessionWithInitialPlan(t, stores, runtime, ctx, home, "Plan change and the cache prefix")
-	_, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: sessionID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Replace the Plan once."}},
-	})
+	_, sequence, err := api.startObserved(ctx, sessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Replace the Plan once."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(sequence), "Plan-changing Run")
+	awaitBoundary(t, sequence, "Plan-changing Run")
 	requests := model.Requests()
 	if len(requests) != 2 {
 		t.Fatalf("main model calls = %d, want 2", len(requests))

@@ -62,9 +62,14 @@
               "workspace": {
                 "minLength": 1,
                 "type": "string"
+              },
+              "workspaceId": {
+                "minLength": 1,
+                "type": "string"
               }
             },
             "required": [
+              "workspaceId",
               "title",
               "workspace",
               "paths",
@@ -151,9 +156,14 @@
               "workspace": {
                 "minLength": 1,
                 "type": "string"
+              },
+              "workspaceId": {
+                "minLength": 1,
+                "type": "string"
               }
             },
             "required": [
+              "workspaceId",
               "title",
               "workspace",
               "paths",
@@ -233,16 +243,10 @@
                 "minimum": -9223372036854775808,
                 "type": "integer"
               },
-              "runId": {
-                "type": "string"
-              },
               "sequence": {
                 "maximum": 18446744073709551615,
                 "minimum": 0,
                 "type": "integer"
-              },
-              "sessionId": {
-                "type": "string"
               },
               "trigger": {
                 "$ref": "#/$defs/Draft"
@@ -256,9 +260,23 @@
               "paths",
               "observedAt",
               "trigger",
-              "sessionId",
-              "runId",
               "invocation"
+            ],
+            "type": "object"
+          },
+          "Destination": {
+            "additionalProperties": false,
+            "properties": {
+              "runId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "runId"
             ],
             "type": "object"
           },
@@ -319,9 +337,14 @@
               "workspace": {
                 "minLength": 1,
                 "type": "string"
+              },
+              "workspaceId": {
+                "minLength": 1,
+                "type": "string"
               }
             },
             "required": [
+              "workspaceId",
               "title",
               "workspace",
               "paths",
@@ -372,19 +395,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "accepted": {
-            "type": "boolean"
-          },
-          "admittedRunId": {
-            "type": "string"
-          },
           "capture": {
             "$ref": "#/$defs/Capture"
+          },
+          "destination": {
+            "$ref": "#/$defs/Destination"
           }
         },
         "required": [
-          "capture",
-          "accepted"
+          "capture"
         ],
         "type": "object"
       },
@@ -402,11 +421,27 @@
       "name": "flame.filewatch/events.v1",
       "output": {
         "$defs": {
+          "Destination": {
+            "additionalProperties": false,
+            "properties": {
+              "runId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "runId"
+            ],
+            "type": "object"
+          },
           "Header": {
             "additionalProperties": false,
             "properties": {
-              "accepted": {
-                "type": "boolean"
+              "destination": {
+                "$ref": "#/$defs/Destination"
               },
               "id": {
                 "type": "string"
@@ -431,12 +466,6 @@
                 "maximum": 9223372036854775807,
                 "minimum": -9223372036854775808,
                 "type": "integer"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
               }
             },
             "required": [
@@ -444,10 +473,7 @@
               "revision",
               "kind",
               "observedAt",
-              "pathCount",
-              "sessionId",
-              "runId",
-              "accepted"
+              "pathCount"
             ],
             "type": "object"
           }
@@ -529,9 +555,14 @@
               "workspace": {
                 "minLength": 1,
                 "type": "string"
+              },
+              "workspaceId": {
+                "minLength": 1,
+                "type": "string"
               }
             },
             "required": [
+              "workspaceId",
               "title",
               "workspace",
               "paths",

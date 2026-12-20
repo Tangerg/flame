@@ -8,5 +8,5 @@ export function isSessionHidden(session: SessionListEntry, hidden: HiddenSession
   if (session.status !== "idle" || !Object.hasOwn(hidden, session.id)) return false;
   const through = hidden[session.id];
   const outcome = session.lastRootOutcome;
-  return !outcome || (through != null && compareRuntimeInstants(outcome.finishedAt, through) <= 0);
+  return !outcome || (through != null && compareRuntimeInstants(outcome.activityAt, through) <= 0);
 }

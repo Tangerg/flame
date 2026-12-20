@@ -35,11 +35,11 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 			return project.ErrBackgroundCapacity
 		}
 		_, err = db.ExecContext(ctx, `INSERT INTO project_background_runs
-			(run_id, project_id, session_id, installation_id, release_digest, contribution, source_name, source_id, source_version, title, admitted_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, draft.RunID, source.ProjectID, draft.SessionID, source.InstallationID,
-			source.Release, source.Contribution, source.Name, source.ID, source.Version, source.Title, draft.CreatedAt.UnixNano())
+			(run_id, project_id, session_id, installation_id, release_digest, contribution, contract, contract_digest, source_name, source_id, source_version, title, admitted_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, draft.RunID, source.ProjectID, draft.SessionID, source.InstallationID,
+			source.Release, source.Contribution, source.Contract, source.ContractDigest, source.Name, source.ID, source.Version, source.Title, draft.CreatedAt.UnixNano())
 		if isUniqueViolation(err) {
-			return fmt.Errorf("%w: source version already admitted by another command", project.ErrInvalid)
+			return fmt.Errorf("%w: source version already admitted by another command", project.ErrBackgroundCapacity)
 		}
 		return err
 	})
@@ -76,7 +76,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 			return err
 		}
 		_, activity.DailyResetAt = project.DailyWindow(now)
-		rows, err := db.QueryContext(ctx, `SELECT b.installation_id, b.release_digest, b.contribution, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
+		rows, err := db.QueryContext(ctx, `SELECT b.installation_id, b.release_digest, b.contribution,b.contract,b.contract_digest, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
 			COALESCE(r.state, 'retired'), COALESCE(r.outcome, ''), b.admitted_at
 			FROM project_background_runs b LEFT JOIN runs r ON r.run_id = b.run_id
 			WHERE b.project_id = ? ORDER BY b.admitted_at DESC, b.run_id DESC LIMIT 50`, id)
@@ -87,7 +87,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		for rows.Next() {
 			row := project.BackgroundRun{BackgroundSource: project.BackgroundSource{BackgroundEvent: project.BackgroundEvent{ProjectID: id}}}
 			var admittedAt int64
-			if err := rows.Scan(&row.InstallationID, &row.Release, &row.Contribution, &row.Name, &row.ID, &row.Version, &row.Title, &row.SessionID, &row.RunID,
+			if err := rows.Scan(&row.InstallationID, &row.Release, &row.Contribution, &row.Contract, &row.ContractDigest, &row.Name, &row.ID, &row.Version, &row.Title, &row.SessionID, &row.RunID,
 				&row.Status, &row.Outcome, &admittedAt); err != nil {
 				return err
 			}

@@ -17,28 +17,25 @@ import type * as Wire from "./wire.generated";
 /** Every shape the protocol publishes. */
 export type WireTypeName =
   | "AcquirePluginComponentRequest"
-  | "ActiveRunRef"
-  | "Activity"
-  | "ActivityType"
+  | "Action"
   | "AgentDoc"
   | "AgentDocScope"
   | "AnnotationSource"
+  | "Answer"
+  | "AnswerDecision"
+  | "AnswerSet"
   | "AppliedChange"
   | "ApplyWorktreeHandoffRequest"
-  | "ApprovalCause"
-  | "ApprovalDecision"
-  | "ApprovalGate"
   | "ApprovalMode"
-  | "ApprovalModePolicy"
-  | "ApprovalModeResult"
-  | "ApprovalRisk"
-  | "ApprovalRule"
+  | "ApprovalPreview"
   | "ApprovalRuleDecision"
   | "ApprovalRuleScope"
-  | "ApprovalSubject"
   | "ApprovalSubjectType"
+  | "ArtifactDecision"
+  | "ArtifactInput"
   | "ArtifactItem"
   | "ArtifactOutcome"
+  | "ArtifactPlanReview"
   | "ArtifactProblem"
   | "ArtifactProblemType"
   | "ArtifactRun"
@@ -46,33 +43,50 @@ export type WireTypeName =
   | "ArtifactToolResult"
   | "BackgroundEvent"
   | "BackgroundSource"
-  | "BackgroundTrigger"
+  | "BindingKind"
+  | "Block"
+  | "BlockKind"
   | "CallPluginRequest"
   | "CallPluginResponse"
   | "CancelRunRequest"
-  | "CancelRunResponse"
-  | "CancelRunResponseType"
+  | "Cancellation"
+  | "CancellationState"
   | "CapabilityRequirement"
   | "CapabilityRequirementType"
   | "ChangeStatus"
+  | "Choice"
   | "Citation"
   | "CitationSource"
   | "ClientCapabilities"
   | "ClientInfo"
   | "ClosePluginBrowserRealmRequest"
+  | "CommandBody"
+  | "CommandDecision"
+  | "CommandIn"
+  | "CommandLookup"
   | "CommandOutputPage"
   | "CommandResult"
   | "ComponentPlacement"
   | "ComponentScope"
+  | "Condition"
   | "ConfigurePluginRequest"
+  | "Content"
   | "ContentBlock"
   | "ContentBlockType"
+  | "ContentDecision"
+  | "ContractDoc"
   | "ContributionSource"
   | "CreateMCPAuthorizationAttemptRequest"
   | "CreateProjectRequest"
   | "CreateSessionRequest"
   | "CreateTaskWorktreeRequest"
+  | "Current"
   | "DeleteSessionRequest"
+  | "Delivery"
+  | "DeliveryOrigin"
+  | "Dependency"
+  | "DependencyState"
+  | "Diagnostic"
   | "Diff"
   | "DiffBaseline"
   | "DiffBaselineType"
@@ -84,18 +98,24 @@ export type WireTypeName =
   | "DiffRows"
   | "DiscoverResponse"
   | "DroppedRun"
-  | "EmbeddingRole"
+  | "Effect"
+  | "EffectState"
+  | "EffectiveMode"
   | "EndpointPolicy"
   | "ExportFormat"
   | "ExportSessionRequest"
   | "ExportSessionResponse"
   | "ExportTrajectoryRequest"
   | "ExportTrajectoryResponse"
+  | "FailureData"
   | "FailurePolicy"
   | "FeatureCapability"
   | "FeaturePreference"
   | "FeedbackRequest"
+  | "FeedbackTarget"
+  | "Field"
   | "FieldError"
+  | "FieldKind"
   | "FileContent"
   | "FileDiff"
   | "FileEntry"
@@ -104,15 +124,22 @@ export type WireTypeName =
   | "FileListPage"
   | "FileStatus"
   | "FileVersion"
-  | "ForgetApprovalRuleRequest"
   | "ForkSessionRequest"
   | "ForkWorktreeConfirmation"
+  | "Gate"
+  | "GateOperation"
+  | "GateVerdict"
   | "GenerationParams"
+  | "GetCommandRequest"
   | "GetDiffRequest"
   | "GetGoalRequest"
+  | "GetInputRequest"
+  | "GetItemRequest"
+  | "GetModelRoleRequest"
   | "GetPlanRequest"
+  | "GetPluginContractRequest"
   | "GetProjectRequest"
-  | "GetRunAcceptanceRequest"
+  | "GetRequestRequest"
   | "GetRunRequest"
   | "GetSessionRequest"
   | "GetSessionSnapshotRequest"
@@ -127,41 +154,35 @@ export type WireTypeName =
   | "GrepRequest"
   | "GrepResult"
   | "HTTPProblem"
-  | "HealthStatus"
   | "HookEvent"
   | "HookInfo"
   | "HookScope"
   | "HooksListResult"
-  | "IdempotencyLimits"
   | "ImportSessionRequest"
   | "ImportSessionResponse"
   | "InputBlock"
+  | "InputDisposition"
+  | "InputKind"
+  | "InputObservation"
+  | "InputRecord"
+  | "InspectToolRequest"
   | "InstallPluginRequest"
-  | "Interrupt"
-  | "InterruptPayload"
-  | "InterruptResponse"
-  | "InterruptResponseType"
-  | "InterruptResponseValue"
   | "InterruptType"
   | "Invocation"
-  | "InvokeToolRequest"
   | "Item"
-  | "ItemDelta"
-  | "ItemDeltaType"
+  | "ItemBody"
+  | "ItemBodyType"
   | "ItemFields"
-  | "ItemListScope"
+  | "ItemKind"
   | "ItemOrder"
   | "ItemReadWindow"
-  | "ItemScopeType"
+  | "ItemState"
   | "ItemStatus"
   | "ItemType"
-  | "ListApprovalRulesRequest"
-  | "ListApprovalRulesResult"
   | "ListFilesRequest"
   | "ListHooksRequest"
-  | "ListInterruptsRequest"
+  | "ListInputsRequest"
   | "ListItemsRequest"
-  | "ListItemsResponse"
   | "ListModelEndpointsRequest"
   | "ListModelInvocationsRequest"
   | "ListModelsRequest"
@@ -171,24 +192,26 @@ export type WireTypeName =
   | "ListOfManagedSkill"
   | "ListOfModel"
   | "ListOfPluginBrowserRetention"
-  | "ListOfPluginCollaborator"
   | "ListOfPluginComposition"
   | "ListOfPluginInstallation"
-  | "ListOfPluginOperationBinding"
   | "ListOfPluginPointBinding"
   | "ListOfPluginProviderSelection"
   | "ListOfProvider"
   | "ListOfSessionShell"
   | "ListOfSkillProposal"
-  | "ListOfToolSpec"
   | "ListOfWorkspaceFileChange"
-  | "ListOfWorkspaceSummary"
   | "ListProjectsRequest"
+  | "ListRequestsRequest"
+  | "ListResultsRequest"
+  | "ListRulesRequest"
   | "ListRunsRequest"
   | "ListSessionTrajectoryRequest"
   | "ListSessionsRequest"
-  | "LivenessState"
+  | "ListToolsRequest"
+  | "ListWorkspacesRequest"
   | "LivenessStatus"
+  | "Locator"
+  | "LocatorKind"
   | "LossReason"
   | "MCPAuthorizationAttempt"
   | "MCPAuthorizationAttemptLimits"
@@ -218,34 +241,49 @@ export type WireTypeName =
   | "MCPTool"
   | "MCPToolExposure"
   | "MCPTransport"
+  | "Maintenance"
+  | "MaintenanceState"
   | "ManagedSkill"
+  | "MatchField"
+  | "MatchSubject"
   | "MessagePhase"
   | "Modality"
   | "Model"
   | "ModelCapabilities"
+  | "ModelChoice"
   | "ModelEndpointInvocation"
   | "ModelEndpointKind"
   | "ModelInvocation"
   | "ModelInvocationState"
   | "ModelInvocationUsage"
   | "ModelPriceBand"
+  | "ModelRole"
   | "ModelTokenLimits"
   | "ModelUsage"
+  | "Money"
   | "OpenPluginBrowserRealmRequest"
+  | "OpenSetRequest"
+  | "OperationBudget"
+  | "Outcome"
   | "PageContinuation"
+  | "PageOfDelivery"
   | "PageOfItem"
   | "PageOfModelEndpointInvocation"
   | "PageOfModelInvocation"
-  | "PageOfPendingInterruptSet"
   | "PageOfProject"
-  | "PageOfRunRef"
-  | "PageOfSession"
+  | "PageOfRequest"
+  | "PageOfResultRecord"
+  | "PageOfRule"
+  | "PageOfRun"
+  | "PageOfSessionCard"
+  | "PageOfTool"
   | "PageOfTrajectoryEntry"
+  | "PageOfUsageBucket"
+  | "PageOfWorkspace"
   | "PageQuery"
   | "PatchResult"
-  | "PendingInterruptSet"
   | "Plan"
-  | "PlanState"
+  | "PlanRef"
   | "PlanStatus"
   | "PlanStep"
   | "PluginBackendRuntime"
@@ -264,7 +302,6 @@ export type WireTypeName =
   | "PluginCallRoute"
   | "PluginChangeNotice"
   | "PluginClientComponent"
-  | "PluginCollaborator"
   | "PluginCommandRequest"
   | "PluginComponent"
   | "PluginComponentChange"
@@ -275,13 +312,14 @@ export type WireTypeName =
   | "PluginDiagnostic"
   | "PluginDiagnosticCode"
   | "PluginEnablement"
+  | "PluginFailure"
   | "PluginInput"
   | "PluginInputState"
   | "PluginInputStateType"
   | "PluginInstallation"
   | "PluginLocale"
   | "PluginLocaleCatalog"
-  | "PluginOperationBinding"
+  | "PluginOperation"
   | "PluginPoint"
   | "PluginPointBinding"
   | "PluginPointReference"
@@ -314,12 +352,19 @@ export type WireTypeName =
   | "PluginThemeScheme"
   | "PluginValueChange"
   | "PluginValueChangeType"
+  | "Policy"
+  | "Preferences"
+  | "Preview"
+  | "PreviewDelta"
+  | "PreviewEnd"
+  | "PreviewRequest"
   | "PreviewSessionForkRequest"
   | "ProblemData"
   | "Project"
   | "ProjectBackgroundActivity"
   | "ProjectBackgroundPolicy"
   | "ProjectBackgroundRun"
+  | "Proposal"
   | "Provider"
   | "ProviderConfigChange"
   | "ProviderConfigChangeType"
@@ -328,6 +373,7 @@ export type WireTypeName =
   | "ProviderKeySource"
   | "ProviderTestOutcome"
   | "ProviderTestResult"
+  | "PutRuleRequest"
   | "Question"
   | "QuestionField"
   | "QuestionFieldType"
@@ -337,50 +383,66 @@ export type WireTypeName =
   | "ReadPluginLocaleRequest"
   | "ReadPluginResourceRequest"
   | "ReadSessionShellRequest"
+  | "ReadinessState"
   | "ReadinessStatus"
+  | "Receipt"
   | "RecordedToolInvocation"
-  | "RecordedToolSource"
-  | "RecordedUsage"
-  | "RememberScope"
-  | "RememberScopeKind"
+  | "Recovery"
+  | "Ref"
+  | "Release"
+  | "ReleaseDeclarations"
+  | "ReleaseID"
+  | "ReleaseSummary"
+  | "RememberChoice"
+  | "RemoveRuleRequest"
+  | "Removed"
   | "RendererSelectorKind"
+  | "Request"
+  | "RequestKind"
   | "RequestMeta"
-  | "ResolvePluginCompositionRequest"
+  | "RequestOptions"
+  | "Resolution"
+  | "ResolveBindingsRequest"
   | "ResolvePluginPointRequest"
-  | "ResolvePluginRequirementsRequest"
   | "ResolveWorkspaceRequest"
+  | "Resolved"
+  | "ResolvedBy"
+  | "RespondRunRequest"
+  | "Responded"
+  | "ResponseNext"
   | "RestoreType"
   | "Restrictions"
+  | "ResultRecord"
   | "ResultShape"
-  | "ResumeRunRequest"
-  | "ResumeRunResponse"
+  | "RetireCommandRequest"
+  | "Retirement"
+  | "Risk"
+  | "RiskLevel"
+  | "RoleModel"
   | "RollbackSessionRequest"
   | "RollbackSessionResponse"
-  | "RunAcceptance"
-  | "RunAcceptanceType"
+  | "Root"
+  | "Rule"
+  | "RuleScope"
+  | "RuleSet"
+  | "RuleSpec"
+  | "Run"
+  | "RunActions"
   | "RunCapabilities"
   | "RunCapabilityFeature"
-  | "RunCommandOperation"
-  | "RunEvent"
-  | "RunEventKind"
+  | "RunDetail"
   | "RunLoss"
   | "RunMetrics"
-  | "RunOutcome"
+  | "RunOptions"
   | "RunOutcomeType"
-  | "RunProgress"
   | "RunRef"
-  | "RunReplayLimits"
-  | "RunReplayScope"
-  | "RunSessionOpening"
   | "RunStatus"
   | "RunSummary"
   | "RuntimeEvent"
   | "RuntimeEventNotification"
   | "RuntimeEventType"
   | "RuntimeInfo"
-  | "RuntimeInfoEndpoints"
   | "RuntimeLimits"
-  | "RuntimeServerInfo"
   | "RuntimeSubscribeRequest"
   | "RuntimeSubscribeResponse"
   | "RuntimeTopic"
@@ -397,24 +459,23 @@ export type WireTypeName =
   | "ServerInfo"
   | "Session"
   | "SessionAnnotation"
-  | "SessionApprovalMode"
-  | "SessionApprovalModeResult"
   | "SessionArtifact"
-  | "SessionChildFailure"
+  | "SessionCard"
+  | "SessionDefaults"
+  | "SessionEvent"
   | "SessionForkPreview"
-  | "SessionProjectChange"
-  | "SessionProjectChangeType"
-  | "SessionRootOutcome"
+  | "SessionInfo"
+  | "SessionKey"
+  | "SessionModel"
+  | "SessionReset"
   | "SessionShell"
   | "SessionShellOutput"
   | "SessionShellRequest"
-  | "SessionSnapshot"
   | "SessionStatus"
   | "SessionTrajectory"
-  | "SessionUsage"
-  | "SessionUsageRequest"
+  | "SessionView"
   | "SetApprovalModeRequest"
-  | "SetApprovalRuleRequest"
+  | "SetFavoriteRequest"
   | "SetHookTrustRequest"
   | "SetMCPToolExposureRequest"
   | "SetPlanModeRequest"
@@ -422,7 +483,9 @@ export type WireTypeName =
   | "SetPluginEnablementRequest"
   | "SetPluginReleaseTrackingRequest"
   | "SetProjectBackgroundPolicyRequest"
+  | "SetSessionDefaultsRequest"
   | "ShellExit"
+  | "Signature"
   | "Skill"
   | "SkillDetail"
   | "SkillDetailRequest"
@@ -436,18 +499,15 @@ export type WireTypeName =
   | "SkillProposalRef"
   | "SkillProposalScope"
   | "SkillScope"
+  | "Source"
   | "StagePluginRequest"
   | "StartGoalRequest"
   | "StartRunRequest"
-  | "StartRunResponse"
-  | "SteerInput"
+  | "StartTarget"
+  | "StartTargetKind"
+  | "Started"
   | "SteerRunRequest"
-  | "SteerRunResponse"
-  | "StreamEvent"
-  | "SubscribeRunRequest"
-  | "SubscribeRunResponse"
   | "SubscriptionLimits"
-  | "SuppressibleRunEventType"
   | "Target"
   | "TaskWorktree"
   | "TaskWorktreeCatalog"
@@ -459,17 +519,20 @@ export type WireTypeName =
   | "TerminalFormKind"
   | "TerminalHostAction"
   | "TestProviderRequest"
-  | "ToolAccess"
+  | "TokenUsage"
+  | "Tool"
   | "ToolAttempt"
   | "ToolAttemptState"
   | "ToolCategory"
-  | "ToolInvocation"
+  | "ToolID"
+  | "ToolOrigin"
   | "ToolRef"
   | "ToolRefType"
-  | "ToolSpec"
+  | "ToolSafety"
   | "TrajectoryEntry"
   | "TrajectoryEntryType"
-  | "TransportKind"
+  | "Trigger"
+  | "TriggerRef"
   | "UnresolvedEffect"
   | "UnresolvedEffectCause"
   | "UpdateGoalRequest"
@@ -479,21 +542,27 @@ export type WireTypeName =
   | "UpdateSessionRequest"
   | "Usage"
   | "UsageBucket"
+  | "UsageCompleteness"
   | "UsageCoverage"
-  | "UsageSummary"
-  | "UsageSummaryRequest"
+  | "UsageDimension"
+  | "UsageReport"
+  | "UsageReportRequest"
   | "UserInputOrigin"
-  | "UtilityRole"
+  | "Value"
+  | "ViewChange"
   | "VisualDiff"
+  | "WatchKind"
+  | "WatchSessionRequest"
   | "WatchSpec"
-  | "WorkspaceAvailability"
+  | "WatchStart"
+  | "Workspace"
   | "WorkspaceCheckout"
   | "WorkspaceCheckoutResult"
   | "WorkspaceFileChange"
-  | "WorkspaceInfo"
+  | "WorkspaceKind"
   | "WorkspaceQuery"
   | "WorkspaceRef"
-  | "WorkspaceSummary"
+  | "WorkspaceState"
   | "WorktreeHandoff"
   | "WorktreeSetup"
   ;
@@ -507,38 +576,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     parentUseId: text(),
     realm: text(),
   }, ["componentId", "digest", "installationId", "operationId", "realm"]),
-  ActiveRunRef: object({
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    status: ref(() => CHECKS.RunStatus),
-  }, ["runId", "status"]),
-  Activity: allOf([
-    object({
-      itemId: text(),
-      tool: text(),
-      type: ref(() => CHECKS.ActivityType),
-    }, []),
-    oneOf([
-      fields({
-        itemId: absent(),
-        tool: absent(),
-        type: literal("callingModel"),
-      }, ["type"]),
-      fields({
-        itemId: absent(),
-        tool: absent(),
-        type: literal("modelCallFailed"),
-      }, ["type"]),
-      fields({
-        itemId: absent(),
-        tool: absent(),
-        type: literal("applyingUserInput"),
-      }, ["type"]),
-      fields({
-        type: literal("toolCall"),
-      }, ["itemId", "tool", "type"]),
-    ]),
-  ]),
-  ActivityType: enumOf(["callingModel", "modelCallFailed", "applyingUserInput", "toolCall"]),
+  Action: object({
+    allowed: flag(),
+    condition: ref(() => CHECKS.Condition),
+    reason: text(),
+  }, ["allowed"]),
   AgentDoc: object({
     path: allOf([text(), pattern("\\S")]),
     scope: ref(() => CHECKS.AgentDocScope),
@@ -550,6 +592,62 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     installationId: text(),
     release: text(),
   }, ["contractRef", "contribution", "installationId", "release"]),
+  Answer: allOf([
+    object({
+      decision: ref(() => CHECKS.AnswerDecision),
+      preview: ref(() => CHECKS.Preview),
+      reason: text(),
+      requestId: text(),
+      values: array(ref(() => CHECKS.Value)),
+    }, []),
+    oneOf([
+      fields({
+        decision: literal("allow"),
+        reason: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
+        decision: literal("deny"),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
+        decision: literal("answer"),
+        preview: absent(),
+        reason: absent(),
+      }, ["decision", "requestId", "values"]),
+      fields({
+        decision: literal("decline"),
+        preview: absent(),
+        reason: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
+        decision: literal("approvePlan"),
+        preview: absent(),
+        reason: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+      fields({
+        decision: literal("requestChanges"),
+        preview: absent(),
+        values: absent(),
+      }, ["decision", "reason", "requestId"]),
+      fields({
+        decision: literal("rejectPlan"),
+        preview: absent(),
+        values: absent(),
+      }, ["decision", "requestId"]),
+    ]),
+  ]),
+  AnswerDecision: enumOf(["allow", "deny", "answer", "decline", "approvePlan", "requestChanges", "rejectPlan"]),
+  AnswerSet: object({
+    condition: text(),
+    historyId: text(),
+    requests: array(ref(() => CHECKS.Request)),
+    requiredCount: integer(),
+    rootRunId: text(),
+    sessionId: text(),
+  }, ["historyId", "requests", "requiredCount", "rootRunId", "sessionId"]),
   AppliedChange: object({
     from: text(),
     hunks: integer(),
@@ -560,87 +658,70 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     digest: text(),
     id: text(),
   }, ["digest", "id"]),
-  ApprovalCause: enumOf(["hook", "workspaceWrite", "workspaceCommand", "networkAccess", "externalTool", "outsideWorkspace", "unknownMutation", "catastrophicCommand", "scriptTools"]),
-  ApprovalDecision: enumOf(["approve", "deny"]),
-  ApprovalGate: enumOf(["pass", "prompt", "deny", "review"]),
   ApprovalMode: enumOf(["safe", "balanced", "auto", "yolo"]),
-  ApprovalModePolicy: object({
-    exec: ref(() => CHECKS.ApprovalGate),
-    mode: ref(() => CHECKS.ApprovalMode),
-    network: ref(() => CHECKS.ApprovalGate),
-    write: ref(() => CHECKS.ApprovalGate),
-  }, ["exec", "mode", "network", "write"]),
-  ApprovalModeResult: object({
-    mode: ref(() => CHECKS.ApprovalMode),
-    modes: array(ref(() => CHECKS.ApprovalModePolicy)),
-  }, ["mode", "modes"]),
-  ApprovalRisk: enumOf(["low", "medium", "high"]),
-  ApprovalRule: allOf([
-    object({
-      decision: ref(() => CHECKS.ApprovalRuleDecision),
-      dir: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      modelName: allOf([text(), pattern("^[A-Za-z0-9_-]{1,64}$")]),
-      scope: ref(() => CHECKS.ApprovalRuleScope),
-      stale: flag(),
-      subject: ref(() => CHECKS.ApprovalSubject),
-      tool: ref(() => CHECKS.ToolRef),
-    }, ["decision", "id", "modelName", "scope", "stale", "subject", "tool"]),
-    ifThen(
-      fields({
-        scope: literal("workspace"),
-      }, ["scope"]),
-      fields({}, ["dir"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("session"),
-      }, ["scope"]),
-      fields({
-        dir: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        scope: literal("global"),
-      }, ["scope"]),
-      fields({
-        dir: absent(),
-      }, []),
-    ),
-  ]),
+  ApprovalPreview: object({
+    conflicts: array(text()),
+    decision: ref(() => CHECKS.ApprovalRuleDecision),
+    preview: ref(() => CHECKS.Preview),
+    proposal: ref(() => CHECKS.Proposal),
+    rule: ref(() => CHECKS.RuleSpec),
+  }, ["conflicts", "decision", "preview", "proposal"]),
   ApprovalRuleDecision: enumOf(["allow", "deny"]),
   ApprovalRuleScope: enumOf(["session", "workspace", "global"]),
-  ApprovalSubject: allOf([
+  ApprovalSubjectType: enumOf(["all", "exact", "glob"]),
+  ArtifactDecision: object({
+    at: text(),
+    by: ref(() => CHECKS.ResolvedBy),
+    proposalDigest: text(),
+    reason: text(),
+    ruleId: text(),
+    verdict: ref(() => CHECKS.AnswerDecision),
+  }, ["at", "by"]),
+  ArtifactInput: allOf([
     object({
-      type: ref(() => CHECKS.ApprovalSubjectType),
-      value: text(),
+      data: text(),
+      label: text(),
+      mime: allOf([text(), pattern("^[^/]+/[^/]+")]),
+      name: text(),
+      text: allOf([text(), pattern("\\S")]),
+      type: ref(() => CHECKS.ContentBlockType),
     }, []),
     oneOf([
       fields({
-        type: literal("all"),
-        value: absent(),
-      }, ["type"]),
+        data: absent(),
+        label: absent(),
+        mime: absent(),
+        name: absent(),
+        type: literal("text"),
+      }, ["text", "type"]),
       fields({
-        type: literal("exact"),
-      }, ["type", "value"]),
+        text: absent(),
+        type: literal("image"),
+      }, ["data", "mime", "type"]),
       fields({
-        type: literal("glob"),
-      }, ["type", "value"]),
+        label: absent(),
+        text: absent(),
+        type: literal("attachment"),
+      }, ["data", "mime", "type"]),
+      fields({
+        data: absent(),
+        mime: absent(),
+        name: absent(),
+        type: literal("reference"),
+      }, ["label", "text", "type"]),
     ]),
   ]),
-  ApprovalSubjectType: enumOf(["all", "exact", "glob"]),
   ArtifactItem: allOf([
     object({
-      approvalDecision: ref(() => CHECKS.ApprovalDecision),
       content: array(ref(() => CHECKS.ContentBlock)),
       createdAt: text(),
+      decision: ref(() => CHECKS.ArtifactDecision),
       droppedMessages: allOf([integer(), minimum("0")]),
       durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
       error: ref(() => CHECKS.ArtifactProblem),
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      input: array(ref(() => CHECKS.InputBlock)),
+      input: array(ref(() => CHECKS.ArtifactInput)),
       inputOrigin: ref(() => CHECKS.UserInputOrigin),
       phase: ref(() => CHECKS.MessagePhase),
       question: ref(() => CHECKS.Question),
@@ -656,8 +737,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     }, []),
     oneOf([
       fields({
-        approvalDecision: absent(),
         content: absent(),
+        decision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
@@ -674,7 +755,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("userMessage"),
       }, ["createdAt", "id", "input", "inputOrigin", "runId", "status", "type"]),
       fields({
-        approvalDecision: absent(),
+        decision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
@@ -692,8 +773,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("agentMessage"),
       }, ["content", "createdAt", "id", "phase", "runId", "status", "type"]),
       fields({
-        approvalDecision: absent(),
         content: absent(),
+        decision: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
         error: absent(),
@@ -710,7 +791,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("reasoning"),
       }, ["createdAt", "id", "runId", "status", "text", "type"]),
       fields({
-        approvalDecision: absent(),
         content: absent(),
         droppedMessages: absent(),
         durationMillis: absent(),
@@ -746,8 +826,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("toolCall"),
       }, ["id", "runId", "startedAt", "status", "tool", "type"]),
       fields({
-        approvalDecision: absent(),
         content: absent(),
+        decision: absent(),
         durationMillis: absent(),
         error: absent(),
         finishedAt: absent(),
@@ -824,6 +904,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["loss", "type"]),
     ]),
   ]),
+  ArtifactPlanReview: object({
+    prompt: text(),
+    revision: allOf([integer(), minimum("0")]),
+    source: ref(() => CHECKS.ContributionSource),
+    steps: array(ref(() => CHECKS.PlanStep)),
+    updatedAt: text(),
+  }, ["prompt", "revision", "source", "steps", "updatedAt"]),
   ArtifactProblem: allOf([
     object({
       detail: text(),
@@ -911,6 +998,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       contextTokens: allOf([integer(), minimum("0")]),
       createdAt: text(),
       finishedAt: text(),
+      generation: ref(() => CHECKS.GenerationParams),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       maxModelCalls: allOf([integer(), minimum("1")]),
       messageMark: integer(),
@@ -946,17 +1034,30 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({}, ["parentRunId", "spawnedByItemId"]),
     ),
   ]),
-  ArtifactSession: object({
-    createdAt: text(),
-    favorite: flag(),
-    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    title: text(),
-    updatedAt: text(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["createdAt", "id", "model", "provider", "title", "updatedAt", "workspace"]),
+  ArtifactSession: allOf([
+    object({
+      createdAt: text(),
+      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      title: text(),
+      updatedAt: text(),
+      workspace: ref(() => CHECKS.WorkspaceRef),
+    }, ["createdAt", "id", "title", "updatedAt", "workspace"]),
+    ifThen(
+      fields({}, ["provider"]),
+      fields({}, ["model"]),
+    ),
+    ifThen(
+      fields({}, ["model"]),
+      fields({}, ["provider"]),
+    ),
+    ifThen(
+      fields({}, ["reasoningEffort"]),
+      fields({}, ["model", "provider"]),
+    ),
+  ]),
   ArtifactToolResult: object({
     body: allOf([text(), minLength(1)]),
     createdAt: text(),
@@ -981,14 +1082,58 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     version: text(),
   }, ["contribution", "id", "installationId", "name", "projectId", "release", "title", "version"]),
-  BackgroundTrigger: object({
-    id: text(),
-    name: text(),
-    projectId: text(),
-    restrictions: ref(() => CHECKS.Restrictions),
-    title: text(),
-    version: text(),
-  }, ["id", "name", "projectId", "title", "version"]),
+  BindingKind: enumOf(["requirements", "composition"]),
+  Block: allOf([
+    object({
+      content: ref(() => CHECKS.Content),
+      kind: ref(() => CHECKS.BlockKind),
+      label: text(),
+      reason: text(),
+      text: text(),
+      url: text(),
+    }, []),
+    oneOf([
+      fields({
+        content: absent(),
+        kind: literal("text"),
+        label: absent(),
+        reason: absent(),
+        url: absent(),
+      }, ["kind", "text"]),
+      fields({
+        kind: literal("image"),
+        reason: absent(),
+        text: absent(),
+        url: absent(),
+      }, ["content", "kind"]),
+      fields({
+        kind: literal("attachment"),
+        reason: absent(),
+        text: absent(),
+        url: absent(),
+      }, ["content", "kind"]),
+      fields({
+        content: absent(),
+        kind: literal("link"),
+        reason: absent(),
+        text: absent(),
+      }, ["kind", "label", "url"]),
+      fields({
+        kind: literal("excerpt"),
+        label: absent(),
+        reason: absent(),
+        url: absent(),
+      }, ["content", "kind", "text"]),
+      fields({
+        content: absent(),
+        kind: literal("restricted"),
+        label: absent(),
+        text: absent(),
+        url: absent(),
+      }, ["kind", "reason"]),
+    ]),
+  ]),
+  BlockKind: enumOf(["text", "image", "attachment", "link", "excerpt", "restricted"]),
   CallPluginRequest: object({
     input: allOf([text(), minLength(1)]),
     route: ref(() => CHECKS.PluginCallRoute),
@@ -1007,26 +1152,33 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
   ]),
   CancelRunRequest: object({
+    condition: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     reason: allOf([text(), maxLength(1024)]),
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["runId"]),
-  CancelRunResponse: allOf([
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["condition", "historyId", "runId", "sessionId"]),
+  Cancellation: allOf([
     object({
-      rootRun: ref(() => CHECKS.RunRef),
-      run: ref(() => CHECKS.RunRef),
-      type: ref(() => CHECKS.CancelRunResponseType),
+      outcome: ref(() => CHECKS.Outcome),
+      runId: text(),
+      state: ref(() => CHECKS.CancellationState),
     }, []),
     oneOf([
       fields({
-        rootRun: absent(),
-        type: literal("root"),
-      }, ["run", "type"]),
+        outcome: absent(),
+        state: literal("requested"),
+      }, ["runId", "state"]),
       fields({
-        type: literal("child"),
-      }, ["rootRun", "run", "type"]),
+        outcome: absent(),
+        state: literal("alreadyStopping"),
+      }, ["runId", "state"]),
+      fields({
+        state: literal("alreadyEnded"),
+      }, ["outcome", "runId", "state"]),
     ]),
   ]),
-  CancelRunResponseType: enumOf(["root", "child"]),
+  CancellationState: enumOf(["requested", "alreadyStopping", "alreadyEnded"]),
   CapabilityRequirement: allOf([
     object({
       name: allOf([text(), minLength(1)]),
@@ -1046,6 +1198,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   CapabilityRequirementType: enumOf(["feature", "interruptType", "runtimeTopic"]),
   ChangeStatus: enumOf(["added", "deleted", "modified", "moved"]),
+  Choice: object({
+    description: text(),
+    id: text(),
+    label: text(),
+  }, ["id", "label"]),
   Citation: object({
     quote: text(),
     source: ref(() => CHECKS.CitationSource),
@@ -1056,7 +1213,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     value: text(),
   }, ["kind", "value"]),
   ClientCapabilities: object({
-    excludedEphemeralEvents: allOf([array(ref(() => CHECKS.SuppressibleRunEventType)), uniqueItems()]),
     features: record(ref(() => CHECKS.FeaturePreference)),
     interruptTypes: allOf([array(ref(() => CHECKS.InterruptType)), uniqueItems()]),
   }, []),
@@ -1067,6 +1223,47 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ClosePluginBrowserRealmRequest: object({
     credential: allOf([text(), minLength(1)]),
   }, ["credential"]),
+  CommandBody: object({
+    refs: array(ref(() => CHECKS.Ref)),
+    state: text(),
+  }, ["refs", "state"]),
+  CommandDecision: allOf([
+    object({
+      failure: ref(() => CHECKS.FailureData),
+      receipt: ref(() => CHECKS.Receipt),
+      state: text(),
+      value: anything(),
+    }, ["receipt", "state"]),
+    ifThen(
+      fields({
+        state: literal("done"),
+      }, ["state"]),
+      fields({
+        failure: absent(),
+      }, ["value"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({
+        value: absent(),
+      }, ["failure"]),
+    ),
+  ]),
+  CommandIn: object({
+    key: text(),
+  }, ["key"]),
+  CommandLookup: object({
+    body: ref(() => CHECKS.CommandBody),
+    decision: ref(() => CHECKS.CommandDecision),
+    key: text(),
+    outcome: text(),
+    receipt: ref(() => CHECKS.Receipt),
+    rejection: ref(() => CHECKS.ProblemData),
+    retirement: ref(() => CHECKS.Retirement),
+    state: text(),
+  }, ["key", "state"]),
   CommandOutputPage: object({
     dropped: flag(),
     hasMore: flag(),
@@ -1082,6 +1279,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["output"]),
   ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
+  Condition: object({
+    expiresAt: text(),
+    token: text(),
+  }, ["token"]),
   ConfigurePluginRequest: object({
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
@@ -1089,12 +1290,23 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     skillChanges: record(ref(() => CHECKS.PluginComponentChange)),
     valueChanges: record(ref(() => CHECKS.PluginValueChange)),
   }, ["digest", "installationId", "serverChanges", "skillChanges", "valueChanges"]),
+  Content: object({
+    bytes: text(),
+    expiresAt: text(),
+    mediaType: text(),
+    name: text(),
+    purpose: text(),
+    ref: text(),
+    sha256: text(),
+    source: ref(() => CHECKS.Source),
+  }, ["bytes", "mediaType", "purpose", "ref", "sha256"]),
   ContentBlock: allOf([
     object({
       citations: array(ref(() => CHECKS.Citation)),
       data: text(),
       label: text(),
-      mime: allOf([text(), pattern("^image/")]),
+      mime: allOf([text(), pattern("^[^/]+/[^/]+")]),
+      name: text(),
       text: allOf([text(), pattern("\\S")]),
       type: ref(() => CHECKS.ContentBlockType),
     }, []),
@@ -1103,23 +1315,39 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         data: absent(),
         label: absent(),
         mime: absent(),
+        name: absent(),
         type: literal("text"),
       }, ["text", "type"]),
       fields({
         citations: absent(),
-        label: absent(),
         text: absent(),
         type: literal("image"),
       }, ["data", "mime", "type"]),
       fields({
         citations: absent(),
+        label: absent(),
+        text: absent(),
+        type: literal("attachment"),
+      }, ["data", "mime", "type"]),
+      fields({
+        citations: absent(),
         data: absent(),
         mime: absent(),
+        name: absent(),
         type: literal("reference"),
       }, ["label", "text", "type"]),
     ]),
   ]),
-  ContentBlockType: enumOf(["text", "image", "reference"]),
+  ContentBlockType: enumOf(["text", "image", "attachment", "reference"]),
+  ContentDecision: object({
+    receipt: ref(() => CHECKS.Receipt),
+    state: text(),
+    value: ref(() => CHECKS.Content),
+  }, ["receipt", "state", "value"]),
+  ContractDoc: object({
+    signatures: array(ref(() => CHECKS.Signature)),
+    source: ref(() => CHECKS.Source),
+  }, ["signatures", "source"]),
   ContributionSource: object({
     contribution: text(),
     installationId: text(),
@@ -1133,18 +1361,54 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: allOf([text(), pattern("\\S")]),
   }, ["name"]),
   CreateSessionRequest: object({
+    isolated: flag(),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
+    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   CreateTaskWorktreeRequest: object({
     base: text(),
     setup: text(),
     source: ref(() => CHECKS.WorkspaceRef),
   }, ["base", "source"]),
+  Current: object({
+    active: ref(() => CHECKS.Run),
+    goal: ref(() => CHECKS.Goal),
+    latest: ref(() => CHECKS.Run),
+    maintenance: ref(() => CHECKS.Maintenance),
+    plan: ref(() => CHECKS.PlanRef),
+    policy: ref(() => CHECKS.EffectiveMode),
+    start: ref(() => CHECKS.Action),
+  }, ["policy", "start"]),
   DeleteSessionRequest: object({
+    expectedLatestRootId: anyOf([text(), literal(null)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["expectedLatestRootId", "historyId", "sessionId", "version"]),
+  Delivery: object({
+    acceptedAt: text(),
+    disposition: ref(() => CHECKS.InputDisposition),
+    observation: ref(() => CHECKS.InputObservation),
+    origin: ref(() => CHECKS.DeliveryOrigin),
+    reason: text(),
+    resolvedAt: text(),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sequence: text(),
+    userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["acceptedAt", "disposition", "observation", "origin", "rootRunId", "sequence", "userItemId"]),
+  DeliveryOrigin: enumOf(["opening", "response", "steer"]),
+  Dependency: object({
+    bindings: array(ref(() => CHECKS.Source)),
+    id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+    state: ref(() => CHECKS.DependencyState),
+  }, ["bindings", "id", "state"]),
+  DependencyState: enumOf(["satisfied", "optionalEmpty", "missing"]),
+  Diagnostic: object({
+    observedAt: text(),
+    output: anything(),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["observedAt", "output", "tool"]),
   Diff: allOf([
     object({
       baseline: ref(() => CHECKS.DiffBaseline),
@@ -1237,18 +1501,42 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     truncated: flag(),
   }, ["budget", "files", "truncated"]),
   DiscoverResponse: object({
-    capabilities: ref(() => CHECKS.ServerCapabilities),
-    protocolVersion: text(),
-    serverInfo: ref(() => CHECKS.ServerInfo),
-  }, ["capabilities", "protocolVersion", "serverInfo"]),
+    build: allOf([text(), pattern("\\S")]),
+    defaultWorkspace: ref(() => CHECKS.WorkspaceRef),
+    features: record(ref(() => CHECKS.FeatureCapability)),
+    home: allOf([text(), pattern("\\S")]),
+    instanceId: text(),
+    limits: ref(() => CHECKS.RuntimeLimits),
+    methods: array(text()),
+    name: allOf([text(), pattern("\\S")]),
+    revision: text(),
+    runtimeTopics: allOf([array(ref(() => CHECKS.RuntimeTopic)), uniqueItems()]),
+    scope: allOf([text(), pattern("^idp_[0-9a-f]{32}$")]),
+    serverTime: text(),
+    streamingMethods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
+  }, ["build", "defaultWorkspace", "features", "home", "instanceId", "limits", "methods", "name", "revision", "runtimeTopics", "scope", "serverTime", "streamingMethods"]),
   DroppedRun: object({
     run: ref(() => CHECKS.RunSummary),
-    userInput: array(ref(() => CHECKS.InputBlock)),
+    userInput: array(ref(() => CHECKS.ArtifactInput)),
   }, ["run"]),
-  EmbeddingRole: object({
-    model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, []),
+  Effect: object({
+    id: text(),
+    kind: text(),
+    problem: ref(() => CHECKS.FailureData),
+    source: ref(() => CHECKS.Source),
+    state: ref(() => CHECKS.EffectState),
+    subject: ref(() => CHECKS.Ref),
+    updatedAt: text(),
+  }, ["id", "kind", "state", "updatedAt"]),
+  EffectState: enumOf(["prepared", "dispatched", "confirmed", "failed", "unknown"]),
+  EffectiveMode: object({
+    base: ref(() => CHECKS.ApprovalMode),
+    gates: array(ref(() => CHECKS.Gate)),
+    planOnly: flag(),
+    restrictions: array(text()),
+    rulesVersion: text(),
+    version: text(),
+  }, ["base", "gates", "planOnly", "restrictions", "rulesVersion", "version"]),
   EndpointPolicy: object({
     appendsPath: text(),
     example: text(),
@@ -1270,6 +1558,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ExportTrajectoryResponse: object({
     trajectory: ref(() => CHECKS.SessionTrajectory),
   }, ["trajectory"]),
+  FailureData: object({
+    code: text(),
+    effects: array(ref(() => CHECKS.Effect)),
+    field: text(),
+    limit: text(),
+    message: text(),
+    plugin: ref(() => CHECKS.PluginFailure),
+    recorded: flag(),
+    recovery: ref(() => CHECKS.Recovery),
+    ref: ref(() => CHECKS.Ref),
+    requestId: text(),
+    retryAfterMs: integer(),
+  }, ["code", "message", "recovery"]),
   FailurePolicy: enumOf(["advisory", "required"]),
   FeatureCapability: object({
     clientOptIn: flag(),
@@ -1286,10 +1587,29 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     source: ref(() => CHECKS.ContributionSource),
   }, ["payload"]),
+  FeedbackTarget: object({
+    digest: text(),
+    ref: ref(() => CHECKS.Ref),
+    sources: array(ref(() => CHECKS.Source)),
+  }, ["digest", "ref", "sources"]),
+  Field: object({
+    allowCustom: flag(),
+    choices: array(ref(() => CHECKS.Choice)),
+    description: text(),
+    id: text(),
+    kind: ref(() => CHECKS.FieldKind),
+    label: text(),
+    max: integer(),
+    maxBytes: integer(),
+    min: integer(),
+    required: flag(),
+    sensitive: flag(),
+  }, ["id", "kind", "label", "required", "sensitive"]),
   FieldError: object({
     detail: allOf([text(), minLength(1)]),
     field: allOf([text(), minLength(1)]),
   }, ["detail", "field"]),
+  FieldKind: enumOf(["text", "integer", "boolean", "single", "multi"]),
   FileContent: allOf([
     object({
       content: text(),
@@ -1429,18 +1749,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["budgetExhausted", "excludedEntries", "scannedEntries"]),
   FileListPage: object({
     coverage: ref(() => CHECKS.FileListCoverage),
-    data: array(ref(() => CHECKS.FileEntry)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["coverage", "data"]),
+    items: array(ref(() => CHECKS.FileEntry)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["coverage", "items"]),
   FileStatus: enumOf(["added", "modified", "deleted", "renamed", "untracked"]),
   FileVersion: object({
     path: allOf([text(), pattern("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$")]),
     sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["path", "sha256"]),
-  ForgetApprovalRuleRequest: object({
-    expectedDecision: ref(() => CHECKS.ApprovalRuleDecision),
-    id: allOf([text(), minLength(1)]),
-  }, ["id"]),
   ForkSessionRequest: object({
     expectedWorkspacePath: text(),
     fromRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1452,12 +1768,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     id: allOf([text(), pattern("^[0-9a-f]{32}$")]),
   }, ["digest", "id"]),
+  Gate: object({
+    cause: text(),
+    operation: ref(() => CHECKS.GateOperation),
+    source: ref(() => CHECKS.Ref),
+    verdict: ref(() => CHECKS.GateVerdict),
+  }, ["cause", "operation", "source", "verdict"]),
+  GateOperation: enumOf(["read", "edit", "shell", "network", "external"]),
+  GateVerdict: enumOf(["allow", "ask", "deny", "review"]),
   GenerationParams: object({
-    maxTokens: allOf([integer(), minimum("1")]),
+    maxOutputTokens: allOf([integer(), minimum("1")]),
     stop: allOf([array(text()), minItems(1), uniqueItems()]),
     temperature: allOf([numeric(), minimum("0"), maximum("2")]),
     topP: allOf([numeric(), minimum("0"), maximum("1")]),
   }, []),
+  GetCommandRequest: object({
+    includeResult: flag(),
+    key: text(),
+    waitMs: integer(),
+  }, ["key"]),
   GetDiffRequest: allOf([
     object({
       format: ref(() => CHECKS.DiffFormat),
@@ -1478,27 +1807,47 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   GetGoalRequest: object({
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
+  GetInputRequest: object({
+    historyId: text(),
+    sessionId: text(),
+    userItemId: text(),
+  }, ["historyId", "sessionId", "userItemId"]),
+  GetItemRequest: object({
+    historyId: text(),
+    itemId: text(),
+    sessionId: text(),
+  }, ["historyId", "itemId", "sessionId"]),
+  GetModelRoleRequest: object({
+    role: ref(() => CHECKS.ModelRole),
+  }, ["role"]),
   GetPlanRequest: object({
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
+    version: allOf([text(), minLength(1)]),
+  }, ["historyId", "sessionId"]),
+  GetPluginContractRequest: object({
+    source: ref(() => CHECKS.Source),
+  }, ["source"]),
   GetProjectRequest: object({
     projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["projectId"]),
-  GetRunAcceptanceRequest: object({
-    key: allOf([text(), maxLength(255), pattern("^[!-~]+$")]),
-    namespace: allOf([text(), minLength(1), pattern("^idp_[0-9a-f]{32}$")]),
-    operation: ref(() => CHECKS.RunCommandOperation),
-    request: ref(() => CHECKS.StartRunRequest),
-  }, ["key", "namespace", "operation"]),
+  GetRequestRequest: object({
+    historyId: text(),
+    requestId: allOf([text(), minLength(1)]),
+    sessionId: text(),
+  }, ["historyId", "requestId", "sessionId"]),
   GetRunRequest: object({
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["runId"]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["historyId", "runId", "sessionId"]),
   GetSessionRequest: object({
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   GetSessionSnapshotRequest: object({
-    includeDescendants: flag(),
-    itemByteLimit: allOf([integer(), minimum("1")]),
+    includeChildren: flag(),
+    itemBytes: allOf([integer(), minimum("1")]),
+    itemLimit: allOf([integer(), minimum("1")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   Goal: allOf([
@@ -1663,7 +2012,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     type: text(),
   }, ["detail", "status", "title", "type"]),
-  HealthStatus: enumOf(["ok", "degraded", "unhealthy"]),
   HookEvent: enumOf(["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"]),
   HookInfo: allOf([
     object({
@@ -1748,10 +2096,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     repositoryRoot: text(),
     repositoryTrusted: flag(),
   }, ["hooks", "repositoryTrusted"]),
-  IdempotencyLimits: object({
-    namespace: allOf([text(), pattern("^idp_[0-9a-f]{32}$")]),
-    retentionSeconds: allOf([integer(), minimum("1"), maximum("9223372036")]),
-  }, ["namespace", "retentionSeconds"]),
   ImportSessionRequest: object({
     artifact: ref(() => CHECKS.SessionArtifact),
   }, ["artifact"]),
@@ -1760,93 +2104,46 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["session"]),
   InputBlock: allOf([
     object({
-      data: text(),
-      label: text(),
-      mime: allOf([text(), pattern("^image/")]),
-      text: allOf([text(), pattern("\\S")]),
-      type: ref(() => CHECKS.ContentBlockType),
+      alt: text(),
+      kind: ref(() => CHECKS.InputKind),
+      ref: text(),
+      sha256: text(),
+      text: text(),
     }, []),
     oneOf([
       fields({
-        data: absent(),
-        label: absent(),
-        mime: absent(),
-        type: literal("text"),
-      }, ["text", "type"]),
+        alt: absent(),
+        kind: literal("text"),
+        ref: absent(),
+        sha256: absent(),
+      }, ["kind", "text"]),
       fields({
-        label: absent(),
+        kind: literal("image"),
         text: absent(),
-        type: literal("image"),
-      }, ["data", "mime", "type"]),
+      }, ["kind", "ref", "sha256"]),
       fields({
-        data: absent(),
-        mime: absent(),
-        type: literal("reference"),
-      }, ["label", "text", "type"]),
+        alt: absent(),
+        kind: literal("attachment"),
+        text: absent(),
+      }, ["kind", "ref", "sha256"]),
     ]),
   ]),
+  InputDisposition: enumOf(["pending", "applied", "notApplied"]),
+  InputKind: enumOf(["text", "image", "attachment"]),
+  InputObservation: enumOf(["included", "pending", "unknown", "notIncluded"]),
+  InputRecord: object({
+    blocks: array(ref(() => CHECKS.Block)),
+    delivery: ref(() => CHECKS.Delivery),
+  }, ["blocks", "delivery"]),
+  InspectToolRequest: object({
+    arguments: anything(),
+    tool: ref(() => CHECKS.ToolID),
+    workspaceId: allOf([text(), minLength(1)]),
+  }, ["arguments", "tool", "workspaceId"]),
   InstallPluginRequest: object({
     isolated: flag(),
     source: allOf([text(), minLength(1), maxLength(4096)]),
   }, ["source"]),
-  Interrupt: allOf([
-    object({
-      itemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      payload: ref(() => CHECKS.InterruptPayload),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      type: ref(() => CHECKS.InterruptType),
-    }, []),
-    oneOf([
-      fields({
-        payload: fields({
-          question: absent(),
-        }, ["cause", "risk", "tool"]),
-        type: literal("approval"),
-      }, ["itemId", "payload", "runId", "type"]),
-      fields({
-        payload: fields({
-          cause: absent(),
-          risk: absent(),
-          tool: absent(),
-        }, ["question"]),
-        type: literal("question"),
-      }, ["itemId", "payload", "runId", "type"]),
-    ]),
-  ]),
-  InterruptPayload: object({
-    cause: ref(() => CHECKS.ApprovalCause),
-    question: ref(() => CHECKS.Question),
-    risk: ref(() => CHECKS.ApprovalRisk),
-    tool: ref(() => CHECKS.ToolInvocation),
-  }, []),
-  InterruptResponse: object({
-    itemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    response: ref(() => CHECKS.InterruptResponseValue),
-  }, ["itemId", "response"]),
-  InterruptResponseType: enumOf(["approval", "answer"]),
-  InterruptResponseValue: allOf([
-    object({
-      answers: allOf([array(array(text())), minItems(1)]),
-      decision: ref(() => CHECKS.ApprovalDecision),
-      editedArgs: record(anything()),
-      reason: text(),
-      remember: ref(() => CHECKS.RememberScope),
-      type: ref(() => CHECKS.InterruptResponseType),
-    }, []),
-    oneOf([
-      fields({
-        answers: absent(),
-        type: literal("approval"),
-      }, ["decision", "type"]),
-      fields({
-        decision: absent(),
-        editedArgs: absent(),
-        reason: absent(),
-        remember: absent(),
-        type: literal("answer"),
-      }, ["answers", "type"]),
-    ]),
-  ]),
   InterruptType: enumOf(["approval", "question"]),
   Invocation: object({
     id: text(),
@@ -1854,241 +2151,256 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     parent: text(),
     target: ref(() => CHECKS.Target),
   }, ["id", "origin", "target"]),
-  InvokeToolRequest: object({
-    arguments: record(anything()),
-    name: allOf([text(), minLength(1)]),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["arguments", "name"]),
   Item: allOf([
     object({
-      approvalDecision: ref(() => CHECKS.ApprovalDecision),
-      content: array(ref(() => CHECKS.ContentBlock)),
+      body: ref(() => CHECKS.ItemBody),
       createdAt: text(),
-      droppedMessages: allOf([integer(), minimum("0")]),
-      durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-      error: ref(() => CHECKS.ProblemData),
+      feedback: ref(() => CHECKS.FeedbackTarget),
       finishedAt: text(),
-      id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      input: array(ref(() => CHECKS.InputBlock)),
-      inputOrigin: ref(() => CHECKS.UserInputOrigin),
-      phase: ref(() => CHECKS.MessagePhase),
-      question: ref(() => CHECKS.Question),
-      redacted: flag(),
-      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      safetyClass: ref(() => CHECKS.SafetyClass),
-      startedAt: text(),
-      status: ref(() => CHECKS.ItemStatus),
-      summary: text(),
-      text: text(),
-      tool: ref(() => CHECKS.ToolInvocation),
-      type: ref(() => CHECKS.ItemType),
-    }, []),
-    oneOf([
-      fields({
-        approvalDecision: absent(),
-        content: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("userMessage"),
-      }, ["createdAt", "id", "input", "inputOrigin", "runId", "status", "type"]),
-      fields({
-        approvalDecision: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["running", "completed", "incomplete"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("agentMessage"),
-      }, ["createdAt", "id", "runId", "status", "type"]),
-      fields({
-        approvalDecision: absent(),
-        content: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["running", "completed", "incomplete"]),
-        summary: absent(),
-        tool: absent(),
-        type: literal("reasoning"),
-      }, ["createdAt", "id", "runId", "status", "type"]),
-      fields({
-        approvalDecision: absent(),
-        content: absent(),
-        droppedMessages: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        summary: absent(),
-        text: absent(),
-        tool: absent(),
-        type: literal("question"),
-      }, ["createdAt", "id", "question", "runId", "status", "type"]),
-      fields({
-        content: absent(),
-        createdAt: absent(),
-        droppedMessages: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        status: enumOf(["running", "completed", "incomplete"]),
-        summary: absent(),
-        text: absent(),
-        type: literal("toolCall"),
-      }, ["id", "runId", "startedAt", "status", "tool", "type"]),
-      fields({
-        approvalDecision: absent(),
-        content: absent(),
-        durationMillis: absent(),
-        error: absent(),
-        finishedAt: absent(),
-        input: absent(),
-        inputOrigin: absent(),
-        phase: absent(),
-        question: absent(),
-        redacted: absent(),
-        safetyClass: absent(),
-        startedAt: absent(),
-        status: enumOf(["completed"]),
-        text: absent(),
-        tool: absent(),
-        type: literal("compaction"),
-      }, ["createdAt", "id", "runId", "status", "summary", "type"]),
-    ]),
+      historyId: allOf([text(), minLength(1)]),
+      id: text(),
+      kind: ref(() => CHECKS.ItemKind),
+      ordinal: allOf([text(), minLength(1)]),
+      revision: allOf([text(), minLength(1)]),
+      runId: text(),
+      sessionId: text(),
+      state: ref(() => CHECKS.ItemState),
+    }, ["body", "createdAt", "historyId", "id", "kind", "ordinal", "revision", "runId", "sessionId", "state"]),
     ifThen(
       fields({
-        status: literal("completed"),
-        type: literal("toolCall"),
-      }, ["status", "type"]),
+        state: literal("open"),
+      }, ["state"]),
       fields({
-        error: absent(),
-      }, ["durationMillis", "finishedAt"]),
+        finishedAt: absent(),
+      }, []),
     ),
     ifThen(
       fields({
-        status: literal("incomplete"),
-        type: literal("toolCall"),
-      }, ["status", "type"]),
+        state: literal("settled"),
+      }, ["state"]),
       fields({}, ["finishedAt"]),
     ),
     ifThen(
       fields({
-        status: literal("running"),
-        type: literal("toolCall"),
-      }, ["status", "type"]),
-      fields({
-        durationMillis: absent(),
-        finishedAt: absent(),
-      }, []),
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["finishedAt"]),
     ),
     ifThen(
       fields({
-        status: literal("running"),
-        type: literal("agentMessage"),
-      }, ["status", "type"]),
-      fields({
-        phase: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        status: literal("completed"),
-        type: literal("agentMessage"),
-      }, ["status", "type"]),
-      fields({}, ["content", "phase"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("completed"),
-        type: literal("reasoning"),
-      }, ["status", "type"]),
-      fields({}, ["text"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("incomplete"),
-        type: literal("agentMessage"),
-      }, ["status", "type"]),
-      fields({}, ["content", "phase"]),
-    ),
-    ifThen(
-      fields({
-        status: literal("incomplete"),
-        type: literal("reasoning"),
-      }, ["status", "type"]),
-      fields({}, ["text"]),
+        state: literal("canceled"),
+      }, ["state"]),
+      fields({}, ["finishedAt"]),
     ),
   ]),
-  ItemDelta: allOf([
+  ItemBody: allOf([
     object({
-      argumentsTextDelta: text(),
-      text: text(),
-      type: ref(() => CHECKS.ItemDeltaType),
+      arguments: anything(),
+      blocks: array(ref(() => CHECKS.Block)),
+      childIds: array(text()),
+      code: text(),
+      content: ref(() => CHECKS.Content),
+      decisions: array(ref(() => CHECKS.Resolution)),
+      delivery: ref(() => CHECKS.Delivery),
+      effects: array(ref(() => CHECKS.Effect)),
+      level: text(),
+      message: text(),
+      phase: ref(() => CHECKS.MessagePhase),
+      plan: ref(() => CHECKS.PlanRef),
+      preview: text(),
+      problem: ref(() => CHECKS.FailureData),
+      prompt: text(),
+      reason: text(),
+      related: ref(() => CHECKS.Ref),
+      result: array(ref(() => CHECKS.Block)),
+      resultRef: ref(() => CHECKS.Content),
+      structured: anything(),
+      summary: text(),
+      target: text(),
+      throughItemId: text(),
+      title: text(),
+      tool: ref(() => CHECKS.ToolID),
+      type: ref(() => CHECKS.ItemBodyType),
     }, []),
     oneOf([
       fields({
-        argumentsTextDelta: absent(),
-        type: literal("content"),
-      }, ["text", "type"]),
+        arguments: absent(),
+        childIds: absent(),
+        code: absent(),
+        content: absent(),
+        decisions: absent(),
+        effects: absent(),
+        level: absent(),
+        message: absent(),
+        plan: absent(),
+        preview: absent(),
+        problem: absent(),
+        prompt: absent(),
+        reason: absent(),
+        related: absent(),
+        result: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        target: absent(),
+        throughItemId: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("message"),
+      }, ["blocks", "type"]),
       fields({
-        argumentsTextDelta: absent(),
-        type: literal("reasoning"),
-      }, ["text", "type"]),
+        blocks: absent(),
+        code: absent(),
+        content: absent(),
+        delivery: absent(),
+        level: absent(),
+        message: absent(),
+        phase: absent(),
+        plan: absent(),
+        preview: absent(),
+        prompt: absent(),
+        reason: absent(),
+        related: absent(),
+        summary: absent(),
+        throughItemId: absent(),
+        type: literal("tool"),
+      }, ["childIds", "decisions", "effects", "target", "title", "tool", "type"]),
       fields({
-        text: absent(),
-        type: literal("toolArguments"),
-      }, ["argumentsTextDelta", "type"]),
+        arguments: absent(),
+        blocks: absent(),
+        childIds: absent(),
+        code: absent(),
+        content: absent(),
+        delivery: absent(),
+        effects: absent(),
+        level: absent(),
+        message: absent(),
+        phase: absent(),
+        preview: absent(),
+        problem: absent(),
+        reason: absent(),
+        related: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        summary: absent(),
+        target: absent(),
+        throughItemId: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("prompt"),
+      }, ["decisions", "prompt", "type"]),
       fields({
-        argumentsTextDelta: absent(),
-        type: literal("toolOutput"),
-      }, ["text", "type"]),
+        arguments: absent(),
+        blocks: absent(),
+        childIds: absent(),
+        content: absent(),
+        decisions: absent(),
+        delivery: absent(),
+        effects: absent(),
+        phase: absent(),
+        plan: absent(),
+        preview: absent(),
+        problem: absent(),
+        prompt: absent(),
+        reason: absent(),
+        result: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        summary: absent(),
+        target: absent(),
+        throughItemId: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("notice"),
+      }, ["code", "level", "message", "type"]),
+      fields({
+        arguments: absent(),
+        blocks: absent(),
+        childIds: absent(),
+        code: absent(),
+        content: absent(),
+        decisions: absent(),
+        delivery: absent(),
+        effects: absent(),
+        level: absent(),
+        message: absent(),
+        phase: absent(),
+        plan: absent(),
+        preview: absent(),
+        problem: absent(),
+        prompt: absent(),
+        related: absent(),
+        result: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        target: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("compaction"),
+      }, ["reason", "throughItemId", "type"]),
+      fields({
+        arguments: absent(),
+        blocks: absent(),
+        childIds: absent(),
+        code: absent(),
+        decisions: absent(),
+        delivery: absent(),
+        effects: absent(),
+        level: absent(),
+        message: absent(),
+        phase: absent(),
+        plan: absent(),
+        problem: absent(),
+        prompt: absent(),
+        related: absent(),
+        result: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        summary: absent(),
+        target: absent(),
+        throughItemId: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("deferred"),
+      }, ["content", "reason", "type"]),
+      fields({
+        arguments: absent(),
+        blocks: absent(),
+        childIds: absent(),
+        code: absent(),
+        content: absent(),
+        decisions: absent(),
+        delivery: absent(),
+        effects: absent(),
+        level: absent(),
+        message: absent(),
+        phase: absent(),
+        plan: absent(),
+        preview: absent(),
+        problem: absent(),
+        prompt: absent(),
+        related: absent(),
+        result: absent(),
+        resultRef: absent(),
+        structured: absent(),
+        summary: absent(),
+        target: absent(),
+        throughItemId: absent(),
+        title: absent(),
+        tool: absent(),
+        type: literal("restricted"),
+      }, ["reason", "type"]),
     ]),
   ]),
-  ItemDeltaType: enumOf(["content", "reasoning", "toolArguments", "toolOutput"]),
+  ItemBodyType: enumOf(["message", "tool", "prompt", "notice", "compaction", "deferred", "restricted"]),
   ItemFields: object({
-    approvalDecision: ref(() => CHECKS.ApprovalDecision),
     content: array(ref(() => CHECKS.ContentBlock)),
     createdAt: text(),
+    decision: ref(() => CHECKS.ArtifactDecision),
     droppedMessages: allOf([integer(), minimum("0")]),
     durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
     finishedAt: text(),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    input: array(ref(() => CHECKS.InputBlock)),
+    input: array(ref(() => CHECKS.ArtifactInput)),
     inputOrigin: ref(() => CHECKS.UserInputOrigin),
     phase: ref(() => CHECKS.MessagePhase),
     question: ref(() => CHECKS.Question),
@@ -2101,46 +2413,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     text: text(),
     type: ref(() => CHECKS.ItemType),
   }, ["id", "runId", "status", "type"]),
-  ItemListScope: allOf([
-    object({
-      includeDescendants: flag(),
-      runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      tool: ref(() => CHECKS.ToolRef),
-      type: ref(() => CHECKS.ItemScopeType),
-    }, []),
-    oneOf([
-      fields({
-        includeDescendants: absent(),
-        runId: absent(),
-        tool: absent(),
-        type: literal("session"),
-      }, ["sessionId", "type"]),
-      fields({
-        sessionId: absent(),
-        tool: absent(),
-        type: literal("run"),
-      }, ["runId", "type"]),
-      fields({
-        runId: absent(),
-        sessionId: absent(),
-        type: literal("toolResults"),
-      }, ["tool", "type"]),
-    ]),
-  ]),
+  ItemKind: enumOf(["user", "assistant", "tool", "question", "planReview", "notice", "compaction"]),
   ItemOrder: enumOf(["asc", "desc"]),
   ItemReadWindow: object({
-    itemByteLimit: allOf([integer(), minimum("1")]),
+    itemBytes: allOf([integer(), minimum("1")]),
   }, []),
-  ItemScopeType: enumOf(["session", "run", "toolResults"]),
+  ItemState: enumOf(["open", "settled", "failed", "canceled"]),
   ItemStatus: enumOf(["running", "completed", "incomplete"]),
   ItemType: enumOf(["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"]),
-  ListApprovalRulesRequest: object({
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, []),
-  ListApprovalRulesResult: object({
-    rules: maxItems(2048, array(ref(() => CHECKS.ApprovalRule))),
-  }, ["rules"]),
   ListFilesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     glob: text(),
@@ -2154,24 +2434,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ListHooksRequest: object({
     workspace: ref(() => CHECKS.WorkspaceRef),
   }, ["workspace"]),
-  ListInterruptsRequest: object({
+  ListInputsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
+    disposition: ref(() => CHECKS.InputDisposition),
+    historyId: text(),
     limit: allOf([integer(), minimum("1")]),
-    rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, []),
+    rootRunId: text(),
+    sessionId: text(),
+  }, ["historyId", "sessionId"]),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    itemByteLimit: allOf([integer(), minimum("1")]),
+    historyId: text(),
+    includeChildren: flag(),
+    itemBytes: allOf([integer(), minimum("1")]),
+    kind: array(ref(() => CHECKS.ItemKind)),
     limit: allOf([integer(), minimum("1")]),
     order: ref(() => CHECKS.ItemOrder),
-    scope: ref(() => CHECKS.ItemListScope),
-  }, ["scope"]),
-  ListItemsResponse: object({
-    data: array(ref(() => CHECKS.Item)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-    runs: array(ref(() => CHECKS.RunRef)),
-  }, ["data", "runs"]),
+    runId: text(),
+    sessionId: text(),
+  }, ["historyId", "sessionId"]),
   ListModelEndpointsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1")]),
@@ -2186,70 +2467,87 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["provider"]),
   ListOfAgentDoc: object({
-    data: array(ref(() => CHECKS.AgentDoc)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.AgentDoc)),
+  }, ["items"]),
   ListOfMCPServer: object({
-    data: array(ref(() => CHECKS.MCPServer)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.MCPServer)),
+  }, ["items"]),
   ListOfMCPTool: object({
-    data: array(ref(() => CHECKS.MCPTool)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.MCPTool)),
+  }, ["items"]),
   ListOfManagedSkill: object({
-    data: array(ref(() => CHECKS.ManagedSkill)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.ManagedSkill)),
+  }, ["items"]),
   ListOfModel: object({
-    data: array(ref(() => CHECKS.Model)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.Model)),
+  }, ["items"]),
   ListOfPluginBrowserRetention: object({
-    data: array(ref(() => CHECKS.PluginBrowserRetention)),
-  }, ["data"], true),
-  ListOfPluginCollaborator: object({
-    data: array(ref(() => CHECKS.PluginCollaborator)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.PluginBrowserRetention)),
+  }, ["items"]),
   ListOfPluginComposition: object({
-    data: array(ref(() => CHECKS.PluginComposition)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.PluginComposition)),
+  }, ["items"]),
   ListOfPluginInstallation: object({
-    data: array(ref(() => CHECKS.PluginInstallation)),
-  }, ["data"], true),
-  ListOfPluginOperationBinding: object({
-    data: array(ref(() => CHECKS.PluginOperationBinding)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.PluginInstallation)),
+  }, ["items"]),
   ListOfPluginPointBinding: object({
-    data: array(ref(() => CHECKS.PluginPointBinding)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.PluginPointBinding)),
+  }, ["items"]),
   ListOfPluginProviderSelection: object({
-    data: array(ref(() => CHECKS.PluginProviderSelection)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.PluginProviderSelection)),
+  }, ["items"]),
   ListOfProvider: object({
-    data: array(ref(() => CHECKS.Provider)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.Provider)),
+  }, ["items"]),
   ListOfSessionShell: object({
-    data: array(ref(() => CHECKS.SessionShell)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.SessionShell)),
+  }, ["items"]),
   ListOfSkillProposal: object({
-    data: array(ref(() => CHECKS.SkillProposal)),
-  }, ["data"], true),
-  ListOfToolSpec: object({
-    data: array(ref(() => CHECKS.ToolSpec)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.SkillProposal)),
+  }, ["items"]),
   ListOfWorkspaceFileChange: object({
-    data: array(ref(() => CHECKS.WorkspaceFileChange)),
-  }, ["data"], true),
-  ListOfWorkspaceSummary: object({
-    data: array(ref(() => CHECKS.WorkspaceSummary)),
-  }, ["data"], true),
+    items: array(ref(() => CHECKS.WorkspaceFileChange)),
+  }, ["items"]),
   ListProjectsRequest: object({
     archived: flag(),
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1")]),
   }, []),
+  ListRequestsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    historyId: text(),
+    kind: ref(() => CHECKS.RequestKind),
+    limit: allOf([integer(), minimum("1")]),
+    rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, []),
+  ListResultsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    historyId: text(),
+    includeChildren: flag(),
+    limit: allOf([integer(), minimum("1")]),
+    order: ref(() => CHECKS.ItemOrder),
+    runId: text(),
+    sessionId: text(),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["tool"]),
+  ListRulesRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1")]),
+    scope: ref(() => CHECKS.ApprovalRuleScope),
+    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    stale: flag(),
+    workspaceId: text(),
+  }, []),
   ListRunsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    includeDescendants: flag(),
+    historyId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    includeChildren: flag(),
     limit: allOf([integer(), minimum("1")]),
+    parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    statuses: allOf([array(ref(() => CHECKS.RunStatus)), minItems(1), uniqueItems()]),
+    status: allOf([array(ref(() => CHECKS.RunStatus)), minItems(1), uniqueItems()]),
   }, []),
   ListSessionTrajectoryRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
@@ -2258,18 +2556,54 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   ListSessionsRequest: object({
+    activity: ref(() => CHECKS.SessionStatus),
     cursor: allOf([text(), maxLength(65536)]),
+    favorite: flag(),
+    hasFailedChild: flag(),
     idPrefix: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     limit: allOf([integer(), minimum("1")]),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     search: allOf([text(), maxLength(1024)]),
-    workspace: ref(() => CHECKS.WorkspaceRef),
+    workspaceId: text(),
   }, []),
-  LivenessState: enumOf(["ok"]),
+  ListToolsRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    diagnosticOnly: flag(),
+    limit: allOf([integer(), minimum("1")]),
+    sessionId: text(),
+    workspaceId: text(),
+  }, []),
+  ListWorkspacesRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    limit: allOf([integer(), minimum("1")]),
+    projectId: text(),
+    workspaceId: text(),
+  }, []),
   LivenessStatus: object({
-    instanceId: text(),
-    status: ref(() => CHECKS.LivenessState),
-  }, ["instanceId", "status"]),
+    live: flag(),
+  }, ["live"]),
+  Locator: allOf([
+    object({
+      kind: ref(() => CHECKS.LocatorKind),
+      path: text(),
+      rootId: text(),
+    }, []),
+    oneOf([
+      fields({
+        kind: literal("default"),
+        path: absent(),
+        rootId: absent(),
+      }, ["kind"]),
+      fields({
+        kind: literal("hostPath"),
+        rootId: absent(),
+      }, ["kind", "path"]),
+      fields({
+        kind: literal("root"),
+      }, ["kind", "rootId"]),
+    ]),
+  ]),
+  LocatorKind: enumOf(["default", "hostPath", "root"]),
   LossReason: enumOf(["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"]),
   MCPAuthorizationAttempt: allOf([
     object({
@@ -2605,24 +2939,103 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["outcome"]),
   MCPTool: object({
     description: text(),
+    identity: ref(() => CHECKS.ToolID),
     inputSchema: record(anything()),
     modelName: allOf([text(), pattern("^[A-Za-z0-9_-]{1,64}$")]),
     name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
     nameConflicts: array(ref(() => CHECKS.ToolRef)),
     server: ref(() => CHECKS.MCPServerID),
     title: text(),
-  }, ["modelName", "name", "nameConflicts", "server"]),
+  }, ["identity", "modelName", "name", "nameConflicts", "server"]),
   MCPToolExposure: object({
     disabledTools: maxItems(2048, allOf([array(allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")])), uniqueItems()])),
     server: ref(() => CHECKS.MCPServerID),
   }, ["disabledTools", "server"]),
   MCPTransport: enumOf(["stdio", "streamableHttp"]),
+  Maintenance: object({
+    effects: array(ref(() => CHECKS.Effect)),
+    historyId: text(),
+    id: text(),
+    priorHistoryId: text(),
+    problem: ref(() => CHECKS.ProblemData),
+    sessionId: text(),
+    state: ref(() => CHECKS.MaintenanceState),
+  }, ["effects", "id", "priorHistoryId", "sessionId", "state"]),
+  MaintenanceState: enumOf(["prepared", "restoring", "committed", "failed", "needsReconciliation"]),
   ManagedSkill: object({
     description: text(),
     lifecycle: ref(() => CHECKS.SkillLifecycle),
     name: allOf([text(), pattern("\\S")]),
   }, ["lifecycle", "name"]),
-  MessagePhase: enumOf(["commentary", "finalAnswer"]),
+  MatchField: enumOf(["path", "command", "tools", "arguments"]),
+  MatchSubject: allOf([
+    object({
+      digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      field: ref(() => CHECKS.MatchField),
+      kind: ref(() => CHECKS.ApprovalSubjectType),
+      names: array(text()),
+      value: allOf([text(), minLength(1)]),
+      workspaceId: allOf([text(), minLength(1)]),
+    }, []),
+    oneOf([
+      fields({
+        digest: absent(),
+        field: absent(),
+        kind: literal("all"),
+        names: absent(),
+        value: absent(),
+        workspaceId: absent(),
+      }, ["kind"]),
+      fields({
+        kind: literal("exact"),
+      }, ["field", "kind"]),
+      fields({
+        digest: absent(),
+        field: enumOf(["path"]),
+        kind: literal("glob"),
+        names: absent(),
+      }, ["field", "kind", "value", "workspaceId"]),
+    ]),
+    ifThen(
+      fields({
+        field: literal("path"),
+      }, ["field"]),
+      fields({
+        digest: absent(),
+        names: absent(),
+      }, ["value", "workspaceId"]),
+    ),
+    ifThen(
+      fields({
+        field: literal("command"),
+      }, ["field"]),
+      fields({
+        digest: absent(),
+        names: absent(),
+      }, ["value", "workspaceId"]),
+    ),
+    ifThen(
+      fields({
+        field: literal("tools"),
+      }, ["field"]),
+      fields({
+        digest: absent(),
+        value: absent(),
+        workspaceId: absent(),
+      }, ["names"]),
+    ),
+    ifThen(
+      fields({
+        field: literal("arguments"),
+      }, ["field"]),
+      fields({
+        names: absent(),
+        value: absent(),
+        workspaceId: absent(),
+      }, ["digest"]),
+    ),
+  ]),
+  MessagePhase: enumOf(["commentary", "final"]),
   Modality: enumOf(["text", "image", "audio", "video", "pdf"]),
   Model: object({
     capabilities: ref(() => CHECKS.ModelCapabilities),
@@ -2645,6 +3058,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     structuredOutput: flag(),
     toolUse: flag(),
   }, []),
+  ModelChoice: object({
+    model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["model", "provider"]),
   ModelEndpointInvocation: allOf([
     object({
       caller: ref(() => CHECKS.Invocation),
@@ -2772,6 +3189,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     inputUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
     outputUsdPerMillionTokens: allOf([numeric(), minimum("0")]),
   }, []),
+  ModelRole: enumOf(["utility", "embedding"]),
   ModelTokenLimits: allOf([
     object({
       contextWindow: allOf([integer(), minimum("1")]),
@@ -2788,46 +3206,122 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     outputTokens: allOf([integer(), minimum("0")]),
     reasoningTokens: allOf([integer(), minimum("0")]),
   }, []),
+  Money: object({
+    amount: text(),
+    currency: text(),
+  }, ["amount", "currency"]),
   OpenPluginBrowserRealmRequest: object({
     operationId: allOf([text(), minLength(1)]),
     resume: text(),
     resumeToken: allOf([text(), minLength(1)]),
   }, ["operationId", "resumeToken"]),
+  OpenSetRequest: object({
+    historyId: text(),
+    rootRunId: allOf([text(), minLength(1)]),
+    sessionId: text(),
+  }, ["historyId", "rootRunId", "sessionId"]),
+  OperationBudget: object({
+    availability: text(),
+    frameBytes: integer(),
+    reason: text(),
+    requestBytes: integer(),
+    responseBytes: integer(),
+  }, ["availability", "frameBytes", "requestBytes", "responseBytes"]),
+  Outcome: allOf([
+    object({
+      detail: text(),
+      kind: ref(() => CHECKS.RunOutcomeType),
+      lossReason: ref(() => CHECKS.LossReason),
+      problem: ref(() => CHECKS.FailureData),
+      unresolved: array(ref(() => CHECKS.Effect)),
+    }, []),
+    oneOf([
+      fields({
+        detail: absent(),
+        kind: literal("completed"),
+        lossReason: absent(),
+        problem: absent(),
+      }, ["kind", "unresolved"]),
+      fields({
+        detail: absent(),
+        kind: literal("timedOut"),
+        lossReason: absent(),
+      }, ["kind", "problem", "unresolved"]),
+      fields({
+        detail: absent(),
+        kind: literal("failed"),
+        lossReason: absent(),
+      }, ["kind", "problem", "unresolved"]),
+      fields({
+        kind: literal("canceled"),
+        lossReason: absent(),
+        problem: absent(),
+      }, ["kind", "unresolved"]),
+      fields({
+        kind: literal("lost"),
+        problem: absent(),
+      }, ["kind", "lossReason", "unresolved"]),
+    ]),
+  ]),
   PageContinuation: object({
-    nextCursor: allOf([text(), maxLength(65536)]),
+    next: allOf([text(), maxLength(65536)]),
   }, []),
+  PageOfDelivery: object({
+    items: array(ref(() => CHECKS.Delivery)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfItem: object({
-    data: array(ref(() => CHECKS.Item)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
+    items: array(ref(() => CHECKS.Item)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfModelEndpointInvocation: object({
-    data: array(ref(() => CHECKS.ModelEndpointInvocation)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
+    items: array(ref(() => CHECKS.ModelEndpointInvocation)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfModelInvocation: object({
-    data: array(ref(() => CHECKS.ModelInvocation)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPendingInterruptSet: object({
-    data: array(ref(() => CHECKS.PendingInterruptSet)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
+    items: array(ref(() => CHECKS.ModelInvocation)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfProject: object({
-    data: array(ref(() => CHECKS.Project)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfRunRef: object({
-    data: array(ref(() => CHECKS.RunRef)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfSession: object({
-    data: array(ref(() => CHECKS.Session)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
+    items: array(ref(() => CHECKS.Project)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfRequest: object({
+    items: array(ref(() => CHECKS.Request)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfResultRecord: object({
+    items: array(ref(() => CHECKS.ResultRecord)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfRule: object({
+    items: array(ref(() => CHECKS.Rule)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfRun: object({
+    items: array(ref(() => CHECKS.Run)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfSessionCard: object({
+    items: array(ref(() => CHECKS.SessionCard)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfTool: object({
+    items: array(ref(() => CHECKS.Tool)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageOfTrajectoryEntry: object({
-    data: array(ref(() => CHECKS.TrajectoryEntry)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
+    items: array(ref(() => CHECKS.TrajectoryEntry)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfUsageBucket: object({
+    items: array(ref(() => CHECKS.UsageBucket)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
+  PageOfWorkspace: object({
+    items: array(ref(() => CHECKS.Workspace)),
+    next: allOf([text(), maxLength(65536)]),
+  }, ["items"]),
   PageQuery: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1")]),
@@ -2835,21 +3329,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PatchResult: object({
     changes: array(ref(() => CHECKS.AppliedChange)),
   }, ["changes"]),
-  PendingInterruptSet: object({
-    createdAt: text(),
-    interrupts: allOf([array(ref(() => CHECKS.Interrupt)), minItems(1)]),
-    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["createdAt", "interrupts", "rootRunId", "sessionId"]),
   Plan: object({
+    author: ref(() => CHECKS.Source),
+    id: text(),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    state: ref(() => CHECKS.PlanState),
-  }, ["sessionId"]),
-  PlanState: object({
-    revision: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
     steps: array(ref(() => CHECKS.PlanStep)),
     updatedAt: text(),
-  }, ["revision", "steps", "updatedAt"]),
+    version: text(),
+  }, ["author", "id", "sessionId", "steps", "updatedAt", "version"]),
+  PlanRef: object({
+    author: ref(() => CHECKS.Source),
+    id: text(),
+    version: text(),
+  }, ["author", "id", "version"]),
   PlanStatus: enumOf(["pending", "in_progress", "completed"]),
   PlanStep: object({
     description: allOf([text(), pattern("\\S")]),
@@ -2973,10 +3465,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     toolCategory: ref(() => CHECKS.ToolCategory),
   }, ["entry", "export", "id", "placement", "scope", "title"]),
-  PluginCollaborator: object({
-    bindings: array(ref(() => CHECKS.PluginOperationBinding)),
-    id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-  }, ["bindings", "id"]),
   PluginCommandRequest: object({
     key: allOf([text(), maxLength(255), pattern("^[!-~]+$")]),
     namespace: allOf([text(), minLength(1), pattern("^idp_[0-9a-f]{32}$")]),
@@ -3037,6 +3525,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     enabled: flag(),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
   }, ["enabled", "installationId"]),
+  PluginFailure: object({
+    code: allOf([text(), minLength(1), maxLength(256)]),
+    message: allOf([text(), minLength(1)]),
+    operation: text(),
+    source: ref(() => CHECKS.Source),
+  }, ["code", "message", "operation", "source"]),
   PluginInput: object({
     id: text(),
     key: text(),
@@ -3084,12 +3578,17 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PluginLocaleCatalog: object({
     messages: record(text()),
   }, ["messages"]),
-  PluginOperationBinding: object({
-    contract: allOf([text(), minLength(1)]),
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["contract", "contribution", "digest", "installationId"]),
+  PluginOperation: object({
+    audience: text(),
+    budget: ref(() => CHECKS.OperationBudget),
+    callable: flag(),
+    delivery: text(),
+    errors: array(text()),
+    kind: text(),
+    name: text(),
+    resume: text(),
+    target: text(),
+  }, ["audience", "budget", "callable", "delivery", "errors", "kind", "name", "resume", "target"]),
   PluginPoint: object({
     contract: allOf([text(), minLength(1)]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
@@ -3141,14 +3640,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     isolated: flag(),
     locales: array(ref(() => CHECKS.PluginLocale)),
     name: text(),
+    packageVersion: text(),
     pointValues: array(ref(() => CHECKS.PluginPointValue)),
     points: array(ref(() => CHECKS.PluginPoint)),
     servers: array(ref(() => CHECKS.PluginServerDeclaration)),
     skills: array(ref(() => CHECKS.PluginSkill)),
     terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
     themes: array(ref(() => CHECKS.PluginTheme)),
-    version: text(),
-  }, ["components", "contributions", "diagnostics", "digest", "inputs", "locales", "name", "pointValues", "points", "servers", "skills", "terminalViews", "themes"]),
+  }, ["components", "contributions", "description", "diagnostics", "digest", "inputs", "isolated", "locales", "name", "packageVersion", "pointValues", "points", "servers", "skills", "terminalViews", "themes"]),
   PluginReleaseRef: object({
     digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
@@ -3419,13 +3918,51 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   PluginValueChangeType: enumOf(["set", "clear"]),
+  Policy: object({
+    allowed: array(ref(() => CHECKS.ApprovalMode)),
+    gates: array(ref(() => CHECKS.Gate)),
+    mode: ref(() => CHECKS.ApprovalMode),
+    rulesVersion: text(),
+    version: text(),
+  }, ["allowed", "gates", "mode", "rulesVersion", "version"]),
+  Preferences: object({
+    favorite: flag(),
+    version: text(),
+  }, ["favorite", "version"]),
+  Preview: object({
+    condition: text(),
+    expiresAt: text(),
+    id: text(),
+  }, ["condition", "expiresAt", "id"]),
+  PreviewDelta: object({
+    block: integer(),
+    channel: text(),
+    itemId: text(),
+    offset: text(),
+    previewId: text(),
+    runId: text(),
+    text: text(),
+  }, ["block", "channel", "itemId", "offset", "previewId", "runId", "text"]),
+  PreviewEnd: object({
+    itemId: text(),
+    previewId: text(),
+    reason: text(),
+  }, ["itemId", "previewId", "reason"]),
+  PreviewRequest: object({
+    arguments: anything(),
+    condition: allOf([text(), minLength(1)]),
+    decision: ref(() => CHECKS.ApprovalRuleDecision),
+    historyId: text(),
+    rememberId: text(),
+    requestId: allOf([text(), minLength(1)]),
+    sessionId: text(),
+  }, ["condition", "decision", "historyId", "requestId", "sessionId"]),
   PreviewSessionForkRequest: object({
     fromRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   ProblemData: allOf([
     object({
-      activeRun: ref(() => CHECKS.ActiveRunRef),
       detail: text(),
       docUrl: text(),
       errors: array(ref(() => CHECKS.FieldError)),
@@ -3435,317 +3972,457 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     }, []),
     oneOf([
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("agent_stuck"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("answer_invalid"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("answers_incomplete"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("audience_forbidden"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("binding_invalid"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("binding_locked"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("budget_exceeded"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         retryAfterSeconds: absent(),
-        type: literal("capability_not_negotiated"),
+        type: literal("capability_unavailable"),
       }, ["requiredCapabilities", "type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("checkpoint_conflict"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("checkpoint_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("child_run_canceled"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        type: literal("command_processing"),
+      }, ["retryAfterSeconds", "type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("command_retired"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("condition_stale"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("contract_invalid"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("cursor_expired"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("cursor_invalid"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("diagnostic_forbidden"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("dispatch_unconfirmed"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("edit_forbidden"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("export_too_large"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("idempotency_conflict"),
+        type: literal("history_changed"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        type: literal("idempotency_in_progress"),
-      }, ["retryAfterSeconds", "type"]),
-      fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("idempotency_store_mismatch"),
+        type: literal("input_invalid"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("input_unavailable"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("internal_error"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("interrupt_not_open"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("invalid_credentials"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("invalid_params"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("invalid_protocol_version"),
-      }, ["type"]),
-      fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("invalid_request"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("isolation_unavailable"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("item_not_committed"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("item_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("key_conflict"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("maintenance_pending"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("mcp_authorization_attempt_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("mcp_owned_by_installation"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("mcp_server_already_exists"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("mcp_server_disabled"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("mcp_server_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("method_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("mode_forbidden"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("model_call_limit"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("path_outside_root"),
+        type: literal("model_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("not_resumable"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("path_forbidden"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("plan_unavailable"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("plugin_changed"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_command_retired"),
-      }, ["type"]),
-      fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("plugin_disabled"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("plugin_in_use"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("plugin_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
-        type: literal("plugin_stale"),
-      }, ["type"]),
-      fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("plugin_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("preview_changed"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("preview_expired"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("project_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("prompt_rejected"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("prompt_source_too_large"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("proposal_changed"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("provider_error"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("provider_rejected"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         type: literal("provider_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("range_invalid"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         type: literal("rate_limited"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("replay_cursor_invalid"),
+        type: literal("release_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("replay_unavailable"),
+        type: literal("remember_forbidden"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("revision_conflict"),
+        type: literal("request_closed"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("result_unavailable"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("revision_mismatch"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("rule_conflict"),
+      }, ["type"]),
+      fields({
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("rule_invalid"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("run_finished"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("run_not_cancellable"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("run_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("run_not_root"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("run_stopping"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("run_waiting"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("scope_mismatch"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
@@ -3755,100 +4432,98 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
-        type: literal("session_has_active_run"),
-      }, ["activeRun", "type"]),
-      fields({
-        activeRun: absent(),
-        errors: absent(),
-        requiredCapabilities: absent(),
-        retryAfterSeconds: absent(),
         type: literal("session_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("shell_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("skill_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("skill_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("source_changed"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("stale_segment"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         type: literal("timeout"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("tool_canceled"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("tool_failed"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("tool_rejected"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("trigger_blocked"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("unsupported_mime"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("vcs_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
+        errors: absent(),
+        requiredCapabilities: absent(),
+        retryAfterSeconds: absent(),
+        type: literal("version_conflict"),
+      }, ["type"]),
+      fields({
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("workspace_file_not_found"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         retryAfterSeconds: absent(),
         type: literal("workspace_unavailable"),
       }, ["type"]),
       fields({
-        activeRun: absent(),
         errors: absent(),
         requiredCapabilities: absent(),
         type: allOf([text(), pattern("^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")]),
@@ -3885,6 +4560,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.BackgroundSource),
     status: text(),
   }, ["admittedAt", "runId", "sessionId", "source", "status"]),
+  Proposal: object({
+    arguments: anything(),
+    digest: text(),
+    effects: array(text()),
+    risk: ref(() => CHECKS.Risk),
+    schema: anything(),
+    target: ref(() => CHECKS.Ref),
+    targetLabel: text(),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["arguments", "digest", "effects", "risk", "schema", "target", "targetLabel", "tool"]),
   Provider: object({
     baseUrl: text(),
     configured: flag(),
@@ -3922,10 +4607,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ProviderTestResult: object({
     outcome: ref(() => CHECKS.ProviderTestOutcome),
   }, ["outcome"]),
+  PutRuleRequest: object({
+    ruleId: allOf([text(), minLength(1)]),
+    rulesVersion: allOf([text(), minLength(1)]),
+    spec: ref(() => CHECKS.RuleSpec),
+  }, ["rulesVersion", "spec"]),
   Question: object({
     answers: array(array(text())),
     fields: maxItems(4, allOf([array(ref(() => CHECKS.QuestionField)), minItems(1)])),
-  }, ["fields"]),
+    review: ref(() => CHECKS.ArtifactPlanReview),
+  }, []),
   QuestionField: allOf([
     object({
       allowCustom: flag(),
@@ -3987,72 +4678,279 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: text(),
     shellId: text(),
   }, ["sessionId", "shellId"]),
+  ReadinessState: enumOf(["ready", "blocked"]),
   ReadinessStatus: object({
-    checks: record(ref(() => CHECKS.HealthStatus)),
-    instanceId: text(),
-    status: ref(() => CHECKS.HealthStatus),
-  }, ["instanceId", "status"]),
+    ready: flag(),
+    state: ref(() => CHECKS.ReadinessState),
+  }, ["ready", "state"]),
+  Receipt: object({
+    decidedAt: text(),
+    key: text(),
+    lookupUntil: text(),
+    method: text(),
+    operation: text(),
+    refs: array(ref(() => CHECKS.Ref)),
+    requestId: text(),
+    scope: text(),
+    source: ref(() => CHECKS.Source),
+  }, ["decidedAt", "key", "method", "refs", "requestId", "scope"]),
   RecordedToolInvocation: object({
     arguments: record(anything()),
     argumentsText: text(),
     name: allOf([text(), pattern("\\S")]),
     result: anything(),
-    source: ref(() => CHECKS.RecordedToolSource),
+    source: ref(() => CHECKS.ToolID),
     title: text(),
   }, ["arguments", "name"]),
-  RecordedToolSource: object({
-    modelName: text(),
-    ref: ref(() => CHECKS.ToolRef),
-  }, ["modelName", "ref"]),
-  RecordedUsage: object({
-    coverage: ref(() => CHECKS.UsageCoverage),
-    recordedCostUsd: allOf([numeric(), minimum("0")]),
-    total: ref(() => CHECKS.ModelUsage),
-  }, ["coverage", "total"]),
-  RememberScope: object({
-    scope: ref(() => CHECKS.RememberScopeKind),
-  }, ["scope"]),
-  RememberScopeKind: enumOf(["session", "workspace", "global"]),
+  Recovery: enumOf(["fix", "refresh", "lookup", "wait", "reauthorize", "upgrade", "review", "none"]),
+  Ref: object({
+    id: text(),
+    type: text(),
+  }, ["id", "type"]),
+  Release: object({
+    components: array(ref(() => CHECKS.PluginClientComponent)),
+    contributions: array(ref(() => CHECKS.PluginContribution)),
+    diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
+    inputs: array(ref(() => CHECKS.PluginInput)),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    locales: array(ref(() => CHECKS.PluginLocale)),
+    pointValues: array(ref(() => CHECKS.PluginPointValue)),
+    points: array(ref(() => CHECKS.PluginPoint)),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    servers: array(ref(() => CHECKS.PluginServerDeclaration)),
+    skills: array(ref(() => CHECKS.PluginSkill)),
+    summary: ref(() => CHECKS.ReleaseSummary),
+    terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
+    themes: array(ref(() => CHECKS.PluginTheme)),
+  }, ["components", "contributions", "diagnostics", "inputs", "installationId", "locales", "pointValues", "points", "release", "servers", "skills", "summary", "terminalViews", "themes"]),
+  ReleaseDeclarations: object({
+    components: array(ref(() => CHECKS.PluginClientComponent)),
+    contributions: array(ref(() => CHECKS.PluginContribution)),
+    diagnostics: array(ref(() => CHECKS.PluginDiagnostic)),
+    inputs: array(ref(() => CHECKS.PluginInput)),
+    locales: array(ref(() => CHECKS.PluginLocale)),
+    pointValues: array(ref(() => CHECKS.PluginPointValue)),
+    points: array(ref(() => CHECKS.PluginPoint)),
+    servers: array(ref(() => CHECKS.PluginServerDeclaration)),
+    skills: array(ref(() => CHECKS.PluginSkill)),
+    terminalViews: array(ref(() => CHECKS.PluginTerminalView)),
+    themes: array(ref(() => CHECKS.PluginTheme)),
+  }, ["components", "contributions", "diagnostics", "inputs", "locales", "pointValues", "points", "servers", "skills", "terminalViews", "themes"]),
+  ReleaseID: object({
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["installationId", "release"]),
+  ReleaseSummary: object({
+    description: text(),
+    digest: text(),
+    isolated: flag(),
+    name: text(),
+    packageVersion: text(),
+  }, ["description", "digest", "isolated", "name", "packageVersion"]),
+  RememberChoice: object({
+    id: text(),
+    label: text(),
+    requiresExplicitConsent: flag(),
+    scope: ref(() => CHECKS.ApprovalRuleScope),
+    scopeId: text(),
+    subject: ref(() => CHECKS.MatchSubject),
+  }, ["id", "label", "requiresExplicitConsent", "scope", "subject"]),
+  RemoveRuleRequest: object({
+    ruleId: allOf([text(), minLength(1)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["ruleId", "version"]),
+  Removed: object({
+    id: text(),
+    removedAt: text(),
+  }, ["id", "removedAt"]),
   RendererSelectorKind: enumOf(["builtInTool", "mcpTool", "resultShape", "fileExtension"]),
+  Request: allOf([
+    object({
+      answer: ref(() => CHECKS.Action),
+      createdAt: text(),
+      expiresAt: text(),
+      historyId: text(),
+      id: text(),
+      itemId: text(),
+      kind: ref(() => CHECKS.RequestKind),
+      options: ref(() => CHECKS.RequestOptions),
+      prompt: text(),
+      requiredCount: integer(),
+      rootRunId: text(),
+      runId: text(),
+      sessionId: text(),
+    }, []),
+    oneOf([
+      fields({
+        kind: literal("approval"),
+        options: fields({
+          canDecline: absent(),
+          canReadDetail: absent(),
+          digest: absent(),
+          fields: absent(),
+          plan: absent(),
+          reason: absent(),
+        }, ["allowed", "editablePaths", "proposal", "remember"]),
+      }, ["answer", "createdAt", "historyId", "id", "itemId", "kind", "options", "prompt", "requiredCount", "rootRunId", "runId", "sessionId"]),
+      fields({
+        kind: literal("question"),
+        options: fields({
+          allowed: absent(),
+          canReadDetail: absent(),
+          digest: absent(),
+          editablePaths: absent(),
+          plan: absent(),
+          proposal: absent(),
+          reason: absent(),
+          remember: absent(),
+        }, ["canDecline", "fields"]),
+      }, ["answer", "createdAt", "historyId", "id", "itemId", "kind", "options", "prompt", "requiredCount", "rootRunId", "runId", "sessionId"]),
+      fields({
+        kind: literal("planReview"),
+        options: fields({
+          canDecline: absent(),
+          canReadDetail: absent(),
+          editablePaths: absent(),
+          fields: absent(),
+          proposal: absent(),
+          reason: absent(),
+          remember: absent(),
+        }, ["allowed", "digest", "plan"]),
+      }, ["answer", "createdAt", "historyId", "id", "itemId", "kind", "options", "prompt", "requiredCount", "rootRunId", "runId", "sessionId"]),
+      fields({
+        kind: literal("unavailable"),
+        options: fields({
+          allowed: absent(),
+          canDecline: absent(),
+          digest: absent(),
+          editablePaths: absent(),
+          fields: absent(),
+          plan: absent(),
+          proposal: absent(),
+          remember: absent(),
+        }, ["canReadDetail", "reason"]),
+      }, ["answer", "createdAt", "historyId", "id", "itemId", "kind", "options", "prompt", "requiredCount", "rootRunId", "runId", "sessionId"]),
+    ]),
+  ]),
+  RequestKind: enumOf(["approval", "question", "planReview", "unavailable"]),
   RequestMeta: object({
     clientCapabilities: ref(() => CHECKS.ClientCapabilities),
     clientInfo: ref(() => CHECKS.ClientInfo),
-    protocolVersion: text(),
   }, []),
-  ResolvePluginCompositionRequest: object({
-    contract: allOf([text(), minLength(1)]),
-  }, ["contract"]),
+  RequestOptions: object({
+    allowed: array(ref(() => CHECKS.AnswerDecision)),
+    canDecline: flag(),
+    canReadDetail: flag(),
+    digest: text(),
+    editablePaths: array(text()),
+    fields: array(ref(() => CHECKS.Field)),
+    plan: ref(() => CHECKS.Plan),
+    proposal: ref(() => CHECKS.Proposal),
+    reason: text(),
+    remember: array(ref(() => CHECKS.RememberChoice)),
+  }, []),
+  Resolution: object({
+    at: text(),
+    decision: text(),
+    itemId: text(),
+    proposalDigest: text(),
+    reason: text(),
+    requestId: text(),
+    resolvedBy: ref(() => CHECKS.ResolvedBy),
+    ruleId: text(),
+    values: array(ref(() => CHECKS.Value)),
+  }, ["at", "decision", "itemId", "requestId", "resolvedBy"]),
+  ResolveBindingsRequest: allOf([
+    object({
+      contract: text(),
+      kind: ref(() => CHECKS.BindingKind),
+      owner: ref(() => CHECKS.Source),
+    }, ["kind"]),
+    ifThen(
+      fields({
+        kind: literal("requirements"),
+      }, ["kind"]),
+      fields({
+        contract: absent(),
+      }, ["owner"]),
+    ),
+    ifThen(
+      fields({
+        kind: literal("composition"),
+      }, ["kind"]),
+      fields({
+        owner: absent(),
+      }, ["contract"]),
+    ),
+  ]),
   ResolvePluginPointRequest: object({
     attributes: allOf([text(), minLength(1)]),
     contract: allOf([text(), minLength(1)]),
     order: array(ref(() => CHECKS.PluginPointReference)),
     target: ref(() => CHECKS.Target),
   }, ["attributes", "contract", "order", "target"]),
-  ResolvePluginRequirementsRequest: object({
-    contribution: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
-    digest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
-    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
-  }, ["contribution", "digest", "installationId"]),
   ResolveWorkspaceRequest: object({
-    ref: ref(() => CHECKS.WorkspaceRef),
-  }, []),
+    locator: ref(() => CHECKS.Locator),
+  }, ["locator"]),
+  Resolved: object({
+    bindings: array(ref(() => CHECKS.Source)),
+    ready: flag(),
+    requirements: array(ref(() => CHECKS.Dependency)),
+    version: text(),
+  }, ["bindings", "ready", "requirements", "version"]),
+  ResolvedBy: enumOf(["owner", "policy", "timeout", "cancel", "superseded"]),
+  RespondRunRequest: object({
+    answers: allOf([array(ref(() => CHECKS.Answer)), minItems(1)]),
+    condition: allOf([text(), minLength(1)]),
+    historyId: text(),
+    input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
+    rootRunId: allOf([text(), minLength(1)]),
+    sessionId: text(),
+  }, ["answers", "condition", "historyId", "rootRunId", "sessionId"]),
+  Responded: object({
+    delivery: ref(() => CHECKS.Delivery),
+    next: ref(() => CHECKS.ResponseNext),
+    resolutions: array(ref(() => CHECKS.Resolution)),
+    rootRunId: text(),
+  }, ["next", "resolutions", "rootRunId"]),
+  ResponseNext: enumOf(["resuming", "stopping", "finished"]),
   RestoreType: enumOf(["history", "files", "both"]),
   Restrictions: object({
-    directChildren: flag(),
-    exactModel: flag(),
-    tools: array(ref(() => CHECKS.ToolAccess)),
-  }, ["tools"]),
+    maxModelCalls: allOf([integer(), minimum("1")]),
+    readOnly: flag(),
+    tools: array(ref(() => CHECKS.ToolID)),
+  }, []),
+  ResultRecord: object({
+    blocks: array(ref(() => CHECKS.Block)),
+    content: ref(() => CHECKS.Content),
+    effects: array(ref(() => CHECKS.Effect)),
+    historyId: text(),
+    itemId: text(),
+    modelOnly: ref(() => CHECKS.Content),
+    sessionId: text(),
+    structured: anything(),
+    tool: ref(() => CHECKS.ToolID),
+  }, ["blocks", "effects", "historyId", "itemId", "sessionId", "tool"]),
   ResultShape: enumOf(["search", "patch", "command"]),
-  ResumeRunRequest: object({
-    input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
-    responses: array(ref(() => CHECKS.InterruptResponse)),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["responses", "runId"]),
-  ResumeRunResponse: object({
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["runId", "segmentId"]),
+  RetireCommandRequest: object({
+    key: text(),
+  }, ["key"]),
+  Retirement: object({
+    key: text(),
+    prior: text(),
+    retiredAt: text(),
+  }, ["key", "prior", "retiredAt"]),
+  Risk: object({
+    level: ref(() => CHECKS.RiskLevel),
+    reasons: array(text()),
+    reversible: flag(),
+  }, ["level", "reasons", "reversible"]),
+  RiskLevel: enumOf(["low", "medium", "high", "critical", "unknown"]),
+  RoleModel: object({
+    model: anyOf([ref(() => CHECKS.ModelChoice), literal(null)]),
+    role: ref(() => CHECKS.ModelRole),
+    version: allOf([text(), minLength(1)]),
+  }, ["model", "role", "version"]),
   RollbackSessionRequest: allOf([
     object({
       expectedLastRootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4078,103 +4976,227 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     droppedRuns: array(ref(() => CHECKS.DroppedRun)),
     session: ref(() => CHECKS.Session),
   }, ["droppedRuns", "session"]),
-  RunAcceptance: allOf([
+  Root: object({
+    hostPath: text(),
+    id: text(),
+    label: text(),
+  }, ["id", "label"]),
+  Rule: allOf([
     object({
-      input: array(ref(() => CHECKS.InputBlock)),
-      runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      segmentId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      type: ref(() => CHECKS.RunAcceptanceType),
-      userItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    }, []),
-    oneOf([
+      createdAt: text(),
+      decision: ref(() => CHECKS.ApprovalRuleDecision),
+      expiresAt: text(),
+      id: allOf([text(), minLength(1)]),
+      scope: ref(() => CHECKS.ApprovalRuleScope),
+      scopeId: text(),
+      stale: flag(),
+      subject: ref(() => CHECKS.MatchSubject),
+      tool: ref(() => CHECKS.ToolID),
+      version: allOf([text(), minLength(1)]),
+    }, ["createdAt", "decision", "id", "scope", "stale", "subject", "tool", "version"]),
+    ifThen(
       fields({
-        input: absent(),
-        runId: absent(),
-        segmentId: absent(),
-        sessionId: absent(),
-        type: literal("notRecorded"),
-        userItemId: absent(),
-      }, ["type"]),
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
       fields({
-        type: literal("accepted"),
-      }, ["runId", "segmentId", "sessionId", "type"]),
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
       fields({
-        type: literal("retired"),
-      }, ["runId", "segmentId", "sessionId", "type"]),
-    ]),
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
   ]),
-  RunAcceptanceType: enumOf(["notRecorded", "accepted", "retired"]),
+  RuleScope: allOf([
+    object({
+      scope: ref(() => CHECKS.ApprovalRuleScope),
+      scopeId: text(),
+    }, ["scope"]),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+  ]),
+  RuleSet: object({
+    items: array(ref(() => CHECKS.Rule)),
+    next: allOf([text(), maxLength(65536)]),
+    version: allOf([text(), minLength(1)]),
+  }, ["items", "version"]),
+  RuleSpec: allOf([
+    object({
+      decision: ref(() => CHECKS.ApprovalRuleDecision),
+      expiresAt: text(),
+      scope: ref(() => CHECKS.ApprovalRuleScope),
+      scopeId: text(),
+      subject: ref(() => CHECKS.MatchSubject),
+      tool: ref(() => CHECKS.ToolID),
+    }, ["decision", "scope", "subject", "tool"]),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+  ]),
+  Run: object({
+    actions: ref(() => CHECKS.RunActions),
+    background: ref(() => CHECKS.TriggerRef),
+    createdAt: text(),
+    finishedAt: text(),
+    goalId: text(),
+    historyId: text(),
+    id: text(),
+    model: ref(() => CHECKS.SessionModel),
+    openingItemId: text(),
+    outcome: ref(() => CHECKS.Outcome),
+    parentRunId: text(),
+    recovering: flag(),
+    rootRunId: text(),
+    sessionId: text(),
+    spawnedByItemId: text(),
+    status: ref(() => CHECKS.RunStatus),
+    stopping: flag(),
+    taskLabel: text(),
+  }, ["actions", "createdAt", "historyId", "id", "model", "recovering", "rootRunId", "sessionId", "status", "stopping"]),
+  RunActions: object({
+    cancel: ref(() => CHECKS.Action),
+    respond: ref(() => CHECKS.Action),
+    steer: ref(() => CHECKS.Action),
+  }, ["cancel", "respond", "steer"]),
   RunCapabilities: object({
     interruptTypes: allOf([array(ref(() => CHECKS.InterruptType)), uniqueItems()]),
     requiredFeatures: allOf([array(ref(() => CHECKS.RunCapabilityFeature)), uniqueItems()]),
   }, ["interruptTypes", "requiredFeatures"]),
   RunCapabilityFeature: enumOf(["childRuns"]),
-  RunCommandOperation: enumOf(["start", "resume", "steer"]),
-  RunEvent: object({
-    event: ref(() => CHECKS.StreamEvent),
-    eventId: allOf([text(), maxLength(65540), pattern("^[^\\p{C}\\p{Z}]*$"), pattern("^evt_")]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    timestamp: text(),
-  }, ["event", "eventId", "runId", "segmentId", "timestamp"]),
-  RunEventKind: enumOf(["segment.started", "segment.progress", "segment.finished", "item.started", "item.delta", "item.completed", "plan.updated"]),
+  RunDetail: object({
+    activeMs: text(),
+    callsUsed: integer(),
+    contextTokens: text(),
+    effects: array(ref(() => CHECKS.Effect)),
+    options: ref(() => CHECKS.RunOptions),
+    requiredCount: integer(),
+    requiredFeatures: array(text()),
+    run: ref(() => CHECKS.Run),
+    steps: integer(),
+    usage: ref(() => CHECKS.TokenUsage),
+  }, ["activeMs", "callsUsed", "effects", "options", "requiredCount", "requiredFeatures", "run", "steps", "usage"]),
   RunLoss: object({
     detail: text(),
     reason: ref(() => CHECKS.LossReason),
   }, ["reason"]),
   RunMetrics: object({
     activeDurationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
+    partial: flag(),
     steps: allOf([integer(), minimum("0")]),
     usage: ref(() => CHECKS.Usage),
   }, ["activeDurationMillis", "steps"]),
-  RunOutcome: allOf([
-    object({
-      detail: text(),
-      error: ref(() => CHECKS.ProblemData),
-      loss: ref(() => CHECKS.RunLoss),
-      type: ref(() => CHECKS.RunOutcomeType),
-      unresolvedEffects: array(ref(() => CHECKS.UnresolvedEffect)),
-    }, []),
-    oneOf([
-      fields({
-        detail: absent(),
-        error: absent(),
-        loss: absent(),
-        type: literal("completed"),
-      }, ["type"]),
-      fields({
-        detail: absent(),
-        loss: absent(),
-        type: literal("timedOut"),
-      }, ["error", "type"]),
-      fields({
-        detail: absent(),
-        loss: absent(),
-        type: literal("failed"),
-      }, ["error", "type"]),
-      fields({
-        error: absent(),
-        loss: absent(),
-        type: literal("canceled"),
-      }, ["type"]),
-      fields({
-        detail: absent(),
-        error: absent(),
-        type: literal("lost"),
-      }, ["loss", "type"]),
-    ]),
-  ]),
+  RunOptions: object({
+    maxModelCalls: allOf([integer(), minimum("1")]),
+    maxOutputTokens: allOf([integer(), minimum("1")]),
+    model: ref(() => CHECKS.SessionModel),
+    stop: allOf([array(text()), minItems(1), uniqueItems()]),
+    temperature: allOf([numeric(), minimum("0"), maximum("2")]),
+    topP: allOf([numeric(), minimum("0"), maximum("1")]),
+  }, []),
   RunOutcomeType: enumOf(["completed", "timedOut", "failed", "canceled", "lost"]),
-  RunProgress: allOf([
-    object({
-      activity: ref(() => CHECKS.Activity),
-      contextTokens: allOf([integer(), minimum("0")]),
-      step: allOf([integer(), minimum("0")]),
-      usage: ref(() => CHECKS.Usage),
-    }, []),
-    anyOf([fields({}, ["step"]), fields({}, ["usage"]), fields({}, ["contextTokens"]), fields({}, ["activity"])]),
-  ]),
   RunRef: allOf([
     object({
       activeSegmentId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4182,11 +5204,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       contextTokens: allOf([integer(), minimum("0")]),
       createdAt: text(),
       finishedAt: text(),
+      historyId: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       maxModelCalls: allOf([integer(), minimum("1")]),
       metrics: ref(() => CHECKS.RunMetrics),
       model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      outcome: ref(() => CHECKS.RunOutcome),
+      openingItemId: text(),
+      outcome: ref(() => CHECKS.Outcome),
       parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
       reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4194,6 +5218,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       spawnedByItemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       status: ref(() => CHECKS.RunStatus),
+      taskLabel: text(),
     }, ["createdAt", "id", "metrics", "model", "provider", "sessionId", "status"]),
     ifThen(
       fields({
@@ -4261,19 +5286,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  RunReplayLimits: object({
-    maxBytes: allOf([integer(), minimum("1")]),
-    maxEvents: allOf([integer(), minimum("1")]),
-    scope: ref(() => CHECKS.RunReplayScope),
-  }, ["maxBytes", "maxEvents", "scope"]),
-  RunReplayScope: enumOf(["runtimeInstanceRootSegment"]),
-  RunSessionOpening: object({
-    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    title: text(),
-    workspace: ref(() => CHECKS.WorkspaceRef),
-  }, ["runId", "sessionId", "title"]),
   RunStatus: enumOf(["running", "waiting", "finished"]),
   RunSummary: allOf([
     object({
@@ -4281,7 +5293,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       finishedAt: text(),
       id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      outcome: ref(() => CHECKS.RunOutcome),
+      outcome: ref(() => CHECKS.Outcome),
       parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
       reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4538,29 +5550,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["event"]),
   RuntimeEventType: enumOf(["files.changed", "skills.changed", "mcp.changed", "plugins.changed", "plugins.dataChanged", "sessions.changed", "shells.changed", "runs.changed", "plan.changed", "goals.changed", "interrupts.changed", "hooks.changed", "models.changed", "approvals.changed", "projects.changed", "taskWorktrees.changed", "resync"]),
   RuntimeInfo: object({
-    endpoints: ref(() => CHECKS.RuntimeInfoEndpoints),
-    protocolVersion: text(),
-    server: ref(() => CHECKS.RuntimeServerInfo),
-    transport: ref(() => CHECKS.TransportKind),
-  }, ["endpoints", "protocolVersion", "server", "transport"]),
-  RuntimeInfoEndpoints: object({
-    info: text(),
-    liveness: text(),
-    readiness: text(),
-    rpc: text(),
-  }, ["info", "liveness", "readiness", "rpc"]),
+    build: text(),
+    product: text(),
+    revision: text(),
+  }, ["build", "product", "revision"]),
   RuntimeLimits: object({
-    idempotency: ref(() => CHECKS.IdempotencyLimits),
+    archiveBytes: text(),
     maxConcurrentRuns: allOf([integer(), minimum("1")]),
     mcpAuthorizationAttempts: ref(() => CHECKS.MCPAuthorizationAttemptLimits),
-    runReplay: ref(() => CHECKS.RunReplayLimits),
+    receiptMs: allOf([integer(), minimum("1")]),
+    requestBytes: integer(),
     runtimeSubscription: ref(() => CHECKS.SubscriptionLimits),
-  }, ["idempotency", "mcpAuthorizationAttempts", "runReplay", "runtimeSubscription"]),
-  RuntimeServerInfo: object({
-    instanceId: text(),
-    name: text(),
-    version: text(),
-  }, ["instanceId", "name", "version"]),
+    stagingMs: integer(),
+    uploadBytes: record(text()),
+    waitMs: integer(),
+  }, ["archiveBytes", "mcpAuthorizationAttempts", "receiptMs", "requestBytes", "runtimeSubscription", "stagingMs", "uploadBytes", "waitMs"]),
   RuntimeSubscribeRequest: object({
     topics: allOf([array(ref(() => CHECKS.RuntimeTopic)), minItems(1), uniqueItems()]),
     watches: array(ref(() => CHECKS.WatchSpec)),
@@ -4611,35 +5615,29 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ServerCapabilities: object({
     features: record(ref(() => CHECKS.FeatureCapability)),
     limits: ref(() => CHECKS.RuntimeLimits),
-    runEvents: allOf([array(ref(() => CHECKS.RunEventKind)), uniqueItems()]),
     runtimeTopics: allOf([array(ref(() => CHECKS.RuntimeTopic)), uniqueItems()]),
+    scope: allOf([text(), pattern("^idp_[0-9a-f]{32}$")]),
     streamingMethods: allOf([array(allOf([text(), pattern("\\S")])), uniqueItems()]),
-  }, ["features", "limits", "runEvents", "runtimeTopics", "streamingMethods"]),
+  }, ["features", "limits", "runtimeTopics", "scope", "streamingMethods"]),
   ServerInfo: object({
+    build: allOf([text(), pattern("\\S")]),
     defaultWorkspace: ref(() => CHECKS.WorkspaceRef),
     home: allOf([text(), pattern("\\S")]),
     instanceId: text(),
     name: allOf([text(), pattern("\\S")]),
-    version: allOf([text(), pattern("\\S")]),
-  }, ["defaultWorkspace", "home", "instanceId", "name", "version"]),
+  }, ["build", "defaultWorkspace", "home", "instanceId", "name"]),
   Session: object({
-    childFailures: array(ref(() => CHECKS.SessionChildFailure)),
     createdAt: text(),
-    favorite: flag(),
+    historyId: allOf([text(), minLength(1)]),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     isolated: flag(),
     lastActivityAt: text(),
-    lastRootOutcome: ref(() => CHECKS.SessionRootOutcome),
-    model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    revision: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
-    status: ref(() => CHECKS.SessionStatus),
     title: text(),
     updatedAt: text(),
-    workspace: ref(() => CHECKS.WorkspaceInfo),
-  }, ["createdAt", "id", "model", "provider", "revision", "status", "title", "updatedAt", "workspace"]),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["createdAt", "historyId", "id", "isolated", "lastActivityAt", "title", "updatedAt", "version"]),
   SessionAnnotation: object({
     commandId: text(),
     content: anything(),
@@ -4649,10 +5647,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     source: ref(() => CHECKS.AnnotationSource),
   }, ["commandId", "content", "createdAt", "source"]),
-  SessionApprovalMode: enumOf(["safe", "balanced", "auto", "yolo", "plan"]),
-  SessionApprovalModeResult: object({
-    mode: ref(() => CHECKS.SessionApprovalMode),
-  }, ["mode"]),
   SessionArtifact: object({
     items: array(ref(() => CHECKS.ArtifactItem)),
     messages: array(anything()),
@@ -4663,13 +5657,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
     version: allOf([integer(), minimum("35"), maximum("35")]),
   }, ["items", "messages", "runs", "session", "toolResults", "version"]),
-  SessionChildFailure: object({
-    finishedAt: text(),
-    rootRunId: text(),
-    runId: text(),
-    taskLabel: text(),
-    type: ref(() => CHECKS.RunOutcomeType),
-  }, ["finishedAt", "rootRunId", "runId", "type"]),
+  SessionCard: object({
+    activeRootId: text(),
+    activity: ref(() => CHECKS.SessionStatus),
+    favorite: flag(),
+    hasFailedChild: flag(),
+    lastRootId: text(),
+    lastRootOutcome: ref(() => CHECKS.Outcome),
+    openRequests: integer(),
+    session: ref(() => CHECKS.Session),
+  }, ["activity", "favorite", "hasFailedChild", "openRequests", "session"]),
+  SessionDefaults: object({
+    maxModelCalls: integer(),
+    model: ref(() => CHECKS.SessionModel),
+    version: text(),
+  }, ["version"]),
+  SessionEvent: object({
+    change: ref(() => CHECKS.ViewChange),
+    preview: ref(() => CHECKS.PreviewDelta),
+    previewEnd: ref(() => CHECKS.PreviewEnd),
+    reset: ref(() => CHECKS.SessionReset),
+  }, []),
   SessionForkPreview: object({
     destination: ref(() => CHECKS.WorkspaceRef),
     fromRunId: text(),
@@ -4680,27 +5688,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.WorkspaceRef),
     worktree: ref(() => CHECKS.ForkWorktreeConfirmation),
   }, ["destination", "head", "messages", "patch", "runs", "source", "worktree"]),
-  SessionProjectChange: allOf([
-    object({
-      projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      type: ref(() => CHECKS.SessionProjectChangeType),
-    }, []),
-    oneOf([
-      fields({
-        type: literal("set"),
-      }, ["projectId", "type"]),
-      fields({
-        projectId: absent(),
-        type: literal("clear"),
-      }, ["type"]),
-    ]),
-  ]),
-  SessionProjectChangeType: enumOf(["set", "clear"]),
-  SessionRootOutcome: object({
-    finishedAt: text(),
-    runId: text(),
-    type: ref(() => CHECKS.RunOutcomeType),
-  }, ["finishedAt", "runId", "type"]),
+  SessionInfo: object({
+    card: ref(() => CHECKS.SessionCard),
+    current: ref(() => CHECKS.Current),
+    defaults: ref(() => CHECKS.SessionDefaults),
+    preferences: ref(() => CHECKS.Preferences),
+  }, ["card", "current", "defaults", "preferences"]),
+  SessionKey: object({
+    historyId: text(),
+    sessionId: text(),
+  }, ["historyId", "sessionId"]),
+  SessionModel: object({
+    model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["model", "provider"]),
+  SessionReset: object({
+    canReload: flag(),
+    reason: text(),
+  }, ["canReload", "reason"]),
   SessionShell: object({
     command: text(),
     directory: text(),
@@ -4722,21 +5728,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: text(),
     shellId: text(),
   }, ["sessionId", "shellId"]),
-  SessionSnapshot: object({
-    beforeItems: text(),
-    goal: ref(() => CHECKS.Goal),
-    interrupts: array(ref(() => CHECKS.PendingInterruptSet)),
-    items: array(ref(() => CHECKS.Item)),
-    plan: ref(() => CHECKS.Plan),
-    runs: array(ref(() => CHECKS.RunRef)),
-    session: ref(() => CHECKS.Session),
-    unappliedSteerInputs: array(ref(() => CHECKS.SteerInput)),
-  }, ["interrupts", "items", "runs", "session"]),
-  SessionStatus: enumOf(["running", "waiting", "idle"]),
+  SessionStatus: enumOf(["running", "waiting", "idle", "stopping", "recovering"]),
   SessionTrajectory: object({
     annotations: array(ref(() => CHECKS.SessionAnnotation)),
     collectedAt: text(),
-    items: array(ref(() => CHECKS.Item)),
+    items: array(ref(() => CHECKS.ArtifactItem)),
     limitations: array(text()),
     messages: array(anything()),
     modelEndpoints: array(ref(() => CHECKS.ModelEndpointInvocation)),
@@ -4748,47 +5744,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     toolAttempts: array(ref(() => CHECKS.ToolAttempt)),
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
   }, ["annotations", "collectedAt", "items", "limitations", "messages", "modelEndpoints", "modelInvocations", "plan", "runs", "schemaVersion", "session", "toolAttempts", "toolResults"]),
-  SessionUsage: object({
-    byModel: array(ref(() => CHECKS.UsageBucket)),
-    coverage: ref(() => CHECKS.UsageCoverage),
-    recordedCostUsd: allOf([numeric(), minimum("0")]),
-    total: ref(() => CHECKS.ModelUsage),
-  }, ["byModel", "coverage", "total"]),
-  SessionUsageRequest: object({
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["sessionId"]),
+  SessionView: object({
+    cursor: allOf([text(), minLength(1)]),
+    info: ref(() => CHECKS.SessionInfo),
+    inputs: ref(() => CHECKS.PageOfDelivery),
+    items: ref(() => CHECKS.PageOfItem),
+    requests: ref(() => CHECKS.PageOfRequest),
+  }, ["cursor", "info", "inputs", "items", "requests"]),
   SetApprovalModeRequest: object({
     mode: ref(() => CHECKS.ApprovalMode),
-  }, ["mode"]),
-  SetApprovalRuleRequest: allOf([
-    object({
-      decision: ref(() => CHECKS.ApprovalRuleDecision),
-      scope: ref(() => CHECKS.ApprovalRuleScope),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      subject: ref(() => CHECKS.ApprovalSubject),
-      tool: ref(() => CHECKS.ToolRef),
-    }, ["decision", "scope", "subject", "tool"]),
-    ifThen(
-      fields({
-        scope: literal("global"),
-      }, ["scope"]),
-      fields({
-        sessionId: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        scope: literal("session"),
-      }, ["scope"]),
-      fields({}, ["sessionId"]),
-    ),
-    ifThen(
-      fields({
-        scope: literal("workspace"),
-      }, ["scope"]),
-      fields({}, ["sessionId"]),
-    ),
-  ]),
+    version: text(),
+  }, ["mode", "version"]),
+  SetFavoriteRequest: object({
+    favorite: flag(),
+    sessionId: text(),
+    version: text(),
+  }, ["favorite", "sessionId", "version"]),
   SetHookTrustRequest: object({
     repositoryRoot: allOf([text(), minLength(1)]),
     trusted: flag(),
@@ -4801,7 +5772,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SetPlanModeRequest: object({
     enabled: flag(),
     sessionId: text(),
-  }, ["enabled", "sessionId"]),
+    version: text(),
+  }, ["enabled", "sessionId", "version"]),
   SetPluginCompositionRequest: object({
     contract: allOf([text(), minLength(1)]),
     members: allOf([array(ref(() => CHECKS.PluginCompositionMember)), uniqueItems()]),
@@ -4819,12 +5791,25 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     policy: ref(() => CHECKS.ProjectBackgroundPolicy),
     projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["policy", "projectId"]),
+  SetSessionDefaultsRequest: object({
+    maxModelCalls: anyOf([integer(), literal(null)]),
+    model: anyOf([ref(() => CHECKS.SessionModel), literal(null)]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    version: allOf([text(), minLength(1)]),
+  }, ["sessionId", "version"]),
   ShellExit: object({
     code: integer(),
     durationMillis: integer(),
     info: text(),
     killed: flag(),
   }, ["code", "durationMillis", "info", "killed"]),
+  Signature: object({
+    chunk: anything(),
+    input: anything(),
+    operation: ref(() => CHECKS.PluginOperation),
+    output: anything(),
+    source: ref(() => CHECKS.Source),
+  }, ["input", "operation", "output", "source"]),
   Skill: object({
     description: text(),
     installation: ref(() => CHECKS.SkillInstallation),
@@ -4879,6 +5864,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["name", "revision", "scope", "workspace"]),
   SkillProposalScope: enumOf(["repository", "user"]),
   SkillScope: enumOf(["repository", "user", "installation"]),
+  Source: object({
+    contract: allOf([text(), minLength(1)]),
+    contractDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    contributionId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["contract", "contractDigest", "contributionId", "installationId", "release"]),
   StagePluginRequest: object({
     installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
     source: allOf([text(), minLength(1), maxLength(4096)]),
@@ -4905,179 +5897,48 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({}, ["model", "provider"]),
     ),
   ]),
-  StartRunRequest: allOf([
-    object({
-      background: ref(() => CHECKS.BackgroundTrigger),
-      input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
-      maxModelCalls: allOf([integer(), minimum("1")]),
-      model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      newSession: ref(() => CHECKS.RunSessionOpening),
-      params: ref(() => CHECKS.GenerationParams),
-      provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    }, ["input"]),
-    anyOf([fields({}, ["sessionId"]), fields({}, ["newSession"])]),
-    ifThen(
-      fields({}, ["newSession"]),
-      fields({
-        sessionId: absent(),
-      }, []),
-    ),
-    ifThen(
-      fields({}, ["provider"]),
-      fields({}, ["model"]),
-    ),
-    ifThen(
-      fields({}, ["model"]),
-      fields({}, ["provider"]),
-    ),
-    ifThen(
-      fields({}, ["reasoningEffort"]),
-      fields({}, ["model", "provider"]),
-    ),
-  ]),
-  StartRunResponse: object({
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["runId", "segmentId", "userItemId"]),
-  SteerInput: object({
-    input: array(ref(() => CHECKS.InputBlock)),
-    runId: text(),
-    segmentId: text(),
-    userItemId: text(),
-  }, ["input", "runId", "segmentId", "userItemId"]),
-  SteerRunRequest: object({
-    expectedSegmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  StartRunRequest: object({
     input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["expectedSegmentId", "input", "runId"]),
-  SteerRunResponse: object({
-    userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["userItemId"]),
-  StreamEvent: allOf([
+    options: ref(() => CHECKS.RunOptions),
+    target: ref(() => CHECKS.StartTarget),
+    trigger: ref(() => CHECKS.Trigger),
+  }, ["input", "target"]),
+  StartTarget: allOf([
     object({
-      delta: ref(() => CHECKS.ItemDelta),
-      interrupts: array(ref(() => CHECKS.Interrupt)),
-      item: ref(() => CHECKS.Item),
-      itemId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      plan: ref(() => CHECKS.Plan),
-      progress: ref(() => CHECKS.RunProgress),
-      run: ref(() => CHECKS.RunRef),
-      type: ref(() => CHECKS.RunEventKind),
+      condition: allOf([text(), minLength(1)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      kind: ref(() => CHECKS.StartTargetKind),
+      opening: ref(() => CHECKS.CreateSessionRequest),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     }, []),
     oneOf([
       fields({
-        delta: absent(),
-        durable: absent(),
-        interrupts: absent(),
-        item: absent(),
-        itemId: absent(),
-        plan: absent(),
-        progress: absent(),
-        type: literal("segment.started"),
-      }, ["run", "type"]),
+        kind: literal("existing"),
+        opening: absent(),
+      }, ["condition", "historyId", "kind", "sessionId"]),
       fields({
-        delta: absent(),
-        durable: absent(),
-        interrupts: absent(),
-        item: absent(),
-        itemId: absent(),
-        plan: absent(),
-        run: absent(),
-        type: literal("segment.progress"),
-      }, ["progress", "type"]),
-      fields({
-        delta: absent(),
-        durable: absent(),
-        item: absent(),
-        itemId: absent(),
-        plan: absent(),
-        progress: absent(),
-        type: literal("segment.finished"),
-      }, ["run", "type"]),
-      fields({
-        delta: absent(),
-        durable: absent(),
-        interrupts: absent(),
-        itemId: absent(),
-        plan: absent(),
-        progress: absent(),
-        run: absent(),
-        type: literal("item.started"),
-      }, ["item", "type"]),
-      fields({
-        durable: absent(),
-        interrupts: absent(),
-        item: absent(),
-        plan: absent(),
-        progress: absent(),
-        run: absent(),
-        type: literal("item.delta"),
-      }, ["delta", "itemId", "type"]),
-      fields({
-        delta: absent(),
-        durable: absent(),
-        interrupts: absent(),
-        itemId: absent(),
-        plan: absent(),
-        progress: absent(),
-        run: absent(),
-        type: literal("item.completed"),
-      }, ["item", "type"]),
-      fields({
-        delta: absent(),
-        durable: absent(),
-        interrupts: absent(),
-        item: absent(),
-        itemId: absent(),
-        progress: absent(),
-        run: absent(),
-        type: literal("plan.updated"),
-      }, ["plan", "type"]),
+        condition: absent(),
+        historyId: absent(),
+        kind: literal("new"),
+        sessionId: absent(),
+      }, ["kind", "opening"]),
     ]),
-    ifThen(
-      fields({
-        type: literal("item.started"),
-      }, ["type"]),
-      fields({
-        item: fields({
-          status: enumOf(["running"]),
-          type: enumOf(["agentMessage", "reasoning", "toolCall"]),
-        }, []),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("item.completed"),
-      }, ["type"]),
-      fields({
-        item: fields({
-          status: enumOf(["completed", "incomplete"]),
-        }, []),
-      }, []),
-    ),
-    ifThen(
-      fields({
-        type: literal("plan.updated"),
-      }, ["type"]),
-      fields({
-        plan: fields({}, ["state"]),
-      }, ["plan"]),
-    ),
   ]),
-  SubscribeRunRequest: object({
+  StartTargetKind: enumOf(["existing", "new"]),
+  Started: object({
+    delivery: ref(() => CHECKS.Delivery),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    snapshot: ref(() => CHECKS.ItemReadWindow),
-  }, ["runId", "segmentId"]),
-  SubscribeRunResponse: object({
-    headEventId: allOf([text(), maxLength(65540), pattern("^[^\\p{C}\\p{Z}]*$"), pattern("^evt_")]),
-    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    segmentId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    snapshot: ref(() => CHECKS.SessionSnapshot),
-  }, ["runId", "segmentId"]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    userItemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["delivery", "historyId", "runId", "sessionId", "userItemId"]),
+  SteerRunRequest: object({
+    condition: allOf([text(), minLength(1)]),
+    historyId: text(),
+    input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: text(),
+  }, ["condition", "historyId", "input", "rootRunId", "sessionId"]),
   SubscriptionLimits: object({
     maxDirectoryEntries: allOf([integer(), minimum("1")]),
     maxFileBytes: allOf([integer(), minimum("1")]),
@@ -5085,7 +5946,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     maxTopics: allOf([integer(), minimum("1")]),
     maxWatches: allOf([integer(), minimum("1")]),
   }, ["maxDirectoryEntries", "maxFileBytes", "maxPaths", "maxTopics", "maxWatches"]),
-  SuppressibleRunEventType: enumOf(["segment.progress", "item.delta"]),
   Target: object({
     reference: text(),
     scope: text(),
@@ -5118,7 +5978,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TestProviderRequest: object({
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["provider"]),
-  ToolAccess: enumOf(["editWorkspace", "askUser", "plan"]),
+  TokenUsage: object({
+    cacheRead: text(),
+    cacheWrite: text(),
+    completeness: ref(() => CHECKS.UsageCompleteness),
+    cost: ref(() => CHECKS.Money),
+    input: text(),
+    output: text(),
+    reasoning: text(),
+  }, ["completeness"]),
+  Tool: object({
+    available: flag(),
+    description: text(),
+    diagnostic: flag(),
+    identity: ref(() => CHECKS.ToolID),
+    input: anything(),
+    matchFields: array(ref(() => CHECKS.MatchField)),
+    name: text(),
+    output: anything(),
+    safety: ref(() => CHECKS.ToolSafety),
+  }, ["available", "description", "diagnostic", "identity", "input", "matchFields", "name", "safety"]),
   ToolAttempt: allOf([
     object({
       callId: allOf([text(), maxLength(256), pattern("^[A-Za-z0-9._:-]+$")]),
@@ -5152,16 +6031,33 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ]),
   ToolAttemptState: enumOf(["started", "completed", "incomplete"]),
   ToolCategory: enumOf(["shell", "edit", "read", "search", "task"]),
-  ToolInvocation: object({
-    arguments: record(anything()),
-    argumentsText: text(),
-    category: ref(() => CHECKS.ToolCategory),
-    name: allOf([text(), pattern("\\S")]),
-    result: anything(),
-    resultShape: ref(() => CHECKS.ResultShape),
-    source: ref(() => CHECKS.RecordedToolSource),
-    title: text(),
-  }, ["arguments", "name"]),
+  ToolID: allOf([
+    object({
+      fingerprint: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+      name: allOf([text(), minLength(1)]),
+      origin: ref(() => CHECKS.ToolOrigin),
+      serverId: allOf([text(), minLength(1)]),
+      source: ref(() => CHECKS.Source),
+      version: allOf([text(), minLength(1)]),
+    }, []),
+    oneOf([
+      fields({
+        name: enumOf(["apply_patch", "ask_user", "create_goal", "delegate_task", "edit", "enter_plan_mode", "exit_plan_mode", "get_goal", "glob", "grep", "list_skills", "load_skill", "propose_skill", "read", "read_shell_output", "read_skill_resource", "read_tool_result", "release_shell", "report_goal_outcome", "run_script", "search_tools", "set_plan", "shell", "stop_shell"]),
+        origin: literal("builtin"),
+        serverId: absent(),
+        source: absent(),
+      }, ["fingerprint", "name", "origin", "version"]),
+      fields({
+        origin: literal("plugin"),
+        serverId: absent(),
+      }, ["fingerprint", "name", "origin", "source", "version"]),
+      fields({
+        origin: literal("mcp"),
+        source: absent(),
+      }, ["fingerprint", "name", "origin", "serverId", "version"]),
+    ]),
+  ]),
+  ToolOrigin: enumOf(["builtin", "plugin", "mcp"]),
   ToolRef: allOf([
     object({
       name: allOf([text(), pattern("^[A-Za-z0-9_.-]{1,128}$")]),
@@ -5180,12 +6076,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ToolRefType: enumOf(["builtIn", "mcp"]),
-  ToolSpec: object({
-    description: text(),
-    name: text(),
-    parameters: record(anything()),
-    safetyClass: ref(() => CHECKS.SafetyClass),
-  }, ["name"]),
+  ToolSafety: enumOf(["read", "edit", "exec", "network", "external"]),
   TrajectoryEntry: allOf([
     object({
       endpoint: ref(() => CHECKS.ModelEndpointInvocation),
@@ -5223,7 +6114,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   TrajectoryEntryType: enumOf(["run", "model", "endpoint", "item"]),
-  TransportKind: enumOf(["http"]),
+  Trigger: object({
+    event: text(),
+    occurrenceId: text(),
+    occurrenceVersion: text(),
+    projectId: text(),
+    restrictions: ref(() => CHECKS.Restrictions),
+    source: ref(() => CHECKS.Source),
+    title: text(),
+  }, ["event", "occurrenceId", "occurrenceVersion", "projectId", "source", "title"]),
+  TriggerRef: object({
+    event: text(),
+    occurrenceId: text(),
+    occurrenceVersion: text(),
+    projectId: text(),
+    source: ref(() => CHECKS.Source),
+  }, ["event", "occurrenceId", "occurrenceVersion", "projectId", "source"]),
   UnresolvedEffect: object({
     cause: ref(() => CHECKS.UnresolvedEffectCause),
     detail: text(),
@@ -5258,28 +6164,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     baseUrl: ref(() => CHECKS.ProviderConfigChange),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["provider"]),
-  UpdateSessionRequest: allOf([
-    object({
-      expectedRevision: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
-      favorite: flag(),
-      isolated: flag(),
-      model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      project: ref(() => CHECKS.SessionProjectChange),
-      provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      reasoningEffort: allOf([text(), maxLength(32), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      title: text(),
-      workspace: ref(() => CHECKS.WorkspaceRef),
-    }, ["expectedRevision", "sessionId"]),
-    ifThen(
-      fields({}, ["provider"]),
-      fields({}, ["model"]),
-    ),
-    ifThen(
-      fields({}, ["model"]),
-      fields({}, ["provider"]),
-    ),
-  ]),
+  UpdateSessionRequest: object({
+    isolated: flag(),
+    projectId: anyOf([text(), literal(null)]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    title: text(),
+    version: allOf([text(), minLength(1)]),
+    workspaceId: anyOf([text(), literal(null)]),
+  }, ["sessionId", "version"]),
   Usage: object({
     byModel: allOf([record(ref(() => CHECKS.ModelUsage)), propertyNames(allOf([maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]))]),
     cacheReadTokens: allOf([integer(), minimum("0")]),
@@ -5290,54 +6182,112 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     reasoningTokens: allOf([integer(), minimum("0")]),
   }, []),
   UsageBucket: object({
+    callCount: allOf([integer(), minimum("0")]),
+    cost: array(ref(() => CHECKS.Money)),
     coverage: ref(() => CHECKS.UsageCoverage),
-    key: allOf([text(), minLength(1)]),
-    recordedCostUsd: allOf([numeric(), minimum("0")]),
-    total: ref(() => CHECKS.ModelUsage),
-  }, ["coverage", "key", "total"]),
+    day: text(),
+    estimated: array(ref(() => CHECKS.Money)),
+    model: text(),
+    origin: text(),
+    projectId: text(),
+    provider: text(),
+    sessionId: text(),
+    tokens: ref(() => CHECKS.TokenUsage),
+  }, ["callCount", "cost", "coverage", "estimated", "tokens"]),
+  UsageCompleteness: enumOf(["complete", "partial", "unknown"]),
   UsageCoverage: object({
-    calls: allOf([integer(), minimum("0")]),
-    completedCalls: allOf([integer(), minimum("0")]),
-    failedCalls: allOf([integer(), minimum("0")]),
-    pricedCalls: allOf([integer(), minimum("0")]),
-    reportedCalls: allOf([integer(), minimum("0")]),
-    startedCalls: allOf([integer(), minimum("0")]),
-    unknownCalls: allOf([integer(), minimum("0")]),
-  }, ["calls", "completedCalls", "failedCalls", "pricedCalls", "reportedCalls", "startedCalls", "unknownCalls"]),
-  UsageSummary: object({
-    byDay: array(ref(() => CHECKS.UsageBucket)),
-    byModel: array(ref(() => CHECKS.UsageBucket)),
-    byOrigin: array(ref(() => CHECKS.UsageBucket)),
-    byProvider: array(ref(() => CHECKS.UsageBucket)),
-    byScope: array(ref(() => CHECKS.UsageBucket)),
-    coverage: ref(() => CHECKS.UsageCoverage),
+    estimated: allOf([integer(), minimum("0")]),
+    failed: allOf([integer(), minimum("0")]),
+    missing: allOf([integer(), minimum("0")]),
+    possible: allOf([integer(), minimum("0")]),
+    priced: allOf([integer(), minimum("0")]),
+    reported: allOf([integer(), minimum("0")]),
+    settled: allOf([integer(), minimum("0")]),
+    unknown: allOf([integer(), minimum("0")]),
+    unpriced: allOf([integer(), minimum("0")]),
+  }, ["estimated", "failed", "missing", "possible", "priced", "reported", "settled", "unknown", "unpriced"]),
+  UsageDimension: enumOf(["day", "provider", "model", "origin", "session", "project"]),
+  UsageReport: object({
+    from: text(),
+    items: array(ref(() => CHECKS.UsageBucket)),
+    next: allOf([text(), maxLength(65536)]),
     observedAt: text(),
-    recordedCostUsd: allOf([numeric(), minimum("0")]),
     runs: allOf([integer(), minimum("0")]),
     sessions: allOf([integer(), minimum("0")]),
-    since: text(),
-    total: ref(() => CHECKS.ModelUsage),
-  }, ["byDay", "byModel", "byOrigin", "byProvider", "byScope", "coverage", "observedAt", "runs", "sessions", "total"]),
-  UsageSummaryRequest: object({
-    sinceDays: allOf([integer(), minimum("1")]),
+    totals: ref(() => CHECKS.UsageBucket),
+    until: text(),
+    zone: text(),
+  }, ["items", "observedAt", "runs", "sessions", "totals", "until", "zone"]),
+  UsageReportRequest: object({
+    cursor: allOf([text(), maxLength(65536)]),
+    from: text(),
+    groupBy: array(ref(() => CHECKS.UsageDimension)),
+    limit: allOf([integer(), minimum("1")]),
+    model: text(),
+    projectId: text(),
+    provider: text(),
+    runId: text(),
+    sessionId: text(),
+    until: text(),
+    zone: text(),
   }, []),
   UserInputOrigin: enumOf(["opening", "resume", "steer"]),
-  UtilityRole: object({
-    model: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, []),
+  Value: object({
+    boolean: flag(),
+    choiceId: text(),
+    choiceIds: array(text()),
+    customText: text(),
+    fieldId: text(),
+    integer: integer(),
+    text: text(),
+  }, ["fieldId"]),
+  ViewChange: object({
+    cursor: allOf([text(), minLength(1)]),
+    info: ref(() => CHECKS.SessionInfo),
+    inputs: ref(() => CHECKS.PageOfDelivery),
+    invalidItems: array(text()),
+    invalidate: array(text()),
+    items: array(ref(() => CHECKS.Item)),
+    previous: allOf([text(), minLength(1)]),
+    requests: ref(() => CHECKS.PageOfRequest),
+  }, ["cursor", "previous"]),
   VisualDiff: object({
     budget: ref(() => CHECKS.DiffBudget),
     manifest: array(ref(() => CHECKS.WorkspaceFileChange)),
     patch: text(),
     truncated: flag(),
   }, ["budget", "manifest", "patch", "truncated"]),
+  WatchKind: enumOf(["snapshot", "replay"]),
+  WatchSessionRequest: object({
+    after: text(),
+    includeChildren: flag(),
+    itemBytes: allOf([integer(), minimum("1")]),
+    itemLimit: allOf([integer(), minimum("1")]),
+    previews: flag(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, ["sessionId"]),
   WatchSpec: object({
     paths: allOf([array(text()), minItems(1), uniqueItems()]),
     watchId: text(),
     workspace: ref(() => CHECKS.WorkspaceRef),
   }, ["watchId", "workspace"]),
-  WorkspaceAvailability: enumOf(["available", "missing"]),
+  WatchStart: object({
+    after: text(),
+    kind: ref(() => CHECKS.WatchKind),
+    view: ref(() => CHECKS.SessionView),
+  }, ["kind"]),
+  Workspace: object({
+    id: text(),
+    isolationAvailable: flag(),
+    kind: ref(() => CHECKS.WorkspaceKind),
+    lastActiveAt: text(),
+    name: allOf([text(), minLength(1)]),
+    repositoryId: text(),
+    root: ref(() => CHECKS.Root),
+    sessionCount: allOf([integer(), minimum("0")]),
+    state: ref(() => CHECKS.WorkspaceState),
+    version: text(),
+  }, ["id", "isolationAvailable", "kind", "name", "root", "sessionCount", "state", "version"]),
   WorkspaceCheckout: object({
     branch: allOf([text(), minLength(1)]),
     head: allOf([text(), pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")]),
@@ -5407,23 +6357,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  WorkspaceInfo: object({
-    availability: ref(() => CHECKS.WorkspaceAvailability),
-    ref: ref(() => CHECKS.WorkspaceRef),
-    repositoryRoot: allOf([text(), minLength(1)]),
-  }, ["availability", "ref"]),
+  WorkspaceKind: enumOf(["local", "task"]),
   WorkspaceQuery: object({
     workspace: ref(() => CHECKS.WorkspaceRef),
   }, ["workspace"]),
   WorkspaceRef: object({
     path: allOf([text(), minLength(1)]),
   }, ["path"]),
-  WorkspaceSummary: object({
-    lastActiveAt: text(),
-    name: allOf([text(), minLength(1)]),
-    sessionCount: allOf([integer(), minimum("0")]),
-    workspace: ref(() => CHECKS.WorkspaceInfo),
-  }, ["name", "sessionCount", "workspace"]),
+  WorkspaceState: enumOf(["ready", "missing", "unavailable", "released"]),
   WorktreeHandoff: object({
     branch: text(),
     digest: text(),
@@ -5439,114 +6380,125 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
 };
 
 const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
-  "runtime.discover": object({}, []),
-  "sessions.shells.list": ref(() => CHECKS.GetSessionRequest),
-  "sessions.shells.subscribe": ref(() => CHECKS.ReadSessionShellRequest),
-  "sessions.shells.stop": ref(() => CHECKS.SessionShellRequest),
-  "sessions.shells.release": ref(() => CHECKS.SessionShellRequest),
-  "sessions.trajectory": ref(() => CHECKS.ListSessionTrajectoryRequest),
+  "runtime.describe": object({}, []),
+  "commands.get": ref(() => CHECKS.GetCommandRequest),
+  "commands.retire": ref(() => CHECKS.RetireCommandRequest),
+  "shells.list": ref(() => CHECKS.GetSessionRequest),
+  "shells.watch": ref(() => CHECKS.ReadSessionShellRequest),
+  "shells.stop": ref(() => CHECKS.SessionShellRequest),
+  "shells.release": ref(() => CHECKS.SessionShellRequest),
+  "trajectory.list": ref(() => CHECKS.ListSessionTrajectoryRequest),
+  "sessions.setDefaults": ref(() => CHECKS.SetSessionDefaultsRequest),
+  "sessions.setFavorite": ref(() => CHECKS.SetFavoriteRequest),
   "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryRequest),
   "sessions.list": ref(() => CHECKS.ListSessionsRequest),
   "sessions.get": ref(() => CHECKS.GetSessionRequest),
   "sessions.snapshot": ref(() => CHECKS.GetSessionSnapshotRequest),
+  "sessions.watch": ref(() => CHECKS.WatchSessionRequest),
   "sessions.create": ref(() => CHECKS.CreateSessionRequest),
   "sessions.update": ref(() => CHECKS.UpdateSessionRequest),
   "sessions.delete": ref(() => CHECKS.DeleteSessionRequest),
-  "sessions.fork.preview": ref(() => CHECKS.PreviewSessionForkRequest),
-  "sessions.fork": ref(() => CHECKS.ForkSessionRequest),
-  "sessions.rollback": ref(() => CHECKS.RollbackSessionRequest),
-  "sessions.export": ref(() => CHECKS.ExportSessionRequest),
-  "sessions.import": ref(() => CHECKS.ImportSessionRequest),
-  "projects.background.get": ref(() => CHECKS.GetProjectRequest),
-  "projects.background.setPolicy": ref(() => CHECKS.SetProjectBackgroundPolicyRequest),
+  "history.preview": ref(() => CHECKS.PreviewSessionForkRequest),
+  "history.fork": ref(() => CHECKS.ForkSessionRequest),
+  "history.rollback": ref(() => CHECKS.RollbackSessionRequest),
+  "history.export": ref(() => CHECKS.ExportSessionRequest),
+  "history.restore": ref(() => CHECKS.ImportSessionRequest),
+  "projects.background": ref(() => CHECKS.GetProjectRequest),
+  "projects.setBackground": ref(() => CHECKS.SetProjectBackgroundPolicyRequest),
   "projects.list": ref(() => CHECKS.ListProjectsRequest),
   "projects.get": ref(() => CHECKS.GetProjectRequest),
   "projects.create": ref(() => CHECKS.CreateProjectRequest),
   "projects.update": ref(() => CHECKS.UpdateProjectRequest),
-  "modelInvocations.endpoints": ref(() => CHECKS.ListModelEndpointsRequest),
-  "modelInvocations.list": ref(() => CHECKS.ListModelInvocationsRequest),
+  "invocations.attempts": ref(() => CHECKS.ListModelEndpointsRequest),
+  "invocations.list": ref(() => CHECKS.ListModelInvocationsRequest),
   "runs.start": ref(() => CHECKS.StartRunRequest),
-  "runs.resume": ref(() => CHECKS.ResumeRunRequest),
-  "runs.subscribe": ref(() => CHECKS.SubscribeRunRequest),
+  "runs.respond": ref(() => CHECKS.RespondRunRequest),
   "runs.cancel": ref(() => CHECKS.CancelRunRequest),
   "runs.steer": ref(() => CHECKS.SteerRunRequest),
   "runs.get": ref(() => CHECKS.GetRunRequest),
-  "runs.getAcceptance": ref(() => CHECKS.GetRunAcceptanceRequest),
   "runs.list": ref(() => CHECKS.ListRunsRequest),
-  "interrupts.list": ref(() => CHECKS.ListInterruptsRequest),
-  "plan.get": ref(() => CHECKS.GetPlanRequest),
+  "requests.list": ref(() => CHECKS.ListRequestsRequest),
+  "requests.get": ref(() => CHECKS.GetRequestRequest),
+  "requests.openSet": ref(() => CHECKS.OpenSetRequest),
+  "requests.preview": ref(() => CHECKS.PreviewRequest),
+  "plans.get": ref(() => CHECKS.GetPlanRequest),
+  "items.get": ref(() => CHECKS.GetItemRequest),
   "items.list": ref(() => CHECKS.ListItemsRequest),
-  "workspaces.tasks.create": ref(() => CHECKS.CreateTaskWorktreeRequest),
-  "workspaces.tasks.list": ref(() => CHECKS.TaskWorktreeCatalogRequest),
-  "workspaces.tasks.handoff.preview": ref(() => CHECKS.TaskWorktreeRequest),
-  "workspaces.tasks.handoff.apply": ref(() => CHECKS.ApplyWorktreeHandoffRequest),
-  "workspaces.tasks.release": ref(() => CHECKS.TaskWorktreeRequest),
+  "items.result": ref(() => CHECKS.GetItemRequest),
+  "items.results": ref(() => CHECKS.ListResultsRequest),
+  "inputs.get": ref(() => CHECKS.GetInputRequest),
+  "inputs.list": ref(() => CHECKS.ListInputsRequest),
+  "tasks.create": ref(() => CHECKS.CreateTaskWorktreeRequest),
+  "tasks.list": ref(() => CHECKS.TaskWorktreeCatalogRequest),
+  "tasks.previewHandoff": ref(() => CHECKS.TaskWorktreeRequest),
+  "tasks.handoff": ref(() => CHECKS.ApplyWorktreeHandoffRequest),
+  "tasks.release": ref(() => CHECKS.TaskWorktreeRequest),
   "workspaces.resolve": ref(() => CHECKS.ResolveWorkspaceRequest),
-  "workspaces.list": object({}, []),
-  "workspace.checkout.get": ref(() => CHECKS.WorkspaceQuery),
-  "workspace.changes.list": ref(() => CHECKS.WorkspaceQuery),
-  "workspace.diff.get": ref(() => CHECKS.GetDiffRequest),
-  "workspace.files.search": ref(() => CHECKS.GrepRequest),
-  "workspace.files.list": ref(() => CHECKS.ListFilesRequest),
-  "workspace.files.read": ref(() => CHECKS.ReadFileRequest),
-  "runtime.subscribe": ref(() => CHECKS.RuntimeSubscribeRequest),
-  "skills.discovered.list": ref(() => CHECKS.WorkspaceQuery),
-  "skills.discovered.get": ref(() => CHECKS.SkillDetailRequest),
-  "skills.library.list": object({}, []),
+  "workspaces.list": ref(() => CHECKS.ListWorkspacesRequest),
+  "workspaces.checkout": ref(() => CHECKS.WorkspaceQuery),
+  "changes.list": ref(() => CHECKS.WorkspaceQuery),
+  "changes.diff": ref(() => CHECKS.GetDiffRequest),
+  "files.search": ref(() => CHECKS.GrepRequest),
+  "files.list": ref(() => CHECKS.ListFilesRequest),
+  "files.read": ref(() => CHECKS.ReadFileRequest),
+  "runtime.watch": ref(() => CHECKS.RuntimeSubscribeRequest),
+  "skills.discover": ref(() => CHECKS.WorkspaceQuery),
+  "skills.get": ref(() => CHECKS.SkillDetailRequest),
+  "skills.library": object({}, []),
   "skills.library.archive": ref(() => CHECKS.SkillNameRequest),
   "skills.library.restore": ref(() => CHECKS.SkillNameRequest),
-  "skills.proposals.list": ref(() => CHECKS.WorkspaceQuery),
+  "skills.proposals": ref(() => CHECKS.WorkspaceQuery),
   "skills.proposals.approve": ref(() => CHECKS.SkillProposalRef),
   "skills.proposals.reject": ref(() => CHECKS.SkillProposalRef),
-  "agentDocs.list": ref(() => CHECKS.WorkspaceQuery),
-  "mcp.tools.exposure": ref(() => CHECKS.MCPServerRequest),
-  "mcp.tools.setExposure": ref(() => CHECKS.SetMCPToolExposureRequest),
-  "mcp.servers.list": object({}, []),
-  "mcp.servers.create": ref(() => CHECKS.MCPServerCandidate),
-  "mcp.servers.update": ref(() => CHECKS.UpdateMCPServerRequest),
-  "mcp.servers.delete": ref(() => CHECKS.MCPDirectoryTarget),
-  "mcp.servers.test": ref(() => CHECKS.MCPServerCandidate),
-  "mcp.tools.list": ref(() => CHECKS.MCPListToolsRequest),
-  "mcp.servers.reconnect": ref(() => CHECKS.MCPServerRequest),
-  "mcp.authorizationAttempts.create": ref(() => CHECKS.CreateMCPAuthorizationAttemptRequest),
-  "mcp.authorizationAttempts.get": ref(() => CHECKS.MCPAuthorizationAttemptRef),
-  "plugins.openBrowserRealm": ref(() => CHECKS.OpenPluginBrowserRealmRequest),
-  "plugins.acquireComponent": ref(() => CHECKS.AcquirePluginComponentRequest),
-  "plugins.closeBrowserRealm": ref(() => CHECKS.ClosePluginBrowserRealmRequest),
+  "guidance.list": ref(() => CHECKS.WorkspaceQuery),
+  "mcp.exposure": ref(() => CHECKS.MCPServerRequest),
+  "mcp.setExposure": ref(() => CHECKS.SetMCPToolExposureRequest),
+  "mcp.servers": object({}, []),
+  "mcp.create": ref(() => CHECKS.MCPServerCandidate),
+  "mcp.update": ref(() => CHECKS.UpdateMCPServerRequest),
+  "mcp.delete": ref(() => CHECKS.MCPDirectoryTarget),
+  "mcp.test": ref(() => CHECKS.MCPServerCandidate),
+  "mcp.tools": ref(() => CHECKS.MCPListToolsRequest),
+  "mcp.reconnect": ref(() => CHECKS.MCPServerRequest),
+  "mcp.authorize": ref(() => CHECKS.CreateMCPAuthorizationAttemptRequest),
+  "mcp.authorization": ref(() => CHECKS.MCPAuthorizationAttemptRef),
+  "host.openRealm": ref(() => CHECKS.OpenPluginBrowserRealmRequest),
+  "host.acquire": ref(() => CHECKS.AcquirePluginComponentRequest),
+  "host.seal": ref(() => CHECKS.ClosePluginBrowserRealmRequest),
   "plugins.getCommand": ref(() => CHECKS.PluginCommandRequest),
-  "plugins.retireCommand": ref(() => CHECKS.PluginCommandRequest),
   "plugins.stream": ref(() => CHECKS.CallPluginRequest),
-  "plugins.notifyChange": ref(() => CHECKS.PluginChangeNotice),
-  "plugins.readResource": ref(() => CHECKS.ReadPluginResourceRequest),
-  "plugins.readLocale": ref(() => CHECKS.ReadPluginLocaleRequest),
-  "plugins.resolvePoint": ref(() => CHECKS.ResolvePluginPointRequest),
-  "plugins.resolveRequirements": ref(() => CHECKS.ResolvePluginRequirementsRequest),
+  "host.invalidate": ref(() => CHECKS.PluginChangeNotice),
+  "plugins.asset": ref(() => CHECKS.ReadPluginResourceRequest),
+  "plugins.locale": ref(() => CHECKS.ReadPluginLocaleRequest),
+  "bindings.point": ref(() => CHECKS.ResolvePluginPointRequest),
+  "bindings.resolve": ref(() => CHECKS.ResolveBindingsRequest),
   "plugins.call": ref(() => CHECKS.CallPluginRequest),
-  "plugins.listProviders": object({}, []),
-  "plugins.selectProvider": ref(() => CHECKS.SelectPluginProviderRequest),
-  "plugins.listCompositions": object({}, []),
-  "plugins.setComposition": ref(() => CHECKS.SetPluginCompositionRequest),
-  "plugins.resolveComposition": ref(() => CHECKS.ResolvePluginCompositionRequest),
-  "plugins.listBrowserRetention": object({}, []),
+  "bindings.roles": object({}, []),
+  "bindings.choose": ref(() => CHECKS.SelectPluginProviderRequest),
+  "bindings.compositions": object({}, []),
+  "bindings.compose": ref(() => CHECKS.SetPluginCompositionRequest),
+  "plugins.retention": object({}, []),
+  "plugins.contract": ref(() => CHECKS.GetPluginContractRequest),
+  "plugins.release": ref(() => CHECKS.ReleaseID),
   "plugins.list": object({}, []),
   "plugins.install": ref(() => CHECKS.InstallPluginRequest),
   "plugins.stage": ref(() => CHECKS.StagePluginRequest),
   "plugins.select": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.setReleaseTracking": ref(() => CHECKS.SetPluginReleaseTrackingRequest),
+  "plugins.track": ref(() => CHECKS.SetPluginReleaseTrackingRequest),
   "plugins.configure": ref(() => CHECKS.ConfigurePluginRequest),
-  "plugins.setEnablement": ref(() => CHECKS.SetPluginEnablementRequest),
+  "plugins.setEnabled": ref(() => CHECKS.SetPluginEnablementRequest),
   "plugins.uninstall": ref(() => CHECKS.PluginRequest),
   "hooks.list": ref(() => CHECKS.ListHooksRequest),
   "hooks.setTrust": ref(() => CHECKS.SetHookTrustRequest),
-  "approval.setRule": ref(() => CHECKS.SetApprovalRuleRequest),
-  "approval.getMode": object({}, []),
-  "approval.getSessionMode": ref(() => CHECKS.GetSessionRequest),
-  "approval.setPlanMode": ref(() => CHECKS.SetPlanModeRequest),
-  "approval.setMode": ref(() => CHECKS.SetApprovalModeRequest),
-  "approval.listRules": ref(() => CHECKS.ListApprovalRulesRequest),
-  "approval.forgetRule": ref(() => CHECKS.ForgetApprovalRuleRequest),
+  "rules.put": ref(() => CHECKS.PutRuleRequest),
+  "policy.get": object({}, []),
+  "policy.effective": ref(() => CHECKS.GetSessionRequest),
+  "policy.setPlanMode": ref(() => CHECKS.SetPlanModeRequest),
+  "policy.setMode": ref(() => CHECKS.SetApprovalModeRequest),
+  "rules.list": ref(() => CHECKS.ListRulesRequest),
+  "rules.remove": ref(() => CHECKS.RemoveRuleRequest),
   "goals.start": ref(() => CHECKS.StartGoalRequest),
-  "goals.update": ref(() => CHECKS.UpdateGoalRequest),
+  "goals.revise": ref(() => CHECKS.UpdateGoalRequest),
   "goals.clear": ref(() => CHECKS.GoalTarget),
   "goals.get": ref(() => CHECKS.GetGoalRequest),
   "goals.stop": ref(() => CHECKS.GoalTarget),
@@ -5555,133 +6507,141 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "providers.update": ref(() => CHECKS.UpdateProviderRequest),
   "providers.test": ref(() => CHECKS.TestProviderRequest),
   "models.list": ref(() => CHECKS.ListModelsRequest),
-  "models.getUtilityRole": object({}, []),
-  "models.setUtilityRole": ref(() => CHECKS.UtilityRole),
-  "models.getEmbeddingRole": object({}, []),
-  "models.setEmbeddingRole": ref(() => CHECKS.EmbeddingRole),
-  "tools.list": object({}, []),
-  "tools.invoke": ref(() => CHECKS.InvokeToolRequest),
-  "usage.session": ref(() => CHECKS.SessionUsageRequest),
-  "usage.summary": ref(() => CHECKS.UsageSummaryRequest),
-  "feedback.create": ref(() => CHECKS.FeedbackRequest),
+  "models.role": ref(() => CHECKS.GetModelRoleRequest),
+  "models.setRole": ref(() => CHECKS.RoleModel),
+  "tools.list": ref(() => CHECKS.ListToolsRequest),
+  "tools.inspect": ref(() => CHECKS.InspectToolRequest),
+  "usage.report": ref(() => CHECKS.UsageReportRequest),
+  "feedback.record": ref(() => CHECKS.FeedbackRequest),
 };
 
 /** Validate the request parameters carried by one registered method. */
 export function validateMethodParams(method: WireMethodName, value: unknown): WireViolation[] {
   const out: WireViolation[] = [];
-  METHOD_PARAMS[method](value, `${method}.params`, out, "request");
+  METHOD_PARAMS[method](value, `${method}.params`, out);
   return distinctViolations(out);
 }
 
 const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
-  "runtime.discover": ref(() => CHECKS.DiscoverResponse),
-  "sessions.shells.list": ref(() => CHECKS.ListOfSessionShell),
-  "sessions.shells.subscribe": ref(() => CHECKS.SessionShellRequest),
-  "sessions.shells.stop": object({}, []),
-  "sessions.shells.release": object({}, []),
-  "sessions.trajectory": ref(() => CHECKS.PageOfTrajectoryEntry),
+  "runtime.describe": ref(() => CHECKS.DiscoverResponse),
+  "commands.get": ref(() => CHECKS.CommandLookup),
+  "commands.retire": ref(() => CHECKS.Retirement),
+  "shells.list": ref(() => CHECKS.ListOfSessionShell),
+  "shells.watch": ref(() => CHECKS.SessionShellRequest),
+  "shells.stop": object({}, []),
+  "shells.release": object({}, []),
+  "trajectory.list": ref(() => CHECKS.PageOfTrajectoryEntry),
+  "sessions.setDefaults": ref(() => CHECKS.SessionDefaults),
+  "sessions.setFavorite": ref(() => CHECKS.Preferences),
   "sessions.exportTrajectory": ref(() => CHECKS.ExportTrajectoryResponse),
-  "sessions.list": ref(() => CHECKS.PageOfSession),
-  "sessions.get": ref(() => CHECKS.Session),
-  "sessions.snapshot": ref(() => CHECKS.SessionSnapshot),
-  "sessions.create": ref(() => CHECKS.Session),
+  "sessions.list": ref(() => CHECKS.PageOfSessionCard),
+  "sessions.get": ref(() => CHECKS.SessionInfo),
+  "sessions.snapshot": ref(() => CHECKS.SessionView),
+  "sessions.watch": ref(() => CHECKS.WatchStart),
+  "sessions.create": ref(() => CHECKS.SessionInfo),
   "sessions.update": ref(() => CHECKS.Session),
-  "sessions.delete": object({}, []),
-  "sessions.fork.preview": ref(() => CHECKS.SessionForkPreview),
-  "sessions.fork": ref(() => CHECKS.Session),
-  "sessions.rollback": ref(() => CHECKS.RollbackSessionResponse),
-  "sessions.export": ref(() => CHECKS.ExportSessionResponse),
-  "sessions.import": ref(() => CHECKS.ImportSessionResponse),
-  "projects.background.get": ref(() => CHECKS.ProjectBackgroundActivity),
-  "projects.background.setPolicy": ref(() => CHECKS.ProjectBackgroundPolicy),
+  "sessions.delete": ref(() => CHECKS.Removed),
+  "history.preview": ref(() => CHECKS.SessionForkPreview),
+  "history.fork": ref(() => CHECKS.Session),
+  "history.rollback": ref(() => CHECKS.RollbackSessionResponse),
+  "history.export": ref(() => CHECKS.ExportSessionResponse),
+  "history.restore": ref(() => CHECKS.ImportSessionResponse),
+  "projects.background": ref(() => CHECKS.ProjectBackgroundActivity),
+  "projects.setBackground": ref(() => CHECKS.ProjectBackgroundPolicy),
   "projects.list": ref(() => CHECKS.PageOfProject),
   "projects.get": ref(() => CHECKS.Project),
   "projects.create": ref(() => CHECKS.Project),
   "projects.update": ref(() => CHECKS.Project),
-  "modelInvocations.endpoints": ref(() => CHECKS.PageOfModelEndpointInvocation),
-  "modelInvocations.list": ref(() => CHECKS.PageOfModelInvocation),
-  "runs.start": ref(() => CHECKS.StartRunResponse),
-  "runs.resume": ref(() => CHECKS.ResumeRunResponse),
-  "runs.subscribe": ref(() => CHECKS.SubscribeRunResponse),
-  "runs.cancel": ref(() => CHECKS.CancelRunResponse),
-  "runs.steer": ref(() => CHECKS.SteerRunResponse),
-  "runs.get": ref(() => CHECKS.RunRef),
-  "runs.getAcceptance": ref(() => CHECKS.RunAcceptance),
-  "runs.list": ref(() => CHECKS.PageOfRunRef),
-  "interrupts.list": ref(() => CHECKS.PageOfPendingInterruptSet),
-  "plan.get": ref(() => CHECKS.Plan),
-  "items.list": ref(() => CHECKS.ListItemsResponse),
-  "workspaces.tasks.create": ref(() => CHECKS.TaskWorktree),
-  "workspaces.tasks.list": ref(() => CHECKS.TaskWorktreeCatalog),
-  "workspaces.tasks.handoff.preview": ref(() => CHECKS.WorktreeHandoff),
-  "workspaces.tasks.handoff.apply": ref(() => CHECKS.WorktreeHandoff),
-  "workspaces.tasks.release": object({}, []),
-  "workspaces.resolve": ref(() => CHECKS.WorkspaceInfo),
-  "workspaces.list": ref(() => CHECKS.ListOfWorkspaceSummary),
-  "workspace.checkout.get": ref(() => CHECKS.WorkspaceCheckoutResult),
-  "workspace.changes.list": ref(() => CHECKS.ListOfWorkspaceFileChange),
-  "workspace.diff.get": ref(() => CHECKS.Diff),
-  "workspace.files.search": ref(() => CHECKS.GrepResult),
-  "workspace.files.list": ref(() => CHECKS.FileListPage),
-  "workspace.files.read": ref(() => CHECKS.FileContent),
-  "runtime.subscribe": ref(() => CHECKS.RuntimeSubscribeResponse),
-  "skills.discovered.list": ref(() => CHECKS.SkillDiscovery),
-  "skills.discovered.get": ref(() => CHECKS.SkillDetail),
-  "skills.library.list": ref(() => CHECKS.ListOfManagedSkill),
+  "invocations.attempts": ref(() => CHECKS.PageOfModelEndpointInvocation),
+  "invocations.list": ref(() => CHECKS.PageOfModelInvocation),
+  "runs.start": ref(() => CHECKS.Started),
+  "runs.respond": ref(() => CHECKS.Responded),
+  "runs.cancel": ref(() => CHECKS.Cancellation),
+  "runs.steer": ref(() => CHECKS.Delivery),
+  "runs.get": ref(() => CHECKS.RunDetail),
+  "runs.list": ref(() => CHECKS.PageOfRun),
+  "requests.list": ref(() => CHECKS.PageOfRequest),
+  "requests.get": ref(() => CHECKS.Request),
+  "requests.openSet": ref(() => CHECKS.AnswerSet),
+  "requests.preview": ref(() => CHECKS.ApprovalPreview),
+  "plans.get": nullable(ref(() => CHECKS.Plan)),
+  "items.get": ref(() => CHECKS.Item),
+  "items.list": ref(() => CHECKS.PageOfItem),
+  "items.result": ref(() => CHECKS.ResultRecord),
+  "items.results": ref(() => CHECKS.PageOfResultRecord),
+  "inputs.get": ref(() => CHECKS.InputRecord),
+  "inputs.list": ref(() => CHECKS.PageOfDelivery),
+  "tasks.create": ref(() => CHECKS.TaskWorktree),
+  "tasks.list": ref(() => CHECKS.TaskWorktreeCatalog),
+  "tasks.previewHandoff": ref(() => CHECKS.WorktreeHandoff),
+  "tasks.handoff": ref(() => CHECKS.WorktreeHandoff),
+  "tasks.release": object({}, []),
+  "workspaces.resolve": ref(() => CHECKS.Workspace),
+  "workspaces.list": ref(() => CHECKS.PageOfWorkspace),
+  "workspaces.checkout": ref(() => CHECKS.WorkspaceCheckoutResult),
+  "changes.list": ref(() => CHECKS.ListOfWorkspaceFileChange),
+  "changes.diff": ref(() => CHECKS.Diff),
+  "files.search": ref(() => CHECKS.GrepResult),
+  "files.list": ref(() => CHECKS.FileListPage),
+  "files.read": ref(() => CHECKS.FileContent),
+  "runtime.watch": ref(() => CHECKS.RuntimeSubscribeResponse),
+  "skills.discover": ref(() => CHECKS.SkillDiscovery),
+  "skills.get": ref(() => CHECKS.SkillDetail),
+  "skills.library": ref(() => CHECKS.ListOfManagedSkill),
   "skills.library.archive": object({}, []),
   "skills.library.restore": object({}, []),
-  "skills.proposals.list": ref(() => CHECKS.ListOfSkillProposal),
+  "skills.proposals": ref(() => CHECKS.ListOfSkillProposal),
   "skills.proposals.approve": object({}, []),
   "skills.proposals.reject": object({}, []),
-  "agentDocs.list": ref(() => CHECKS.ListOfAgentDoc),
-  "mcp.tools.exposure": ref(() => CHECKS.MCPToolExposure),
-  "mcp.tools.setExposure": object({}, []),
-  "mcp.servers.list": ref(() => CHECKS.ListOfMCPServer),
-  "mcp.servers.create": object({}, []),
-  "mcp.servers.update": object({}, []),
-  "mcp.servers.delete": object({}, []),
-  "mcp.servers.test": ref(() => CHECKS.MCPTestResult),
-  "mcp.tools.list": ref(() => CHECKS.ListOfMCPTool),
-  "mcp.servers.reconnect": object({}, []),
-  "mcp.authorizationAttempts.create": ref(() => CHECKS.MCPAuthorizationAttemptRef),
-  "mcp.authorizationAttempts.get": ref(() => CHECKS.MCPAuthorizationAttempt),
-  "plugins.openBrowserRealm": ref(() => CHECKS.PluginBrowserSession),
-  "plugins.acquireComponent": ref(() => CHECKS.PluginBrowserUseGrant),
-  "plugins.closeBrowserRealm": object({}, []),
+  "guidance.list": ref(() => CHECKS.ListOfAgentDoc),
+  "mcp.exposure": ref(() => CHECKS.MCPToolExposure),
+  "mcp.setExposure": object({}, []),
+  "mcp.servers": ref(() => CHECKS.ListOfMCPServer),
+  "mcp.create": object({}, []),
+  "mcp.update": object({}, []),
+  "mcp.delete": object({}, []),
+  "mcp.test": ref(() => CHECKS.MCPTestResult),
+  "mcp.tools": ref(() => CHECKS.ListOfMCPTool),
+  "mcp.reconnect": object({}, []),
+  "mcp.authorize": ref(() => CHECKS.MCPAuthorizationAttemptRef),
+  "mcp.authorization": ref(() => CHECKS.MCPAuthorizationAttempt),
+  "host.openRealm": ref(() => CHECKS.PluginBrowserSession),
+  "host.acquire": ref(() => CHECKS.PluginBrowserUseGrant),
+  "host.seal": object({}, []),
   "plugins.getCommand": ref(() => CHECKS.CallPluginRequest),
-  "plugins.retireCommand": object({}, []),
   "plugins.stream": object({}, []),
-  "plugins.notifyChange": object({}, []),
-  "plugins.readResource": ref(() => CHECKS.PluginResource),
-  "plugins.readLocale": ref(() => CHECKS.PluginLocaleCatalog),
-  "plugins.resolvePoint": ref(() => CHECKS.ListOfPluginPointBinding),
-  "plugins.resolveRequirements": ref(() => CHECKS.ListOfPluginCollaborator),
+  "host.invalidate": object({}, []),
+  "plugins.asset": ref(() => CHECKS.PluginResource),
+  "plugins.locale": ref(() => CHECKS.PluginLocaleCatalog),
+  "bindings.point": ref(() => CHECKS.ListOfPluginPointBinding),
+  "bindings.resolve": ref(() => CHECKS.Resolved),
   "plugins.call": ref(() => CHECKS.CallPluginResponse),
-  "plugins.listProviders": ref(() => CHECKS.ListOfPluginProviderSelection),
-  "plugins.selectProvider": ref(() => CHECKS.PluginProviderSelection),
-  "plugins.listCompositions": ref(() => CHECKS.ListOfPluginComposition),
-  "plugins.setComposition": ref(() => CHECKS.PluginComposition),
-  "plugins.resolveComposition": ref(() => CHECKS.ListOfPluginOperationBinding),
-  "plugins.listBrowserRetention": ref(() => CHECKS.ListOfPluginBrowserRetention),
+  "bindings.roles": ref(() => CHECKS.ListOfPluginProviderSelection),
+  "bindings.choose": ref(() => CHECKS.PluginProviderSelection),
+  "bindings.compositions": ref(() => CHECKS.ListOfPluginComposition),
+  "bindings.compose": ref(() => CHECKS.PluginComposition),
+  "plugins.retention": ref(() => CHECKS.ListOfPluginBrowserRetention),
+  "plugins.contract": ref(() => CHECKS.ContractDoc),
+  "plugins.release": ref(() => CHECKS.Release),
   "plugins.list": ref(() => CHECKS.ListOfPluginInstallation),
   "plugins.install": ref(() => CHECKS.PluginReleaseRef),
   "plugins.stage": ref(() => CHECKS.PluginReleaseRef),
   "plugins.select": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.setReleaseTracking": ref(() => CHECKS.PluginReleaseTracking),
+  "plugins.track": ref(() => CHECKS.PluginReleaseTracking),
   "plugins.configure": ref(() => CHECKS.PluginReleaseRef),
-  "plugins.setEnablement": ref(() => CHECKS.PluginEnablement),
+  "plugins.setEnabled": ref(() => CHECKS.PluginEnablement),
   "plugins.uninstall": object({}, []),
   "hooks.list": ref(() => CHECKS.HooksListResult),
   "hooks.setTrust": object({}, []),
-  "approval.setRule": object({}, []),
-  "approval.getMode": ref(() => CHECKS.ApprovalModeResult),
-  "approval.getSessionMode": ref(() => CHECKS.SessionApprovalModeResult),
-  "approval.setPlanMode": object({}, []),
-  "approval.setMode": ref(() => CHECKS.ApprovalModeResult),
-  "approval.listRules": ref(() => CHECKS.ListApprovalRulesResult),
-  "approval.forgetRule": object({}, []),
+  "rules.put": ref(() => CHECKS.Rule),
+  "policy.get": ref(() => CHECKS.Policy),
+  "policy.effective": ref(() => CHECKS.EffectiveMode),
+  "policy.setPlanMode": ref(() => CHECKS.EffectiveMode),
+  "policy.setMode": ref(() => CHECKS.Policy),
+  "rules.list": ref(() => CHECKS.RuleSet),
+  "rules.remove": ref(() => CHECKS.Removed),
   "goals.start": ref(() => CHECKS.Goal),
-  "goals.update": ref(() => CHECKS.Goal),
+  "goals.revise": ref(() => CHECKS.Goal),
   "goals.clear": object({}, []),
   "goals.get": nullable(ref(() => CHECKS.Goal)),
   "goals.stop": object({}, []),
@@ -5690,15 +6650,12 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "providers.update": ref(() => CHECKS.Provider),
   "providers.test": ref(() => CHECKS.ProviderTestResult),
   "models.list": ref(() => CHECKS.ListOfModel),
-  "models.getUtilityRole": ref(() => CHECKS.UtilityRole),
-  "models.setUtilityRole": ref(() => CHECKS.UtilityRole),
-  "models.getEmbeddingRole": ref(() => CHECKS.EmbeddingRole),
-  "models.setEmbeddingRole": ref(() => CHECKS.EmbeddingRole),
-  "tools.list": ref(() => CHECKS.ListOfToolSpec),
-  "tools.invoke": anything(),
-  "usage.session": ref(() => CHECKS.SessionUsage),
-  "usage.summary": ref(() => CHECKS.UsageSummary),
-  "feedback.create": object({}, []),
+  "models.role": ref(() => CHECKS.RoleModel),
+  "models.setRole": ref(() => CHECKS.RoleModel),
+  "tools.list": ref(() => CHECKS.PageOfTool),
+  "tools.inspect": ref(() => CHECKS.Diagnostic),
+  "usage.report": ref(() => CHECKS.UsageReport),
+  "feedback.record": object({}, []),
 };
 
 /** Validate the success result carried by one registered method. */
@@ -5736,18 +6693,24 @@ export function projectHTTPSidecarResponse(endpoint: Wire.HTTPSidecarEndpointNam
 
 /** The validated params carried by each downstream notification. */
 export interface WireNotificationParams {
+  "session.preview": Wire.PreviewDelta;
+  "session.previewEnd": Wire.PreviewEnd;
+  "session.change": Wire.ViewChange;
+  "session.reset": Wire.SessionReset;
   "notifications.shell.output": Wire.SessionShellOutput;
   "notifications.plugin.stream": Wire.PluginStreamEvent;
-  "notifications.run.event": Wire.RunEvent;
   "notifications.runtime.event": Wire.RuntimeEventNotification;
 }
 
 export type WireNotificationName = keyof WireNotificationParams;
 
 const NOTIFICATION_PARAMS: Record<WireNotificationName, WireCheck> = {
+  "session.preview": ref(() => CHECKS.PreviewDelta),
+  "session.previewEnd": ref(() => CHECKS.PreviewEnd),
+  "session.change": ref(() => CHECKS.ViewChange),
+  "session.reset": ref(() => CHECKS.SessionReset),
   "notifications.shell.output": ref(() => CHECKS.SessionShellOutput),
   "notifications.plugin.stream": ref(() => CHECKS.PluginStreamEvent),
-  "notifications.run.event": ref(() => CHECKS.RunEvent),
   "notifications.runtime.event": ref(() => CHECKS.RuntimeEventNotification),
 };
 
@@ -5771,11 +6734,11 @@ export function projectNotificationParams(method: WireNotificationName, value: u
  * list when it satisfies it.
  *
  * Paths are rooted at the type's own name, so a report reads
- * `RunEvent.event.outcome.type`.
+ * `Run.outcome.kind`.
  */
-export function validateWire(type: WireTypeName, value: unknown, boundary?: "request"): WireViolation[] {
+export function validateWire(type: WireTypeName, value: unknown): WireViolation[] {
   const out: WireViolation[] = [];
-  CHECKS[type](value, type, out, boundary);
+  CHECKS[type](value, type, out);
   return distinctViolations(out);
 }
 

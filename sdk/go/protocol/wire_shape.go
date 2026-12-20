@@ -17,6 +17,7 @@ type WireField struct {
 	Type     reflect.Type
 	GoName   string
 	Optional bool
+	Nullable bool
 }
 
 func WireBaseType(t reflect.Type) reflect.Type {
@@ -227,7 +228,18 @@ func wireMember(owner reflect.Type, field reflect.StructField, visiting map[refl
 		if name == "" {
 			name = field.Name
 		}
-		return []WireField{{Name: name, Type: field.Type, GoName: field.Name, Optional: options != ""}}, nil, nil
+		if field.Type.Implements(reflect.TypeFor[wirePatch]()) {
+			if options != "omitzero" {
+				return nil, nil, fmt.Errorf("protocol: patch field %s must omit absent values", field.Name)
+			}
+			patch := reflect.Zero(field.Type).Interface().(wirePatch)
+			return []WireField{{Name: name, Type: reflect.TypeOf(patch.patchValue()), GoName: field.Name, Optional: true, Nullable: true}}, nil, nil
+		}
+		nullable := field.Tag.Get("wire") == "nullable"
+		if nullable && field.Type.Kind() != reflect.Pointer {
+			return nil, nil, fmt.Errorf("protocol: nullable field %s must be a pointer", field.Name)
+		}
+		return []WireField{{Name: name, Type: field.Type, GoName: field.Name, Optional: options != "", Nullable: nullable}}, nil, nil
 	}
 	base := field.Type
 	if base.Kind() == reflect.Pointer {

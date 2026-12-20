@@ -32,7 +32,7 @@ func (c *Cancellations) cancelWaitingChild(
 			sess.Workspace().Path(),
 		)
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 
 	cleanupCtx, cancelCleanup := runCleanupContext(ctx)
 	defer cancelCleanup()
@@ -86,7 +86,7 @@ func (c *Cancellations) cancelWaitingChild(
 		plan,
 		transformation,
 		prepared,
-		&runAdmission,
+		runAdmission,
 		cmd.Receipt,
 	)
 }
@@ -156,7 +156,7 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 	plan waitingCancellationPlan,
 	transformation waitingCancellationTransformation,
 	change waitingSubtreeChange,
-	runAdmission *ownership.RunAdmission,
+	runAdmission ownership.RunAdmission,
 	receipt CancellationReceipt,
 ) (CancelResult, error) {
 	segmentID := c.segments.newSegmentID()

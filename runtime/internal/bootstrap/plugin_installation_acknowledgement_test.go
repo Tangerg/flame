@@ -19,8 +19,7 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsInstall, request, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("installation succeeded with a refused receipt")
@@ -61,8 +60,7 @@ func TestPluginConfigurationCommitsWithItsOriginalAcknowledgement(t *testing.T) 
 	const key = "configure-original-disable"
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	failed := r.Endpoint().Invoke(t.Context(), delivery.PluginsConfigure, disable, protocol.CallMetadata{
-		IdempotencyKey: key, RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+		IdempotencyKey: key})
 	allowReceipt()
 	if failed.Failure == nil {
 		t.Fatal("configuration succeeded with a refused receipt")

@@ -20,9 +20,8 @@ import (
 // Only queues submitted from this terminal are eligible to advance without
 // attaching. A saved queue from an earlier visit still needs its usual review.
 type agentDelivery struct {
-	slot      operationSlot
-	attach    *agentDashboard
-	conflicts int
+	slot   operationSlot
+	attach *agentDashboard
 }
 
 func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, attach bool) error {
@@ -106,14 +105,8 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 		return
 	}
 	delivery := b.deliveries[id]
-	conflicts := delivery.conflicts
 	// A change supersedes a pending status read, never an admitted Start.
 	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (conversation.SessionSnapshot, error) {
-		if conflicts > 0 {
-			if err := runtimeRecoveryBackoff.Wait(ctx, conflicts); err != nil {
-				return conversation.SessionSnapshot{}, err
-			}
-		}
 		return b.runtime.GetSession(ctx, id)
 	}, func(snapshot conversation.SessionSnapshot, err error) {
 		if err != nil {
@@ -124,7 +117,6 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 			b.startAgentTurn(id)
 			return
 		}
-		delivery.conflicts = 0
 		b.attachAfterSend(id, delivery)
 	})
 }
@@ -180,11 +172,9 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 			err = errors.Join(err, settleErr)
 		} else if !mutation.OutcomeUnknown(err) {
 			requeueErr := queue.RequeueDispatch(id, command.CommandID)
-			// Runtime can publish the idle snapshot before releasing admission.
-			// Only a definitive refusal lets the FIFO head try again after refetch.
-			if requeueErr == nil && command.Opening == nil &&
-				(errors.Is(err, conversation.ErrSessionBusy) || errors.Is(err, conversation.ErrSessionHasActiveRun)) {
-				delivery.conflicts++
+			// Another client can start a Run after the status read. Recheck
+			// once so its completion cannot fall in the observation gap.
+			if requeueErr == nil && command.Opening == nil && errors.Is(err, conversation.ErrSessionHasActiveRun) {
 				b.checkAgentQueue(id)
 				return
 			}
@@ -199,7 +189,6 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 			label = "agent dispatched"
 		}
 		b.catalogNotice(label + " · " + shortIdentity(id))
-		delivery.conflicts = 0
 		b.refreshOpenCatalog()
 		if _, more := queue.Head(id); more {
 			b.checkAgentQueue(id)
@@ -236,14 +225,14 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 	return nil
 }
 
-func (a *app) stopAgentRun(runID, reason string) {
+func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	b := a.sessions
 	guard, err := b.replayPolicy.NewGuard()
 	if err != nil {
 		b.catalogNotice(err.Error())
 		return
 	}
-	request := conversation.CancelRun{CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
+	request := conversation.CancelRun{SessionKey: session.Key(), CommandID: mutation.NewCommandID(), RunID: runID, Reason: reason}
 	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, a.runs.submitCancellation(ctx, request, guard)
 	}, func(_ struct{}, err error) {
@@ -253,7 +242,7 @@ func (a *app) stopAgentRun(runID, reason string) {
 		case err != nil:
 			b.catalogNotice("could not stop run · " + err.Error())
 		default:
-			b.catalogNotice("run canceled · " + shortIdentity(runID))
+			b.catalogNotice("stop acknowledged · " + shortIdentity(runID))
 		}
 		b.refreshOpenCatalog()
 	}) {

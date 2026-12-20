@@ -37,15 +37,19 @@ provider selected for human commands. Disable the installation to stop new
 admissions. Re-enable the same installation to recover its private state.
 
 `PLUGIN_DATA/schedules.db` holds definitions, cursors and pending work.
+Explicit working directories are resolved when a schedule is saved. Each
+occurrence captures the same workspace ID. A missing or replaced directory
+requires a new selection. Use a fresh plugin store with this schema.
 A cron occurrence uses the schedule ID and due time. A manual firing uses
 the original command. Both capture instructions, model selection, workspace,
-caller and stable execution identities before dispatch. Later edits cannot
+and caller before dispatch. Later edits cannot
 change an admitted firing. Each manual capture references one original
 command. The worker selects only captures with no command reply. Settling the
 reply updates the catalog in the same transaction, including after restart.
 
 Runtime accepts a Session and Run together and retains that acceptance after
-deletion. A lost response is reconciled against those same identities.
+deletion. Only Runtime assigns these identities. A lost reply is recovered
+from the original command receipt through `commands.get`.
 A definite cron refusal for an unavailable workspace settles that occurrence
 and lets the next one use the current definition. Uncertainty keeps the
 original occurrence pending. Do not create a replacement command to recover it.

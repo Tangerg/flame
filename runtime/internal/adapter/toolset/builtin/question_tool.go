@@ -6,6 +6,7 @@ import (
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -13,8 +14,8 @@ import (
 )
 
 type questionPlan struct {
-	fields []transcript.QuestionField
-	answer func([][]string) (string, error)
+	question transcript.Question
+	answer   func(run.QuestionAnswer) (string, error)
 }
 
 type questionTool[Args any] struct {
@@ -57,7 +58,7 @@ func (t *questionTool[Args]) Call(ctx context.Context, invocation toolcontract.I
 	if err != nil {
 		return toolcontract.Result{}, fmt.Errorf("%s: admitted arguments: %w", t.definition.Name, err)
 	}
-	prompt := runs.QuestionPrompt{ToolName: t.definition.Name, Arguments: arguments, Fields: plan.fields}
+	prompt := runs.QuestionPrompt{ToolName: t.definition.Name, Arguments: arguments, Fields: plan.question.Fields, Review: plan.question.Review}
 	continued, ok := invocation.Continuation()
 	if !ok {
 		if err := prompt.Validate(); err != nil {
@@ -70,11 +71,11 @@ func (t *questionTool[Args]) Call(ctx context.Context, invocation toolcontract.I
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	answered := transcript.Question{Fields: plan.fields, Answers: resolution.Question().Answers()}
-	if err := answered.Validate(); err != nil {
-		return toolcontract.Result{}, fmt.Errorf("%s: restored answer: %w", t.definition.Name, err)
+	answer := resolution.Question()
+	if (plan.question.Review != nil) != (answer.Review() != nil) {
+		return toolcontract.Result{}, fmt.Errorf("%s: answer differs from the requested review", t.definition.Name)
 	}
-	text, err := plan.answer(answered.Answers)
+	text, err := plan.answer(*answer)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}

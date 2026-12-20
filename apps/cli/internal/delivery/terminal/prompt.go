@@ -354,10 +354,10 @@ func (p *promptView) drawFooter(frame scene.Frame, showSearch bool, review revie
 	}
 	modes := p.approvals.current
 	style := p.theme.Muted
-	switch modes.session {
-	case protocol.SessionApprovalModePlan, protocol.SessionApprovalModeAuto:
+	switch modes.selected() {
+	case "plan", string(protocol.ApprovalModeAuto):
 		style = p.theme.Accent
-	case protocol.SessionApprovalModeYolo:
+	case string(protocol.ApprovalModeYolo):
 		style = p.theme.Warning
 	}
 	add(approvalMode, firstKey(p.keys, approvalMode)+" "+modes.label(), style)

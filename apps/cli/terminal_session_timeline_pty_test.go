@@ -127,7 +127,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = client.ImportSession(t.Context(), protocol.ImportSessionRequest{Artifact: artifact}, protocol.CommandOptions{
-		IdempotencyNamespace: discovery.Capabilities.Limits.Idempotency.Namespace, IdempotencyKey: "timeline-history",
+		IdempotencyNamespace: discovery.Scope, IdempotencyKey: "timeline-history",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "\x1b[B\r")
 	waitForVisibleTerminalText(t, terminal, "2 runs removed", "reattach 2 inline images", evidenceLabel)
-	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeDescendants: true}, childRuns)
+	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true}, childRuns)
 	if err != nil {
 		t.Fatal(err)
 	}

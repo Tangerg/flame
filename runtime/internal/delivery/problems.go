@@ -10,7 +10,7 @@ import (
 )
 
 func pluginProviderErrors(other ...string) []string {
-	return append([]string{protocol.ErrPluginUnavailable.Error(), protocol.ErrPluginStale.Error()}, other...)
+	return append([]string{protocol.ErrPluginUnavailable.Error(), protocol.ErrSourceChanged.Error()}, other...)
 }
 
 func runtimeProduced(detail string, cause error) protocol.Failure {

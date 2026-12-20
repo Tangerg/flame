@@ -66,8 +66,7 @@ func ValidateEvent(event Event) error {
 	case BlockCompleted:
 		return item.Block.validateLifecycle(true)
 	case PlanChanged:
-		_, err := committedPlanState(&item.Plan)
-		return err
+		return validatePlan(item.Plan)
 	case SegmentFinished:
 		return item.validate()
 	case nil:

@@ -1,9 +1,18 @@
 {
+  "sessionId": "ses_01",
+  "historyId": "hist_01",
   "id": "item_14",
   "runId": "run_01",
-  "status": "completed",
+  "ordinal": "4",
+  "revision": "1",
+  "kind": "compaction",
+  "state": "settled",
   "createdAt": "2026-07-07T10:00:00Z",
-  "type": "compaction",
-  "summary": "Summarized 8 earlier messages into a context note.",
-  "droppedMessages": 8
+  "finishedAt": "2026-07-07T10:00:00Z",
+  "body": {
+    "type": "compaction",
+    "throughItemId": "item_13",
+    "summary": "Summarized 8 earlier messages into a context note.",
+    "reason": "context_limit"
+  }
 }

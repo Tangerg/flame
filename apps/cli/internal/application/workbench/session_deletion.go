@@ -13,26 +13,18 @@ import (
 )
 
 type PendingSessionDeletion struct {
-	CommandID authoring.CommandID   `json:"commandId"`
-	SessionID string                `json:"sessionId"`
-	Replay    authoring.ReplayGuard `json:"replay"`
+	conversation.DeleteSession
+	Replay authoring.ReplayGuard `json:"replay"`
 }
 
 func (p PendingSessionDeletion) validate() error {
-	if err := protocol.ValidateSessionID(p.SessionID); err != nil {
-		return fmt.Errorf("session deletion: %w", err)
-	}
-	if err := p.CommandID.Validate(); err != nil {
-		return fmt.Errorf("session deletion command: %w", err)
-	}
-	if err := p.Replay.Validate(); err != nil {
+	if err := p.DeleteSession.Validate(); err != nil {
 		return err
 	}
-	return nil
-}
-
-func (p PendingSessionDeletion) Request() conversation.DeleteSession {
-	return conversation.DeleteSession{CommandID: p.CommandID, SessionID: p.SessionID}
+	if err := p.CommandID.Validate(); err != nil {
+		return err
+	}
+	return p.Replay.Validate()
 }
 
 func (s *Store) loadSessionDeletions() error {
@@ -61,8 +53,8 @@ func (s *Store) PendingSessionDeletion(sessionID string) (PendingSessionDeletion
 
 func (s *Store) StageSessionDeletion(request conversation.DeleteSession, replayGuard authoring.ReplayGuard) (PendingSessionDeletion, error) {
 	pending := PendingSessionDeletion{
-		CommandID: request.CommandID, SessionID: request.SessionID,
-		Replay: replayGuard,
+		DeleteSession: request,
+		Replay:        replayGuard,
 	}
 	if err := pending.validate(); err != nil {
 		return PendingSessionDeletion{}, err

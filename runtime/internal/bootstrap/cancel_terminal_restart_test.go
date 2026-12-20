@@ -2,7 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
+
 	"reflect"
 	"testing"
 	"time"
@@ -43,15 +43,15 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			})}
 			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 			ctx := protocolLifecycleContext(t.Context())
-			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+			session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			started, stream, err := api.StartRun(ctx, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "finish this run"}}})
+			started, stream, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "finish this run"}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			events := collectRunEvents(stream)
+			events := stream
 			select {
 			case <-entered:
 			case <-time.After(lifecycleWaitBudget(t)):
@@ -61,9 +61,10 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			options := runCommandOptions(endpoint, "cancel-original", protocol.InterruptQuestion)
 
 			type result struct {
-				response *protocol.CancelRunResponse
+				response *protocol.Cancellation
 				err      error
 			}
+			stop := cancelRequest(t, api, started.RunID, "operator stopped")
 			cancelReady, deliverCancel, canceled := make(chan struct{}), make(chan struct{}), make(chan result, 1)
 			go func() {
 				close(cancelReady)
@@ -72,13 +73,13 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				case <-t.Context().Done():
 					return
 				}
-				response, err := endpoint.Call[protocol.CancelRunRequest, *protocol.CancelRunResponse](ctx, delivery.RunsCancel, protocol.CancelRunRequest{RunID: started.RunID, Reason: "operator stopped"}, options)
+				response, err := endpoint.Call[protocol.CancelRunRequest, *protocol.Cancellation](ctx, delivery.RunsCancel, stop, options)
 				canceled <- result{response, err}
 			}()
 			<-cancelReady
 			if naturalWins {
 				close(finish)
-				waitForRunEvents(t, events, "natural terminal")
+				awaitBoundary(t, events, "natural terminal")
 			}
 			close(deliverCancel)
 			var cancellation result
@@ -90,31 +91,31 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			outcome := runoutcome.Canceled
 			if naturalWins {
 				outcome = runoutcome.Completed
-				if cancellation.response != nil || !errors.Is(cancellation.err, protocol.ErrRunFinished) {
+				if cancellation.err != nil || cancellation.response == nil || cancellation.response.State != protocol.CancellationAlreadyEnded || cancellation.response.Outcome == nil || cancellation.response.Outcome.Kind != outcome {
 					t.Fatalf("natural winner became cancellation: %+v,%v", cancellation.response, cancellation.err)
 				}
 			} else {
-				if cancellation.err != nil || cancellation.response == nil || cancellation.response.Run.Outcome.Type != outcome {
+				if cancellation.err != nil || cancellation.response == nil || cancellation.response.Outcome.Kind != outcome {
 					t.Fatalf("cancel winner=%+v,%v", cancellation.response, cancellation.err)
 				}
-				waitForRunEvents(t, events, "canceled terminal")
+				awaitBoundary(t, events, "canceled terminal")
 			}
-			before, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-			if err != nil || before.Status != protocol.RunStatusFinished || before.Outcome.Type != outcome {
+			before, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil || before.Run.Status != protocol.RunStatusFinished || before.Run.Outcome.Kind != outcome {
 				t.Fatalf("terminal=%+v,%v", before, err)
 			}
-			if naturalWins && before.Outcome.Detail != "" {
-				t.Fatalf("cancel reason contaminated natural completion: %+v", before.Outcome)
+			if naturalWins && before.Run.Outcome.Detail != "" {
+				t.Fatalf("cancel reason contaminated natural completion: %+v", before.Run.Outcome)
 			}
-			if !naturalWins && (before.Outcome.Detail != "operator stopped" || len(before.Outcome.UnresolvedEffects) != 0) {
-				t.Fatalf("the abandoned model reply obscured the cancellation: %+v", before.Outcome)
+			if !naturalWins && (before.Run.Outcome.Detail != "operator stopped" || len(before.Run.Outcome.Unresolved) != 0) {
+				t.Fatalf("the abandoned model reply obscured the cancellation: %+v", before.Run.Outcome)
 			}
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}
 			_, cold, _ := openProtocolRuntime(t, newReplyStub("must not run"))
-			snapshot, err := cold.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID})
-			if err != nil || len(snapshot.Runs) != 1 || !reflect.DeepEqual(snapshot.Runs[0], *before) {
+			snapshot, err := cold.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil || !reflect.DeepEqual(snapshot, before) {
 				t.Fatalf("cold terminal changed: %+v,%v; original=%+v", snapshot, err, before)
 			}
 		})

@@ -83,7 +83,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 			}
 			return nil
 		},
-		Retained: cfg.stores.RetainsPluginContent,
+		Retained: cfg.stores.PluginReleases.RetainsContent,
 	})
 	if err != nil {
 		return nil, err

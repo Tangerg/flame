@@ -22,7 +22,6 @@ import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDat
 import {
   readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
-  toAgentSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { editAgentSession } from "@/features/agent/application/session/editSession";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
@@ -60,7 +59,7 @@ import {
   watchRuntimeEvents,
   within,
 } from "./observation";
-import { useRuntimeFixture } from "./fixture";
+import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import { openWebComposer, openWebSession } from "./webSessionFixture";
 import { faultUnaryResponse } from "./transportFaults";
@@ -73,8 +72,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     packages: ["goals", "memory", "plans", "providers", "schedules", "skills"],
   });
   const selectCompaction = async () => {
-    const { data } = await fixture.client.plugins.list();
-    const plans = data.find((item) => item.selected.name === "flame.plans");
+    const { items } = await fixture.client.plugins.list();
+    const plans = items.find((item) => item.selected.name === "flame.plans");
     if (!plans) throw new Error("the recovery fixture requires the Plans package");
     await fixture.client.plugins.selectProvider({
       role: "flame.compaction.v1",
@@ -83,6 +82,35 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
   };
 
+  it("recovers committed items from a snapshot position without a Run stream cursor", async () => {
+    const { client } = fixture;
+    const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const signal = AbortSignal.timeout(15_000);
+    const baseline = await client.sessions.snapshot({ sessionId }, signal);
+    const started = await client.runs.start({
+      sessionId,
+      input: [{ type: "text", text: "Read this reply after reconnect." }],
+    });
+    await collectRunEvents(originalOpeningEvents(started));
+    const observed = await client.sessions.watch({ sessionId, after: baseline.cursor }, signal);
+    expect(observed.result).toEqual({ kind: "replay", after: baseline.cursor });
+    const events = observed.events[Symbol.asyncIterator]();
+    const first = await events.next();
+    const change = first.value?.change;
+    expect(change?.previous).toBe(baseline.cursor);
+    const current = await client.sessions.snapshot({ sessionId }, signal);
+    expect(change?.cursor).toEqual(current.cursor);
+    expect(change?.items).toEqual(current.items);
+    expect(change?.items).toContainEqual(expect.objectContaining({ type: "userMessage" }));
+    await client.sessions.delete(await fixture.deletionTarget(sessionId));
+    await expect(events.next()).resolves.toEqual({
+      done: false,
+      value: { reset: { reason: "deleted", canReload: false } },
+    });
+    await expect(events.next()).resolves.toMatchObject({ done: true });
+  }, 30_000);
+
   it("preserves the Runtime clock precision for recents, inherited Runs and read markers", async () => {
     const { client } = fixture;
     const origin = "2026-01-02T03:04:05";
@@ -90,52 +118,105 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const later = origin + ".100000001Z";
     const ids: string[] = [];
     onTestFinished(async () => {
-      for (const id of ids) await client.sessions.delete(asSessionId(id));
+      for (const id of ids)
+        await client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
     });
     const create = async (favorite: boolean, createdAt: string, updatedAt: string) => {
-      const session = await client.sessions.create({ workspace: { path: fixture.root } });
-      ids.push(session.id);
-      const id = asSessionId(session.id);
-      const started = await client.runs.start({ sessionId: id, input: [{ type: "text", text: "Clock check." }] });
+      const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
+      ids.push(session.card.session.id);
+      const id = asSessionId(session.card.session.id);
+      const started = await client.runs.start({
+        sessionId: id,
+        input: [{ type: "text", text: "Clock check." }],
+      });
       await collectRunEvents(originalOpeningEvents(started));
       const { artifact } = await client.sessions.export(id, "json");
       if (!artifact) throw new Error("missing completed Session artifact");
       // Import into an empty slot so Runtime retains the source update instant.
-      await client.sessions.delete(id);
+      await client.sessions.delete(await fixture.deletionTarget(id));
       await client.sessions.import({
         ...artifact,
-        session: { ...artifact.session, favorite, createdAt, updatedAt },
-        runs: artifact.runs.map((run) => ({ ...run, createdAt: origin + "Z", finishedAt: older, updatedAt: older })),
+        session: { ...artifact.session, createdAt, updatedAt },
+        runs: artifact.runs.map((run) => ({
+          ...run,
+          createdAt: origin + "Z",
+          finishedAt: older,
+          updatedAt: older,
+        })),
+      });
+      const imported = await client.sessions.get(id);
+      if (!favorite) return imported;
+      await client.sessions.setFavorite({
+        sessionId: id,
+        version: imported.preferences.version,
+        favorite,
       });
       return client.sessions.get(id);
     };
     const pinned = await create(true, origin + "Z", older);
     const recent = await create(false, later, later);
-    expect([pinned.updatedAt, recent.updatedAt]).toEqual([older, later]);
-    const catalog = sessionSearchCatalog([pinned, recent], "Untitled");
-    expect(catalog.matches("").map(({ id }) => id)).toEqual([recent.id, pinned.id]);
-    expect(recent.lastRootOutcome?.finishedAt).toBe(older);
-    const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) => ids.includes(id));
-    expect(summaries.find(({ id }) => id === recent.id)?.lastRootOutcome).toBeUndefined();
-    expect(summaries.find(({ id }) => id === pinned.id)?.lastRootOutcome?.finishedAt).toBe(older);
+    expect([pinned.card.session.updatedAt, recent.card.session.updatedAt]).toEqual([older, later]);
+    const catalog = sessionSearchCatalog(
+      [pinned.card, recent.card],
+      await client.workspaces.list().autoPagingToArray(),
+      "Untitled",
+    );
+    expect(catalog.matches("").map(({ id }) => id)).toEqual([
+      recent.card.session.id,
+      pinned.card.session.id,
+    ]);
+    expect(
+      (
+        await client.runs
+          .get({
+            sessionId: recent.card.session.id,
+            historyId: recent.card.session.historyId,
+            runId: asRunId(recent.card.lastRootId!),
+          })
+          .then(({ run }) => run)
+      ).finishedAt,
+    ).toBe(older);
+    const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) =>
+      ids.includes(id),
+    );
+    expect(
+      summaries.find(({ id }) => id === recent.card.session.id)?.lastRootOutcome,
+    ).toBeUndefined();
+    expect(
+      summaries.find(({ id }) => id === pinned.card.session.id)?.lastRootOutcome?.activityAt,
+    ).toBe(older);
     const index = buildWorkIndex({
       sessions: summaries,
       hiddenSessions: {},
-      folders: [{ id: pinned.workspace.ref.path, name: "Clock", sessionCount: 2 }],
+      folders: [
+        {
+          id: await fixture.workspacePath(pinned.card.session.workspaceId),
+          name: "Clock",
+          sessionCount: 2,
+        },
+      ],
       projects: [],
-      readOutcomes: { [pinned.id]: { runId: "already-read-run", finishedAt: later } },
+      readOutcomes: { [pinned.card.session.id]: { runId: "already-read-run", activityAt: later } },
       childFailureReads: {},
-      pendingReviews: new Map([[recent.id, 1]]),
+      pendingReviews: new Map([[recent.card.session.id, 1]]),
     });
-    expect(index.recents.map(({ id }) => id)).toEqual([recent.id, pinned.id]);
-    expect(index.groups?.[0]?.sessions.map(({ id }) => id)).toEqual([pinned.id, recent.id]);
+    expect(index.recents.map(({ id }) => id)).toEqual([
+      recent.card.session.id,
+      pinned.card.session.id,
+    ]);
+    expect(index.groups?.[0]?.sessions.map(({ id }) => id)).toEqual([
+      pinned.card.session.id,
+      recent.card.session.id,
+    ]);
     expect(index.recents[0]?.pendingReviews).toBe(1);
-    expect(index.recents.find(({ id }) => id === pinned.id)?.unreadOutcome).toBeUndefined();
+    expect(
+      index.recents.find(({ id }) => id === pinned.card.session.id)?.unreadOutcome,
+    ).toBeUndefined();
   }, 30_000);
 
   it("keeps the latest Session list when an older edit acknowledgement arrives", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const recorded = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
@@ -146,25 +227,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const { commands, runtime } = web.agent.dependencies;
     const queryKey = [AGENT_SESSIONS_KEY];
     const edit = editAgentSession(commands.current(), sessionId, () =>
-      runtime.updateSession({ sessionId, expectedRevision: session.revision, favorite: true }),
+      runtime.updateSession({
+        sessionId,
+        version: session.card.session.version,
+        title: "First title",
+      }),
     );
     try {
       await within(recorded.promise, "recording the first Session edit");
       const saved = await fixture.client.sessions.get(sessionId);
       const latest = await fixture.client.sessions.update({
         sessionId,
-        expectedRevision: saved.revision,
+        version: saved.card.session.version,
         title: "A newer title from the other client",
       });
       const sessions = await queryClient.fetchQuery({
         queryKey,
         queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),
       });
-      expect(sessions.find(({ id }) => id === sessionId)).toEqual(toAgentSessionSummary(latest));
+      expect(sessions.find(({ id }) => id === sessionId)).toMatchObject({
+        id: latest.id,
+        title: latest.title,
+        time: latest.lastActivityAt,
+        version: latest.version,
+      });
 
       release.resolve();
       await edit;
@@ -172,22 +262,27 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         queryClient
           .getQueryData<AgentSessionSummary[]>(queryKey)
           ?.find(({ id }) => id === sessionId),
-      ).toEqual(toAgentSessionSummary(latest));
+      ).toMatchObject({
+        id: latest.id,
+        title: latest.title,
+        time: latest.lastActivityAt,
+        version: latest.version,
+      });
     } finally {
       release.resolve();
       await edit.catch(() => {});
       queryClient.removeQueries({ queryKey });
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it.each(["create", "fork"] as const)(
     "%s opens a Session with a pending catalog read",
     async (action) => {
-      const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-      const sessionId = asSessionId(session.id);
+      const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(session.card.session.id);
       const opening = await fixture.client.runs.start({
         sessionId,
         input: [{ type: "text", text: "A conversation that should stay open in its own tab." }],
@@ -205,7 +300,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         }
         return response;
       });
-      const web = openWebSession(client, fixture.baseUrl, sessionId);
+      const web = openWebSession(client, sessionId);
       const access = web.agent.access;
       const queryKey = [AGENT_SESSIONS_KEY];
       const observer = new QueryObserver(queryClient, {
@@ -233,7 +328,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         expect(access.getActiveSessionId()).toBe(newId);
         expect(observer.getCurrentResult().data).toBeUndefined();
         await expect(fixture.client.sessions.get(asSessionId(newId))).resolves.toMatchObject({
-          id: newId,
+          card: {
+            session: {
+              id: newId,
+            },
+          },
         });
         release.resolve();
         await expect
@@ -254,8 +353,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         queryClient.removeQueries({ queryKey });
         web.dispose();
         await client.close();
-        if (newId && newId !== sessionId) await fixture.client.sessions.delete(asSessionId(newId));
-        await fixture.client.sessions.delete(sessionId);
+        if (newId && newId !== sessionId)
+          await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(newId)));
+        await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
       }
     },
     30_000,
@@ -266,15 +366,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const project = await fixture.client.projects.create({ name: "Project with a moved folder" });
     const session = await fixture.client.sessions.create({
       projectId: project.id,
-      workspace: { path },
+      workspaceId: await fixture.resolveWorkspaceId(path),
     });
-    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    const web = openWebSession(fixture.client, session.card.session.id);
     const { access } = web.agent;
     try {
-      await expect(access.synchronizeRewrittenSessionView(session.id)).resolves.toBe(true);
+      await expect(access.synchronizeRewrittenSessionView(session.card.session.id)).resolves.toBe(
+        true,
+      );
       await expect(access.createSession()).resolves.toEqual({
         kind: "selected",
-        sessionId: session.id,
+        sessionId: session.card.session.id,
       });
       await rename(path, `${path}-moved`);
 
@@ -282,18 +384,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         kind: "needsWorkspace",
         projectId: project.id,
       });
-      expect(access.getActiveSessionId()).toBe(session.id);
+      expect(access.getActiveSessionId()).toBe(session.card.session.id);
     } finally {
       web.dispose();
-      await fixture.client.sessions.delete(asSessionId(session.id));
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(session.card.session.id)),
+      );
     }
   });
 
   it("recovers the original creation explicitly after an independent Session is created", async () => {
     const workspace = { path: fixture.root };
-    const seed = await fixture.client.sessions.create({ workspace });
+    const seed = await fixture.client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(workspace.path),
+    });
     const existing = new Set(
-      (await fixture.client.sessions.list().autoPagingToArray()).map(({ id }) => id),
+      (await fixture.client.sessions.list().autoPagingToArray()).map(({ session: { id } }) => id),
     );
     const fault = faultUnaryResponse("sessions.create", "afterCommit");
     let loseResponse = true;
@@ -307,14 +413,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return fault.fetch(url, init);
     });
     const recoveryActions: Array<() => void> = [];
-    const web = openWebSession(client, fixture.baseUrl, seed.id, ({ action }) => {
+    const web = openWebSession(client, seed.card.session.id, ({ action }) => {
       if (action) recoveryActions.push(action.run);
     });
     const access = web.agent.access;
     const queryKey = [AGENT_SESSIONS_KEY];
     const created = async () =>
       (await fixture.client.sessions.list().autoPagingToArray()).filter(
-        ({ id }) => !existing.has(id),
+        ({ session: { id } }) => !existing.has(id),
       );
     try {
       await queryClient.fetchQuery({
@@ -322,7 +428,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),
       });
       await expect(access.createSession()).resolves.toEqual({ kind: "notSelected" });
-      expect(access.getActiveSessionId()).toBe(seed.id);
+      expect(access.getActiveSessionId()).toBe(seed.card.session.id);
       const [original] = await created();
       const [retry] = recoveryActions;
       if (!original || !retry) throw new Error("Session creation did not offer original recovery");
@@ -331,10 +437,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const next = await access.createSession();
       const selected = access.getActiveSessionId();
       expect(next).toEqual({ kind: "selected", sessionId: selected });
-      expect(selected).not.toBe(original.id);
-      expect(selected).not.toBe(seed.id);
+      expect(selected).not.toBe(original.session.id);
+      expect(selected).not.toBe(seed.card.session.id);
       retry();
-      await expect.poll(access.getActiveSessionId).toBe(original.id);
+      await expect.poll(access.getActiveSessionId).toBe(original.session.id);
       expect(await created()).toHaveLength(2);
       expect(client.runtime.pendingCommands()).toEqual([]);
     } finally {
@@ -342,16 +448,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       web.dispose();
       await client.close();
       for (const session of await created())
-        await fixture.client.sessions.delete(asSessionId(session.id));
-      await fixture.client.sessions.delete(asSessionId(seed.id));
+        await fixture.client.sessions.delete(
+          await fixture.deletionTarget(asSessionId(session.session.id)),
+        );
+      await fixture.client.sessions.delete(
+        await fixture.deletionTarget(asSessionId(seed.card.session.id)),
+      );
     }
   }, 30_000);
 
   it("refreshes the Session summary when the same provider is republished or changes owner", async () => {
     const session = await fixture.client.sessions.create({ title: "Original title" });
-    const sessionId = asSessionId(session.id);
+    const sessionId = asSessionId(session.card.session.id);
     onTestFinished(async () => {
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     });
     const provider = {
       key: AGENT_SESSION_SUMMARY_KEY,
@@ -372,31 +482,37 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const host = await startKernel([plugin]);
     onTestFinished(() => stopKernel(host));
     await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
-      title: session.title,
+      title: session.card.session.title,
     });
     const updated = await fixture.client.sessions.update({
       sessionId,
-      expectedRevision: session.revision,
+      version: session.card.session.version,
       title: "Updated title",
     });
 
     republish();
-    await expect(fetchAgentSessionSummary(sessionId)).resolves.toEqual(
-      toAgentSessionSummary(updated),
-    );
+    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+      id: updated.id,
+      title: updated.title,
+      time: updated.lastActivityAt,
+      version: updated.version,
+    });
 
     const latest = await fixture.client.sessions.update({
       sessionId,
-      expectedRevision: updated.revision,
+      version: updated.version,
       title: "Replacement title",
     });
     const change = host.change();
     change.install("flame.test.replacement", { plugin });
     await host.apply(await host.plan(change));
     expect(lookupExtensionOwner(DATA_PROVIDER, provider.key)).toBe("flame.test.replacement");
-    await expect(fetchAgentSessionSummary(sessionId)).resolves.toEqual(
-      toAgentSessionSummary(latest),
-    );
+    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+      id: latest.id,
+      title: latest.title,
+      time: latest.lastActivityAt,
+      version: latest.version,
+    });
   }, 30_000);
 
   it("shares one Runtime inspection with a refresh triggered by checking", async () => {
@@ -437,7 +553,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const release = Promise.withResolvers<void>();
     const client = fixture.createSharedClient(async (input, init) => {
       const response = await fetch(input, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "approval.getMode") {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "policy.get") {
         received.resolve();
         await release.promise;
       }
@@ -457,7 +573,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       definePlugin({
         name: "flame.test.approval-policy-reconnection",
         setup({ contributions }) {
-          registerAgentDataProviders(contributions, () => client, connection.stream.connectionGeneration);
+          registerAgentDataProviders(
+            contributions,
+            () => client,
+            connection.stream.connectionGeneration,
+          );
         },
       }),
     ]);
@@ -466,9 +586,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await connection.status.refresh();
     const initial = connection.stream.connectionGeneration();
     if (!initial) throw new Error("missing the initial Runtime connection");
-    const retired = expect(fetchParameterizedData(APPROVAL_MODE_KEY, initial)).rejects.toBeInstanceOf(
-      GenerationRetiredError,
-    );
+    const retired = expect(
+      fetchParameterizedData(APPROVAL_MODE_KEY, initial),
+    ).rejects.toBeInstanceOf(GenerationRetiredError);
     try {
       await within(received.promise, "the approval policy response");
       connection.stream.reportConnectionLoss(initial);
@@ -489,9 +609,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const title = "Conversation imported before its view mounts";
     const source = await fixture.client.sessions.create({
       title,
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
     });
-    const sourceId = asSessionId(source.id);
+    const sourceId = asSessionId(source.card.session.id);
     const prompt = "This input survives an export and reimport.";
     const run = await fixture.client.runs.start({
       sessionId: sourceId,
@@ -500,7 +620,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await collectRunEvents(originalOpeningEvents(run));
     const { artifact } = await fixture.client.sessions.export(sourceId, "json");
     if (!artifact) throw new Error("JSON export omitted its Session artifact");
-    await fixture.client.sessions.delete(sourceId);
+    await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));
 
     const committed = Promise.withResolvers<number>();
     const release = Promise.withResolvers<void>();
@@ -510,7 +630,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const client = fixture.createSharedClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
       const response = await fetch(url, init);
-      if (method === "sessions.import" && ++importsSent === 1) {
+      if (method === "history.restore" && ++importsSent === 1) {
         committed.resolve(response.status);
         await release.promise;
       }
@@ -520,7 +640,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, "");
+    const web = openWebSession(client, "");
     const access = web.agent.access;
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
     web.connection.start(
@@ -536,11 +656,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       openSession: (sessionId: string, options?: { refreshHistory?: boolean }) =>
         access.openExistingAgentSession(sessionId, signal, options),
     };
-    const importSession = () => importer(
-      importContext,
-      { signal, pickTextFile: async () => JSON.stringify(artifact) },
-      (key) => key,
-    );
+    const importSession = () =>
+      importer(
+        importContext,
+        { signal, pickTextFile: async () => JSON.stringify(artifact) },
+        (key) => key,
+      );
     const kernel = await startKernel([
       definePlugin({
         name: "flame.test.session-summary-query",
@@ -581,13 +702,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect(fetchAgentSessionSummary(sourceId)).resolves.toMatchObject({
         id: sourceId,
         title,
-        workspace: { path: source.workspace.ref.path },
-        provider: source.provider,
-        model: source.model,
+        workspace: { path: await fixture.workspacePath(source.card.session.workspaceId) },
       });
       expect(web.agent.dependencies.view.getSession(sourceId)).toBeUndefined();
-      await expect(fixture.client.sessions.snapshot({ sessionId: sourceId })).resolves.toMatchObject({
-        session: { id: sourceId, title },
+      await expect(
+        fixture.client.sessions.snapshot({ sessionId: sourceId }),
+      ).resolves.toMatchObject({
+        info: { card: { session: { id: sourceId, title } } },
         runs: [expect.objectContaining({ id: run.result.runId })],
       });
       expect(importsSent).toBe(1);
@@ -599,7 +720,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await fixture.client.sessions.rollback({
         sessionId: sourceId,
         expectedLastRootRunId: run.result.runId,
-        expectedWorkspacePath: source.workspace.ref.path,
+        expectedWorkspacePath: await fixture.workspacePath(source.card.session.workspaceId),
       });
       web.agent.projection.store.getState().ensureSession(sourceId);
       await expect(access.synchronizeRewrittenSessionView(sourceId)).resolves.toBe(true);
@@ -617,16 +738,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await stopKernel(kernel);
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sourceId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));
     }
   }, 30_000);
 
   it("recovers an unconfirmed import after reloading the installed command", async () => {
     const source = await fixture.client.sessions.create({
       title: "Original export",
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
     });
-    const sessionId = asSessionId(source.id);
+    const sessionId = asSessionId(source.card.session.id);
     const { artifact } = await fixture.client.sessions.export(sessionId, "json");
     if (!artifact) throw new Error("JSON export omitted its Session artifact");
     const storage = new MemoryMutationStorage();
@@ -638,8 +759,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           fetch: async (url, init) => {
             const response = await fetch(url, init);
             const headers = new Headers(init?.headers);
-            if (headers.get(HTTP_HEADERS.method) === "sessions.import") {
-              const key = headers.get(HTTP_HEADERS.idempotencyKey);
+            if (headers.get(HTTP_HEADERS.method) === "history.restore") {
+              const key = rpcCommandKey(init?.body);
               if (!key) throw new Error("the import command omitted its key");
               keys.push(key);
               if (loseReceipt && response.ok) {
@@ -667,7 +788,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return fixture.client.sessions.update({
         sessionId,
         title,
-        expectedRevision: current.revision,
+        version: current.card.session.version,
       });
     };
     try {
@@ -675,9 +796,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect(importFromPicker(first)).rejects.toThrow("import.unconfirmed");
       await first.close();
       expect(storage.size).toBe(1);
-      expect(JSON.stringify(storage.snapshot())).not.toContain(source.title);
+      expect(JSON.stringify(storage.snapshot())).not.toContain(source.card.session.title);
       await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
-        title: source.title,
+        card: {
+          session: {
+            title: source.card.session.title,
+          },
+        },
       });
       await rename("Edited after the original import");
       const beforeRecovery = keys.length;
@@ -686,17 +811,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(new Set(keys).size).toBe(1);
       expect(storage.size).toBe(0);
       await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
-        title: "Edited after the original import",
+        card: {
+          session: {
+            title: "Edited after the original import",
+          },
+        },
       });
     } finally {
       await Promise.all([first.close(), reopened.close()]);
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("returns the committed rollback input when the next Session read fails", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const input = "The input belongs to the committed rollback receipt.";
     const run = await fixture.client.runs.start({
       sessionId,
@@ -715,10 +844,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         throw new Error("Session read unavailable after the rollback committed");
       }
       const response = await fetch(url, init);
-      if (method === "sessions.rollback") committed = true;
+      if (method === "history.rollback") committed = true;
       return response;
     });
-    const { agent, notifications, dispose } = openWebSession(client, fixture.baseUrl, sessionId);
+    const { agent, notifications, dispose } = openWebSession(client, sessionId);
     try {
       await expect(
         agent.access.rollbackSessionFromMessage(sessionId, { id: userItemId, runId }),
@@ -736,13 +865,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     } finally {
       dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("recovers the original message and references beside edits made during rollback", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const input = "The original input is available in the rollback receipt.";
     const originalReference = { label: "notes.md:1", text: "Reference from the original input" };
     const run = await fixture.client.runs.start({
@@ -758,13 +887,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.rollback") {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "history.rollback") {
         committed.resolve();
         await release.promise;
       }
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const { agent, notifications, dispose } = web;
     const access = agent.access;
     const composer = openWebComposer(web, sessionId);
@@ -797,10 +926,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const restoredInput = () =>
         composer.store.getState().composer.activate(sessionId).draft.toInput();
       await expect.poll(restoredInput).toEqual([
-          { type: "text", text: input },
-          { type: "reference", ...originalReference },
-          { type: "text", text: laterText },
-          { type: "reference", ...laterReference },
+        { type: "text", text: input },
+        { type: "reference", ...originalReference },
+        { type: "text", text: laterText },
+        { type: "reference", ...laterReference },
       ]);
       expect(composer.access.captureSubmission().draft.value).toBe(scratch);
       await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
@@ -811,13 +940,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       composer.dispose();
       dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
   it("retains a regeneration prompt when the restored Session cannot accept a new Run", async () => {
-    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
-    const sessionId = asSessionId(session.id);
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
     const original = "Preserve this prompt if it cannot be regenerated.";
     const run = await fixture.client.runs.start({
       sessionId,
@@ -832,10 +961,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         throw new Error("Session read unavailable before regeneration could start");
       }
       const response = await fetch(url, init);
-      if (method === "sessions.rollback") committed = true;
+      if (method === "history.rollback") committed = true;
       return response;
     });
-    const web = openWebSession(client, fixture.baseUrl, sessionId);
+    const web = openWebSession(client, sessionId);
     const composer = openWebComposer(web, sessionId);
     const access = web.agent.access;
     const unsent = "My separate unsent notes stay in the draft.";
@@ -860,7 +989,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       composer.dispose();
       web.dispose();
       await client.close();
-      await fixture.client.sessions.delete(sessionId);
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
 
@@ -875,10 +1004,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     fixture.providerGate = openingCall;
     try {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "HTTP provider failure after compaction commit",
       });
-      const sessionId = asSessionId(session.id);
+      const sessionId = asSessionId(session.card.session.id);
       const started = await fixture.client.runs.start({
         sessionId,
         input: [
@@ -913,13 +1042,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         true,
       );
       const { plan } = await fixture.client.sessions.snapshot({ sessionId });
-      expect(plan?.state?.revision).toBeGreaterThan(1);
+      expect(plan?.steps[0]?.description).toMatch(/^Process context batch (?:[2-9]|[1-9]\d+)$/);
 
       failedCall.release.resolve();
       const terminalEvents = await failedEvents;
       expect(terminalEvents.at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "failed" } },
+        run: { status: "finished", outcome: { kind: "failed" } },
       });
 
       recoveryCall = createProviderGate(compactionRecoveryMarker, { requiredTool: "get_goal" });
@@ -948,9 +1077,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       recoveryCall.release.resolve();
       expect((await recoveredEvents).at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
-      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({ plan });
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
+        plan,
+      });
     } finally {
       openingCall.release.resolve();
       failedCall.release.resolve();
@@ -967,10 +1098,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     fixture.providerGate = openingCall;
     try {
       const session = await fixture.client.sessions.create({
-        workspace: { path: fixture.root },
+        workspaceId: fixture.workspaceId,
         title: "HTTP SIGKILL after compaction commit",
       });
-      const sessionId = asSessionId(session.id);
+      const sessionId = asSessionId(session.card.session.id);
       const started = await fixture.client.runs.start({
         sessionId,
         input: [
@@ -1010,7 +1141,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         true,
       );
       const { plan } = await fixture.client.sessions.snapshot({ sessionId });
-      expect(plan?.state?.revision).toBeGreaterThan(1);
+      expect(plan?.steps[0]?.description).toMatch(/^Process context batch (?:[2-9]|[1-9]\d+)$/);
 
       await fixture.killRuntimeProcess();
       await within(cutpoint.closed.promise, "the compacted provider connection to close");
@@ -1020,9 +1151,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       await fixture.startRuntimeProcess();
 
-      await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
+      await expect(
+        fixture.client.runs
+          .get({
+            sessionId: session.card.session.id,
+            historyId: session.card.session.historyId,
+            runId: runId,
+          })
+          .then(({ run }) => run),
+      ).resolves.toMatchObject({
         status: "finished",
-        outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
+        outcome: { kind: "lost", lossReason: expect.any(String) },
       });
 
       recoveryCall = createProviderGate(compactionRecoveryMarker, { requiredTool: "get_goal" });
@@ -1051,9 +1190,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       recoveryCall.release.resolve();
       expect((await recoveredEvents).at(-1)?.event).toMatchObject({
         type: "segment.finished",
-        run: { status: "finished", outcome: { type: "completed" } },
+        run: { status: "finished", outcome: { kind: "completed" } },
       });
-      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({ plan });
+      await expect(fixture.client.sessions.snapshot({ sessionId })).resolves.toMatchObject({
+        plan,
+      });
     } finally {
       openingCall.release.resolve();
       cutpoint.release.resolve();
@@ -1064,20 +1205,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
   it("recovers durable HITL, Plan, Goal, Run and Tool reads after SIGKILL", async () => {
     const planSession = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP SIGKILL plan durability",
     });
     const planned = await fixture.client.runs.start({
-      sessionId: asSessionId(planSession.id),
+      sessionId: asSessionId(planSession.card.session.id),
       input: [{ type: "text", text: "E2E_PLAN preserve this plan across SIGKILL." }],
     });
     await collectRunEvents(originalOpeningEvents(planned));
+    const committedPlan=await fixture.client.plans.get({sessionId:planSession.card.session.id,historyId:planSession.card.session.historyId});
+    if(!committedPlan)throw new Error("planned run did not commit a plan");
 
     const goalSession = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP SIGKILL Goal and HITL durability",
     });
-    const goalSessionId = asSessionId(goalSession.id);
+    const goalSessionId = asSessionId(goalSession.card.session.id);
     const waitForGoal = await watchGoal(fixture.client, goalSessionId);
     await fixture.client.goals.start({
       sessionId: goalSessionId,
@@ -1089,20 +1232,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       reason: { code: "awaitingInput" },
     });
     const goalRuns = await fixture.client.runs.list({ sessionId: goalSessionId });
-    const waitingRun = goalRuns.data[0];
+    const waitingRun = goalRuns.items[0];
     if (!waitingRun) throw new Error("SIGKILL fixture omitted the Goal-owned Run");
     const waitingRunId = asRunId(waitingRun.id);
     const pending = await fixture.client.interrupts.list({ rootRunId: waitingRunId });
-    const question = pending.data[0]?.interrupts[0];
+    const question = pending.items[0]?.interrupts[0];
     if (!question || question.type !== "question") {
       throw new Error("SIGKILL fixture omitted the Goal-owned HITL question");
     }
 
     const activeGoalSession = await fixture.client.sessions.create({
-      workspace: { path: fixture.root },
+      workspaceId: fixture.workspaceId,
       title: "HTTP SIGKILL active Goal recovery",
     });
-    const activeGoalSessionId = asSessionId(activeGoalSession.id);
+    const activeGoalSessionId = asSessionId(activeGoalSession.card.session.id);
     const gate = createProviderGate("E2E_FORCE_KILL_GOAL");
     fixture.providerGate = gate;
     try {
@@ -1112,7 +1255,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       });
       await within(gate.arrived.promise, "the SIGKILL Goal model request");
       const activeGoalRuns = await fixture.client.runs.list({ sessionId: activeGoalSessionId });
-      const activeGoalRun = activeGoalRuns.data.find((run) => run.status === "running");
+      const activeGoalRun = activeGoalRuns.items.find((run) => run.status === "running");
       if (!activeGoalRun) throw new Error("SIGKILL fixture omitted the active Goal-owned Run");
       const activeGoalRunId = asRunId(activeGoalRun.id);
 
@@ -1123,16 +1266,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       await fixture.startRuntimeProcess();
 
-      const planSnapshot = await fixture.client.sessions.snapshot({ sessionId: asSessionId(planSession.id) });
+      const planSnapshot = await fixture.client.sessions.snapshot({
+        sessionId: asSessionId(planSession.card.session.id),
+      });
       expect(planSnapshot).toMatchObject({
         plan: {
-          state: {
-            revision: 1,
+            version:committedPlan.version,
+            author:committedPlan.author,
             steps: [
               { description: "Inspect the runtime contract", status: "completed" },
               { description: "Verify frontend reconciliation", status: "in_progress" },
             ],
-          },
         },
         items: expect.arrayContaining([
           expect.objectContaining({
@@ -1146,7 +1290,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         status: "paused",
         reason: { code: "awaitingInput" },
       });
-      await expect(fixture.client.sessions.snapshot({ sessionId: goalSessionId })).resolves.toMatchObject({
+      await expect(
+        fixture.client.sessions.snapshot({ sessionId: goalSessionId }),
+      ).resolves.toMatchObject({
         goal: {
           status: "paused",
           reason: { code: "awaitingInput" },
@@ -1158,16 +1304,26 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           }),
         ],
       });
-      await expect(fixture.client.runs.get(activeGoalRunId)).resolves.toMatchObject({
+      await expect(
+        fixture.client.runs
+          .get({
+            sessionId: activeGoalSessionId,
+            historyId: activeGoalSession.card.session.historyId,
+            runId: activeGoalRunId,
+          })
+          .then(({ run }) => run),
+      ).resolves.toMatchObject({
         status: "finished",
-        outcome: { type: "lost", loss: expect.objectContaining({ reason: expect.any(String) }) },
+        outcome: { kind: "lost", lossReason: expect.any(String) },
       });
       await expect(fixture.client.goals.get(activeGoalSessionId)).resolves.toMatchObject({
         status: "paused",
         reason: { code: "runNotCompleted", runOutcome: "lost" },
         used: { runs: 1 },
       });
-      await expect(fixture.client.sessions.snapshot({ sessionId: activeGoalSessionId })).resolves.toMatchObject({
+      await expect(
+        fixture.client.sessions.snapshot({ sessionId: activeGoalSessionId }),
+      ).resolves.toMatchObject({
         goal: {
           status: "paused",
           reason: { code: "runNotCompleted", runOutcome: "lost" },
@@ -1177,7 +1333,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           expect.objectContaining({
             id: activeGoalRunId,
             status: "finished",
-            outcome: expect.objectContaining({ type: "lost" }),
+            outcome: expect.objectContaining({ kind: "lost" }),
           }),
         ]),
       });
@@ -1185,7 +1341,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const created = await fixture.client.sessions.create({
         title: "HTTP SIGKILL recovered event",
       });
-      await nextSingleSessionChange(events, "sessions.changed", created.id);
+      await nextSingleSessionChange(events, "sessions.changed", created.card.session.id);
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;

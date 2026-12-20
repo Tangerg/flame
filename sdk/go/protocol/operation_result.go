@@ -7,6 +7,7 @@ import (
 )
 
 type OperationResult struct {
+	Receipt *Receipt
 	Value   any
 	Events  iter.Seq2[any, error]
 	Failure Failure

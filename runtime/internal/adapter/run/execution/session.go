@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -33,7 +34,7 @@ type interactionSession struct {
 	engine         *scoperun.Runtime
 	deltas         chan scoperun.Delta
 	deltaFlush     chan chan struct{}
-	logCache       executionLogCache
+	treeCache      atomic.Pointer[executionTree]
 
 	lifetime               interactionLifetime
 	state                  interactionState
@@ -60,7 +61,7 @@ type interactionSession struct {
 }
 
 type interactionState struct {
-	restoreTree    scoperun.Log
+	restoreHead    runs.ExecutionTreeHead
 	toolMetadata   map[string]toolCallMetadata
 	mu             sync.Mutex
 	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput

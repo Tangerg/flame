@@ -104,7 +104,7 @@ function recoveryResolution(
     return action === "retire"
       ? { type: "retired" }
       : { type: "confirmed", output: confirmation.result };
-  if (isErrorType(confirmation.error, "plugin_command_retired")) return { type: "retired" };
+  if (isErrorType(confirmation.error, "command_retired")) return { type: "retired" };
   return confirmation.error instanceof OperationFailure
     ? { type: "refused", code: confirmation.error.code }
     : { type: "refused" };

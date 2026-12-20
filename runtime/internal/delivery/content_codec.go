@@ -16,23 +16,25 @@ type contentDecodeError struct {
 }
 
 func decodeContent(encoded protocol.ContentBlock) (transcript.ContentBlock, *contentDecodeError) {
-	block := transcript.ContentBlock{Text: encoded.Text, Label: encoded.Label, Citations: encoded.Citations}
+	block := transcript.ContentBlock{Text: encoded.Text, Label: encoded.Label, Name: encoded.Name, Citations: encoded.Citations}
 	switch encoded.Type {
 	case protocol.ContentBlockText:
 		block.Kind = transcript.TextContent
 	case protocol.ContentBlockImage:
 		block.Kind = transcript.ImageContent
+	case protocol.ContentBlockAttachment:
+		block.Kind = transcript.AttachmentContent
 	case protocol.ContentBlockReference:
 		block.Kind = transcript.ReferenceContent
 	default:
-		return transcript.ContentBlock{}, &contentDecodeError{field: wireContentField(transcript.ContentKindField), detail: "must be text, image or reference"}
+		return transcript.ContentBlock{}, &contentDecodeError{field: wireContentField(transcript.ContentKindField), detail: "must be text, image, attachment or reference"}
 	}
 	if encoded.Mime != "" {
-		mediaType, _, err := mime.ParseMediaType(encoded.Mime)
+		mediaType, params, err := mime.ParseMediaType(encoded.Mime)
 		if err != nil {
 			return transcript.ContentBlock{}, &contentDecodeError{field: wireContentField(transcript.ContentMediaTypeField), detail: fmt.Sprintf("must be a valid MIME type, got %q", encoded.Mime)}
 		}
-		block.MediaType = mediaType
+		block.MediaType = mime.FormatMediaType(mediaType, params)
 	}
 	if encoded.Data != "" {
 		data, err := base64.StdEncoding.DecodeString(encoded.Data)
@@ -68,23 +70,25 @@ func wireContentField(field transcript.ContentField) string {
 	}
 }
 
-func presentInputBlock(block transcript.ContentBlock) protocol.InputBlock {
+func artifactBlock(block transcript.ContentBlock) protocol.ArtifactInput {
 	switch block.Kind {
 	case transcript.TextContent:
-		return protocol.InputBlock{Type: protocol.ContentBlockText, Text: block.Text}
+		return protocol.ArtifactInput{Type: protocol.ContentBlockText, Text: block.Text}
 	case transcript.ImageContent:
-		return protocol.InputBlock{Type: protocol.ContentBlockImage, Mime: block.MediaType, Data: base64.StdEncoding.EncodeToString(block.Bytes)}
+		return protocol.ArtifactInput{Type: protocol.ContentBlockImage, Name: block.Name, Label: block.Label, Mime: block.MediaType, Data: base64.StdEncoding.EncodeToString(block.Bytes)}
+	case transcript.AttachmentContent:
+		return protocol.ArtifactInput{Type: protocol.ContentBlockAttachment, Name: block.Name, Mime: block.MediaType, Data: base64.StdEncoding.EncodeToString(block.Bytes)}
 	case transcript.ReferenceContent:
-		return protocol.InputBlock{Type: protocol.ContentBlockReference, Label: block.Label, Text: block.Text}
+		return protocol.ArtifactInput{Type: protocol.ContentBlockReference, Label: block.Label, Text: block.Text}
 	default:
 		panic(fmt.Sprintf("delivery: unknown content kind %q", block.Kind))
 	}
 }
 
-func presentInput(content []transcript.ContentBlock) []protocol.InputBlock {
-	var blocks []protocol.InputBlock
+func artifactInput(content []transcript.ContentBlock) []protocol.ArtifactInput {
+	var blocks []protocol.ArtifactInput
 	for _, block := range content {
-		blocks = append(blocks, presentInputBlock(block))
+		blocks = append(blocks, artifactBlock(block))
 	}
 	return blocks
 }

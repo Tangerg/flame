@@ -1,23 +1,20 @@
 import { createMemoryTransport } from "@flame/runtime-client/testing";
+import { RUNTIME_WATCH_METHOD, type Transport, type TransportRequest } from "@flame/runtime-client";
 import {
-  RUNTIME_SUBSCRIBE_METHOD,
-  type Transport,
-  type TransportRequest,
-} from "@flame/runtime-client";
-import {
-  type ApprovalModeResult,
+  type Policy,
   NOTIFICATIONS_RUNTIME_EVENT,
   type RuntimeSubscribeRequest,
   type RPCFailureData,
   type ResolveWorkspaceRequest,
-  type WorkspaceInfo,
+  type Workspace,
   type MCPServer,
   type MCPServerID,
   type Diff,
   type GetDiffRequest,
   type CallPluginRequest,
+  type GetModelRoleRequest,
   type ListModelsRequest,
-  type Session,
+  type SessionCard,
   type GetSessionRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
@@ -25,7 +22,7 @@ import {
   type SkillDetail,
   type SkillDetailRequest,
   type SkillProposalRef,
-  type UsageSummaryRequest,
+  type UsageReportRequest,
   PROBLEM_CODES,
 } from "@flame/runtime-client/wire";
 import {
@@ -109,26 +106,25 @@ function pluginCallResult(call: CallPluginRequest, memoryPages: VisualMemoryPage
 interface VisualRuntimeFacts {
   snapshot: RuntimeAgentSessionSnapshot;
   capabilities: ServerCapabilities;
-  approval: ApprovalModeResult;
+  approval: Policy;
   planning: Set<string>;
   models: VisualModelFacts;
   mcpServers: MCPServer[];
   skillDocuments: SkillDetail[];
   memoryPages: VisualMemoryPages;
-  sessionCatalog: readonly Session[];
+  sessionCatalog: readonly SessionCard[];
   readDiff: (signal?: AbortSignal, request?: GetDiffRequest) => Promise<Diff>;
 }
 
 // Mutations the recorded Runtime refuses so a screen shows its failure path.
 const REFUSED_METHODS: ReadonlySet<string> = new Set([
-  "models.setUtilityRole",
-  "models.setEmbeddingRole",
-  "mcp.servers.test",
-  "mcp.servers.create",
-  "mcp.servers.update",
-  "mcp.servers.delete",
-  "mcp.servers.reconnect",
-  "mcp.tools.setExposure",
+  "models.setRole",
+  "mcp.test",
+  "mcp.create",
+  "mcp.update",
+  "mcp.delete",
+  "mcp.reconnect",
+  "mcp.setExposure",
 ]);
 
 type RecordedResponse = (
@@ -137,47 +133,88 @@ type RecordedResponse = (
   signal?: AbortSignal,
 ) => unknown;
 
+function visualMode(approval: Policy, planOnly: boolean) {
+  return {
+    base: approval.mode,
+    version: "plan-" + String(planOnly),
+    planOnly,
+    rulesVersion: approval.rulesVersion,
+    gates: approval.gates,
+    restrictions: planOnly ? ["planOnly"] : [],
+  };
+}
+
 const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedResponse>> = {
   "workspaces.resolve": (params) => {
-    const ref = (params as ResolveWorkspaceRequest | undefined)?.ref;
-    if (ref !== undefined && ref.path !== VISUAL_WORKSPACE_PATH)
-      throw new Error(`Visual Runtime has no recorded workspace "${ref.path}"`);
+    const { locator } = params as ResolveWorkspaceRequest;
+    if (locator.kind === "hostPath" && locator.path !== VISUAL_WORKSPACE_PATH)
+      throw new Error(`Visual Runtime has no recorded workspace "${locator.path}"`);
     return {
-      ref: { path: VISUAL_WORKSPACE_PATH },
-      repositoryRoot: VISUAL_WORKSPACE_PATH,
-      availability: "available",
-    } satisfies WorkspaceInfo;
+      id: "visual_workspace",
+      version: "visual_1",
+      name: "Visual workspace",
+      root: { id: "visual_workspace", label: "Visual workspace", hostPath: VISUAL_WORKSPACE_PATH },
+      state: "ready",
+      kind: "local",
+      isolationAvailable: false,
+      sessionCount: 0,
+    } satisfies Workspace;
   },
-  "workspace.diff.get": (params, { readDiff }, signal) =>
-    readDiff(signal, params as GetDiffRequest),
-  "runtime.discover": (_, { capabilities }) => ({ ...discovery, capabilities }),
-  "sessions.list": (_, { sessionCatalog }) => ({ data: sessionCatalog }),
+  "changes.diff": (params, { readDiff }, signal) => readDiff(signal, params as GetDiffRequest),
+  "runtime.describe": (_, { capabilities }) => ({ ...discovery, ...capabilities }),
+  "workspaces.list": (params, { sessionCatalog }) => {
+    const selected = (params as { workspaceId?: string }).workspaceId;
+    const ids = new Set(
+      sessionCatalog
+        .map((v) => v.session.workspaceId)
+        .filter((id): id is string => Boolean(id) && (!selected || id === selected)),
+    );
+    return {
+      items: [...ids].map((id) => {
+        const path = id.slice("workspace-".length);
+        return {
+          id,
+          version: "initial",
+          root: { id, hostPath: path, label: path },
+          name: path,
+          kind: "local",
+          state: "ready",
+          sessionCount: sessionCatalog.filter((v) => v.session.workspaceId === id).length,
+          isolationAvailable: false,
+        } satisfies Workspace;
+      }),
+    };
+  },
+  "sessions.list": (_, { sessionCatalog }) => ({ items: sessionCatalog }),
   "sessions.get": (params, { sessionCatalog }) => {
     const id = (params as GetSessionRequest).sessionId;
-    const session = sessionCatalog.find((candidate) => candidate.id === id);
+    const session = sessionCatalog.find((candidate) => candidate.session.id === id);
     if (!session) throw new Error(`Visual Runtime has no Session named "${id}"`);
-    return session;
+    return {
+      card: session,
+      preferences: { version: "visual-preference-" + id, favorite: session.favorite },
+      defaults: { version: "visual-defaults-" + id },
+    };
   },
-  "sessions.trajectory": (_, { snapshot }) => ({ data: visualTrajectory(snapshot) }),
-  "usage.summary": () => VISUAL_USAGE,
-  "skills.discovered.list": (_, { skillDocuments }) => visualSkillDiscovery(skillDocuments),
-  "skills.discovered.get": (params, { skillDocuments }) => {
+  "trajectory.list": (_, { snapshot }) => ({ items: visualTrajectory(snapshot) }),
+  "usage.report": () => VISUAL_USAGE,
+  "skills.discover": (_, { skillDocuments }) => visualSkillDiscovery(skillDocuments),
+  "skills.get": (params, { skillDocuments }) => {
     const { name } = params as SkillDetailRequest;
     const document = skillDocuments.find((item) => item.name === name);
     if (!document) throw new Error(`Visual Skills has no document named "${name}"`);
     return document;
   },
-  "skills.library.list": () => VISUAL_SKILL_LIBRARY,
-  "providers.list": (_, { models }) => ({ data: models.providers }),
+  "skills.library": () => VISUAL_SKILL_LIBRARY,
+  "providers.list": (_, { models }) => ({ items: models.providers }),
   "models.list": (params, { models }) => {
     const { provider } = params as ListModelsRequest;
-    return { data: models.models.filter((model) => model.provider === provider) };
+    return { items: models.models.filter((model) => model.provider === provider) };
   },
-  "models.getUtilityRole": (_, { models }) => models.utility,
-  "models.getEmbeddingRole": (_, { models }) => models.embedding,
-  "mcp.servers.list": (_, { mcpServers }) => ({ data: mcpServers }),
-  "mcp.tools.list": (params) => ({
-    data: [
+  "models.role": (params, { models }) => models[(params as GetModelRoleRequest).role],
+  "mcp.servers": (_, { mcpServers }) => ({ items: mcpServers }),
+  "mcp.tools": (params) => ({
+    items: [
       {
         server: (params as { server: MCPServerID }).server,
         name: "read_workspace_files",
@@ -187,29 +224,29 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       },
     ],
   }),
-  "mcp.tools.exposure": (params) => ({
+  "mcp.exposure": (params) => ({
     server: (params as { server: MCPServerID }).server,
     disabledTools: [],
   }),
-  "plugins.list": () => ({ data: VISUAL_PACKAGES }),
-  "plugins.listProviders": () => ({ data: VISUAL_PLUGIN_PROVIDERS }),
-  "approval.listRules": () => structuredClone(VISUAL_APPROVAL_RULES),
-  "approval.getMode": (_, { approval }) => ({ ...approval }),
-  "approval.getSessionMode": (params, { approval, planning }) => ({
-    mode: planning.has((params as GetSessionRequest).sessionId) ? "plan" : approval.mode,
-  }),
-  "approval.setPlanMode": (params, { planning }) => {
+  "plugins.list": () => ({ items: VISUAL_PACKAGES }),
+  "bindings.roles": () => ({ items: VISUAL_PLUGIN_PROVIDERS }),
+  "rules.list": () => structuredClone(VISUAL_APPROVAL_RULES),
+  "policy.get": (_, { approval }) => ({ ...approval }),
+  "policy.effective": (params, { approval, planning }) =>
+    visualMode(approval, planning.has((params as GetSessionRequest).sessionId)),
+  "policy.setPlanMode": (params, { approval, planning }) => {
     const { sessionId, enabled } = params as SetPlanModeRequest;
     if (enabled) planning.add(sessionId);
     else planning.delete(sessionId);
-    return {};
+    return visualMode(approval, enabled);
   },
-  "approval.setMode": (params, { approval }) => {
+  "policy.setMode": (params, { approval }) => {
     approval.mode = (params as SetApprovalModeRequest).mode;
+    approval.version = crypto.randomUUID();
     return { ...approval };
   },
   "hooks.list": () => structuredClone(VISUAL_HOOKS),
-  [RUNTIME_SUBSCRIBE_METHOD]: () => ({}),
+  [RUNTIME_WATCH_METHOD]: () => ({}),
   "plugins.call": (params, { memoryPages }) =>
     pluginCallResult(params as CallPluginRequest, memoryPages),
 };
@@ -235,7 +272,7 @@ export function createVisualRuntimeTransport(
     mcpServers?: MCPServer[];
     skillDocuments?: readonly SkillDetail[];
     memoryPages?: VisualMemoryPages;
-    sessionCatalog?: readonly Session[];
+    sessionCatalog?: readonly SessionCard[];
   } = {},
 ): Transport & { removeSchedule(id: string): void; notifyDirectoryChange(): void } {
   const transport = createMemoryTransport();
@@ -277,7 +314,7 @@ export function createVisualRuntimeTransport(
     }
   };
   const planning = new Set<string>();
-  const approval = structuredClone(approvalSample) as ApprovalModeResult;
+  const approval = structuredClone(approvalSample) as Policy;
   return {
     recv: transport.recv,
     close() {
@@ -297,8 +334,9 @@ export function createVisualRuntimeTransport(
       signal?.throwIfAborted();
       const refusedUsageRefresh =
         refuseSevenDayRead &&
-        request.method === "usage.summary" &&
-        (request.params as UsageSummaryRequest | undefined)?.sinceDays === 7;
+        request.method === "usage.report" &&
+        Date.parse((request.params as UsageReportRequest | undefined)?.from ?? "") >
+          Date.now() - 8 * 86400000;
       if (refusedUsageRefresh || REFUSED_METHODS.has(request.method)) {
         if (refusedUsageRefresh) refuseSevenDayRead = false;
         const problem = refusedUsageRefresh ? "internal_error" : "method_not_found";
@@ -327,7 +365,7 @@ export function createVisualRuntimeTransport(
         (request.params as CallPluginRequest).route.method === SCHEDULE_METHODS.list
       ) {
         result = { output: JSON.stringify(schedules) };
-      } else if (request.method === "skills.proposals.list") {
+      } else if (request.method === "skills.proposals") {
         result = structuredClone(skillProposals);
       } else if (
         configuration.acceptSkillProposals &&
@@ -338,14 +376,14 @@ export function createVisualRuntimeTransport(
         if (captured.workspace.path !== VISUAL_WORKSPACE_PATH) {
           throw new Error("Visual Skills cannot decide a proposal in another workspace");
         }
-        const index = skillProposals.data.findIndex(
+        const index = skillProposals.items.findIndex(
           (proposal) =>
             proposal.scope === captured.scope &&
             proposal.name === captured.name &&
             proposal.revision === captured.revision,
         );
         if (index < 0) throw new Error("Visual Skills has no matching proposal revision");
-        skillProposals.data.splice(index, 1);
+        skillProposals.items.splice(index, 1);
         result = {};
       } else {
         result = await resultFor(
@@ -366,7 +404,7 @@ export function createVisualRuntimeTransport(
         );
       }
       await transport.send(request, signal, options);
-      if (request.method === RUNTIME_SUBSCRIBE_METHOD && !signal?.aborted) {
+      if (request.method === RUNTIME_WATCH_METHOD && !signal?.aborted) {
         watches.set(request.id, {
           topics: [...(request.params as RuntimeSubscribeRequest).topics],
           signal,

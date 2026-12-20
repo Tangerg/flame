@@ -177,7 +177,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
         };
       })
     : [];
-  const fileItems = (filePage?.data ?? []).map(({ name, path }) => ({
+  const fileItems = (filePage?.items ?? []).map(({ name, path }) => ({
     key: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),
     children: (
@@ -195,7 +195,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       ? t("workbenchSearch.sessionsFailed")
       : fileQuery && files.isError
         ? t("workbenchSearch.filesFailed")
-        : filePage?.nextCursor || filePage?.coverage.budgetExhausted
+        : filePage?.next || filePage?.coverage.budgetExhausted
           ? t("workbenchSearch.partialFiles")
           : undefined;
 

@@ -1,26 +1,26 @@
 import type {
-  ApprovalMode,
-  ApprovalModeResult,
+  SetApprovalModeRequest,
+  SetPlanModeRequest,
+  EffectiveMode,
+  Policy,
   ForkWorktreeConfirmation,
   InputBlock,
   PendingInterruptSet,
   RollbackSessionResponse,
   SessionForkPreview,
-  SteerInput,
+  InputRecord,
   TaskWorktree,
+  UsageBucket,
 } from "@flame/runtime-client/wire";
-import { type ApprovalRuleDecision, type RestoreType } from "@/foundation/protocolValues.generated";
+import { type RestoreType } from "@/foundation/protocolValues.generated";
 export type { RestoreType };
-import {
-  type AgentItem,
-  type AgentRunFact,
-} from "@/features/agent/public/events";
+import { type AgentItem, type AgentRunFact } from "@/features/agent/public/events";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { type InterruptResumeInput } from "@/features/agent/domain/hitl";
 import { type AgentPlan } from "@/features/agent/public/sessionView";
 import { type AgentOpeningAcceptance } from "@/features/agent/application/input/inputSubmission";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
-export type AgentSteerInput = Pick<SteerInput, "runId" | "userItemId" | "input">;
+export type AgentSteerInput = { runId: string; userItemId: string; input: InputBlock[] };
 
 export interface AgentHistoryPage {
   items: AgentItem[];
@@ -29,14 +29,15 @@ export interface AgentHistoryPage {
 }
 
 export interface AgentSessionSnapshot extends AgentHistoryPage {
+  historyId: string;
   pendingInterruptSets: PendingInterruptSet[];
   plan?: AgentPlan;
-  unappliedSteerInputs?: AgentSteerInput[];
+  inputs?: InputRecord[];
 }
 
 interface SessionRollbackBasis {
   expectedLastRootRunId: string;
-  expectedWorkspacePath: string;
+  expectedWorkspaceId?: string;
 }
 
 export interface AgentSessionMaterialRead {
@@ -67,14 +68,7 @@ export type AgentOpeningCommand = (
   retry(): Promise<AgentOpeningRecovery>;
 };
 
-export interface AgentSessionUsage {
-  inputTokens?: number;
-  outputTokens?: number;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-  reasoningTokens?: number;
-  costUsd?: number;
-}
+export type AgentSessionUsage = UsageBucket;
 
 export interface AgentSteerSubmission extends Promise<{
   type: "accepted" | "retired";
@@ -91,8 +85,6 @@ export interface AgentUnresolvedSteer {
   retry(): AgentSteerSubmission;
 }
 
-export type AgentSessionProjectChange = { type: "set"; projectId: string } | { type: "clear" };
-
 export type AgentSessionCreation =
   | { type: "confirmed"; sessionId: string }
   | { type: "unconfirmed"; idempotencyKey: string; retry(): Promise<AgentSessionCreation> };
@@ -101,14 +93,16 @@ export interface AgentRuntimeGateway {
   createSession(input: { cwd: string; projectId?: string }): Promise<AgentSessionCreation>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
   loadProjectWorkspace(projectId: string): Promise<string | undefined>;
-  deleteSession(sessionId: string): Promise<void>;
+  deleteSession(
+    target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
+  ): Promise<void>;
+  setFavorite(input: { sessionId: string; favorite: boolean }): Promise<void>;
   updateSession(input: {
     sessionId: string;
-    expectedRevision: number;
+    version: string;
     title?: string;
-    favorite?: boolean;
     cwd?: string;
-    project?: AgentSessionProjectChange;
+    projectId?: string | null;
   }): Promise<AgentSessionSummary>;
   previewSessionFork(sessionId: string, signal?: AbortSignal): Promise<SessionForkPreview>;
   listAvailableTaskWorktrees(cwd: string, signal?: AbortSignal): Promise<TaskWorktree[]>;
@@ -137,11 +131,16 @@ export interface AgentRuntimeGateway {
       restoreType?: RestoreType;
     },
   ): Promise<Pick<RollbackSessionResponse, "droppedRuns">>;
-  steerRun(runId: string, segmentId: string, input: InputBlock[]): AgentSteerSubmission;
+  prepareSteer(
+    sessionId: string,
+    historyId: string,
+    rootRunId: string,
+    input: InputBlock[],
+  ): Promise<() => AgentSteerSubmission>;
   isInputReceiptUnknown(error: unknown): boolean;
   isRunGone(error: unknown): boolean;
   isReplayLost(error: unknown): boolean;
-  setApprovalMode(mode: ApprovalMode): Promise<ApprovalModeResult>;
-  setPlanMode(sessionId: string, enabled: boolean): Promise<void>;
-  forgetApprovalRule(id: string, expectedDecision: ApprovalRuleDecision): Promise<void>;
+  setApprovalMode(request: SetApprovalModeRequest): Promise<Policy>;
+  setPlanMode(request: SetPlanModeRequest): Promise<EffectiveMode>;
+  forgetApprovalRule(id: string, version: string): Promise<void>;
 }

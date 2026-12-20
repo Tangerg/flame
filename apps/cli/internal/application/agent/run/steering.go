@@ -14,7 +14,7 @@ import (
 
 type steerRuntime interface {
 	runAcceptanceReader
-	SteerRun(context.Context, authoring.SteerRun) (protocol.SteerRunResponse, error)
+	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
 }
 
 func StageSteer(
@@ -76,8 +76,8 @@ func (r SteerResult) Retired() bool { return r.settlement == steerRetired }
 
 func (r SteerResult) withAcceptance(receipt protocol.RunAcceptance) (SteerResult, error) {
 	target := r.Pending.Target()
-	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != target.RunID || receipt.SegmentID != target.SegmentID {
-		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session, run and segment", authoring.ErrCommandOutcomeUnknown)
+	if receipt.SessionID != r.Pending.SessionID() || receipt.RunID != target.RunID {
+		return r, fmt.Errorf("%w: steer acceptance does not match the submitted session and root run", authoring.ErrCommandOutcomeUnknown)
 	}
 	if err := protocol.ValidateItemID(receipt.UserItemID); err != nil {
 		return r, fmt.Errorf("%w: steer acceptance: %w", authoring.ErrCommandOutcomeUnknown, err)

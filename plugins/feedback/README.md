@@ -13,7 +13,7 @@ together with the contributing release. For example, enter
 
 Existing installations need the current `flame.feedback` release and an
 explicit provider selection for `flame.feedback.v2`. Programmatic clients send
-the provider's JSON in the `payload` string of `feedback.create`.
+the provider's JSON in the `payload` string of `feedback.record`.
 
 Both the first submission and an original retry enter `ComponentContext.track`
 before starting I/O. The host retains the component use until that original

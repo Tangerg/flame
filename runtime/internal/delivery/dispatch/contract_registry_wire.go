@@ -13,16 +13,15 @@ func buildShapes() *Shapes {
 	registerNotifications(s)
 	registerProblemUnion(s)
 	registerRunUnions(s)
+	registerRequestUnions(s)
 	registerTrajectoryUnion(s)
 	registerTrajectoryObservationConstraints(s)
 	registerItemUnions(s)
 	registerProviderUnions(s)
-	registerProjectUnions(s)
 	registerMCPUnions(s)
 	registerPluginUnions(s)
 	registerToolRefUnion(s)
 	registerApprovalSubjectUnion(s)
-	registerInterruptUnions(s)
 	registerEventUnions(s)
 	registerArtifactUnions(s)
 	registerDiffUnions(s)
@@ -42,7 +41,7 @@ func registerProblemUnion(s *Shapes) {
 			Optional: contract.Optional,
 		})
 	}
-	s.union(UnionSpec{
+	s.union(UnionSpec{Discriminator: "type",
 		GoType: typeOf[protocol.ProblemData](), Variants: variants,
 		PatternVariant: &PatternVariantSpec{
 			TagPattern:     `^plugin:[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`,
@@ -53,6 +52,10 @@ func registerProblemUnion(s *Shapes) {
 }
 
 func registerNotifications(s *Shapes) {
+	s.notification(NotificationSpec{Name: NotificationSessionPreview, ParamsType: typeOf[protocol.PreviewDelta]()})
+	s.notification(NotificationSpec{Name: NotificationSessionPreviewEnd, ParamsType: typeOf[protocol.PreviewEnd]()})
+	s.notification(NotificationSpec{Name: NotificationSessionChange, ParamsType: typeOf[protocol.ViewChange]()})
+	s.notification(NotificationSpec{Name: NotificationSessionReset, ParamsType: typeOf[protocol.SessionReset]()})
 	s.notification(NotificationSpec{
 		Name:       NotificationShellOutput,
 		ParamsType: typeOf[protocol.SessionShellOutput](),
@@ -60,10 +63,6 @@ func registerNotifications(s *Shapes) {
 	s.notification(NotificationSpec{
 		Name:       NotificationPluginStream,
 		ParamsType: typeOf[protocol.PluginStreamEvent](),
-	})
-	s.notification(NotificationSpec{
-		Name:       NotificationRunEvent,
-		ParamsType: typeOf[protocol.RunEvent](),
 	})
 	s.notification(NotificationSpec{
 		Name:       NotificationRuntimeEvent,
@@ -79,20 +78,6 @@ func allowedItemStatuses(statuses ...protocol.ItemStatus) []AllowedValueSet {
 		values[index] = string(status)
 	}
 	return []AllowedValueSet{{Field: "status", Values: values}}
-}
-
-func allowedStreamItemStatuses(statuses ...protocol.ItemStatus) []AllowedValueSet {
-	sets := allowedItemStatuses(statuses...)
-	sets[0].Field = "item.status"
-	return sets
-}
-
-func allowedStreamItemKinds(kinds ...protocol.ItemType) []AllowedValueSet {
-	values := make([]string, len(kinds))
-	for index, kind := range kinds {
-		values[index] = string(kind)
-	}
-	return []AllowedValueSet{{Field: "item.type", Values: values}}
 }
 
 func allowedArtifactProblemTypes(kinds ...protocol.ArtifactProblemType) []AllowedValueSet {
@@ -112,6 +97,10 @@ func allowedMCPStatusProblems(kinds ...protocol.MCPStatusProblemType) []AllowedV
 }
 
 func registerObjectConstraints(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.CommandDecision](), Rules: []ConditionalRule{
+		{When: whenEquals("state", "done"), Required: []string{"value"}, Forbidden: []string{"failure"}},
+		{When: whenEquals("state", "failed"), Required: []string{"failure"}, Forbidden: []string{"value"}},
+	}})
 	registerRequiredAnyConstraints(s)
 	registerRunConditions(s)
 	registerSessionConditions(s)
@@ -133,6 +122,7 @@ func registerRequiredAnyConstraints(s *Shapes) {
 }
 
 func registerCarriedShapes(s *Shapes) {
+	s.carriedShape(CarriedSpec{Carrier: "params." + protocol.CommandMember, GoType: typeOf[protocol.CommandIn]()})
 	s.carriedShape(CarriedSpec{Carrier: "params." + protocol.RequestMetaMember, GoType: typeOf[protocol.RequestMeta]()})
 	s.carriedShape(CarriedSpec{Carrier: "error.data", GoType: typeOf[protocol.RPCFailureData]()})
 	s.carriedShape(CarriedSpec{Carrier: protocol.HTTPProblemMediaType, GoType: typeOf[protocol.HTTPProblem]()})
@@ -167,7 +157,7 @@ func registerCollectionValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PageContinuation](),
 		Constraints: []FieldConstraint{{
-			Field: "nextCursor", Kind: ConstraintMaxLength, Limit: protocol.MaximumPaginationCursorCharacters,
+			Field: "next", Kind: ConstraintMaxLength, Limit: protocol.MaximumPaginationCursorCharacters,
 		}},
 	})
 	s.valueConstraint(FieldConstraintSpec{
@@ -215,12 +205,4 @@ func requiredResourceIdentity(field string) []FieldConstraint {
 
 func resourceIdentity(field string) []FieldConstraint {
 	return boundedIdentity(field, protocol.MaximumResourceIdentityCharacters)
-}
-
-func runEventIdentity(field string) []FieldConstraint {
-	return []FieldConstraint{
-		{Field: field, Kind: ConstraintIdentity},
-		{Field: field, Kind: ConstraintPrefix, Value: protocol.IDPrefixEvent},
-		{Field: field, Kind: ConstraintMaxLength, Limit: int64(protocol.MaximumRunEventIDCharacters)},
-	}
 }

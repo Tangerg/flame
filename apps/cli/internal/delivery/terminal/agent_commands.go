@@ -138,7 +138,7 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 		}},
 		{extensions.CommandDescriptor{Name: "rename", Title: "rename the selected agent", Arguments: extensions.RequiredArguments}, func(session conversation.Session, title string) error {
 			title = strings.TrimSpace(title)
-			b.updateSessionFromCenter(conversation.UpdateSession{SessionID: session.ID, Title: &title, ExpectedRevision: session.Revision}, "renaming session", nil)
+			b.renameFromCenter(session, title, nil)
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "stop", Title: "confirm stopping the selected run"}, func(session conversation.Session, _ string) error {

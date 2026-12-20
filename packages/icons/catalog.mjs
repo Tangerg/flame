@@ -185,6 +185,14 @@ export const families = [
     tags: [],
   },
   {
+    name: "fit-to-view",
+    component: "FitToView",
+    label: "Fit to View",
+    group: "Navigation",
+    tags: ["zoom", "fit", "viewport", "image", "diagram"],
+    base: "maximize",
+  },
+  {
     name: "ellipsis",
     component: "Ellipsis",
     label: "Ellipsis",
@@ -3285,6 +3293,22 @@ export const families = [
     label: "languages",
     group: "Typography",
     tags: ["language", "translate"],
+  },
+  {
+    name: "font-decrease",
+    component: "FontDecrease",
+    label: "Decrease Text Size",
+    group: "Typography",
+    tags: ["font", "text", "size", "smaller"],
+    base: "font-size-letter",
+  },
+  {
+    name: "font-increase",
+    component: "FontIncrease",
+    label: "Increase Text Size",
+    group: "Typography",
+    tags: ["font", "text", "size", "larger"],
+    base: "font-size-letter",
   },
   {
     name: "letter-spacing",

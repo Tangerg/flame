@@ -8,6 +8,9 @@ import (
 )
 
 func (d DeleteSession) Validate() error {
+	if d.Version == "" || d.HistoryID == "" {
+		return errors.New("delete session: missing reviewed version or history")
+	}
 	var problems []error
 	if d.CommandID != "" {
 		if err := d.CommandID.Validate(); err != nil {
@@ -74,13 +77,17 @@ func (r ResumeRun) Validate() error {
 	return nil
 }
 
+func (c CancelRun) Request() protocol.CancelRunRequest {
+	return protocol.CancelRunRequest{SessionKey: c.SessionKey, RunID: c.RunID, Reason: c.Reason, Condition: c.Condition}
+}
+
 func (c CancelRun) Validate() error {
 	if c.CommandID != "" {
 		if err := c.CommandID.Validate(); err != nil {
 			return fmt.Errorf("cancel run: %w", err)
 		}
 	}
-	if err := protocol.ValidateWireTree((protocol.CancelRunRequest{RunID: c.RunID, Reason: c.Reason})); err != nil {
+	if err := protocol.ValidateWireTree(c.Request()); err != nil {
 		return fmt.Errorf("cancel run: %w", err)
 	}
 	return nil

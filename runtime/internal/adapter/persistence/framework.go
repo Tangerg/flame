@@ -35,7 +35,7 @@ func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, fram
 	if err != nil {
 		return sqlite.Store{}, framehost.Admission{}, nil, errors.Join(err, store.Close())
 	}
-	owner.installations = newInstallationStore(newReleaseStore(owner.db))
+	owner.installations = newInstallationStore(newReleaseStore(owner.db, store))
 	useOwner, err := store.Owner(flameOwner)
 	if err == nil {
 		err = admission.RegisterUseOwner(useOwner.UseOwner())
@@ -78,9 +78,6 @@ func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlit
 		return fmt.Errorf("sqlite: installation change carries %T instead of a Flame intent", change.Intent)
 	}
 	return o.db.withExecutor(ctx, executor, func(ctx context.Context) error {
-		if err := intent.Prepare(ctx); err != nil {
-			return err
-		}
 		released, err := o.writeInstallationProjection(ctx, executor, change, intent)
 		if err != nil {
 			return err

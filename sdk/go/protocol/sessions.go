@@ -12,48 +12,53 @@ import (
 type SessionStatus string
 
 const (
-	SessionStatusRunning SessionStatus = "running"
-	SessionStatusWaiting SessionStatus = "waiting"
-	SessionStatusIdle    SessionStatus = "idle"
+	SessionStatusRunning    SessionStatus = "running"
+	SessionStatusWaiting    SessionStatus = "waiting"
+	SessionStatusIdle       SessionStatus = "idle"
+	SessionStatusStopping   SessionStatus = "stopping"
+	SessionStatusRecovering SessionStatus = "recovering"
 )
 
 type Session struct {
-	ID              string                `json:"id"`
-	Title           string                `json:"title"`
-	Status          SessionStatus         `json:"status"`
-	LastRootOutcome *SessionRootOutcome   `json:"lastRootOutcome,omitzero"`
-	ChildFailures   []SessionChildFailure `json:"childFailures,omitempty"`
-	Provider        string                `json:"provider"`
-	Model           string                `json:"model"`
-	ReasoningEffort string                `json:"reasoningEffort,omitempty"`
-	Workspace       WorkspaceInfo         `json:"workspace"`
-	ProjectID       string                `json:"projectId,omitempty"`
-	CreatedAt       time.Time             `json:"createdAt,omitzero"`
-	UpdatedAt       time.Time             `json:"updatedAt,omitzero"`
-	LastActivityAt  time.Time             `json:"lastActivityAt,omitzero"`
-	Favorite        bool                  `json:"favorite,omitzero"`
-	Isolated        bool                  `json:"isolated,omitzero"`
-	Revision        uint64                `json:"revision"`
+	ID             string    `json:"id"`
+	HistoryID      string    `json:"historyId"`
+	Version        string    `json:"version"`
+	Title          string    `json:"title"`
+	WorkspaceID    string    `json:"workspaceId,omitempty"`
+	ProjectID      string    `json:"projectId,omitempty"`
+	Isolated       bool      `json:"isolated"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	LastActivityAt time.Time `json:"lastActivityAt"`
 }
 
-type SessionRootOutcome struct {
-	RunID      string          `json:"runId"`
-	Type       runoutcome.Kind `json:"type"`
-	FinishedAt time.Time       `json:"finishedAt"`
+type SessionCard struct {
+	Session         `json:"session"`
+	Favorite        bool          `json:"favorite"`
+	Activity        SessionStatus `json:"activity"`
+	ActiveRootID    string        `json:"activeRootId,omitempty"`
+	LastRootID      string        `json:"lastRootId,omitempty"`
+	LastRootOutcome *Outcome      `json:"lastRootOutcome,omitzero"`
+	OpenRequests    int           `json:"openRequests"`
+	HasFailedChild  bool          `json:"hasFailedChild"`
 }
 
-type SessionChildFailure struct {
-	SessionRootOutcome
-	RootRunID string `json:"rootRunId"`
-	TaskLabel string `json:"taskLabel,omitempty"`
+type SessionInfo struct {
+	SessionCard `json:"card"`
+	Preferences Preferences     `json:"preferences"`
+	Defaults    SessionDefaults `json:"defaults"`
+	Current     Current         `json:"current"`
 }
 
 type ListSessionsRequest struct {
 	PageQuery
-	Search    string        `json:"search,omitempty"`
-	IDPrefix  string        `json:"idPrefix,omitempty"`
-	Workspace *WorkspaceRef `json:"workspace,omitzero"`
-	ProjectID string        `json:"projectId,omitempty"`
+	Favorite       *bool         `json:"favorite,omitzero"`
+	Activity       SessionStatus `json:"activity,omitempty"`
+	HasFailedChild *bool         `json:"hasFailedChild,omitzero"`
+	Search         string        `json:"search,omitempty"`
+	IDPrefix       string        `json:"idPrefix,omitempty"`
+	WorkspaceID    string        `json:"workspaceId,omitempty"`
+	ProjectID      string        `json:"projectId,omitempty"`
 }
 
 type GetSessionRequest struct {
@@ -61,43 +66,74 @@ type GetSessionRequest struct {
 }
 
 type GetSessionSnapshotRequest struct {
-	SessionID          string `json:"sessionId"`
-	IncludeDescendants bool   `json:"includeDescendants,omitzero"`
+	SessionID       string `json:"sessionId"`
+	IncludeChildren *bool  `json:"includeChildren,omitzero"`
+	ItemLimit       *int   `json:"itemLimit,omitzero"`
 	ItemReadWindow
 }
 
-type SessionSnapshot struct {
-	UnappliedSteerInputs []SteerInput          `json:"unappliedSteerInputs,omitempty"`
-	Session              Session               `json:"session"`
-	Items                []Item                `json:"items"`
-	BeforeItems          string                `json:"beforeItems,omitempty"`
-	Runs                 []RunRef              `json:"runs"`
-	Interrupts           []PendingInterruptSet `json:"interrupts"`
-	Plan                 *Plan                 `json:"plan,omitzero"`
-	Goal                 *Goal                 `json:"goal,omitzero"`
+type SessionView struct {
+	Info     SessionInfo    `json:"info"`
+	Items    Page[Item]     `json:"items"`
+	Inputs   Page[Delivery] `json:"inputs"`
+	Requests Page[Request]  `json:"requests"`
+	Cursor   string         `json:"cursor"`
 }
 
 type DeleteSessionRequest struct {
-	SessionID string `json:"sessionId"`
+	SessionKey
+	Version              string  `json:"version"`
+	ExpectedLatestRootID *string `json:"expectedLatestRootId" wire:"nullable"`
+}
+
+type Removed struct {
+	ID        string    `json:"id"`
+	RemovedAt time.Time `json:"removedAt"`
 }
 
 type CreateSessionRequest struct {
-	Workspace *WorkspaceRef `json:"workspace,omitzero"`
-	ProjectID string        `json:"projectId,omitempty"`
-	Title     string        `json:"title,omitempty"`
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	ProjectID   string `json:"projectId,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Isolated    bool   `json:"isolated,omitzero"`
+}
+
+type Preferences struct {
+	Version  string `json:"version"`
+	Favorite bool   `json:"favorite"`
+}
+
+type SetFavoriteRequest struct {
+	SessionID string `json:"sessionId"`
+	Preferences
+}
+
+type SessionModel struct {
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+}
+
+type SessionDefaults struct {
+	Version       string        `json:"version"`
+	Model         *SessionModel `json:"model,omitzero"`
+	MaxModelCalls int64         `json:"maxModelCalls,omitzero"`
+}
+
+type SetSessionDefaultsRequest struct {
+	SessionID     string                   `json:"sessionId"`
+	Version       string                   `json:"version"`
+	Model         PatchValue[SessionModel] `json:"model,omitzero"`
+	MaxModelCalls PatchValue[int64]        `json:"maxModelCalls,omitzero"`
 }
 
 type UpdateSessionRequest struct {
-	SessionID        string                `json:"sessionId"`
-	ExpectedRevision uint64                `json:"expectedRevision"`
-	Title            *string               `json:"title,omitzero"`
-	Workspace        *WorkspaceRef         `json:"workspace,omitzero"`
-	Project          *SessionProjectChange `json:"project,omitzero"`
-	Provider         *string               `json:"provider,omitzero"`
-	Model            *string               `json:"model,omitzero"`
-	ReasoningEffort  *string               `json:"reasoningEffort,omitzero"`
-	Favorite         *bool                 `json:"favorite,omitzero"`
-	Isolated         *bool                 `json:"isolated,omitzero"`
+	SessionID   string             `json:"sessionId"`
+	Version     string             `json:"version"`
+	Title       *string            `json:"title,omitzero"`
+	WorkspaceID PatchValue[string] `json:"workspaceId,omitzero"`
+	ProjectID   PatchValue[string] `json:"projectId,omitzero"`
+	Isolated    *bool              `json:"isolated,omitzero"`
 }
 
 type ForkSessionRequest struct {
@@ -152,8 +188,8 @@ type RollbackSessionResponse struct {
 }
 
 type DroppedRun struct {
-	Run       RunSummary   `json:"run"`
-	UserInput []InputBlock `json:"userInput,omitempty"`
+	Run       RunSummary      `json:"run"`
+	UserInput []ArtifactInput `json:"userInput,omitempty"`
 }
 
 //flame:enum
@@ -196,12 +232,11 @@ type ArtifactSession struct {
 	ID              string       `json:"id"`
 	Title           string       `json:"title"`
 	Workspace       WorkspaceRef `json:"workspace"`
-	Provider        string       `json:"provider"`
-	Model           string       `json:"model"`
+	Provider        string       `json:"provider,omitempty"`
+	Model           string       `json:"model,omitempty"`
 	ReasoningEffort string       `json:"reasoningEffort,omitempty"`
 	CreatedAt       time.Time    `json:"createdAt,omitzero"`
 	UpdatedAt       time.Time    `json:"updatedAt,omitzero"`
-	Favorite        bool         `json:"favorite,omitzero"`
 }
 
 type ArtifactRun struct {
@@ -217,6 +252,7 @@ type ArtifactRun struct {
 	ContextTokens   int64            `json:"contextTokens,omitzero"`
 	Capabilities    *RunCapabilities `json:"capabilities,omitzero"`
 	MaxModelCalls   int64            `json:"maxModelCalls,omitzero"`
+	Generation      GenerationParams `json:"generation,omitzero"`
 	Outcome         ArtifactOutcome  `json:"outcome"`
 	CreatedAt       time.Time        `json:"createdAt,omitzero"`
 	FinishedAt      time.Time        `json:"finishedAt,omitzero"`

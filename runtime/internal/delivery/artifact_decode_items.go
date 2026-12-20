@@ -1,6 +1,9 @@
 package delivery
 
 import (
+	"errors"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -49,6 +52,9 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 		body = call
 	}
 	snapshot.Body = body
+	if err := restoreDecision(&snapshot, artifact.Decision); err != nil {
+		return transcript.Item{}, invalidArtifact(path+".decision", "%v", err)
+	}
 	if kind == transcript.ToolCall {
 		snapshot.Identity.OccurredAt = artifact.StartedAt
 	}
@@ -59,11 +65,48 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 	return item, nil
 }
 
+func restoreDecision(snapshot *transcript.ItemSnapshot, archived *protocol.ArtifactDecision) error {
+	if archived == nil {
+		if question, ok := snapshot.Body.(transcript.QuestionBody); ok && question.Question.Answered() {
+			return errors.New("answered question has no resolution")
+		}
+		return nil
+	}
+	snapshot.Decision = transcript.DecisionStamp{By: transcript.ResolutionOwner(archived.By), At: archived.At, RuleID: archived.RuleID, ProposalDigest: archived.ProposalDigest}
+	if archived.By != protocol.ResolvedByOwner {
+		if archived.Verdict != "" || archived.Reason != "" || archived.By == "" {
+			return errors.New("invalid withdrawal")
+		}
+		return nil
+	}
+	switch value := snapshot.Body.(type) {
+	case transcript.ToolCallBody:
+		resolution, err := approval.Resolve(approval.Decision(archived.Verdict), "", nil, archived.Reason)
+		if err != nil {
+			return err
+		}
+		value.Approval = &resolution
+		snapshot.Body = value
+	case transcript.QuestionBody:
+		if review := value.Question.Review; review != nil {
+			review.Decision = &plan.Decision{Verdict: plan.ReviewVerdict(archived.Verdict), Reason: archived.Reason}
+			return nil
+		}
+		if archived.Reason != "" || archived.Verdict != protocol.DecisionAnswer && archived.Verdict != protocol.DecisionDecline {
+			return errors.New("invalid question decision")
+		}
+		snapshot.Decision.Declined = archived.Verdict == protocol.DecisionDecline
+	default:
+		return errors.New("only a request can be resolved")
+	}
+	return nil
+}
+
 func portableItemBody(kind transcript.ItemKind, path string, artifact protocol.ArtifactItem) (transcript.Body, error) {
 	switch kind {
 	case transcript.UserMessage:
-		input, err := decodeIndexed(path+".input", artifact.Input, func(path string, block protocol.InputBlock) (transcript.ContentBlock, error) {
-			return portableContentFromArtifact(path, protocol.ContentBlock{InputBlock: block})
+		input, err := decodeIndexed(path+".input", artifact.Input, func(path string, block protocol.ArtifactInput) (transcript.ContentBlock, error) {
+			return portableContentFromArtifact(path, protocol.ContentBlock{ArtifactInput: block})
 		})
 		return transcript.UserMessageBody{Origin: transcript.UserInputOrigin(artifact.InputOrigin), Content: input}, err
 	case transcript.AgentMessage:
@@ -81,7 +124,19 @@ func portableItemBody(kind transcript.ItemKind, path string, artifact protocol.A
 		if artifact.Question == nil {
 			return nil, invalidArtifact(path+".question", "is required")
 		}
-		return transcript.QuestionBody{Question: portableQuestionFromArtifact(*artifact.Question)}, nil
+		q := artifact.Question
+		if review := q.Review; review != nil {
+			if len(q.Fields) > 0 || q.Answers != nil {
+				return nil, invalidArtifact(path+".question", "review carries question fields or answers")
+			}
+			steps, err := portablePlanFromArtifact(review.Steps)
+			if err != nil {
+				return nil, err
+			}
+			proposal := plan.Snapshot{Source: review.Source, Revision: review.Revision, UpdatedAt: review.UpdatedAt, Steps: steps}
+			return transcript.QuestionBody{Question: transcript.Question{Review: &plan.Review{Proposal: proposal, Prompt: review.Prompt}}}, nil
+		}
+		return transcript.QuestionBody{Question: portableQuestionFromArtifact(*q)}, nil
 	case transcript.ToolCall:
 		return portableToolCallFromArtifact(path, artifact)
 	default:
@@ -106,14 +161,6 @@ func portableToolCallFromArtifact(path string, artifact protocol.ArtifactItem) (
 		return transcript.ToolCallBody{}, invalidArtifact(path+".safetyClass", "unknown value %q", artifact.SafetyClass)
 	}
 	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: safetyClass, Failure: failure, FinishedAt: artifact.FinishedAt}
-	if artifact.ApprovalDecision != "" {
-		decision, _ := approvalVerdicts.domain(artifact.ApprovalDecision)
-		resolution, err := approval.Resolve(decision, "", nil, "")
-		if err != nil {
-			return transcript.ToolCallBody{}, invalidArtifact(path+".approvalDecision", "%v", err)
-		}
-		call.Approval = &resolution
-	}
 	if artifact.DurationMillis != nil {
 		call.ExecutionDuration = new(time.Duration(*artifact.DurationMillis) * time.Millisecond)
 	}
@@ -167,16 +214,17 @@ func portableToolFromArtifact(path string, artifact protocol.RecordedToolInvocat
 		input = transcript.RejectedInput(artifact.ArgumentsText)
 	}
 	var source tool.Ref
+	var fingerprint framevalue.Digest
 	if artifact.Source != nil {
-		source, err = toolRefFromWire(artifact.Source.Ref)
+		source, fingerprint, err = identifyTool(*artifact.Source)
 		if err != nil {
-			return transcript.ToolInvocation{}, invalidArtifact(path+".source.ref", "%v", err)
+			return transcript.ToolInvocation{}, invalidArtifact(path+".source", "%v", err)
 		}
-		if source.ModelName() != artifact.Source.ModelName || !source.MatchesPublishedName(artifact.Name) {
+		if !source.MatchesPublishedName(artifact.Name) {
 			return transcript.ToolInvocation{}, invalidArtifact(path+".source", "tool name does not match its captured source")
 		}
 	}
-	return transcript.ToolInvocation{Name: artifact.Name, Title: artifact.Title, Source: source, Input: input, Result: result}, nil
+	return transcript.ToolInvocation{Name: artifact.Name, Title: artifact.Title, Source: source, SourceFingerprint: fingerprint, Input: input, Result: result}, nil
 }
 
 func portableToolFailureFromArtifact(path string, artifact *protocol.ArtifactProblem) (*tool.Failure, error) {

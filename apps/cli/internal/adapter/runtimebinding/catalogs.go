@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -50,90 +51,111 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 	return models, errors.Join(discoveryErrors...)
 }
 
-func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.ApprovalModeResult, error) {
+func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, error) {
 	result, err := r.client.GetApprovalMode(ctx, r.callOptions())
 	if err != nil {
-		return protocol.ApprovalModeResult{}, classifyError(err)
+		return protocol.Policy{}, classifyError(err)
 	}
 	if result == nil {
-		return protocol.ApprovalModeResult{}, runtimeContractViolation("get approval mode returned nil")
+		return protocol.Policy{}, runtimeContractViolation("get approval mode returned nil")
 	}
 	return *result, nil
 }
 
-func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID string) (protocol.SessionApprovalModeResult, error) {
+func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID string) (protocol.EffectiveMode, error) {
 	request := protocol.GetSessionRequest{SessionID: sessionID}
 	if err := protocol.ValidateWireTree(request); err != nil {
-		return protocol.SessionApprovalModeResult{}, err
+		return protocol.EffectiveMode{}, err
 	}
 	result, err := r.client.GetSessionApprovalMode(ctx, request, r.callOptions())
 	if err != nil {
-		return protocol.SessionApprovalModeResult{}, classifyError(err)
+		return protocol.EffectiveMode{}, classifyError(err)
 	}
 	if result == nil {
-		return protocol.SessionApprovalModeResult{}, runtimeContractViolation("get session approval mode returned nil")
+		return protocol.EffectiveMode{}, runtimeContractViolation("get session approval mode returned nil")
 	}
 	return *result, nil
 }
 
-func (r *Connection) SetApprovalMode(ctx context.Context, mode protocol.ApprovalMode) (protocol.ApprovalModeResult, error) {
-	request := protocol.SetApprovalModeRequest{Mode: mode}
+func (r *Connection) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest) (protocol.Policy, error) {
 	if err := protocol.ValidateWireTree(request); err != nil {
-		return protocol.ApprovalModeResult{}, err
+		return protocol.Policy{}, err
 	}
 	options := r.commandOptions()
 	result, err := r.client.SetApprovalMode(ctx, request, options)
 	if err != nil {
-		return protocol.ApprovalModeResult{}, classifyError(err)
+		return protocol.Policy{}, classifyError(err)
 	}
 	if result == nil {
-		return protocol.ApprovalModeResult{}, runtimeContractViolation("set approval mode returned nil")
+		return protocol.Policy{}, runtimeContractViolation("set approval mode returned nil")
 	}
 	return *result, nil
 }
 
-func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) error {
+func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) (protocol.EffectiveMode, error) {
 	if err := r.requireFeature(protocol.FeaturePlan); err != nil {
-		return err
+		return protocol.EffectiveMode{}, err
 	}
 	if err := protocol.ValidateWireTree(request); err != nil {
-		return err
+		return protocol.EffectiveMode{}, err
 	}
-	return classifyError(r.client.SetPlanMode(ctx, request, r.commandOptions()))
-}
-
-func (r *Connection) ListApprovalRules(ctx context.Context, sessionID string) ([]protocol.ApprovalRule, error) {
-	request := protocol.ListApprovalRulesRequest{SessionID: sessionID}
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return nil, fmt.Errorf("list approval rules: %w", err)
-	}
-	result, err := r.client.ListApprovalRules(ctx, request, r.callOptions())
+	result, err := r.client.SetPlanMode(ctx, request, r.commandOptions())
 	if err != nil {
-		return nil, classifyError(err)
+		return protocol.EffectiveMode{}, classifyError(err)
 	}
 	if result == nil {
-		return nil, runtimeContractViolation("list approval rules returned nil")
+		return protocol.EffectiveMode{}, runtimeContractViolation("set plan mode returned nil")
 	}
-	seen := make(map[string]struct{}, len(result.Rules))
-	for _, rule := range result.Rules {
-		if _, duplicate := seen[rule.ID]; duplicate {
-			return nil, runtimeContractViolation("list approval rules repeats %q", rule.ID)
+	return *result, nil
+}
+
+func (r *Connection) ListRules(ctx context.Context, sessionID string) (protocol.RuleSet, error) {
+	var out protocol.RuleSet
+	var pages pagination.Traversal
+	seen := make(map[string]bool)
+	for {
+		page, err := r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}}, r.callOptions())
+		if err != nil {
+			return protocol.RuleSet{}, classifyError(err)
 		}
-		seen[rule.ID] = struct{}{}
+		if page == nil || page.Version == "" || (out.Version != "" && page.Version != out.Version) {
+			return protocol.RuleSet{}, runtimeContractViolation("invalid approval rule catalog version")
+		}
+		if err = pages.Advance(page.NextCursor); err != nil {
+			return protocol.RuleSet{}, runtimeContractViolation("list rules: %v", err)
+		}
+		out.Version = page.Version
+		for _, rule := range page.Data {
+			if seen[rule.ID] {
+				return protocol.RuleSet{}, runtimeContractViolation("list approval rules repeats %q", rule.ID)
+			}
+			seen[rule.ID] = true
+			out.Data = append(out.Data, rule)
+		}
+		if page.NextCursor == "" {
+			return out, nil
+		}
 	}
-	return result.Rules, nil
 }
 
-func (r *Connection) ForgetApprovalRule(ctx context.Context, request protocol.ForgetApprovalRuleRequest) error {
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return err
+func (r *Connection) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest) error {
+	removed, err := r.client.RemoveRule(ctx, request, r.commandOptions())
+	if err != nil {
+		return classifyError(err)
 	}
-	return classifyError(r.client.ForgetApprovalRule(ctx, request, r.commandOptions()))
+	if removed == nil || removed.ID != request.RuleID {
+		return runtimeContractViolation("the removed rule differs from the selected rule")
+	}
+	return nil
 }
 
-func (r *Connection) SetApprovalRule(ctx context.Context, request protocol.SetApprovalRuleRequest) error {
-	if err := protocol.ValidateWireTree(request); err != nil {
-		return err
+func (r *Connection) PutRule(ctx context.Context, request protocol.PutRuleRequest) error {
+	saved, err := r.client.PutRule(ctx, request, r.commandOptions())
+	if err != nil {
+		return classifyError(err)
 	}
-	return classifyError(r.client.SetApprovalRule(ctx, request, r.commandOptions()))
+	if saved == nil || saved.ID == "" || (request.RuleID != "" && request.RuleID != saved.ID) {
+		return runtimeContractViolation("the returned rule differs from the selected rule")
+	}
+	return nil
 }

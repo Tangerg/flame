@@ -33,7 +33,7 @@ type scriptTools struct {
 }
 
 func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, member runs.ExecutorMember, arguments tool.Arguments, approved bool) (scriptTools, error) {
-	names, err := toolset.ScriptToolNames(arguments)
+	names, err := tool.ScriptToolNames(arguments)
 	if err != nil {
 		return scriptTools{}, err
 	}
@@ -59,7 +59,7 @@ func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInte
 }
 
 func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, arguments tool.Arguments) (bool, error) {
-	names, err := toolset.ScriptToolNames(arguments)
+	names, err := tool.ScriptToolNames(arguments)
 	if err != nil {
 		return false, err
 	}

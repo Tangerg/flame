@@ -15,21 +15,18 @@ func TestRunReadRefusesMismatchedEndingEvidence(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx := protocolLifecycleContext(t.Context())
-	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, stream, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "complete this run"}},
-	})
+	started, stream, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "complete this run"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(stream), "terminal Run")
-	query := protocol.GetRunRequest{RunID: started.RunID}
+	awaitBoundary(t, stream, "terminal Run")
+	query := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
 	before, err := api.GetRun(ctx, query)
-	if err != nil || before.Outcome == nil || before.Outcome.Type != runoutcome.Completed {
+	if err != nil || before.Run.Outcome == nil || before.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("original Run = %+v, %v", before, err)
 	}
 
@@ -43,9 +40,7 @@ func TestRunReadRefusesMismatchedEndingEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result := host.Endpoint().Invoke(ctx, delivery.RunsGet, query, protocol.CallMetadata{
-		RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)},
-	})
+	result := host.Endpoint().Invoke(ctx, delivery.RunsGet, query, protocol.CallMetadata{})
 	if result.Value != nil || !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("Run with mismatched durable ending = %+v, %v", result.Value, result.Failure)
 	}

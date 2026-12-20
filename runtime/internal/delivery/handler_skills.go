@@ -53,7 +53,7 @@ func (s *Handler) ListManagedSkills(ctx context.Context) (*protocol.List[protoco
 	for _, e := range entries {
 		lifecycle, ok := presentSkillLifecycle(e.Lifecycle)
 		if !ok {
-			return nil, fmt.Errorf("skills.library.list: unsupported lifecycle %q", e.Lifecycle)
+			return nil, fmt.Errorf("skills.library: unsupported lifecycle %q", e.Lifecycle)
 		}
 		out = append(out, protocol.ManagedSkill{
 			Name:        e.Name,
@@ -100,11 +100,11 @@ func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.WorkspaceQ
 	for _, proposal := range proposals {
 		scope, ok := presentSkillProposalScope(proposal.Ref.Scope)
 		if !ok {
-			return nil, fmt.Errorf("skills.proposals.list: unsupported scope %q", proposal.Ref.Scope)
+			return nil, fmt.Errorf("skills.proposals: unsupported scope %q", proposal.Ref.Scope)
 		}
 		origin, ok := presentSkillProposalOrigin(proposal.Origin)
 		if !ok {
-			return nil, fmt.Errorf("skills.proposals.list: unsupported origin %q", proposal.Origin)
+			return nil, fmt.Errorf("skills.proposals: unsupported origin %q", proposal.Origin)
 		}
 		out = append(out, protocol.SkillProposal{
 			Name:          proposal.Ref.Name,

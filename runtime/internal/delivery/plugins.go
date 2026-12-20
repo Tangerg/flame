@@ -10,31 +10,31 @@ import (
 )
 
 const (
-	pluginsNotifyChange         Name = "plugins.notifyChange"
+	pluginsNotifyChange         Name = "host.invalidate"
 	PluginsList                 Name = "plugins.list"
-	PluginsListBrowserRetention Name = "plugins.listBrowserRetention"
+	PluginsContract             Name = "plugins.contract"
+	PluginsRelease              Name = "plugins.release"
+	PluginsListBrowserRetention Name = "plugins.retention"
 	PluginsCall                 Name = "plugins.call"
 	PluginsGetCommand           Name = "plugins.getCommand"
-	PluginsRetireCommand        Name = "plugins.retireCommand"
 	PluginsStream               Name = "plugins.stream"
-	pluginsResolveRequirements  Name = "plugins.resolveRequirements"
-	PluginsResolvePoint         Name = "plugins.resolvePoint"
-	PluginsOpenBrowserRealm     Name = "plugins.openBrowserRealm"
-	PluginsAcquireComponent     Name = "plugins.acquireComponent"
-	PluginsCloseBrowserRealm    Name = "plugins.closeBrowserRealm"
-	PluginsReadResource         Name = "plugins.readResource"
-	PluginsReadLocale           Name = "plugins.readLocale"
-	PluginsListProviders        Name = "plugins.listProviders"
-	PluginsSelectProvider       Name = "plugins.selectProvider"
-	pluginsListCompositions     Name = "plugins.listCompositions"
-	PluginsSetComposition       Name = "plugins.setComposition"
-	pluginsResolveComposition   Name = "plugins.resolveComposition"
+	BindingsResolve             Name = "bindings.resolve"
+	PluginsResolvePoint         Name = "bindings.point"
+	PluginsOpenBrowserRealm     Name = "host.openRealm"
+	PluginsAcquireComponent     Name = "host.acquire"
+	PluginsCloseBrowserRealm    Name = "host.seal"
+	PluginsReadResource         Name = "plugins.asset"
+	PluginsReadLocale           Name = "plugins.locale"
+	PluginsListProviders        Name = "bindings.roles"
+	PluginsSelectProvider       Name = "bindings.choose"
+	pluginsListCompositions     Name = "bindings.compositions"
+	PluginsSetComposition       Name = "bindings.compose"
 	PluginsInstall              Name = "plugins.install"
 	PluginsStage                Name = "plugins.stage"
 	PluginsSelect               Name = "plugins.select"
-	PluginsSetReleaseTracking   Name = "plugins.setReleaseTracking"
+	PluginsSetReleaseTracking   Name = "plugins.track"
 	PluginsConfigure            Name = "plugins.configure"
-	PluginsSetEnablement        Name = "plugins.setEnablement"
+	PluginsSetEnablement        Name = "plugins.setEnabled"
 	PluginsUninstall            Name = "plugins.uninstall"
 )
 
@@ -43,7 +43,7 @@ func pluginErrors() []string {
 		Error(), protocol.ErrPluginNotFound.
 		Error(), protocol.ErrPluginInUse.
 		Error(), protocol.ErrPluginDisabled.
-		Error(), protocol.ErrPluginStale.
+		Error(), protocol.ErrSourceChanged.
 		Error(), protocol.ErrPluginCommandRetired.
 		Error(),
 	}
@@ -70,12 +70,7 @@ func registerPlugins(r *Registry) {
 	}, ctx context.Context, in protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
 		return s.GetPluginCommand(ctx, in)
 	})
-	r.commandAck(MethodMeta{Name: PluginsRetireCommand, GoName: "RetirePluginCommand", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
-		RetirePluginCommand(context.Context, protocol.PluginCommandRequest) error
-	}, ctx context.Context, in protocol.PluginCommandRequest) error {
-		return s.RetirePluginCommand(ctx, in)
-	})
-	r.streamExtension(MethodMeta{Name: PluginsStream, GoName: "StreamPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
+	r.streamExtension(MethodMeta{Name: PluginsStream, GoName: "StreamPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: append(pluginErrors(), protocol.ErrAudienceForbidden.Error())}, func(s interface {
 		PreparePluginStream(context.Context, protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error), error)
 	}, ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error), error) {
 		return s.PreparePluginStream(ctx, in)
@@ -104,12 +99,12 @@ func registerPlugins(r *Registry) {
 	}, ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
 		return s.ResolvePluginPoint(ctx, in)
 	})
-	r.query(MethodMeta{Name: pluginsResolveRequirements, GoName: "ResolvePluginRequirements", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginRequirements(context.Context, protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error)
-	}, ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error) {
-		return s.ResolvePluginRequirements(ctx, in)
+	r.query(MethodMeta{Name: BindingsResolve, GoName: "ResolveBindings", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrContractInvalid.Error(), protocol.ErrSourceChanged.Error(), protocol.ErrPluginUnavailable.Error(), protocol.ErrPluginDisabled.Error()}}, func(s interface {
+		ResolveBindings(context.Context, protocol.ResolveBindingsRequest) (*protocol.Resolved, error)
+	}, ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
+		return s.ResolveBindings(ctx, in)
 	})
-	r.extension(MethodMeta{Name: PluginsCall, GoName: "CallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
+	r.extension(MethodMeta{Name: PluginsCall, GoName: "CallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: append(pluginErrors(), protocol.ErrAudienceForbidden.Error())}, func(s interface {
 		PreparePluginCall(context.Context, protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error)
 	}, ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error) {
 		return s.PreparePluginCall(ctx, in)
@@ -134,17 +129,14 @@ func registerPlugins(r *Registry) {
 	}, ctx context.Context, in protocol.SetPluginCompositionRequest) (*protocol.PluginComposition, error) {
 		return s.SetPluginComposition(ctx, in)
 	}).withOwnedReplay(atomicReplay((*Handler).commitPluginComposition))
-	r.query(MethodMeta{Name: pluginsResolveComposition, GoName: "ResolvePluginComposition", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error)
-	}, ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error) {
-		return s.ResolvePluginComposition(ctx, in)
-	})
 
 	r.query(MethodMeta{Name: PluginsListBrowserRetention, GoName: "ListPluginBrowserRetention", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
 		ListPluginBrowserRetention(context.Context) (*protocol.List[protocol.PluginBrowserRetention], error)
 	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginBrowserRetention], error) {
 		return s.ListPluginBrowserRetention(ctx)
 	})
+	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrSourceChanged.Error(), protocol.ErrContractInvalid.Error()}}, (*Handler).GetPluginContract)
+	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []string{protocol.ErrReleaseUnavailable.Error()}}, (*Handler).GetPluginRelease)
 	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
 		ListPlugins(context.Context) (*protocol.List[protocol.PluginInstallation], error)
 	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginInstallation], error) {

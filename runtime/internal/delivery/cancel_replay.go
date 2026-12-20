@@ -16,6 +16,8 @@ import (
 )
 
 type cancellationSettlement struct {
+	SessionID  string         `json:"sessionId"`
+	RootRunID  string         `json:"rootRunId"`
 	ExecutorID string         `json:"executorId"`
 	Outcome    jsontext.Value `json:"outcome"`
 }
@@ -57,7 +59,7 @@ func (r *cancellationReceipt) Stage(ctx context.Context, ref runs.ExecutorRef, c
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(cancellationSettlement{ExecutorID: ref.ExecutorID, Outcome: outcome})
+		return json.Marshal(cancellationSettlement{SessionID: ref.SessionID.String(), RootRunID: result.Run.Lineage().TreeRootID(result.Run.ID()).String(), ExecutorID: ref.ExecutorID, Outcome: outcome})
 	})
 	if err != nil {
 		return &runs.CancellationSettlementError{Cause: err}
@@ -65,78 +67,65 @@ func (r *cancellationReceipt) Stage(ctx context.Context, ref runs.ExecutorRef, c
 	return nil
 }
 
-func (s *Handler) settleReplayedCancellation(ctx context.Context, method *Method, runID string, data []byte, recoverPending bool) ([]byte, error) {
-	pending, response, err := decodeCancellationSettlement(method, runID, data)
-	if err != nil {
-		return nil, err
-	}
-	if response.RootRun != nil && !s.requestCanUseFeature(ctx, protocol.FeatureChildRuns) {
-		return nil, runs.ErrChildRunNotAllowed
-	}
-	if recoverPending {
-		if err := s.settleStagedCancellation(ctx, pending.ExecutorID, response); err != nil {
-			return nil, err
-		}
-	}
-	return pending.Outcome, nil
-}
-
 func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunRequest, call keyedCall) protocol.OperationResult {
+	// A retained receipt no longer needs a live Run. The signed address still
+	// determines which authority is required to read the original outcome.
+	command, err := s.cancellationCommand(ctx, in)
+	if err != nil {
+		return failed(projectError(err))
+	}
 	method := call.method
 	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, call.admit, func(complete *operation.DeferredCompletion) ([]byte, error) {
-		receipt := &cancellationReceipt{key: call.key, method: method, completion: complete}
-		_, err := s.cancelRun(ctx, in, receipt)
-		return nil, err
+		command.Receipt = &cancellationReceipt{key: call.key, method: method, completion: complete}
+		result, err := s.runCancellations.Cancel(ctx, command)
+		if err != nil {
+			return nil, err
+		}
+		return encodeAtomicResult(method, presentCancelResult(result))
 	}, func(data []byte, recoverPending bool) ([]byte, error) {
-		return s.settleReplayedCancellation(ctx, method, in.RunID, data, recoverPending)
+		pending, err := decodeCancellationSettlement(method, in, data)
+		if err != nil {
+			return nil, err
+		}
+		if recoverPending {
+			if err := s.settleStagedCancellation(ctx, pending, command.RunID); err != nil {
+				return nil, err
+			}
+		}
+		return pending.Outcome, nil
 	})
-	replayed := call.result(ctx, payload, wireCancellationError(err))
-	if replayed.Failure != nil {
-		return replayed
-	}
-	response, ok := replayed.Value.(*protocol.CancelRunResponse)
-	if !ok {
-		return failed(projectError(errors.New("idempotency: replayed cancellation has an unexpected result")))
-	}
-	if response.RootRun != nil && !s.requestCanUseFeature(ctx, protocol.FeatureChildRuns) {
-		return failed(projectError(wireCancellationError(runs.ErrChildRunNotAllowed)))
-	}
-	return replayed
+	return call.result(ctx, payload, wireCancellationError(err))
 }
 
-func decodeCancellationSettlement(method *Method, runID string, data []byte) (cancellationSettlement, *protocol.CancelRunResponse, error) {
+func decodeCancellationSettlement(method *Method, request protocol.CancelRunRequest, data []byte) (cancellationSettlement, error) {
 	var pending cancellationSettlement
 	if err := decodeStoredJSON(data, &pending); err != nil {
-		return pending, nil, fmt.Errorf("idempotency: decode cancellation settlement: %w", err)
+		return pending, fmt.Errorf("idempotency: decode cancellation settlement: %w", err)
 	}
 	reply := replayOutcome(method, pending.Outcome)
 	if reply.Failure != nil {
-		return pending, nil, fmt.Errorf("idempotency: invalid cancellation outcome: %w", reply.Failure)
+		return pending, fmt.Errorf("idempotency: invalid cancellation outcome: %w", reply.Failure)
 	}
-	result, ok := reply.Value.(*protocol.CancelRunResponse)
-	if !ok || pending.ExecutorID == "" || result.Run.ID != runID ||
-		result.Run.Outcome == nil || result.Run.Outcome.Type != runoutcome.Canceled {
-		return pending, nil, errors.New("idempotency: invalid cancellation settlement")
+	result, ok := reply.Value.(*protocol.Cancellation)
+	if !ok || pending.ExecutorID == "" || pending.SessionID != request.SessionID || result.RunID != request.RunID ||
+		result.Outcome == nil || result.Outcome.Kind != runoutcome.Canceled {
+		return pending, errors.New("idempotency: invalid cancellation settlement")
 	}
-	return pending, result, nil
+	return pending, nil
 }
 
-func (s *Handler) settleStagedCancellation(ctx context.Context, executorID string, response *protocol.CancelRunResponse) error {
-	sessionID, err := identity.ParseSession(response.Run.SessionID)
+func (s *Handler) settleStagedCancellation(ctx context.Context, pending cancellationSettlement, runID identity.RunID) error {
+	sessionID, err := identity.ParseSession(pending.SessionID)
 	if err != nil {
 		return fmt.Errorf("idempotency: cancellation settlement Session: %w", err)
 	}
-	ref := runs.ExecutorRef{SessionID: sessionID, ExecutorID: executorID}
-	runID, err := identity.ParseRun(response.Run.ID)
-	if err != nil {
-		return fmt.Errorf("idempotency: cancellation settlement Run: %w", err)
-	}
-	if response.RootRun == nil {
-		return s.runCancellations.SettleRootCancellation(ctx, ref, runID)
-	}
-	rootRunID, err := identity.ParseRun(response.RootRun.ID)
+	ref := runs.ExecutorRef{SessionID: sessionID, ExecutorID: pending.ExecutorID}
+	rootRunID, err := identity.ParseRun(pending.RootRunID)
 	if err != nil {
 		return fmt.Errorf("idempotency: cancellation settlement root Run: %w", err)
+	}
+	if runID == rootRunID {
+		return s.runCancellations.SettleRootCancellation(ctx, ref, runID)
 	}
 	return s.runCancellations.SettleAcceptedSubtreeCancellation(ctx, ref, rootRunID, runID)
 }

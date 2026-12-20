@@ -6,7 +6,7 @@ import { fmtTokens } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveSessionId } from "@/features/agent/public/session";
-import { useAgentSessions } from "@/features/agent/public/session";
+import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { contextUsageReadout } from "@/features/chat/context-usage/contextUsageReadout";
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
@@ -18,10 +18,9 @@ const cu = stylex.create({
 export function useContextUsage() {
   const currentRun = useCurrentRootMaterial();
   const activeSessionId = useActiveSessionId();
-  const { data: sessions } = useAgentSessions();
+  const { data: session } = useAgentSessionSummary(activeSessionId || undefined);
   const { data: catalog } = useModelCatalog();
-  const servedSelection =
-    currentRun.modelSelection ?? sessions?.find((session) => session.id === activeSessionId);
+  const servedSelection = currentRun.modelSelection ?? session?.defaultModel;
   const servedModel = catalog?.models.find(
     (model) => model.provider === servedSelection?.provider && model.id === servedSelection?.model,
   );

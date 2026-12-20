@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
@@ -71,8 +72,14 @@ func NewAskUser() (toolcontract.Tool, error) {
 
 func askUserPlan(_ context.Context, args askUserArgs) (questionPlan, error) {
 	fields := args.toFields()
-	return questionPlan{fields: fields, answer: func(answers [][]string) (string, error) {
-		return answerText(fields, answers), nil
+	question := transcript.Question{Fields: fields}
+	return questionPlan{question: question, answer: func(answer run.QuestionAnswer) (string, error) {
+		answered := question
+		answered.Answers = answer.Answers()
+		if err := answered.Validate(); err != nil {
+			return "", fmt.Errorf("%s: restored answer: %w", builtincontract.AskUser, err)
+		}
+		return answerText(fields, answered.Answers), nil
 	}}, nil
 }
 

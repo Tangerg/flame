@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func TestInterruptPagesKeepExactTimeAndBreakTiesByRoot(t *testing.T) {
 	for i, delay := range delays {
 		sessionID := testsupport.MustSessionID(fmt.Sprintf("ses_page_%d", i))
 		owner := testsupport.Must(session.New(session.Draft{
-			ID: sessionID, Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+			ID: sessionID, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(t.TempDir())),
 			Selection: cfg.defaultSelection, CreatedAt: base,
 		}))
 		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
@@ -92,7 +93,7 @@ func TestInterruptPagesKeepExactTimeAndBreakTiesByRoot(t *testing.T) {
 		id := fmt.Sprintf("run_page_%d", i)
 		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
 			RunID: testsupport.MustRunID(id), SessionID: sessionID, SegmentID: testsupport.MustSegmentID("seg_page"),
-			ModelSelection: owner.Selection(), CreatedAt: base,
+			ModelSelection: owner.Defaults().Selection, CreatedAt: base,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +127,7 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	createdAt := time.Date(2026, 7, 16, 1, 0, 0, 0, time.UTC)
 	parkedAt := createdAt.Add(time.Second)
 	owner := testsupport.Must(session.New(session.Draft{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(t.TempDir())),
 		Selection: cfg.defaultSelection, CreatedAt: createdAt,
 	}))
 	if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
@@ -135,7 +136,7 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	draft := run.Draft{
 		RunID: testsupport.MustRunID(runID), SessionID: owner.ID(), SegmentID: testsupport.MustSegmentID("seg_open"),
 		Capabilities:   run.Capabilities{InterruptTypes: []run.InterruptType{run.InterruptQuestion}},
-		ModelSelection: owner.Selection(), CreatedAt: createdAt,
+		ModelSelection: owner.Defaults().Selection, CreatedAt: createdAt,
 	}
 	if err := cfg.stores.Runs.Admit(ctx, draft); err != nil {
 		t.Fatalf("admit: %v", err)

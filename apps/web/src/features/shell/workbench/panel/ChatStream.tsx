@@ -28,6 +28,7 @@ import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
 import { ComposerContextPicker } from "@/features/shell/workbench/panel/ComposerContextPicker";
 import {
+  TranscriptReadingSurface,
   pendingQuestionRequest,
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
@@ -131,7 +132,7 @@ const ChatBanners = memo(function ChatBanners({ sessionId }: { sessionId: string
   );
 });
 
-export function ChatStream() {
+export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const t = useT();
   const sessionId = useActiveSessionId();
   const rows = useActiveConversationRows();
@@ -212,7 +213,7 @@ export function ChatStream() {
         document.visibilityState === "visible" &&
         document.hasFocus()
       ) {
-        markRunOutcomeRead(sessionId, { runId, finishedAt });
+        markRunOutcomeRead(sessionId, { runId, activityAt: finishedAt });
       }
     };
     markRead();
@@ -259,7 +260,7 @@ export function ChatStream() {
       complete();
       if (!shown) messages.notify("info", unavailable);
       if (shown && isCurrentOutcome && root.runId && root.finishedAt) {
-        markRunOutcomeRead(sessionId, { runId: root.runId, finishedAt: root.finishedAt });
+        markRunOutcomeRead(sessionId, { runId: root.runId, activityAt: root.finishedAt });
       }
     };
     if (reveal.kind === "runOutcome" && !outcomeMessageId) {
@@ -379,7 +380,13 @@ export function ChatStream() {
           {...stylex.props(sh.paneAnchored, welcome && cst.empty)}
         >
           {!welcome && (
-            <div ref={transcriptRef} {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
+            <TranscriptReadingSurface
+              containerRef={transcriptRef}
+              reader={list ?? null}
+              visible={visible}
+              fullWidth={fullWidth}
+              {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
+            >
               {hasTranscript && (
                 <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
                   <MessageStream
@@ -395,7 +402,7 @@ export function ChatStream() {
                   />
                 </ChatErrorBoundary>
               )}
-            </div>
+            </TranscriptReadingSurface>
           )}
           {welcome && (
             <div ref={emptyHeadingRef} {...stylex.props(rc.box, rc.gutter)}>

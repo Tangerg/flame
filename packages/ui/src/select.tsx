@@ -1,3 +1,4 @@
+import { Check, ChevronDown } from "@flame/icons/react";
 import { Field as BaseField } from "@base-ui/react/field";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import {
@@ -14,7 +15,7 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { BASE_FIELD, FieldContext, HeaderContext } from "./field-text";
-import { IconChevronDown } from "./icons";
+import { Icon } from "./font-scale";
 import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
@@ -177,7 +178,13 @@ function SelectIndicator({
           data-open={state.open ? "" : undefined}
           className={clsx(slots.indicator(state.open), iconProps.className)}
         >
-          {children ?? <IconChevronDown data-slot="select-default-indicator" />}
+          {children ?? (
+            <Icon
+              glyph={ChevronDown}
+              size="sm"
+              data-slot="select-default-indicator"
+            />
+          )}
         </span>
       )}
       className={className}
@@ -412,24 +419,12 @@ function ListBoxItemIndicator({
       ) : children ? (
         children
       ) : (
-        <svg
-          aria-hidden="true"
+        <Check
           data-slot="list-box-item-indicator--checkmark"
           className={(item?.slots ?? listboxItemVariants()).checkmark(
             isSelected,
           )}
-          fill="none"
-          role="presentation"
-          stroke="currentColor"
-          strokeDasharray={22}
-          strokeDashoffset={isSelected ? 44 : 66}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 17 18"
-        >
-          <polyline points="1 9 7 14 15 4" />
-        </svg>
+        />
       )}
     </span>
   );

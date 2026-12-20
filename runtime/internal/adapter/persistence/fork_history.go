@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -28,10 +27,9 @@ type forkChild struct {
 	ParentID  identity.SessionID
 	Project   identity.ProjectID
 	Title     string
-	Selection flamemodel.Selection
+	Defaults  session.Defaults
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	Favorite  bool
 	Isolated  bool
 	Revision  uint64
 }
@@ -42,8 +40,8 @@ func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
 	staged := forkHistory{
 		Child: forkChild{
 			ID: child.ID, ParentID: child.ParentID, Project: child.Project, Title: child.Title,
-			Selection: child.Selection, CreatedAt: child.CreatedAt, UpdatedAt: child.UpdatedAt,
-			Favorite: child.Favorite, Isolated: child.Isolated, Revision: child.Revision,
+			Defaults: child.Defaults, CreatedAt: child.CreatedAt, UpdatedAt: child.UpdatedAt,
+			Isolated: child.Isolated, Revision: child.Revision,
 		},
 		Messages: history.Messages, ToolResults: history.ToolResults, PlanBoundaries: fork.PlanBoundaries(),
 	}
@@ -67,14 +65,10 @@ func encodeForkHistory(fork sessions.ForkPlan) ([]byte, error) {
 	return encodeStoredJSON(staged)
 }
 
-func (f forkHistory) restore(checkout string) (sessions.HistorySnapshot, *plan.Replacement, error) {
-	workspace, err := session.NewWorkspace(checkout)
-	if err != nil {
-		return sessions.HistorySnapshot{}, nil, err
-	}
+func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnapshot, *plan.Replacement, error) {
 	child, err := session.Restore(session.Snapshot{
 		ID: f.Child.ID, ParentID: f.Child.ParentID, Project: f.Child.Project, Title: f.Child.Title,
-		Workspace: workspace, Selection: f.Child.Selection, Favorite: f.Child.Favorite, Isolated: f.Child.Isolated,
+		Workspace: workspace, Defaults: f.Child.Defaults, Isolated: f.Child.Isolated,
 		CreatedAt: f.Child.CreatedAt, UpdatedAt: f.Child.UpdatedAt, Revision: f.Child.Revision,
 	})
 	if err != nil {

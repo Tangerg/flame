@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -16,9 +15,8 @@ import (
 // recover which fields belong to which tag, so the spec is declared and checked
 // against the struct at startup.
 
-const UnionDiscriminator = "type"
-
 type UnionSpec struct {
+	Discriminator  string
 	GoType         reflect.Type
 	Variants       []VariantSpec
 	PatternVariant *PatternVariantSpec
@@ -250,8 +248,8 @@ func (n NotificationSpec) validate() error {
 		return fmt.Errorf("notification %q has no params type", n.Name)
 	case n.ParamsType.Kind() != reflect.Struct || n.ParamsType.Name() == "":
 		return fmt.Errorf("notification %q params must be a named struct, got %v", n.Name, n.ParamsType)
-	case !strings.HasPrefix(n.Name, notificationNamespace):
-		return fmt.Errorf("notification %q must use the notifications namespace", n.Name)
+	case !delivery.Name(n.Name).Valid():
+		return fmt.Errorf("notification %q requires a qualified name", n.Name)
 	}
 	return nil
 }

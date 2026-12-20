@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"crypto/rand"
 	json "encoding/json/v2"
 	"errors"
 	"iter"
@@ -109,7 +110,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		ComponentID:      component.ID,
 		Path:             component.Entry,
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: false}, protocol.CommandOptions{}); err != nil {
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); !errors.Is(err, protocol.ErrPluginDisabled) {
@@ -149,7 +150,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		t.Fatal("default schedule backend is absent")
 	}
 	waitForDefaultBackends(t, current, backends)
-	session, err := current.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Distribution verification"}, protocol.CommandOptions{})
+	session, err := current.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Distribution verification"}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,16 +191,16 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err := json.Unmarshal([]byte(reply.Output), &schedules); err != nil || len(schedules.Rows) != 0 {
 		t.Fatalf("default schedules: %+v, %v", schedules, err)
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: memory.ID, Enabled: false}, protocol.CommandOptions{}); err != nil {
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: memory.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: usage.ID, Enabled: false}, protocol.CommandOptions{}); err != nil {
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: usage.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: true}, protocol.CommandOptions{}); err != nil {
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: true}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: diagnostics.ID}, protocol.CommandOptions{}); err != nil {
+	if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: diagnostics.ID}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := current.Close(); err != nil {
@@ -231,13 +232,13 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		}
 	}
 	for _, item := range restarted.Data {
-		disabled, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: item.ID, Enabled: false}, protocol.CommandOptions{})
+		disabled, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: item.ID, Enabled: false}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 		if err != nil || disabled.Enabled {
 			t.Fatalf("disable %s before removal: %+v, %v", item.Selected.Name, disabled, err)
 		}
 	}
 	for _, item := range restarted.Data {
-		if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: item.ID}, protocol.CommandOptions{}); err != nil {
+		if err := current.UninstallPlugin(t.Context(), protocol.PluginRequest{InstallationID: item.ID}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 			t.Fatalf("uninstall %s: %v", item.Selected.Name, err)
 		}
 	}

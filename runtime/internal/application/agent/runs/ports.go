@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"iter"
 	"time"
 
@@ -64,7 +65,7 @@ type ExecutionContinuer interface {
 		ctx context.Context,
 		continuation ExecutionContinuation,
 		answers []InterruptAnswer,
-	) ([]approval.RememberRequest, error)
+	) error
 	// Rules were already committed with the answers. Recovery can see a
 	// partially delivered set of waits and must not prepare rules again.
 	ValidateAcceptedContinuation(ctx context.Context, continuation ExecutionContinuation, answers []InterruptAnswer) error
@@ -81,7 +82,8 @@ type ExecutionContinuer interface {
 }
 
 type approvalRulePreparer interface {
-	PrepareRule(ctx context.Context, request approval.RememberRequest) (approval.Rule, error)
+	CheckSource(context.Context, tool.Ref, framevalue.Digest) error
+	PrepareRule(ctx context.Context, request approval.RememberRequest) (approval.RuleReview, error)
 }
 
 type acceptedContinuationStore interface {
@@ -149,16 +151,24 @@ type PreparedWaitingSubtreeCancellation struct {
 }
 
 type sessionReader interface {
+	RequireWorkspace(session.Workspace) error
 	Get(ctx context.Context, id identity.SessionID) (session.Session, error)
 }
 
 type sessionCreator interface {
-	PrepareOpening(ctx context.Context, opening SessionOpening, selection flamemodel.Selection) (session.Session, error)
+	PrepareOpening(ctx context.Context, draft session.Draft) (session.Session, error)
+	DefaultModelSelection() flamemodel.Selection
 }
 
 type rootRunReader interface {
 	ActiveRoot(ctx context.Context, sessionID identity.SessionID) (*ActiveRoot, error)
 	HasRootRun(ctx context.Context, sessionID identity.SessionID) (bool, error)
+}
+
+type requestStore interface {
+	pendingReader
+	SavePreview(context.Context, ApprovalPreview, time.Time) error
+	Preview(context.Context, string) (ApprovalPreview, bool, error)
 }
 
 type pendingReader interface {

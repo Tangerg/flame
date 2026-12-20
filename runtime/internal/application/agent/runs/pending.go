@@ -8,15 +8,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // Consumed all-or-nothing: member Runs do not own separate resume claims.
 type Pending struct {
+	Version    string          `json:"-"`
 	ExecutorID string          `json:"executorId"`
 	Interrupts []OpenInterrupt `json:"interrupts"`
 	// Run continuations are in tree postorder. The last member owns the park.
@@ -36,8 +34,11 @@ type memberToolCallIdentity struct {
 }
 
 type InterruptAnswer struct {
-	OpenInterrupt
+	ItemID     identity.ItemID
+	MemberID   string
+	RequestID  string
 	Resolution run.InterruptResolution
+	Approval   *ApprovalPrompt
 }
 
 type OpenInterrupt struct {
@@ -49,10 +50,9 @@ type OpenInterrupt struct {
 
 type ApprovalReview struct {
 	// Edited arguments do not change the identity of the original Tool call.
-	ToolCallID        string               `json:"toolCallId"`
-	ToolRef           tool.Ref             `json:"toolRef"`
-	SourceFingerprint framevalue.Digest    `json:"sourceFingerprint,omitzero"`
-	Cause             approval.PromptCause `json:"cause"`
+	ToolCallID  string               `json:"toolCallId"`
+	InputSchema string               `json:"inputSchema"`
+	Cause       approval.PromptCause `json:"cause"`
 }
 
 func (o OpenInterrupt) Type() run.InterruptType {
@@ -200,7 +200,10 @@ func (a ApprovalReview) validate() error {
 	if err := ValidateInvocation(a.ToolCallID); err != nil {
 		return err
 	}
-	return a.ToolRef.ValidateFingerprint(a.SourceFingerprint)
+	if a.InputSchema == "" {
+		return errors.New("approval input schema is required")
+	}
+	return nil
 }
 
 func (c Continuation) Validate() error {

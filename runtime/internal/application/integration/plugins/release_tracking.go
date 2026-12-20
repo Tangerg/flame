@@ -79,13 +79,13 @@ func (c *Coordinator) checkFollowedReleases(ctx context.Context, source ReleaseS
 			continue
 		}
 		if err := c.followRelease(ctx, source, before); err != nil && ctx.Err() == nil {
-			slog.WarnContext(ctx, "plugin following could not select a release",
+			slog.WarnContext(ctx, "plugin following could not stage a release",
 				telemetry.InstallationID(before.Installation.ID()), telemetry.Error(err))
 		}
 	}
 }
 
-func (c *Coordinator) followRelease(ctx context.Context, source ReleaseSource, before plugin.Snapshot) (err error) {
+func (c *Coordinator) followRelease(ctx context.Context, source ReleaseSource, before plugin.Snapshot) error {
 	index, err := source.Read(ctx, before.FollowCatalog)
 	if err != nil {
 		return err
@@ -99,27 +99,10 @@ func (c *Coordinator) followRelease(ctx context.Context, source ReleaseSource, b
 		return err
 	}
 	id := before.Installation.ID()
-	defer finishCandidate(ctx, candidate, id, &err)
-	staged, err := before.Installation.Stage(before.Selected, candidate.Release())
-	if err != nil {
-		return err
+	var staged plugin.StagedRelease
+	if err := c.stageCandidate(ctx, id, candidate, &before, operation.DirectReply(&staged)); err != nil {
+		return fmt.Errorf("stage catalog release %s %s: %w", entry.Package, entry.Version, err)
 	}
-	// Stage and select share the Frame projection transaction. A pending
-	// manual candidate or a changed tracking decision wins before staging.
-	stage := func(tx context.Context) error {
-		current, err := c.installationSnapshot(tx, id)
-		if err != nil {
-			return err
-		}
-		if current.FollowCatalog != before.FollowCatalog || current.Selected.Digest() != before.Selected.Digest() ||
-			current.Staged != nil {
-			return plugin.ErrStale
-		}
-		return c.store.Stage(tx, staged)
-	}
-	if err := c.selectRelease(ctx, before, staged, releaseChange{prepare: stage}); err != nil {
-		return fmt.Errorf("follow plugin %s %s: %w", entry.Package, entry.Version, err)
-	}
-	slog.InfoContext(ctx, "plugin followed a newer release", telemetry.InstallationID(id), slog.String("version", entry.Version))
+	slog.InfoContext(ctx, "plugin update staged for review", telemetry.InstallationID(id), slog.String("version", staged.Release().Version()))
 	return nil
 }

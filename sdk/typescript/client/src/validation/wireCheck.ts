@@ -1,8 +1,5 @@
 // TypeScript types disappear at the transport boundary. Generated checks consume
 // Runtime schemas; this module owns only the JSON Schema keyword semantics.
-// Request objects are closed by the Runtime contract; result objects may carry
-// fields unknown to this projection, and format/contentEncoding stay annotations.
-
 import {
   isJSONObject,
   ExactNumber,
@@ -22,12 +19,9 @@ export interface WireViolation {
 }
 
 // Union diagnostics need all violations to identify the nearest admissible branch.
-export type WireCheck = ((
-  value: unknown,
-  path: string,
-  out: WireViolation[],
-  boundary?: "request",
-) => void) & { project?: (value: unknown) => unknown };
+export type WireCheck = ((value: unknown, path: string, out: WireViolation[]) => void) & {
+  project?: (value: unknown) => unknown;
+};
 
 function withProjection(check: WireCheck, project: (value: unknown) => unknown): WireCheck {
   return Object.assign(check, { project });
@@ -57,22 +51,19 @@ export function distinctViolations(violations: readonly WireViolation[]): WireVi
 export function object(
   properties: Record<string, WireCheck>,
   required: readonly string[],
-  closed = false,
 ): WireCheck {
   const stated = fields(properties, required);
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       if (!isJSONObject(value)) {
         out.push({ path, detail: "expected an object" });
         return;
       }
-      if (closed || boundary === "request") {
-        for (const name of Object.keys(value)) {
-          if (!Object.hasOwn(properties, name))
-            out.push({ path: `${path}.${name}`, detail: "must not be present" });
-        }
+      for (const name of Object.keys(value)) {
+        if (!Object.hasOwn(properties, name))
+          out.push({ path: `${path}.${name}`, detail: "must not be present" });
       }
-      stated(value, path, out, boundary);
+      stated(value, path, out);
     },
     (value) => projectWireValue(stated, value),
   );
@@ -85,13 +76,13 @@ export function fields(
   required: readonly string[],
 ): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       if (!isJSONObject(value)) return;
       for (const name of required) {
         if (value[name] === undefined) out.push({ path: `${path}.${name}`, detail: "is required" });
       }
       for (const [name, check] of Object.entries(properties)) {
-        if (value[name] !== undefined) check(value[name], `${path}.${name}`, out, boundary);
+        if (value[name] !== undefined) check(value[name], `${path}.${name}`, out);
       }
     },
     (value) => {
@@ -196,12 +187,12 @@ export function minItems(least: number): WireCheck {
 
 export function maxItems(most: number, contents: WireCheck): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       if (Array.isArray(value) && value.length > most) {
         out.push({ path, detail: `expected at most ${most} item(s)` });
         return;
       }
-      contents(value, path, out, boundary);
+      contents(value, path, out);
     },
     (value) => projectWireValue(contents, value),
   );
@@ -252,7 +243,7 @@ export function flag(): WireCheck {
   };
 }
 
-export function literal(expected: string | boolean): WireCheck {
+export function literal(expected: string | boolean | null): WireCheck {
   return (value, path, out) => {
     if (value !== expected) out.push({ path, detail: `expected ${JSON.stringify(expected)}` });
   };
@@ -275,8 +266,8 @@ export function anything(): WireCheck {
 
 export function nullable(value: WireCheck): WireCheck {
   return withProjection(
-    (candidate, path, out, boundary) => {
-      if (candidate !== null) value(candidate, path, out, boundary);
+    (candidate, path, out) => {
+      if (candidate !== null) value(candidate, path, out);
     },
     (candidate) => (candidate === null ? null : projectWireValue(value, candidate)),
   );
@@ -284,12 +275,12 @@ export function nullable(value: WireCheck): WireCheck {
 
 export function array(items: WireCheck): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       if (!Array.isArray(value)) {
         out.push({ path, detail: "expected an array" });
         return;
       }
-      value.forEach((element, index) => items(element, `${path}[${index}]`, out, boundary));
+      value.forEach((element, index) => items(element, `${path}[${index}]`, out));
     },
     (value) => (Array.isArray(value) ? value.map((item) => projectWireValue(items, item)) : value),
   );
@@ -297,13 +288,13 @@ export function array(items: WireCheck): WireCheck {
 
 export function record(values: WireCheck): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       if (!isJSONObject(value)) {
         out.push({ path, detail: "expected an object" });
         return;
       }
       for (const [key, member] of Object.entries(value)) {
-        values(member, `${path}[${JSON.stringify(key)}]`, out, boundary);
+        values(member, `${path}[${JSON.stringify(key)}]`, out);
       }
     },
     (value) =>
@@ -316,17 +307,16 @@ export function record(values: WireCheck): WireCheck {
 }
 
 export function propertyNames(check: WireCheck): WireCheck {
-  return (value, path, out, boundary) => {
+  return (value, path, out) => {
     if (!isJSONObject(value)) return;
-    for (const key of Object.keys(value))
-      check(key, `${path}[${JSON.stringify(key)}]`, out, boundary);
+    for (const key of Object.keys(value)) check(key, `${path}[${JSON.stringify(key)}]`, out);
   };
 }
 
 // Recursive definitions cannot capture a check before the referenced type exists.
 export function ref(resolve: () => WireCheck): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => resolve()(value, path, out, boundary),
+    (value, path, out) => resolve()(value, path, out),
     (value) => projectWireValue(resolve(), value),
   );
 }
@@ -335,13 +325,13 @@ export function ref(resolve: () => WireCheck): WireCheck {
 // exact requirement that only one branch may admit it.
 export function oneOf(branches: readonly WireCheck[]): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       let matched = 0;
       let nearest: WireViolation[] | undefined;
       let nearestMissesDiscriminator = true;
       for (const branch of branches) {
         const missed: WireViolation[] = [];
-        branch(value, path, missed, boundary);
+        branch(value, path, missed);
         if (missed.length === 0) {
           matched++;
           continue;
@@ -377,11 +367,11 @@ export function oneOf(branches: readonly WireCheck[]): WireCheck {
 
 export function anyOf(branches: readonly WireCheck[]): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       let nearest: WireViolation[] | undefined;
       for (const branch of branches) {
         const missed: WireViolation[] = [];
-        branch(value, path, missed, boundary);
+        branch(value, path, missed);
         if (missed.length === 0) return;
         if (nearest === undefined || missed.length < nearest.length) nearest = missed;
       }
@@ -403,8 +393,8 @@ function projectAlternative(branches: readonly WireCheck[], value: unknown): unk
 
 export function allOf(members: readonly WireCheck[]): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
-      for (const member of members) member(value, path, out, boundary);
+    (value, path, out) => {
+      for (const member of members) member(value, path, out);
     },
     (value) => members.reduce((result, member) => projectWireValue(member, result), value),
   );
@@ -412,10 +402,10 @@ export function allOf(members: readonly WireCheck[]): WireCheck {
 
 export function ifThen(condition: WireCheck, consequence: WireCheck): WireCheck {
   return withProjection(
-    (value, path, out, boundary) => {
+    (value, path, out) => {
       const unmet: WireViolation[] = [];
-      condition(value, path, unmet, boundary);
-      if (unmet.length === 0) consequence(value, path, out, boundary);
+      condition(value, path, unmet);
+      if (unmet.length === 0) consequence(value, path, out);
     },
     (value) => {
       const unmet: WireViolation[] = [];

@@ -14,7 +14,7 @@ import {
   watchRuntimeTopics,
 } from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
-import type { PlanState } from "@flame/runtime-client/wire";
+import type { Plan } from "@flame/runtime-client/wire";
 import { Button, Icon, Popover, ProgressBar, ScrollRegion } from "@flame/ui";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
@@ -36,7 +36,7 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const { runtime, sessionId, signal, track } = context;
   const [state, setState] = useContextState<{
-    plan?: PlanState;
+    plan?: Plan | null;
     error?: unknown;
   }>(context);
 
@@ -50,8 +50,21 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
       const request = new AbortController();
       previousRead = request;
       const reading = AbortSignal.any([observing, request.signal]);
-      void track(() => runtime.plan.get(asSessionId(sessionId), reading)).then(
-        ({ state: plan }) => {
+      void track(async () => {
+        const {
+          card: { session },
+          current,
+        } = await runtime.sessions.get(asSessionId(sessionId), reading);
+        return runtime.plans.get(
+          {
+            sessionId: session.id,
+            historyId: session.historyId,
+            version: current.plan?.version,
+          },
+          reading,
+        );
+      }).then(
+        (plan) => {
           if (!reading.aborted) setState({ plan });
         },
         (error: unknown) => {

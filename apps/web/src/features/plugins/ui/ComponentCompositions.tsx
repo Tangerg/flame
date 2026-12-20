@@ -122,7 +122,7 @@ export class ComponentCompositions {
     );
     signal.throwIfAborted();
     return Promise.all(
-      page.data.map(async (binding) => {
+      page.items.map(async (binding) => {
         const installation = installations.find(
           (row) =>
             row.id === binding.installationId &&

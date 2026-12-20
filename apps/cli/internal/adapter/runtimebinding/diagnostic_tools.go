@@ -2,37 +2,44 @@ package runtimebinding
 
 import (
 	"context"
-	json "encoding/json/v2"
-	"fmt"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.DiagnosticToolDescriptor, error) {
-	result, err := r.client.ListTools(ctx, r.callOptions())
-	if err != nil {
-		return nil, classifyError(err)
+	var values []protocol.Tool
+	var pages pagination.Traversal
+	for {
+		result, err := r.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}, DiagnosticOnly: true}, r.callOptions())
+		if err != nil {
+			return nil, classifyError(err)
+		}
+		if err = pages.Advance(result.NextCursor); err != nil {
+			return nil, runtimeContractViolation("list diagnostic tools: %v", err)
+		}
+		values = append(values, result.Data...)
+		if result.NextCursor == "" {
+			break
+		}
 	}
-	values := result.Data
 	tools := make([]workspace.DiagnosticToolDescriptor, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
 	for index, value := range values {
-		if value.SafetyClass != protocol.SafetyClassSafe {
+		if !value.Diagnostic || !value.Available || value.Identity.Origin != protocol.ToolBuiltin || value.Safety != protocol.ToolRead {
 			return nil, runtimeContractViolation(
 				"list diagnostic tools item %d is not safe for direct invocation: %q",
 				index+1,
-				value.SafetyClass,
+				value.Safety,
 			)
 		}
-		schema, marshalErr := encodeProjection(value.Parameters)
+		schema, marshalErr := encodeProjection(value.Input)
 		if marshalErr != nil {
 			return nil, runtimeContractViolation("list diagnostic tools item %d has an invalid schema: %v", index+1, marshalErr)
 		}
 		descriptor := workspace.DiagnosticToolDescriptor{
-			Name: value.Name, Description: value.Description,
+			Identity: value.Identity, Name: value.Name, Description: value.Description,
 			Schema: schema,
 		}
 		if err := descriptor.Validate(); err != nil {
@@ -51,22 +58,16 @@ func (r *Connection) InvokeDiagnosticTool(ctx context.Context, invocation worksp
 	if err := invocation.Validate(); err != nil {
 		return workspace.DiagnosticToolResult{}, err
 	}
-	var arguments map[string]any
-	if err := json.Unmarshal(invocation.Arguments, &arguments, framevalue.Numbers()); err != nil {
-		return workspace.DiagnosticToolResult{}, fmt.Errorf("decode diagnostic tool arguments: %w", err)
-	}
-	value, err := r.client.InvokeTool(ctx, protocol.InvokeToolRequest{
-		Name: invocation.Tool.Name, Arguments: arguments,
-		Workspace: &protocol.WorkspaceRef{Path: invocation.Workspace},
+	value, err := r.client.InspectTool(ctx, protocol.InspectToolRequest{
+		Tool: invocation.Tool.Identity, Arguments: invocation.Arguments, WorkspaceID: invocation.WorkspaceID,
 	}, r.callOptions())
 	if err != nil {
 		return workspace.DiagnosticToolResult{}, classifyError(err)
 	}
-	encoded, err := encodeProjection(value)
-	if err != nil {
-		return workspace.DiagnosticToolResult{}, runtimeContractViolation("diagnostic tool result cannot be encoded: %v", err)
+	if value.Tool != invocation.Tool.Identity {
+		return workspace.DiagnosticToolResult{}, runtimeContractViolation("diagnostic result names another tool")
 	}
-	result := workspace.DiagnosticToolResult{JSON: encoded}
+	result := workspace.DiagnosticToolResult{JSON: value.Output}
 	if err := result.Validate(); err != nil {
 		return workspace.DiagnosticToolResult{}, runtimeContractViolation("diagnostic tool returned an invalid result: %v", err)
 	}

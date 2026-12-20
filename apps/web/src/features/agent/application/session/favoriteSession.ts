@@ -4,21 +4,15 @@ import { editAgentSession } from "@/features/agent/application/session/editSessi
 
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 
-export function useToggleFavorite(): (
-  id: string,
-  expectedRevision: number,
-  favorite: boolean,
-) => Promise<void> {
+export function useToggleFavorite(): (id: string, favorite: boolean) => Promise<void> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, expectedRevision, favorite) => {
+    async (id, favorite) => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
-        await editAgentSession(owner, id, () =>
-          runtime.updateSession({ sessionId: id, expectedRevision, favorite }),
-        );
+        await editAgentSession(owner, id, () => runtime.setFavorite({ sessionId: id, favorite }));
       } catch (err) {
         if (!owner.isCurrent()) return;
         reportSessionError(agentAccess.notifications, "favorite", err);

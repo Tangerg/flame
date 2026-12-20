@@ -1,0 +1,8 @@
+{
+  "role": "utility",
+  "version": "621e09363ea9c7287b8f4ee5d82df2a1",
+  "model": {
+    "provider": "anthropic",
+    "model": "claude-haiku-4-5"
+  }
+}

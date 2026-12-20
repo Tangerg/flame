@@ -1,13 +1,26 @@
 package protocol
 
-type UtilityRole struct {
-	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
+//flame:enum
+type ModelRole string
+
+const (
+	RoleUtility   ModelRole = "utility"
+	RoleEmbedding ModelRole = "embedding"
+)
+
+type ModelChoice struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
 }
 
-type EmbeddingRole struct {
-	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
+type GetModelRoleRequest struct {
+	Role ModelRole `json:"role"`
+}
+
+type RoleModel struct {
+	Role    ModelRole    `json:"role"`
+	Version string       `json:"version"`
+	Model   *ModelChoice `json:"model" wire:"nullable"`
 }
 
 type ListModelsRequest struct {

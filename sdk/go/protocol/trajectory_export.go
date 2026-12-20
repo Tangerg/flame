@@ -25,7 +25,7 @@ type SessionTrajectory struct {
 	CollectedAt      time.Time                 `json:"collectedAt"`
 	Session          Session                   `json:"session"`
 	Runs             []RunRef                  `json:"runs"`
-	Items            []Item                    `json:"items"`
+	Items            []ArtifactItem            `json:"items"`
 	Messages         []jsontext.Value          `json:"messages"`
 	ToolResults      []ArtifactToolResult      `json:"toolResults"`
 	Plan             []PlanStep                `json:"plan"`

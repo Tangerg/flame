@@ -94,10 +94,10 @@ func (c *Conversation) Blocks() []Block {
 func (c *Conversation) Plan() *protocol.Plan { return ClonePlan(c.plan) }
 
 func (c *Conversation) PlanItems() []protocol.PlanStep {
-	if c.plan == nil || c.plan.State == nil {
+	if c.plan == nil {
 		return nil
 	}
-	return append([]protocol.PlanStep{}, c.plan.State.Steps...)
+	return append([]protocol.PlanStep{}, c.plan.Steps...)
 }
 
 func (c *Conversation) Usage() Usage {

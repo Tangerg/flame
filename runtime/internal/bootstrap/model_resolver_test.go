@@ -44,20 +44,24 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = resolver
 	runtime := poMCPOpen(t, cfg)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, "lease-session").(*protocol.SessionInfo)
+	events := observeBefore(t, t.Context(), runtime.api, session.ID)
 	result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
-		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Finish the work."}},
-	}, protocol.CallMetadata{IdempotencyKey: "lease-run", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
-	started, events, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](delivery.RunsStart.String())
+		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the work."}},
+	}, protocol.CallMetadata{IdempotencyKey: "lease-run"})
+	started, err := result.Response[*protocol.Started](delivery.RunsStart.String())
+	if err == nil {
+		events.rootID = started.RunID
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	if stopDuringCall {
 		waitForSignal(t, enteredModel, "the model call to begin")
 	} else {
-		waitForRunEvents(t, collectRunEvents(events), "the completed Run's observation")
-		finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-		if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		awaitBoundary(t, events, "the completed Run's observation")
+		finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, started.RunID), "").(*protocol.RunDetail).Run
+		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v", finished)
 		}
 	}

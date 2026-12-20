@@ -214,7 +214,14 @@ func (w waitingCancellationBuilder) terminalProjection() ([]rundomain.Replacemen
 }
 
 func (w waitingCancellationBuilder) settleWaitingItems() ([]transcript.Replacement, error) {
-	terminalItems := make([]transcript.Replacement, 0, len(w.plan.canceledTools))
+	terminalItems := make([]transcript.Replacement, 0, len(w.plan.withdrawn)+len(w.plan.canceledTools))
+	for _, item := range w.plan.withdrawn {
+		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, w.finishedAt, &tool.Failure{Kind: tool.FailureExecution, Detail: w.reason})
+		if err != nil {
+			return nil, fmt.Errorf("runs: withdraw subtree request %q: %w", item.ID(), err)
+		}
+		terminalItems = append(terminalItems, change)
+	}
 	for _, item := range w.plan.canceledTools {
 		itemFailure := tool.Failure{
 			Kind:   tool.FailureExecution,

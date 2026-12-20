@@ -144,7 +144,7 @@ func (t ExecutionTreeCommit) validatePublications() error {
 		}
 	}
 	for index, commit := range t.Events {
-		if commit.EndsRun() && commit.Run.Lineage().IsRoot() &&
+		if commit.endsRoot() &&
 			(commit.ObsoleteCheckpointRootID != t.Update.head.RootID || index != len(t.Events)-1) {
 			return errors.New("runs: execution tree requires its root terminal after child facts")
 		}

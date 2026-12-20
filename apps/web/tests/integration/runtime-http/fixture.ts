@@ -9,8 +9,10 @@ import {
   createFlameClient,
   createHttpTransport,
   JSONRPC_VERSION,
+  type SessionId,
+  type DeleteSessionRequest,
 } from "@flame/runtime-client";
-import type { WireMethodName } from "@flame/runtime-client/methods";
+import { isWireStreamingMethodName, type WireMethodName } from "@flame/runtime-client/methods";
 import {
   HTTP_ENDPOINTS,
   HTTP_HEADERS,
@@ -46,16 +48,22 @@ const runtimeFixtureStartupMilliseconds = 60_000;
 const runtimeFixtureGracefulShutdownMilliseconds = 10_000;
 
 function observeProcess(child: ReturnType<typeof spawn>) {
-  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code, signal) => resolve({ code, signal }));
-  });
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", (code, signal) => resolve({ code, signal }));
+    },
+  );
   return { child, exited };
 }
 
 function signalProcess(owner: ReturnType<typeof observeProcess>, signal: NodeJS.Signals) {
   const { child } = owner;
-  if (child.exitCode === null && child.signalCode === null && (signal === "SIGKILL" || !child.killed)) {
+  if (
+    child.exitCode === null &&
+    child.signalCode === null &&
+    (signal === "SIGKILL" || !child.killed)
+  ) {
     if (!child.kill(signal)) throw new Error(`failed to send ${signal} to process ${child.pid}`);
   }
   return owner.exited;
@@ -74,22 +82,30 @@ async function openRuntimeConnection(baseUrl: string, localToken: string | undef
     name = "runtime-http-e2e",
     features: ClientCapabilities["features"] = {},
   ) =>
-    createFlameClient(createHttpTransport({ baseUrl, fetch, localToken }), {
-      capabilities: () => discovery?.capabilities,
-      requestMeta: () => ({
-        protocolVersion: PROTOCOL_VERSION,
-        clientInfo: { name, version: "1" },
-        clientCapabilities: { features, interruptTypes: ["approval", "question"] },
-      }),
-    });
+    createFlameClient(
+      createHttpTransport({ baseUrl, fetch, localToken, expectedRuntimeStore: discovery?.scope }),
+      {
+        capabilities: () => discovery,
+        requestMeta: () => ({
+          clientInfo: { name, version: "1" },
+          clientCapabilities: { features, interruptTypes: ["approval", "question"] },
+        }),
+      },
+    );
   const client = connect();
   try {
-    discovery = await client.runtime.discover();
-    return { baseUrl, localToken, client, discovery, connect };
+    discovery = await client.runtime.describe();
+    const { id: workspaceId } = await client.workspaces.resolve({ kind: "default" });
+    return { baseUrl, localToken, client, discovery, connect, workspaceId };
   } catch (cause) {
     await client.close();
     throw cause;
   }
+}
+
+export function rpcCommandKey(body: BodyInit | null | undefined): string | null {
+  const { params } = JSON.parse(String(body)) as { params: { _command?: { key: string } } };
+  return params._command?.key ?? null;
 }
 
 export function useRuntimeFixture(
@@ -142,7 +158,9 @@ export function useRuntimeFixture(
   };
 
   const getInstallation = async (id: string) => {
-    const installation = (await current().client.plugins.list()).data.find((item) => item.id === id);
+    const installation = (await current().client.plugins.list()).items.find(
+      (item) => item.id === id,
+    );
     if (!installation) throw new Error(`installation ${id} is unavailable`);
     return installation;
   };
@@ -164,18 +182,23 @@ export function useRuntimeFixture(
     const signal = AbortSignal.any([controller.signal, deadline]);
     let tools: MCPTool[] = [];
     const read = async () => {
-      tools = (await runtime.mcp.listTools(server, signal)).data;
+      tools = (await runtime.mcp.listTools(server, signal)).items;
       return ready(tools);
     };
     try {
-      const subscription = await runtime.runtimeEvents.subscribe({ topics: ["mcp.changed"] }, signal);
-      if (await read()) return;
+      const subscription = await runtime.runtimeEvents.subscribe(
+        { topics: ["mcp.changed"] },
+        signal,
+      );
+      if (await read()) return tools;
       for await (const event of subscription.events) {
         if (
-          event.type === "mcp.changed" && event.servers?.length &&
+          event.type === "mcp.changed" &&
+          event.servers?.length &&
           !event.servers.some((changed) => isDeepStrictEqual(changed, server))
-        ) continue;
-        if (await read()) return;
+        )
+          continue;
+        if (await read()) return tools;
       }
       throw new Error("MCP tool subscription ended before discovery completed");
     } catch (cause) {
@@ -313,17 +336,15 @@ export function useRuntimeFixture(
     const token = withLocalToken ? await readFile(localTokenPath, "utf8") : undefined;
     connection = await openRuntimeConnection(url.origin, token);
     if (previous) {
-      const { serverInfo, capabilities } = connection.discovery;
-      expect(serverInfo.instanceId).not.toBe(previous.serverInfo.instanceId);
-      expect(capabilities.limits.idempotency.namespace).toBe(
-        previous.capabilities.limits.idempotency.namespace,
-      );
+      const description = connection.discovery;
+      expect(description.instanceId).not.toBe(previous.instanceId);
+      expect(description.scope).toBe(previous.scope);
     }
     if (managedPackages.length && initialManagedInstallations.size === 0) {
-      const { data } = await connection.client.plugins.list();
+      const { items } = await connection.client.plugins.list();
       for (const [feature] of managedPackages) {
         const name = `flame.${feature}`;
-        const installation = data.find(({ selected }) => selected.name === name);
+        const installation = items.find(({ selected }) => selected.name === name);
         if (!installation?.enabled) throw new Error(`the distribution did not enable ${name}`);
         expect(installation.selected.diagnostics).toEqual([]);
         initialManagedInstallations.set(feature, installation);
@@ -359,6 +380,8 @@ export function useRuntimeFixture(
       method: endpoint.method,
       headers: {
         Accept: RPC_HTTP.documentMediaType,
+        [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
+        [HTTP_HEADERS.scope]: current().discovery.scope,
         [HTTP_HEADERS.contentType]: RPC_HTTP.documentMediaType,
         ...headers,
       },
@@ -366,11 +389,24 @@ export function useRuntimeFixture(
     });
   };
 
-  const postRPC = (method: WireMethodName, params: unknown, headers?: Record<string, string>) =>
-    postRPCDocument(
-      JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: method, method, params }),
-      headers,
+  const postRPC = (
+    method: WireMethodName,
+    params: unknown,
+    options: Record<string, string> = {},
+  ) => {
+    const { commandKey, ...headers } = options;
+    const fields =
+      commandKey === undefined ? params : { ...(params as object), _command: { key: commandKey } };
+    return postRPCDocument(
+      JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: method, method, params: fields }),
+      {
+        Accept: isWireStreamingMethodName(method)
+          ? [RPC_HTTP.streamMediaType, RPC_HTTP.documentMediaType].join(", ")
+          : RPC_HTTP.documentMediaType,
+        ...headers,
+      },
     );
+  };
 
   const startCLI = (args: string[], home = join(suiteRoot, "cli-data")) => {
     const child = spawn(cliExecutable, ["--runtime-url", current().baseUrl, ...args], {
@@ -410,10 +446,13 @@ export function useRuntimeFixture(
       const directory = join(distribution, "plugins");
       const names = new Set(
         await Promise.all(
-          packages.map(async (name) =>
-            (JSON.parse(
-              await readFile(join(shippedPluginsDirectory, name, "plugin.json"), "utf8"),
-            ) as { name: string }).name,
+          packages.map(
+            async (name) =>
+              (
+                JSON.parse(
+                  await readFile(join(shippedPluginsDirectory, name, "plugin.json"), "utf8"),
+                ) as { name: string }
+              ).name,
           ),
         ),
       );
@@ -469,7 +508,12 @@ export function useRuntimeFixture(
     }, runtimeFixtureGracefulShutdownMilliseconds);
     try {
       const failures: unknown[] = [];
-      for (const close of [closeClient, stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]) {
+      for (const close of [
+        closeClient,
+        stopRuntimeProcess,
+        stopRunnerProcess,
+        () => provider?.close(),
+      ]) {
         try {
           await close();
         } catch (cause) {
@@ -477,7 +521,8 @@ export function useRuntimeFixture(
         }
       }
       if (failures.length === 1) throw failures[0];
-      if (failures.length > 1) throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
+      if (failures.length > 1)
+        throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
       await removeFixtureDirectory(suiteRoot);
     } finally {
       clearTimeout(deadline);
@@ -505,14 +550,53 @@ export function useRuntimeFixture(
     get processOutput() {
       return processOutput;
     },
+    get workspaceId() {
+      return current().workspaceId;
+    },
+    async steerTarget(session: { id: string; historyId: string }, rootRunId: string) {
+      const { run } = await current().client.runs.get({
+        sessionId: session.id,
+        historyId: session.historyId,
+        runId: rootRunId,
+      });
+      if (!run.actions.steer.allowed || !run.actions.steer.condition)
+        throw new Error("missing steering condition");
+      return {
+        sessionId: session.id,
+        historyId: session.historyId,
+        rootRunId,
+        condition: run.actions.steer.condition.token,
+      };
+    },
+    async deletionTarget(sessionId: SessionId): Promise<DeleteSessionRequest> {
+      const {
+        card: { session, lastRootId },
+      } = await current().client.sessions.get(sessionId);
+      return {
+        sessionId,
+        historyId: session.historyId,
+        version: session.version,
+        expectedLatestRootId: lastRootId ?? null,
+      };
+    },
+    async workspacePath(workspaceId: string | undefined) {
+      if (!workspaceId) throw new Error("session does not have a workspace");
+      const { items } = await current().client.workspaces.list({ workspaceId });
+      if (items.length !== 1 || !items[0]?.root.hostPath)
+        throw new Error("no workspace path for " + workspaceId);
+      return items[0].root.hostPath;
+    },
+    async resolveWorkspaceId(path: string) {
+      return (await current().client.workspaces.resolve({ kind: "hostPath", path })).id;
+    },
     get client() {
       return current().client;
     },
     get negotiated() {
-      return current().discovery.capabilities;
+      return current().discovery;
     },
     get serverInfo() {
-      return current().discovery.serverInfo;
+      return current().discovery;
     },
     set providerGate(gate: ProviderGate | undefined) {
       providerGate = gate;

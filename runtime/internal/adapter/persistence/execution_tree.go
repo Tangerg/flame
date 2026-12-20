@@ -3,7 +3,6 @@ package persistence
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -43,7 +42,7 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 		var commit string
 		position := after
 		for rows.Next() {
-			var data []byte
+			var data sql.RawBytes
 			if err := rows.Scan(&commit, &data); err != nil {
 				return nil, err
 			}
@@ -51,7 +50,7 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 				return nil, errors.New("sqlite: stored execution batch differs from its commit")
 			}
 			var batch scoperun.Batch
-			if err := json.Unmarshal(data, &batch); err != nil {
+			if err := batch.UnmarshalJSON(data); err != nil {
 				return nil, err
 			}
 			if batch.Root.String() != head.RootID {

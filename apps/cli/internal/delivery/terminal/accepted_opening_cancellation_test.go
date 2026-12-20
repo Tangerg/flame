@@ -22,7 +22,11 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeDelegatedApproval))
 	t.Cleanup(provider.Close)
 	connection, session := openTerminalIntegrationRuntime(t, provider.URL)
-	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -36,12 +40,12 @@ func TestTerminalCancelsAnAcceptedOpeningBeforeItsFirstEvent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		run, err := connection.GetRun(ctx, runID)
+		run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: runID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run.Status == protocol.RunStatusWaiting {
-			cancelUnobservedTerminalRun(t, ctx, host, connection, runID)
+		if run.Run.Status == protocol.RunStatusWaiting {
+			cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
 			return
 		}
 	}
@@ -59,18 +63,18 @@ func TestTerminalCancelsAnInFlightModelCallBeforeItsFirstEvent(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("model provider did not receive the Run request")
 	}
-	cancelUnobservedTerminalRun(t, ctx, host, connection, runID)
+	cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
 }
 
-func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, runID string) {
+func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {
 	t.Helper()
 	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused the cancel key")
 	}
 	host.Shows(t, "canceled")
 	host.Shows(t, "enter send")
-	run, err := connection.GetRun(ctx, runID)
-	if err != nil || run.Status != protocol.RunStatusFinished || run.Outcome.Status != runoutcome.Canceled || run.Outcome.Loss != nil {
+	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
+	if err != nil || run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {
 		t.Fatalf("acknowledged Run after cancellation = %+v, %v", run, err)
 	}
 }

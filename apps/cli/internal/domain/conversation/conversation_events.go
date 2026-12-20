@@ -50,16 +50,11 @@ func (c *Conversation) ApplyRunEvent(envelope RunEvent) (EventAcceptance, error)
 
 func (c *Conversation) alreadyProjected(envelope RunEvent) (bool, error) {
 	event := envelope.Event
-	if item, ok := event.(PlanChanged); ok {
-		state, stateErr := committedPlanState(&item.Plan)
-		if stateErr != nil {
-			return false, fmt.Errorf("%w: %w", errInvalidTransition, stateErr)
+	if change, ok := event.(PlanChanged); ok && c.plan != nil && c.plan.PlanRef == change.Plan.PlanRef {
+		if !equalPlans(c.plan, &change.Plan) {
+			return false, fmt.Errorf("%w: plan content changed under the same version", errInvalidTransition)
 		}
-		// The Runtime repeats the final Plan before segment.finished and persists a
-		// revision before publishing it, so a snapshot may already hold it.
-		if c.plan != nil && c.plan.State != nil && state.Revision <= c.plan.State.Revision {
-			return true, nil
-		}
+		return true, nil
 	}
 	if completed, ok := event.(BlockCompleted); ok && completed.Block.Kind == BlockQuestion {
 		if at, exists := c.index[BlockKey(completed.Block.RunID, completed.Block.ID)]; exists &&

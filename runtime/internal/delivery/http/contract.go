@@ -12,15 +12,16 @@ import (
 // A header read by a handler but missing from the CORS allowlist fails a browser
 // preflight before the handler can report anything.
 const (
-	headerAuthorization        = "Authorization"
-	headerContentType          = "Content-Type"
-	headerIdempotencyKey       = "Idempotency-Key"
-	headerIdempotencyNamespace = "Idempotency-Namespace"
-	headerLastEventID          = "Last-Event-Id"
-	headerRequestID            = "Request-Id"
-	headerServer               = "X-Server"
-	headerMethod               = "X-Method"
-	headerRuntimeStore         = "X-Flame-Runtime-Store"
+	headerAuthorization  = "Authorization"
+	headerContentType    = "Content-Type"
+	headerIdempotencyKey = "Idempotency-Key"
+	headerScope          = "Flame-Scope"
+	headerRequestID      = "X-Request-Id"
+	headerMethod         = "X-Method"
+	headerRevision       = "Flame-Revision"
+	headerFilename       = "Flame-Filename"
+	headerPurpose        = "Flame-Purpose"
+	headerSHA256         = "Flame-SHA256"
 )
 
 const (
@@ -36,12 +37,14 @@ const (
 func requestHeaders() []string {
 	return []string{
 		headerAuthorization,
+		"Accept",
 		headerContentType,
 		headerIdempotencyKey,
-		headerIdempotencyNamespace,
-		headerLastEventID,
+		headerScope,
 		headerMethod,
-		headerRuntimeStore,
+		headerRevision,
+		headerFilename, headerPurpose, headerSHA256,
+		"Range", "If-Range", "If-None-Match", "Content-Encoding",
 	}
 }
 
@@ -50,6 +53,7 @@ type EndpointKind string
 const (
 	EndpointKindRPC     EndpointKind = "rpc"
 	EndpointKindSidecar EndpointKind = "sidecar"
+	EndpointKindContent EndpointKind = "content"
 	endpointKindControl EndpointKind = "pluginControl"
 )
 
@@ -62,14 +66,13 @@ const (
 )
 
 const (
-	endpointPrefix    = "/v2"
 	endpointRPC       = "rpc"
 	endpointInfo      = "info"
 	endpointLiveness  = "liveness"
 	endpointReadiness = "readiness"
 )
 
-const PluginControlPath = endpointPrefix + "/frame"
+const PluginControlPath = "/frame"
 
 type EndpointSpec struct {
 	Name             string
@@ -92,15 +95,14 @@ type EnumSpec struct {
 }
 
 type HeaderSpec struct {
-	Authorization        string
-	ContentType          string
-	IdempotencyKey       string
-	IdempotencyNamespace string
-	LastEventID          string
-	RequestID            string
-	Server               string
-	Method               string
-	RuntimeStore         string
+	Authorization             string
+	ContentType               string
+	IdempotencyKey            string
+	Scope                     string
+	RequestID                 string
+	Method                    string
+	Revision                  string
+	Purpose, Filename, SHA256 string
 }
 
 type ContractSpec struct {
@@ -115,6 +117,14 @@ var endpointRegistry = struct {
 }{
 	Endpoints: []endpointRegistration{
 		{
+			EndpointSpec: EndpointSpec{Name: "stageContent", Kind: EndpointKindContent, Method: http.MethodPost, Path: "/content", Authentication: EndpointAuthenticationLocalToken, ResponseStatuses: []int{http.StatusCreated, http.StatusOK}, ResponseType: reflect.TypeFor[protocol.ContentDecision]()},
+			handler:      (*Server).stageContent,
+		},
+		{
+			EndpointSpec: EndpointSpec{Name: "readContent", Kind: EndpointKindContent, Method: http.MethodGet, Path: "/content/{ref}", Authentication: EndpointAuthenticationLocalToken, ResponseStatuses: []int{http.StatusOK, http.StatusPartialContent, http.StatusNotModified}},
+			handler:      (*Server).readContent,
+		},
+		{
 			EndpointSpec: EndpointSpec{Name: "pluginControl", Kind: endpointKindControl, Method: http.MethodPost, Path: PluginControlPath, Authentication: EndpointAuthenticationRealm, ResponseStatuses: []int{http.StatusOK, http.StatusUnauthorized, http.StatusConflict, http.StatusServiceUnavailable}},
 			handler: func(server *Server, w http.ResponseWriter, r *http.Request) {
 				server.pluginControl.ServeHTTP(w, r)
@@ -125,9 +135,9 @@ var endpointRegistry = struct {
 				Name:             endpointRPC,
 				Kind:             EndpointKindRPC,
 				Method:           http.MethodPost,
-				Path:             endpointPrefix + "/rpc",
+				Path:             "/rpc",
 				Authentication:   EndpointAuthenticationLocalToken,
-				ResponseStatuses: []int{protocol.RPCCallStatus, http.StatusAccepted, http.StatusNoContent},
+				ResponseStatuses: []int{protocol.RPCCallStatus},
 			},
 			handler: func(server *Server, w http.ResponseWriter, r *http.Request) { server.rpc.ServeHTTP(w, r) },
 		},
@@ -136,10 +146,10 @@ var endpointRegistry = struct {
 				Name:             endpointInfo,
 				Kind:             EndpointKindSidecar,
 				Method:           http.MethodGet,
-				Path:             endpointPrefix + "/info",
+				Path:             protocol.InfoPath,
 				Authentication:   EndpointAuthenticationNone,
 				ResponseStatuses: []int{http.StatusOK},
-				ResponseType:     reflect.TypeFor[RuntimeInfo](),
+				ResponseType:     reflect.TypeFor[protocol.RuntimeInfo](),
 			},
 			handler: (*Server).handleInfo,
 		},
@@ -148,7 +158,7 @@ var endpointRegistry = struct {
 				Name:             endpointLiveness,
 				Kind:             EndpointKindSidecar,
 				Method:           http.MethodGet,
-				Path:             endpointPrefix + "/health/live",
+				Path:             "/health/live",
 				Authentication:   EndpointAuthenticationNone,
 				ResponseStatuses: []int{http.StatusOK},
 				ResponseType:     reflect.TypeFor[LivenessStatus](),
@@ -160,7 +170,7 @@ var endpointRegistry = struct {
 				Name:             endpointReadiness,
 				Kind:             EndpointKindSidecar,
 				Method:           http.MethodGet,
-				Path:             endpointPrefix + "/health/ready",
+				Path:             "/health/ready",
 				Authentication:   EndpointAuthenticationNone,
 				ResponseStatuses: []int{http.StatusOK, http.StatusServiceUnavailable},
 				ResponseType:     reflect.TypeFor[ReadinessStatus](),
@@ -169,9 +179,7 @@ var endpointRegistry = struct {
 		},
 	},
 	Enums: []EnumSpec{
-		{Type: reflect.TypeFor[HealthStatus](), Values: []string{string(HealthOK), string(HealthDegraded), string(HealthUnhealthy)}},
-		{Type: reflect.TypeFor[LivenessState](), Values: []string{string(livenessOK)}},
-		{Type: reflect.TypeFor[TransportKind](), Values: []string{string(transport)}},
+		{Type: reflect.TypeFor[ReadinessState](), Values: []string{string(ready), string(blocked)}},
 	},
 }
 
@@ -179,9 +187,10 @@ func Contract() ContractSpec {
 	contract := ContractSpec{
 		Headers: HeaderSpec{
 			Authorization: headerAuthorization, ContentType: headerContentType,
-			IdempotencyKey: headerIdempotencyKey, IdempotencyNamespace: headerIdempotencyNamespace,
-			LastEventID: headerLastEventID, RequestID: headerRequestID,
-			Server: headerServer, Method: headerMethod, RuntimeStore: headerRuntimeStore,
+			IdempotencyKey: headerIdempotencyKey, Scope: headerScope,
+			RequestID: headerRequestID,
+			Method:    headerMethod, Revision: headerRevision,
+			Purpose: headerPurpose, Filename: headerFilename, SHA256: headerSHA256,
 		},
 		Endpoints: make([]EndpointSpec, len(endpointRegistry.Endpoints)),
 		Enums:     make([]EnumSpec, len(endpointRegistry.Enums)),
@@ -198,28 +207,19 @@ func Contract() ContractSpec {
 	return contract
 }
 
-func endpointNamed(name string) EndpointSpec {
-	for _, registration := range endpointRegistry.Endpoints {
-		if registration.Name == name {
-			return registration.EndpointSpec
-		}
-	}
-	panic("http: unknown endpoint " + name)
-}
-
-func endpointPath(name string) string {
-	return endpointNamed(name).Path
-}
-
 func registerEndpoints(router *chi.Mux, server *Server) {
 	for _, endpoint := range endpointRegistry.Endpoints {
 		handler := endpoint.handler
 		var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.RawPath != "" || (r.Method == http.MethodGet && r.ContentLength != 0) {
+				writeProblem(w, problemInvalidRequest, "unexpected query, encoded path or body")
+				return
+			}
 			handler(server, w, r)
 		})
 		switch endpoint.Authentication {
 		case EndpointAuthenticationLocalToken:
-			routed = server.protectRPC(routed)
+			routed = server.protectRuntime(routed)
 		case EndpointAuthenticationNone, EndpointAuthenticationRealm:
 		default:
 			panic("http: endpoint has invalid authentication policy")

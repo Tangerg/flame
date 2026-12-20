@@ -30,6 +30,7 @@ var (
 )
 
 type Draft struct {
+	WorkspaceID     string   `json:"workspaceId" jsonschema:"minLength=1"`
 	ProjectID       string   `json:"projectId,omitempty"`
 	Title           string   `json:"title" jsonschema:"minLength=1"`
 	Workspace       string   `json:"workspace" jsonschema:"minLength=1"`
@@ -57,7 +58,7 @@ func newTrigger(draft Draft) (Trigger, error) {
 		return Trigger{}, ErrInvalid.Wrap(err)
 	}
 	if !boundedText(draft.Title, maxTitleLength) || !boundedText(draft.Instructions, maxInstructionsLength) ||
-		!boundedText(draft.Workspace, maxWorkspaceLength) || !filepath.IsAbs(draft.Workspace) || filepath.Clean(draft.Workspace) != draft.Workspace ||
+		!boundedText(draft.WorkspaceID, identity.MaximumResourceCharacters) || !boundedText(draft.Workspace, maxWorkspaceLength) || !filepath.IsAbs(draft.Workspace) || filepath.Clean(draft.Workspace) != draft.Workspace ||
 		len(draft.Paths) == 0 || len(draft.Paths) > maxPaths {
 		return Trigger{}, ErrInvalid
 	}

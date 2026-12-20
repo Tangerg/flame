@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -67,111 +65,66 @@ func (b *Bundle) SessionStores(history *runsapp.ConversationHistory) (*SessionSt
 }
 
 var (
-	_ sessions.SnapshotReader         = (*SessionStores)(nil)
-	_ sessions.MaterialSnapshotReader = (*SessionStores)(nil)
-	_ sessions.WriteSets              = (*SessionStores)(nil)
+	_ sessions.SnapshotReader = (*SessionStores)(nil)
+	_ sessions.MaterialReader = (*SessionStores)(nil)
+	_ sessions.WriteSets      = (*SessionStores)(nil)
 )
 
-func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID identity.SessionID, window sessions.ItemWindow) (sessions.MaterialSnapshot, error) {
-	var snapshot sessions.MaterialSnapshot
-	err := s.readSnapshot(ctx, func(ctx context.Context) error {
-		entry, err := s.sessions.CatalogEntry(ctx, sessionID)
+func (s *SessionStore) CheckOpening(ctx context.Context, expected runsapp.OpeningBasis) error {
+	var info sessions.Info
+	if err := s.readOpening(ctx, expected.SessionID, &info); err != nil {
+		return err
+	}
+	if info.HistoryID != expected.HistoryID {
+		return sessions.ErrHistoryChanged
+	}
+	current, err := info.OpeningBasis()
+	if err != nil {
+		return err
+	}
+	if current != expected {
+		return runsapp.ErrOpeningChanged
+	}
+	return nil
+}
+
+func (s *SessionStore) readOpening(ctx context.Context, id identity.SessionID, info *sessions.Info) error {
+	entry, err := s.CatalogEntry(ctx, id)
+	if err != nil {
+		return err
+	}
+	info.CatalogEntry = entry
+	return s.db.connection(ctx).QueryRowContext(ctx, `SELECT
+			coalesce((SELECT operation_id FROM pending_workspace_mutations WHERE session_id=?),''),
+			EXISTS(SELECT 1 FROM runs WHERE session_id=? AND json_array_length(unresolved_effects)>0)`, id, id).
+		Scan(&info.MaintenanceID, &info.HasUnresolvedEffects)
+}
+
+func (s *SessionStores) ReadInfo(ctx context.Context, id identity.SessionID) (sessions.Info, error) {
+	var info sessions.Info
+	err := s.readSnapshot(ctx, func(tx context.Context) error {
+		if err := s.sessions.readOpening(tx, id, &info); err != nil {
+			return err
+		}
+		var err error
+		info.Policy, err = s.modes.Policy(tx, id)
 		if err != nil {
 			return err
 		}
-		interrupts, err := s.interrupts.List(ctx, sessionID)
+		info.Plan, err = s.plan.State(tx, id)
 		if err != nil {
 			return err
 		}
-		page, err := s.readSessionItems(ctx, sessionID, window, interrupts)
+		current, err := s.goals.Get(tx, id)
 		if err != nil {
 			return err
 		}
-		runs, err := s.recoveryRuns(ctx, entry, page.Items)
-		if err != nil {
-			return err
-		}
-		steerInputs, err := s.commandAcceptances.UnappliedSteerInputs(ctx, sessionID, runs)
-		if err != nil {
-			return err
-		}
-		state, err := s.plan.State(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		current, err := s.goals.Get(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		var currentGoal *goal.Goal
 		if stored, found := current.Goal(); found {
-			stored = stored.Clone()
-			currentGoal = &stored
-		}
-		snapshot = sessions.MaterialSnapshot{
-			UnappliedSteerInputs: steerInputs,
-			CatalogEntry:         entry, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, Interrupts: interrupts, Plan: state,
-			Goal: currentGoal,
+			info.Goal = new(stored.Clone())
 		}
 		return nil
 	})
-	return snapshot, err
-}
-
-func (s *SessionStores) readSessionItems(ctx context.Context, sessionID identity.SessionID, window sessions.ItemWindow, interrupts []runsapp.Pending) (sessions.ItemPage, error) {
-	page, err := window.ReadSessionTail(sessionID, func(limit int, visit transcript.ItemVisitor) error {
-		return s.transcript.WalkSessionItems(ctx, sessionID, transcript.NewestFirst, 0, limit, visit)
-	})
-	if err != nil {
-		return sessions.ItemPage{}, err
-	}
-	if page.NextCursor != "" {
-		var pendingIDs []identity.ItemID
-		for _, pending := range interrupts {
-			for _, open := range pending.Interrupts {
-				pendingIDs = append(pendingIDs, open.ItemID)
-			}
-		}
-		openItems, err := s.transcript.OpenSessionItems(ctx, sessionID, pendingIDs)
-		if err != nil {
-			return sessions.ItemPage{}, err
-		}
-		current := make(map[identity.ItemID]struct{}, len(page.Items))
-		for _, item := range page.Items {
-			current[item.ID()] = struct{}{}
-		}
-		for _, item := range openItems {
-			if _, shown := current[item.ID()]; !shown {
-				page.Items = append(page.Items, item)
-			}
-		}
-	}
-	slices.Reverse(page.Items)
-	return page, nil
-}
-
-func (s *SessionStores) recoveryRuns(ctx context.Context, entry sessions.CatalogEntry, items []transcript.Item) ([]rundomain.Run, error) {
-	// The preceding root can provide a rollback checkpoint even outside the Item window.
-	const latestRootWithPredecessor = 2
-	seeds := `SELECT run_id FROM ` + nonTerminalRuns + ` AND session_id = ?
-		UNION ALL SELECT run_id FROM (
-			SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `
-			ORDER BY ` + runCatalogOrder + ` LIMIT ?
-		)`
-	args := []any{entry.Session.ID(), entry.Session.ID(), latestRootWithPredecessor}
-	// Failure links need receipts even if the delegation precedes the tail.
-	if len(entry.ChildFailures) != 0 {
-		seeds += " UNION ALL SELECT run_id FROM runs WHERE run_id IN (" + placeholders(len(entry.ChildFailures)) + ")"
-		for _, failure := range entry.ChildFailures {
-			args = append(args, failure.RunID)
-		}
-	}
-	if len(items) != 0 {
-		query, values := itemRunSeeds(items)
-		seeds += " UNION ALL " + query
-		args = append(args, values...)
-	}
-	return s.runs.runsWithAncestors(ctx, seeds, args)
+	return info, err
 }
 
 func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (sessions.Snapshot, error) {
@@ -278,7 +231,7 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 	if err := s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
-	return s.sessions.entryFor(ctx, child)
+	return s.sessions.CatalogEntry(ctx, child.ID())
 }
 
 func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.RollbackPlan) error {
@@ -286,6 +239,9 @@ func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.Rol
 	dropRunIDs := rollback.DropRunIDs()
 	checkpointRootIDs := rollback.CheckpointRootIDs()
 	return s.tx(ctx, func(ctx context.Context) error {
+		if err := s.replaceHistoryID(ctx, sessionID); err != nil {
+			return err
+		}
 		if err := s.republishRollbackState(ctx, rollback); err != nil {
 			return err
 		}
@@ -344,7 +300,7 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 				return sessions.CatalogEntry{}, err
 			}
 		}
-		return s.sessions.entryFor(ctx, restoredSession)
+		return s.sessions.CatalogEntry(ctx, restoredSession.ID())
 	})
 }
 
@@ -409,6 +365,15 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 		return err
 	}
 	sessionID := replacement.State().ID()
+	prior, _ := replacement.Expected()
+	defaults := replacement.State().Defaults()
+	defaults.Version = prior.Defaults().Version
+	if _, err := s.sessions.SetDefaults(ctx, sessionID, defaults); err != nil {
+		return err
+	}
+	if err := s.replaceHistoryID(ctx, sessionID); err != nil {
+		return err
+	}
 	if err := s.history.Clear(ctx, sessionID); err != nil {
 		return err
 	}

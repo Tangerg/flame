@@ -14,16 +14,16 @@ func (r *Connection) ClientCapabilities() *protocol.ClientCapabilities {
 }
 
 func (r *Connection) IdempotencyLimits() protocol.IdempotencyLimits {
-	return r.discovery.Capabilities.Limits.Idempotency
+	return protocol.IdempotencyLimits{Namespace: r.discovery.Scope, RetentionSeconds: int(r.discovery.Limits.ReceiptMs / 1000)}
 }
 
 func (r *Connection) SupportsFeature(feature string) bool {
-	return len(protocol.MissingFeatureRequirements(r.discovery.Capabilities.Features, r.meta.ClientCapabilities, feature)) == 0
+	return len(protocol.MissingFeatureRequirements(r.discovery.ServerCapabilities.Features, r.meta.ClientCapabilities, feature)) == 0
 }
 
 func (r *Connection) AvailableFeatureNames() []string {
 	var names []string
-	for name := range r.discovery.Capabilities.Features {
+	for name := range r.discovery.ServerCapabilities.Features {
 		if r.SupportsFeature(name) {
 			names = append(names, name)
 		}
@@ -33,7 +33,8 @@ func (r *Connection) AvailableFeatureNames() []string {
 }
 
 func cloneDiscovery(discovery protocol.DiscoverResponse) protocol.DiscoverResponse {
-	capabilities := &discovery.Capabilities
+	discovery.Methods = slices.Clone(discovery.Methods)
+	capabilities := &discovery.ServerCapabilities
 	capabilities.RunEvents = slices.Clone(capabilities.RunEvents)
 	capabilities.RuntimeTopics = slices.Clone(capabilities.RuntimeTopics)
 	capabilities.StreamingMethods = slices.Clone(capabilities.StreamingMethods)

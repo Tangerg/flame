@@ -39,7 +39,7 @@ function originalPlugin(
     name: component
       ? presentationTitle(component.title, component.localizedTitles, locale)
       : (release?.name ?? t("packages.commands.operation")),
-    version: release?.version,
+    version: release?.packageVersion,
     unavailable: installations !== undefined && (!release || !installation?.enabled),
   };
 }

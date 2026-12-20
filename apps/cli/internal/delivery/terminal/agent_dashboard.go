@@ -87,7 +87,7 @@ func (a *app) showDashboard() {
 				a.runs.cancel()
 				return
 			}
-			a.stopAgentRun(runID, "canceled by the terminal user")
+			a.stopAgentRun(session, runID, "canceled by the terminal user")
 		})
 	}
 	if err := a.registerAgentCommands(d); err != nil {
@@ -129,7 +129,7 @@ func dashboardPriority(status protocol.SessionStatus) int {
 	switch status {
 	case protocol.SessionStatusWaiting:
 		return 0
-	case protocol.SessionStatusRunning:
+	case protocol.SessionStatusRunning, protocol.SessionStatusStopping, protocol.SessionStatusRecovering:
 		return 1
 	default:
 		return 2
@@ -220,6 +220,11 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 	x := view.Text(0, 0, fmt.Sprintf("%d waiting", counts[protocol.SessionStatusWaiting]), s.theme.Warning)
 	x += view.Text(x, 0, fmt.Sprintf("   %d running", counts[protocol.SessionStatusRunning]), s.theme.Accent)
+	for _, state := range []protocol.SessionStatus{protocol.SessionStatusStopping, protocol.SessionStatusRecovering} {
+		if n := counts[state]; n != 0 {
+			x += view.Text(x, 0, fmt.Sprintf("   %d %s", n, state), s.theme.Warning)
+		}
+	}
 	x += view.Text(x, 0, fmt.Sprintf("   %d idle", counts[protocol.SessionStatusIdle]), s.theme.Text)
 	x += view.Text(x, 0, "     "+group, s.theme.Subtle)
 	width, _ := view.Size()

@@ -16,7 +16,7 @@ func (u UnionSpec) validate() error {
 	}
 	validation := unionValidation{
 		spec: u, name: u.GoType.Name(),
-		accounted: []string{UnionDiscriminator},
+		accounted: []string{u.Discriminator},
 		tags:      make(map[string]bool, len(u.Variants)),
 	}
 	if err := validation.validateDiscriminator(); err != nil {
@@ -45,7 +45,7 @@ type unionValidation struct {
 
 func (u *unionValidation) validateDiscriminator() error {
 	spec := u.spec
-	if err := protocol.ValidateWirePath(spec.GoType, UnionDiscriminator); err != nil {
+	if err := protocol.ValidateWirePath(spec.GoType, spec.Discriminator); err != nil {
 		return fmt.Errorf("%s: %w", u.name, err)
 	}
 	if len(spec.Variants) == 0 {

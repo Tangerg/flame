@@ -8,9 +8,13 @@ import { Button, Metadata, copyText } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
+import { useWorkspaceViews, type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import { fileIconName, type IconName } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
+
+type ReferenceSource = InstalledViewTarget | TranscriptSource | FileReference;
 
 const sourceLabel = {
   file: "reference.openFile",
@@ -33,7 +37,7 @@ function SourceActions({
   text,
   onNavigate,
 }: {
-  source: InstalledViewTarget | TranscriptSource | FileReference;
+  source: ReferenceSource;
   text: string;
   onNavigate?: (open: () => void) => void;
 }) {
@@ -74,21 +78,45 @@ function SourceActions({
   );
 }
 
-export function ReferenceBody({
-  text,
-  onNavigate,
-}: {
-  text: string;
-  onNavigate?: (open: () => void) => void;
-}) {
-  const t = useT();
+function referenceIcon(source: ReferenceSource | undefined, views: WorkspaceViewSpec[]): IconName {
+  if (!source) return "quote";
+  if (!("kind" in source))
+    return views.find(({ id }) => id === source.view)?.dock?.icon ?? "panel-r";
+  switch (source.kind) {
+    case "file":
+      return fileIconName(source.path);
+    case "message":
+      return "chat";
+    case "tool":
+      return "file-output";
+  }
+}
+
+export function useReferencePresentation(text: string) {
+  const views = useWorkspaceViews();
   const reference = readReferenceSource(text);
   const source =
     reference &&
     (readFileReference(reference.link) ??
       readTranscriptSource(reference.link) ??
       readViewSource(reference.link, new URL(window.location.href)));
-  if (!reference || !source) return <span data-copyable="">{text}</span>;
+  return {
+    source,
+    icon: referenceIcon(source, views),
+    text,
+    body: reference && source ? reference.text : text,
+  };
+}
+
+export function ReferenceBody({
+  reference: { source, text, body },
+  onNavigate,
+}: {
+  reference: ReturnType<typeof useReferencePresentation>;
+  onNavigate?: (open: () => void) => void;
+}) {
+  const t = useT();
+  if (!source) return <span data-copyable="">{text}</span>;
   return (
     <>
       <SourceActions source={source} text={text} onNavigate={onNavigate} />
@@ -97,7 +125,7 @@ export function ReferenceBody({
           <Metadata>{t("reference.fileVersion", { version: source.sha256.slice(0, 12) })}</Metadata>
         </div>
       )}
-      <span data-copyable="">{reference.text}</span>
+      <span data-copyable="">{body}</span>
     </>
   );
 }

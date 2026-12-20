@@ -1,6 +1,7 @@
 import { fileKind, type FileKind } from "@/lib/fileKind";
-import { fileExtension } from "@/lib/path";
-import { type IconName } from "@/ui/icons/icon";
+import { basename, fileExtension } from "@/lib/path";
+import { iconGlyph, type IconName } from "@/ui/icons/icon";
+
 const KIND_ICON: Record<FileKind, IconName> = {
   image: "file-image",
   document: "file-text",
@@ -8,7 +9,28 @@ const KIND_ICON: Record<FileKind, IconName> = {
   file: "file",
 };
 
+const FILENAME_ICON: ReadonlyMap<string, IconName> = new Map([
+  ["readme", "file-text"],
+  ["license", "file-text"],
+  ["changelog", "file-text"],
+  [".gitignore", "file-list"],
+  ["go.mod", "file-list"],
+  ["go.sum", "file-list"],
+  ["go.work", "file-list"],
+  ["go.work.sum", "file-list"],
+]);
+
 const EXTENSION_ICON: ReadonlyMap<string, IconName> = new Map([
+  ["diff", "file-diff"],
+  ["patch", "file-diff"],
+  ["sh", "file-terminal"],
+  ["bash", "file-terminal"],
+  ["zsh", "file-terminal"],
+  ["fish", "file-terminal"],
+  ["ksh", "file-terminal"],
+  ["ps1", "file-terminal"],
+  ["bat", "file-terminal"],
+  ["cmd", "file-terminal"],
   ["pdf", "file-pdf"],
   ["zip", "file-archive"],
   ["tar", "file-archive"],
@@ -44,5 +66,13 @@ const EXTENSION_ICON: ReadonlyMap<string, IconName> = new Map([
 ]);
 
 export function fileIconName(path: string): IconName {
-  return EXTENSION_ICON.get(fileExtension(path)) ?? KIND_ICON[fileKind(path)];
+  return (
+    FILENAME_ICON.get(basename(path).toLowerCase()) ??
+    EXTENSION_ICON.get(fileExtension(path)) ??
+    KIND_ICON[fileKind(path)]
+  );
+}
+
+export function fileIconGlyph(path: string) {
+  return iconGlyph(fileIconName(path));
 }

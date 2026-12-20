@@ -21,6 +21,9 @@ var (
 )
 
 type DirectoryInspection struct {
+	ID             string
+	RepositoryID   string
+	Replaced       bool
 	RepositoryRoot string
 	Missing        bool
 }

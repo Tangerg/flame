@@ -26,6 +26,8 @@ type RecordedToolAttempt struct {
 }
 
 type TrajectoryEvidence struct {
+	HistoryID        string
+	Preferences      Preferences
 	Snapshot         Snapshot
 	RunOverview      RunOverview
 	ModelInvocations []TrajectoryModel
@@ -39,7 +41,7 @@ type trajectoryExportReader interface {
 }
 
 type TrajectoryExport struct {
-	Session     View
+	Session     CatalogEntry
 	Evidence    TrajectoryEvidence
 	CollectedAt time.Time
 }
@@ -68,9 +70,6 @@ func (e *TrajectoryExporter) Export(ctx context.Context, sessionID identity.Sess
 		return TrajectoryExport{}, err
 	}
 	collectedAt := e.coordinator.now().UTC()
-	view, err := e.coordinator.view(CatalogEntry{Session: evidence.Snapshot.Session, RunOverview: evidence.RunOverview})
-	if err != nil {
-		return TrajectoryExport{}, err
-	}
+	view := CatalogEntry{Session: evidence.Snapshot.Session, HistoryID: evidence.HistoryID, Preferences: evidence.Preferences, RunOverview: evidence.RunOverview}
 	return TrajectoryExport{Session: view, Evidence: evidence, CollectedAt: collectedAt}, nil
 }

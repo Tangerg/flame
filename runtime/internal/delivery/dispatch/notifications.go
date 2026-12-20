@@ -8,32 +8,19 @@ import (
 const notificationNamespace = "notifications."
 
 const (
-	NotificationRunEvent     = notificationNamespace + "run.event"
-	NotificationRuntimeEvent = notificationNamespace + "runtime.event"
-	NotificationShellOutput  = notificationNamespace + "shell.output"
-	NotificationPluginStream = notificationNamespace + "plugin.stream"
+	NotificationSessionPreview    = "session.preview"
+	NotificationSessionPreviewEnd = "session.previewEnd"
+	NotificationSessionChange     = "session.change"
+	NotificationSessionReset      = "session.reset"
+	NotificationRuntimeEvent      = notificationNamespace + "runtime.event"
+	NotificationShellOutput       = notificationNamespace + "shell.output"
+	NotificationPluginStream      = notificationNamespace + "plugin.stream"
 )
-
-func encodeRunEvent(event protocol.RunEvent) (jsonrpc.Message, error) {
-	return protocol.NewRPCNotification(NotificationRunEvent, event)
-}
 
 func encodeRuntimeEvent(event protocol.RuntimeEvent) (jsonrpc.Message, error) {
 	return protocol.NewRPCNotification(NotificationRuntimeEvent, protocol.RuntimeEventNotification{
 		Event: event,
 	})
-}
-
-func runEventToFrame(event protocol.RunEvent) (StreamFrame, bool) {
-	notification, err := encodeRunEvent(event)
-	if err != nil {
-		return StreamFrame{}, false
-	}
-	sseID := ""
-	if event.Event.Type.Replayable() {
-		sseID = event.EventID
-	}
-	return StreamFrame{Notification: notification, SSEID: sseID}, true
 }
 
 func runtimeEventToFrame(event protocol.RuntimeEvent) (StreamFrame, bool) {
@@ -46,8 +33,24 @@ func runtimeEventToFrame(event protocol.RuntimeEvent) (StreamFrame, bool) {
 
 func frameOperationEvent(event any) (StreamFrame, bool) {
 	switch typed := event.(type) {
-	case protocol.RunEvent:
-		return runEventToFrame(typed)
+	case protocol.SessionEvent:
+		if typed.Preview != nil {
+			notification, err := protocol.NewRPCNotification(NotificationSessionPreview, typed.Preview)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		if typed.PreviewEnd != nil {
+			notification, err := protocol.NewRPCNotification(NotificationSessionPreviewEnd, typed.PreviewEnd)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		if typed.Change != nil && typed.Reset == nil {
+			notification, err := protocol.NewRPCNotification(NotificationSessionChange, typed.Change)
+			return StreamFrame{Notification: notification, SSEID: typed.Change.Cursor}, err == nil
+		}
+		if typed.Change == nil && typed.Reset != nil {
+			notification, err := protocol.NewRPCNotification(NotificationSessionReset, typed.Reset)
+			return StreamFrame{Notification: notification}, err == nil
+		}
+		return StreamFrame{}, false
 	case protocol.RuntimeEvent:
 		return runtimeEventToFrame(typed)
 	case protocol.SessionShellOutput:

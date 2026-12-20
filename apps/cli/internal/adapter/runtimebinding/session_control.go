@@ -166,5 +166,5 @@ func (r *Connection) ImportSession(ctx context.Context, request session.ImportRe
 	if response == nil || response.Session == nil {
 		return conversation.Session{}, runtimeContractViolation("import session returned an incomplete result")
 	}
-	return projectSessionResult("import session", artifact.Session.ID, response.Session, nil)
+	return r.projectSessionResult(ctx, "import session", artifact.Session.ID, response.Session, nil)
 }

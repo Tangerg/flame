@@ -186,9 +186,14 @@ function useDockTabs(
     return {
       id,
       title,
-      icon: file?.pinned ? "pin" : file ? fileIconName(file.viewer.intent.path) : view?.dock?.icon,
+      icon: file ? fileIconName(file.viewer.intent.path) : view?.dock?.icon,
       fileLabel: file
-        ? { name: unqualified ?? title, directory: qualifier, path: file.viewer.intent.path }
+        ? {
+            name: unqualified ?? title,
+            directory: qualifier,
+            path: file.viewer.intent.path,
+            pinned: file.pinned,
+          }
         : undefined,
       badge: Badge ? <Badge /> : undefined,
       description: file?.pinned ? t("dock.tabs.pinnedFile") : undefined,
@@ -437,6 +442,7 @@ export function ChatPanel({ ref }: Props) {
                 <ConversationPane
                   ref={conversationRef}
                   hidden={presentation === "main"}
+                  fullWidth={!dockVisible}
                   fallbackFocus={presentationRef}
                   ready={conversationReady}
                   sessionId={activeSessionId}

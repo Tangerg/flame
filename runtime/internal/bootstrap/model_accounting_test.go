@@ -35,15 +35,12 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started, events, err := api.StartRun(ctx, protocol.StartRunRequest{
-		SessionID: session.ID,
-		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Read my Goal, then answer."}},
-	})
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read my Goal, then answer."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunEvents(t, collectRunEvents(events), "unknown primary outcome")
-	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	awaitBoundary(t, events, "unknown primary outcome")
+	finished, err := api.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,18 +48,18 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage, err := api.SessionUsage(ctx, session.ID)
+	usage, err := api.UsageReport(ctx, protocol.UsageReportRequest{SessionID: session.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if model.calls != 2 || len(sources) != 2 || usage.Coverage.Calls != 2 || usage.Coverage.ReportedCalls != 1 || usage.Total.CostUSD != nil {
+	if model.calls != 2 || len(sources) != 2 || usage.Totals.Coverage.Possible != 2 || usage.Totals.Coverage.Reported != 1 || usage.Totals.Coverage.Unpriced == 0 {
 		t.Fatalf("expected one reported and one unknown physical call: calls=%d sources=%+v usage=%+v", model.calls, sources, usage)
 	}
-	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Failed {
-		t.Fatalf("unknown provider outcome became success: %+v", finished.Outcome)
+	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {
+		t.Fatalf("unknown provider outcome became success: %+v", finished.Run.Outcome)
 	}
-	if finished.Metrics.Usage == nil || finished.Metrics.Usage.InputTokens != 7 || finished.Metrics.Usage.OutputTokens != 2 || finished.Metrics.Usage.CostUSD != nil || finished.Metrics.Steps != 2 {
-		t.Fatalf("Run omitted dispatched unknown consumption: steps=%d usage=%+v", finished.Metrics.Steps, finished.Metrics.Usage)
+	if finished.Usage.Completeness != protocol.UsagePartial || finished.Usage.Input != "7" || finished.Usage.Output != "2" || finished.Usage.Cost != nil || finished.Steps != 2 {
+		t.Fatalf("Run omitted dispatched unknown consumption: steps=%d usage=%+v", finished.Steps, finished.Usage)
 	}
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
@@ -74,32 +71,36 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	defer db.Close()
 	var onlyModelSubtotals bool
 	if err := db.QueryRowContext(ctx, `SELECT json_type(usage,'$.byModel') IS 'object' AND
-        json_remove(usage,'$.byModel') = '{}' FROM runs WHERE run_id = ?`, started.RunID).Scan(&onlyModelSubtotals); err != nil || !onlyModelSubtotals {
+        json_type(usage,'$.partial') IS 'true' AND json_remove(usage,'$.byModel','$.partial') = '{}' FROM runs WHERE run_id = ?`, started.RunID).Scan(&onlyModelSubtotals); err != nil || !onlyModelSubtotals {
 		t.Fatalf("attributed Run did not store only model subtotals: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE runs SET usage = json_set(usage,'$.total',json_object()) WHERE run_id = ?`, started.RunID); err == nil {
 		t.Fatal("SQLite accepted a second total for an attributed Run")
 	}
 	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	restored, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
-	if err != nil || restored.Metrics.Usage == nil || restored.Metrics.Usage.CostUSD != nil || restored.Metrics.Usage.InputTokens != 7 || restored.Metrics.Steps != 2 {
-		t.Fatalf("restart changed committed consumption: %+v %v", restored.Metrics, err)
+	restored, err := reader.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || restored.Usage.Completeness != protocol.UsagePartial || restored.Usage.Cost != nil || restored.Usage.Input != "7" || restored.Steps != 2 {
+		t.Fatalf("restart changed committed consumption: %+v %v", restored, err)
 	}
 	t.Run("import unattributed reported zero", func(t *testing.T) {
 		archive, err := reader.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
 		if err != nil || archive.Artifact == nil || len(archive.Artifact.Runs) != 1 {
 			t.Fatalf("export the completed Run: %v", err)
 		}
+		if !archive.Artifact.Runs[0].Metrics.Partial {
+			t.Fatal("export lost partial usage")
+		}
+		archive.Artifact.Runs[0].Metrics.Partial = false
 		archive.Artifact.Runs[0].Metrics.Usage = &protocol.Usage{ModelUsage: protocol.ModelUsage{CostUSD: new(0.0)}}
 		if _, err := callSessionImport(ctx, reopened.Endpoint(), *archive.Artifact); err != nil {
 			t.Fatal(err)
 		}
-		imported, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+		imported, err := reader.GetRun(ctx, getRunRequest(t, reader, started.RunID))
 		if err != nil {
 			t.Fatal(err)
 		}
-		usage := imported.Metrics.Usage
-		if usage == nil || usage.ByModel != nil || usage.InputTokens != 0 || usage.CostUSD == nil || *usage.CostUSD != 0 {
+		usage := imported.Usage
+		if usage.Completeness != protocol.UsageComplete || usage.Input != "0" || usage.Cost == nil || usage.Cost.Amount != "0" || usage.Cost.Currency != "USD" {
 			t.Fatalf("imported aggregate zero: %+v", usage)
 		}
 	})

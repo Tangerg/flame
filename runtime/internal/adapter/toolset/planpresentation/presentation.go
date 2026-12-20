@@ -11,7 +11,7 @@ import (
 func Render(steps []plan.Step) string {
 	lines := make([]string, len(steps))
 	for index, step := range steps {
-		lines[index] = fmt.Sprintf("%d. [%s] %s", index+1, step.Status, step.Description)
+		lines[index] = fmt.Sprintf("%d. [%s] %s (id: %s)", index+1, step.Status, step.Description, step.ID)
 	}
 	return strings.Join(lines, "\n")
 }

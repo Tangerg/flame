@@ -25,10 +25,10 @@ func (t treePublisher) prepareFact(p routedProjection, cancellation Cancellation
 	if commit == nil {
 		return nil
 	}
+	if commit.endsRoot() {
+		commit.ObsoleteCheckpointRootID = p.route.member.MemberID
+	}
 	if commit.EndsRun() {
-		if p.route.member.ParentID == "" {
-			commit.ObsoleteCheckpointRootID = p.route.member.MemberID
-		}
 		if commit.Run.Canceled() {
 			commit.cancellation = cancellation
 		}
@@ -56,6 +56,9 @@ func (t treePublisher) publishFact(ctx context.Context, p routedProjection, endi
 		if ending == retryUntilCommitted {
 			durability = retryUntilCommitted
 		}
+		if commit.endsRoot() {
+			t.rootSpec.admission.BeginSettlement()
+		}
 		write := func() error { return t.publications.events.CommitEvent(ctx, *commit) }
 		if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, durability); err != nil {
 			return fmt.Errorf("runs: commit execution fact for Run %q: %w", commit.RunID, err)
@@ -70,6 +73,9 @@ func (t treePublisher) publishCommitted(p routedProjection) error {
 	if commit != nil {
 		// Item closures precede the terminal Run in both standalone and tree
 		// transactions. A parent Item can settle an earlier child cancellation.
+		if len(commit.Items) != 0 {
+			t.publications.publishView(t.rootSpec.SessionID)
+		}
 		for _, write := range commit.Items {
 			t.owner.recordChildCancellationItem(p.route.runID, write.Item())
 		}
@@ -113,6 +119,7 @@ func (t treePublisher) bindTerminalCancellation(commit *EventCommit) {
 
 func (t treePublisher) append(route *executorRoute, payload ProjectionEvent) error {
 	event := t.publications.event(route.runID, route.segmentID, payload)
+	t.publications.previews.publish(t.rootSpec.SessionID, route.lineage.IsChild(), event)
 	if route.runID == t.rootSpec.RunID && payload.Kind().Terminal() {
 		// Root segment.finished is the client's completion boundary, so publication must
 		// not outrun terminal maintenance and admission release or an immediate next

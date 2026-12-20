@@ -47,7 +47,11 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := connection.SetApprovalMode(t.Context(), protocol.ApprovalModeSafe); err != nil {
+	reviewedPolicy, policyErr := connection.GetApprovalMode(t.Context())
+	if policyErr != nil {
+		t.Fatal(policyErr)
+	}
+	if _, err := connection.SetApprovalMode(t.Context(), protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: reviewedPolicy.Version}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := connection.CreateSession(t.Context(), workspace)
@@ -102,7 +106,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	waiting, cancelWaiting := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelWaiting()
 	waitingRefresh = awaitSessionRead(t, waiting, waitingReads, "waiting Run snapshot")
-	waitForApprovedOpeningRun(t, connection, accepted.RunID, func() {
+	waitForApprovedOpeningRun(t, connection, session.Key(), accepted.RunID, func() {
 		if !host.Press(input.Enter) {
 			t.Fatal("terminal refused the approval")
 		}
@@ -130,7 +134,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	}
 }
 
-func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connection, runID string, approve func()) {
+func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connection, key protocol.SessionKey, runID string, approve func()) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -146,12 +150,12 @@ func waitForApprovedOpeningRun(t *testing.T, connection *runtimebinding.Connecti
 		if event.Type != protocol.RuntimeResync && !slices.Contains(event.RunIDs, runID) {
 			continue
 		}
-		run, err := connection.GetRun(ctx, runID)
+		run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run.Status == protocol.RunStatusFinished {
-			if run.Outcome.Status != runoutcome.Completed {
+		if run.Run.Status == protocol.RunStatusFinished {
+			if run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
 				t.Fatalf("accepted Run did not complete: %+v", run)
 			}
 			return
@@ -208,7 +212,7 @@ func (o *openingObservationFault) GetRunAcceptance(ctx context.Context, request 
 	return receipt, err
 }
 
-func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (conversation.RunCancellation, error) {
+func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
 	return o.Connection.CancelRun(ctx, request)
 }

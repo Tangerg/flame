@@ -183,10 +183,10 @@ export function registerPackageContributions(
     }),
   );
   const fetcher = async (_params?: unknown, caller?: AbortSignal) =>
-    (await track((owned) => client.plugins.list(owned), caller)).data;
+    (await track((owned) => client.plugins.list(owned), caller)).items;
   scope.add(DATA_PROVIDER, { key: PACKAGES_KEY, fetcher });
   const fetchProviders = async (_params?: unknown, caller?: AbortSignal) =>
-    (await track((owned) => client.plugins.listProviders(owned), caller)).data;
+    (await track((owned) => client.plugins.listProviders(owned), caller)).items;
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
   let settlement: PackageRealizationSettlement | null = null;

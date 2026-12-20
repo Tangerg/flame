@@ -123,7 +123,7 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	}
 	expectSessionBarrier := func(key string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: key}, key).(*protocol.Session)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: key}, key).(*protocol.SessionInfo)
 		event := expect(protocol.RuntimeSessionsChanged)
 		if len(event.SessionIDs) != 1 || event.SessionIDs[0] != session.ID {
 			t.Fatalf("session notification = %+v; want %s", event, session.ID)

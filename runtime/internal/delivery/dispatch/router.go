@@ -26,12 +26,11 @@ type Reply struct {
 	EventStream iter.Seq[StreamFrame]
 }
 
-func (r *Router) Call(ctx context.Context, request *jsonrpc.Request, options protocol.CallMetadata) Reply {
-	parameters, metadata, err := protocol.SplitRequestMeta(request.Params)
+func (r *Router) Call(ctx context.Context, request *jsonrpc.Request) Reply {
+	parameters, options, err := protocol.SplitRequest(request.Params)
 	if err != nil {
 		return errorReply(request.ID, errorToRPC(err))
 	}
-	options.RequestMeta = metadata
 	name := delivery.Name(request.Method)
 	return adaptResult(request.ID, r.endpoint.InvokeWire(ctx, name, parameters, options))
 }
@@ -44,6 +43,24 @@ func adaptResult(id jsonrpc.ID, result protocol.OperationResult) Reply {
 	if err != nil {
 		return errorReply(id, problemError(protocol.ErrInternalError, "the runtime could not encode the response"))
 	}
+	if result.Receipt != nil {
+		decision := protocol.CommandDecision{State: "done", Receipt: *result.Receipt, Value: response.Result}
+		if reply, ok := result.Value.(*protocol.CallPluginResponse); ok && reply.Failure != nil {
+			if decision.Receipt.Source == nil || decision.Receipt.Operation == "" {
+				return errorReply(id, problemError(protocol.ErrInternalError, "missing provider identity for a command refusal"))
+			}
+			decision.State = "failed"
+			decision.Value = nil
+			decision.Failure = &protocol.FailureData{
+				Code: protocol.PluginRefused, Message: "the original provider refused the command", Recovery: protocol.RecoverReview,
+				Plugin: &protocol.PluginFailure{Source: *decision.Receipt.Source, Operation: decision.Receipt.Operation, PluginCallFailure: *reply.Failure},
+			}
+		}
+		response, err = protocol.NewRPCResult(id, decision)
+		if err != nil {
+			return errorReply(id, problemError(protocol.ErrInternalError, "the runtime could not encode the command decision"))
+		}
+	}
 	reply := Reply{Response: *response}
 	if result.Events != nil {
 		reply.EventStream = adaptOperationEvents(result.Events)
@@ -55,8 +72,7 @@ func errorReply(id jsonrpc.ID, failure *jsonrpc.Error) Reply {
 	return Reply{Response: *protocol.NewRPCErrorResponse(id, failure)}
 }
 
-// Skipping a frame would hand the client a complete-looking stream with a hole;
-// ending it lets Last-Event-Id replay the gap.
+// Close on a missing frame so the client can detect a discontinuity.
 func adaptOperationEvents(events iter.Seq2[any, error]) iter.Seq[StreamFrame] {
 	return func(yield func(StreamFrame) bool) {
 		for event, err := range events {

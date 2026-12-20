@@ -20,7 +20,7 @@ The default endpoint is `http://127.0.0.1:17171`. Start the distribution through
 
 Set `--runtime-url`, `FLAME_CLI_RUNTIME_ENDPOINT` or `runtime.endpoint` in a
 trusted user or explicit configuration file. Use the base URL, including any
-reverse-proxy prefix. The SDK appends `/v2/rpc`. For an authenticated remote
+reverse-proxy prefix. The SDK appends `/rpc`. For an authenticated remote
 connection, use HTTPS and supply the bearer directly through `FLAME_RUNTIME_TOKEN`.
 The default local connection can read the serving Runtime's private token file.
 
@@ -31,7 +31,9 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
   run --workspace /srv/project --file notes.md "review these notes"
 ```
 
-`--workspace` names a location on the Runtime host. A new Session uses the
+`--workspace` names a location on the Runtime host. The CLI resolves the
+directory through Runtime and sends its ID. Session edits require `--version`
+from the original Session. Preserve the full opaque value. A new Session uses the
 Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
 local configuration and file root for attachments, imports, and exports.
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
@@ -56,6 +58,8 @@ Runtime process settings, model credentials, and its data directory belong to
 flame run --max-model-calls 8 "review the current changes"
 flame sessions ls
 flame sessions show ses_example
+flame sessions favorite ses_example on --preferences-version "$preferencesVersion"
+flame sessions defaults ses_example --model "$provider/$model" --max-model-calls 8 --defaults-version "$defaultsVersion"
 ```
 
 `flame run` joins multi-argument input with spaces and appends nonempty piped
@@ -588,6 +592,10 @@ mutations accept their exact JSON through `--request`. Retain the printed
 command ID and pass `--command-id` with the same request to recover an uncertain
 acknowledgement. Configuration deltas carry the exact selected digest. Use
 `plugins providers` and `plugins compositions` to inspect explicit selections.
+`plugins follow` checks an HTTPS catalog and stages a compatible stable candidate.
+Inspect it with `plugins list` and `plugins release`. Only `plugins select` changes
+the active release and pins that selection. Omit the catalog to stop tracking
+without selecting a candidate.
 
 `plugins call` takes the exact `route` plus an `input` string containing feature
 JSON. `plugins get-command` reads the captured request using the original

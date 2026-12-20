@@ -30,11 +30,11 @@ function host(): RuntimeClient {
 }
 backend.implement(
   contract.portable.method("fixture.usage"),
-  (value) => value as { sinceDays: number },
+  (value) => value as { from: string },
   (context, input) => {
     if (context.command)
       throw new Error("fixture: a query cannot be settled as a command");
-    return host()["usage.summary"]!(input, {
+    return host()["usage.report"]!(input, {
       signal: context.signal,
       invocation: context.invocation,
     });
@@ -64,10 +64,10 @@ backend.tool(
     )
       throw new Error("fixture: cannot retain the original tool request");
     const call = { signal: context.signal, invocation: context.invocation };
-    const discovery = (await host()["runtime.discover"]!({}, call)) as {
-      serverInfo: { instanceId: string };
+    const discovery = (await host()["runtime.describe"]!({}, call)) as {
+      instanceId: string;
     };
-    const summary = await host()["usage.summary"]!({}, call);
+    const summary = await host()["usage.report"]!({}, call);
     return {
       output: {
         content: [
@@ -75,7 +75,7 @@ backend.tool(
             kind: "text",
             text:
               "captured-tool-owner:" +
-              discovery.serverInfo.instanceId +
+              discovery.instanceId +
               ":" +
               context.invocation.id +
               ":" +

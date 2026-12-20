@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -98,10 +97,7 @@ func NewOpenings(deps OpeningDependencies) (*Openings, error) {
 
 func (c *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
 	if err := c.models.AdmitSelection(ctx, selection); err != nil {
-		if !errors.Is(err, flamemodel.ErrUnsupported) {
-			return err
-		}
-		return fmt.Errorf("%w: %w", ErrUnsupportedModelSelection, err)
+		return fmt.Errorf("runs: admit model selection: %w", err)
 	}
 	return nil
 }
@@ -149,25 +145,18 @@ func waitForAdmissionChange(ctx context.Context, changed <-chan struct{}) error 
 }
 
 type rootStartPreparation struct {
-	command            StartCommand
-	requestedSelection flamemodel.Selection
-	session            session.Session
-	draft              RootExecutionStart
-	currentMessage     corechat.Message
-	promptText         string
-	openingUserText    string
+	command         StartCommand
+	session         session.Session
+	draft           RootExecutionStart
+	currentMessage  corechat.Message
+	promptText      string
+	openingUserText string
 }
 
 func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, error) {
 	if cmd.NewSession != nil {
 		if !cmd.SessionID.IsZero() || cmd.Acceptance == nil {
 			return StartResult{}, fmt.Errorf("%w: new Session opening requires its own target and command identity", ErrInvalidStart)
-		}
-		if err := cmd.NewSession.SessionID.Validate(); err != nil {
-			return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidStart, err)
-		}
-		if err := cmd.NewSession.RunID.Validate(); err != nil {
-			return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidStart, err)
 		}
 	} else if err := cmd.SessionID.Validate(); err != nil {
 		return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidStart, err)
@@ -193,11 +182,17 @@ func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, er
 }
 
 func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result StartResult, err error) {
-	runAdmission, preparation, err := c.admitRootStart(ctx, cmd)
+	segmentID := c.segments.newSegmentID()
+	modelOnlyInput := !cmd.GoalIncarnationID.IsZero()
+	var userItemID identity.ItemID
+	if !modelOnlyInput {
+		userItemID = userMessageItemID(segmentID)
+	}
+	runAdmission, preparation, err := c.admitRootStart(ctx, cmd, userItemID)
 	if err != nil {
 		return StartResult{}, err
 	}
-	defer runAdmission.Release()
+	defer runAdmission.Discard()
 
 	cmd = preparation.command
 	draft := preparation.draft
@@ -206,11 +201,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, err
 	}
-	if cmd.NewSession != nil {
-		draft.RunID = cmd.NewSession.RunID
-	} else {
-		draft.RunID = c.segments.newRunID()
-	}
+	draft.RunID = c.segments.newRunID()
 	workingContext, err := c.conversation.Read(ctx, preparation.session.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf(
@@ -241,12 +232,9 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if draft.Options != nil {
 		request.Options = draft.Options.Clone()
 	}
-	selected := draft.ModelSelection
-	if !cmd.exactModel {
-		selected, err = c.modelSelector.SelectModel(ctx, models.SelectionInput{Context: flamemodel.SelectionContext{Use: flamemodel.Interaction}, Proposed: draft.ModelSelection, Request: request.Clone()})
-		if err != nil {
-			return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
-		}
+	selected, err := c.modelSelector.SelectModel(ctx, models.SelectionInput{Context: flamemodel.SelectionContext{Use: flamemodel.Interaction}, Proposed: draft.ModelSelection, Request: request.Clone()})
+	if err != nil {
+		return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
 	}
 	if err := selected.ValidateExact(); err != nil {
 		return StartResult{}, err
@@ -268,13 +256,11 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	}()
 
 	runID := draft.RunID
-	segmentID := c.segments.newSegmentID()
 	createdAt := c.segments.publications.nowUTC()
-	modelOnlyInput := !cmd.GoalIncarnationID.IsZero()
 	conversationInput := draft.WorkingContext[len(draft.WorkingContext)-1].Clone()
-	sessionWrite, err := prepareStartSessionWrite(preparation, createdAt)
-	if err != nil {
-		return StartResult{}, err
+	var initial *session.Session
+	if cmd.NewSession != nil {
+		initial = &preparation.session
 	}
 	events, err := c.segments.openSegment(ctx, segmentSpec{
 		RunID:        runID,
@@ -286,7 +272,8 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		Opening: rootOpening{
 			ModelSelection:    draft.ModelSelection,
 			GoalIncarnationID: cmd.GoalIncarnationID,
-			SessionWrite:      sessionWrite,
+			InitialSession:    initial,
+			Basis:             cmd.Basis,
 			Actor:             cmd.Actor,
 			CreatedAt:         createdAt,
 			OpeningUserText:   preparation.openingUserText,
@@ -294,10 +281,10 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 			ConversationInput: &conversationInput,
 			ModelOnlyInput:    modelOnlyInput,
 			Capabilities:      cmd.Capabilities,
-			MaxModelCalls:     cmd.MaxModelCalls,
+			MaxModelCalls:     cmd.MaxModelCalls, Generation: run.GenerationFrom(draft.Options),
 		},
 		CommandAcceptance: cmd.Acceptance,
-		admission:         &runAdmission,
+		admission:         runAdmission,
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
@@ -308,10 +295,6 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, c.resolveOpeningError(ctx, preparation.session.ID(), err)
 	}
 	c.segments.publications.publishRunMoved(preparation.session.ID(), runID)
-	userItemID := userMessageItemID(segmentID)
-	if modelOnlyInput {
-		userItemID = identity.ItemID{}
-	}
 	return StartResult{
 		RunID: runID, SegmentID: segmentID, UserItemID: userItemID, Events: events,
 	}, nil
@@ -323,22 +306,10 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 func (c *Openings) admitRootStart(
 	ctx context.Context,
 	cmd StartCommand,
+	itemID identity.ItemID,
 ) (ownership.RunAdmission, rootStartPreparation, error) {
-	if opening := cmd.NewSession; opening != nil {
-		admission, err := c.claimFreshRun(ctx, opening.SessionID, opening.CWD)
-		if err != nil {
-			return ownership.RunAdmission{}, rootStartPreparation{}, err
-		}
-		// A new Session validates its workspace under the Run's tree reservation.
-		preparation, err := c.prepareRootStart(ctx, cmd)
-		if err != nil {
-			admission.Release()
-			return ownership.RunAdmission{}, rootStartPreparation{}, err
-		}
-		return admission, preparation, nil
-	}
 	for {
-		preparation, err := c.prepareRootStart(ctx, cmd)
+		preparation, err := c.prepareRootStart(ctx, cmd, itemID)
 		if err != nil {
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
@@ -346,24 +317,27 @@ func (c *Openings) admitRootStart(
 		if err != nil {
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
-		committed, err := c.sessionReader.Get(ctx, preparation.session.ID())
-		if err != nil {
-			runAdmission.Release()
-			return ownership.RunAdmission{}, rootStartPreparation{}, err
-		}
-		if committed.Revision() == preparation.session.Revision() {
+		if cmd.NewSession != nil {
 			return runAdmission, preparation, nil
 		}
-		runAdmission.Release()
+		committed, err := c.sessionReader.Get(ctx, preparation.session.ID())
+		if err != nil {
+			runAdmission.Discard()
+			return ownership.RunAdmission{}, rootStartPreparation{}, err
+		}
+		if committed.Revision() == preparation.session.Revision() && committed.Defaults().Version == preparation.session.Defaults().Version {
+			return runAdmission, preparation, nil
+		}
+		runAdmission.Discard()
 	}
 }
 
 func (c *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
+	itemID identity.ItemID,
 ) (rootStartPreparation, error) {
-	requestedSelection := cmd.ModelSelection
-	currentMessage, err := MaterializeUserMessage(cmd.Input)
+	currentMessage, err := MaterializeUserMessage(itemID, cmd.Input)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}
@@ -373,6 +347,12 @@ func (c *Openings) prepareRootStart(
 		return rootStartPreparation{}, err
 	}
 	cmd.ModelSelection = effectiveSelection
+	if cmd.MaxModelCalls == 0 {
+		cmd.MaxModelCalls = sess.Defaults().MaxModelCalls
+	}
+	if cmd.backgroundLimit > 0 && (cmd.MaxModelCalls == 0 || cmd.backgroundLimit < cmd.MaxModelCalls) {
+		cmd.MaxModelCalls = cmd.backgroundLimit
+	}
 	draft := RootExecutionStart{
 		ModelSelection:           effectiveSelection,
 		Options:                  cmd.Options,
@@ -386,36 +366,10 @@ func (c *Openings) prepareRootStart(
 		return rootStartPreparation{}, err
 	}
 	return rootStartPreparation{
-		command: cmd, requestedSelection: requestedSelection, session: sess,
+		command: cmd, session: sess,
 		draft: draft, currentMessage: currentMessage,
 		promptText: promptText, openingUserText: strings.TrimSpace(promptText),
 	}, nil
-}
-
-func prepareStartSessionWrite(
-	preparation rootStartPreparation,
-	createdAt time.Time,
-) (OpeningSessionWrite, error) {
-	if preparation.command.NewSession != nil {
-		return SessionInsert{Session: preparation.session}, nil
-	}
-	if !preparation.requestedSelection.Configured() {
-		return nil, nil
-	}
-	next, changed, err := preparation.session.Apply(
-		session.Patch{Selection: &preparation.requestedSelection}, createdAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("runs: prepare Session model-selection replacement: %w", err)
-	}
-	if !changed {
-		return nil, nil
-	}
-	replacement, err := session.NextReplacement(preparation.session, next)
-	if err != nil {
-		return nil, fmt.Errorf("runs: prepare Session replacement: %w", err)
-	}
-	return SessionSave{Replacement: replacement}, nil
 }
 
 func (c *Openings) resolveOpeningError(ctx context.Context, sessionID identity.SessionID, err error) error {
@@ -438,13 +392,13 @@ func (c *Openings) resolveSessionSelection(
 			return session.Session{}, flamemodel.Selection{}, err
 		}
 	}
-	sess, err := c.resolveSession(ctx, cmd, requested)
+	sess, err := c.resolveSession(ctx, cmd)
 	if err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
 	effective := requested
 	if !effective.Configured() {
-		effective = sess.Selection()
+		effective = sess.Defaults().EffectiveModel(c.sessionCreator.DefaultModelSelection())
 	}
 	if err := effective.ValidateExact(); err != nil {
 		return session.Session{}, flamemodel.Selection{}, fmt.Errorf("runs: effective model selection: %w", err)
@@ -460,10 +414,9 @@ func (c *Openings) resolveSessionSelection(
 func (c *Openings) resolveSession(
 	ctx context.Context,
 	cmd StartCommand,
-	selection flamemodel.Selection,
 ) (session.Session, error) {
 	if cmd.NewSession != nil {
-		return c.sessionCreator.PrepareOpening(ctx, *cmd.NewSession, selection)
+		return c.sessionCreator.PrepareOpening(ctx, *cmd.NewSession)
 	}
 	return c.sessionReader.Get(ctx, cmd.SessionID)
 }
@@ -475,11 +428,11 @@ func (c *Openings) claimFreshRun(ctx context.Context, sessionID identity.Session
 	}
 	conflict, err := c.activeRootConflict(ctx, sessionID)
 	if err != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, err
 	}
 	if conflict != nil {
-		runAdmission.Release()
+		runAdmission.Discard()
 		return ownership.RunAdmission{}, conflict
 	}
 	if !ok {
@@ -497,12 +450,15 @@ func (c *Openings) activeRootConflict(ctx context.Context, sessionID identity.Se
 }
 
 func (c *Openings) executionCWD(ctx context.Context, sess session.Session) (cwd string, isolated bool, err error) {
+	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
+		return "", false, err
+	}
 	if !sess.Isolated() {
 		return sess.Workspace().Path(), false, nil
 	}
 	copyDir, err := c.isolation.Workspace(ctx, sess.ID(), sess.Workspace().Path())
 	if err != nil {
-		return "", false, fmt.Errorf("%w: %w", errIsolationUnavailable, err)
+		return "", false, fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
 	}
 	return copyDir, true, nil
 }

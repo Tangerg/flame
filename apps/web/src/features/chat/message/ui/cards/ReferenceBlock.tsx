@@ -4,7 +4,7 @@ import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { Disclosure, RecordSummary, ListRow } from "@flame/ui";
 import { face, leading, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ReferenceBody } from "@/features/composer/public/ReferenceBody";
+import { ReferenceBody, useReferencePresentation } from "@/features/composer/public/ReferenceBody";
 const rb = stylex.create({
   text: {
     maxWidth: "640px",
@@ -25,6 +25,7 @@ export function ReferenceBlock({
   record?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const reference = useReferencePresentation(text);
   const content = stylex.props(rb.text, face.mono, typeStep.code);
   if (record) {
     return (
@@ -32,14 +33,18 @@ export function ReferenceBlock({
         <Disclosure>
           <Disclosure.Heading>
             <Disclosure.Trigger>
-              <RecordSummary icon={iconGlyph("crosshair")} title={<bdi>{label}</bdi>} size="sm" />
+              <RecordSummary
+                icon={iconGlyph(reference.icon)}
+                title={<bdi>{label}</bdi>}
+                size="sm"
+              />
               <Disclosure.Indicator />
             </Disclosure.Trigger>
           </Disclosure.Heading>
           <Disclosure.Content>
             <Disclosure.Body>
               <div {...content}>
-                <ReferenceBody text={text} />
+                <ReferenceBody reference={reference} />
               </div>
             </Disclosure.Body>
           </Disclosure.Content>
@@ -50,7 +55,7 @@ export function ReferenceBlock({
   return (
     <AgentActivityDisclosure
       data-message-reference=""
-      icon="crosshair"
+      icon={reference.icon}
       shell="line"
       label={label}
       revealClippedLabel
@@ -58,7 +63,7 @@ export function ReferenceBlock({
       onOpenChange={setOpen}
       contentClassName={content.className}
     >
-      <ReferenceBody text={text} />
+      <ReferenceBody reference={reference} />
     </AgentActivityDisclosure>
   );
 }

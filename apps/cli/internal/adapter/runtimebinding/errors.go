@@ -88,7 +88,7 @@ func classifyError(err error) error {
 		{protocol.ErrIdempotencyConflict, conversation.ErrCommandConflict},
 		{protocol.ErrIdempotencyStoreMismatch, conversation.ErrCommandStoreMismatch},
 		{protocol.ErrCapabilityNotNeg, conversation.ErrIncompatibleRuntime},
-		{protocol.ErrInvalidProtocolVersion, conversation.ErrIncompatibleRuntime},
+		{protocol.ErrRevisionMismatch, conversation.ErrIncompatibleRuntime},
 		{protocol.ErrVcsUnavailable, workspace.ErrVersionControlUnavailable},
 		{runtimeclient.ErrClosed, authoring.ErrCommandNotDispatched},
 		{runtimeclient.ErrDisconnected, conversation.ErrDisconnected},

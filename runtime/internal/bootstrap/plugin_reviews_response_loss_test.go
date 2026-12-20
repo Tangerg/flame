@@ -34,7 +34,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	request := reviewRequest(t, installed, reviewUpdateMethod, resolveReview)
-	options := protocol.CallMetadata{IdempotencyKey: "original-review-command", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
+	options := protocol.CallMetadata{IdempotencyKey: "original-review-command"}
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("lost response became a definite result: %+v", result)
 	}
@@ -65,7 +65,22 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 		t.Fatalf("restart changed the original pending binding: %+v, %t, %v", restored, found, err)
 	}
 	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsRetireCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrInternalError) {
+	observe := func(want string) *protocol.Receipt {
+		t.Helper()
+		evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: lookup.Key}, "").(*protocol.CommandLookup)
+		if evidence.State != "accepted" || evidence.Outcome != want || evidence.Receipt == nil || evidence.Receipt.Operation != reviewUpdateMethod ||
+			evidence.Decision != nil || evidence.Body == nil || evidence.Body.State != "redacted" {
+			t.Fatalf("plugin command evidence = %+v, want %s without private payload", evidence, want)
+		}
+		captured := evidence.Receipt.Source
+		if captured == nil || captured.InstallationID != request.Route.InstallationID || captured.Release != request.Route.Digest ||
+			captured.ContributionID != request.Route.Contribution || captured.Contract == "" || captured.ContractDigest != original.Snapshot().Contract.Digest().String() {
+			t.Fatalf("receipt lost its original provider after replacement: %+v", captured)
+		}
+		return evidence.Receipt
+	}
+	firstReceipt := observe("unconfirmed")
+	if result := r.Endpoint().Invoke(t.Context(), delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, protocol.CallMetadata{IdempotencyKey: "retirement-for-" + lookup.Key}); !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("dispatched command became eligible for retirement: %+v", result)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed)
@@ -100,8 +115,11 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("receipt recovery redispatched the mutation: %v", err)
 	}
+	if !reflect.DeepEqual(firstReceipt, observe("done")) {
+		t.Fatal("observing the provider result replaced the original receipt")
+	}
 	observed, found, err := cfg.stores.PluginCommands.Get(t.Context(), commandID)
-	if err != nil || !found || observed.Snapshot().Phase != plugin.CommandObserved {
+	if err != nil || !found || observed.Snapshot().Phase != plugin.CommandSucceeded {
 		t.Fatalf("original receipt did not settle its command: %+v, %t, %v", observed, found, err)
 	}
 	read := func(owner *protocol.PluginInstallation, revision int64, status string) {
@@ -114,7 +132,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	read(installed, 2, "resolved")
 	r.poMCPTools(&replacementServer, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	read(replacement, 1, "open")
-	runs := r.must(delivery.RunsList, protocol.ListRunsRequest{}, "").(*protocol.Page[protocol.RunRef])
+	runs := r.must(delivery.RunsList, protocol.ListRunsRequest{}, "").(*protocol.Page[protocol.Run])
 	if len(runs.Data) != 0 {
 		t.Fatalf("human recovery manufactured a Run: %+v", runs.Data)
 	}
@@ -161,20 +179,20 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	installed := poMCPActivate(runtime, source)
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Lost review response"}, "session").(*protocol.Session)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Lost review response"}, "session").(*protocol.SessionInfo)
 	runID := runtime.runText(session.ID, "Resolve the inspected review", "start", protocol.InterruptApproval)
 	request := runtime.reviewApproval(runID)
-	accepted := runtime.resumeRun(request, "approved", protocol.InterruptApproval)
-	finished := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
-	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed || len(finished.Outcome.UnresolvedEffects) != 0 {
+	accepted := runtime.respond(request, "approved", protocol.InterruptApproval)
+	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, runID), "").(*protocol.RunDetail).Run
+	if finished.Status != protocol.RunStatusFinished || finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || len(finished.Outcome.Unresolved) != 0 {
 		t.Fatalf("committed review was not recovered: %+v", finished)
 	}
-	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeRun, RunID: runID}}, "").(*protocol.ListItemsResponse)
+	items := runtime.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: getRunRequest(runtime.t, runtime.api, runID).SessionKey, RunID: runID, Order: protocol.ItemOrderAsc}, "").(*protocol.Page[protocol.Item])
 	var updateCalls int
 	for _, item := range items.Data {
-		if item.Tool != nil && item.Tool.Name == "reviews_update_review" {
+		if item.Body.Tool != nil && item.Body.Tool.Name == "update_review" {
 			updateCalls++
-			if item.Tool.Result == nil || item.Status != protocol.ItemStatusCompleted {
+			if item.Body.Structured == nil || item.State != protocol.ItemSettled {
 				t.Fatalf("recovered result missing from Tool history: %+v", item)
 			}
 		}
@@ -182,7 +200,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	if updateCalls != 1 || modelCalls.Load() != 3 {
 		t.Fatalf("review recovery duplicated or lost work: update calls=%d, model calls=%d", updateCalls, modelCalls.Load())
 	}
-	replayed := runtime.invoke(delivery.RunsResume, request, "approved", protocol.InterruptApproval)
+	replayed := runtime.invoke(delivery.RunsRespond, request, "approved", protocol.InterruptApproval)
 	if replayed.Failure != nil || replayed.Events != nil || !reflect.DeepEqual(accepted, replayed.Value) || modelCalls.Load() != 3 {
 		t.Fatal("command replay replaced the recovered execution")
 	}
@@ -234,7 +252,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	}
 	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
 	runtime = poMCPOpen(t, cfg)
-	restored := runtime.must(delivery.RunsGet, protocol.GetRunRequest{RunID: runID}, "").(*protocol.RunRef)
+	restored := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, runID), "").(*protocol.RunDetail).Run
 	if !reflect.DeepEqual(restored.Outcome, finished.Outcome) || modelCalls.Load() != 3 {
 		t.Fatalf("restart changed the recovered outcome: %+v", restored)
 	}

@@ -1,4 +1,4 @@
-import { isJSONObject, canonicalJSON } from "@frame/sdk/json";
+import { canonicalJSON } from "@frame/sdk/json";
 import {
   errorMessage,
   RpcError,
@@ -9,11 +9,11 @@ import {
 } from "./errors";
 import { requestRequiresIdempotency } from "./request";
 import {
-  MAXIMUM_RUN_EVENT_ID_CHARACTERS,
   PROBLEM_CODES,
-  NOTIFICATIONS_RUN_EVENT,
-  RUN_EVENT_ID_PREFIX,
-  runEventReliability,
+  SESSION_CHANGE,
+  SESSION_RESET,
+  SESSION_PREVIEW,
+  SESSION_PREVIEW_END,
   type RPCFailureData,
   type RequestMeta,
 } from "@flame/runtime-client/wire";
@@ -25,7 +25,6 @@ import type {
 } from "./transport";
 import {
   wireAcknowledgementCheck,
-  wireMethodAcceptsReplayCursor,
   wireMethodRequiresIdempotency,
   wireMethodReturnsValue,
   isWireStreamingMethodName,
@@ -82,12 +81,22 @@ export function observeNotifications<M extends WireNotificationName>(
         );
         return;
       }
-      if (metadata?.eventStream?.cursor && method !== NOTIFICATIONS_RUN_EVENT) {
+      const frame = metadata?.eventStream;
+      if (
+        frame?.cursor &&
+        method !== SESSION_CHANGE &&
+        !(
+          (method === SESSION_RESET ||
+            method === SESSION_PREVIEW ||
+            method === SESSION_PREVIEW_END) &&
+          !frame.idSet
+        )
+      ) {
         consumer.fail(
           new RpcProtocolError(
             method,
-            [{ path: "$.id", detail: "is only valid on Run replay notifications" }],
-            metadata.requestId,
+            [{ path: "$.id", detail: "is only valid on replayable notifications" }],
+            metadata?.requestId,
           ),
         );
         return;
@@ -109,14 +118,7 @@ export function observeNotifications<M extends WireNotificationName>(
                 metadata?.requestId,
                 cause,
               );
-        if (
-          method === NOTIFICATIONS_RUN_EVENT &&
-          runEventReliability(notificationEventType(message.params)) === "ephemeral"
-        ) {
-          console.warn(`[rpc] dropping invalid ephemeral notification: ${failure.message}`);
-        } else {
-          consumer.fail(failure);
-        }
+        consumer.fail(failure);
         return;
       }
 
@@ -138,18 +140,10 @@ export function observeNotifications<M extends WireNotificationName>(
   };
 }
 
-function notificationEventType(params: unknown): unknown {
-  if (!isJSONObject(params)) return undefined;
-  const event = params.event;
-  if (!isJSONObject(event)) return undefined;
-  return event.type;
-}
-
 export interface RpcCallOptions<Result = unknown> {
   signal?: AbortSignal;
   idempotencyKey?: string;
   idempotencyNamespace?: string;
-  lastEventId?: string;
   requestMeta?: RequestMeta | null;
   observe?: (result: Result) => StreamObservation;
   // Durable command admission must finish before transport can observe the request.
@@ -347,23 +341,12 @@ function assertCallOptions<M extends WireMethodName>(
   if (callOptions.idempotencyNamespace !== undefined && callOptions.idempotencyKey === undefined) {
     throw new TypeError("An idempotency namespace requires an idempotency key");
   }
-  if (callOptions.lastEventId !== undefined) assertReplayCursor(method, callOptions.lastEventId);
 }
 
-function assertReplayCursor(method: WireMethodName, lastEventId: string): void {
-  if (!wireMethodAcceptsReplayCursor(method)) {
-    throw new TypeError(`${method} does not accept a run replay cursor`);
-  }
-  if (lastEventId === "") return;
-  if (lastEventId.length > MAXIMUM_RUN_EVENT_ID_CHARACTERS) {
-    throw new TypeError(`Run replay cursor exceeds ${MAXIMUM_RUN_EVENT_ID_CHARACTERS} characters`);
-  }
-  if (!lastEventId.startsWith(RUN_EVENT_ID_PREFIX)) {
-    throw new TypeError("Run replay cursor has invalid event-id framing");
-  }
-}
-
-export function createRpcClient(transport: Transport): RpcClient {
+export function createRpcClient(
+  transport: Transport,
+  negotiatedScope?: () => string | undefined,
+): RpcClient {
   let lastRequestId = 0n;
   const requests = new Map<RpcId, RequestState>();
   const consumers = new Set<Promise<void>>();
@@ -501,6 +484,18 @@ export function createRpcClient(transport: Transport): RpcClient {
   ): Promise<WireResult<M> | string> {
     requireOpen();
     assertCallOptions(method, params, callOptions);
+    const scope = negotiatedScope?.();
+    if (
+      scope !== undefined &&
+      callOptions.idempotencyNamespace !== undefined &&
+      scope !== callOptions.idempotencyNamespace
+    )
+      throw new TypeError("Command belongs to a different runtime scope");
+    const expectedScope = scope ?? callOptions.idempotencyNamespace;
+    if (method !== "runtime.describe" && !scope && transport.needsDiscovery) {
+      await request("runtime.describe", {}, { signal: callOptions.signal });
+      requireOpen();
+    }
     const { requestMeta } = callOptions;
     const id = (++lastRequestId).toString();
     const req: TransportRequest = {
@@ -563,9 +558,9 @@ export function createRpcClient(transport: Transport): RpcClient {
         callOptions.beforeDispatch?.();
         void transport
           .send(req, signal, {
+            awaitConsumption: observe !== undefined,
             idempotencyKey: callOptions.idempotencyKey,
-            idempotencyNamespace: callOptions.idempotencyNamespace,
-            lastEventId: callOptions.lastEventId,
+            scope: expectedScope,
           })
           .catch(sendFailed);
       } catch (error) {

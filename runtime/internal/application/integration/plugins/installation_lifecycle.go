@@ -22,16 +22,7 @@ import (
 // in the transaction that commits the change.
 type InstallationIntent struct {
 	release plugin.Release
-	prepare func(context.Context) error
 	settle  func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
-}
-
-// Prepare runs before the projection is written.
-func (i InstallationIntent) Prepare(ctx context.Context) error {
-	if i.prepare == nil {
-		return nil
-	}
-	return i.prepare(ctx)
 }
 
 // Release is the declaration from which Frame admitted a new installation; the

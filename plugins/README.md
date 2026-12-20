@@ -25,8 +25,19 @@ read them from `backend.Setup.Requirements` and register cleanup with the setup
 Lifetime; see the [Go plugin SDK](../sdk/go/plugin/README.md). TypeScript authors use the corresponding
 [backend SDK](../sdk/typescript/backend/README.md). Irreversible effects
 belong to typed commands with receipts. Use
-`flame plugins requirements --request '<JSON>'` to inspect current bindings
-and `flame plugins compositions` for explicit consumer order.
+`flame plugins resolve --request '<JSON>'` for `bindings.resolve`. Supply
+`kind: "requirements"` and the exact owner source, or `kind: "composition"`
+and the consumer contract document. Check `ready` before using any result.
+Missing required slots block capture, while optional empty slots do not.
+Use `flame plugins compositions` for explicit consumer order.
+
+`flame plugins release --request '<JSON>'` takes `installationId` and `release`.
+The package must be selected, staged or retained by that installation.
+`flame plugins contract --request '<JSON>'` accepts the full `source` object
+and returns the declared method schemas and audience. Use the exact contract
+identity from the declaration when forming a source. Visibility of a signature
+does not authorize execution. Methods reserved for the host are rejected at
+the same boundary that supplies their audience to discovery.
 
 Use `onDemandServers` for backends that serve explicit operations and stay
 disconnected until first use or reconnect. Background contributors and Tool
@@ -129,7 +140,10 @@ identity, semantic version, archive digest, Frame release digest and native
 target when applicable. Publish the archive before its entry. Optional
 `description` is searchable. Use the
 [CLI package commands](../apps/cli/README.md#runtime-plugin-commands) to search,
-acquire, stage, select, or opt into following a catalog.
+acquire, stage, select, or opt into following a catalog. Tracking stages the
+newest compatible stable release in the selected major version for review.
+A staged candidate pauses polling. Explicit selection pins the new release
+and stops tracking.
 
 ## Writing tools for the model
 
@@ -220,7 +234,7 @@ A view without a contribution declares a read-only Runtime query and refresh top
 A `hostAction` is an alternative to a list. Available actions are
 `recordFeedback`, `importSession`, and `exportSession`. The terminal owns
 prompt and local file interaction. Feedback targets the exact local
-contribution and sends `feedback.create`. Session transfers use public
+contribution and sends `feedback.record`. Session transfers use public
 Session commands.
 
 ## Contextual Session actions

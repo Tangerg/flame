@@ -18,13 +18,13 @@ export function CwdMissingBanner() {
   const relocateEnabled = useRuntimeCapability("relocate");
   const relocate = useRelocateSession();
   const [edit, setEdit] = useState<{
-    target: Readonly<{ id: string; revision: number; relocate: typeof relocate }>;
+    target: Readonly<{ id: string; version: string; relocate: typeof relocate }>;
     path: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
 
-  if (session?.workspace.availability !== "missing") return null;
+  if (session?.workspace.availability !== "unavailable") return null;
   const editing = edit?.target.id === session.id ? edit : null;
 
   const cancelEdit = () =>
@@ -36,7 +36,7 @@ export function CwdMissingBanner() {
     setBusy(true);
     const ok = await submitted.target.relocate(
       submitted.target.id,
-      submitted.target.revision,
+      submitted.target.version,
       submitted.path,
     );
     submitting.current = false;
@@ -110,7 +110,7 @@ export function CwdMissingBanner() {
                       setEdit({
                         target: Object.freeze({
                           id: session.id,
-                          revision: session.revision,
+                          version: session.version,
                           relocate,
                         }),
                         path: session.workspace.path,

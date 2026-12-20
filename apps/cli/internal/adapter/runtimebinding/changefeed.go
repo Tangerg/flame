@@ -11,7 +11,7 @@ import (
 )
 
 func (r *Connection) SupportsTopic(topic protocol.RuntimeTopic) bool {
-	return slices.Contains(r.discovery.Capabilities.RuntimeTopics, topic)
+	return slices.Contains(r.discovery.ServerCapabilities.RuntimeTopics, topic)
 }
 
 func (r *Connection) admitSubscription(subscription changefeed.Subscription) error {
@@ -20,7 +20,7 @@ func (r *Connection) admitSubscription(subscription changefeed.Subscription) err
 			return err
 		}
 	}
-	limits := r.discovery.Capabilities.Limits.RuntimeSubscription
+	limits := r.discovery.ServerCapabilities.Limits.RuntimeSubscription
 	if limits.MaxTopics > 0 && len(subscription.Topics) > limits.MaxTopics {
 		return fmt.Errorf("runtime change subscription has %d topics; maximum is %d", len(subscription.Topics), limits.MaxTopics)
 	}
