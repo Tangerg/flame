@@ -41,7 +41,8 @@ Use `make dev-web` or `make dev-desktop` for the shared UI.
    `launchctl bootout gui/$(id -u)/io.github.tangerg.flame.runtime`, then
    rerun the installer.
 3. Run `make build-cli` for the command-line client or open the server in
-   a browser.
+   a browser. `make dev-cli` opens the CLI and starts the built Runtime for
+   that session when none is serving.
 
 CLI and Desktop read the local token for `http://127.0.0.1:17171`. In a
 browser, open that URL and enter the token from the Runtime data directory

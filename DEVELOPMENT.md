@@ -57,6 +57,7 @@ Run from the repository root:
 | `make check-author`                     | Export independent author namespaces, pack JS dependencies and verify Go vendor execution without external network or checkout access |
 | `make dev-web` / `make dev-desktop`     | Browser/native development of the same Web product                                                                                    |
 | `make build-runtime` / `make build-cli` | Headless executable and companion plugin distribution                                                                                 |
+| `make dev-cli`                          | Open the built CLI, starting the built Runtime for that session when none serves the local endpoint                                   |
 | `make package-desktop`                  | Complete Web staging and Wails/native packaging                                                                                       |
 
 The coordinator discovers Go members from `go.work` and npm members from root
