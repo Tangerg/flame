@@ -13,6 +13,7 @@ import { PROJECTS_KEY } from "@/features/projects/public/projects";
 import {
   WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
+  WORKSPACE_FOLDERS_KEY,
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
 } from "@/features/workspace/public/queries";
@@ -23,7 +24,7 @@ import {
   type WorkspaceInvalidationTarget,
 } from "@/features/workspace/domain/eventInvalidation";
 const QUERY_KEYS: Record<
-  Exclude<WorkspaceInvalidationTarget, "agentSessionProjection" | "sessionUsage" | "sessions">,
+  Exclude<WorkspaceInvalidationTarget, "agentSessionProjection" | "sessions">,
   string
 > = {
   approvalMode: APPROVAL_MODE_KEY,
@@ -32,6 +33,7 @@ const QUERY_KEYS: Record<
   fileList: WORKSPACE_LIST_FILES_KEY,
   fileRead: WORKSPACE_READ_FILE_KEY,
   filesChanged: WORKSPACE_FILES_CHANGED_KEY,
+  folders: WORKSPACE_FOLDERS_KEY,
   models: MODELS_KEY,
   pendingRunInputs: PENDING_RUN_INPUTS_KEY,
   projects: PROJECTS_KEY,
@@ -52,10 +54,6 @@ function invalidateWorkspaceTargets(
   }
   for (const target of targets) {
     if (target === "agentSessionProjection") {
-      continue;
-    }
-    if (target === "sessionUsage") {
-      void replaceCachedRead({ queryKey: agentAccess.sessionUsageQueryKey() });
       continue;
     }
     if (target === "sessions") {
@@ -81,21 +79,15 @@ export function invalidateWorkspaceEvent(
 
 export function retireWorkspaceReadModels(agentAccess: AgentAccess): void {
   agentAccess.synchronizeMountedAgentSessions({ ownership: "retire-live" });
-  void queryClient.cancelQueries({ predicate: workspaceReadModels(agentAccess) });
+  void queryClient.cancelQueries();
 }
 
 export function replaceWorkspaceServerScope(agentAccess: AgentAccess): void {
   agentAccess.synchronizeMountedAgentSessions({ ownership: "replace-server" });
-  void queryClient.resetQueries({ predicate: workspaceReadModels(agentAccess) });
+  void queryClient.resetQueries();
 }
 
 export function replaceWorkspaceReadModels(agentAccess: AgentAccess): void {
   agentAccess.synchronizeMountedAgentSessions({ ownership: "replace-live" });
-  void replaceCachedRead({ predicate: workspaceReadModels(agentAccess) });
-}
-
-function workspaceReadModels(agentAccess: AgentAccess) {
-  return (query: { queryKey: readonly unknown[] }) =>
-    query.queryKey[0] !== agentAccess.sessionUsageQueryKey()[0] ||
-    agentAccess.ownsSessionUsageQuery(query);
+  void replaceCachedRead();
 }

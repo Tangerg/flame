@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n/index";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
 import { ModeSection } from "@/features/approvals/ui/ModeSection";
 import { RulesSection } from "@/features/approvals/ui/RulesSection";
-import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { tupleKey } from "@/lib/tupleKey";
@@ -14,7 +14,7 @@ import { tupleKey } from "@/lib/tupleKey";
 export function ApprovalsPane() {
   const t = useT();
   const runtime = useRuntime();
-  const generation = useRuntimeGeneration();
+  const generation = useRuntimeCatalogGeneration();
   const service = useRuntimeServiceStatus();
   if (!generation) {
     return service.phase === "checking" || service.phase === "reconnecting" ? (

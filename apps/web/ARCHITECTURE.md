@@ -29,9 +29,13 @@ lookup independently of the shell.
 the React root and teardown. Closing a window or replacing a module retires
 pending startup too. A late bootstrap result cannot mount over a new renderer.
 
-[Catalog reads](src/features/connection/public/catalogQuery.ts) wait for the
-connection inspector to publish a verified generation. Mounting a view during
-startup or a target switch cannot initiate competing Runtime discovery.
+[Catalog reads](src/features/connection/public/catalogQuery.ts) wait for
+discovery and the first `runtime.watch` acknowledgement for that generation.
+[Workspace events](src/features/workspace/events.ts) refresh Session, Project,
+workspace and policy queries for writes by any client. A command receipt can
+select the created resource or settle its own action. Refetching the catalog
+from that receipt would cancel reads already started by the observation.
+On a new connection, invalidate the old reads before releasing the new ones.
 
 Capture a client once per logical read, including every page. A feed reconnect
 can continue the same command against its original store. Selecting a target

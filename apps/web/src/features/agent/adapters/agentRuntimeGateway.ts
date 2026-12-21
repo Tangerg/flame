@@ -320,14 +320,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return runtimeHistory(client, key, page, signal);
   }
 
-  async loadSessionUsage(sessionId: string, signal?: AbortSignal) {
-    const report = await this.runtimeClient().usage.report(
-      { sessionId: asSessionId(sessionId) },
-      signal,
-    );
-    return report.totals;
-  }
-
   subscribePending(notify: () => void) {
     return this.runtimeClient().commands.subscribePending(notify);
   }

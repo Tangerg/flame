@@ -8,12 +8,12 @@ export type WorkspaceInvalidationTarget =
   | "fileList"
   | "fileRead"
   | "filesChanged"
+  | "folders"
   | "models"
   | "pendingRunInputs"
   | "projects"
   | "providers"
   | "sessionApprovalMode"
-  | "sessionUsage"
   | "sessions";
 
 export interface WorkspaceInvalidationEvent {
@@ -88,10 +88,10 @@ function atOrBelow(path: string, parent: string): boolean {
 
 const TOPIC_INVALIDATIONS = {
   workspace: ["checkout", "filesChanged", "fileList", "fileRead"],
+  workspaces: ["folders"],
   sessions: ["sessions"],
   requests: ["agentSessionProjection", "pendingRunInputs"],
   runs: ["agentSessionProjection"],
-  usage: ["sessionUsage"],
   settings: ["agentSessionProjection"],
   goals: ["agentSessionProjection"],
   plan: ["agentSessionProjection"],

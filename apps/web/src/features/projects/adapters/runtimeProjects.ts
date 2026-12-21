@@ -6,11 +6,7 @@ import {
   type MutationPromise,
   type Project,
 } from "@flame/runtime-client";
-import {
-  PROJECTS_KEY,
-  invalidateProjects,
-  type ProjectSummary,
-} from "@/features/projects/application/projectQueries";
+import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import {
   type ProjectCommands,
   type ProjectCreationResult,
@@ -55,7 +51,6 @@ async function settleProjectCreation(
     if (!mutationSettlementIsUnknown(error)) throw error;
     return { kind: "unconfirmed", retry: () => settleProjectCreation(command.retry()) };
   }
-  await invalidateProjects();
   return { kind: "created", id: project.id };
 }
 
@@ -70,7 +65,6 @@ export function createRuntimeProjectCommands(runtimeClient: () => FlameClient): 
         version: project.version,
         ...patch,
       });
-      await invalidateProjects();
     },
   };
 }

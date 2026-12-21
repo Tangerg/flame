@@ -1,9 +1,9 @@
 import { useDataQuery } from "@/extensions/dataQuery";
-import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
 
 export function createRuntimeCatalogQuery<T>(key: string) {
   return function useRuntimeCatalog() {
-    const generation = useRuntimeGeneration();
+    const generation = useRuntimeCatalogGeneration();
     return useDataQuery<T>(key, generation !== null);
   };
 }

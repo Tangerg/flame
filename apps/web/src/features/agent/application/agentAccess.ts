@@ -20,7 +20,6 @@ import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
 export function createAgentAccess(dependencies: AgentDependencies) {
   const selectStarted = (sessionId: string, origin: string) => {
-    invalidateAgentSessions([sessionId]);
     if (dependencies.state.getActiveSessionId() === origin)
       dependencies.state.selectSession(sessionId);
   };
@@ -71,7 +70,6 @@ export function createAgentAccess(dependencies: AgentDependencies) {
           const result = await owner.run(original.recover);
           owner.assertCurrent();
           if (result.forkedId) {
-            invalidateAgentSessions([result.forkedId]);
             if (dependencies.state.getActiveSessionId() === sessionId)
               dependencies.state.selectSession(result.forkedId);
           } else {
@@ -127,8 +125,6 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     setApprovalMode: setApprovalMode.bind(undefined, dependencies),
     setPlanMode: setPlanMode.bind(undefined, dependencies),
     submitPendingApproval: submitPendingApproval.bind(undefined, dependencies),
-    sessionUsageQueryKey: dependencies.usage.queryKey,
-    ownsSessionUsageQuery: dependencies.usage.ownsQuery,
     registerAgentSessionSharedMaterial: dependencies.sharedMaterial.register,
     getAgentSessionSharedMaterial<T>(sessionId: string, path: string): T | undefined {
       return dependencies.view.getSession(sessionId)?.view.shared[path] as T | undefined;

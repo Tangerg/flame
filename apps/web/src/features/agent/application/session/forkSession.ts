@@ -1,5 +1,4 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 
@@ -18,7 +17,6 @@ export function forkSession(
       const forkedId = await runtime.forkSession(request);
       owner.assertCurrent();
       state.selectSession(forkedId);
-      invalidateAgentSessions([forkedId]);
     })
     .catch((error: unknown) => {
       if (failureTarget === "caller") throw error;

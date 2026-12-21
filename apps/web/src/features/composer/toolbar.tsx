@@ -31,7 +31,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
-import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
 
 const addMenu = stylex.create({
   // The menu returns focus to the editor on unmount. An animated exit can swallow the next keys.
@@ -221,7 +221,7 @@ function ApprovalMenu() {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const runtime = useRuntime();
-  const generation = useRuntimeGeneration();
+  const generation = useRuntimeCatalogGeneration();
 
   const t = useT();
   const locale = useLocale();

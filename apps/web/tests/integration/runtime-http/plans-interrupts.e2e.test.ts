@@ -550,6 +550,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
 
       release.resolve();
       await saving;
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
       expect(queryClient.getQueryData<Policy>(key)?.mode).toBe(newer);
     } finally {
       release.resolve();

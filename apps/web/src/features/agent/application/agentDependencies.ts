@@ -4,7 +4,6 @@ import {
 } from "@/features/agent/application/session/sessionAccess";
 import { type AgentRuntimeGateway } from "@/features/agent/application/runtimeGateway";
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { type createAgentSessionUsage } from "@/features/agent/application/session/sessionUsage";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { type AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
 import { type ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
@@ -16,7 +15,6 @@ export interface AgentDependencies {
   useObserveActiveSession(): void;
   readonly runtime: AgentRuntimeGateway;
   readonly commands: AgentCommands;
-  readonly usage: ReturnType<typeof createAgentSessionUsage>;
   readonly sharedMaterial: AgentSharedMaterial;
   readonly answers: AnswerDrafts;
   readonly approvalActions: ApprovalActionRegistry;

@@ -27,7 +27,6 @@ import {
   readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
-import { editAgentSession } from "@/features/agent/application/session/editSession";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
 import {
@@ -64,7 +63,7 @@ import {
 } from "./observation";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
-import { openWebComposer, openWebSession } from "./webSessionFixture";
+import { observeWebCatalog, openWebComposer, openWebSession } from "./webSessionFixture";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
 
 const compactionCutpointDeadlineMilliseconds = 15_000;
@@ -242,7 +241,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const web = openWebSession(client, sessionId);
     const { commands, runtime } = web.agent.dependencies;
     const queryKey = [AGENT_SESSIONS_KEY];
-    const edit = editAgentSession(commands.current(), sessionId, () =>
+    const edit = commands.current().serializeSessionEdit(sessionId, () =>
       runtime.updateSession({
         sessionId,
         version: session.card.session.version,
@@ -270,6 +269,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       release.resolve();
       await edit;
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
       expect(
         queryClient
           .getQueryData<AgentSessionSummary[]>(queryKey)
@@ -314,10 +314,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       });
       const web = openWebSession(client, sessionId);
       const access = web.agent.access;
+      const advance = await observeWebCatalog(fixture.client, web);
       const queryKey = [AGENT_SESSIONS_KEY];
+      let initialRead: AbortSignal | undefined;
       const observer = new QueryObserver(queryClient, {
         queryKey,
-        queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),
+        queryFn: ({ signal }) => {
+          initialRead ??= signal;
+          return readRuntimeSessionSummaries(client, signal);
+        },
       });
       const unsubscribe = observer.subscribe(() => {});
       let openingSession: Promise<string | null> | undefined;
@@ -344,10 +349,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
             },
           },
         });
-        release.resolve();
-        await expect
-          .poll(() => observer.getCurrentResult().data?.map(({ id }) => id))
-          .toContain(newId);
+        await advance("sessions");
+        expect(initialRead?.aborted).toBe(true);
+        const refreshed = Promise.withResolvers<void>();
+        const stop = observer.subscribe((result) => {
+          if (result.data?.some(({ id }) => id === newId)) refreshed.resolve();
+          if (result.error) refreshed.reject(result.error);
+        });
+        try {
+          release.resolve();
+          await within(refreshed.promise, "publishing the replacement Session list");
+          expect(observer.getCurrentResult().data?.map(({ id }) => id)).toContain(newId);
+        } finally {
+          stop();
+        }
         web.agent.projection.store.getState().ensureSession(newId);
         await expect(access.synchronizeRewrittenSessionView(newId)).resolves.toBe(true);
         if (action === "create") {

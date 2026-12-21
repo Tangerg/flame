@@ -2,14 +2,30 @@ import { service } from "dougong/contracts";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
 export class RuntimeConnectionGeneration {
-  #pluginCatalogReady = false;
+  #awaitingCatalog: Set<() => void> | null = new Set();
   #pluginChange = Promise.withResolvers<void>();
+
+  get catalogReady(): boolean {
+    return this.#awaitingCatalog === null;
+  }
+
+  readonly subscribeCatalogReady = (listener: () => void) => {
+    this.#awaitingCatalog?.add(listener);
+    return () => this.#awaitingCatalog?.delete(listener);
+  };
+
+  openCatalog() {
+    const waiting = this.#awaitingCatalog;
+    this.#awaitingCatalog = null;
+    this.invalidatePlugins();
+    waiting?.forEach((notify) => notify());
+  }
 
   // Capture the next wakeup before a read. Changes during that read then
   // coalesce into one refresh of this generation's installed contributions.
   async *pluginChanges(signal: AbortSignal): AsyncIterable<void> {
     let next = this.#pluginChange.promise;
-    if (this.#pluginCatalogReady && !signal.aborted) yield;
+    if (this.catalogReady && !signal.aborted) yield;
     while (!signal.aborted) {
       await settleBeforeAbort(next, signal);
       if (signal.aborted) return;
@@ -19,7 +35,6 @@ export class RuntimeConnectionGeneration {
   }
 
   invalidatePlugins() {
-    this.#pluginCatalogReady = true;
     const pending = this.#pluginChange;
     this.#pluginChange = Promise.withResolvers<void>();
     pending.resolve();

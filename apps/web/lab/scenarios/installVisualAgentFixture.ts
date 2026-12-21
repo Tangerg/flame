@@ -1,4 +1,3 @@
-import { VISUAL_USAGE } from "./componentSnapshots";
 import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
@@ -360,7 +359,6 @@ function visualAgentRuntimeGateway(
       if (!page || page.cursor !== cursor) throw new Error("Visual history page is unavailable");
       return { items: page.items, runs: [], media: new Map() };
     },
-    loadSessionUsage: async () => VISUAL_USAGE.totals,
     rollbackSession: async ({ runId, scope, openingItemId }) => {
       if (scope === "files") return {};
       const opening = [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(

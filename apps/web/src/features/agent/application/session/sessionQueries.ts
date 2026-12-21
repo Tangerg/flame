@@ -2,7 +2,8 @@ import type { SessionDefaults } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import { createParameterizedDataQuery, fetchParameterizedData } from "@/extensions/dataQuery";
-import { queryClient, replaceCachedRead } from "@/lib/queryClient";
+import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
+import { replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   id?: string;
@@ -42,10 +43,14 @@ export const AGENT_SESSION_SUMMARY_KEY = "agent.sessionSummary";
 
 export const useAgentSessions =
   createRuntimeCatalogQuery<AgentSessionSummary[]>(AGENT_SESSIONS_KEY);
-export const useAgentSessionSummary = createParameterizedDataQuery<
-  string,
-  AgentSessionSummary | null
->(AGENT_SESSION_SUMMARY_KEY);
+const useSessionSummary = createParameterizedDataQuery<string, AgentSessionSummary | null>(
+  AGENT_SESSION_SUMMARY_KEY,
+);
+
+export function useAgentSessionSummary(sessionId: string | undefined) {
+  const generation = useRuntimeCatalogGeneration();
+  return useSessionSummary(generation ? sessionId : undefined);
+}
 
 export function fetchAgentSessionSummary(sessionId: string): Promise<AgentSessionSummary | null> {
   return fetchParameterizedData<string, AgentSessionSummary | null>(
@@ -61,22 +66,5 @@ export function invalidateAgentSessions(sessionIds?: readonly string[]): Promise
       key === AGENT_SESSIONS_KEY ||
       (key === AGENT_SESSION_SUMMARY_KEY &&
         (!affected || (typeof sessionId === "string" && affected.has(sessionId)))),
-  });
-}
-
-export function subscribeAgentSessionProjection<T>(
-  project: (sessions: readonly AgentSessionSummary[] | undefined) => T,
-  onChange: (projection: T) => void,
-  equal: (left: T, right: T) => boolean = Object.is,
-): () => void {
-  let current = project(queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]));
-  return queryClient.getQueryCache().subscribe((event) => {
-    if (event.query.queryKey.length !== 1 || event.query.queryKey[0] !== AGENT_SESSIONS_KEY) {
-      return;
-    }
-    const next = project(event.query.state.data as AgentSessionSummary[] | undefined);
-    if (equal(current, next)) return;
-    current = next;
-    onChange(next);
   });
 }

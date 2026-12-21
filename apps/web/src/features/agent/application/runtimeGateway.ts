@@ -17,7 +17,6 @@ import type {
   ApprovalPreview,
   RunOptions,
   InputRecord,
-  UsageBucket,
 } from "@flame/runtime-client/wire";
 import { type RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
@@ -60,8 +59,6 @@ export type AgentOpeningCommand = (
   receipt: "notRecorded" | "unknown";
   retry(): Promise<AgentOpeningAcceptance>;
 };
-
-export type AgentSessionUsage = UsageBucket;
 
 export interface AgentSteerSubmission extends Promise<Delivery> {
   readonly idempotencyKey: string;
@@ -143,7 +140,6 @@ export interface AgentRuntimeGateway {
     beforeItems: string,
     signal?: AbortSignal,
   ): Promise<AgentHistoryPage>;
-  loadSessionUsage(sessionId: string, signal?: AbortSignal): Promise<AgentSessionUsage>;
   pendingHistory(sessionId: string): PendingHistoryAction[];
   subscribePending(notify: () => void): () => void;
   startInWorkspace(

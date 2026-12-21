@@ -57,5 +57,6 @@ export const VISUAL_RUNTIME_GENERATION = RuntimeConnectionGeneration.forProcess(
   VISUAL_CAPABILITIES.scope,
   VISUAL_RUNTIME_ENDPOINT,
 );
+VISUAL_RUNTIME_GENERATION.openCatalog();
 
 export const VISUAL_PLUGIN_DIGEST = "a".repeat(64);
