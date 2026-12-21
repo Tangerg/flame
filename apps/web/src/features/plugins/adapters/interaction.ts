@@ -1,9 +1,9 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import {
-  type CapturedToolInteraction,
+  type CapturedInteraction,
   type ComponentContext,
   type InteractionSubmission,
-  type ToolInteractionInput,
+  type InteractionInput,
 } from "@flame/component-sdk";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import { parseJSON } from "@frame/sdk/json";
@@ -24,13 +24,19 @@ type InteractionState = IdleInteraction | AwaitingInteraction | { type: "observi
 
 const IDLE_INTERACTION: IdleInteraction = { type: "idle" };
 
-export function captureToolInteraction(
+export function captureInteraction(
   runtime: FlameClient,
   submitInput: SubmitCapturedAgentInput,
-  source: Readonly<{ sessionId: string; runId: string; itemId: string }>,
+  source: Readonly<{
+    sessionId: string;
+    historyId: string;
+    runId: string;
+    itemId: string;
+    blockId?: string;
+  }>,
   signal: AbortSignal,
   track: ComponentContext["track"],
-): CapturedToolInteraction {
+): CapturedInteraction {
   const captured = Object.freeze({ ...source });
   let state: InteractionState = IDLE_INTERACTION;
 
@@ -48,7 +54,7 @@ export function captureToolInteraction(
         signal.throwIfAborted();
         const pending = state;
         if (pending.type !== "awaiting" || pending.command.idempotencyKey !== idempotencyKey)
-          throw new Error("tool interaction no longer awaits this command");
+          throw new Error("interaction no longer awaits this command");
         return observe(() => pending.command.recover(), pending);
       },
     });
@@ -69,13 +75,12 @@ export function captureToolInteraction(
 
   return Object.freeze({
     source: captured,
-    submit(input: ToolInteractionInput): Promise<InteractionSubmission> {
+    submit(input: InteractionInput): Promise<InteractionSubmission> {
       signal.throwIfAborted();
-      if (state.type === "observing")
-        throw new Error("tool interaction is already being submitted");
+      if (state.type === "observing") throw new Error("interaction is already being submitted");
       if (state.type === "awaiting")
-        throw new Error("recover the original tool interaction before submitting again");
-      if (!input.action.trim()) throw new Error("tool interaction action is empty");
+        throw new Error("recover the original interaction before submitting again");
+      if (!input.action.trim()) throw new Error("interaction action is empty");
       parseJSON(input.payloadJSON);
       // Keep the user's exact JSON source, including numeric lexemes. This is an
       // ordinary input, not a command name or a new persisted transcript field.
@@ -83,9 +88,10 @@ export function captureToolInteraction(
         {
           kind: "text",
           text: [
-            "Tool result interaction",
+            captured.blockId ? "Assistant block interaction" : "Tool result interaction",
             `Source Run: ${JSON.stringify(captured.runId)}`,
             `Source Item: ${JSON.stringify(captured.itemId)}`,
+            ...(captured.blockId ? [`Source block: ${JSON.stringify(captured.blockId)}`] : []),
             `Action: ${JSON.stringify(input.action)}`,
             "Form payload (JSON):",
             input.payloadJSON,
@@ -94,16 +100,22 @@ export function captureToolInteraction(
       ];
       return observe(async () => {
         const session = await runtime.sessions.get(asSessionId(captured.sessionId), signal);
+        if (session.card.session.historyId !== captured.historyId)
+          throw new Error("interaction history changed");
         const item = await runtime.items.get(
           {
             sessionId: captured.sessionId,
-            historyId: session.card.session.historyId,
+            historyId: captured.historyId,
             itemId: captured.itemId,
           },
           signal,
         );
-        if (item.runId !== captured.runId || item.body.type !== "tool")
-          throw new Error("tool interaction source changed");
+        if (
+          item.runId !== captured.runId ||
+          item.state !== "settled" ||
+          item.kind !== (captured.blockId ? "assistant" : "tool")
+        )
+          throw new Error("interaction source changed");
         signal.throwIfAborted();
         return submitInput(captured.sessionId, prepared, signal);
       }, IDLE_INTERACTION);

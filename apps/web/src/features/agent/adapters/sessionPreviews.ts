@@ -7,7 +7,8 @@ interface Draft {
   readonly runId: string;
   readonly itemId: string;
   readonly previewId: string;
-  readonly channel: string;
+  readonly channel: PreviewDelta["channel"];
+  readonly block: number;
   bytes: bigint;
   text: string;
   frozen: boolean;
@@ -26,6 +27,7 @@ export class SessionPreviews {
       itemId,
       previewId,
       channel,
+      block,
       bytes: 0n,
       text: "",
       frozen: false,
@@ -46,9 +48,9 @@ export class SessionPreviews {
     }
   }
 
-  messages(): Message[] {
+  messages(sessionId: string, historyId: string): Message[] {
     const messages: Message[] = [];
-    for (const { id, text, itemId, runId } of this.#drafts.values()) {
+    for (const { id, text, itemId, runId, block, channel } of this.#drafts.values()) {
       if (!text) continue;
       messages.push({
         id: `preview:${id}`,
@@ -56,7 +58,15 @@ export class SessionPreviews {
         previewItemId: itemId,
         role: "assistant",
         phase: "commentary",
-        blocks: [{ kind: "text", text, status: "running" }],
+        blocks: [
+          {
+            kind: "text",
+            text,
+            status: "running",
+            assistant:
+              channel === "text" ? { sessionId, historyId, runId, itemId, block } : undefined,
+          },
+        ],
       });
     }
     return messages;

@@ -40,9 +40,6 @@ func OverlaySkillSource(ctx context.Context, workspaceRoot, userDir string, pack
 	if selected == nil || len(selected.byName) == 0 {
 		return nil, nil, nil
 	}
-	if _, err := selected.list(ctx); err != nil {
-		return nil, nil, err
-	}
 	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.dependencies(), nil
 }
 

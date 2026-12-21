@@ -475,11 +475,18 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           "Evidence arrival requires the answer-opening fixture and a reply or search",
         );
       const streamArrival = query.has("stream-arrival");
-      if (streamArrival && state !== "long-content" && state !== "delegated")
-        throw new Error("Stream arrival requires the long-content or delegated fixture");
+      if (
+        streamArrival &&
+        state !== "long-content" &&
+        state !== "delegated" &&
+        state !== "genui-report"
+      )
+        throw new Error(
+          "Stream arrival requires the long-content, delegated or genui-report fixture",
+        );
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
       for (const plugin of withoutPlugins)
-        if (plugin !== "coding-prompts" && plugin !== "goals")
+        if (plugin !== "coding-prompts" && plugin !== "goals" && plugin !== "genui")
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
       const runtimeClient = await installVisualRuntimeClient(

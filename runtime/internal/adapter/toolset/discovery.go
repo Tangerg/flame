@@ -15,6 +15,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"
 )
 
@@ -56,18 +57,19 @@ type discoverableTool struct {
 }
 
 type Discovery struct {
-	entries []discoverableTool
-	byName  map[string]discoverableTool
-	inner   toolcontract.Tool
+	skillDirectory string
+	entries        []discoverableTool
+	byName         map[string]discoverableTool
+	inner          toolcontract.Tool
 }
 
 var _ toolcontract.Tool = (*Discovery)(nil)
 
-func newDiscovery(withheld []toolcontract.Tool) (*Discovery, error) {
+func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discovery, error) {
 	if len(withheld) == 0 {
 		return nil, errors.New("discovery: withheld Tools are required")
 	}
-	t := &Discovery{byName: make(map[string]discoverableTool, len(withheld))}
+	t := &Discovery{skillDirectory: skillDirectory, byName: make(map[string]discoverableTool, len(withheld))}
 	for _, executable := range withheld {
 		ref, err := Identify(executable)
 		if err != nil {
@@ -126,6 +128,31 @@ func (d *Discovery) Definition() toolcontract.Definition {
 
 func (d *Discovery) Unwrap() toolcontract.Tool { return d.inner }
 
+// Skill descriptions come from installed packages and workspace files. Keep them
+// quoted inside the per-request directory, outside the cached instruction prefix.
+func skillDirectory(summaries []skills.Summary) string {
+	if len(summaries) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nAvailable skills (descriptions only). Call load_skill by name for applicable instructions.")
+	omitted := 0
+	for _, summary := range summaries {
+		description := strings.ReplaceAll(fmt.Sprintf("%q", summary.Description), "<", "\\u003c")
+		entry := "\n- " + summary.Name + " " + description
+		// Leave at least half the directory budget for deferred tools.
+		if b.Len()+len(entry)+omissionNoticeBytes > discoveryCatalogBytes/2 {
+			omitted++
+			continue
+		}
+		b.WriteString(entry)
+	}
+	if omitted > 0 {
+		fmt.Fprintf(&b, "\n%d more skills. Use list_skills for the complete directory.", omitted)
+	}
+	return b.String()
+}
+
 func (d *Discovery) Catalog() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Use search_tools to load from these %d tools. Pass exact names, including any suffix, in the names array.", len(d.entries))
@@ -140,7 +167,7 @@ func (d *Discovery) Catalog() string {
 			}
 			entry += e.name
 		}
-		if b.Len()+len(entry)+omissionNoticeBytes > discoveryCatalogBytes {
+		if b.Len()+len(entry)+len(d.skillDirectory)+omissionNoticeBytes > discoveryCatalogBytes {
 			omitted++
 			continue
 		}
@@ -150,6 +177,7 @@ func (d *Discovery) Catalog() string {
 	if omitted > 0 {
 		fmt.Fprintf(&b, "\n%d tools are omitted. Search by capability to find them.", omitted)
 	}
+	b.WriteString(d.skillDirectory)
 	return b.String()
 }
 

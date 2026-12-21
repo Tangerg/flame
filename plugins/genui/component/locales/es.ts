@@ -1,4 +1,7 @@
 export const es: Record<string, string> = {
+  "block.invalid": "Esta interfaz no es válida. Se muestra su código fuente.",
+  "block.incomplete":
+    "Esta interfaz está incompleta. Se muestra su código fuente.",
   "tabs.label": "Vistas",
   "dialog.close": "Cerrar",
   "interaction.running": "Esperando el resultado…",
@@ -26,5 +29,6 @@ export const es: Record<string, string> = {
   "slider.label": "Valor del parámetro",
   "slider.exact": "Valor exacto: {{label}}",
   "slider.invalid.range": "Introduce un número de {{min}} a {{max}}.",
-  "slider.invalid.step": "Introduce un valor que coincida con los incrementos del control.",
+  "slider.invalid.step":
+    "Introduce un valor que coincida con los incrementos del control.",
 };

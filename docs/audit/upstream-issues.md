@@ -43,13 +43,14 @@ checks pass.
 
 ## A2UI parser dependency
 
-The locked `@a2ui/react@0.17.1` and `@a2ui/web_core@0.18.0` still resolve
+The locked `@a2ui/agent@0.4.0`, `@a2ui/react@0.17.1` and `@a2ui/web_core@0.18.0` still resolve
 `zod@3.25.76`. A2UI needs to move its parser and React peer dependency to
 a release covered by the fix for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 
-Retest the installed GenUI catalog and bounded document admission when that
-dependency advances. Until then, Flame bounds input bytes, JSON nodes, and
-depth at the [GenUI document boundary](../../plugins/genui/contracts/document.ts).
+Retest the installed GenUI catalog and bounded Express admission when that
+dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/component/expressSurface.ts)
+and bounds the [surface graph and action context](../../plugins/genui/component/policy.ts)
+by size, node count and depth. Graph checks run after compilation.
 
 ## TanStack Hotkeys recording guard
 

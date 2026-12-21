@@ -145,6 +145,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				continue
 			case strings.Contains(content, "run after cancellation"):
 				return modelTurn{content: "input received"}, true
+			case strings.Contains(content, "compare the delivery choices"):
+				return modelTurn{content: "Before the choices\n\n```widget render\nprivate-widget-body\n```\n\nAfter the choices\n\n```widget\nordinary sample\n```"}, true
 			case strings.Contains(content, "show the release checklist"):
 				return modelTurn{content: "## Checklist\n\n" + strings.Repeat("Check the release notes.\n\n\n\n", 8) +
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true

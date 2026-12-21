@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -97,6 +98,7 @@ type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
 	details    entryDisclosure
+	assistant  bool
 	streaming  bool
 	doc        *markdown.Snapshot
 	source     string
@@ -110,7 +112,7 @@ func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, sp
 		details = disclosureCollapsed
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
+	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -118,7 +120,55 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 		return
 	}
 	m.source = source
+	if m.assistant {
+		source = assistantMarkdown(source)
+	}
 	m.doc, m.diagnostic = m.render(ctx, source, m.doc)
+}
+
+var (
+	fenceLine  = regexp.MustCompile("(?m)^ {0,3}(`{3,}|~{3,})([^\\n]*)")
+	renderInfo = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
+)
+
+// Oolong passes only the first word of the info string to RenderCode.
+// Project the display here so the reader and clipboard keep the full source.
+func assistantMarkdown(source string) string {
+	if !strings.Contains(source, "render") {
+		return source
+	}
+	var out strings.Builder
+	var fence, language string
+	from := 0
+	for _, pos := range fenceLine.FindAllStringSubmatchIndex(source, -1) {
+		marker, info := source[pos[2]:pos[3]], strings.TrimSpace(source[pos[4]:pos[5]])
+		if fence != "" {
+			if info == "" && strings.HasPrefix(marker, fence) {
+				if language != "" {
+					from = pos[1]
+				}
+				fence, language = "", ""
+			}
+			continue
+		}
+		if marker[0] == '`' && strings.Contains(info, "`") {
+			continue
+		}
+		fence = marker
+		if match := renderInfo.FindStringSubmatch(info); match != nil {
+			language = match[1]
+			out.WriteString(source[from:pos[0]])
+			fmt.Fprintf(&out, "*Interactive block · %s · open in Web or Desktop*", language)
+		}
+	}
+	if language != "" {
+		return out.String()
+	}
+	if out.Len() == 0 {
+		return source
+	}
+	out.WriteString(source[from:])
+	return out.String()
 }
 
 func (m *markdownBlock) heading() text.Line {

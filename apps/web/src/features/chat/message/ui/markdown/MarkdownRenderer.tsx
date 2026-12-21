@@ -4,8 +4,8 @@ import rehypeKatex from "rehype-katex";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
 import { remarkSyntax } from "./remarkSyntax";
 import { remarkTableColumns } from "./remarkTableColumns";
-import { MarkdownStream, markdownComponents } from "./markdownComponents";
-import { rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
+import { MarkdownStream, markdownComponents, type AssistantMarkdown } from "./markdownComponents";
+import { rehypeAssistantFences, rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 import type { PluggableList } from "unified";
 import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
@@ -27,22 +27,26 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   text,
   arrivals = [],
   pending = false,
+  render,
 }: {
   text: string;
   arrivals?: RevealedText["arrivals"];
   pending?: boolean;
+  render?: AssistantMarkdown;
 }) {
   const t = useT();
   const footnotePrefix = `user-content-${useId()}-`;
   const first = arrivals[0]?.start;
   const { markdown, codeStart } = pending ? streamingMarkdown(text) : { markdown: text };
   useVisibleTextMaterial(!pending && first === undefined);
+  const hasFences = !!render?.blocks.size;
   const rehypePlugins = useMemo<PluggableList>(() => {
     const labels: [typeof rehypeFootnoteLabels, string] = [rehypeFootnoteLabels, footnotePrefix];
     const plugins: PluggableList = [labels, rehypeFileRefs, rehypeKatex];
+    if (hasFences) plugins.push(rehypeAssistantFences);
     if (first !== undefined) plugins.push([rehypeStreamText, first, text]);
     return plugins;
-  }, [footnotePrefix, first, text]);
+  }, [footnotePrefix, first, text, hasFences]);
 
   return (
     <div
@@ -52,7 +56,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
       dir="auto"
       aria-busy={pending || undefined}
     >
-      <MarkdownStream value={{ view: { text, arrivals }, codeStart }}>
+      <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>
         <ReactMarkdown
           remarkPlugins={[[remarkTableColumns, { pending }], ...remarkSyntax, remarkCallouts]}
           remarkRehypeOptions={{

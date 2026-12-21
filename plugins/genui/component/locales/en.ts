@@ -1,4 +1,7 @@
 export const en: Record<string, string> = {
+  "block.invalid": "This interface is invalid. Its source is shown below.",
+  "block.incomplete":
+    "This interface was interrupted. Its source is shown below.",
   "tabs.label": "Views",
   "dialog.close": "Close",
   "interaction.running": "Waiting for the operation…",

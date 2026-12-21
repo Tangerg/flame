@@ -7,11 +7,15 @@ import { stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
-import { BUILTIN_ACTIONS, Presentation, limits } from "../contracts/document";
+import { BUILTIN_ACTIONS, limits, validateContentCapacity } from "./policy";
+import type { Operation } from "../contracts/operations";
+import { recordedOperations } from "./recordedOperations";
 
 export interface InteractionState {
   beginOperation(id: string, signal: AbortSignal): OperationObservation;
-  resetDraft(surfaceId: string): void;
+  readonly operationIds: ReadonlySet<string>;
+  readonly surfaceId: string;
+  resetDraft(): void;
 }
 
 type OperationResult =
@@ -63,7 +67,8 @@ class CanceledReview extends Error {}
 
 export class InteractionController {
   readonly #context: ComponentContext;
-  readonly #presentation: Presentation;
+  #operations = new Map<string, Operation>();
+  #ready = false;
   readonly #state: InteractionState;
   readonly #listeners = new Set<() => void>();
   #foreground: Foreground = initializing;
@@ -71,13 +76,8 @@ export class InteractionController {
   #commandIntents = new Map<string, string>();
   #initialization?: Promise<void>;
 
-  constructor(
-    context: ComponentContext,
-    presentation: Presentation,
-    state: InteractionState,
-  ) {
+  constructor(context: ComponentContext, state: InteractionState) {
     this.#context = context;
-    this.#presentation = presentation;
     this.#state = state;
   }
 
@@ -90,15 +90,14 @@ export class InteractionController {
   };
 
   sourceOf(path: string) {
-    return this.#presentation
-      .operations()
-      .find(({ request }) =>
-        path.startsWith(operationResultPath(request.id) + "/"),
-      )?.binding;
+    return [...this.#operations.values()].find(({ id }) =>
+      path.startsWith(operationResultPath(id) + "/"),
+    )?.binding;
   }
 
   get blocked(): boolean {
     return (
+      !this.#ready ||
       this.#view.status === "running" ||
       this.#view.status === "review" ||
       this.#view.status === "unknown"
@@ -154,17 +153,19 @@ export class InteractionController {
 
   async #initialize(): Promise<void> {
     try {
-      const commands = this.#presentation
-        .operations()
-        .filter(({ method }) => method.kind === "command");
+      const operations = await this.#context.track(() =>
+        recordedOperations(this.#context, this.#state.operationIds),
+      );
+      const commands = [...operations.values()].filter(
+        ({ kind }) => kind === "command",
+      );
       const intents = await Promise.all(
-        commands.map(
-          async ({ request: { id } }) =>
-            [id, await this.#intent(id, id)] as const,
-        ),
+        commands.map(async ({ id }) => [id, await this.#intent(id)] as const),
       );
       if (this.#context.signal.aborted) return;
+      this.#operations = operations;
       this.#commandIntents = new Map(intents);
+      this.#ready = true;
       this.#publish({ status: "idle" });
     } catch (error) {
       this.#publish({ status: "failed", error });
@@ -184,17 +185,13 @@ export class InteractionController {
     if (this.blocked) return;
     const captured = structuredClone(action);
     await this.#guard(async () => {
-      this.#presentation.action(captured);
+      if (captured.surfaceId !== this.#state.surfaceId)
+        throw new Error("genui: action belongs to another surface");
+      validateContentCapacity(captured.context);
       if (captured.name === BUILTIN_ACTIONS.resetDraft) {
-        this.#state.resetDraft(captured.surfaceId);
+        this.#state.resetDraft();
       } else if (captured.name === BUILTIN_ACTIONS.followup) {
-        if (
-          !this.#context.interaction ||
-          this.#context.interaction.source.runId !==
-            this.#context.toolResult?.runId ||
-          this.#context.interaction.source.itemId !==
-            this.#context.toolResult?.id
-        )
+        if (!this.#context.interaction?.source.blockId)
           throw new Error(
             "genui: original conversation interaction is unavailable",
           );
@@ -290,16 +287,16 @@ export class InteractionController {
       throw new Error("genui: the original conversation input was retired");
   }
 
-  async #intent(actionId: string, operationId: string): Promise<string> {
-    const tool = this.#context.toolResult;
-    if (!tool)
-      throw new Error("genui: an operation requires its captured tool source");
+  async #intent(id: string): Promise<string> {
+    const source = this.#context.interaction?.source;
+    if (!source?.blockId)
+      throw new Error("genui: an action requires its original block");
     const identity = stringifyJSON([
       "flame.genui",
-      tool.runId,
-      tool.id,
-      actionId,
-      operationId,
+      source.runId,
+      source.itemId,
+      source.blockId,
+      id,
     ]);
     const digest = await crypto.subtle.digest(
       "SHA-256",
@@ -338,12 +335,13 @@ export class InteractionController {
 
   async #operation(
     id: string,
-    inputValue: Record<string, unknown>,
+    input: Record<string, unknown>,
   ): Promise<Outcome> {
     this.#context.signal.throwIfAborted();
-    const { binding: route, method } = this.#presentation.operation(id);
+    const method = this.#operations.get(id);
+    if (!method) throw new Error("genui: unknown action");
+    const route = method.binding;
     const streaming = method.delivery === "stream";
-    const input = inputValue;
     if (method.kind === "command") {
       const intent = this.#commandIntents.get(id);
       if (intent === undefined)

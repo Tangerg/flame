@@ -100,4 +100,5 @@ export type PluginRendererSelector =
   | { kind: "builtInTool"; name: string }
   | { kind: "mcpTool"; name: string; serverId: string }
   | { kind: "resultShape"; shape: ResultShape }
-  | { kind: "fileExtension"; name: string };
+  | { kind: "fileExtension"; name: string }
+  | { kind: "markdownFence"; name: string };

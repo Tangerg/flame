@@ -47,7 +47,7 @@ export class StreamPacer {
     this.live = live;
   }
 
-  receive(text: string, live: boolean, now: number, animate = true) {
+  receive(text: string, live: boolean, now: number, animate = true, through = 0) {
     const append = animate && (this.live || this.finishBy > 0) && text.startsWith(this.source);
     if (!append) {
       if (this.view.text !== text || this.view.arrivals.length) this.view = plain(text);
@@ -63,6 +63,7 @@ export class StreamPacer {
     this.source = text;
     this.ends = [];
     this.consumed = 0;
+    if (this.view.text.length < through) this.view = plain(text.slice(0, through));
     const start = this.view.text.length;
     if (start === text.length) return;
     for (const { index, segment } of graphemes.segment(text.slice(start)))
@@ -129,7 +130,13 @@ export class StreamPacer {
   }
 }
 
-export function useStreamReveal(text: string, live: boolean, unit: UnitChoice, pacer: StreamPacer) {
+export function useStreamReveal(
+  text: string,
+  live: boolean,
+  unit: UnitChoice,
+  pacer: StreamPacer,
+  through = 0,
+) {
   const visible = useContentVisible();
   const scale = useMotionScale();
   const animate = visible && scale > 0;
@@ -147,10 +154,10 @@ export function useStreamReveal(text: string, live: boolean, unit: UnitChoice, p
 
   useLayoutEffect(() => () => cancelFrame(tick), [tick]);
   useLayoutEffect(() => {
-    pacer.receive(text, live, performance.now(), animate);
+    pacer.receive(text, live, performance.now(), animate, through);
     setView(pacer.view);
     if (pacer.view.text !== text || pacer.view.arrivals.length) frame.update(tick);
-  }, [pacer, text, live, animate, tick]);
+  }, [pacer, text, live, animate, tick, through]);
 
   return view;
 }

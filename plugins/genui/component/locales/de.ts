@@ -1,4 +1,7 @@
 export const de: Record<string, string> = {
+  "block.invalid": "Diese Ansicht ist ungültig. Der Quelltext folgt unten.",
+  "block.incomplete":
+    "Diese Ansicht ist unvollständig. Der Quelltext folgt unten.",
   "tabs.label": "Ansichten",
   "dialog.close": "Schließen",
   "interaction.running": "Warten auf das Ergebnis…",
@@ -26,5 +29,6 @@ export const de: Record<string, string> = {
   "slider.label": "Parameterwert",
   "slider.exact": "Genauer Wert: {{label}}",
   "slider.invalid.range": "Gib eine Zahl von {{min}} bis {{max}} ein.",
-  "slider.invalid.step": "Gib einen Wert in der Schrittweite des Schiebereglers ein.",
+  "slider.invalid.step":
+    "Gib einen Wert in der Schrittweite des Schiebereglers ein.",
 };

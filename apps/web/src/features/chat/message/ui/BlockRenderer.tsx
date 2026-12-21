@@ -104,6 +104,8 @@ function renderBlock(
           <MarkdownMessage
             text={block.text}
             streaming={block.status === "running"}
+            assistant={block.assistant}
+            incomplete={block.status === "incomplete"}
             itemId={block.itemId}
           />
           {block.citations && <Citations citations={block.citations} />}

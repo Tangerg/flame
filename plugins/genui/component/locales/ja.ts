@@ -1,4 +1,6 @@
 export const ja: Record<string, string> = {
+  "block.invalid": "画面の形式が正しくありません。元の内容を表示します。",
+  "block.incomplete": "画面の生成が中断されました。元の内容を表示します。",
   "tabs.label": "表示",
   "dialog.close": "閉じる",
   "interaction.running": "操作の結果を待っています…",

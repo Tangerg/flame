@@ -82,7 +82,7 @@ func environmentPrompt(cwd string, now time.Time) string {
 		"Platform: " + goruntime.GOOS + "/" + goruntime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
 		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
-		"These blocks carry the deferred-tools directory, recalled memories, the session's goal and plan, and shells that are still running."
+		"These blocks carry the deferred-tools directory and available skill descriptions, recalled memories, the session's goal and plan, and shells that are still running."
 }
 
 func (w *WorkingContextComposer) CurrentSessionState(

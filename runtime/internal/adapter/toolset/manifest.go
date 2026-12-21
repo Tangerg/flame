@@ -85,6 +85,7 @@ func (m Manifest) Close() error {
 
 type manifestBuilder struct {
 	skillDiscovery promptsource.SkillCapture
+	skillDirectory string
 	script         ScriptTool
 	workflows      workflowOffers
 	installations  []plugin.Dependency

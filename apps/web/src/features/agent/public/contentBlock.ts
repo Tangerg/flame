@@ -7,6 +7,14 @@ export type DraftPart =
   | { kind: "reference"; label: string; text: string }
   | { kind: "image"; mime: string; data: string; label?: string };
 
+export interface AssistantTextSource {
+  readonly sessionId: string;
+  readonly historyId: string;
+  readonly runId: string;
+  readonly itemId: string;
+  readonly block: number;
+}
+
 export type BlockStatus = "running" | "complete" | "incomplete";
 
 interface QuestionOption {
@@ -41,6 +49,7 @@ interface ContentBlockMap {
     kind: "text";
     text: string;
     citations?: Citation[];
+    assistant?: AssistantTextSource;
     status: BlockStatus;
     itemId?: string;
   };

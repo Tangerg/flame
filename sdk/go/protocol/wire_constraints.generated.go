@@ -2121,6 +2121,9 @@ func (p PluginRendererSelector) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("kind", "fileExtension"), "name", object),
 		forbiddenWhen(object.equals("kind", "fileExtension"), "serverId", object),
 		forbiddenWhen(object.equals("kind", "fileExtension"), "shape", object),
+		requiredWhen(object.equals("kind", "markdownFence"), "name", object),
+		forbiddenWhen(object.equals("kind", "markdownFence"), "serverId", object),
+		forbiddenWhen(object.equals("kind", "markdownFence"), "shape", object),
 	)
 	return violations
 }

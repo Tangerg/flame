@@ -137,6 +137,7 @@ export function bindAgentSession(
       if (signal.aborted) return false;
       if (watch.result.kind !== "snapshot") throw new Error("missing initial session snapshot");
       observed = watch.result.view;
+      const historyId = observed.info.card.session.historyId;
       const initial = project();
       void (async () => {
         for await (const event of watch.events) {
@@ -157,7 +158,7 @@ export function bindAgentSession(
             recordSessionEvent(event.previewEnd ? "previewEnd" : "preview");
             if (event.previewEnd) previews.end(event.previewEnd);
             else previews.append(event.preview);
-            store().setPreviews(sessionId, previews.messages());
+            store().setPreviews(sessionId, previews.messages(sessionId, historyId));
           }
         }
       })().catch((error: unknown) => {

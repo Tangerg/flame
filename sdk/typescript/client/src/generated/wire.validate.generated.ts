@@ -1324,7 +1324,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["historyId", "itemId", "scope", "sessionId"]),
     ]),
   ]),
-  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"]),
+  ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"]),
   ComponentRef: object({
     componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     contextDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
@@ -3556,6 +3556,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         serverId: absent(),
         shape: absent(),
       }, ["kind", "name"]),
+      fields({
+        kind: literal("markdownFence"),
+        serverId: absent(),
+        shape: absent(),
+      }, ["kind", "name"]),
     ]),
   ]),
   PluginReply: allOf([
@@ -4135,7 +4140,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: text(),
     removedAt: text(),
   }, ["id", "removedAt"]),
-  RendererSelectorKind: enumOf(["builtInTool", "mcpTool", "resultShape", "fileExtension"]),
+  RendererSelectorKind: enumOf(["builtInTool", "mcpTool", "resultShape", "fileExtension", "markdownFence"]),
   Request: allOf([
     object({
       answer: ref(() => CHECKS.Action),

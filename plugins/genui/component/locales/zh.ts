@@ -1,4 +1,6 @@
 export const zh: Record<string, string> = {
+  "block.invalid": "界面格式有误，以下是原文。",
+  "block.incomplete": "界面生成未完成，以下是原文。",
   "tabs.label": "视图",
   "dialog.close": "关闭",
   "interaction.running": "正在等待操作结果…",
