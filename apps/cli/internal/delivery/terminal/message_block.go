@@ -15,6 +15,9 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	goldtext "github.com/yuin/goldmark/text"
 )
 
 type userMessageBlock struct {
@@ -127,8 +130,8 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 }
 
 var (
-	fenceLine  = regexp.MustCompile("(?m)^ {0,3}(`{3,}|~{3,})([^\\n]*)")
-	renderInfo = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
+	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
+	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
 )
 
 // Oolong passes only the first word of the info string to RenderCode.
@@ -137,32 +140,31 @@ func assistantMarkdown(source string) string {
 	if !strings.Contains(source, "render") {
 		return source
 	}
+	raw := []byte(source)
+	document := assistantBlocks.Parse(goldtext.NewReader(raw))
 	var out strings.Builder
-	var fence, language string
 	from := 0
-	for _, pos := range fenceLine.FindAllStringSubmatchIndex(source, -1) {
-		marker, info := source[pos[2]:pos[3]], strings.TrimSpace(source[pos[4]:pos[5]])
-		if fence != "" {
-			if info == "" && strings.HasPrefix(marker, fence) {
-				if language != "" {
-					from = pos[1]
-				}
-				fence, language = "", ""
+	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
+		fence, ok := node.(*ast.FencedCodeBlock)
+		if !ok || fence.Info == nil {
+			continue
+		}
+		match := renderInfo.FindSubmatch(fence.Info.Segment.Value(raw))
+		if match == nil {
+			continue
+		}
+		out.WriteString(source[from:fence.Pos()])
+		fmt.Fprintf(&out, "*Interactive block · %s · open in Web or Desktop*", match[1])
+		// Goldmark counts only body lines. A streaming fence may end before its closer.
+		from = fence.Pos()
+		for range fence.Lines().Len() + 2 {
+			end := strings.IndexByte(source[from:], '\n')
+			if end < 0 {
+				return out.String()
 			}
-			continue
+			from += end + 1
 		}
-		if marker[0] == '`' && strings.Contains(info, "`") {
-			continue
-		}
-		fence = marker
-		if match := renderInfo.FindStringSubmatch(info); match != nil {
-			language = match[1]
-			out.WriteString(source[from:pos[0]])
-			fmt.Fprintf(&out, "*Interactive block · %s · open in Web or Desktop*", language)
-		}
-	}
-	if language != "" {
-		return out.String()
+		out.WriteByte('\n')
 	}
 	if out.Len() == 0 {
 		return source
