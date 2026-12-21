@@ -126,7 +126,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   }, 30_000);
 
   it("freezes the actions during a superseded read and applies title changes without another detail read", async () => {
-    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    // An untitled Session can receive a generated title after the Run finishes.
+    const session = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Original title",
+    });
     const sessionId = asSessionId(session.card.session.id);
     const started = await fixture.client.runs.start({
       target: await fixture.startTarget(sessionId),
