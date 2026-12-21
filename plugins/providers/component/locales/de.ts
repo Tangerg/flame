@@ -36,6 +36,11 @@ export const de: Record<string, string> = {
   "providers.available": "Verfügbare Anbieter",
   "providers.empty": "Keine Anbieter",
   "providers.empty.sub": "Die Runtime meldet keine unterstützten LLM-Anbieter.",
+  "providers.managed": "Verwaltet",
+  "providers.unlink": "Schlüsselverknüpfung entfernen",
+  "providers.unlink.title": "Verknüpfung zum verwalteten Schlüssel entfernen?",
+  "providers.unlink.body":
+    "Der Verweis für {{provider}} wird entfernt. Der verwaltete Schlüssel bleibt erhalten.",
   "providers.fromEnv": "Aus Umgebung",
   "providers.utility.title": "Hilfsmodell",
   "providers.utility.desc":

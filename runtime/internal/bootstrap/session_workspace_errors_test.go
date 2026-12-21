@@ -42,14 +42,14 @@ func TestSessionEntryPointsReportUnavailableWorkspace(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	ctx := t.Context()
 	workspace := "relative-workspace"
-	opening := &protocol.CreateSessionRequest{
+	opening := &protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: "ws_unregistered",
-	}
+	}}
 	for _, request := range []struct {
 		method delivery.Name
 		input  any
 	}{
-		{delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: "ws_unregistered"}},
+		{delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: "ws_unregistered"}}},
 		{delivery.RunsStart, protocol.StartRunRequest{Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: opening}, Input: []protocol.InputBlock{
 			{Kind: protocol.InputText, Text: "Open in the requested workspace"},
 		}}},
@@ -79,9 +79,9 @@ func TestSessionWorkspaceBindingRemainsStableAcrossDirectoryAliases(t *testing.T
 	secondDirectory := t.TempDir()
 	create := func(path, key string) *protocol.SessionInfo {
 		t.Helper()
-		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 			WorkspaceID: testWorkspaceID(t, r.api, path),
-		}, key).(*protocol.SessionInfo)
+		}}, key).(*protocol.SessionInfo)
 	}
 	first := create(firstDirectory, "first-workspace-binding")
 	second := create(secondDirectory, "second-workspace-binding")
@@ -128,7 +128,7 @@ func TestWorkspaceCatalogFollowsCurrentSessionBindings(t *testing.T) {
 	second := t.TempDir()
 	create := func(workspace string, key string) *protocol.SessionInfo {
 		t.Helper()
-		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace)}, key).(*protocol.SessionInfo)
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, workspace)}}, key).(*protocol.SessionInfo)
 	}
 	older := create(first, fixtureCommandKey("workspace-older"))
 	other := create(second, fixtureCommandKey("workspace-other"))
@@ -180,7 +180,7 @@ func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T)
 	for _, path := range []string{"external", "..", child} {
 		r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: root, Path: path}}, "", protocol.ErrPathForbidden)
 	}
-	created := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: sub.ID}, fixtureCommandKey("original-directory")).(*protocol.SessionInfo)
+	created := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: sub.ID}}, fixtureCommandKey("original-directory")).(*protocol.SessionInfo)
 	r = reopenPluginRuntime(t, r, &cfg)
 	if err := os.Rename(child, filepath.Join(parent, "moved")); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T)
 	if replacement == sub.ID {
 		t.Fatal("a new directory reused the old workspace ID")
 	}
-	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: sub.ID}, fixtureCommandKey("refuse-replacement"), protocol.ErrWorkspaceUnavailable)
+	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: sub.ID}}, fixtureCommandKey("refuse-replacement"), protocol.ErrWorkspaceUnavailable)
 	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: sub.ID}}, "", protocol.ErrPathForbidden)
 	detached := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: created.Version, WorkspaceID: protocol.Clear[string]()}, fixtureCommandKey("detach-workspace")).(*protocol.Session)
 	if detached.WorkspaceID != "" || detached.Version == created.Version {

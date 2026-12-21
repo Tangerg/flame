@@ -70,7 +70,7 @@ func TestProtocolCompletesDirectToolResults(t *testing.T) {
 			}
 			startTestRuntime(t, host, api, stores)
 			ctx := t.Context()
-			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "direct completion", WorkspaceID: testWorkspaceID(t, api, home)})
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "direct completion", WorkspaceID: testWorkspaceID(t, api, home)}})
 			if err != nil {
 				t.Fatal(err)
 			}

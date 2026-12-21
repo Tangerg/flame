@@ -36,6 +36,11 @@ export const ko: Record<string, string> = {
   "providers.available": "추가할 수 있는 제공자",
   "providers.empty": "제공자 없음",
   "providers.empty.sub": "Runtime이 지원되는 LLM 제공자를 보고하지 않습니다.",
+  "providers.managed": "관리형",
+  "providers.unlink": "관리형 키 연결 해제",
+  "providers.unlink.title": "관리형 키 연결을 해제할까요?",
+  "providers.unlink.body":
+    "{{provider}}의 키 참조를 제거합니다. 관리형 키는 그대로 유지됩니다.",
   "providers.fromEnv": "환경 변수에서",
   "providers.utility.title": "보조 모델",
   "providers.utility.desc": "요약, 제목, 사실 추출용 모델입니다.",

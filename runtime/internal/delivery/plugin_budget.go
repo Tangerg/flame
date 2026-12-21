@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
+	framewire "github.com/Tangerg/frame/sdk/go/wire"
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 
@@ -74,7 +74,7 @@ func pluginBudget(source protocol.Source, method frame.Method) (protocol.Operati
 		if err != nil {
 			return unavailable, err
 		}
-		if len(body)+process.MaxFrameBytes() > protocol.MaximumMessageBytes {
+		if len(body)+framewire.MaxFrameBytes() > protocol.MaximumMessageBytes {
 			return unavailable, nil
 		}
 	}
@@ -95,7 +95,7 @@ func processValueBudget(method frame.Method, target framecall.Target) (protocol.
 		params["stream"] = token
 	}
 	budget := protocol.OperationBudget{Availability: "restricted", Reason: "encoded_envelope"}
-	wire := process.CurrentWireProfile().Wire
+	wire := framewire.Current()
 	type envelope struct {
 		message    any
 		valueBytes int

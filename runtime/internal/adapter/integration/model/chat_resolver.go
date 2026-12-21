@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	corechat "github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/models/catalog"
@@ -92,7 +91,7 @@ type ChatResolver struct {
 }
 
 type chatFactory interface {
-	OpenChat(context.Context, flamemodel.Selection, modelprovider.Connection) (ResolvedChat, error)
+	OpenChat(context.Context, flamemodel.Selection, provider.Provider) (ResolvedChat, error)
 	RestoreChat(context.Context, flamemodel.Selection, *ProviderCapture) (ResolvedChat, error)
 }
 
@@ -118,40 +117,29 @@ func (c *ChatResolver) RestoreChat(ctx context.Context, selection flamemodel.Sel
 	return c.clients.RestoreChat(ctx, selection, capture)
 }
 
-func resolveConnection(ctx context.Context, providers credentialLookup, selection flamemodel.Selection) (modelprovider.Connection, error) {
+func resolveConnection(ctx context.Context, providers credentialLookup, selection flamemodel.Selection) (provider.Provider, error) {
 	if err := selection.ValidateExact(); err != nil {
-		return modelprovider.Connection{}, fmt.Errorf("model: selection: %w", err)
+		return provider.Provider{}, fmt.Errorf("model: selection: %w", err)
 	}
 	providerID := selection.Provider()
 	entry, ok, err := providers.Get(ctx, providerID)
 	if err != nil {
-		return modelprovider.Connection{}, err
+		return provider.Provider{}, err
 	}
 	if !ok {
 		entry, err = provider.New(providerID)
 		if err != nil {
-			return modelprovider.Connection{}, err
+			return provider.Provider{}, err
 		}
 	}
 
-	return connectionFromProvider(providerID, entry)
-}
-
-func connectionFromProvider(providerID string, entry provider.Provider) (modelprovider.Connection, error) {
 	if entry.ID() != providerID {
-		return modelprovider.Connection{}, errors.New("model: provider registry identity mismatch")
+		return provider.Provider{}, errors.New("model: provider registry identity mismatch")
 	}
 	if !entry.Enabled() {
-		return modelprovider.Connection{}, modelapp.ErrProviderDisabled
+		return provider.Provider{}, modelapp.ErrProviderDisabled
 	}
-	connection := modelprovider.Connection{Provider: providerID}
-	if key, present := entry.APIKey(); present {
-		connection.APIKey = key.Reveal()
-	}
-	if endpoint, present := entry.BaseURL(); present {
-		connection.BaseURL = endpoint.String()
-	}
-	return connection, connection.Validate()
+	return entry, nil
 }
 
 func (c *ChatResolver) ValidateChatModel(ctx context.Context, selection flamemodel.Selection) error {

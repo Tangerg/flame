@@ -12,7 +12,7 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

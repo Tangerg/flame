@@ -222,6 +222,7 @@ function TaskWorktreePane({
   }, [commands]);
 
   useEffect(() => {
+    if (!visible) return;
     const stop = new AbortController();
     const observing = AbortSignal.any([signal, stop.signal]);
     let previousRead: AbortController | undefined;
@@ -248,7 +249,7 @@ function TaskWorktreePane({
       if (!observing.aborted) setCatalog({ key: requestKey, error });
     });
     return () => stop.abort();
-  }, [runtime, worktrees, request, requestKey, signal, track, setCatalog]);
+  }, [visible, runtime, request, requestKey, signal, track, setCatalog]);
 
   useEffect(() => {
     if (!pendingPreview || !visible) return;
@@ -387,9 +388,11 @@ function TaskWorktreePane({
       );
       const session =
         found ??
-        (await track((creating) =>
-          runtime.sessions.create({ workspaceId, projectId }, creating),
-        ));
+        (
+          await track((creating) =>
+            runtime.sessions.create({ workspaceId, projectId }, creating),
+          )
+        ).card;
       if (signal.aborted) return;
       await context.openSession(session.session.id);
       setOpening(undefined);

@@ -1,4 +1,5 @@
 import { type FlameClient } from "@flame/runtime-client";
+import { installWorkspaceFocusRefresh } from "@/features/workspace/adapters/workspaceReadObservation";
 import { registerWorkspaceDataProviders } from "@/features/workspace/adapters/runtimeDataProviders";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type WorkspaceOwner } from "@/features/workspace/adapters/workspace";
@@ -19,6 +20,7 @@ export function createWorkspaceBootstrapPlugin(
       );
       workspace.start(ctx.dependencies.sessions);
       ctx.lifetime.defer(workspace.dispose);
+      ctx.lifetime.defer(installWorkspaceFocusRefresh());
     },
   });
 }

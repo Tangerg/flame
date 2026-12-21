@@ -23,7 +23,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -225,7 +225,7 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *protocolFixt
 	installed := poMCPActivate(r, os.Getenv("FLAME_TEST_SCHEDULE_SOURCE"))
 	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
-	session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)
 	}

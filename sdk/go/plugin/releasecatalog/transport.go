@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/httpguard"
 )

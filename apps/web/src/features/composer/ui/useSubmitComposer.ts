@@ -33,7 +33,7 @@ export function useSubmitComposer(): () => void {
       restoreFocus: composer.captureFocus(),
       sendInput,
       first: {
-        prepare: agent.captureFirstInput,
+        prepare: (input) => agent.captureFirstInput(input, submission.model),
         choose: (submit) => directory.open({ kind: "send", submit }),
       },
       canSend: () => runtimeCommandsAvailable(runtime),

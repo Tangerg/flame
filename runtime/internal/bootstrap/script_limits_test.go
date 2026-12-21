@@ -57,7 +57,7 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			})}
 			_, runtime, ctx, _ := newSessionStateE2ERuntime(t, model)
 			activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
-			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: test.name}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run the script."}}, nil)
 			if err != nil {
 				t.Fatal(err)

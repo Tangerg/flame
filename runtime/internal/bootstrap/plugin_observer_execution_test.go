@@ -118,7 +118,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)
 			ctx := t.Context()
-			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: test.name})
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
 			if err != nil {
 				t.Fatal(err)
 			}

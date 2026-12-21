@@ -146,7 +146,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-genui"))
 	server := installedServerKey(installed.ID, "genui")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Delivery review"}, fixtureCommandKey("review")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
 	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a button for resolving this review."}}, nil)
 	if err != nil {
 		t.Fatal(err)

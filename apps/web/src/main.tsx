@@ -36,8 +36,12 @@ import { t } from "@/lib/i18n/index";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 import { ClientRenderer } from "@/app/renderer";
-import { bindClientPageLifecycle, bindDraftExitWarning } from "@/app/pageLifecycle";
-import { FAILURE_SCOPE, RootBoundary, StartupFailure } from "@/app/StartupFailure";
+import {
+  bindClientPageLifecycle,
+  bindDraftExitWarning,
+  prepareWindowExit,
+} from "@/app/pageLifecycle";
+import { DesktopStartup, FAILURE_SCOPE, RootBoundary, StartupFailure } from "@/app/Startup";
 import { applyWindowChrome, watchWindowChrome } from "@/app/windowChrome";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@/styles/markdown.css";
@@ -172,8 +176,20 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     );
   }
 
+  let unbindExit: (() => void) | undefined;
   const renderer = new ClientRenderer({
-    initializeClientHost: connection.initialize,
+    async initializeClientHost() {
+      if (host.kind === "desktop") render(<DesktopStartup />);
+      await connection.initialize();
+      unbindExit = await host.guardWindowExit?.((proceed) =>
+        prepareWindowExit(
+          proceed,
+          composer.hasUnconfirmedDrafts,
+          installedPlugins.prepareWindowExit,
+          messages,
+        ),
+      );
+    },
     prepareWindowChrome: () => applyWindowChrome(host),
     watchWindowChrome: () => watchWindowChrome(host),
     mount() {
@@ -198,6 +214,10 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     },
     closeConnection: async () => {
       const failures: unknown[] = [];
+      // Start sealing the document before any asynchronous app cleanup can stall.
+      const retiring = installedPlugins.dispose().catch((error: unknown) => {
+        failures.push(error);
+      });
       for (const dispose of [
         () => messages.dispose(),
         disposeExternalLinks,
@@ -209,7 +229,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
         workspace.dispose,
         agent.dispose,
         navigation.dispose,
-        installedPlugins.dispose,
         theme.dispose,
       ]) {
         try {
@@ -218,6 +237,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
           failures.push(error);
         }
       }
+      await retiring;
       if (failures.length) throw new AggregateError(failures, "Client owner disposal failed");
       // The control channel must remain usable while any original plugin exit or
       // acknowledgement is unconfirmed. A later controlled reload retries it.
@@ -247,6 +267,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
 
   return () => {
     rootAttached = false;
+    unbindExit?.();
     stopDraftWarning();
     unbindPageLifecycle();
     teardown();

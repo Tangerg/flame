@@ -85,7 +85,7 @@ func TestSandboxExecutionRequiresTheHostAndRetainsTheRunResult(t *testing.T) {
 	if !limits.Available || generatedInteger(t, limits.MaxTimeoutMillis) < 3000 {
 		t.Fatalf("installed sandbox does not support the requested execution: %+v", limits)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Native scratch work"}, fixtureCommandKey("sandbox-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Native scratch work"}}, fixtureCommandKey("sandbox-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Execute the native sandbox fixture.", fixtureCommandKey("sandbox-run"))
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed || !observed.Load() {

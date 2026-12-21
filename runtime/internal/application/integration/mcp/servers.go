@@ -55,6 +55,9 @@ func (c *Coordinator) TestServer(ctx context.Context, target DirectoryTarget, dr
 	if err != nil {
 		return "", err
 	}
+	if err := srv.CheckSecrets(); err != nil {
+		return "", err
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, min(srv.HandshakeMS.Duration(), 30*time.Second))
 	defer cancel()
 	probeErr := c.connections.Probe(probeCtx, srv)
@@ -120,6 +123,9 @@ func applyServerPatch(current mcpserver.Server, patch ServerPatch) (mcpserver.Se
 			return mcpserver.Server{}, err
 		}
 		updated.Connection = connection
+		if err := updated.CheckSecrets(); err != nil {
+			return mcpserver.Server{}, err
+		}
 	}
 	if patch.HandshakeMS != nil {
 		updated.HandshakeMS = *patch.HandshakeMS

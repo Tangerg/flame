@@ -181,7 +181,7 @@ func TestReviewToolRecoversCommittedReplyBeforeContinuingAfterResponseLoss(t *te
 	installed := poMCPActivate(runtime, source)
 	server := installedServerKey(installed.ID, "reviews")
 	runtime.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Lost review response"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Lost review response"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := runtime.runText(session.ID, "Resolve the inspected review", fixtureCommandKey("start"))
 	request := runtime.reviewApproval(runID)
 	accepted := runtime.respond(request, fixtureCommandKey("approved"))

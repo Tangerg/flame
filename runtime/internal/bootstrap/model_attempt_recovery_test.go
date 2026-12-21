@@ -72,9 +72,9 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 			BEGIN SELECT test_exit_model_attempt(); END`)
 	}
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "logical model attempt",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

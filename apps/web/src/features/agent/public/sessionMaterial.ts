@@ -5,6 +5,10 @@ export function useAgentSessionSharedMaterial<T>(path: string): AgentProjectionM
   return useAgentDependencies().view.useSharedMaterial<T>(path);
 }
 
+export function useActiveHistoryId() {
+  return useAgentDependencies().view.useHistoryId();
+}
+
 export function useActiveSessionPlan() {
   return useAgentDependencies().view.usePlan();
 }

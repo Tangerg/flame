@@ -6,10 +6,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 // Transport metadata is the only source of a browser credential. An
@@ -54,7 +55,7 @@ func (e *Endpoint) authorizeBrowser(ctx context.Context, name Name, params any) 
 	if !ok {
 		return nil, protocol.ErrForbidden
 	}
-	if name == stageMethod && !componentMethod(binding.Effective.Scope, name) {
+	if name == stageMethod && !componentMethod(binding, name) {
 		return nil, protocol.ErrAudienceForbidden
 	}
 	switch in := params.(type) {
@@ -135,7 +136,17 @@ func componentSession(ctx context.Context, sessionID string) bool {
 
 // Byte reads have no RPC method. For a file Use only staged bytes published
 // by that Use are addressable. Module preparation has its own Frame proof.
-func componentMethod(scope extension.ComponentScope, name Name) bool {
+func componentMethod(binding pluginbrowser.Binding, name Name) bool {
+	scope := binding.Effective.Scope
+	if binding.TaskCatalog {
+		switch name {
+		case "", RuntimeDescribe, RuntimeWatch, CommandsGet, CommandsRetire, PluginsAsset, PluginsReadLocale,
+			TaskWorktreesList, TaskWorktreesCreate, TaskWorktreesPreview, TaskWorktreesApply, TaskWorktreesRelease,
+			WorkspacesResolve, workspacesList, WorkspaceCheckoutGet, SessionsList, SessionsCreate:
+			return true
+		}
+		return false
+	}
 	if scope == extension.ComponentScopeFile {
 		return name == RuntimeDescribe || name == workspaceFilesRead || name == ""
 	}
@@ -172,6 +183,9 @@ func allowsComponentTopic(ctx context.Context, topic protocol.Topic) bool {
 	if !ok {
 		return true
 	}
+	if b.TaskCatalog {
+		return topic.Name == protocol.TopicTasks && topic.ProjectID == "" && topic.SessionID == "" && topic.WorkspaceID == "" && topic.Source == nil
+	}
 	target := b.Effective
 	if target.WorkspaceID != "" {
 		return topic.Name == protocol.TopicWorkspace && topic.WorkspaceID == target.WorkspaceID && topic.ProjectID == "" && topic.SessionID == ""
@@ -188,10 +202,13 @@ func allowsComponentTopic(ctx context.Context, topic protocol.Topic) bool {
 	return true
 }
 
-func checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers) error {
+func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers, params any) error {
 	b, ok := operation.ComponentFrom(ctx)
 	if !ok {
 		return nil
+	}
+	if b.TaskCatalog {
+		return s.checkTaskCatalogTarget(ctx, params)
 	}
 	target := b.Effective
 	if name == RunsList && target.SessionID != "" && !members.StringEquals("/sessionId", target.SessionID) {
@@ -212,6 +229,48 @@ func checkComponentTarget(ctx context.Context, name Name, members protocol.WireM
 		if target.WorkspaceID != "" && !members.StringEquals("/workspaceId", target.WorkspaceID) {
 			return protocol.ErrPathForbidden
 		}
+	}
+	return nil
+}
+
+// Task discovery can span checkouts. Only a live, registered task may be
+// used to look up a Session or start a new one from the catalog.
+func (s *Handler) checkTaskCatalogTarget(ctx context.Context, params any) error {
+	var workspaceID string
+	switch in := params.(type) {
+	case protocol.ListSessionsRequest:
+		workspaceID = in.WorkspaceID
+	case protocol.CreateSessionRequest:
+		if in.Model != nil || in.Isolated != nil {
+			return protocol.ErrAudienceForbidden
+		}
+		workspaceID = in.WorkspaceID
+	case protocol.ListWorkspacesRequest:
+		if in.WorkspaceID == "" || in.ProjectID != "" {
+			return protocol.ErrAudienceForbidden
+		}
+		return nil
+	case protocol.ResolveWorkspaceRequest:
+		if in.Locator.Kind != protocol.LocatorHostPath {
+			return protocol.ErrAudienceForbidden
+		}
+		return nil
+	default:
+		return nil
+	}
+	if workspaceID == "" {
+		return protocol.ErrAudienceForbidden
+	}
+	location, err := s.workspaceDiscovery.Require(ctx, workspaceID)
+	if err != nil {
+		return wireWorkspaceError(err)
+	}
+	state, err := s.taskWorktrees.Classify(location)
+	if err != nil {
+		return taskWorktreeError(err)
+	}
+	if state != workspace.Ready {
+		return protocol.ErrAudienceForbidden
 	}
 	return nil
 }

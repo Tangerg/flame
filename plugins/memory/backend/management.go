@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func managementCommands(db framesqlite.Database, contracts rpc.Contracts, review *coordination.Coordinator) ([]frame.Implementation, error) {

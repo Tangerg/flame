@@ -1,3 +1,4 @@
+import type { SessionPreview } from "./sessionPreviews";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import {
   projectRootRunSettlement,
@@ -7,11 +8,7 @@ import {
   type AgentSessionViewEntry,
   type AgentHistoryAnchor,
   type AgentViewRefreshToken,
-  type RunCancellationAccess,
-  type RespondAction,
-  type RetryOpeningAction,
-  type SendAgentInputAction,
-  type StopCurrentRootRunAction,
+  type AgentSessionActions,
   type SynchronizeSessionAction,
   type HistoryRefresh,
 } from "@/features/agent/application/session/sessionAccess";
@@ -42,7 +39,7 @@ interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.
   problem: ProblemPresentation;
-  previews: readonly Message[];
+  previews: readonly SessionPreview[];
   refreshSequence: bigint;
 }
 
@@ -50,7 +47,7 @@ interface AgentStore {
   sessions: Record<string, SessionEntry>;
   projectionGenerationSequence: bigint;
 
-  setPreviews: (sessionId: string, previews: readonly Message[]) => void;
+  setPreviews: (sessionId: string, previews: readonly SessionPreview[]) => void;
   appendLocalMessage: (sessionId: string, message: Message) => void;
   ensureSession: (sessionId: string) => void;
   commitEarlierHistory: (
@@ -80,12 +77,8 @@ interface AgentStore {
     command: Pick<NonNullable<Message["steer"]>, "runId" | "delivery">,
   ) => void;
   dropSession: (sessionId: string) => void;
-  setStop: (sessionId: string, action: StopCurrentRootRunAction | null) => void;
-  setSend: (sessionId: string, action: SendAgentInputAction | null) => void;
-  setRespond: (sessionId: string, action: RespondAction | null) => void;
+  setActions: (sessionId: string, actions: AgentSessionActions | null) => void;
   setSynchronize: (sessionId: string, action: SynchronizeSessionAction | null) => void;
-  setRunCancellation: (sessionId: string, cancellation: RunCancellationAccess | null) => void;
-  setRetryOpening: (sessionId: string, action: RetryOpeningAction | null) => void;
   projectOpeningAccepted: (sessionId: string, idempotencyKey: string) => void;
   dismissProblem: (target: DisplayedSessionProblem) => void;
   setCommandError: (sessionId: string, error: AgentProblem | null) => void;
@@ -105,13 +98,9 @@ const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
   viewRevision: initialProjectionCounter,
   hasAuthoritativeSnapshot: false,
   refreshSequence: initialProjectionCounter,
-  stop: null,
-  send: null,
-  respond: null,
+  actions: null,
   synchronize: null,
-  cancellation: null,
   openingCommands: [],
-  retryOpening: null,
 });
 
 function patchSession(
@@ -327,14 +316,10 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         delete next[sessionId];
         return { sessions: next };
       }),
-    setStop: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { stop: action })),
-    setSend: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { send: action })),
-    setRespond: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { respond: action })),
-    setRetryOpening: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { retryOpening: action })),
+    setActions: (sessionId, actions) =>
+      set((state) =>
+        patchSessionState(state, sessionId, actions ? { actions } : { actions, previews: [] }),
+      ),
     projectOpeningAccepted: (sessionId, idempotencyKey) =>
       set((state) => {
         const entry = state.sessions[sessionId];
@@ -348,8 +333,6 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       }),
     setSynchronize: (sessionId, action) =>
       set((state) => patchSessionState(state, sessionId, { synchronize: action })),
-    setRunCancellation: (sessionId, cancellation) =>
-      set((state) => patchSessionState(state, sessionId, { cancellation })),
     dismissProblem: (target) =>
       set((state) => {
         const { sessionId } = target;

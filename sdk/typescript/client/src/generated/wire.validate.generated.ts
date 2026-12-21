@@ -472,6 +472,7 @@ export type WireTypeName =
   | "Session"
   | "SessionCard"
   | "SessionDefaults"
+  | "SessionDestination"
   | "SessionEvent"
   | "SessionInfo"
   | "SessionKey"
@@ -1388,6 +1389,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["name"]),
   CreateSessionRequest: object({
     isolated: flag(),
+    model: ref(() => CHECKS.SessionModel),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),
     workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1964,7 +1966,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   HistoryProposal: allOf([
     object({
       boundary: ref(() => CHECKS.Boundary),
-      destination: ref(() => CHECKS.CreateSessionRequest),
+      destination: ref(() => CHECKS.SessionDestination),
       historyId: allOf([text(), minLength(1)]),
       kind: ref(() => CHECKS.HistoryKind),
       newTask: flag(),
@@ -3417,9 +3419,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     selector: ref(() => CHECKS.PluginRendererSelector),
     settingsIntent: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     targetView: text(),
+    taskCatalog: flag(),
     title: text(),
     toolCategory: ref(() => CHECKS.ToolCategory),
-  }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "scope", "title"]),
+  }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "scope", "taskCatalog", "title"]),
   PluginComponentType: enumOf(["manifestField", "flameExtension", "extensionField", "contribution", "skills", "skill"]),
   PluginContribution: object({
     afterRun: flag(),
@@ -4711,19 +4714,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SecretEdit: allOf([
     object({
       op: ref(() => CHECKS.SecretOperation),
+      secretId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       value: text(),
     }, []),
     oneOf([
       fields({
         op: literal("set"),
+        secretId: absent(),
       }, ["op", "value"]),
       fields({
+        op: literal("reference"),
+        value: absent(),
+      }, ["op", "secretId"]),
+      fields({
         op: literal("clear"),
+        secretId: absent(),
         value: absent(),
       }, ["op"]),
     ]),
   ]),
-  SecretOperation: enumOf(["set", "clear"]),
+  SecretOperation: enumOf(["set", "reference", "clear"]),
   SecretState: object({
     changedAt: text(),
     configured: flag(),
@@ -4772,6 +4782,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     model: ref(() => CHECKS.SessionModel),
     version: text(),
   }, ["version"]),
+  SessionDestination: object({
+    isolated: flag(),
+    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    title: text(),
+    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, []),
   SessionEvent: object({
     change: ref(() => CHECKS.ViewChange),
     preview: ref(() => CHECKS.PreviewDelta),

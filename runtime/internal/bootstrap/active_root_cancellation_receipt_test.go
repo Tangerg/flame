@@ -320,9 +320,9 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 
 func startCancelableActiveRoot(t *testing.T, ctx context.Context, api *protocolFixture, model *lifecycleModel, home string) protocol.CancelRunRequest {
 	t.Helper()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live root",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,8 +17,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/managed"
 )
 
 type InstanceConfig struct {
@@ -90,7 +90,7 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
-	stores, err := persistence.Open(ctx, persistence.Config{DataDirectory: cfg.DataDirectory, ValidateDirectory: directory.validate})
+	stores, err := persistence.Open(ctx, persistence.Config{ManagedSecrets: settings.ManagedSecrets, DataDirectory: cfg.DataDirectory, ValidateDirectory: directory.validate})
 	if err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}

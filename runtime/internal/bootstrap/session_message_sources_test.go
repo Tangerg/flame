@@ -42,7 +42,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	}
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, dir)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestSessionExportRefusesOpaqueReasoningState(t *testing.T) {
 	reply.Index = 1
 	_, api, _ := openProtocolRuntime(t, citedMediaStream{chat.NewReasoningDelta("", []byte("opaque provider state")), reply})
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, dir)}})
 	if err != nil {
 		t.Fatal(err)
 	}

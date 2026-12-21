@@ -36,7 +36,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	if _, err := runtime.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, runtime.api).Version, Mode: protocol.ApprovalModeBalanced}); err != nil {
 		t.Fatal(err)
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
 	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
@@ -112,7 +112,7 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 	if _, err := r.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, r.api).Version, Mode: protocol.ApprovalModeYolo}); err != nil {
 		t.Fatal(err)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, work), Title: "File boundaries"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, work), Title: "File boundaries"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	run := r.runText(session.ID, "Try the file changes", fixtureCommandKey("mutations"))
 	for _, key := range []string{"external", "traversal"} {
 		pending := r.pendingRequest(run, protocol.RequestApproval)

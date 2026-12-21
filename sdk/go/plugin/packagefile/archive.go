@@ -5,7 +5,7 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 )
 
 // Archive packages an already-built release on the client. Frame verifies

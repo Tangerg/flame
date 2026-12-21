@@ -15,9 +15,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frametransport "github.com/Tangerg/frame/runtime/transport"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/process"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -241,7 +241,7 @@ func (b *Backends) restoreRetained(ctx context.Context, plan framehost.BindingPl
 	if err != nil {
 		return plugins.FrameworkError(err)
 	}
-	units := make([]framehost.UnitRef, len(binding.Units))
+	units := make([]frame.UnitRef, len(binding.Units))
 	for index, unit := range binding.Units {
 		units[index] = unit.Source
 	}
@@ -310,7 +310,7 @@ func restorationRefused(cause error) bool {
 		return false
 	default:
 		// After Prepare, a lost reply leaves the outcome unknown.
-		return errors.Is(cause, frame.ErrProcessUnavailable) || errors.Is(cause, process.ErrHandshake) || errors.Is(cause, frame.ErrContractMismatch) ||
+		return errors.Is(cause, frame.ErrProcessUnavailable) || errors.Is(cause, frametransport.ErrHandshake) || errors.Is(cause, frame.ErrContractMismatch) ||
 			errors.Is(cause, plugin.ErrUnavailable) || errors.Is(cause, plugin.ErrStale)
 	}
 }

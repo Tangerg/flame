@@ -97,7 +97,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	draft.Instructions = "Inspect the original observed source."
 	var existing *protocol.SessionInfo
 	if follow {
-		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original analysis", WorkspaceID: workspace.ID}, fixtureCommandKey("original-work")).(*protocol.SessionInfo)
+		existing = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original analysis", WorkspaceID: workspace.ID}}, fixtureCommandKey("original-work")).(*protocol.SessionInfo)
 		draft.TargetSessionId = &existing.ID
 	} else {
 		draft.Provider, draft.Model = new(cfg.defaultSelection.Provider()), new(cfg.defaultSelection.Model())

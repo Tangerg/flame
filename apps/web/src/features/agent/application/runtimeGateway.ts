@@ -1,7 +1,7 @@
-import type { AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type {
   SessionView,
+  SessionModel,
   SetApprovalModeRequest,
   SetPlanModeRequest,
   EffectiveMode,
@@ -97,7 +97,14 @@ export interface PendingHistoryAction {
 }
 
 export interface AgentRuntimeGateway {
-  createSession(input: SessionLocation & { projectId?: string }): Promise<AgentSessionCreation>;
+  setSessionModel(input: {
+    sessionId: string;
+    version: string;
+    model: SessionModel;
+  }): Promise<void>;
+  createSession(
+    input: SessionLocation & { projectId?: string; model?: SessionModel },
+  ): Promise<AgentSessionCreation>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
   loadProjectWorkspaceId(projectId: string): Promise<string | undefined>;
   deleteSession(
@@ -142,7 +149,7 @@ export interface AgentRuntimeGateway {
   startInWorkspace(
     workspaceId: string,
     input: DraftPart[],
-    options: AgentRunStartOptions,
+    model?: SessionModel,
   ): Promise<
     { status: "accepted"; sessionId: string } | { status: "unknown"; idempotencyKey: string }
   >;

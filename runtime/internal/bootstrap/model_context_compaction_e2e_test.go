@@ -38,9 +38,9 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	host, api, stores := openLongContextRuntime(t, model)
 	ctx := t.Context()
 	activateContinuityCompaction(t, host)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "mid-run compaction",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,9 +147,9 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	host, api, _ := openLongContextRuntime(t, caller)
 	activateContinuityCompaction(t, host)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

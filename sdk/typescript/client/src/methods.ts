@@ -306,7 +306,10 @@ export interface Methods {
     ) => Promise<StreamingResult<WatchStart, SessionEvent>>;
     snapshot: (params: GetSessionSnapshotRequest, signal?: AbortSignal) => Promise<SessionView>;
     create: (params?: CreateSessionRequest, signal?: AbortSignal) => MutationPromise<SessionInfo>;
-    setDefaults: (params: SetSessionDefaultsRequest) => MutationPromise<SessionDefaults>;
+    setDefaults: (
+      params: SetSessionDefaultsRequest,
+      signal?: AbortSignal,
+    ) => MutationPromise<SessionDefaults>;
     setFavorite: (params: SetFavoriteRequest) => MutationPromise<Preferences>;
     update: (params: UpdateSessionRequest) => MutationPromise<Session>;
     delete: (target: DeleteSessionRequest) => MutationPromise<Removed>;
@@ -638,7 +641,7 @@ export function createMethods(
       },
       create: (params, signal) => call("sessions.create", params ?? {}, { signal }),
       update: (params) => call("sessions.update", params),
-      setDefaults: (params) => call("sessions.setDefaults", params),
+      setDefaults: (params, signal) => call("sessions.setDefaults", params, { signal }),
       setFavorite: (params) => call("sessions.setFavorite", params),
       delete: (target) => call("sessions.delete", target),
     },
@@ -654,19 +657,17 @@ export function createMethods(
           { signal, reviewIntent: historyIntent(review.proposal) },
         ),
       pendingForks: (sessionId) =>
-        mutationJournal
-          .pendingReviews()
-          .flatMap((p) =>
-            p.intent.kind === "fork" && p.intent.sessionId === sessionId
-              ? [
-                  {
-                    ...p,
-                    recover: (signal?: AbortSignal) =>
-                      wire.retryCommand("history.fork", p, p.request.params, signal),
-                  },
-                ]
-              : [],
-          ),
+        mutationJournal.pendingReviews().flatMap((p) =>
+          p.intent.kind === "fork" && p.intent.sessionId === sessionId
+            ? [
+                {
+                  ...p,
+                  recover: (signal?: AbortSignal) =>
+                    wire.retryCommand("history.fork", p, p.request.params, signal),
+                },
+              ]
+            : [],
+        ),
       rollback: (review, signal, handoff) =>
         wire.openMutation(
           "history.rollback",
@@ -676,38 +677,34 @@ export function createMethods(
           { signal, reviewIntent: historyIntent(review.proposal, handoff === "composer") },
         ),
       pendingRollbacks: (sessionId) =>
-        mutationJournal
-          .pendingReviews()
-          .flatMap((p) =>
-            p.intent.kind === "rollback" && p.intent.sessionId === sessionId
-              ? [
-                  {
-                    ...p,
-                    recover: (signal?: AbortSignal) =>
-                      wire.retryCommand("history.rollback", p, p.request.params, signal),
-                  },
-                ]
-              : [],
-          ),
+        mutationJournal.pendingReviews().flatMap((p) =>
+          p.intent.kind === "rollback" && p.intent.sessionId === sessionId
+            ? [
+                {
+                  ...p,
+                  recover: (signal?: AbortSignal) =>
+                    wire.retryCommand("history.rollback", p, p.request.params, signal),
+                },
+              ]
+            : [],
+        ),
       export: (input, signal) => call("history.export", input, { signal }),
       previewRestore: (input, signal) => call("history.previewRestore", input, { signal }),
       pendingRestores: ({ sessionId, workspaceId, sha256 }) =>
-        mutationJournal
-          .pendingReviews()
-          .flatMap((p) =>
-            p.intent.kind === "restore" &&
-            p.intent.sessionId === sessionId &&
-            p.intent.workspaceId === workspaceId &&
-            p.intent.sha256 === sha256
-              ? [
-                  {
-                    ...p,
-                    recover: (signal?: AbortSignal) =>
-                      wire.retryCommand("history.restore", p, p.request.params, signal),
-                  },
-                ]
-              : [],
-          ),
+        mutationJournal.pendingReviews().flatMap((p) =>
+          p.intent.kind === "restore" &&
+          p.intent.sessionId === sessionId &&
+          p.intent.workspaceId === workspaceId &&
+          p.intent.sha256 === sha256
+            ? [
+                {
+                  ...p,
+                  recover: (signal?: AbortSignal) =>
+                    wire.retryCommand("history.restore", p, p.request.params, signal),
+                },
+              ]
+            : [],
+        ),
       restore: (review, signal) =>
         wire.openMutation(
           "history.restore",

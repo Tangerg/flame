@@ -31,10 +31,11 @@ interface Props {
   rows: readonly TranscriptRow[];
   ctx: BlockCtx;
   sessionId: string;
+  historyId: string;
   hasEarlier: boolean;
 }
 
-export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
+export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: Props) {
   const t = useT();
   const running = useIsCurrentRootRunning();
   const [reader, setReader] = useState<TranscriptReader | null>(null);
@@ -88,7 +89,9 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
       maintainScrollAtEndThreshold={0}
       onFollowChange={(list, atEnd) =>
         setReader((current) =>
-          current?.list === list && current.atEnd === atEnd ? current : { sessionId, list, atEnd },
+          current?.list === list && current.atEnd === atEnd
+            ? current
+            : { sessionId, historyId, list, atEnd },
         )
       }
       ctx={ctx}

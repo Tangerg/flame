@@ -5,46 +5,51 @@ import (
 	"errors"
 	"slices"
 	"strconv"
-	"sync/atomic"
+	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-// The log prefix and its inspection stay together for the lifetime of a
-// reader. Only one successor may reuse the Fold and the spare slice capacity.
+// A detached log cannot prove a shared prefix. Cache projections only within
+// this immutable tree and bind each one to the program that can interpret it.
 type executionTree struct {
-	head         runs.ExecutionTreeHead
-	log          scoperun.Log
-	inspection   scoperun.TreeInspection
-	continuation atomic.Pointer[scoperun.Fold]
+	head        runs.ExecutionTreeHead
+	log         scoperun.Log
+	inspection  scoperun.TreeInspection
+	mu          sync.Mutex
+	projections map[*interaction.HistoryProjector]*interaction.HistoryProjection
 }
 
-func foldExecutionTree(head runs.ExecutionTreeHead, history scoperun.Log, fold *scoperun.Fold) (*executionTree, error) {
-	if err := fold.Advance(history, nil); err != nil {
-		return nil, err
-	}
-	inspection, err := fold.Inspect()
+func inspectExecutionTree(head runs.ExecutionTreeHead, history scoperun.Log) (*executionTree, error) {
+	inspection, err := history.Inspect()
 	if err != nil {
 		return nil, err
 	}
-	tree := &executionTree{head: head, log: history, inspection: inspection}
-	tree.continuation.Store(fold)
-	return tree, nil
+	return &executionTree{head: head, log: history, inspection: inspection}, nil
 }
 
 func (t *executionTree) extend(head runs.ExecutionTreeHead, batch scoperun.Batch) (*executionTree, error) {
-	entries := batch.Entries()
-	history := t.log
-	fold := t.continuation.Swap(nil)
-	if fold == nil {
-		// Another append took the Fold, possibly for a commit that failed.
-		// Rebuild from the immutable prefix without writing into its tail.
-		history.Entries = slices.Clip(history.Entries)
-		fold = new(scoperun.Fold)
+	history := scoperun.Log{Root: t.log.Root, Entries: slices.Concat(t.log.Entries, batch.Entries())}
+	return inspectExecutionTree(head, history)
+}
+
+func (t *executionTree) projection(program compiledInteraction) (*interaction.HistoryProjection, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if projected := t.projections[program.projector]; projected != nil {
+		return projected, nil
 	}
-	history.Entries = append(history.Entries, entries...)
-	return foldExecutionTree(head, history, fold)
+	projected, err := program.projector.Project(t.log)
+	if err != nil {
+		return nil, err
+	}
+	if t.projections == nil {
+		t.projections = make(map[*interaction.HistoryProjector]*interaction.HistoryProjection)
+	}
+	t.projections[program.projector] = projected
+	return projected, nil
 }
 
 // Scope and the store each own the records they retain. The slice is private
@@ -73,7 +78,7 @@ func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head 
 	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
 		return nil, errors.New("execution: execution log storage identity mismatch")
 	}
-	return foldExecutionTree(head, history, new(scoperun.Fold))
+	return inspectExecutionTree(head, history)
 }
 
 func (i *interactionSession) treeAt(ctx context.Context, head runs.ExecutionTreeHead, root scoperun.ProcessID) (*executionTree, error) {

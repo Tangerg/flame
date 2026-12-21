@@ -19,7 +19,7 @@ import { Refresh } from "@flame/icons/react";
 import { useContentVisible, Alert, Icon, Button } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
-import { FrameError } from "@frame/sdk";
+import { RealmError } from "@frame/runtime/browser";
 import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import {
@@ -35,6 +35,7 @@ import {
   type ComponentComposition,
   type ComponentReference,
   type ComponentViews,
+  type ComposerStatusInput,
   type PluginComponent,
   type SaveFileRequest,
 } from "@flame/component-sdk";
@@ -48,9 +49,9 @@ import {
   resolvedWorkspaceCwd,
   resolvedWorkspaceId,
   useActiveSessionId,
-  useActiveSession,
   useActiveSessionWorkspace,
 } from "@/features/agent/public/session";
+import { useActiveHistoryId, useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
@@ -122,7 +123,7 @@ export class ComponentBoundary extends Component<
   }
   static getDerivedStateFromError(error: unknown) {
     const failure: ComponentFailure =
-      error instanceof FrameError && error.code === "reload_required"
+      error instanceof RealmError && error.code === "reload_required"
         ? { kind: "reload_required" }
         : { kind: "render" };
     return { failure };
@@ -581,6 +582,7 @@ function RenderingInstance({
   contribution,
   children,
   fallback,
+  report,
   reload,
   locale,
   runtimeLabel,
@@ -605,7 +607,7 @@ function RenderingInstance({
   ) : (
     <>
       {fallback}
-      <ComponentRecovery failure={{ kind: "connection" }} reload={reload} />
+      {!report && <ComponentRecovery failure={{ kind: "connection" }} reload={reload} />}
     </>
   );
 }
@@ -739,10 +741,11 @@ export function RenderingComponent(
       scope={componentFailureScope(component, props.generation)}
       fallback={props.fallback}
       resetKey={instance}
+      report={props.report}
       onFailure={instance.retire}
       reload={props.reload}
     >
-      <Suspense fallback={props.fallback ?? <ComponentLoading />}>
+      <Suspense fallback={props.report ? null : (props.fallback ?? <ComponentLoading />)}>
         <RenderingInstance
           {...props}
           instance={instance}
@@ -755,6 +758,7 @@ export function RenderingComponent(
 }
 
 export type InstalledComponentProps = {
+  report?: (error: unknown, diagnostics: string) => void;
   placement?: PluginClientComponent["placement"];
   reload?: () => Promise<void>;
   fallback?: ReactNode;
@@ -896,22 +900,31 @@ function ClientComponent(props: InstalledComponentProps) {
   );
 }
 
+export function InstalledComposerStatus(props: InstalledComponentProps) {
+  const plan = useActiveSessionPlan();
+  const input = useMemo<ComposerStatusInput>(
+    () => ({ steps: plan?.steps.map((step) => ({ ...step })) ?? [] }),
+    [plan],
+  );
+  return <SessionComponent {...props} input={input} />;
+}
+
 function SessionComponent(props: InstalledComponentProps) {
   const t = useT();
   const composer = useComposer();
   const sessionId = useActiveSessionId();
-  const session = useActiveSession();
+  const historyId = useActiveHistoryId();
   if (!sessionId)
     return props.placement === "composerStatus" ? null : (
       <p role="status">{t("packages.module.selectSession")}</p>
     );
-  if (!session) return <ComponentLoading />;
+  if (!historyId) return props.report ? null : <ComponentLoading />;
   return (
     <RenderingComponent
-      key={tupleKey(sessionId, session.historyId)}
+      key={tupleKey(sessionId, historyId)}
       {...props}
       sessionId={sessionId}
-      historyId={session.historyId}
+      historyId={historyId}
       composer={composer}
     />
   );

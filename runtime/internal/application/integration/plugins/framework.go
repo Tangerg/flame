@@ -16,8 +16,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -70,11 +70,11 @@ func DecodeFrameworkConfiguration(record framehost.InstallationRecord) (plugin.R
 	return plugin.Record{ID: id, Source: value.Source, Selected: digest, Enabled: record.Enabled, Values: value.Values, DisabledServers: value.DisabledServers, DisabledSkills: value.DisabledSkills}, nil
 }
 
-func BackendUnit(server mcpserver.ServerName) framehost.UnitID {
+func BackendUnit(server mcpserver.ServerName) frame.UnitID {
 	return backend.UnitID(server.String())
 }
 
-func BackendServer(unit framehost.UnitID) (mcpserver.ServerName, error) {
+func BackendServer(unit frame.UnitID) (mcpserver.ServerName, error) {
 	value, found := backend.UnitName(unit)
 	if !found {
 		return mcpserver.ServerName{}, plugin.ErrInvalid
@@ -83,11 +83,11 @@ func BackendServer(unit framehost.UnitID) (mcpserver.ServerName, error) {
 }
 
 // HostUnit serves Runtime's services to exactly one backend of its release.
-func HostUnit(server mcpserver.ServerName) framehost.UnitID {
-	return framehost.UnitID(hostUnitPrefix + server.String())
+func HostUnit(server mcpserver.ServerName) frame.UnitID {
+	return frame.UnitID(hostUnitPrefix + server.String())
 }
 
-func HostServer(unit framehost.UnitID) (mcpserver.ServerName, error) {
+func HostServer(unit frame.UnitID) (mcpserver.ServerName, error) {
 	value, found := strings.CutPrefix(string(unit), hostUnitPrefix)
 	if !found {
 		return mcpserver.ServerName{}, plugin.ErrInvalid
@@ -100,19 +100,19 @@ func requirementSlot(contribution, requirement plugin.ContributionID) string {
 }
 
 type backendContracts struct {
-	values        []framehost.Contract[any]
-	host, backend []framehost.ExportDeclaration
+	values        []frame.Contract[any]
+	host, backend []frame.ExportDeclaration
 }
 
-func (c *backendContracts) declare(services map[string]frame.Capability) ([]framehost.ExportDeclaration, error) {
-	exports := make([]framehost.ExportDeclaration, 0, len(services))
+func (c *backendContracts) declare(services map[string]frame.Capability) ([]frame.ExportDeclaration, error) {
+	exports := make([]frame.ExportDeclaration, 0, len(services))
 	for _, name := range slices.Sorted(maps.Keys(services)) {
-		contract, err := framehost.NewPortableContract[any]("1", services[name])
+		contract, err := frame.NewPortableContract[any]("1", services[name])
 		if err != nil {
 			return nil, err
 		}
 		c.values = append(c.values, contract)
-		exports = append(exports, framehost.ExportDeclaration{Name: name, Contract: contract.Ref()})
+		exports = append(exports, frame.ExportDeclaration{Name: name, Contract: contract.Ref()})
 	}
 	return exports, nil
 }
@@ -134,71 +134,71 @@ var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
 })
 
 // HostExports names the contracts a host unit serves.
-func HostExports() ([]framehost.ExportDeclaration, error) {
+func HostExports() ([]frame.ExportDeclaration, error) {
 	contracts, err := fixedBackendContracts()
 	return slices.Clone(contracts.host), err
 }
 
 // BackendExport names one export of a backend unit by its contract.
-func BackendExport(source framehost.UnitRef, name string) (framehost.ExportRef, error) {
+func BackendExport(source frame.UnitRef, name string) (frame.ExportRef, error) {
 	contracts, err := fixedBackendContracts()
 	if err != nil {
-		return framehost.ExportRef{}, err
+		return frame.ExportRef{}, err
 	}
 	for _, export := range contracts.backend {
 		if export.Name == name {
 			return source.Export(name, export.Contract), nil
 		}
 	}
-	return framehost.ExportRef{}, plugin.ErrInvalid
+	return frame.ExportRef{}, plugin.ErrInvalid
 }
 
-const PointValuesUnit framehost.UnitID = "point-values"
+const PointValuesUnit frame.UnitID = "point-values"
 
-func ComponentUnit(id plugin.ContributionID) framehost.UnitID {
-	return framehost.UnitID(componentUnitPrefix + id.String())
+func ComponentUnit(id plugin.ContributionID) frame.UnitID {
+	return frame.UnitID(componentUnitPrefix + id.String())
 }
 
-func ComponentContract() (framehost.Contract[any], error) {
-	return framehost.NewContract[any]("io.github.tangerg.flame/component", "1")
+func ComponentContract() (frame.Contract[any], error) {
+	return frame.NewContract[any]("io.github.tangerg.flame/component", "1")
 }
 
-func capabilityDeclarations(encoded framevalue.JSON) (framehost.Point[framevalue.JSON, any], framehost.Contract[any], error) {
-	var point framehost.Point[framevalue.JSON, any]
+func capabilityDeclarations(encoded framevalue.JSON) (frame.Point[framevalue.JSON, any], frame.Contract[any], error) {
+	var point frame.Point[framevalue.JSON, any]
 	contract, err := plugincontract.ParseCapability(encoded.Bytes())
 	if err != nil {
-		return point, framehost.Contract[any]{}, err
+		return point, frame.Contract[any]{}, err
 	}
-	value, err := framehost.NewPortableContract[any]("1", contract.Service())
+	value, err := frame.NewPortableContract[any]("1", contract.Service())
 	if err != nil {
 		return point, value, err
 	}
-	point, err = framehost.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
+	point, err = frame.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
 	return point, value, err
 }
 
-func dataPointDeclarations(contract *plugincontract.Point) (framehost.Point[framevalue.JSON, framevalue.JSON], framehost.Contract[framevalue.JSON], error) {
-	var point framehost.Point[framevalue.JSON, framevalue.JSON]
+func dataPointDeclarations(contract *plugincontract.Point) (frame.Point[framevalue.JSON, framevalue.JSON], frame.Contract[framevalue.JSON], error) {
+	var point frame.Point[framevalue.JSON, framevalue.JSON]
 	if contract == nil {
-		return point, framehost.Contract[framevalue.JSON]{}, plugin.ErrInvalid
+		return point, frame.Contract[framevalue.JSON]{}, plugin.ErrInvalid
 	}
 	definition := contract.Definition()
-	value, err := framehost.NewDescriptorContract[framevalue.JSON](definition.Reference, "1", contract.Identity().Bytes())
+	value, err := frame.NewDescriptorContract[framevalue.JSON](definition.Reference, "1", contract.Identity().Bytes())
 	if err != nil {
 		return point, value, err
 	}
-	point, err = framehost.NewPortablePoint[framevalue.JSON](definition.Reference, "1", definition.Value, value)
+	point, err = frame.NewPortablePoint[framevalue.JSON](definition.Reference, "1", definition.Value, value)
 	return point, value, err
 }
 
 type FrameworkDefinition struct {
-	Units     []framehost.Unit
-	Contracts []framehost.Declaration
+	Units     []frame.Unit
+	Contracts []frame.Declaration
 }
 
-func ProjectFrameworkDeclaration(declaration plugin.Declaration, host framehost.SetupFunc) (FrameworkDefinition, error) {
-	projection := frameworkProjection{contracts: map[framehost.ContractRef]framehost.Declaration{}}
-	units := make([]framehost.Unit, 0, 2*len(declaration.Servers)+1)
+func ProjectFrameworkDeclaration(declaration plugin.Declaration, host frame.SetupFunc) (FrameworkDefinition, error) {
+	projection := frameworkProjection{contracts: map[frame.ContractRef]frame.Declaration{}}
+	units := make([]frame.Unit, 0, 2*len(declaration.Servers)+1)
 	for _, server := range declaration.Servers {
 		backendUnit, err := projection.backendUnit(declaration, server.Name)
 		if err != nil {
@@ -233,23 +233,23 @@ func ProjectFrameworkDeclaration(declaration plugin.Declaration, host framehost.
 }
 
 type frameworkProjection struct {
-	contracts map[framehost.ContractRef]framehost.Declaration
+	contracts map[frame.ContractRef]frame.Declaration
 }
 
-func (p frameworkProjection) capability(encoded framevalue.JSON) (framehost.ContractRef, error) {
+func (p frameworkProjection) capability(encoded framevalue.JSON) (frame.ContractRef, error) {
 	point, value, err := capabilityDeclarations(encoded)
 	if err != nil {
-		return framehost.ContractRef{}, err
+		return frame.ContractRef{}, err
 	}
 	p.contracts[value.Ref()] = value
 	p.contracts[point.Ref()] = point
 	return point.Ref(), nil
 }
 
-func (p frameworkProjection) dataPoint(encoded framevalue.JSON) (framehost.Point[framevalue.JSON, framevalue.JSON], error) {
+func (p frameworkProjection) dataPoint(encoded framevalue.JSON) (frame.Point[framevalue.JSON, framevalue.JSON], error) {
 	contract, err := plugincontract.ParsePoint(encoded.Bytes())
 	if err != nil {
-		return framehost.Point[framevalue.JSON, framevalue.JSON]{}, err
+		return frame.Point[framevalue.JSON, framevalue.JSON]{}, err
 	}
 	point, value, err := dataPointDeclarations(contract)
 	if err != nil {
@@ -272,16 +272,16 @@ func (p frameworkProjection) fixedContracts() (backendContracts, error) {
 }
 
 // Isolated backends declare the same imports without a provider.
-func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server mcpserver.ServerName) (framehost.Unit, error) {
+func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server mcpserver.ServerName) (frame.Unit, error) {
 	contracts, err := p.fixedContracts()
 	if err != nil {
-		return framehost.Unit{}, err
+		return frame.Unit{}, err
 	}
-	unit := framehost.UnitDeclaration{ID: BackendUnit(server), Profile: framehost.LocalProcess,
+	unit := frame.UnitDeclaration{ID: BackendUnit(server), Profile: frame.LocalProcess,
 		Exports: slices.Clone(contracts.backend),
 	}
 	for _, export := range contracts.host {
-		unit.Imports = append(unit.Imports, framehost.ImportDeclaration{Slot: export.Name, Contract: export.Contract, Optional: true})
+		unit.Imports = append(unit.Imports, frame.ImportDeclaration{Slot: export.Name, Contract: export.Contract, Optional: true})
 	}
 	for _, contribution := range declaration.Contributions {
 		if contribution.Server != server {
@@ -289,76 +289,76 @@ func (p frameworkProjection) backendUnit(declaration plugin.Declaration, server 
 		}
 		ref, err := p.capability(contribution.Contract)
 		if err != nil {
-			return framehost.Unit{}, err
+			return frame.Unit{}, err
 		}
-		unit.Exports = append(unit.Exports, framehost.ExportDeclaration{Name: contribution.ID.String(), Contract: ref})
+		unit.Exports = append(unit.Exports, frame.ExportDeclaration{Name: contribution.ID.String(), Contract: ref})
 		for _, requirement := range contribution.Requires {
 			ref, err := p.capability(requirement.Contract)
 			if err != nil {
-				return framehost.Unit{}, err
+				return frame.Unit{}, err
 			}
-			unit.Imports = append(unit.Imports, framehost.ImportDeclaration{Slot: requirementSlot(contribution.ID, requirement.ID), Contract: ref, Optional: requirement.Optional})
+			unit.Imports = append(unit.Imports, frame.ImportDeclaration{Slot: requirementSlot(contribution.ID, requirement.ID), Contract: ref, Optional: requirement.Optional})
 		}
 	}
-	return framehost.Unit{Declaration: unit}, nil
+	return frame.Unit{Declaration: unit}, nil
 }
 
-func (p frameworkProjection) hostUnit(server mcpserver.ServerName, setup framehost.SetupFunc) (framehost.Unit, error) {
+func (p frameworkProjection) hostUnit(server mcpserver.ServerName, setup frame.SetupFunc) (frame.Unit, error) {
 	contracts, err := p.fixedContracts()
 	if err != nil {
-		return framehost.Unit{}, err
+		return frame.Unit{}, err
 	}
-	return framehost.Unit{Setup: setup, Declaration: framehost.UnitDeclaration{ID: HostUnit(server), Profile: framehost.NativeGo,
-		Imports: []framehost.ImportDeclaration{}, Exports: slices.Clone(contracts.host)}}, nil
+	return frame.Unit{Setup: setup, Declaration: frame.UnitDeclaration{ID: HostUnit(server), Profile: frame.NativeGo,
+		Imports: []frame.ImportDeclaration{}, Exports: slices.Clone(contracts.host)}}, nil
 }
 
-func (p frameworkProjection) pointValuesUnit(contributions []plugin.PointValue) (framehost.Unit, error) {
-	unit := framehost.UnitDeclaration{ID: PointValuesUnit, Profile: framehost.NativeGo, Imports: []framehost.ImportDeclaration{}, Exports: []framehost.ExportDeclaration{}}
-	values := make([]framehost.ExportValue, 0, len(contributions))
+func (p frameworkProjection) pointValuesUnit(contributions []plugin.PointValue) (frame.Unit, error) {
+	unit := frame.UnitDeclaration{ID: PointValuesUnit, Profile: frame.NativeGo, Imports: []frame.ImportDeclaration{}, Exports: []frame.ExportDeclaration{}}
+	values := make([]frame.ExportValue, 0, len(contributions))
 	for _, contribution := range contributions {
 		point, err := p.dataPoint(contribution.Contract)
 		if err != nil {
-			return framehost.Unit{}, err
+			return frame.Unit{}, err
 		}
-		offer := framehost.Offer(contribution.ID.String(), point)
+		offer := frame.Offer(contribution.ID.String(), point)
 		unit.Exports = append(unit.Exports, offer.Declaration())
 		values = append(values, offer.Value(contribution.Value, contribution.Value))
 	}
-	return framehost.Unit{Declaration: unit, Setup: func(context.Context, framehost.Setup) ([]framehost.ExportValue, error) {
+	return frame.Unit{Declaration: unit, Setup: func(context.Context, frame.Setup) ([]frame.ExportValue, error) {
 		return slices.Clone(values), nil
 	}}, nil
 }
 
-func (p frameworkProjection) componentUnits(components []plugin.ClientComponent) ([]framehost.Unit, error) {
+func (p frameworkProjection) componentUnits(components []plugin.ClientComponent) ([]frame.Unit, error) {
 	contract, err := ComponentContract()
 	if err != nil {
 		return nil, err
 	}
 	p.contracts[contract.Ref()] = contract
-	units := make([]framehost.Unit, 0, len(components))
+	units := make([]frame.Unit, 0, len(components))
 	for _, component := range components {
-		units = append(units, framehost.Unit{Declaration: framehost.UnitDeclaration{ID: ComponentUnit(component.ID), Profile: framehost.BrowserJS, Imports: []framehost.ImportDeclaration{}, Exports: []framehost.ExportDeclaration{{Name: extension.ComponentExport, Contract: contract.Ref()}}}})
+		units = append(units, frame.Unit{Declaration: frame.UnitDeclaration{ID: ComponentUnit(component.ID), Profile: frame.BrowserJS, Imports: []frame.ImportDeclaration{}, Exports: []frame.ExportDeclaration{{Name: extension.ComponentExport, Contract: contract.Ref()}}}})
 	}
 	return units, nil
 }
 
-func (p frameworkProjection) sortedContracts() []framehost.Declaration {
+func (p frameworkProjection) sortedContracts() []frame.Declaration {
 	contracts := slices.Collect(maps.Values(p.contracts))
-	slices.SortFunc(contracts, func(a, b framehost.Declaration) int {
+	slices.SortFunc(contracts, func(a, b frame.Declaration) int {
 		return strings.Compare(string(a.Ref().Kind)+a.Ref().String(), string(b.Ref().Kind)+b.Ref().String())
 	})
 	return contracts
 }
 
-func (b ContributionBinding) exportRef() (framehost.ExportRef, error) {
-	unit := framehost.UnitRef{InstallationID: b.InstallationID().Host(), Release: b.Digest, UnitID: BackendUnit(b.server.Name())}
+func (b ContributionBinding) exportRef() (frame.ExportRef, error) {
+	unit := frame.UnitRef{InstallationID: b.InstallationID().Host(), Release: b.Digest, UnitID: BackendUnit(b.server.Name())}
 	return contributionExport(unit, b.ContributionID, b.Contract)
 }
 
-func contributionExport(unit framehost.UnitRef, id plugin.ContributionID, encoded framevalue.JSON) (framehost.ExportRef, error) {
+func contributionExport(unit frame.UnitRef, id plugin.ContributionID, encoded framevalue.JSON) (frame.ExportRef, error) {
 	point, _, err := capabilityDeclarations(encoded)
 	if err != nil {
-		return framehost.ExportRef{}, err
+		return frame.ExportRef{}, err
 	}
 	return unit.Export(id.String(), point.Ref()), nil
 }

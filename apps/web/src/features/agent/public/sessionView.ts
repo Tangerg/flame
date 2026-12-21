@@ -12,21 +12,14 @@ import type {
   AnswerSet,
   Effect,
   RunActions,
+  Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
-export interface PlanStep {
-  readonly id: string;
-  readonly text: string;
-  readonly status: "done" | "active" | "pending";
-}
-
-export interface AgentPlan {
-  readonly version: string;
-  readonly steps: readonly PlanStep[];
-}
+export type { PlanStep } from "@flame/runtime-client/wire";
+export type AgentPlan = Pick<Plan, "version" | "steps">;
 
 export type ToolCallStatus = CapturedToolResult["status"];
 
@@ -48,7 +41,6 @@ export interface Message {
   createdAt?: string;
   runId: string | null;
   inputOrigin?: DeliveryOrigin;
-  previewItemId?: string;
   blocks: ContentBlock[];
   steer?: {
     runId: string;

@@ -36,6 +36,95 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     packages: ["providers", "trajectory"],
   });
 
+  it("stops a remote stream without a paint and preserves the interrupted reply across clients", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const finish = Promise.withResolvers<void>();
+    const textChunks = ["沿岸", " 🔥", " 001"];
+    const gate = createProviderGate("E2E_LIVE_CANCEL", { textChunks, finishAfter: finish.promise });
+    fixture.providerGate = gate;
+    const client = fixture.createRuntimeClient();
+    const web = openWebSession(client, sessionId);
+    const { store } = web.agent.projection;
+    const live = Promise.withResolvers<void>();
+    const retired = Promise.withResolvers<void>();
+    const ready = Promise.withResolvers<void>();
+    const unsubscribe = store.subscribe(({ sessions }) => {
+      const entry = sessions[sessionId];
+      if (!entry) return;
+      if (entry.actions) ready.resolve();
+      const preview = entry.previews.find(({ text }) => text === textChunks.join(""));
+      if (preview && entry.view.runsById.get(preview.runId)?.status === "running") live.resolve();
+      if (
+        entry.previews.length === 0 &&
+        [...entry.view.runsById.values()].some((run) => run.status === "finished")
+      )
+        retired.resolve();
+    });
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      await within(ready.promise, "the Web Session observer");
+      const original = store.getState().sessions[sessionId]!;
+      if (!original.actions || !original.synchronize) throw new Error("Session is not bound");
+      await expect(
+        within(original.synchronize("replace-live"), "the next connection"),
+      ).resolves.toBe(true);
+      const opening = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the remote provider request");
+      gate.release.resolve();
+      await within(live.promise, "the streamed UTF-8 prefix before provider completion");
+      const entry = store.getState().sessions[sessionId]!;
+      expect(entry.view.messages.some((message) => message.role === "assistant")).toBe(false);
+      expect(original.actions.stop()).toBe(false);
+      expect(entry.actions?.stop()).toBe(true);
+      expect(entry.actions?.stop()).toBe(false);
+      await within(gate.closed.promise, "cancellation reaching the provider");
+      await within(retired.promise, "the committed terminal state replacing the preview");
+      expect((await awaitRun(fixture.client, opening)).outcome?.kind).toBe("canceled");
+      const messages = store.getState().sessions[sessionId]!.view.messages;
+      const answers = messages.filter((message) => message.role === "assistant");
+      expect(answers).toHaveLength(1);
+      expect(answers[0]?.blocks).toContainEqual(
+        expect.objectContaining({ kind: "text", text: textChunks.join(""), status: "incomplete" }),
+      );
+      const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
+      try {
+        const result = await within(command.done, "reading the interrupted transcript in the CLI");
+        expect(result.code, result.stderr).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          transcript: [
+            { kind: "user", runId: opening.runId, status: "completed" },
+            {
+              kind: "assistant",
+              runId: opening.runId,
+              text: textChunks.join(""),
+              status: "incomplete",
+            },
+          ],
+        });
+      } finally {
+        if (command.child.exitCode === null) command.child.kill("SIGKILL");
+        await command.done;
+      }
+    } finally {
+      gate.release.resolve();
+      finish.resolve();
+      fixture.providerGate = undefined;
+      unsubscribe();
+      unbind();
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
+
   it("freezes the actions during a superseded read and applies title changes without another detail read", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -71,7 +160,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const entry = () => web.agent.dependencies.view.getSession(sessionId);
     try {
       await within(held.promise, "held run detail");
-      expect(entry()?.send).toBeNull();
+      expect(entry()?.actions).toBeNull();
       const rename = async (title: string) => {
         const current = await fixture.client.sessions.get(sessionId);
         await fixture.client.sessions.update({
@@ -80,7 +169,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           title,
         });
         await expect.poll(() => entry()?.view.shared.title).toBe(title);
-        await expect.poll(() => Boolean(entry()?.send)).toBe(true);
+        await expect.poll(() => Boolean(entry()?.actions)).toBe(true);
       };
       await rename("Superseding the held read");
       release.resolve();
@@ -162,7 +251,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       });
     };
     try {
-      await expect.poll(() => Boolean(entry()?.send)).toBe(true);
+      await expect.poll(() => Boolean(entry()?.actions)).toBe(true);
       await rename("queued title");
       await within(queued.promise, "the earlier change reaching the transport");
       await rename("newer title");
@@ -225,7 +314,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     );
     try {
       await expect
-        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send))
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions))
         .toBe(true);
       await expect(
         web.agent.access.regenerateSessionRun(sessionId, started.runId),
@@ -651,11 +740,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       );
       expect(snapshots).toBe(0);
       const entry = view.getSession(sessionId);
-      if (!entry?.send) throw new Error("Session did not become actionable");
+      if (!entry?.actions) throw new Error("Session did not become actionable");
       const text = "Keep the input submitted before retiring its observer.";
       const { events } = await watchCatalog(fixture.client, { topics: [{ name: "runs" }] });
       const input = [{ kind: "text" as const, text }];
-      const opening = entry.send(input);
+      const opening = entry.actions.send(input);
       input[0]!.text = "Edited after sending.";
       input.push({ kind: "text", text: "Another draft." });
       expect(view.getSession(sessionId)?.view.messages.at(-1)?.blocks).toMatchObject([
@@ -811,7 +900,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       try {
         const view = web.agent.dependencies.view;
         const entry = view.getSession(sessionId);
-        if (!entry?.synchronize || !entry.retryOpening) throw new Error("Session is not bound");
+        if (!entry?.synchronize) throw new Error("Session is not bound");
         await expect(
           within(entry.synchronize("after-live"), "initial Session material"),
         ).resolves.toBe(true);
@@ -826,7 +915,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         await expect(
           within(entry.synchronize("after-live"), "the unconfirmed command"),
         ).resolves.toBe(true);
-        const pending = view.getSession(sessionId)?.openingCommands[0];
+        const projected = view.getSession(sessionId);
+        const pending = projected?.openingCommands[0];
+        if (!projected?.actions) throw new Error("Session is not actionable");
         if (!pending) throw new Error("the original Start was not offered for recovery");
         expect(pending).toMatchObject({
           idempotencyKey: original.idempotencyKey,
@@ -835,7 +926,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         });
         loseAcknowledgement = false;
         if (settlement === "explicit retry") {
-          const retry = entry.retryOpening(pending);
+          const retry = projected.actions.retryOpening(pending);
           if (!retry) throw new Error("the current original Start could not be retried");
           await expect(within(retry, "the original Start retry")).resolves.toMatchObject({
             status: "accepted",
@@ -846,7 +937,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           within(entry.synchronize("after-live"), "the confirmed original command"),
         ).resolves.toBe(true);
         expect(view.getSession(sessionId)?.openingCommands).toEqual([]);
-        const staleRetry = entry.retryOpening(pending);
+        const staleRetry = projected.actions.retryOpening(pending);
         expect(staleRetry).toBeNull();
         const runs = await fixture.client.runs.list({ sessionId });
         expect(runs.items).toHaveLength(1);

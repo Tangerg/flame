@@ -10,6 +10,3 @@ export function runtimeCapability(
 ): boolean {
   return runtime.capabilities.hasCapability(capability);
 }
-export function runtimeSupportsStreamingMethod(runtime: RuntimeAccess, method: string): boolean {
-  return runtime.capabilities.supportsStreamingMethod(method);
-}

@@ -114,9 +114,9 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 
 func startCancelableActiveChild(t *testing.T, ctx context.Context, api *protocolFixture, entered <-chan struct{}, home string) protocol.Run {
 	t.Helper()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live delegate",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

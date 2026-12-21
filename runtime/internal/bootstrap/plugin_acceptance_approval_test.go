@@ -87,7 +87,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	modelName.Store(listedTool.ModelName)
 
 	ctx := t.Context()
-	session, err := fixture.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath), Title: "release approval"})
+	session, err := fixture.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath), Title: "release approval"}})
 	if err != nil {
 		t.Fatal(err)
 	}

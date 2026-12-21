@@ -201,7 +201,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
-	created, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Original"})
+	created, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,10 @@ import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
-import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
+import {
+  planRenderUnits,
+  type MessageRenderUnit,
+} from "@/features/agent/public/messagePresentation";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { ApprovalCard } from "@/features/chat/message/ui/cards/index";
@@ -27,10 +30,7 @@ import {
   TOOL_STANDING_SURFACE,
   type ToolResultRendererSpec,
 } from "@/features/chat/public/tools/types";
-import {
-  messageBlockRenderUnits,
-  narratedBlocks,
-} from "@/features/chat/message/application/messageBlockModel";
+import { narratedBlocks } from "@/features/chat/message/application/messageBlockModel";
 import {
   BLOCK_ANCHOR_ATTR,
   renderUnitAnchor,
@@ -103,9 +103,8 @@ function renderBlock(
         <div key={key} data-slot="message-text" {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}>
           <MarkdownMessage
             text={block.text}
-            streaming={block.status === "running"}
+            status={block.status}
             assistant={block.assistant}
-            incomplete={block.status === "incomplete"}
             itemId={block.itemId}
           />
           {block.citations && <Citations citations={block.citations} />}
@@ -242,7 +241,7 @@ export function renderMessageBlocks(
     const result = tool && standaloneToolResult(tool);
     if (result) standaloneResults.set(block.itemId, result);
   }
-  const units = messageBlockRenderUnits(
+  const units = planRenderUnits(
     blocks,
     facts.toolCalls,
     facts.awaiting,

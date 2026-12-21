@@ -5,13 +5,12 @@ import { tupleKey } from "@/lib/tupleKey";
 import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
 import {
   type AgentSessionCreation,
-  type SessionLocation,
+  type AgentRuntimeGateway,
 } from "@/features/agent/application/runtimeGateway";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { isEmptySession } from "@/features/agent/application/session/sessionAccess";
-export type CreateSessionOptions = SessionLocation & {
-  projectId?: string;
+export type CreateSessionOptions = Parameters<AgentRuntimeGateway["createSession"]>[0] & {
   beforeSelect?(sessionId: string): void;
   failureTarget?: "notification" | "caller";
 };
@@ -83,7 +82,7 @@ type CreateSessionResult =
 
 export async function createSession(
   agentAccess: AgentDependencies,
-  target: Pick<CreateSessionOptions, "projectId" | "beforeSelect"> = {},
+  target: Pick<CreateSessionOptions, "projectId" | "model" | "beforeSelect"> = {},
 ): Promise<CreateSessionResult> {
   const sessionId = agentAccess.state.getActiveSessionId();
   if (!sessionId && !target.projectId) return { kind: "needsWorkspace" };
@@ -113,6 +112,7 @@ export async function createSession(
     const created = await createSessionInWorkspace(agentAccess, {
       workspaceId,
       projectId,
+      model: target.model,
       beforeSelect: target.beforeSelect,
       failureTarget: "caller",
     });

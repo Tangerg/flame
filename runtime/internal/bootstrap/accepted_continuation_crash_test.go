@@ -92,7 +92,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		runtime.registerContinuationMCP(upstream)
 	}
 	ctx := acceptedCrashContext(t)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "accepted crash"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "accepted crash"}})
 	if err != nil {
 		t.Fatal(err)
 	}

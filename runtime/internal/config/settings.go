@@ -2,6 +2,7 @@ package config
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -14,6 +15,7 @@ type Server struct {
 }
 
 type Settings struct {
+	ManagedSecrets        secret.Registry
 	DefaultSelection      flamemodel.Selection
 	ProviderSeeds         []provider.Provider
 	EnvironmentCredential provider.EnvironmentCredential

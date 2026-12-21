@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 // These names and the Runtime namespaces are reserved by every backend.
@@ -25,9 +24,9 @@ const HostReference = "io.github.tangerg.flame/host"
 
 const unitPrefix = "backend/"
 
-func UnitID(name string) framehost.UnitID { return framehost.UnitID(unitPrefix + name) }
+func UnitID(name string) frame.UnitID { return frame.UnitID(unitPrefix + name) }
 
-func UnitName(id framehost.UnitID) (string, bool) { return strings.CutPrefix(string(id), unitPrefix) }
+func UnitName(id frame.UnitID) (string, bool) { return strings.CutPrefix(string(id), unitPrefix) }
 
 func RequirementSlot(contribution, requirement string) string {
 	return contribution + "/" + requirement

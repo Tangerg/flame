@@ -95,7 +95,7 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	fixture := poMCPOpen(t, cfg)
 	api := fixture.api
 	ctx := t.Context()
-	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	run := func(label string) {
 		t.Helper()
 		phase.Add(1)
@@ -361,7 +361,7 @@ func TestDeferredCatalogSurvivesWaitingRestoreUnchanged(t *testing.T) {
 	})}
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)
 	}

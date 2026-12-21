@@ -1,7 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
 import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
-import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import type { RespondRunRequest } from "@flame/runtime-client/wire";
 import {
   type AgentRunView,
@@ -70,10 +69,7 @@ export interface RunCancellationAccess {
   subscribe(listener: () => void): () => void;
 }
 
-export type SendAgentInputAction = (
-  input: DraftPart[],
-  options?: AgentRunStartOptions,
-) => Promise<AgentInputSettlement> | null;
+export type SendAgentInputAction = (input: DraftPart[]) => Promise<AgentInputSettlement> | null;
 
 export type RetryOpeningAction = (
   command: AgentOpeningCommand,
@@ -85,18 +81,22 @@ export type RespondAction = (
   onStartError?: () => void,
 ) => boolean;
 
+export interface AgentSessionActions {
+  readonly send: SendAgentInputAction;
+  readonly stop: StopCurrentRootRunAction;
+  readonly respond: RespondAction;
+  readonly retryOpening: RetryOpeningAction;
+  readonly cancellation: RunCancellationAccess;
+}
+
 export interface AgentSessionViewEntry {
   view: AgentSessionView;
   viewEpoch: bigint;
   viewRevision: bigint;
   hasAuthoritativeSnapshot: boolean;
-  stop: StopCurrentRootRunAction | null;
-  send: SendAgentInputAction | null;
-  respond: RespondAction | null;
+  actions: AgentSessionActions | null;
   synchronize: SynchronizeSessionAction | null;
-  cancellation: RunCancellationAccess | null;
   openingCommands: readonly AgentOpeningCommand[];
-  retryOpening: RetryOpeningAction | null;
 }
 
 export function isEmptySession(entry: AgentSessionViewEntry | undefined): boolean {
@@ -138,6 +138,7 @@ export interface AgentSessionViewPort {
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];
   useSessionEmpty(sessionId: string): boolean;
+  useHistoryId(): string | null;
   useEarlierHistoryCursor(): string | null;
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];

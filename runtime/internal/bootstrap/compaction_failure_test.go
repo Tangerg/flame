@@ -42,9 +42,9 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	ctx := t.Context()
 	endpoint := host.Endpoint()
 	options := protocol.CommandOptions{}
-	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
+	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "truncated compaction summary",
-	}, protocol.CommandOptions{IdempotencyKey: "compaction-test-create-session"})
+	}}, protocol.CommandOptions{IdempotencyKey: "compaction-test-create-session"})
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}

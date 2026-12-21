@@ -9,10 +9,10 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { bindComponent, mount, type Mounted } from "@frame/sdk/react";
+import { bindComponent, mount, type Mounted } from "@frame/runtime/react";
 import type { Service } from "@frame/sdk";
-import type { ObjectRef } from "@frame/sdk/protocol";
-import { type Use } from "@frame/sdk/browser";
+import type { ObjectRef } from "@frame/runtime/protocol";
+import { type Use } from "@frame/runtime/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
 import type {
   ComponentContext,

@@ -38,11 +38,11 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
-	empty := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "needs a provider"}, fixtureCommandKey("without-provider")).(*protocol.SessionInfo)
+	empty := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "needs a provider"}}, fixtureCommandKey("without-provider")).(*protocol.SessionInfo)
 	start := protocol.StartRunRequest{Target: existingTarget(empty), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Use the configured provider."}}}
 	r.mustFail(delivery.RunsStart, start, "start-without-provider", protocol.ErrModelUnavailable)
 	installed := activateModelProviders(r)
-	historical := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "historical session"}, fixtureCommandKey("with-provider")).(*protocol.SessionInfo)
+	historical := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "historical session"}}, fixtureCommandKey("with-provider")).(*protocol.SessionInfo)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-provider"))
 	start.Target = existingTarget(historical)
 	r.mustFail(delivery.RunsStart, start, "start-without-enabled-provider", protocol.ErrModelUnavailable)
@@ -58,7 +58,7 @@ func TestInstalledModelProviderAbsenceAndDisablementLeaveManagementAvailable(t *
 		t.Fatalf("provider withdrawal removed sessions: %v", expected)
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-provider-again"))
-	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "enabled again"}, "with-reenabled-provider")
+	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "enabled again"}}, "with-reenabled-provider")
 }
 
 func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpoint(t *testing.T) {
@@ -110,7 +110,7 @@ func TestInstalledModelProviderRestartsWaitingRunWithOriginalCredentialsAndEndpo
 		r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, "openai-compatible").Version, Provider: "openai-compatible", BaseURL: protocol.Set(endpoint), Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: &key}}, command)
 	}
 	configure(original.URL, "original-key", fixtureCommandKey("configure-original"))
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "original provider"}, fixtureCommandKey("create-original")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "original provider"}}, fixtureCommandKey("create-original")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "ask before continuing", fixtureCommandKey("start-original"))
 	waiting := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if waiting.Status != protocol.RunStatusWaiting || calls.Load() != 1 {
@@ -138,7 +138,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	cfg.modelProviders = nil
 	r := poMCPOpen(t, cfg)
 	first := activateModelProviders(r)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Work with the available provider"}, fixtureCommandKey("provider-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Work with the available provider"}}, fixtureCommandKey("provider-session")).(*protocol.SessionInfo)
 	other := r.installAndInspect(filepath.Join(firstPartyPackages, "providers"), fixtureCommandKey("other-install"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(other.ID, true), fixtureCommandKey("other-enable"))
 	r.must(delivery.BindingsChoose, r.choose(extension.ModelProviderRole("openai"), other.ID, "model-provider"), fixtureCommandKey("other-openai"))
@@ -209,7 +209,7 @@ func TestModelEndpointAccountingFollowsDispatchEvidence(t *testing.T) {
 			ctx := t.Context()
 			wantDispatch := test.wantSteps != 0
 			priorExchanges := exchanges.Load()
-			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: test.name})
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -285,7 +285,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 		BaseURL:    protocol.Set(upstream.URL),
 	}, fixtureCommandKey("configure-provider"))
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Mismatched stream receipt"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Mismatched stream receipt"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestRejectedModelConstructionReleasesItsInstalledHandle(t *testing.T) {
 		BaseURL:    protocol.Set(upstream.URL),
 	}, fixtureCommandKey("configure-provider"))
 	ctx := t.Context()
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Rejected provider construction"})
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Rejected provider construction"}})
 	if err != nil {
 		t.Fatal(err)
 	}

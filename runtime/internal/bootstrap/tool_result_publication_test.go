@@ -104,9 +104,9 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	host := poMCPOpen(t, cfg)
 	api := host.api
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, source), Title: "Offloaded Tool result",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

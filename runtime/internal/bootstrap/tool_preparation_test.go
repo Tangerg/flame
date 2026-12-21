@@ -47,7 +47,7 @@ func TestPlanWorkflowAuthoringAndWithdrawal(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "plans"))
 	requireDisconnectedBackend(t, r, installed.ID)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,9 +96,9 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	activateHookProvider(t, api)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "tool preparation failure",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

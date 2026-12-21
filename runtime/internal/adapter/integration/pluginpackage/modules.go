@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 )
 
 type moduleGraph struct {

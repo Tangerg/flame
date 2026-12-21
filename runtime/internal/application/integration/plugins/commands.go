@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

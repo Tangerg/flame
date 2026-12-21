@@ -26,7 +26,7 @@ import {
   resultsByMessage,
   type TurnResults,
 } from "@/features/chat/message/application/turnResults";
-import { TranscriptStreams } from "./markdown/MarkdownMessage";
+import { markdownStreamId, TranscriptStreams } from "./markdown/MarkdownMessage";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
@@ -43,7 +43,7 @@ interface Props {
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
   maintainScrollAtEndThreshold?: number;
-  onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
+  onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
 }
 
 function DaySeparator({ createdAt }: { createdAt?: string }) {
@@ -202,8 +202,9 @@ export function MessageTranscript({
     const initial = new Map<string, StreamPacer>();
     for (const row of rows) {
       for (const block of row.message.blocks) {
-        if (block.kind === "text" && block.status === "running" && block.itemId)
-          initial.set(block.itemId, new StreamPacer(block.text, true));
+        if (block.kind !== "text" || block.status !== "running") continue;
+        const id = markdownStreamId(block.itemId, block.assistant);
+        if (id) initial.set(id, new StreamPacer(block.text, true));
       }
     }
     return initial;

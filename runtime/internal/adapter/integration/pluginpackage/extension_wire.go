@@ -61,6 +61,7 @@ type wireComponent struct {
 	Contribution    *plugin.ContributionID       `json:"contribution,omitzero"`
 	Material        *string                      `json:"material,omitzero"`
 	SettingsIntent  *string                      `json:"settingsIntent,omitzero"`
+	TaskCatalog     bool                         `json:"taskCatalog,omitzero"`
 	InlineResult    bool                         `json:"inlineResult,omitzero"`
 }
 

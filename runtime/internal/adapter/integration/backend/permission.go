@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -14,7 +15,7 @@ var errBindingNotAccepted = fmt.Errorf("backend: original binding has no accepte
 
 type catalogBindings interface {
 	AcceptedBinding(context.Context, framevalue.Digest) (framehost.BindingSnapshot, bool, error)
-	RetainedBindingsForUnits(context.Context, []framehost.UnitRef) ([]framehost.BindingSnapshot, error)
+	RetainedBindingsForUnits(context.Context, []frame.UnitRef) ([]framehost.BindingSnapshot, error)
 }
 
 type CatalogPermission struct {

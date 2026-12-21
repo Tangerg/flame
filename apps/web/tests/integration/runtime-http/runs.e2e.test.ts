@@ -480,7 +480,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     const signal = AbortSignal.timeout(15_000);
     const observed = await fixture.client.sessions.watch({ sessionId }, signal);
     expect(observed.result.kind).toBe("snapshot");
-    const chunks = ["火", "🔥", " done"];
+    const chunks = [...Array.from({ length: 512 }, () => "火🔥"), " done"];
     const gate = createProviderGate("E2E_UTF8_PREVIEW", { textChunks: chunks });
     fixture.providerGate = gate;
     const read = async () => {
@@ -499,6 +499,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         }
         if (previewEnd && previewEnd.itemId === item) {
           expect(previewEnd.reason).toBe("settled");
+          expect(published).toBe(true);
           settled = true;
         }
         if (change) {

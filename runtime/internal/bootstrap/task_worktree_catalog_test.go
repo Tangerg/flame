@@ -123,7 +123,7 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	}
 	expectSessionBarrier := func(key string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: key}, key).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: key}}, key).(*protocol.SessionInfo)
 		event := expect(protocol.TopicSessions)
 		if event.Invalidate.Ref == nil || *event.Invalidate.Ref != (protocol.Ref{Type: "Session", ID: session.ID}) {
 			t.Fatalf("session notification = %+v; want %s", event, session.ID)

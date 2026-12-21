@@ -48,7 +48,7 @@ func TestStartupRecoveryPreservesALiveModelEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Live endpoint during startup"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Live endpoint during startup"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -179,7 +179,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	}
 	server := installedServerKey(installed.ID, "reviews")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Review example"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Review example"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	start := func() string {
 		t.Helper()
 		step := phase.Load()

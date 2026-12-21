@@ -12,8 +12,8 @@ import (
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 func run(ctx context.Context, data string) (returned error) {

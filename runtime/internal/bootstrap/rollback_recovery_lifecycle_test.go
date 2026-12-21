@@ -26,9 +26,9 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	}
 	host, api, stores := openProtocolRuntime(t, newReplyStub("ok"))
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "file rollback receipt",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,9 +158,9 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	ctx := t.Context()
 
 	first, api, stores := openProtocolRuntime(t, model)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "rollback recovery",
-	})
+	}})
 	if err != nil {
 		t.Fatalf("sessions.create: %v", err)
 	}

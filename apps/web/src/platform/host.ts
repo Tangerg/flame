@@ -38,5 +38,6 @@ export interface ClientHost {
   requestNotificationAuthorization(): Promise<NotificationAuthorization>;
   sendNotification(notification: ClientNotification): Promise<boolean>;
   onNotificationOpened(listener: (target: string) => void): Promise<() => void>;
+  guardWindowExit?(listener: (proceed: () => Promise<void>) => void): Promise<() => void>;
   onReferenceLink?(listener: (link: URL) => void): Promise<() => void>;
 }

@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 
@@ -17,9 +16,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/sdk/go"
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -34,11 +33,13 @@ type Config struct {
 
 type Service struct {
 	config   Config
-	contract framehost.ContractRef
-	// Frame owns liveness. Keep only the Flame context attached to each original grant.
-	mu         sync.Mutex
-	bindings   map[string]pluginbrowser.Binding
-	protection map[obligation]struct{}
+	contract frame.ContractRef
+	mu       sync.Mutex
+	bindings map[string]pluginbrowser.Binding
+	// Frame fences scope generations. The execution can still owe a proof
+	// after every Use (and its associated Flame context) has been released.
+	executionScopes map[string]framebrowser.ScopeRef
+	protection      map[obligation]struct{}
 }
 
 func New(config Config) (*Service, error) {
@@ -52,7 +53,12 @@ func New(config Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{config: config, contract: contract.Ref(), bindings: make(map[string]pluginbrowser.Binding)}, nil
+	return &Service{
+		config:          config,
+		contract:        contract.Ref(),
+		bindings:        make(map[string]pluginbrowser.Binding),
+		executionScopes: make(map[string]framebrowser.ScopeRef),
+	}, nil
 }
 
 func validControlEndpoint(raw string) bool {
@@ -109,7 +115,7 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 			return empty, pluginbrowser.ErrComponent
 		}
 	}
-	plan, contribution, err := s.config.Registry.ComponentPlan(ctx, request.Realm, request.Installation, request.Digest, request.Component, request.Context.Scope)
+	plan, entry, err := s.config.Registry.ComponentPlan(ctx, request.Realm, request.Installation, request.Digest, request.Component, request.Context.Scope)
 	if err != nil {
 		return empty, consumerError(err)
 	}
@@ -118,11 +124,13 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 	if err != nil {
 		return empty, consumerError(err)
 	}
+	s.mu.Lock()
 	if err := s.config.Bridge.ValidateUse(ctx, token, grant); err != nil {
+		s.mu.Unlock()
 		return empty, consumerError(err)
 	}
-	s.mu.Lock()
-	s.bindings[grant.ID] = pluginbrowser.Binding{ComponentRequest: request, Contribution: contribution, Grant: grant}
+	s.executionScopes[grant.Execution.ID] = grant.ScopeRef
+	s.bindings[grant.ID] = pluginbrowser.Binding{ComponentRequest: request, Contribution: entry.Contribution, TaskCatalog: entry.TaskCatalog, Grant: grant}
 	s.mu.Unlock()
 	s.changed()
 	return grant, nil
@@ -148,7 +156,9 @@ func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, er
 			return pluginbrowser.Binding{}, plugin.ErrStale
 		}
 		lineage = append(lineage, current.Installation.String(), current.Digest.String(), current.Component.String())
+		// A child export runs under the root's access profile, never its own wider one.
 		binding.Effective = current.Context
+		binding.TaskCatalog = current.TaskCatalog
 		id = current.ParentUseID
 	}
 	if binding.Grant.ID == "" {
@@ -252,6 +262,11 @@ func (s *Service) reconcile(ctx context.Context) (bool, error) {
 			delete(s.bindings, id)
 		}
 	}
+	for id := range s.executionScopes {
+		if _, ok := next[obligation{execution: id}]; !ok {
+			delete(s.executionScopes, id)
+		}
+	}
 	changed := !maps.Equal(s.protection, next)
 	s.protection = next
 	return changed, nil
@@ -262,7 +277,7 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 	if err != nil {
 		return nil, err
 	}
-	fences := make(map[framehost.RealmID][]framebrowser.ScopeRef)
+	fences := make(map[framehost.RealmID]map[framebrowser.ScopeRef]struct{})
 	for _, row := range rows {
 		if _, known := fences[row.Realm]; known {
 			continue
@@ -279,19 +294,24 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 		if err != nil {
 			return nil, err
 		}
-		fences[row.Realm] = poll.Fences
+		scopes := make(map[framebrowser.ScopeRef]struct{}, len(poll.Fences))
+		for _, scope := range poll.Fences {
+			scopes[scope] = struct{}{}
+		}
+		fences[row.Realm] = scopes
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	closing := make(map[string]bool)
-	for _, row := range rows {
-		if binding, ok := s.bindings[row.UseID]; ok && slices.Contains(fences[row.Realm], binding.Grant.ScopeRef) {
-			closing[row.ExecutionID] = true
-		}
-	}
 	result := make([]pluginbrowser.Retention, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, pluginbrowser.Retention{Retention: row, Closing: closing[row.ExecutionID], Unconfirmed: fences[row.Realm] == nil})
+		scopes := fences[row.Realm]
+		scope, known := s.executionScopes[row.ExecutionID]
+		_, closing := scopes[scope]
+		result = append(result, pluginbrowser.Retention{
+			Retention:   row,
+			Closing:     known && closing,
+			Unconfirmed: scopes == nil || (!known && len(scopes) > 0),
+		})
 	}
 	return result, nil
 }

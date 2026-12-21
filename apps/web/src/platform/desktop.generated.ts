@@ -63,6 +63,10 @@ interface WindowChrome {
   measured: boolean;
 }
 
+interface WindowExitRequest {
+  id: string;
+}
+
 const DesktopBootstrapSchema: z.ZodType<DesktopBootstrap> = z.strictObject({
   localRuntime: z.lazy(() => LocalRuntimeConnectionSchema),
 });
@@ -123,9 +127,14 @@ const WindowChromeSchema: z.ZodType<WindowChrome> = z.strictObject({
   measured: z.boolean(),
 });
 
+export const WindowExitRequestSchema: z.ZodType<WindowExitRequest> = z.strictObject({
+  id: z.string(),
+});
+
 export const NotificationOpenedEvent = "desktop:notification-opened";
 export const PreviewChangedEvent = "desktop:preview-changed";
 export const ViewLinkAvailableEvent = "desktop:view-link-available";
+export const WindowExitRequestedEvent = "desktop:window-exit-requested";
 
 export interface DesktopHostMethods {
   AppendFileSave: { args: [id: string, offset: number, encoded: string]; result: void };
@@ -133,8 +142,10 @@ export interface DesktopHostMethods {
   Bootstrap: { args: []; result: DesktopBootstrap };
   CancelFileSave: { args: [id: string]; result: void };
   ChooseWorkingDirectory: { args: []; result: string };
+  ContinueWindowExit: { args: [id: string]; result: void };
   ControlBrowserPreview: { args: [id: string, command: PreviewCommand, value: string]; result: void };
   FinishFileSave: { args: [id: string]; result: void };
+  GuardWindowExit: { args: []; result: void };
   NotificationAuthorization: { args: []; result: NotificationAuthorization };
   OpenBrowserPreview: { args: []; result: string };
   OpenPath: { args: [path: string]; result: void };
@@ -180,6 +191,11 @@ export const DesktopMethods: {
     args: z.tuple([]),
     result: z.string(),
   },
+  ContinueWindowExit: {
+    name: "main.DesktopHost.ContinueWindowExit",
+    args: z.tuple([z.string()]),
+    result: z.strictObject({}).transform(() => undefined),
+  },
   ControlBrowserPreview: {
     name: "main.DesktopHost.ControlBrowserPreview",
     args: z.tuple([z.string(), z.lazy(() => PreviewCommandSchema), z.string()]),
@@ -188,6 +204,11 @@ export const DesktopMethods: {
   FinishFileSave: {
     name: "main.DesktopHost.FinishFileSave",
     args: z.tuple([z.string()]),
+    result: z.strictObject({}).transform(() => undefined),
+  },
+  GuardWindowExit: {
+    name: "main.DesktopHost.GuardWindowExit",
+    args: z.tuple([]),
     result: z.strictObject({}).transform(() => undefined),
   },
   NotificationAuthorization: {

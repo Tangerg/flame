@@ -289,7 +289,7 @@ func (o *observedInteractionTool) attributedInvocation(
 	if err != nil {
 		return interaction.ToolInvocation{}, interaction.ToolAttribution{}, err
 	}
-	attribution, err := o.session.toolAttribution(tree.log, invocation.ProgramRef(), invocation.EffectID())
+	attribution, err := o.session.toolAttribution(tree, invocation.ProgramRef(), invocation.EffectID())
 	return invocation, attribution, err
 }
 

@@ -29,6 +29,18 @@ The client saves the selected address and registration together. Enter the
 token again after restarting or switching away. The HTTP connection verifies
 that each request reaches the registered store.
 
+Session observation can resume after a Runtime restart while installed
+components still require a new document. Frame revalidates the original
+executions against their authority. If it returns `cleanupOnly`, the window
+keeps the transcript and offers **Reload window** to open a new Realm.
+The old Realm can finish cleanup but cannot originate new component work.
+
+A controlled reload waits for the original document to seal access and
+deliver Frame exit proofs. On an external reload or tab close the client
+starts retirement at page exit, but the browser can terminate the document
+before it finishes. `plugins.retention` still lists outstanding obligations.
+A later login cannot release them on behalf of the previous document.
+
 ## Approval modes
 
 The composer shows the current session's approval mode. Open its menu to

@@ -1,4 +1,3 @@
-import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import {
   type SlashCommandContext,
   type SlashCommandHandler,
@@ -13,7 +12,6 @@ interface GoalComposerCommandDependencies {
   getActiveSessionId(): string | null;
   readGoal(sessionId: string): GoalMaterial | undefined;
   canStart(existing: GoalMaterial["current"]): boolean;
-  runOptions(sessionId: string): AgentRunStartOptions;
   captureStart(): (input: StartObjective) => Promise<void>;
   prepareObjective(): void;
   reportUnavailable(): void;
@@ -65,19 +63,14 @@ function submitGoalCommand(
   if (!admitted) return;
   const { sessionId, existing, historyId } = admitted;
 
-  let input: StartObjective;
-  try {
-    input = captureStartObjective(
-      sessionId,
-      historyId,
-      objective,
-      dependencies.runOptions(sessionId),
-      existing,
-    );
-  } catch (error) {
-    if (!dependencies.retired(error)) dependencies.reportStartError(error);
-    return;
-  }
+  const input: StartObjective = {
+    sessionId,
+    historyId,
+    objective,
+    ...(existing
+      ? { replace: { sessionId, historyId, goalId: existing.goalId, version: existing.version } }
+      : {}),
+  };
   const startCommand = dependencies.captureStart();
   const start = (complete: CompleteGoalSubmission) => {
     void startGoal(complete, dependencies, startCommand, context, input);
@@ -88,24 +81,6 @@ function submitGoalCommand(
   }
   const complete = owner.begin(sessionId);
   if (complete) start(complete);
-}
-
-function captureStartObjective(
-  sessionId: string,
-  historyId: string,
-  objective: string,
-  { provider, model, reasoningEffort }: AgentRunStartOptions,
-  existing: GoalMaterial["current"],
-): StartObjective {
-  return {
-    sessionId,
-    historyId,
-    objective,
-    ...(existing
-      ? { replace: { sessionId, historyId, goalId: existing.goalId, version: existing.version } }
-      : {}),
-    ...(provider && model ? { model: { provider, model, reasoningEffort } } : {}),
-  };
 }
 
 async function startGoal(

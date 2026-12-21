@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft, source project.BackgroundSource) error {

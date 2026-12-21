@@ -8,6 +8,7 @@ import (
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -19,9 +20,9 @@ type launchMaterial struct {
 
 // HTTP field values are octets. JSON strings cannot preserve every admitted credential.
 type httpGrant struct {
-	URL           string            `json:"url"`
-	Authorization []byte            `json:"authorization"`
-	Headers       map[string][]byte `json:"headers"`
+	URL           string     `json:"url"`
+	Authorization grantSlot  `json:"authorization"`
+	Headers       grantSlots `json:"headers"`
 }
 
 // A nil Env inherits the parent environment and an empty one supplies none, so the
@@ -32,38 +33,80 @@ type stdioGrant struct {
 	Command              string            `json:"command"`
 	ExecutionEnvironment string            `json:"executionEnvironment"`
 	Args                 []string          `json:"args"`
-	Env                  map[string]string `json:"env"`
+	Env                  grantSlots        `json:"env"`
 	Dir                  string            `json:"dir"`
 }
 
-func encodeStdioGrant(connection mcpserver.StdioConnection) *stdioGrant {
-	return &stdioGrant{Program: connection.Program, WorkspaceID: connection.WorkspaceID, Command: connection.Command, ExecutionEnvironment: connection.ExecutionEnvironment, Args: connection.Args, Env: connection.Env, Dir: connection.Dir}
+type grantSlot struct {
+	Reference string `json:"reference,omitzero"`
+	Bytes     []byte `json:"bytes,omitzero"`
 }
 
-func (g stdioGrant) connection() mcpserver.StdioConnection {
-	return mcpserver.StdioConnection{Program: g.Program, WorkspaceID: g.WorkspaceID, Command: g.Command, ExecutionEnvironment: g.ExecutionEnvironment, Args: g.Args, Env: g.Env, Dir: g.Dir}
+type grantSlots map[string]grantSlot
+
+func encodeGrantSlot(v secret.Value) grantSlot {
+	if id := v.ReferenceID(); id != "" {
+		return grantSlot{Reference: id}
+	}
+	return grantSlot{Bytes: []byte(v.Literal())}
+}
+
+func (slot grantSlot) restore(registry secret.Registry) (secret.Value, error) {
+	if slot.Reference != "" {
+		if slot.Bytes != nil {
+			return secret.Value{}, mcpserver.ErrInvalidSecret
+		}
+		return registry.Reference(slot.Reference), nil
+	}
+	return secret.Plain(string(slot.Bytes)), nil
+}
+
+func encodeGrantSlots(values mcpserver.Slots) grantSlots {
+	if values == nil {
+		return nil
+	}
+	slots := make(grantSlots, len(values))
+	for key, value := range values {
+		slots[key] = encodeGrantSlot(value)
+	}
+	return slots
+}
+
+func (slots grantSlots) restore(registry secret.Registry) (mcpserver.Slots, error) {
+	if slots == nil {
+		return nil, nil
+	}
+	values := make(mcpserver.Slots, len(slots))
+	for key, slot := range slots {
+		value, err := slot.restore(registry)
+		if err != nil {
+			return nil, err
+		}
+		values[key] = value
+	}
+	return values, nil
+}
+
+func encodeStdioGrant(connection mcpserver.StdioConnection) *stdioGrant {
+	return &stdioGrant{Program: connection.Program, WorkspaceID: connection.WorkspaceID, Command: connection.Command, ExecutionEnvironment: connection.ExecutionEnvironment, Args: connection.Args, Env: encodeGrantSlots(connection.Env), Dir: connection.Dir}
+}
+
+func (g stdioGrant) connection(registry secret.Registry) (mcpserver.StdioConnection, error) {
+	env, err := g.Env.restore(registry)
+	return mcpserver.StdioConnection{Program: g.Program, WorkspaceID: g.WorkspaceID, Command: g.Command, ExecutionEnvironment: g.ExecutionEnvironment, Args: g.Args, Env: env, Dir: g.Dir}, err
 }
 
 func encodeHTTPGrant(connection mcpserver.HTTPConnection) *httpGrant {
-	grant := &httpGrant{URL: connection.URL, Authorization: []byte(connection.Authorization)}
-	if connection.Headers != nil {
-		grant.Headers = make(map[string][]byte, len(connection.Headers))
-		for name, value := range connection.Headers {
-			grant.Headers[name] = []byte(value)
-		}
-	}
-	return grant
+	return &httpGrant{URL: connection.URL, Authorization: encodeGrantSlot(connection.Authorization), Headers: encodeGrantSlots(connection.Headers)}
 }
 
-func (g httpGrant) connection() mcpserver.HTTPConnection {
-	connection := mcpserver.HTTPConnection{URL: g.URL, Authorization: string(g.Authorization)}
-	if g.Headers != nil {
-		connection.Headers = make(map[string]string, len(g.Headers))
-		for name, value := range g.Headers {
-			connection.Headers[name] = string(value)
-		}
+func (g httpGrant) connection(registry secret.Registry) (mcpserver.HTTPConnection, error) {
+	auth, err := g.Authorization.restore(registry)
+	if err != nil {
+		return mcpserver.HTTPConnection{}, err
 	}
-	return connection
+	headers, err := g.Headers.restore(registry)
+	return mcpserver.HTTPConnection{URL: g.URL, Authorization: auth, Headers: headers}, err
 }
 
 func encodeLaunchMaterial(server mcpserver.Server) ([]byte, error) {
@@ -108,7 +151,7 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 			}
 			proposal = &value
 		}
-		grant, err := decodeLaunchMaterial(body, name)
+		grant, err := decodeLaunchMaterial(body, name, m.registry)
 		if err != nil {
 			return mcpapp.LaunchGrant{}, false, err
 		}
@@ -117,19 +160,23 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 	})
 }
 
-func decodeLaunchMaterial(body []byte, name mcpserver.ServerName) (mcpapp.LaunchGrant, error) {
+func decodeLaunchMaterial(body []byte, name mcpserver.ServerName, registry secret.Registry) (mcpapp.LaunchGrant, error) {
 	var material launchMaterial
 	if err := json.Unmarshal(body, &material, json.RejectUnknownMembers(true)); err != nil {
 		return mcpapp.LaunchGrant{}, err
 	}
 	var connection mcpserver.Connection
+	var err error
 	switch {
 	case material.HTTP != nil && material.Process == nil:
-		connection = material.HTTP.connection()
+		connection, err = material.HTTP.connection(registry)
 	case material.Process != nil && material.HTTP == nil:
-		connection = material.Process.connection()
+		connection, err = material.Process.connection(registry)
 	default:
 		return mcpapp.LaunchGrant{}, errors.New("mcp: invalid stored launch grant")
+	}
+	if err != nil {
+		return mcpapp.LaunchGrant{}, err
 	}
 	if err := (mcpserver.Server{Source: mcpserver.UserSource(), Name: name, Connection: connection}).Validate(); err != nil {
 		return mcpapp.LaunchGrant{}, err

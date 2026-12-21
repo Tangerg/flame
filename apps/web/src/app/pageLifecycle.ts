@@ -1,3 +1,35 @@
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
+import { t } from "@/lib/i18n/index";
+
+export function prepareWindowExit(
+  proceed: () => Promise<void>,
+  hasUnconfirmedDrafts: () => boolean,
+  closePlugins: () => Promise<void>,
+  messages: NotificationFeed,
+) {
+  const leave = () => {
+    void proceed().catch((error: unknown) => {
+      console.error("[desktop] window action failed:", error);
+      messages.show({ level: "error", message: t("window.exit.failed") });
+    });
+  };
+  const confirm = (message: string, run: () => void) =>
+    messages.show({
+      level: "warn",
+      message,
+      lifetime: "persistent",
+      action: { label: t("window.exit.proceed"), run },
+    });
+  const retire = () => {
+    void closePlugins().then(leave, (error: unknown) => {
+      console.error("[desktop] plugin exit was not confirmed:", error);
+      confirm(t("window.exit.unconfirmed"), leave);
+    });
+  };
+  if (hasUnconfirmedDrafts()) confirm(t("window.exit.drafts"), retire);
+  else retire();
+}
+
 export function bindClientPageLifecycle(
   view: Window,
   retire: () => void,

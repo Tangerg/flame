@@ -1,4 +1,4 @@
-import { type ComposerModelPreference } from "@/features/composer/application/state";
+import type { SessionModel } from "@flame/runtime-client/wire";
 interface ComposerModelOption {
   id: string;
   provider: string;
@@ -15,35 +15,19 @@ interface ResolvedComposerModelSelection<T extends ComposerModelOption> {
 
 export function resolveComposerModelSelection<T extends ComposerModelOption>(
   models: readonly T[],
-  preference: ComposerModelPreference | undefined,
-  activeSessionSelection: ComposerModelPreference | null | undefined,
+  selection: SessionModel | null | undefined,
 ): ResolvedComposerModelSelection<T> | undefined {
-  if (preference) {
-    const preferred = models.find(
-      (candidate) =>
-        candidate.provider === preference.provider && candidate.id === preference.model,
-    );
-    return {
-      provider: preference.provider,
-      modelId: preference.model,
-      model: preferred,
-      reasoningEffort: preference.reasoningEffort,
-    };
-  }
-  if (activeSessionSelection === undefined) return undefined;
+  if (selection === undefined) return undefined;
   // A Session override may name a provider alias absent from discovery.
-  if (activeSessionSelection !== null) {
+  if (selection !== null) {
     const sessionModel = models.find(
-      (candidate) =>
-        candidate.provider === activeSessionSelection.provider &&
-        candidate.id === activeSessionSelection.model,
+      (candidate) => candidate.provider === selection.provider && candidate.id === selection.model,
     );
     return {
-      provider: activeSessionSelection.provider,
-      modelId: activeSessionSelection.model,
+      provider: selection.provider,
+      modelId: selection.model,
       model: sessionModel,
-      reasoningEffort:
-        activeSessionSelection.reasoningEffort ?? sessionModel?.reasoningLevelOrDefault(),
+      reasoningEffort: selection.reasoningEffort ?? sessionModel?.reasoningLevelOrDefault(),
     };
   }
   const runtimeDefault = models.find((candidate) => candidate.default);

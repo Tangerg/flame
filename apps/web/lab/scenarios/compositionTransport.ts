@@ -10,7 +10,7 @@ import {
   type LocalPlan,
   type ReadyReport,
   type UseGrant,
-} from "@frame/sdk/protocol";
+} from "@frame/runtime/protocol";
 
 export async function createCompositionTransport(
   installation: PluginInstallation,

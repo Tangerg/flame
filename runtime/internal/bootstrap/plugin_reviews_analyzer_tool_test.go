@@ -33,7 +33,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 	server := installedServerKey(reviews.ID, "reviews")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Analyzer tool entry"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Analyzer tool entry"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Analyze the open review", fixtureCommandKey("analyze-start"))
 	r.respond(r.reviewApproval(runID), fixtureCommandKey("analyze-approved"))
 

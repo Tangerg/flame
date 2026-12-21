@@ -62,7 +62,7 @@ export function PendingRunOpenings() {
         </Disclosure>
       </div>
       <Button
-        onClick={() => agentAccess.view.getSession(sessionId)?.retryOpening?.(command)}
+        onClick={() => agentAccess.view.getSession(sessionId)?.actions?.retryOpening(command)}
         variant="ghost"
         size="sm"
       >

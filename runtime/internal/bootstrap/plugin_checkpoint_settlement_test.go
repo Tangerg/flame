@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
@@ -33,7 +33,7 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 	id := new(installedServerKey(installed.ID, "memory"))
 	r.poMCPTools(id, memoryToolsReady)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Finish an admitted checkpoint"}, fixtureCommandKey("checkpoint-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Finish an admitted checkpoint"}}, fixtureCommandKey("checkpoint-session")).(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	openingChanges := observeBefore(t, t.Context(), r.api, session.ID)

@@ -3,7 +3,10 @@ import type { VisualAgentState } from "./agentFixtureStates";
 import { createElement } from "react";
 import { type PluginComponent } from "@flame/component-sdk";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { InstalledComponent, RenderingComponent } from "@/features/plugins/ui/InstalledComponent";
+import {
+  InstalledComposerStatus,
+  RenderingComponent,
+} from "@/features/plugins/ui/InstalledComponent";
 import { InstalledTranscriptRail } from "@/features/plugins/ui/InstalledTranscriptRail";
 import { InstalledTranscriptSearch } from "@/features/plugins/ui/InstalledTranscriptSearch";
 import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
@@ -186,38 +189,7 @@ function visualConversationExtensions(
   });
 }
 
-function visualPlanProgress(
-  client: FlameClient,
-  snapshot: RuntimeAgentSessionSnapshot,
-  time: string,
-) {
-  const status = { done: "completed", active: "in_progress", pending: "pending" } as const;
-  const runtime: FlameClient = {
-    ...client,
-    plans: {
-      get: async ({ sessionId }) =>
-        snapshot.plan
-          ? {
-              sessionId,
-              id: "visual-plan",
-              version: snapshot.plan.version,
-              author: {
-                installationId: "visual",
-                release: "visual",
-                contributionId: "plan-workflow",
-                contract: "flame.plan-workflow.v1",
-                contractDigest: "1".repeat(64),
-              },
-              updatedAt: time,
-              steps: snapshot.plan.steps.map(({ id, text, status: step }) => ({
-                id,
-                description: text,
-                status: status[step],
-              })),
-            }
-          : null,
-    },
-  };
+function visualPlanProgress(runtime: FlameClient) {
   return definePlugin({
     name: "flame.visual.plan-progress",
     setup(ctx) {
@@ -225,10 +197,9 @@ function visualPlanProgress(
       contributeLayout(ctx.contributions, "composer.status", {
         id: "plan-progress",
         component: () =>
-          createElement(InstalledComponent, {
+          createElement(InstalledComposerStatus, {
             ...sources,
             entry: PlanProgress,
-            scope: "session",
             placement: "composerStatus",
           }),
       });
@@ -248,10 +219,13 @@ function visualSession(
     favorite: false,
     title: `Agent · ${state}`,
     status: root && root.status !== "finished" ? root.status : "idle",
-    defaultModel: {
-      provider: VISUAL_MODELS[0]!.provider,
-      model: VISUAL_MODELS[0]!.model,
-      reasoningEffort: VISUAL_MODELS[0]!.capabilities.defaultEffort,
+    defaults: {
+      version: "visual_defaults",
+      model: {
+        provider: VISUAL_MODELS[0]!.provider,
+        model: VISUAL_MODELS[0]!.model,
+        reasoningEffort: VISUAL_MODELS[0]!.capabilities.defaultEffort,
+      },
     },
     workspace: {
       id: VISUAL_WORKSPACE_ID,
@@ -306,11 +280,21 @@ function visualAgentRuntimeGateway(
       pending.addEventListener("change", notify);
       return () => pending.removeEventListener("change", notify);
     },
-    createSession: async ({ cwd, workspaceId, projectId }) => {
+    setSessionModel: async ({ sessionId, version, model }) => {
+      const session = sessions.get(sessionId);
+      if (!session || session.defaults?.version !== version)
+        throw new Error("Visual defaults changed");
+      sessions.set(sessionId, {
+        ...session,
+        defaults: { ...session.defaults, version: crypto.randomUUID(), model },
+      });
+    },
+    createSession: async ({ cwd, workspaceId, projectId, model }) => {
       if (workspaceId && workspaceId !== initial.workspace.id)
         throw new Error("This scenario has no task workspaces");
       sessions.set(initial.id, {
         ...initial,
+        defaults: { version: crypto.randomUUID(), model },
         projectId,
         workspace: { ...initial.workspace, path: cwd ?? initial.workspace.path },
       });
@@ -566,13 +550,6 @@ function seedComposer(
   state: VisualAgentState,
   fileListState: VisualFileListState | undefined,
 ) {
-  const model = VISUAL_MODELS[0]!;
-  const reasoningEffort = model.capabilities.defaultEffort;
-  composer.setModel({
-    provider: model.provider,
-    model: model.model,
-    ...(reasoningEffort ? { reasoningEffort } : {}),
-  });
   if (state === "idle" && !fileListState) return;
   composer.replaceDraft([{ kind: "text", text: seededDraft(state, fileListState) }]);
 }
@@ -690,7 +667,7 @@ export async function installVisualAgentFixture(
       visual.installedPlugins.access.workflows,
       visual.messages,
     ),
-    visualPlanProgress(runtimeClient(), snapshot, initial.time),
+    visualPlanProgress(runtimeClient()),
     subagentsView,
     ...createToolRenderingPlugins(visual.workspace.access, visual.messages),
     await visualRenderers(runtimeClient, state === "genui-report" && !withoutPlugins.has("genui")),
@@ -715,63 +692,8 @@ export async function installVisualAgentFixture(
   const store = visual.agent.projection.store.getState();
   store.ensureSession(VISUAL_SESSION_ID);
   publishVisualView(store, view, `Failed to install visual agent state "${state}"`);
-  store.setSend(VISUAL_SESSION_ID, (input) => {
-    document.documentElement.dataset.visualSentInput = JSON.stringify(input);
-    return Promise.resolve({
-      status: "accepted",
-      sessionId: VISUAL_SESSION_ID,
-      runId: VISUAL_ROOT_RUN_ID,
-      userItemId: "item_visual_submitted",
-    });
-  });
   const rootStopPresentation = new URLSearchParams(location.search).get("root-stop");
   let rootStopInvocations = 0;
-  store.setStop(VISUAL_SESSION_ID, () => {
-    document.documentElement.dataset.visualStoppedRoot = VISUAL_ROOT_RUN_ID;
-    document.documentElement.dataset.visualRootStopCalls = String(++rootStopInvocations);
-    if (rootStopPresentation === "unavailable") {
-      installVisualRuntimeServiceStatusPort(visual, "unavailable");
-      return false;
-    }
-    if (rootStopPresentation === "settled") {
-      const root = snapshot.runs[0];
-      if (
-        snapshot.runs.length !== 1 ||
-        root?.id !== VISUAL_ROOT_RUN_ID ||
-        root.status === "finished"
-      )
-        throw new Error("The stop fixture requires one unfinished captured root Run");
-      const finished = {
-        ...root,
-        status: "finished" as const,
-        finishedAt: "2026-07-31T08:02:00.000Z",
-        outcome: {
-          kind: "canceled" as const,
-          unresolved: [],
-          detail: "The isolated fixture stopped this Run.",
-        },
-      };
-      snapshot.runs = [visualRun("finished", finished)];
-      snapshot.requests = [];
-      const stoppedView = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
-      publishVisualView(store, stoppedView, "Failed to publish the captured root outcome");
-    }
-    return true;
-  });
-  store.setRespond(VISUAL_SESSION_ID, (submission, onSettled) => {
-    document.documentElement.dataset.visualResumedItem = answerVisualRequests(snapshot, submission);
-    document.documentElement.dataset.visualResumedRun = submission.rootRunId;
-    document.documentElement.dataset.visualResumedResponse = JSON.stringify(
-      submission.answers[0] ?? null,
-    );
-    onSettled?.();
-    publishVisualView(
-      store,
-      projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-      "Failed to publish the visual Runtime response",
-    );
-    return true;
-  });
   const cancelPresentation = new URLSearchParams(location.search).get("subagent-cancel");
   let cancelInvocations = 0;
   const cancelVisualRun = (runId: string) => {
@@ -807,17 +729,78 @@ export async function installVisualAgentFixture(
     );
     return true;
   };
-  store.setRunCancellation(VISUAL_SESSION_ID, {
-    cancel: cancelVisualRun,
-    isPending: () => false,
-    subscribe: () => () => {},
+  store.setActions(VISUAL_SESSION_ID, {
+    retryOpening: () => null,
+    send: (input) => {
+      document.documentElement.dataset.visualSentInput = JSON.stringify(input);
+      return Promise.resolve({
+        status: "accepted",
+        sessionId: VISUAL_SESSION_ID,
+        runId: VISUAL_ROOT_RUN_ID,
+        userItemId: "item_visual_submitted",
+      });
+    },
+    stop: () => {
+      document.documentElement.dataset.visualStoppedRoot = VISUAL_ROOT_RUN_ID;
+      document.documentElement.dataset.visualRootStopCalls = String(++rootStopInvocations);
+      if (rootStopPresentation === "unavailable") {
+        installVisualRuntimeServiceStatusPort(visual, "unavailable");
+        return false;
+      }
+      if (rootStopPresentation === "settled") {
+        const root = snapshot.runs[0];
+        if (
+          snapshot.runs.length !== 1 ||
+          root?.id !== VISUAL_ROOT_RUN_ID ||
+          root.status === "finished"
+        )
+          throw new Error("The stop fixture requires one unfinished captured root Run");
+        const finished = {
+          ...root,
+          status: "finished" as const,
+          finishedAt: "2026-07-31T08:02:00.000Z",
+          outcome: {
+            kind: "canceled" as const,
+            unresolved: [],
+            detail: "The isolated fixture stopped this Run.",
+          },
+        };
+        snapshot.runs = [visualRun("finished", finished)];
+        snapshot.requests = [];
+        const stoppedView = projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot));
+        publishVisualView(store, stoppedView, "Failed to publish the captured root outcome");
+      }
+      return true;
+    },
+    respond: (submission, onSettled) => {
+      document.documentElement.dataset.visualResumedItem = answerVisualRequests(
+        snapshot,
+        submission,
+      );
+      document.documentElement.dataset.visualResumedRun = submission.rootRunId;
+      document.documentElement.dataset.visualResumedResponse = JSON.stringify(
+        submission.answers[0] ?? null,
+      );
+      onSettled?.();
+      publishVisualView(
+        store,
+        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+        "Failed to publish the visual Runtime response",
+      );
+      return true;
+    },
+    cancellation: {
+      cancel: cancelVisualRun,
+      isPending: () => false,
+      subscribe: () => () => {},
+    },
   });
 
   const previews = new SessionPreviews();
   const deliver = (update: VisualUpdate) => () => {
     if ("delta" in update) {
       previews.append(update.delta);
-      store.setPreviews(VISUAL_SESSION_ID, previews.messages(VISUAL_SESSION_ID, VISUAL_HISTORY_ID));
+      store.setPreviews(VISUAL_SESSION_ID, previews.snapshot());
       return;
     }
     store.setPreviews(VISUAL_SESSION_ID, []);

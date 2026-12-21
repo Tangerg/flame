@@ -17,8 +17,8 @@ import (
 	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 
+	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/distribution"
 )
 
 func (r *Releases) Prepare(ctx context.Context, installation plugin.Installation, release plugin.Release) error {
@@ -223,7 +223,7 @@ func (r *Releases) process(installation plugin.Installation, release plugin.Rele
 		env["PATH"] = os.Getenv("PATH")
 	}
 	entry := filepath.Join(dir, filepath.FromSlash(declared.Entry))
-	process := mcpserver.StdioConnection{Dir: dir, Env: env, Command: entry}
+	process := mcpserver.StdioConnection{Dir: dir, Env: mcpserver.PlainSlots(env), Command: entry}
 	if declared.Runtime == plugin.Node {
 		node, err := r.deployment.Node()
 		if err != nil {

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

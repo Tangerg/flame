@@ -9,8 +9,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -22,7 +23,7 @@ type Session struct {
 	MaximumMessageBytes int
 	ProofCapacity       int
 	PreparationCapacity int
-	ComponentContract   framehost.ContractRef
+	ComponentContract   frame.ContractRef
 }
 
 type OpenRequest struct {
@@ -87,6 +88,7 @@ type Binding struct {
 	ComponentRequest
 	// Effective is derived by validating the entire chain of live grants.
 	Effective     ComponentContext
+	TaskCatalog   bool
 	ContextDigest string
 	Contribution  plugin.ContributionID
 	Grant         framebrowser.UseGrant

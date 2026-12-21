@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const projectReviewLinksSchema = `CREATE TABLE IF NOT EXISTS project_review_links (

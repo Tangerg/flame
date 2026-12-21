@@ -156,6 +156,9 @@ func failure(err error) *modelprovider.Failure {
 		result.Kind = modelprovider.Timeout
 	case unreachable:
 		result.Kind = modelprovider.ProviderUnavailable
+	case result.Execution == coreinvocation.FailureNotExecuted:
+		// Scope's model dialect refused to construct the request before dispatch.
+		result.Kind = modelprovider.ProviderRejected
 	}
 	return result
 }

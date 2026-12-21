@@ -92,6 +92,11 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 			return ProviderSummary{}, ErrProviderChanged
 		}
 		entry, err := c.providers.Update(tx, id, patch, func(entry provider.Provider) error {
+			if !patch.APIKey.Empty() {
+				if _, err := entry.KeyFor(profile.Source); err != nil {
+					return err
+				}
+			}
 			return profile.validateEndpoint(entry, patch)
 		})
 		if err != nil {
@@ -128,7 +133,7 @@ func (c *Coordinator) TestProvider(ctx context.Context, id, version, model strin
 	if providerSummary(profile, entry).Version != version {
 		return "", ErrProviderChanged
 	}
-	if !entry.Enabled() || !profile.Metadata.ConfigurationSatisfied(entry) {
+	if !entry.Enabled() || !profile.configurationSatisfied(entry) {
 		return ProviderTestNotConfigured, nil
 	}
 	probeContext, cancelProbe := context.WithTimeout(ctx, c.probeTimeout)
@@ -190,7 +195,7 @@ func (c *Coordinator) ListModels(ctx context.Context, providerID string) (Catalo
 	if !enabled || !profile.Metadata.DiscoversModelsAtEndpoint() {
 		return Catalog{Models: profile.Models, Enabled: enabled}, nil
 	}
-	if !profile.Metadata.ConfigurationSatisfied(entry) {
+	if !profile.configurationSatisfied(entry) {
 		return Catalog{}, ErrProviderUnconfigured
 	}
 	ids, err := c.lister.ListModels(ctx, profile.Source, entry)
@@ -235,7 +240,7 @@ func (c *Coordinator) configuredProvider(ctx context.Context, id string) (Provid
 	if !entry.Enabled() {
 		return ProviderMetadata{}, provider.Provider{}, ErrProviderDisabled
 	}
-	if !profile.Metadata.ConfigurationSatisfied(entry) {
+	if !profile.configurationSatisfied(entry) {
 		return ProviderMetadata{}, provider.Provider{}, fmt.Errorf("%w: provider %q", ErrProviderUnconfigured, id)
 	}
 	return profile.Metadata, entry, nil
@@ -263,7 +268,7 @@ func providerSummary(profile ProviderProfile, entry provider.Provider) ProviderS
 		BaseURL:          baseURL,
 		CredentialSource: keySource,
 		Version:          fmt.Sprintf("%x", version), Source: source, Enabled: entry.Enabled(),
-		Configured:            meta.ConfigurationSatisfied(entry),
+		Configured:            profile.configurationSatisfied(entry),
 		RequiresAPIKey:        meta.RequiresAPIKey(),
 		Endpoint:              profile.Endpoint,
 		RequiresBaseURL:       meta.RequiresConfiguredEndpoint(),

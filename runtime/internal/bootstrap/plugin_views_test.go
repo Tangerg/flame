@@ -41,7 +41,7 @@ func TestTrajectoryWithdrawalPreservesHistoryAndSessionEdits(t *testing.T) {
 	}) {
 		t.Fatal("trajectory has no session rename action")
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Inspection", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Inspection", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 
 	started, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Record an observation."}}, nil)
 	if err != nil {
@@ -134,7 +134,7 @@ func TestUsageComponentUsesCanonicalSummaryAndUninstallPreservesUsage(t *testing
 	if empty := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport); empty.Runs != 0 {
 		t.Fatalf("empty usage invented runs: %+v", empty)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Reported zero"}, fixtureCommandKey("usage-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Reported zero"}}, fixtureCommandKey("usage-session")).(*protocol.SessionInfo)
 	r.runText(session.ID, "Record zero usage.", fixtureCommandKey("zero"))
 	read.From = new(time.Now().UTC().AddDate(0, 0, -7))
 	recorded := r.must(delivery.UsageReport, read, "").(*protocol.UsageReport)

@@ -29,6 +29,10 @@ lookup independently of the shell.
 the React root and teardown. Closing a window or replacing a module retires
 pending startup too. A late bootstrap result cannot mount over a new renderer.
 
+[Catalog reads](src/features/connection/public/catalogQuery.ts) wait for the
+connection inspector to publish a verified generation. Mounting a view during
+startup or a target switch cannot initiate competing Runtime discovery.
+
 Capture a client once per logical read, including every page. A feed reconnect
 can continue the same command against its original store. Selecting a target
 withdraws the previous scope until discovery verifies the new one. A different

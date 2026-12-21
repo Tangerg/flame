@@ -32,7 +32,7 @@ export class AnswerDrafts {
     const set = entry?.view.openSet;
     if (
       this.#retired ||
-      !entry?.respond ||
+      !entry?.actions ||
       !set?.condition ||
       set.condition !== request.answer.condition?.token ||
       !request.answer.allowed ||
@@ -58,7 +58,7 @@ export class AnswerDrafts {
       this.#batches.delete(sessionId);
       this.#changed();
     };
-    const accepted = entry.respond(
+    const accepted = entry.actions.respond(
       { sessionId, historyId, rootRunId, condition, answers },
       () => {
         if (this.#batches.get(sessionId) !== batch) return;

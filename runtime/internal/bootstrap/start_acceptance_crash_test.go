@@ -53,7 +53,7 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
 	if phase == "commit" {
-		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 		if err != nil {
 			t.Fatal(err)
 		}

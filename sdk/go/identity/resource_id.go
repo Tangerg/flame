@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type value struct {
@@ -154,11 +154,11 @@ func ParseInstallation(text string) (InstallationID, error) {
 	return InstallationID{value: value{text: text}}, nil
 }
 
-func ParseHostInstallation(id framehost.InstallationID) (InstallationID, error) {
+func ParseHostInstallation(id frame.InstallationID) (InstallationID, error) {
 	return ParseInstallation(string(id))
 }
 
 func (i InstallationID) String() string  { return i.text }
 func (i InstallationID) Validate() error { return requireConstructed("installation", i.text) }
 
-func (i InstallationID) Host() framehost.InstallationID { return framehost.InstallationID(i.text) }
+func (i InstallationID) Host() frame.InstallationID { return frame.InstallationID(i.text) }

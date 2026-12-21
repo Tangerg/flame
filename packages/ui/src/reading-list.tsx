@@ -368,7 +368,9 @@ export function ReadingList<T>({
   trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
-  onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
+  // The handle is available for search as soon as it mounts. End position
+  // is unknown until the initial scroll has released control of the list.
+  onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
 }) {
   const ownerId = useId();
   const rowSelector = `[data-reading-key][data-reading-owner="${CSS.escape(ownerId)}"]`;
@@ -416,8 +418,9 @@ export function ReadingList<T>({
     null,
   );
   const retainFocusVisibility = useRef(true);
-  const publish = useEffectEvent((value: ReadingListHandle, atEnd: boolean) =>
-    onFollowChange?.(value, atEnd),
+  const publish = useEffectEvent(
+    (value: ReadingListHandle, atEnd: boolean | undefined) =>
+      onFollowChange?.(value, atEnd),
   );
   const bind = useCallback(
     (value: ReadingListHandle | null) => {
@@ -429,8 +432,11 @@ export function ReadingList<T>({
     [ref],
   );
   useEffect(() => {
-    // Keep explicit navigation from competing with the initial placement.
-    if (!list || waitingForInitialEnd) return;
+    if (!list) return;
+    if (waitingForInitialEnd) {
+      publish(list, undefined);
+      return;
+    }
     const state = list.getState();
     publish(list, state.isAtEnd);
     return state.listen("isAtEnd", (value) => publish(list, value));

@@ -16,69 +16,93 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-func TestUsageOnlyResponsePersistsCompletedCallAndRejectedRun(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("FLAME_HOME", home)
-	model := &usageOnlyProviderModel{}
-	_, api, _ := openProtocolRuntime(t, model)
-	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
-		WorkspaceID: testWorkspaceID(t, api, home), Title: "usage without content",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	awaitBoundary(t, events, "usage-only response")
-	ended, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ended.Run.Status != protocol.RunStatusFinished || ended.Run.Outcome == nil ||
-		ended.Run.Outcome.Kind != runoutcome.Failed || ended.Run.Outcome.Problem == nil ||
-		ended.Run.Outcome.Problem.Code != protocol.ProblemProviderRejected {
-		t.Fatalf("Run = %+v, want Scope's definite response rejection", ended)
-	}
-	if ended.Steps != 1 || ended.Usage.Completeness == protocol.UsageUnknown ||
-		ended.Usage.Input != "7" || ended.Usage.Output != "2" {
-		t.Fatalf("Run lost completed model accounting: %+v", ended)
-	}
-	calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
-	if err != nil || len(calls.Data) != 1 {
-		t.Fatalf("model calls = %+v, %v", calls, err)
-	}
-	call := calls.Data[0]
-	if call.State != protocol.ModelInvocationCompleted || call.Usage == nil ||
-		call.Usage.Input != "7" || call.Usage.Output != "2" || call.FirstOutputMS != nil {
-		t.Fatalf("completed model call = %+v", call)
-	}
-	items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, item := range items.Data {
-		if item.Kind == protocol.ItemAssistant {
-			t.Fatalf("usage-only response invented content: %+v", item)
-		}
-	}
-	if model.calls.Load() != 1 {
-		t.Fatalf("model calls = %d, want no retry after Scope rejection", model.calls.Load())
+func TestUnansweredRunPreservesCompletedModelCall(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		message *chat.Message
+		finish  chat.FinishReason
+		code    string
+		partial string
+	}{
+		{name: "usage only", finish: chat.FinishReasonStop, code: protocol.ProblemProviderRejected},
+		{name: "private reasoning only", message: new(chat.NewAssistantMessage(chat.NewReasoningPart("", []byte("opaque")))), finish: chat.FinishReasonStop, code: protocol.ProblemIncompleteOutput},
+		{name: "truncated answer", message: new(chat.NewAssistantMessage(chat.NewTextPart("unfinished"))), finish: chat.FinishReasonLength, code: protocol.ProblemIncompleteOutput, partial: "unfinished"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			model := &terminalResponseModel{message: test.message, finish: test.finish}
+			_, api, _ := openProtocolRuntime(t, model)
+			ctx := t.Context()
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+				WorkspaceID: testWorkspaceID(t, api, home), Title: test.name,
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			awaitBoundary(t, events, test.name)
+			ended, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ended.Run.Status != protocol.RunStatusFinished || ended.Run.Outcome == nil ||
+				ended.Run.Outcome.Kind != runoutcome.Failed || ended.Run.Outcome.Problem == nil ||
+				ended.Run.Outcome.Problem.Code != test.code {
+				t.Fatalf("Run outcome = %+v, want failure %s", ended.Run.Outcome, test.code)
+			}
+			if ended.Steps != 1 || ended.Usage.Completeness == protocol.UsageUnknown ||
+				ended.Usage.Input != "7" || ended.Usage.Output != "2" {
+				t.Fatalf("Run lost completed model accounting: %+v", ended)
+			}
+			calls, err := api.query[*protocol.Page[protocol.Invocation]](ctx, "invocations.list", protocol.ListInvocationsRequest{SessionKey: started.SessionKey, RunID: started.RunID})
+			if err != nil || len(calls.Data) != 1 {
+				t.Fatalf("model calls = %+v, %v", calls, err)
+			}
+			call := calls.Data[0]
+			if call.State != protocol.ModelInvocationCompleted || call.Usage == nil ||
+				call.Usage.Input != "7" || call.Usage.Output != "2" || (test.partial == "" && call.FirstOutputMS != nil) {
+				t.Fatalf("completed model call = %+v", call)
+			}
+			items, err := api.query[*protocol.Page[protocol.Item]](ctx, "items.list", protocol.ListItemsRequest{SessionKey: started.SessionKey, RunID: started.RunID, Order: protocol.ItemOrderAsc})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var answer string
+			for _, item := range items.Data {
+				if item.Kind != protocol.ItemAssistant {
+					continue
+				}
+				if test.partial == "" || len(item.Body.Blocks) != 1 || answer != "" {
+					t.Fatalf("unexpected assistant content: %+v", item)
+				}
+				answer = item.Body.Blocks[0].Text
+			}
+			if answer != test.partial || model.calls.Load() != 1 {
+				t.Fatalf("visible answer = %q, calls = %d, want %q from one exchange", answer, model.calls.Load(), test.partial)
+			}
+		})
 	}
 }
 
-type usageOnlyProviderModel struct{ calls atomic.Int32 }
+type terminalResponseModel struct {
+	calls   atomic.Int32
+	message *chat.Message
+	finish  chat.FinishReason
+}
 
-func (m *usageOnlyProviderModel) Call(context.Context, *chat.Request) (*chat.Response, error) {
+func (m *terminalResponseModel) Call(context.Context, *chat.Request) (*chat.Response, error) {
 	m.calls.Add(1)
-	return chat.NewResponse(nil, chat.FinishReasonStop, &chat.ResponseMetadata{
+	return chat.NewResponse(m.message, m.finish, &chat.ResponseMetadata{
 		Model: "test-model", Usage: &chat.Usage{InputTokens: 7, OutputTokens: 2},
 	})
 }
 
-func (m *usageOnlyProviderModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+func (m *terminalResponseModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	return testsupport.StreamResponse(m.Call(ctx, request))
 }
 
@@ -88,9 +112,9 @@ func TestProviderFailureTerminalizesRunAndReleasesSession(t *testing.T) {
 	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureFailed}
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "provider failure recovery",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +165,7 @@ func TestUnconfirmedModelFailureFencesTheNextOpening(t *testing.T) {
 	model := &providerFailureThenReplyModel{execution: coreinvocation.FailureUnknown}
 	_, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "unconfirmed model exchange"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "unconfirmed model exchange"}})
 	if err != nil {
 		t.Fatal(err)
 	}

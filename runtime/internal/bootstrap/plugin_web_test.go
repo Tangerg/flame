@@ -112,7 +112,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	if lookup.State != "absent" {
 		t.Fatalf("unauthorized HTTP request was admitted: %+v", lookup)
 	}
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Web search"}, fixtureCommandKey("web-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Web search"}}, fixtureCommandKey("web-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Search for the fixture query.", fixtureCommandKey("web-run"))
 	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	const missingCredential = "web: Tavily credentials are not configured"

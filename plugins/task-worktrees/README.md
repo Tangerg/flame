@@ -4,9 +4,14 @@ The workspace dock presents worktree creation, handoff preview, staging in the
 original checkout and worktree release. Open a task to continue the newest
 session in its folder or start one there.
 
-The panel has client scope because users can select a source outside the
-current workspace and open sessions in the resulting checkout. Its placement
-in the workspace dock supplies the initial selection.
+The panel binds to its captured workspace. Its declaration requests the
+task catalog access profile. This replaces the usual workspace methods.
+The Runtime permits task discovery across authorized checkouts, explicit
+source resolution, checkout metadata and task operations. Session listing
+and creation require a ready, registered task workspace. The grant cannot
+read files, open an arbitrary Session, edit a provider or watch other topics.
+A nested component inherits these limits. Choose a workspace before opening
+the panel.
 
 The catalog defaults to the Runtime-resolved checkout, or to the recorded
 source when the session is inside a task worktree. The scope control can show

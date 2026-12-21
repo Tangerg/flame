@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
@@ -89,7 +91,12 @@ func Load(configDirectories []string, trustedDirectory string) (Settings, error)
 		}
 		catalogs[entry.ID] = url
 	}
+	registry, err := loadManagedSecrets(trustedDirectory)
+	if err != nil {
+		return Settings{}, err
+	}
 	settings := Settings{
+		ManagedSecrets:       registry,
 		PluginCatalogs:       catalogs,
 		MCPExecutables:       source.MCP.Executables,
 		SandboxShell:         source.Sandbox.Shell,
@@ -125,31 +132,55 @@ func readConfigFile(configDirectories []string) (string, []byte, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("config: inspect config file %q: %w", path, err)
 		}
-		file, opened, err := filesystem.OpenFileExpected(path, expected, maximumRuntimeConfigBytes)
+		content, err := readConfigBytes(path, expected)
 		if err != nil {
-			return "", nil, fmt.Errorf("config: open config file %q: %w", path, err)
-		}
-		content, readErr := io.ReadAll(io.LimitReader(file, maximumRuntimeConfigBytes+1))
-		verifyErr := filesystem.VerifyPathVersion(file, opened, path)
-		closeErr := file.Close()
-		if readErr != nil {
-			return "", nil, fmt.Errorf("config: read config file %q: %w", path, readErr)
-		}
-		if verifyErr != nil {
-			return "", nil, fmt.Errorf("config: verify config file %q after reading: %w", path, verifyErr)
-		}
-		if closeErr != nil {
-			return "", nil, fmt.Errorf("config: close config file %q: %w", path, closeErr)
-		}
-		if int64(len(content)) > maximumRuntimeConfigBytes {
-			return "", nil, fmt.Errorf(
-				"config: read config file %q: %w",
-				path, filesystem.ErrFileTooLarge,
-			)
+			return "", nil, err
 		}
 		return path, content, nil
 	}
 	return "", nil, nil
+}
+
+func readConfigBytes(path string, expected os.FileInfo) ([]byte, error) {
+	file, opened, err := filesystem.OpenFileExpected(path, expected, maximumRuntimeConfigBytes)
+	if err != nil {
+		return nil, fmt.Errorf("config: open %q: %w", path, err)
+	}
+	content, readErr := io.ReadAll(io.LimitReader(file, maximumRuntimeConfigBytes+1))
+	err = errors.Join(readErr, filesystem.VerifyPathVersion(file, opened, path), file.Close())
+	if err != nil {
+		return nil, fmt.Errorf("config: read %q: %w", path, err)
+	}
+	if int64(len(content)) > maximumRuntimeConfigBytes {
+		return nil, filesystem.ErrFileTooLarge
+	}
+	return content, nil
+}
+
+func loadManagedSecrets(directory string) (secret.Registry, error) {
+	if !filepath.IsAbs(directory) {
+		return secret.Registry{}, nil
+	}
+	path := filepath.Join(directory, "managed-secrets.json")
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return secret.Registry{}, nil
+	}
+	if err != nil {
+		return secret.Registry{}, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return secret.Registry{}, errors.New("config: managed-secrets.json must be a private regular file")
+	}
+	content, err := readConfigBytes(path, info)
+	if err != nil {
+		return secret.Registry{}, err
+	}
+	var grants []secret.Grant
+	if err := json.Unmarshal(content, &grants, json.RejectUnknownMembers(true)); err != nil {
+		return secret.Registry{}, errors.New("config: invalid managed-secrets.json")
+	}
+	return secret.NewRegistry(grants)
 }
 
 type configShape struct {

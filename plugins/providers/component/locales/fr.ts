@@ -37,6 +37,11 @@ export const fr: Record<string, string> = {
   "providers.empty": "Aucun fournisseur",
   "providers.empty.sub":
     "Le Runtime ne signale aucun fournisseur LLM pris en charge.",
+  "providers.managed": "Gérée",
+  "providers.unlink": "Dissocier la clé gérée",
+  "providers.unlink.title": "Dissocier la clé gérée ?",
+  "providers.unlink.body":
+    "La référence sera retirée de {{provider}}. La clé gérée sera conservée.",
   "providers.fromEnv": "Depuis l’environnement",
   "providers.utility.title": "Modèle utilitaire",
   "providers.utility.desc":

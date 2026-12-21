@@ -36,7 +36,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	if err != nil {
 		return fmt.Errorf("%w: waiting members: %w", runs.ErrExecutorStateLost, err)
 	}
-	calls, children, err := i.restoreDelegateCalls(checkpoint.tree.log, snapshots, members)
+	calls, children, err := i.restoreDelegateCalls(checkpoint.tree, snapshots, members)
 	if err != nil {
 		return fmt.Errorf("%w: waiting Delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
@@ -160,7 +160,7 @@ func validateRestoredLineage(deployments *interactionDeploymentSet, members map[
 }
 
 func (i *interactionSession) restoreDelegateCalls(
-	history scoperun.Log,
+	tree *executionTree,
 	snapshots map[scoperun.ProcessID]scoperun.ProcessInspection,
 	members map[scoperun.ProcessID]runs.ExecutionMember,
 ) (map[delegateCallIdentity]*managedDelegateCall, map[scoperun.ProcessID]*managedDelegateCall, error) {
@@ -171,11 +171,11 @@ func (i *interactionSession) restoreDelegateCalls(
 	calls := make(map[delegateCallIdentity]*managedDelegateCall)
 	children := make(map[scoperun.ProcessID]*managedDelegateCall)
 	for _, program := range deployments.interactions {
-		attributions, err := program.history.DelegateAttributions(history)
+		projected, err := tree.projection(program)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, child := range attributions {
+		for _, child := range projected.DelegateAttributions() {
 			parentID, _ := child.ProcessID().Parent()
 			parentSnapshot, parentExists := snapshots[parentID]
 			if !parentExists {

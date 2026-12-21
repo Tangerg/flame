@@ -41,7 +41,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			id := testsupport.MustSessionID(session.ID)
 			test.history = func(ctx context.Context) ([]chat.Message, error) { return stores.Conversations.Read(ctx, id) }
 			if test.planMode {

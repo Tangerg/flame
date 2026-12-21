@@ -18,7 +18,10 @@ selection.
    `role`, `version` and the chosen candidate as `selected` to
    `flame plugins choose --request '<JSON>'`. Fresh stores
    grant the shipped adapter its [published IDs](package/io.github.tangerg.flame/model-providers.generated.json).
-   Credentials go only to the chosen adapter for that provider.
+   [Managed credentials](../../runtime/README.md#managed-credentials) are
+   resolved against the exact admitted provider release and endpoint for
+   chat, embeddings, discovery and probes. Unlinking removes the reference
+   without deleting the operator’s key.
 2. Open the `model-providers` settings entry to save credentials, test the
    connection and choose utility or embedding roles. A stored credential
    takes precedence over `FLAME_APIKEY` for the launch provider.

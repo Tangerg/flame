@@ -7,8 +7,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/Tangerg/scope/tools/httpreq"
 )
 

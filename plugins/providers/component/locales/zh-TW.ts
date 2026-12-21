@@ -33,6 +33,11 @@ export const zhTW: Record<string, string> = {
   "providers.available": "可新增的供應商",
   "providers.empty": "尚無供應商",
   "providers.empty.sub": "Runtime 回報沒有受支援的 LLM 供應商。",
+  "providers.managed": "受管理金鑰",
+  "providers.unlink": "解除金鑰連結",
+  "providers.unlink.title": "解除受管理金鑰的連結？",
+  "providers.unlink.body":
+    "將移除 {{provider}} 的金鑰參照，受管理金鑰本身會保留。",
   "providers.fromEnv": "來自環境變數",
   "providers.utility.title": "輔助模型",
   "providers.utility.desc": "用於摘要、標題和事實擷取。",

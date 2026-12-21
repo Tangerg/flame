@@ -26,9 +26,9 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	endpoint := host.Endpoint()
 	createOptions := options
 	createOptions.IdempotencyKey = "delegate-completion-create"
-	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
+	created := endpoint.Invoke(ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "independent child completion",
-	}, createOptions)
+	}}, createOptions)
 	if created.Failure != nil {
 		t.Fatal(created.Failure)
 	}

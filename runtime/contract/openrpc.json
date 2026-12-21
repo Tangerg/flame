@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.3",
+    "version": "flame.rpc.4",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures."
   },
   "methods": [
@@ -1374,6 +1374,12 @@
           }
         },
         {
+          "name": "model",
+          "schema": {
+            "$ref": "schema.json#/$defs/SessionModel"
+          }
+        },
+        {
           "name": "_command",
           "required": true,
           "schema": {
@@ -1411,6 +1417,11 @@
           "code": -32010,
           "message": "binding_invalid",
           "x-flame-recovery": "fix"
+        },
+        {
+          "code": -32010,
+          "message": "model_unavailable",
+          "x-flame-recovery": "review"
         }
       ],
       "x-flame-kind": "unary",
@@ -1425,6 +1436,9 @@
           },
           "isolated": {
             "type": "boolean"
+          },
+          "model": {
+            "$ref": "schema.json#/$defs/SessionModel"
           },
           "projectId": {
             "type": "string",
@@ -1812,7 +1826,7 @@
         {
           "name": "destination",
           "schema": {
-            "$ref": "schema.json#/$defs/CreateSessionRequest"
+            "$ref": "schema.json#/$defs/SessionDestination"
           }
         },
         {
@@ -1928,7 +1942,7 @@
             "$ref": "schema.json#/$defs/Boundary"
           },
           "destination": {
-            "$ref": "schema.json#/$defs/CreateSessionRequest"
+            "$ref": "schema.json#/$defs/SessionDestination"
           },
           "historyId": {
             "type": "string",

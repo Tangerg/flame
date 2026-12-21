@@ -10,9 +10,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	"github.com/Tangerg/frame/sdk/go/distribution"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/runtime/distribution"
+	"github.com/Tangerg/frame/runtime/managed"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -60,7 +60,15 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 			return program, err
 		}
 	} else {
-		program = managed.Program{Command: process.Command, ExecutableDigest: expected, Args: process.Args, Env: process.Environment(), Directory: process.Dir}
+		source, err := installation.ServerSource(release, name)
+		if err != nil {
+			return program, err
+		}
+		env, err := process.Environment(source, name)
+		if err != nil {
+			return program, err
+		}
+		program = managed.Program{Command: process.Command, ExecutableDigest: expected, Args: process.Args, Env: env, Directory: process.Dir}
 	}
 	program.ReleaseContent = lease.Close
 	return program, nil
@@ -91,7 +99,7 @@ func (r *Releases) expectedExecutable(declared plugin.Server, variant distributi
 
 func selectedVariant(manifest distribution.Manifest, server mcpserver.ServerName) (distribution.Variant, error) {
 	for _, unit := range manifest.Units {
-		if unit.ID != plugins.BackendUnit(server) || unit.Profile != framehost.LocalProcess {
+		if unit.ID != plugins.BackendUnit(server) || unit.Profile != frame.LocalProcess {
 			continue
 		}
 		for _, variant := range unit.Variants {

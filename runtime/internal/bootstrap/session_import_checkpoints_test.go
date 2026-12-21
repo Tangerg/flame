@@ -26,9 +26,9 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 	model := newReplyStub("completed")
 	first, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "original history",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -267,7 +267,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       .filter((entry) => entry.placement === "workspaceView");
     for (const role of ["files", "worktrees", "diff"]) {
       expect(workspaceViews.filter((view) => view.material === role)).toMatchObject([
-        { scope: role === "worktrees" ? "client" : "workspace" },
+        { scope: "workspace", taskCatalog: role === "worktrees" },
       ]);
     }
     const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
@@ -903,9 +903,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       moduleProfile: hostModuleProfile,
       sharedModules: expect.arrayContaining(["@flame/component-sdk"]),
     });
-    const retention = () =>
+    const retention = (realmId = session.id) =>
       fixture.client.plugins
-        .retention({ realmId: session.id, installationId: installation.id })
+        .retention({ realmId, installationId: installation.id })
         .autoPagingToArray();
     const execution = {
       realmId: session.id,
@@ -927,12 +927,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
         attributes: {},
       }),
     ).rejects.toMatchObject({ data: { code: "audience_forbidden" } });
-    // A closed or reloaded window sends no exit proof for the component it held.
+    // A background component can unmount before the document loses its proof channel.
+    const background = await openComponentRealm(
+      fixture,
+      asset(installation.id),
+      capture(installation.id),
+    );
+    await background.releaseUse();
+    await background.vanish();
+    const pendingExecution = {
+      ...execution,
+      realmId: background.session.id,
+      executionId: background.grant.execution.id,
+    };
+    expect(await retention(background.session.id)).toEqual([
+      { ...pendingExecution, status: "closing" },
+    ]);
+    expect(await retention()).toEqual(obligations("active"));
     await window.vanish();
+    expect(await retention()).toEqual(obligations("closing"));
     await fixture.client.close();
     await fixture.killRuntimeProcess();
     await fixture.startRuntimeProcess();
     expect(await retention()).toEqual(obligations("unconfirmed"));
+    expect(await retention(background.session.id)).toEqual([
+      { ...pendingExecution, status: "unconfirmed" },
+    ]);
     const readiness = await fetch(`${fixture.baseUrl}/health/ready`);
     expect(await readiness.json()).toMatchObject({ ready: true, state: "ready" });
     const restored = await fixture.client.plugins.list().autoPagingToArray();

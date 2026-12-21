@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type store struct {

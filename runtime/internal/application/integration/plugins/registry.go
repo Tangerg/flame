@@ -11,7 +11,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
@@ -70,33 +71,33 @@ func (r *Registry) WithExternalDirectory(user userServers) *Registry {
 	return &copied
 }
 
-func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, id identity.InstallationID, digest framevalue.Digest, component plugin.ContributionID, scope extension.ComponentScope) (framehost.BindingPlan, plugin.ContributionID, error) {
+func (r *Registry) ComponentPlan(ctx context.Context, realm framehost.RealmID, id identity.InstallationID, digest framevalue.Digest, component plugin.ContributionID, scope extension.ComponentScope) (framehost.BindingPlan, plugin.ClientComponent, error) {
 	snapshot, found, err := r.installations.Get(ctx, id)
 	if err != nil {
-		return framehost.BindingPlan{}, "", err
+		return framehost.BindingPlan{}, plugin.ClientComponent{}, err
 	}
 	if !found {
-		return framehost.BindingPlan{}, "", plugin.ErrNotFound
+		return framehost.BindingPlan{}, plugin.ClientComponent{}, plugin.ErrNotFound
 	}
 	entry, err := snapshot.Installation.AuthorizeComponent(snapshot.Selected, digest, component)
 	if err == nil && entry.Scope != scope {
 		err = plugin.ErrInvalid
 	}
 	if err != nil {
-		return framehost.BindingPlan{}, "", err
+		return framehost.BindingPlan{}, plugin.ClientComponent{}, err
 	}
 	contract, err := ComponentContract()
 	if err != nil {
-		return framehost.BindingPlan{}, "", err
+		return framehost.BindingPlan{}, plugin.ClientComponent{}, err
 	}
-	plan, err := r.framework.PlanWith(ctx, realm, nil, framehost.ExportRef{
+	plan, err := r.framework.PlanWith(ctx, realm, nil, frame.ExportRef{
 		InstallationID: id.Host(),
 		Release:        digest,
 		UnitID:         ComponentUnit(component),
 		Export:         extension.ComponentExport,
 		Contract:       contract.Ref(),
 	})
-	return plan, entry.Contribution, err
+	return plan, entry, err
 }
 
 func (r *Registry) Definitions(ctx context.Context) ([]mcpserver.Server, error) {

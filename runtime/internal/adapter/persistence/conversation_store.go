@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 )
 

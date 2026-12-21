@@ -208,7 +208,7 @@ func (r *Connection) PreviewFork(ctx context.Context, input conversation.ForkSes
 	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
 		SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID},
 		Boundary:   boundary, Kind: protocol.HistoryFork,
-		Destination: &protocol.CreateSessionRequest{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
+		Destination: &protocol.SessionDestination{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
 	})
 	if err != nil {
 		return protocol.Preview{}, classifyError(err)

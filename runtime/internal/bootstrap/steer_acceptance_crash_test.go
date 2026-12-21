@@ -88,7 +88,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 			{Kind: protocol.InputText, Text: "retain this original steer"},
 			{Kind: protocol.InputImage, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256, Alt: "captured reference"},
 		}
-		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -23,7 +23,7 @@ func TestWaitingChildCancellationCanRetryWhenItsOriginalMCPConnects(t *testing.T
 	server := r.registerContinuationMCP(upstream.url)
 
 	ctx := t.Context()
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Cancel a waiting child"})
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Cancel a waiting child"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -57,7 +57,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, installed.source("guardrails-input")), fixtureCommandKey("guard-input"))
 	for index, text := range []string{"Public fixture input.", protected} {
 		key := strconv.Itoa(index)
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Guarded work"}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Guarded work"}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, text, fixtureCommandKey("start-"+key))
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		want := runoutcome.Completed

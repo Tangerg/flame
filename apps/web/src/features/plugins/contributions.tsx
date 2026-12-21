@@ -241,21 +241,12 @@ export function registerPackageContributions(
         if (!signal.aborted) packages.workflows.publish(choices);
       };
       try {
-        const subscription = await client.runtime.watch({ topics: [{ name: "plugins" }] }, signal);
-        const events = subscription.events[Symbol.asyncIterator]();
-        if (signal.aborted) {
-          await events.return?.();
-          return;
-        }
-        const closeEvents = contributions.lifetime.defer(() => events.return?.());
-        await refresh();
-        while (!(await events.next()).done) {
+        for await (const _ of generation.pluginChanges(signal)) {
           void replaceCachedRead({
             predicate: ({ queryKey: [key] }) => key === PACKAGES_KEY || key === PROVIDERS_KEY,
           });
           await refresh();
         }
-        await closeEvents[asyncDisposeSymbol]();
       } catch (error) {
         const reasons = [error];
         let released = false;

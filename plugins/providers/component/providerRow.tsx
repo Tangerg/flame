@@ -24,7 +24,6 @@ import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
 const hint = { color: token.color.muted } as const;
 
-// A stored key replaces the effective key, whether that key was stored or read from the environment.
 function apiKeyPlaceholder(provider: Provider, t: Translate) {
   return provider.credential.configured
     ? t("providers.apiKey.replace")
@@ -71,7 +70,9 @@ export function ProviderRow({
   const providerName = providerDisplayName(provider.id);
   const credential = provider.credential.configured;
   const dirty = draft.dirty(provider);
-  const hasStoredKey = provider.credentialSource === "stored";
+  const managed = provider.credentialSource === "managed";
+  const hasStoredKey = provider.credentialSource === "stored" || managed;
+  const clearKeyLabel = managed ? "providers.unlink" : "providers.apiKey.clear";
   const hasAddress = Boolean(provider.baseUrl);
   const idle =
     !provider.configured &&
@@ -97,7 +98,7 @@ export function ProviderRow({
   const removalLabel =
     removal.kind === "connection"
       ? "providers.connection.remove"
-      : "providers.apiKey.clear";
+      : clearKeyLabel;
   return (
     <ListRow>
       <Disclosure>
@@ -132,6 +133,7 @@ export function ProviderRow({
                 {credential && (
                   <span id={keyHintId} style={hint}>
                     {t("providers.key")}
+                    {managed && ` · ${t("providers.managed")}`}
                     {provider.credentialSource === "env" &&
                       ` · ${t("providers.fromEnv")}`}
                   </span>
@@ -161,7 +163,7 @@ export function ProviderRow({
                           disabled={busy}
                           onClick={() => requestRemoval("key")}
                         >
-                          {t("providers.apiKey.clear")}
+                          {t(clearKeyLabel)}
                         </Button>
                       )}
                       {hasAddress && (

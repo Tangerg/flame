@@ -46,9 +46,9 @@ func TestForkRetainsEveryCopiedRunPlanBoundary(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, model)
 	author := poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "plans"))
 	ctx := t.Context()
-	parent, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	parent, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, source), Title: "Original Plans",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

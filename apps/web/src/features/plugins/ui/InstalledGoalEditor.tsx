@@ -28,5 +28,7 @@ export function InstalledGoalEditor(props: InstalledComponentProps) {
       return update({ sessionId, historyId, goalId, version, objective: next });
     },
   };
-  return <RenderingComponent {...props} sessionId={sessionId} input={input} />;
+  return (
+    <RenderingComponent {...props} sessionId={sessionId} historyId={historyId} input={input} />
+  );
 }

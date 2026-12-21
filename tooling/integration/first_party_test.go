@@ -180,7 +180,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		t.Fatal("default schedule backend is absent")
 	}
 	waitForDefaultBackends(t, current, backends)
-	session, err := current.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "Distribution verification"}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	session, err := current.CreateSession(t.Context(), protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Distribution verification"}}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}

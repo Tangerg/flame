@@ -1,5 +1,5 @@
+import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { resolveAgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { type AgentDependencies } from "./agentDependencies";
 import { invalidateAgentSessions } from "./session/sessionQueries";
 import { createSession } from "./session/createSession";
@@ -87,13 +87,12 @@ export function createAgentAccess(dependencies: AgentDependencies) {
       }));
     },
     subscribePending: dependencies.runtime.subscribePending.bind(dependencies.runtime),
-    captureFirstInput(input: DraftPart[]) {
+    captureFirstInput(input: DraftPart[], model?: SessionModel) {
       const owner = dependencies.commands.current();
-      const options = resolveAgentRunStartOptions("");
       return (workspaceId: string) => {
         if (!owner.isCurrent() || dependencies.state.getActiveSessionId()) return null;
         return owner
-          .run(() => dependencies.runtime.startInWorkspace(workspaceId, input, options))
+          .run(() => dependencies.runtime.startInWorkspace(workspaceId, input, model))
           .then((result) => {
             if (result.status === "accepted" && owner.isCurrent())
               selectStarted(result.sessionId, "");

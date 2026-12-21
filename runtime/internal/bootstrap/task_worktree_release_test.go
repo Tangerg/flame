@@ -149,9 +149,9 @@ func TestTaskWorktreeReleaseProtectsSessionBoundThroughCaseAlias(t *testing.T) {
 		t.Fatalf("case variant does not identify the checkout: %v", err)
 	}
 
-	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, r.api, alias),
-	}, "bind-session-through-case-alias").(*protocol.SessionInfo)
+	}}, "bind-session-through-case-alias").(*protocol.SessionInfo)
 	if bound.WorkspaceID != task.WorkspaceID {
 		t.Errorf("workspace binding = %q; want Git checkout %q", testWorkspace(t, r.api, bound.WorkspaceID).Root.HostPath, testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath)
 	}
@@ -177,7 +177,7 @@ func TestTaskWorktreeReleaseProtectsSessionWhoseDirectoryWasRetargeted(t *testin
 	if err := os.Mkdir(workspace, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace)},
+	bound := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, workspace)}},
 		"bind-session-before-retargeting").(*protocol.SessionInfo)
 	before := physicalWorkspacePath(t, workspace)
 	if err := os.Rename(workspace, filepath.Join(root, "moved")); err != nil {
@@ -223,7 +223,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	armGit := prepareTaskGitBoundary(t, &cfg)
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", ""), fixtureCommandKey("release-binding-task")).(*protocol.TaskTree)
-	original := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: task.SourceID},
+	original := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: task.SourceID}},
 		fixtureCommandKey("session-outside-task")).(*protocol.SessionInfo)
 	archive, err := r.api.exportArchive(t.Context(), original.ID)
 	if err != nil {
@@ -250,11 +250,11 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 	})
 	awaitTaskGitBoundary(t, ctx, entered, release)
 
-	create := protocol.CreateSessionRequest{WorkspaceID: task.WorkspaceID}
+	create := protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: task.WorkspaceID}}
 	const createKey = "test-command-bind-during-release"
 	opening := protocol.StartRunRequest{
-		Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{
-			WorkspaceID: task.WorkspaceID},
+		Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+			WorkspaceID: task.WorkspaceID}},
 		},
 		Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Begin in the task checkout"}},
 	}
@@ -276,7 +276,7 @@ func TestTaskWorktreeReleaseFencesNewSessionBinding(t *testing.T) {
 			t.Errorf("%s during Git removal = %+v, %v; want %v", binding.method, result.Value, result.Failure, binding.refusal)
 		}
 	}
-	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: task.SourceID}, "bind-independent-source")
+	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: task.SourceID}}, "bind-independent-source")
 	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func TestTaskWorktreeForkCannotInheritReleasedWorkspace(t *testing.T) {
 	}
 	r := poMCPOpen(t, cfg)
 	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", ""), fixtureCommandKey("fork-release-task")).(*protocol.TaskTree)
-	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: task.WorkspaceID},
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: task.WorkspaceID}},
 		fixtureCommandKey("fork-release-parent")).(*protocol.SessionInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	forked := make(chan protocol.OperationResult, 1)

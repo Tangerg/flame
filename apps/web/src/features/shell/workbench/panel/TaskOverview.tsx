@@ -122,8 +122,8 @@ const styles = stylex.create({
 
 // The plan reader's marks, so one Plan reads the same above the draft and in the overview.
 const STEP_MARKS = {
-  done: "circle-check",
-  active: "circle-dot",
+  completed: "circle-check",
+  in_progress: "circle-dot",
   pending: "circle",
 } as const satisfies Record<PlanStep["status"], IconName>;
 
@@ -365,7 +365,7 @@ export function TaskOverview() {
               {steps.map((step) => (
                 <li
                   key={step.id}
-                  {...stylex.props(styles.step, step.status === "done" && styles.stepDone)}
+                  {...stylex.props(styles.step, step.status === "completed" && styles.stepDone)}
                 >
                   <span
                     role="img"
@@ -373,12 +373,12 @@ export function TaskOverview() {
                     {...stylex.props(
                       vocab.firstLine,
                       styles.stepMark,
-                      step.status === "active" && styles.stepMarkActive,
+                      step.status === "in_progress" && styles.stepMarkActive,
                     )}
                   >
                     <Icon name={STEP_MARKS[step.status]} size="md" />
                   </span>
-                  <bdi>{step.text}</bdi>
+                  <bdi>{step.description}</bdi>
                 </li>
               ))}
             </ul>

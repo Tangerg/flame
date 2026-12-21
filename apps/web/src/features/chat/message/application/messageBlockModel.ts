@@ -3,12 +3,7 @@ import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { type Message, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
-import {
-  builtinToolName,
-  planRenderUnits,
-  type MessageRenderUnit,
-  type ToolResultPlacement,
-} from "@/features/agent/public/messagePresentation";
+import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import { agentRunIsFinished } from "@/features/agent/public/runPresentation";
 export function narratedBlocks(
   blocks: ContentBlock[],
@@ -21,32 +16,6 @@ export function narratedBlocks(
     if (tool?.status !== "ok" || tool.approvalDecision !== undefined) return true;
     const builtin = builtinToolName(tool);
     return builtin === undefined || !standing(builtin);
-  });
-}
-
-export function messageBlockRenderUnits(
-  blocks: ContentBlock[],
-  toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, Request>,
-  answerFollows = false,
-  delegating?: ReadonlySet<string>,
-  toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
-): MessageRenderUnit[] {
-  const lastIndex = blocks.length - 1;
-  return planRenderUnits(
-    blocks,
-    toolCalls,
-    awaiting,
-    answerFollows,
-    delegating,
-    toolResultPlacement,
-  ).map((unit) => {
-    if (unit.kind !== "block") return unit;
-    const { block, index } = unit;
-    if (block.kind === "text" && block.status === "running" && index !== lastIndex) {
-      return { ...unit, block: { ...block, status: "complete" } };
-    }
-    return unit;
   });
 }
 

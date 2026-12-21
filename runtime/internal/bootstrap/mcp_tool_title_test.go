@@ -75,7 +75,7 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		t.Fatalf("advertised tool lost its title or call name: %+v", tools)
 	}
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "titled tool"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "titled tool"}})
 	if err != nil {
 		t.Fatal(err)
 	}

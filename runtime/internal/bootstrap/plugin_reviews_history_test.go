@@ -152,7 +152,7 @@ func openReviewRefusalRuntime(t *testing.T, source string) (*poMCPRuntime, *inst
 func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, outcome string) {
 	t.Helper()
 	const toolName = "reviews_update_review"
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Receipt history"}, fixtureCommandKey("session-"+outcome)).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Receipt history"}}, fixtureCommandKey("session-"+outcome)).(*protocol.SessionInfo)
 	runID := runtime.runText(session.ID, arguments, fixtureCommandKey("run-"+outcome))
 	finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {

@@ -8,6 +8,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -46,7 +47,7 @@ func testRunModelLeaseRelease(t *testing.T, stopDuringCall bool) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = resolver
 	runtime := poMCPOpen(t, cfg)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify model lease release"}, fixtureCommandKey("lease-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Verify model lease release"}}, fixtureCommandKey("lease-session")).(*protocol.SessionInfo)
 	events := observeBefore(t, t.Context(), runtime.api, session.ID)
 	result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the work."}},
@@ -82,7 +83,7 @@ type countedModelLeases struct {
 	releases     atomic.Int32
 }
 
-func (r *countedModelLeases) OpenChat(_ context.Context, selection flamemodel.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
+func (r *countedModelLeases) OpenChat(_ context.Context, selection flamemodel.Selection, _ provider.Provider) (modeladapter.ResolvedChat, error) {
 	r.acquisitions.Add(1)
 	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
 		func(context.Context) error { r.releases.Add(1); return nil },
@@ -102,7 +103,7 @@ func testChatResolver(client chatclient.Client) modelProviderAdapters {
 func (r staticTestChatResolver) OpenChat(
 	_ context.Context,
 	selection flamemodel.Selection,
-	_ modelprovider.Connection,
+	_ provider.Provider,
 ) (modeladapter.ResolvedChat, error) {
 	metadata := testsupport.ModelFacts(selection)
 	if r.metadata != nil && r.metadata.ID == selection.Model() {
@@ -112,7 +113,7 @@ func (r staticTestChatResolver) OpenChat(
 }
 
 func (r staticTestChatResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, modelprovider.Connection{})
+	return r.OpenChat(ctx, selection, provider.Provider{})
 }
 
 func (r staticTestChatResolver) Profiles(context.Context) ([]modeladapter.BoundProfile, error) {
@@ -127,15 +128,15 @@ func (r staticTestChatResolver) Profiles(context.Context) ([]modeladapter.BoundP
 	return result, nil
 }
 
-func (staticTestChatResolver) RemoteModels(context.Context, extension.ContributionSource, modelprovider.Connection) ([]string, error) {
+func (staticTestChatResolver) RemoteModels(context.Context, extension.ContributionSource, provider.Provider) ([]string, error) {
 	return nil, errors.New("unexpected model discovery")
 }
 
-func (staticTestChatResolver) Verify(context.Context, extension.ContributionSource, modelprovider.Connection) error {
+func (staticTestChatResolver) Verify(context.Context, extension.ContributionSource, provider.Provider) error {
 	return errors.New("unexpected connection verification")
 }
 
-func (staticTestChatResolver) OpenEmbedding(context.Context, flamemodel.Selection, modelprovider.Connection) (modeladapter.ResolvedEmbedding, error) {
+func (staticTestChatResolver) OpenEmbedding(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedEmbedding, error) {
 	return modeladapter.ResolvedEmbedding{}, errors.New("unexpected embedding")
 }
 

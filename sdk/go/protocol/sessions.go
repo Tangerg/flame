@@ -90,6 +90,11 @@ type Removed struct {
 }
 
 type CreateSessionRequest struct {
+	SessionDestination
+	Model *SessionModel `json:"model,omitzero"`
+}
+
+type SessionDestination struct {
 	WorkspaceID string `json:"workspaceId,omitempty"`
 	ProjectID   string `json:"projectId,omitempty"`
 	Title       string `json:"title,omitempty"`

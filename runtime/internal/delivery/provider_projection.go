@@ -43,6 +43,8 @@ func presentProviderKeySource(source provider.KeySource) (protocol.ProviderKeySo
 	switch source {
 	case provider.KeyStored:
 		return protocol.ProviderKeySourceStored, nil
+	case provider.KeyManaged:
+		return protocol.ProviderKeySourceManaged, nil
 	case provider.KeyEnvironment:
 		return protocol.ProviderKeySourceEnv, nil
 	default:

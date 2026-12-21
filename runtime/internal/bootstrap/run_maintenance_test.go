@@ -67,7 +67,7 @@ Use the current test command.
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 			ctx := t.Context()
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learn a Skill revision"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learn a Skill revision"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			run := func() {
 				t.Helper()
 				started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Read the test fixture."}}, nil)

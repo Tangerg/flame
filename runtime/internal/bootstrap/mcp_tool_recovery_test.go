@@ -92,7 +92,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 			}
 			listedTool := r.poMCPTools(&server, toolDiscovered)[0]
 			ctx := t.Context()
-			session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "MCP Tool capture"})
+			session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "MCP Tool capture"}})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -11,12 +11,16 @@ function browserDescription(target: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ≥${target.slice(name.length)}`;
 }
 
-export function showBrowserStartupFailure(root: HTMLElement, failure: BrowserStartupFailure): void {
+export function startupMessages() {
   const requested = initialLocale();
   const locale = Object.prototype.hasOwnProperty.call(startupCopy, requested)
     ? (requested as keyof typeof startupCopy)
     : "en";
-  const copy = startupCopy[locale];
+  return { locale, copy: startupCopy[locale] };
+}
+
+export function showBrowserStartupFailure(root: HTMLElement, failure: BrowserStartupFailure): void {
+  const { locale, copy } = startupMessages();
   const document = root.ownerDocument;
   document.documentElement.lang = localeToBcp47(locale);
   const main = document.createElement("main");

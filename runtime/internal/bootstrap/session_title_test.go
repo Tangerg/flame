@@ -123,7 +123,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			if _, err := selectModelRole(ctx, host.Endpoint(), protocol.RoleUtility, protocol.SessionModel{Provider: "anthropic", Model: "claude-opus-5"}, "utility-title-selection"); err != nil {
 				t.Fatal(err)
 			}
-			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 			if err != nil {
 				t.Fatal(err)
 			}

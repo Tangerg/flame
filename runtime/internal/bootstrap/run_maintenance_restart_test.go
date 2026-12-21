@@ -58,7 +58,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	runtime.poMCPTools(&memorySource, memoryToolsReady)
 	waitCallContributorState(t, runtime, skills.ID, protocol.MCPServerReady)
 	ctx := t.Context()
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Run maintenance across restart"}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Run maintenance across restart"}}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
 	started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: openingInput}}, &protocol.RunOptions{Model: &protocol.SessionModel{Provider: cfg.defaultSelection.Provider(), Model: limitedModelID}})
 	if err != nil {
 		t.Fatal(err)

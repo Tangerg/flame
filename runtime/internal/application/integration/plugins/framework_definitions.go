@@ -7,7 +7,8 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -15,20 +16,20 @@ import (
 // while a previous installation is draining. Those handles live with this Host.
 type FrameworkDefinitions struct {
 	host   framehost.Host
-	serve  framehost.SetupFunc
+	serve  frame.SetupFunc
 	mu     sync.Mutex
-	native map[framevalue.Digest]*framehost.Plugin
+	native map[framevalue.Digest]*frame.Plugin
 }
 
 // serve sets up each backend's host unit.
-func NewFrameworkDefinitions(host framehost.Host, serve framehost.SetupFunc) (*FrameworkDefinitions, error) {
+func NewFrameworkDefinitions(host framehost.Host, serve frame.SetupFunc) (*FrameworkDefinitions, error) {
 	if !host.Valid() || serve == nil {
 		return nil, errors.New("plugins: framework host and host-unit setup are required")
 	}
-	return &FrameworkDefinitions{host: host, serve: serve, native: make(map[framevalue.Digest]*framehost.Plugin)}, nil
+	return &FrameworkDefinitions{host: host, serve: serve, native: make(map[framevalue.Digest]*frame.Plugin)}, nil
 }
 
-func (d *FrameworkDefinitions) definition(release plugin.Release) (*framehost.Plugin, error) {
+func (d *FrameworkDefinitions) definition(release plugin.Release) (*frame.Plugin, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	digest := release.Digest()
@@ -39,21 +40,21 @@ func (d *FrameworkDefinitions) definition(release plugin.Release) (*framehost.Pl
 	if err != nil {
 		return nil, err
 	}
-	definition, err := framehost.Define(framehost.Definition{Revision: digest, Units: projection.Units})
+	definition, err := frame.Define(frame.Definition{Revision: digest, Units: projection.Units})
 	if err != nil {
 		return nil, err
 	}
 	if err := d.host.Register(projection.Contracts...); err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(projection.Units, func(unit framehost.Unit) bool { return unit.Setup != nil }) {
+	if slices.ContainsFunc(projection.Units, func(unit frame.Unit) bool { return unit.Setup != nil }) {
 		d.native[digest] = definition
 	}
 	return definition, nil
 }
 
 func (d *FrameworkDefinitions) Restore(ctx context.Context, records []framehost.InstallationRecord, releases catalog) error {
-	definitions := make([]*framehost.Plugin, 0, len(records))
+	definitions := make([]*frame.Plugin, 0, len(records))
 	for _, record := range records {
 		if err := record.Release.Validate(); err != nil {
 			return err

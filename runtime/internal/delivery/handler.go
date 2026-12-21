@@ -19,12 +19,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/samber/lo"
 )
 
 type HandlerConfig struct {
+	ManagedSecrets   secret.Registry
 	Sessions         *sessions.Coordinator
 	SessionShells    sessionShells
 	MCP              *mcpapp.Coordinator
@@ -70,7 +72,8 @@ type HandlerConfig struct {
 }
 
 type Handler struct {
-	serverInfo protocol.ServerInfo
+	managedSecrets secret.Registry
+	serverInfo     protocol.ServerInfo
 
 	sessions         *sessions.Coordinator
 	sessionShells    sessionShells
@@ -201,6 +204,7 @@ func newHandler(cfg HandlerConfig) *Handler {
 		usage:                  cfg.Usage,
 		feedback:               cfg.Feedback,
 		serverInfo:             cfg.ServerInfo,
+		managedSecrets:         cfg.ManagedSecrets,
 		runtimeEvents:          newRuntimeEventHub(),
 		views:                  newSessionViews(cfg.ServerInfo.InstanceID, cfg.ActionKey),
 		goals:                  cfg.Goals,

@@ -179,9 +179,14 @@ export function createComposer(
       useComposerStore((state) => state.pendingInputDeliveries.has(state.composer.activeSessionId)),
     captureUnassignedDraftAdoption: () => {
       const source = inputScope;
-      return (sessionId) => {
-        if (!disposed && inputScope === source)
-          useComposerStore.getState().adoptUnassignedDraft(sessionId);
+      const { composer, unassignedModel } = useComposerStore.getState();
+      if (composer.activeSessionId) return {};
+      return {
+        model: unassignedModel,
+        beforeSelect(sessionId) {
+          if (!disposed && inputScope === source)
+            useComposerStore.getState().adoptUnassignedDraft(sessionId);
+        },
       };
     },
     captureSubmission: () => {
@@ -299,10 +304,8 @@ export function createComposer(
       if (recalled) presentDraft();
       return recalled;
     },
-    getModelPreference: (sessionId) => useComposerStore.getState().modelPreferences.get(sessionId),
-    useModelPreference: (sessionId) =>
-      useComposerStore((state) => state.modelPreferences.get(sessionId)),
-    useSetModelPreference: () => useComposerStore((state) => state.setModel),
+    useUnassignedModel: () => useComposerStore((state) => state.unassignedModel),
+    useSetUnassignedModel: () => useComposerStore((state) => state.setUnassignedModel),
   };
   function dispose() {
     if (disposed) return;

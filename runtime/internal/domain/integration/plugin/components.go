@@ -38,6 +38,7 @@ type ClientComponent struct {
 	Contribution    ContributionID
 	Material        string
 	SettingsIntent  string
+	TaskCatalog     bool
 	InlineResult    bool
 }
 
@@ -141,6 +142,9 @@ func (c ClientComponent) validate() error {
 		if err := c.Contribution.Validate(); err != nil {
 			return err
 		}
+	}
+	if c.TaskCatalog && (c.Scope != extension.ComponentScopeWorkspace || c.Placement != extension.ComponentPlacementWorkspaceView) {
+		return refuse(DiagnosticInvalidDeclaration, "task catalog access requires a workspace view with a workspace context")
 	}
 	if err := c.validatePresentation(); err != nil {
 		return err

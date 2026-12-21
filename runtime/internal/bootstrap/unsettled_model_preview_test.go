@@ -29,9 +29,9 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'failed model publication refused'); END`)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "keep unsettled output incomplete",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

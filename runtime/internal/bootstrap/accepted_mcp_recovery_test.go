@@ -312,9 +312,9 @@ func startUnrelatedRecoveryProbe(t *testing.T, api *protocolFixture, home, probe
 		t.Fatal(err)
 	}
 	ctx := acceptedCrashContext(t)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "Unrelated model call",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

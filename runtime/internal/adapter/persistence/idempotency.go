@@ -15,7 +15,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const (

@@ -22,6 +22,11 @@ export const en: Record<string, string> = {
   "providers.baseUrl.aria": "{{provider}} base URL",
   "providers.key": "API key configured",
   "providers.testOutcome.unknown": "The connection test outcome is unknown.",
+  "providers.managed": "Managed",
+  "providers.unlink": "Unlink managed key",
+  "providers.unlink.title": "Unlink the managed key?",
+  "providers.unlink.body":
+    "This removes the reference for {{provider}}. The operator’s key is unchanged.",
   "providers.fromEnv": "From environment",
   "providers.save": "Save",
   "providers.saving": "Saving…",

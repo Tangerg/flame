@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -33,36 +34,100 @@ type StdioConnection struct {
 	Args                 []string
 	// nil inherits the parent environment; an empty map supplies none. Values are
 	// sensitive.
-	Env map[string]string
+	Env Slots
 	Dir string
 }
 
 type HTTPConnection struct {
 	URL           string
-	Authorization string
-	Headers       map[string]string
+	Authorization secret.Value
+	Headers       Slots
 }
 
 func (StdioConnection) Transport() Transport { return TransportStdio }
 func (HTTPConnection) Transport() Transport  { return TransportStreamableHTTP }
 
-func (c StdioConnection) Environment() []string {
-	if c.Env == nil {
+type Slots map[string]secret.Value
+
+func PlainSlots(raw map[string]string) Slots {
+	if raw == nil {
 		return nil
 	}
+	slots := make(Slots, len(raw))
+	for k, v := range raw {
+		slots[k] = secret.Plain(v)
+	}
+	return slots
+}
+
+func (slots Slots) literals() map[string]string {
+	if slots == nil {
+		return nil
+	}
+	values := make(map[string]string, len(slots))
+	for k, v := range slots {
+		values[k] = v.Literal()
+	}
+	return values
+}
+
+func (c StdioConnection) Environment(source Source, name ServerName) ([]string, error) {
+	if c.Env == nil {
+		return nil, nil
+	}
+	target := secret.Recipient{InstallationID: source.connector.String(), Release: source.release.String(), Server: name.String(),
+		ExecutableID: c.Program.ID, ExecutableVersion: c.Program.Version, Args: c.Args, WorkspaceID: c.WorkspaceID}
 	entries := make([]string, 0, len(c.Env))
 	for key, value := range c.Env {
-		entries = append(entries, key+"="+value)
+		target.Variable = key
+		raw, ok := value.Resolve(target)
+		if !ok || strings.ContainsRune(raw, 0) {
+			return nil, ErrInvalidSecret
+		}
+		entries = append(entries, key+"="+raw)
 	}
 	slices.Sort(entries)
-	return entries
+	return entries, nil
+}
+
+func (c HTTPConnection) Credentials(source Source, name ServerName) (string, map[string]string, error) {
+	target := secret.Recipient{InstallationID: source.connector.String(), Release: source.release.String(), Server: name.String(), URL: c.URL, Header: "authorization"}
+	auth, ok := c.Authorization.Resolve(target)
+	if !ok {
+		return "", nil, ErrInvalidSecret
+	}
+	headers := make(map[string]string, len(c.Headers))
+	for k, v := range c.Headers {
+		target.Header = k
+		value, ok := v.Resolve(target)
+		if !ok {
+			return "", nil, ErrInvalidSecret
+		}
+		headers[k] = value
+	}
+	if err := ValidateHTTPHeaders(auth, headers); err != nil {
+		return "", nil, ErrInvalidSecret
+	}
+	return auth, headers, nil
+}
+
+func (s Server) CheckSecrets() error {
+	switch c := s.Connection.(type) {
+	case HTTPConnection:
+		_, _, err := c.Credentials(s.Source, s.Name)
+		return err
+	case StdioConnection:
+		_, err := c.Environment(s.Source, s.Name)
+		return err
+	}
+	return ErrInvalidSecret
 }
 
 func (c StdioConnection) validate() error {
 	if c.Command == "" {
 		return errors.New("command is required for stdio transport")
 	}
-	return validateProcessConfiguration(c.Command, c.Args, c.Env, c.Dir)
+	return validateProcessConfiguration(c.Command, c.Args, c.Env.literals(), c.Dir)
 }
 
 func (c HTTPConnection) validate() error {
@@ -72,7 +137,7 @@ func (c HTTPConnection) validate() error {
 	if _, err := httpguard.ParseEndpoint(c.URL); err != nil {
 		return fmt.Errorf("invalid HTTP endpoint: %w", err)
 	}
-	return ValidateHTTPHeaders(c.Authorization, c.Headers)
+	return ValidateHTTPHeaders(c.Authorization.Literal(), c.Headers.literals())
 }
 
 func (c StdioConnection) clone() Connection {
@@ -112,7 +177,7 @@ var (
 
 // A nil value in an edit clears the slot. An omitted slot may only
 // survive a change that preserves the exact recipient.
-type SlotEdit struct{ Value *string }
+type SlotEdit struct{ Value *secret.Value }
 
 type ConnectionChange struct {
 	Transport     Transport
@@ -139,13 +204,13 @@ func (change ConnectionChange) Apply(current Connection) (Connection, error) {
 		target := HTTPConnection{URL: change.URL}
 		same := wasHTTP && target.URL == previousHTTP.URL
 		if change.Authorization == nil {
-			if !same && previousHTTP.Authorization != "" {
+			if !same && previousHTTP.Authorization.Present() {
 				return nil, ErrInvalidSecret
 			}
 			target.Authorization = previousHTTP.Authorization
 		} else if change.Authorization.Value != nil {
 			target.Authorization = *change.Authorization.Value
-			if target.Authorization == "" {
+			if !target.Authorization.Present() {
 				return nil, ErrInvalidSecret
 			}
 		} else if current == nil {
@@ -156,7 +221,7 @@ func (change ConnectionChange) Apply(current Connection) (Connection, error) {
 			return nil, err
 		}
 		target.Headers = headers
-		if err := ValidateHTTPHeaders(target.Authorization, headers); err != nil {
+		if err := ValidateHTTPHeaders(target.Authorization.Literal(), headers.literals()); err != nil {
 			return nil, errors.Join(ErrInvalidSecret, err)
 		}
 		if _, err := httpguard.ParseEndpoint(target.URL); err != nil {
@@ -164,7 +229,7 @@ func (change ConnectionChange) Apply(current Connection) (Connection, error) {
 		}
 		return target, nil
 	case TransportStdio:
-		if previousHTTP.Authorization != "" || len(previousHTTP.Headers) > 0 {
+		if previousHTTP.Authorization.Present() || len(previousHTTP.Headers) > 0 {
 			return nil, ErrInvalidSecret
 		}
 		for name := range change.Environment {
@@ -188,8 +253,8 @@ func (change ConnectionChange) Apply(current Connection) (Connection, error) {
 	}
 }
 
-func editSlots(previous map[string]string, edits map[string]SlotEdit, same, exists bool, key func(string) string) (map[string]string, error) {
-	result := make(map[string]string, len(previous)+len(edits))
+func editSlots(previous Slots, edits map[string]SlotEdit, same, exists bool, key func(string) string) (Slots, error) {
+	result := make(Slots, len(previous)+len(edits))
 	touched := make(map[string]bool, len(edits))
 	for name, edit := range edits {
 		canonical := key(name)

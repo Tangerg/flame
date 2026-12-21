@@ -73,6 +73,10 @@ reports 130 for SIGINT and 143 for SIGTERM. A second interrupt exits immediately
 Closing the Workbench detaches its observation and saves local authoring state.
 Accepted execution continues in Runtime.
 
+When a streamed reply is interrupted, the CLI preserves any committed text
+and marks its transcript block `incomplete` in session JSON and NDJSON.
+Read the Run outcome to distinguish cancellation from failure.
+
 An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
 display the explanation for that cause. A saved Workbench review keeps the
 original cause and risk with the pending decision across restarts.

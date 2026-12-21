@@ -79,11 +79,11 @@ func TestManualPlanModeSurvivesRestartWithoutPinningTheDefault(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Manual planning"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Manual planning"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Regular"})
+	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Regular"}})
 	if err != nil {
 		t.Fatal(err)
 	}

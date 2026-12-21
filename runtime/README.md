@@ -259,6 +259,33 @@ problems are separate from operation failures. For recovery, use structured
 error data and the original command identity. See
 [protocol and bindings](docs/ARCHITECTURE.md#protocol-and-bindings).
 
+## Managed credentials
+
+Provider and MCP credential edits accept `set` with a value, `clear` without
+one, or `reference` with a grant ID. Reads expose state only.
+
+A local operator may provision `runtime/managed-secrets.json` under the
+Runtime home. Only a private regular file in the trusted data directory
+is read at startup. It contains a JSON array of grants. Keep it outside
+source control. Each grant contains a unique declaration `id`, a nonempty
+`value` and exactly one `recipient`. Every recipient includes the selected
+`installationId` and `release`.
+
+| Recipient | Additional fields |
+| --- | --- |
+| Provider | `provider`, `contributionId` and the exact normalized `baseUrl` when an override is used |
+| MCP HTTP | `server` name, exact `url` and case-insensitive `header` name, including `authorization` |
+| MCP process | `server` name, `executableId`, `executableVersion`, ordered `args`, optional `workspaceId` and case-sensitive `variable` |
+
+For MCP, use the selected connector installation and release. A process
+still requires the host executable grant. Reference a grant with
+`{"op":"reference","secretId":"provider-key"}` in a provider credential or
+MCP slot. Ordinary plugin settings do not accept handles. No read exposes
+the identifier or value. Storage keeps the handle and rebinds it at startup.
+Rotate the value with the same recipient and restart the Runtime. A missing
+or mismatched grant cannot authenticate or fall through to an environment
+key. Replace or explicitly clear the affected slot before reusing it.
+
 ## Read history and evidence
 
 `sessions.list` returns cards ordered by favorite, descending
@@ -270,10 +297,16 @@ and the original filters. A moved row can disappear from a continuation.
 Refresh from the first page to include new or reordered Sessions.
 
 `sessions.get` returns the card, current state, defaults and preferences.
+A new Session accepts a `model` in `sessions.create` or in the `opening`
+of `runs.start`. It is admitted and committed with the Session. The composer
+only keeps a choice locally while a draft has no Session. Forks inherit
+the source defaults and their destination contains location and title only.
 `sessions.setDefaults` compares `defaults.version` and changes the overrides
 for new roots. Omit `model` or `maxModelCalls` to preserve that override.
 Explicit null clears it. A per-Run choice stays with that execution tree.
-The admitted Run identifies its selected model.
+`runs.get` reports the admitted selection once in `run.model`. The sibling
+`options` holds the remaining execution settings. A client must not reconstruct
+the selected model from current defaults or use a result as a start request.
 
 `sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
 and the desired `favorite` boolean. The preference and command receipt
@@ -359,6 +392,18 @@ an observation of uncertainty. Its timestamps yield neither a provider
 throughput nor a proved provider completion. A reported zero, absent usage,
 and unknown cost are distinct. Physical endpoint evidence and logical attempts
 can overlap, so sum usage from a single accounting owner.
+
+A completed model invocation records the exchange and its usage. A conversation
+Run can still fail with `incomplete_output` when the final candidate has only
+reasoning or whitespace, or ends at a length or content filter boundary.
+Keep any visible partial output. Do not infer success from token counts or
+retry the exchange automatically. A visible refusal and a successful direct
+tool result are valid replies.
+
+An assistant Item with `state: failed` retains the incomplete text of an
+interrupted exchange. Its state describes that Item. Read the Run's
+`outcome.kind` for the terminal reason, including `canceled` when a stop
+won. A canceled Run can also contain previously settled Items.
 
 ### Reviewing and changing history
 
@@ -551,8 +596,8 @@ neither execution nor access to a component result. Lost acquisition
 replies are checked under the original key. If the credential cannot be
 recovered, seal that realm before restarting it.
 
-A provider update accepts `credential.op` of `set` with a value or `clear`
-without one. Reads expose state only. The provider's `endpoint` describes
+See [managed credentials](#managed-credentials) for provider updates.
+The provider's `endpoint` describes
 how its URL is supplied. When present, `endpointPolicy` supplies its
 additional restrictions. Absence leaves the provider's base rules in force.
 

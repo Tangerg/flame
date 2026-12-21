@@ -37,7 +37,7 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 			t.Setenv("FLAME_HOME", home)
 			ctx := t.Context()
 			first, api, _ := openProtocolRuntime(t, nestedQuestionModel())
-			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 			if err != nil {
 				t.Fatal(err)
 			}

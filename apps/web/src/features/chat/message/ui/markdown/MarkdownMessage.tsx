@@ -13,7 +13,7 @@ import { useT } from "@/lib/i18n/index";
 import { SkeletonText } from "@/ui/index";
 import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
-import type { AssistantTextSource } from "@/features/agent/public/contentBlock";
+import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
 import { renderFences, streamingMarkdown } from "./streamMarkdown";
 const loadRenderer = () => import("@/features/chat/message/ui/markdown/MarkdownRenderer");
 
@@ -32,39 +32,38 @@ function PendingMarkdown() {
 // An Item can move from a commentary row to its own final answer at completion.
 export const TranscriptStreams = createContext<Map<string, StreamPacer> | null>(null);
 
+export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
+  return assistant
+    ? JSON.stringify([assistant.historyId, assistant.itemId, assistant.block])
+    : itemId;
+}
+
 function smoothUnit(shown: string): StreamUnit {
   return streamingMarkdown(shown).literal ? "letter" : "word";
 }
 
 export function MarkdownMessage({
   text,
-  streaming = false,
+  status,
   itemId,
   assistant,
-  incomplete,
 }: {
   text: string;
-  streaming?: boolean;
+  status: BlockStatus;
   itemId?: string;
   assistant?: AssistantTextSource;
-  incomplete?: boolean;
 }) {
   const streams = use(TranscriptStreams);
-  const streamId = assistant
-    ? JSON.stringify([assistant.historyId, assistant.itemId, assistant.block])
-    : itemId;
+  const streaming = status === "running";
+  const streamId = markdownStreamId(itemId, assistant);
   const render = useMemo(
     () =>
       assistant && {
         source: assistant,
         ...renderFences(text),
-        status: streaming
-          ? ("running" as const)
-          : incomplete
-            ? ("incomplete" as const)
-            : ("complete" as const),
+        status,
       },
-    [assistant, text, streaming, incomplete],
+    [assistant, text, status],
   );
   const mode = useAppearance((settings) => settings.streamReveal);
   const [pacer] = useState(() => {

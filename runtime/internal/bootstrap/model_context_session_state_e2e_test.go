@@ -193,9 +193,9 @@ func createSessionWithInitialPlan(
 	t.Helper()
 	plans := activateWorkflow(runtime, filepath.Join(firstPartyPackages, "plans"), "compaction-plan", planworkflow.Reference, "plan-workflow")
 	runtime.must(delivery.BindingsChoose, runtime.choose(pluginsdk.CompactionReference, plans.ID, "plan-compaction"), "select-plan-compaction")
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, runtime.api, home), Title: title,
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

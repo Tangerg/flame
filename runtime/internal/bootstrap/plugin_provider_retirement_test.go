@@ -48,7 +48,7 @@ func TestParkedCancellationRecoversTheOriginalProviderRelease(t *testing.T) {
 		Credential: &protocol.SecretEdit{Op: protocol.SecretSet, Value: new("test-key")},
 		BaseURL:    protocol.Set(upstream.URL),
 	}, "configure-retirement-provider")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Cancel a parked provider Run"}, fixtureCommandKey("retirement-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Cancel a parked provider Run"}}, fixtureCommandKey("retirement-session")).(*protocol.SessionInfo)
 	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("start-retirement")}
 	ctx := t.Context()
 	events := observeBefore(t, ctx, runtime.api, session.ID)

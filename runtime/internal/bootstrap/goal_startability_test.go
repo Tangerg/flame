@@ -19,9 +19,9 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	host, api, _ := openProtocolRuntime(t, model)
 	poMCPActivate(&poMCPRuntime{t: t, Instance: host, api: api}, filepath.Join(firstPartyPackages, "goals"))
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, t.TempDir()), Title: "manual question before Goal",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	defer allowGoal()
 	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Goal competes with manual Run"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Goal competes with manual Run"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,7 +29,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 	options := runCommandOptions(host.Endpoint(), acceptedCommandKey)
 
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home)})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
 		t.Fatal(err)
 	}

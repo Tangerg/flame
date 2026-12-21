@@ -1,6 +1,6 @@
 import { useContentVisible } from "@flame/ui";
 import { cancelFrame, frame } from "motion";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMotionScale } from "@/lib/appearance";
 
 const CHARACTERS_PER_SECOND = 110;
@@ -130,6 +130,21 @@ export class StreamPacer {
   }
 }
 
+function watchActivity(changed: () => void) {
+  window.addEventListener("focus", changed);
+  window.addEventListener("blur", changed);
+  document.addEventListener("visibilitychange", changed);
+  return () => {
+    window.removeEventListener("focus", changed);
+    window.removeEventListener("blur", changed);
+    document.removeEventListener("visibilitychange", changed);
+  };
+}
+
+const inactive = () => false;
+const active = () => !document.hidden && document.hasFocus();
+const idle = () => () => {};
+
 export function useStreamReveal(
   text: string,
   live: boolean,
@@ -139,8 +154,10 @@ export function useStreamReveal(
 ) {
   const visible = useContentVisible();
   const scale = useMotionScale();
-  const animate = visible && scale > 0;
   const [view, setView] = useState(pacer.view);
+  // WebKit can suspend animation frames while the transport keeps delivering text.
+  const pacing = visible && scale > 0 && (live || view.text !== text || view.arrivals.length > 0);
+  const animate = useSyncExternalStore(pacing ? watchActivity : idle, pacing ? active : inactive);
 
   const tick = useMemo(() => {
     function update({ timestamp, delta }: { timestamp: number; delta: number }) {
@@ -152,7 +169,7 @@ export function useStreamReveal(
     return update;
   }, [pacer, unit, scale]);
 
-  useLayoutEffect(() => () => cancelFrame(tick), [tick]);
+  useLayoutEffect(() => () => cancelFrame(tick), [tick, animate]);
   useLayoutEffect(() => {
     pacer.receive(text, live, performance.now(), animate, through);
     setView(pacer.view);

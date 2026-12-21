@@ -38,6 +38,7 @@ export function createAgentState(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useHistoryId,
     useEarlierHistoryCursor,
     useAgentSharedMaterial,
     useAgentOpeningCommands,
@@ -207,11 +208,17 @@ export function createAgentState(
     },
     useRunCancellationPending: (runId) => {
       const sessionId = navigation.use((location) => location.session);
-      const cancellation = useAgentStore((state) => state.sessions[sessionId]?.cancellation);
-      return useSyncExternalStore(
+      const cancellation = useAgentStore(
+        (state) => state.sessions[sessionId]?.actions?.cancellation,
+      );
+      const run = useAgentStore((state) =>
+        runId ? state.sessions[sessionId]?.view.runsById.get(runId) : undefined,
+      );
+      const pending = useSyncExternalStore(
         cancellation?.subscribe ?? noCancellationSubscription,
         () => runId !== null && cancellation?.isPending(runId) === true,
       );
+      return !!run && run.status !== "finished" && (run.stopping || pending);
     },
     usePlan,
     useCurrentRootRunning,
@@ -220,6 +227,7 @@ export function createAgentState(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useHistoryId,
     useEarlierHistoryCursor,
     useSessionEmpty: (sessionId) =>
       useAgentStore((state) => isEmptySession(state.sessions[sessionId])),

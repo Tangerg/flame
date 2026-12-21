@@ -31,7 +31,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 	}}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "known then unknown consumption"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "known then unknown consumption"}})
 	if err != nil {
 		t.Fatal(err)
 	}

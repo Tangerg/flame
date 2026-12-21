@@ -23,9 +23,9 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	}
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, workspace), Title: "Long session",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

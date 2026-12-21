@@ -438,6 +438,7 @@ func currentSchema() []string {
 			enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
 			revision TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			api_key   TEXT CHECK (api_key IS NULL OR length(api_key) > 0),
+            credential_ref TEXT CHECK (credential_ref IS NULL OR (api_key IS NULL AND length(credential_ref)>0)),
 			base_url  TEXT CHECK (base_url IS NULL OR length(base_url) > 0)
 		)`,
 		`CREATE TABLE IF NOT EXISTS utility_role (

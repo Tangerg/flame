@@ -59,13 +59,13 @@ function trackProviders(): void {
 
 trackProviders();
 
-export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
-  return () =>
-    useQuery({
-      queryKey: [key],
-      queryFn: ({ signal }) => loadData<T, void>(key, undefined, signal),
-      ...STATIC_QUERY_OPTIONS,
-    });
+export function useDataQuery<T>(key: string, enabled: boolean): UseQueryResult<T> {
+  return useQuery({
+    queryKey: [key],
+    queryFn: ({ signal }) => loadData<T, void>(key, undefined, signal),
+    enabled,
+    ...STATIC_QUERY_OPTIONS,
+  });
 }
 
 interface ParameterizedQueryOptions<P> {

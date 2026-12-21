@@ -18,7 +18,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	instance := poMCPOpen(t, cfg)
 	ctx := t.Context()
-	session, err := instance.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Run conflict"})
+	session, err := instance.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Run conflict"}})
 	if err != nil {
 		t.Fatal(err)
 	}

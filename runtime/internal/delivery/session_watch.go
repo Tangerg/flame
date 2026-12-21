@@ -329,7 +329,7 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 			return nil, nil, err
 		}
 	}
-	var previews <-chan runs.Preview
+	var previews *runs.PreviewReader
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
 		previews, stopPreviews = s.runStreams.ObservePreviews(ctx, sessionID, includeChildren(window.IncludeChildren))
@@ -367,7 +367,8 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 			select {
 			case <-ctx.Done():
 				return
-			case preview := <-previews:
+			case <-previews.Ready():
+				preview := previews.Take()
 				// An opening and its output can race the notification. Deliver the
 				// committed tool before its text and the final item before previewEnd.
 				pending = &preview

@@ -9,9 +9,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
-	"github.com/Tangerg/frame/sdk/go/process"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/managed"
+	frametransport "github.com/Tangerg/frame/runtime/transport"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
@@ -46,7 +47,7 @@ func (p *Programs) Program(ctx context.Context, binding framehost.UnitBinding) (
 	}
 	program.CredentialRevision = binding.Configuration.String()
 	// A contribution is a portable Point export whose metadata is null.
-	program.Metadata = process.ExportMetadata{}
+	program.Metadata = frametransport.ExportMetadata{}
 	null, err := framevalue.EncodeJSON[any](nil)
 	if err != nil {
 		return managed.Program{}, err
@@ -61,7 +62,7 @@ func (p *Programs) Program(ctx context.Context, binding framehost.UnitBinding) (
 
 // currentSnapshot admits a unit of the installation's selected release under
 // its current configuration.
-func currentSnapshot(ctx context.Context, installations plugins.Store, source framehost.UnitRef, configuration framevalue.Digest, server func(framehost.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
+func currentSnapshot(ctx context.Context, installations plugins.Store, source frame.UnitRef, configuration framevalue.Digest, server func(frame.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
 	snapshot, name, err := enabledUnit(ctx, installations, source, server)
 	if err != nil {
 		return plugin.Snapshot{}, name, err
@@ -73,7 +74,7 @@ func currentSnapshot(ctx context.Context, installations plugins.Store, source fr
 	return snapshot, name, nil
 }
 
-func enabledUnit(ctx context.Context, installations plugins.Store, source framehost.UnitRef, server func(framehost.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
+func enabledUnit(ctx context.Context, installations plugins.Store, source frame.UnitRef, server func(frame.UnitID) (mcpserver.ServerName, error)) (plugin.Snapshot, mcpserver.ServerName, error) {
 	id, err := identity.ParseHostInstallation(source.InstallationID)
 	if err != nil {
 		return plugin.Snapshot{}, mcpserver.ServerName{}, err

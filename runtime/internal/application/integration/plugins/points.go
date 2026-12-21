@@ -10,7 +10,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -129,14 +130,14 @@ func capturePointComposition(ctx context.Context, host framehost.Host, contract 
 	return result, plan, nil
 }
 
-func pointProviders(snapshots []plugin.Snapshot, contract framevalue.JSON) []framehost.UnitRef {
-	var providers []framehost.UnitRef
+func pointProviders(snapshots []plugin.Snapshot, contract framevalue.JSON) []frame.UnitRef {
+	var providers []frame.UnitRef
 	for _, s := range snapshots {
 		if !s.Installation.Enabled() {
 			continue
 		}
 		if slices.ContainsFunc(s.Selected.Declaration().PointValues, func(v plugin.PointValue) bool { return v.Contract == contract }) {
-			providers = append(providers, framehost.UnitRef{InstallationID: s.Installation.ID().Host(), Release: s.Selected.Digest(), UnitID: PointValuesUnit})
+			providers = append(providers, frame.UnitRef{InstallationID: s.Installation.ID().Host(), Release: s.Selected.Digest(), UnitID: PointValuesUnit})
 		}
 	}
 	return providers
@@ -184,7 +185,7 @@ func (b boundPointCandidates) orderKeys(order []plugin.ContributionSource) ([]st
 	return keys, nil
 }
 
-func activatePointProviders(ctx context.Context, host framehost.Host, providers []framehost.UnitRef) error {
+func activatePointProviders(ctx context.Context, host framehost.Host, providers []frame.UnitRef) error {
 	for _, provider := range providers {
 		if err := host.WaitUnitDrain(ctx, "", provider.InstallationID, provider.UnitID); err != nil {
 			return FrameworkError(err)

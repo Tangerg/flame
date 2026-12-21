@@ -8,10 +8,11 @@ import (
 	"sync"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type Bundle struct {
@@ -64,6 +65,7 @@ type Bundle struct {
 type Transactor func(context.Context, func(context.Context) error) error
 
 type Config struct {
+	ManagedSecrets    secret.Registry
 	DataDirectory     string
 	ValidateDirectory func() error
 }
@@ -123,8 +125,8 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		Interrupts:            newInterruptStore(db),
 		Transcript:            newTranscriptStore(db),
 		Annotations:           &annotationStore{db: db},
-		Providers:             newProviderStore(db),
-		MCPServers:            &MCPServerStore{db: db, receipts: receipts},
+		Providers:             &ProviderStore{db: db, registry: config.ManagedSecrets},
+		MCPServers:            &MCPServerStore{db: db, receipts: receipts, registry: config.ManagedSecrets},
 		Installations:         installations,
 		PluginReleases:        installations.releases,
 		ProviderSelections:    newProviderSelectionStore(db),

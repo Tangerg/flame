@@ -48,10 +48,10 @@ func TestStdioSessionCleanupKillsDescendants(t *testing.T) {
 		Source:      mcpserver.UserSource(),
 		Name:        testsupport.ServerName("process-owner-test"),
 		HandshakeMS: 2000,
-		Connection: mcpserver.StdioConnection{Command: os.Args[0], Env: stdioProcessEnvironment(map[string]string{
+		Connection: mcpserver.StdioConnection{Command: os.Args[0], Env: mcpserver.PlainSlots(stdioProcessEnvironment(map[string]string{
 			stdioProcessRoleEnv: "server",
 			stdioDescendantPID:  pidFile,
-		})},
+		}))},
 	}
 	session, cleanup, err := dial(t.Context(), t.Context(), client, config, nil, config.HandshakeMS.Duration())
 	if err != nil {

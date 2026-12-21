@@ -67,7 +67,7 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 	}
 	create := func(title string) string {
 		t.Helper()
-		session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: title})
+		session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: title}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +197,7 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 	cfg.modelProviders = testChatResolver(model)
 	runtime := poMCPOpen(t, cfg)
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Original workflow tools"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original workflow tools"}})
 	if err != nil {
 		t.Fatal(err)
 	}

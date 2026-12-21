@@ -1,4 +1,4 @@
-import { FrameError } from "@frame/sdk";
+import { RealmError } from "@frame/runtime/browser";
 import { mutationSettlementIsUnknown, type FlameClient } from "@flame/runtime-client";
 import type { AcquireComponentRequest } from "@flame/runtime-client/wire";
 import { closeFailure, type Lifetime, type CloseOutcome } from "@frame/sdk/lifetime";
@@ -53,25 +53,25 @@ export async function acquireComponent(
             receipt.scope !== namespace ||
             receipt.method !== "host.acquire"))
       ) {
-        throw new FrameError(
+        throw new RealmError(
           "contract_mismatch",
           "control receipt does not identify the acquisition",
         );
       }
       if (evidence.state === "retired" || evidence.state === "rejected") throw error;
       if (evidence.state === "expired")
-        throw new FrameError("reload_required", "control receipt expired");
+        throw new RealmError("reload_required", "control receipt expired");
       const original = await acquire();
       if (
         evidence.state === "accepted" &&
         !receipt?.refs.some((ref) => ref.type === "Use" && ref.id === original.grant.id)
       ) {
-        throw new FrameError("contract_mismatch", "Frame returned a different Use");
+        throw new RealmError("contract_mismatch", "Frame returned a different Use");
       }
       return original;
     } catch (cause) {
       if (cause === error) throw error;
-      throw new FrameError(
+      throw new RealmError(
         "reload_required",
         "the original Realm must clean up an unconfirmed acquisition",
         { cause },

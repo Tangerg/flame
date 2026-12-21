@@ -169,7 +169,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		t.Fatalf("search location does not match the original: %+v", match.Start)
 	}
 	takeBatches()
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Verify the final clause"}, fixtureCommandKey("session-long-material")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Verify the final clause"}}, fixtureCommandKey("session-long-material")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Inspect the final clause in the original.", fixtureCommandKey("run-long-material"))
 	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {

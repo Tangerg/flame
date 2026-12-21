@@ -10,6 +10,10 @@ Installed package backends keep their own Frame bindings.
 - Arguments are ordered. Environment variables and HTTP headers are
   name/value sets. Leave masked values untouched to keep them. Editing a
   set replaces it, and removal is explicit.
+- [Managed credentials](../../runtime/README.md#managed-credentials) bind
+  to the connector release, server name and exact transport recipient.
+  The connector receives an opaque launch grant. A revoked reference can
+  still be cleared or replaced.
 - Set the handshake timeout in positive whole seconds within the
   [protocol limit](component/timeout.ts). Leave it blank or omit `timeout`
   from imported JSON for an unbounded handshake. Tool calls have separate

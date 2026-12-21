@@ -20,6 +20,11 @@ export const zh: Record<string, string> = {
   "providers.baseUrl.aria": "{{provider}} 基础 URL",
   "providers.key": "已配置 API 密钥",
   "providers.testOutcome.unknown": "连接测试结果未知。",
+  "providers.managed": "托管密钥",
+  "providers.unlink": "解除密钥关联",
+  "providers.unlink.title": "解除托管密钥关联？",
+  "providers.unlink.body":
+    "将移除 {{provider}} 的密钥引用，托管密钥本身会保留。",
   "providers.fromEnv": "来自环境变量",
   "providers.save": "保存",
   "providers.saving": "正在保存…",

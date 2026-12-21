@@ -1,3 +1,4 @@
+import { withSessionPreviews } from "./sessionPreviews";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { type Navigator } from "@/lib/navigation";
@@ -48,24 +49,20 @@ export function createAgentViewSelectors(
   class TranscriptRowsProjection {
     private cache: TranscriptRowCache = EMPTY_TRANSCRIPT_ROW_CACHE;
     private rows: readonly TranscriptRow[] = [];
+    private previous?: AgentStoreState["sessions"][string];
 
     constructor(private readonly sessionId: string) {}
 
     select(state: AgentStoreState): readonly TranscriptRow[] {
       const entry = state.sessions[this.sessionId];
+      // React can read the same external snapshot repeatedly. Project each
+      // watch frame once so its transient messages keep their row identities.
+      if (entry?.view === this.previous?.view && entry?.previews === this.previous?.previews)
+        return this.rows;
+      this.previous = entry;
       const view = entry?.view ?? EMPTY_AGENT_SESSION_VIEW;
-      const previews = entry?.previews.filter(
-        (message) =>
-          message.runId &&
-          view.runsById.get(message.runId)?.status === "running" &&
-          !view.messages.some((item) =>
-            item.blocks.some(
-              (block) => "itemId" in block && block.itemId === message.previewItemId,
-            ),
-          ),
-      );
       const built = buildTranscriptRows(
-        previews?.length ? { ...view, messages: [...view.messages, ...previews] } : view,
+        entry ? withSessionPreviews(view, entry.previews) : view,
         this.cache,
       );
       this.cache = built.cache;
@@ -119,7 +116,7 @@ export function createAgentViewSelectors(
     kind: "stop" | "send",
   ): StopCurrentRootRunAction | SendAgentInputAction | null {
     const sessionId = navigation.use((location) => location.session);
-    return useAgentStore((state) => state.sessions[sessionId]?.[kind] ?? null);
+    return useAgentStore((state) => state.sessions[sessionId]?.actions?.[kind] ?? null);
   }
 
   function useRootNarrativeMessages(): Message[] {
@@ -200,6 +197,7 @@ export function createAgentViewSelectors(
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,
+    useHistoryId: () => useActiveAgentView((view) => view.historyId),
     useEarlierHistoryCursor: () => useActiveAgentView((view) => view.beforeItems),
     useAgentProblem,
     useAgentSharedMaterial,

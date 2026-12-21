@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -16,7 +16,7 @@ func OriginalActivation(activations []plugin.Activation, server mcpserver.ID, re
 	if !installed {
 		return plugin.Activation{}, plugin.ErrInvalid
 	}
-	source := framehost.UnitRef{InstallationID: installation.Host(), Release: release, UnitID: BackendUnit(server.Name())}
+	source := frame.UnitRef{InstallationID: installation.Host(), Release: release, UnitID: BackendUnit(server.Name())}
 	var selected plugin.Activation
 	for _, activation := range activations {
 		if err := activation.Validate(); err != nil {

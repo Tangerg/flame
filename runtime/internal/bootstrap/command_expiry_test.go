@@ -12,7 +12,7 @@ func TestExpiredReceiptNeverReadmitsALateCommand(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	const key = "expiring-session-creation"
-	request := protocol.CreateSessionRequest{Title: "Original"}
+	request := protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original"}}
 	original := r.must(delivery.SessionsCreate, request, key).(*protocol.SessionInfo)
 	r.close()
 	questionCrashDatabase(t, cfg.stores.DataDirectory, `UPDATE idempotency_records SET expires_at=0 WHERE key='expiring-session-creation'`)
@@ -29,7 +29,7 @@ func TestExpiredReceiptNeverReadmitsALateCommand(t *testing.T) {
 		}
 	}
 	verify()
-	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Independent"}, "independent-session-creation")
+	r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Independent"}}, "independent-session-creation")
 	r = reopenPluginRuntime(t, r, &cfg)
 	verify()
 	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{Search: request.Title}, "").(*protocol.Page[protocol.SessionCard])

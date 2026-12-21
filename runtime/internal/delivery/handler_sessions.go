@@ -129,6 +129,15 @@ func (s *Handler) commitCreateSession(ctx context.Context, in protocol.CreateSes
 }
 
 func (s *Handler) sessionDraft(ctx context.Context, in protocol.CreateSessionRequest) (session.Draft, error) {
+	draft, err := s.sessionDestination(ctx, in.SessionDestination)
+	if err != nil || in.Model == nil {
+		return draft, err
+	}
+	draft.Selection, err = selectionFromWire(*in.Model)
+	return draft, err
+}
+
+func (s *Handler) sessionDestination(ctx context.Context, in protocol.SessionDestination) (session.Draft, error) {
 	project, err := wireIdentity("projectId", in.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return session.Draft{}, err

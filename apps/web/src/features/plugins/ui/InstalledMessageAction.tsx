@@ -37,7 +37,8 @@ export function InstalledMessageAction(props: ComponentProps<typeof RenderingCom
       key={JSON.stringify([sessionId, input.historyId, input.itemId])}
       {...props}
       message={input}
-      sessionId={sessionId}
+      sessionId={input.sessionId}
+      historyId={input.historyId}
     />
   );
 }

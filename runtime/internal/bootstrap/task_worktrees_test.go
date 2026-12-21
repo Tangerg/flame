@@ -149,9 +149,9 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 	}
 	open := func(task *protocol.TaskTree, key string) *protocol.SessionInfo {
 		t.Helper()
-		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 			Title: key, WorkspaceID: task.WorkspaceID,
-		}, key).(*protocol.SessionInfo)
+		}}, key).(*protocol.SessionInfo)
 	}
 	first, second := open(a, fixtureCommandKey("worktree-session-a")), open(b, fixtureCommandKey("worktree-session-b"))
 	write(testWorkspace(t, r.api, a.WorkspaceID).Root.HostPath, "shared.txt", []byte("first task\n"))

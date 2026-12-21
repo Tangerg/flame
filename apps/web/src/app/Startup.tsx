@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, useState, type ErrorInfo, type ReactNode } from "react";
+import { startupMessages } from "./browserStartup";
 import { failureDiagnostics, failureMessage } from "@/lib/diagnostics";
 import { t } from "@/lib/i18n/index";
 import { FailureDetails } from "@/ui/index";
@@ -24,6 +25,17 @@ const styles = stylex.create({
 export const FAILURE_SCOPE = { startup: "startup", rootRender: "root-render" } as const;
 
 type FailureScope = (typeof FAILURE_SCOPE)[keyof typeof FAILURE_SCOPE];
+
+export function DesktopStartup() {
+  const { copy } = startupMessages();
+  return (
+    <main {...stylex.props(styles.page)}>
+      <p role="status" {...stylex.props(styles.card, styles.body, type.uiMd)}>
+        {copy["startup.desktop"]}
+      </p>
+    </main>
+  );
+}
 
 export function StartupFailure({
   scope,

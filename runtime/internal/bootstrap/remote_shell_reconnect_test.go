@@ -105,9 +105,9 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}
 	first := connect()
 	defer first.Close()
-	session, err := first.CreateSession(ctx, protocol.CreateSessionRequest{
+	session, err := first.CreateSession(ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title: "Remote shell", WorkspaceID: testWorkspaceID(t, api, workspace),
-	}, options("remote-shell-session"))
+	}}, options("remote-shell-session"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,9 +202,9 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil || info.Text == nil || *info.Text != "server workspace\n" {
 		t.Fatalf("workspace reader diverged from the shell's directory: %+v %v", info, err)
 	}
-	other, err := second.CreateSession(ctx, protocol.CreateSessionRequest{
+	other, err := second.CreateSession(ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title: "Another Session", WorkspaceID: testWorkspaceID(t, api, workspace),
-	}, options("other-shell-session"))
+	}}, options("other-shell-session"))
 	if err != nil {
 		t.Fatal(err)
 	}

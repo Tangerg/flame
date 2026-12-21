@@ -21,9 +21,9 @@ func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	defer r.close()
-	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title: "parent", WorkspaceID: testWorkspaceID(t, r.api, source),
-	}, fixtureCommandKey("create-fork-parent")).(*protocol.SessionInfo)
+	}}, fixtureCommandKey("create-fork-parent")).(*protocol.SessionInfo)
 	request := protocol.Confirmation{Preview: reviewFork(t, r.Endpoint(), parent.ID, "", "", false).Preview}
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: parent.ID, Version: parent.Version,
@@ -62,9 +62,9 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, r.api, source), Title: "original history",
-	}, fixtureCommandKey("worktree-fork-source")).(*protocol.SessionInfo)
+	}}, fixtureCommandKey("worktree-fork-source")).(*protocol.SessionInfo)
 	_, events, err := r.api.startObserved(t.Context(), parent.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Keep this completed history"}}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -11,7 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
 )
 
 // Stop before admitPlan: the browser reads the exact prepared bytes but

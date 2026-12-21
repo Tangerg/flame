@@ -6,6 +6,8 @@ import {
   NotificationOpenedEvent,
   NotificationTargetSchema,
   ViewLinkAvailableEvent,
+  WindowExitRequestedEvent,
+  WindowExitRequestSchema,
 } from "@/platform/desktop.generated";
 import { createBrowserPreview } from "@/platform/browserPreview";
 
@@ -103,6 +105,19 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         if (target.success) listener(target.data);
         else console.error("[desktop] notification opened without a target:", data);
       });
+    },
+    async guardWindowExit(listener) {
+      const stop = await binding.on(WindowExitRequestedEvent, (data) => {
+        const { id } = WindowExitRequestSchema.parse(data);
+        listener(() => callDesktop(binding, "ContinueWindowExit", id));
+      });
+      try {
+        await callDesktop(binding, "GuardWindowExit");
+        return stop;
+      } catch (error) {
+        stop();
+        throw error;
+      }
     },
     async onReferenceLink(listener) {
       let retired = false;

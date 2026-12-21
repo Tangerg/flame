@@ -129,7 +129,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 			}
 			contributor := installCallContributor(t, r, binary, test.contributor, trace.URL, contract)
 			r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, contributor.source("contributor")), fixtureCommandKey("select-proposals"))
-			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "public proposal"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "public proposal"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 			runID := r.runText(session.ID, "update review", fixtureCommandKey("start"))
 			pending := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "").(*protocol.Page[protocol.Request])
 			var approvedArguments map[string]any

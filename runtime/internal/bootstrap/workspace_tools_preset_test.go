@@ -72,7 +72,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	})
 	r := poMCPOpen(t, cfg)
 	ctx := t.Context()
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Research evidence"}, fixtureCommandKey("research-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Research evidence"}}, fixtureCommandKey("research-session")).(*protocol.SessionInfo)
 	start := func(prompt string) string {
 		t.Helper()
 		started, events, err := r.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: prompt}}, nil)

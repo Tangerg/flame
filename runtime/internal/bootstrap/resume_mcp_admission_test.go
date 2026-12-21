@@ -28,10 +28,10 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	server := r.registerContinuationMCP(upstream.url)
 	ctx := acceptedCrashContext(t)
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title:       "Resume with the original MCP catalog",
 		WorkspaceID: testWorkspaceID(t, r.api, home),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

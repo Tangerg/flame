@@ -49,6 +49,7 @@ interface ProviderGateOptions {
   minimumToolResults?: number;
   requiredTool?: string;
   textChunks?: readonly string[];
+  finishAfter?: Promise<void>;
 }
 
 export interface ProviderGate extends ProviderGateOptions {
@@ -371,12 +372,13 @@ function fakeEmbedding(text: string): number[] {
   return [0, 0, 1];
 }
 
-function writeChatCompletion(
+async function writeChatCompletion(
   response: ServerResponse,
   body: FakeChatRequest,
   sequence: number,
-  textChunks?: readonly string[],
-): void {
+  gate?: ProviderGate,
+): Promise<void> {
+  const textChunks = gate?.textChunks;
   const id = `chatcmpl-e2e-${sequence}`;
   const model = body.model ?? "e2e-model";
   const reply = scriptedReply(body);
@@ -461,6 +463,10 @@ function writeChatCompletion(
           },
         ];
   for (const chunk of [...previews, ...chunks]) {
+    if (chunk === chunks[0] && gate?.finishAfter) {
+      await Promise.race([gate.finishAfter, gate.closed.promise]);
+      if (response.destroyed) return;
+    }
     response.write(
       `data: ${JSON.stringify({ id, object: "chat.completion.chunk", model, ...chunk })}\n\n`,
     );
@@ -556,7 +562,7 @@ export async function startFakeProvider(
       writeInjectedFailure(response, gate.failureStatus);
       return;
     }
-    writeChatCompletion(response, body, ++providerCalls, captured?.textChunks);
+    await writeChatCompletion(response, body, ++providerCalls, captured);
   };
   const provider = createHttpServer(async (request, response) => {
     try {

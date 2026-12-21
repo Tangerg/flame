@@ -14,7 +14,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Collaborator struct {
@@ -202,7 +203,7 @@ func capturedRequirement(root plugin.Snapshot, declaration plugin.Contribution, 
 	return chosen, found
 }
 
-func (c requirementCatalog) capturedProvider(provider framehost.ExportRef, required plugin.Requirement) (ContributionBinding, error) {
+func (c requirementCatalog) capturedProvider(provider frame.ExportRef, required plugin.Requirement) (ContributionBinding, error) {
 	id, err := identity.ParseHostInstallation(provider.InstallationID)
 	if err != nil {
 		return ContributionBinding{}, err
@@ -243,10 +244,10 @@ func (c requirementCatalog) plan(ctx context.Context, host framehost.Host, root 
 // needs only the catalog snapshot and never re-enters Frame admission.
 func (c requirementCatalog) dependencies(root plugin.Snapshot, server mcpserver.ServerName) ([]framehost.BindingChoice, error) {
 	var choices []framehost.BindingChoice
-	visiting := map[framehost.UnitRef]bool{}
+	visiting := map[frame.UnitRef]bool{}
 	var visit func(plugin.Snapshot, mcpserver.ServerName) error
 	visit = func(snapshot plugin.Snapshot, name mcpserver.ServerName) error {
-		unit := framehost.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: BackendUnit(name)}
+		unit := frame.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: BackendUnit(name)}
 		if active, seen := visiting[unit]; seen {
 			if active {
 				return fmt.Errorf("%w: cyclic dependency at %s", plugin.ErrInvalid, unit)
@@ -267,7 +268,7 @@ func (c requirementCatalog) dependencies(root plugin.Snapshot, server mcpserver.
 				continue
 			}
 			for _, required := range contribution.Requires {
-				choice := framehost.BindingChoice{Unit: unit, Slot: requirementSlot(contribution.ID, required.ID), Providers: []framehost.ExportRef{}}
+				choice := framehost.BindingChoice{Unit: unit, Slot: requirementSlot(contribution.ID, required.ID), Providers: []frame.ExportRef{}}
 				providers, err := c.candidates(required)
 				if err != nil {
 					return fmt.Errorf("%s requires %s: %w", unit, choice.Slot, err)
@@ -297,7 +298,7 @@ func (c requirementCatalog) dependencies(root plugin.Snapshot, server mcpserver.
 	return choices, nil
 }
 
-func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingChoice, error) {
+func hostChoices(source frame.UnitRef, isolated bool) ([]framehost.BindingChoice, error) {
 	server, err := BackendServer(source.UnitID)
 	if err != nil {
 		return nil, err
@@ -306,10 +307,10 @@ func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingCh
 	if err != nil {
 		return nil, err
 	}
-	provider := framehost.UnitRef{InstallationID: source.InstallationID, Release: source.Release, UnitID: HostUnit(server)}
+	provider := frame.UnitRef{InstallationID: source.InstallationID, Release: source.Release, UnitID: HostUnit(server)}
 	choices := make([]framehost.BindingChoice, 0, len(exports))
 	for _, export := range exports {
-		choice := framehost.BindingChoice{Unit: source, Slot: export.Name, Providers: []framehost.ExportRef{}}
+		choice := framehost.BindingChoice{Unit: source, Slot: export.Name, Providers: []frame.ExportRef{}}
 		if !isolated {
 			choice.Providers = append(choice.Providers, provider.Export(export.Name, export.Contract))
 		}
@@ -319,9 +320,9 @@ func hostChoices(source framehost.UnitRef, isolated bool) ([]framehost.BindingCh
 }
 
 // backendExports roots a backend's plan at every export Runtime calls.
-func backendExports(root plugin.Snapshot, server mcpserver.ServerName) ([]framehost.ExportRef, error) {
-	source := framehost.UnitRef{InstallationID: root.Installation.ID().Host(), Release: root.Selected.Digest(), UnitID: BackendUnit(server)}
-	roots := []framehost.ExportRef{}
+func backendExports(root plugin.Snapshot, server mcpserver.ServerName) ([]frame.ExportRef, error) {
+	source := frame.UnitRef{InstallationID: root.Installation.ID().Host(), Release: root.Selected.Digest(), UnitID: BackendUnit(server)}
+	roots := []frame.ExportRef{}
 	for _, name := range []string{backend.ReceiptsExport, backend.ToolsExport} {
 		ref, err := BackendExport(source, name)
 		if err != nil {

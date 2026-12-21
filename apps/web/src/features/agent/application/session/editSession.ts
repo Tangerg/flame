@@ -14,7 +14,7 @@ export function editAgentSession(
       await write();
     } finally {
       if (owner.isCurrent()) {
-        invalidateAgentSessions([sessionId]);
+        await invalidateAgentSessions([sessionId]);
       }
     }
   });

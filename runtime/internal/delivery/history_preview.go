@@ -41,7 +41,7 @@ func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		if in.Destination == nil {
 			return nil, protocol.ErrInvalidParams
 		}
-		draft, err := s.sessionDraft(ctx, *in.Destination)
+		draft, err := s.sessionDestination(ctx, *in.Destination)
 		if err != nil {
 			return nil, historyError(err)
 		}

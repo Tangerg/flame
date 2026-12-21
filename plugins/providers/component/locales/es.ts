@@ -37,6 +37,11 @@ export const es: Record<string, string> = {
   "providers.empty": "Sin proveedores",
   "providers.empty.sub":
     "El Runtime no informa proveedores de LLM compatibles.",
+  "providers.managed": "Gestionada",
+  "providers.unlink": "Desvincular la clave gestionada",
+  "providers.unlink.title": "¿Desvincular la clave gestionada?",
+  "providers.unlink.body":
+    "Se quitará la referencia de {{provider}}. La clave gestionada se conservará.",
   "providers.fromEnv": "Del entorno",
   "providers.utility.title": "Modelo auxiliar",
   "providers.utility.desc":

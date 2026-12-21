@@ -6,6 +6,7 @@ import (
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -44,13 +45,13 @@ func (s *Handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWr
 		change.Transport = mcpserver.TransportStreamableHTTP
 		change.URL = in.URL
 		if in.Authorization != nil {
-			slot, err := mcpSlot(*in.Authorization)
+			slot, err := s.mcpSlot(*in.Authorization)
 			if err != nil {
 				return change, err
 			}
 			change.Authorization = &slot
 		}
-		slots, err := mcpSlots(in.Headers)
+		slots, err := s.mcpSlots(in.Headers)
 		if err != nil {
 			return change, err
 		}
@@ -76,7 +77,7 @@ func (s *Handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWr
 			return change, wireMCPError(err)
 		}
 		change.Process = process
-		slots, err := mcpSlots(in.Env)
+		slots, err := s.mcpSlots(in.Env)
 		if err != nil {
 			return change, err
 		}
@@ -87,10 +88,10 @@ func (s *Handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWr
 	return change, nil
 }
 
-func mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit, error) {
+func (s *Handler) mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit, error) {
 	edits := make(map[string]mcpserver.SlotEdit, len(in))
 	for name, edit := range in {
-		slot, err := mcpSlot(edit)
+		slot, err := s.mcpSlot(edit)
 		if err != nil {
 			return nil, err
 		}
@@ -99,11 +100,15 @@ func mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit,
 	return edits, nil
 }
 
-func mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
+func (s *Handler) mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
 	switch edit.Op {
 	case protocol.SecretSet:
 		if edit.Value != nil {
-			return mcpserver.SlotEdit{Value: edit.Value}, nil
+			return mcpserver.SlotEdit{Value: new(secret.Plain(*edit.Value))}, nil
+		}
+	case protocol.SecretReference:
+		if edit.SecretID != "" {
+			return mcpserver.SlotEdit{Value: new(s.managedSecrets.Reference(edit.SecretID))}, nil
 		}
 	case protocol.SecretClear:
 		if edit.Value == nil {

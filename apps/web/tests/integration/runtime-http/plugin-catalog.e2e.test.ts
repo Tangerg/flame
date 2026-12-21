@@ -13,12 +13,13 @@ import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributionsTo, subscribeContributions } from "@/extensions/kernel";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
-import { RUNTIME_STREAM } from "@/features/connection/public/services";
+import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 import { createInstalledPluginLoader } from "@/features/plugins";
 import { createInstalledPlugins } from "@/features/plugins/adapters/installedPlugins";
 import { PACKAGES_KEY, installationTarget } from "@/features/plugins/adapters/packages";
 import { ProviderSelectionCommands } from "@/features/plugins/adapters/providerSelectionCommands";
 import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
+import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createAppearanceProjection } from "@/lib/appearance";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
@@ -336,9 +337,10 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const host = await startKernel([
       definePlugin({
         name: "flame.test.runtime-stream",
-        provides: { stream: RUNTIME_STREAM },
-        setup: () => ({ stream: web.connection.stream }),
+        provides: { stream: RUNTIME_STREAM, scope: RUNTIME_SERVER_SCOPE },
+        setup: () => ({ stream: web.connection.stream, scope: web.connection.scope }),
       }),
+      createWorkspaceEventsPlugin(web.agent.access, web.connection.capabilities, () => client),
       createInstalledPluginLoader(installed),
     ]);
     const queryKey = [PACKAGES_KEY];

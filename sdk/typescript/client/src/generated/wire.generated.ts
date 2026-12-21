@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.3";
+export const PROTOCOL_VERSION = "flame.rpc.4";
 
 export const ARCHIVE_REVISION = "flame.archive.1";
 export const TRAJECTORY_REVISION = "flame.trajectory.2";
@@ -919,6 +919,7 @@ export interface CreateProjectRequest {
 
 export interface CreateSessionRequest {
   isolated?: boolean;
+  model?: SessionModel;
   projectId?: string;
   title?: string;
   workspaceId?: string;
@@ -1394,7 +1395,7 @@ export interface HistoryPreview {
 
 export interface HistoryProposal {
   boundary: Boundary;
-  destination?: CreateSessionRequest;
+  destination?: SessionDestination;
   historyId: string;
   kind: HistoryKind;
   newTask?: boolean;
@@ -2203,6 +2204,7 @@ export interface PluginClientComponent {
   selector?: PluginRendererSelector;
   settingsIntent?: string;
   targetView?: string;
+  taskCatalog: boolean;
   title: string;
   toolCategory?: ToolCategory;
 }
@@ -3157,9 +3159,10 @@ export interface SearchResult {
 
 export type SecretEdit =
   | { op: "set"; value: string }
+  | { op: "reference"; secretId: string }
   | { op: "clear" };
 
-export type SecretOperation = "set" | "clear";
+export type SecretOperation = "set" | "reference" | "clear";
 
 export interface SecretState {
   changedAt?: string;
@@ -3214,6 +3217,13 @@ export interface SessionDefaults {
   maxModelCalls?: number;
   model?: SessionModel;
   version: string;
+}
+
+export interface SessionDestination {
+  isolated?: boolean;
+  projectId?: string;
+  title?: string;
+  workspaceId?: string;
 }
 
 export interface SessionEvent {
@@ -3981,7 +3991,7 @@ export const WIRE_ENUMS = {
   ScriptCallStatus: ["succeeded", "failed", "rejected", "unconfirmed", "notDispatched"],
   ScriptStatus: ["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"],
   SearchField: ["name", "content"],
-  SecretOperation: ["set", "clear"],
+  SecretOperation: ["set", "reference", "clear"],
   SessionStatus: ["running", "waiting", "idle", "stopping", "recovering"],
   ShellChannel: ["stdout", "stderr", "combined"],
   ShellState: ["running", "stopping", "exited", "lost", "released"],

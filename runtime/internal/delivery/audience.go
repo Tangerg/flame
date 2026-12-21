@@ -35,7 +35,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 			return protocol.ErrForbidden
 		}
 	}
-	if component && !componentMethod(b.Effective.Scope, m.Name) {
+	if component && !componentMethod(b, m.Name) {
 		return protocol.ErrAudienceForbidden
 	}
 	if backend {

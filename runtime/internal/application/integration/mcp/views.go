@@ -88,7 +88,7 @@ func connectionView(server mcpserver.Server) Connection {
 	switch connection := server.Connection.(type) {
 	case mcpserver.HTTPConnection:
 		view.URL = connection.URL
-		view.Authorized = connection.Authorization != ""
+		view.Authorized = connection.Authorization.Present()
 		view.Headers = slices.Sorted(maps.Keys(connection.Headers))
 	case mcpserver.StdioConnection:
 		view.Program = connection.Program

@@ -154,7 +154,7 @@ func (i *interactionSession) commitTree(ctx context.Context, tree *executionTree
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	rounds, err := i.changedToolResults(tree.log, records)
+	rounds, err := i.changedToolResults(tree, records)
 	if err != nil {
 		return err
 	}
@@ -351,7 +351,7 @@ func orderExecutionFacts(facts []runs.ExecutorEvent) error {
 	return nil
 }
 
-func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []scoperun.Record) (bool, error) {
+func (i *interactionSession) toolResultsChanged(tree *executionTree, records []scoperun.Record) (bool, error) {
 	for _, record := range records {
 		switch record := record.(type) {
 		case scoperun.Exited:
@@ -360,7 +360,7 @@ func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []
 			if record.Outcome.Status() != scoperun.SettlementStatusSucceeded {
 				continue
 			}
-			start, found := capturedStart(history, record.ID.Process)
+			start, found := capturedStart(tree.log, record.ID.Process)
 			if !found {
 				continue
 			}
@@ -368,9 +368,12 @@ func (i *interactionSession) toolResultsChanged(history scoperun.Log, records []
 			if !owned {
 				continue
 			}
-			_, tool, err := program.history.ToolAttribution(history, record.ID)
-			if err != nil || tool {
-				return tool, err
+			projected, err := tree.projection(program)
+			if err != nil {
+				return false, err
+			}
+			if _, tool := projected.ToolAttribution(record.ID); tool {
+				return true, nil
 			}
 		}
 	}
@@ -405,7 +408,7 @@ func capturedStart(history scoperun.Log, process scoperun.ProcessID) (scoperun.P
 	return scoperun.ProcessStart{}, false
 }
 
-func (i *interactionSession) changedToolResults(tree scoperun.Log, records []scoperun.Record) ([]interaction.RoundResults, error) {
+func (i *interactionSession) changedToolResults(tree *executionTree, records []scoperun.Record) ([]interaction.RoundResults, error) {
 	changed, err := i.toolResultsChanged(tree, records)
 	if err != nil || !changed {
 		return nil, err
@@ -413,9 +416,9 @@ func (i *interactionSession) changedToolResults(tree scoperun.Log, records []sco
 	return i.settledToolResults(tree)
 }
 
-func (i *interactionSession) settledToolResults(history scoperun.Log) ([]interaction.RoundResults, error) {
+func (i *interactionSession) settledToolResults(tree *executionTree) ([]interaction.RoundResults, error) {
 	started := make(map[scoperun.ProgramRef]struct{})
-	for start := range processStarts(history) {
+	for start := range processStarts(tree.log) {
 		started[start.Program] = struct{}{}
 	}
 	var results []interaction.RoundResults
@@ -424,11 +427,11 @@ func (i *interactionSession) settledToolResults(history scoperun.Log) ([]interac
 		if !found {
 			continue
 		}
-		rounds, err := program.history.SettledResults(history)
+		projected, err := tree.projection(program)
 		if err != nil {
 			return nil, err
 		}
-		results = append(results, rounds...)
+		results = append(results, projected.SettledResults()...)
 	}
 	return results, nil
 }

@@ -77,7 +77,7 @@ export function formatTaskHandoff(
       ? [t("taskOverview.handoff.planVersion", { revision: plan.version })]
       : []),
     ...(plan?.steps.map(
-      (step) => `${t(`taskOverview.step.${step.status}`)} · ${singleLine(step.text)}`,
+      (step) => `${t(`taskOverview.step.${step.status}`)} · ${singleLine(step.description)}`,
     ) ?? []),
   ]);
 

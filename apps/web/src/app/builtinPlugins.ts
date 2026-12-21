@@ -17,7 +17,6 @@ import behavior from "@/features/settings/behavior";
 import approvalsPane from "@/features/approvals/index";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
-import { composerRunOptions } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
 import { composerToolbar } from "@/features/composer/index";
 import connectionSettings from "@/features/connection/settings/index";
@@ -105,7 +104,7 @@ export function createBuiltinPlugins(
     createInstalledPluginLoader(installedPlugins),
     createWorkspaceBootstrapPlugin(workspace, runtimeClient),
     createWorkspaceService(workspace),
-    createWorkspaceEventsPlugin(agentAccess, runtimeAccess, runtimeClient),
+    createWorkspaceEventsPlugin(agentAccess, runtimeAccess.capabilities, runtimeClient),
     workspaceKeymap(workspaceAccess),
     defaultTitle,
     defaultAccents,
@@ -119,7 +118,6 @@ export function createBuiltinPlugins(
   const composer: AnyPlugin[] = [
     createComposerBootstrap(composerOwner),
     composerToolbar,
-    composerRunOptions(composerAccess),
     composerKeymap(agentAccess, composerAccess, runtimeAccess),
     composerSend,
   ];

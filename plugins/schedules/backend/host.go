@@ -12,7 +12,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type remoteRuns struct {
@@ -60,7 +60,7 @@ func (h remoteRuns) admit(ctx context.Context, request schedule.RunRequest) (sch
 	options := protocol.CommandOptions{IdempotencyKey: key, IdempotencyNamespace: request.Scope()}
 	destination, err := h.client.StartCaptured(ctx, options, func() (protocol.StartRunRequest, error) {
 		start := protocol.StartRunRequest{
-			Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{ProjectID: execution.ProjectID(), Title: execution.Title(), WorkspaceID: execution.WorkspaceID()}},
+			Target: protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{ProjectID: execution.ProjectID(), Title: execution.Title(), WorkspaceID: execution.WorkspaceID()}}},
 			Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: execution.Instructions()}},
 		}
 		if choice := execution.ModelSelection(); choice.Model() != "" {
