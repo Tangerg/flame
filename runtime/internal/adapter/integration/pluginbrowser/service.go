@@ -32,14 +32,11 @@ type Config struct {
 }
 
 type Service struct {
-	config   Config
-	contract frame.ContractRef
-	mu       sync.Mutex
-	bindings map[string]pluginbrowser.Binding
-	// Frame fences scope generations. The execution can still owe a proof
-	// after every Use (and its associated Flame context) has been released.
-	executionScopes map[string]framebrowser.ScopeRef
-	protection      map[obligation]struct{}
+	config     Config
+	contract   frame.ContractRef
+	mu         sync.Mutex
+	bindings   map[string]pluginbrowser.Binding
+	protection map[obligation]struct{}
 }
 
 func New(config Config) (*Service, error) {
@@ -54,10 +51,9 @@ func New(config Config) (*Service, error) {
 		return nil, err
 	}
 	return &Service{
-		config:          config,
-		contract:        contract.Ref(),
-		bindings:        make(map[string]pluginbrowser.Binding),
-		executionScopes: make(map[string]framebrowser.ScopeRef),
+		config:   config,
+		contract: contract.Ref(),
+		bindings: make(map[string]pluginbrowser.Binding),
 	}, nil
 }
 
@@ -129,7 +125,6 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 		s.mu.Unlock()
 		return empty, consumerError(err)
 	}
-	s.executionScopes[grant.Execution.ID] = grant.ScopeRef
 	s.bindings[grant.ID] = pluginbrowser.Binding{ComponentRequest: request, Contribution: entry.Contribution, TaskCatalog: entry.TaskCatalog, Grant: grant}
 	s.mu.Unlock()
 	s.changed()
@@ -262,11 +257,6 @@ func (s *Service) reconcile(ctx context.Context) (bool, error) {
 			delete(s.bindings, id)
 		}
 	}
-	for id := range s.executionScopes {
-		if _, ok := next[obligation{execution: id}]; !ok {
-			delete(s.executionScopes, id)
-		}
-	}
 	changed := !maps.Equal(s.protection, next)
 	s.protection = next
 	return changed, nil
@@ -284,6 +274,8 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 		}
 		credentials, err := s.config.Bridge.Credentials(row.Realm)
 		if errors.Is(err, framehost.ErrUnavailable) {
+			// Outstanding proofs outlive the resident Realm. An unavailable
+			// observation differs from an observed empty fence set.
 			fences[row.Realm] = nil
 			continue
 		}
@@ -300,17 +292,14 @@ func (s *Service) Retained(ctx context.Context) ([]pluginbrowser.Retention, erro
 		}
 		fences[row.Realm] = scopes
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	result := make([]pluginbrowser.Retention, 0, len(rows))
 	for _, row := range rows {
 		scopes := fences[row.Realm]
-		scope, known := s.executionScopes[row.ExecutionID]
-		_, closing := scopes[scope]
+		_, closing := scopes[row.ScopeRef]
 		result = append(result, pluginbrowser.Retention{
 			Retention:   row,
-			Closing:     known && closing,
-			Unconfirmed: scopes == nil || (!known && len(scopes) > 0),
+			Closing:     closing,
+			Unconfirmed: scopes == nil,
 		})
 	}
 	return result, nil

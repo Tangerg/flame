@@ -589,6 +589,13 @@ neither execution nor access to a component result. Lost acquisition
 replies are checked under the original key. If the credential cannot be
 recovered, seal that realm before restarting it.
 
+`plugins.retention` lists each execution and Use still protecting installed
+content. Runtime matches the original scope generation from Frame to the
+fences of that Realm. An execution can remain `closing` after its last Use
+exits. When the Realm can no longer be observed, its obligations remain
+`unconfirmed` until Frame records exit evidence. A retained row grants no
+access to a component or its former context.
+
 See [managed credentials](#managed-credentials) for provider updates.
 The provider's `endpoint` describes
 how its URL is supplied. When present, `endpointPolicy` supplies its

@@ -15,7 +15,7 @@
     "build.mjs"
   ],
   "dependencies": {
-    "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.28.0/frame-sdk-0.28.0.tgz"
+    "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.29.0/frame-sdk-0.29.0.tgz"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -457,8 +457,8 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	// The next-match key can arrive before the initial scan has finished.
 	writeTerminalInput(t, session, "padding row\r\x1bOR")
-	waitForVisibleTerminalText(t, session, "match 2/44", "esc clear")
-	writeTerminalInput(t, session, "\x1b[27u")
+	search = waitForVisibleTerminalText(t, session, "match 2/44", "esc clear")
+	clickTerminalLabel(t, session, search, "esc clear")
 	restored := waitForVisibleTerminalText(t, session, "search cleared", "46 lines", "ANCHOR third")
 	if strings.Contains(strings.Join(restored.Rows(), "\n"), "ANCHOR second") {
 		t.Fatal("clearing search left the long prompt expanded")
