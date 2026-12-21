@@ -43,7 +43,15 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const textChunks = ["沿岸", " 🔥", " 001"];
     const gate = createProviderGate("E2E_LIVE_CANCEL", { textChunks, finishAfter: finish.promise });
     fixture.providerGate = gate;
-    const client = fixture.createRuntimeClient();
+    const releaseReceipt = Promise.withResolvers<void>();
+    let snapshots = 0;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.snapshot") snapshots++;
+      const response = await fetch(url, init);
+      if (method === "runs.cancel") await releaseReceipt.promise;
+      return response;
+    });
     const web = openWebSession(client, sessionId);
     const { store } = web.agent.projection;
     const live = Promise.withResolvers<void>();
@@ -88,6 +96,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(entry.actions?.stop()).toBe(false);
       await within(gate.closed.promise, "cancellation reaching the provider");
       await within(retired.promise, "the committed terminal state replacing the preview");
+      const beforeReceipt = snapshots;
+      releaseReceipt.resolve();
+      await expect.poll(() => entry.actions?.cancellation.isPending(opening.runId)).toBe(false);
+      expect(snapshots).toBe(beforeReceipt);
       expect((await awaitRun(fixture.client, opening)).outcome?.kind).toBe("canceled");
       const messages = store.getState().sessions[sessionId]!.view.messages;
       const answers = messages.filter((message) => message.role === "assistant");
@@ -115,6 +127,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         await command.done;
       }
     } finally {
+      releaseReceipt.resolve();
       gate.release.resolve();
       finish.resolve();
       fixture.providerGate = undefined;

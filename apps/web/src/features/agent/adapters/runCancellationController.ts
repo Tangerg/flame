@@ -11,8 +11,7 @@ interface Cancellation {
 interface RunCancellationControllerOptions {
   capture: (runId: string) => Cancellation | null;
   execute: (target: Cancellation) => Promise<void>;
-  revalidateTerminal: (runId: string) => Promise<boolean>;
-  onSettled: () => Promise<void>;
+  revalidateTerminal: (target: Cancellation) => Promise<boolean>;
   onFailure: (runId: string, error: unknown) => void;
   onSynchronizationFailed: (error: unknown) => void;
 }
@@ -25,7 +24,6 @@ export function createRunCancellationController({
   capture,
   execute,
   revalidateTerminal,
-  onSettled,
   onFailure,
   onSynchronizationFailed,
 }: RunCancellationControllerOptions): RunCancellationController {
@@ -50,12 +48,11 @@ export function createRunCancellationController({
 
       void cohort
         .run(() => execute(target))
-        .then(onSettled)
         .catch(async (error: unknown) => {
           if (error === retiredError) return;
           let superseded = false;
           try {
-            superseded = await cohort.run(() => revalidateTerminal(runId));
+            superseded = await cohort.run(() => revalidateTerminal(target));
           } catch (revalidationError) {
             if (revalidationError === retiredError) return;
             onSynchronizationFailed(revalidationError);
@@ -64,7 +61,7 @@ export function createRunCancellationController({
             superseded &&
             (isErrorType(error, "run_not_cancellable") || isErrorType(error, "condition_stale"))
           ) {
-            return onSettled();
+            return;
           }
           onFailure(runId, error);
         })

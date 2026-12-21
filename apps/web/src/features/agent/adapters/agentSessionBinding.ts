@@ -1,4 +1,5 @@
 import { recordSessionEvent } from "@/lib/metrics";
+import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
 import { SessionPreviews } from "./sessionPreviews";
 import type { SessionView, Started, RespondRunRequest } from "@flame/runtime-client";
@@ -313,6 +314,10 @@ export function bindAgentSession(
 
     let generationClient: ReturnType<typeof client> | null = null;
     const admittedClient = () => (generationClient ??= client());
+    const boundRun = (runId: string, historyId: string) => {
+      const view = store().sessions[sessionId]?.view;
+      return view?.historyId === historyId ? view.runsById.get(runId) : undefined;
+    };
     const cancellation = createRunCancellationController({
       capture: (runId) => {
         if (signal.aborted) return null;
@@ -338,12 +343,27 @@ export function bindAgentSession(
           condition,
         });
         if (receipt.runId !== runId) throw new Error("runtime canceled a different run");
+
+        // The receipt can lead or trail the watch. Keep the button pending
+        // until the bound view takes over, without superseding its detail read.
+        const awaitingStop = () => {
+          const run = boundRun(runId, historyId);
+          return run !== undefined && !run.stopping && run.status !== "finished";
+        };
+        if (signal.aborted || !awaitingStop()) return;
+        const observedStop = Promise.withResolvers<void>();
+        const unsubscribe = projection.store.subscribe(() => {
+          if (!awaitingStop()) observedStop.resolve();
+        });
+        try {
+          await settleBeforeAbort(observedStop.promise, signal);
+        } finally {
+          unsubscribe();
+        }
       },
-      revalidateTerminal: async (runId) =>
-        (await refresh()) &&
-        store().sessions[sessionId]?.view.runsById.get(runId)?.status === "finished",
-      onSettled: async () => {
-        await refresh();
+      revalidateTerminal: async ({ runId, historyId }) => {
+        const finished = () => boundRun(runId, historyId)?.status === "finished";
+        return finished() || ((await refresh()) && finished());
       },
       onSynchronizationFailed: reportSynchronizationFailure,
       onFailure: (runId, error) => {

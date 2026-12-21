@@ -78,8 +78,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    The saved delivery marker prevents a second insertion after reopening.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
-   with its condition to `runs.respond`. Stop requests cancellation. Only
-   the recorded outcome establishes how the Run ended.
+   with its condition to `runs.respond`. Stop requests cancellation. Keep the
+   command pending until the bound Session shows the Run stopping or finished.
+   A successful receipt never restarts that read. Only the recorded outcome
+   establishes how the Run ended.
 
 The [HTTP suite](tests/integration/runtime-http/) exercises lost responses,
 rewrites, interruption and recovery against disposable Runtime processes.
