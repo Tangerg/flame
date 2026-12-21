@@ -5,8 +5,8 @@ import type { FileQuote } from "@/features/workspace/public/fileReference";
 import { type Files, type Checkout, type FileChange } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
+import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import {
-  createDataQuery,
   createPagedDataQuery,
   createParameterizedDataQuery,
   useCachedParameterizedData,
@@ -80,7 +80,8 @@ export function refreshWorkspaceFileRead(path: string): Promise<void> {
   return replaceCachedRead({ queryKey: [WORKSPACE_READ_FILE_KEY, { path }] });
 }
 
-export const useWorkspaceFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
+export const useWorkspaceFolders =
+  createRuntimeCatalogQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
 
 export const useWorkspaceCheckout = createParameterizedDataQuery<
   WorkspaceCheckoutQuery,

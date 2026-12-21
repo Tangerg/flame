@@ -1,5 +1,5 @@
 import type { ToolCall } from "@/features/agent/public/sessionView";
-import { createDataQuery } from "@/extensions/dataQuery";
+import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import { useRuntimeGeneration } from "@/features/connection/public/runtime";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
@@ -19,7 +19,8 @@ export interface PendingRunInputRead {
   readonly items: readonly PendingRunInput[];
 }
 
-const usePendingRunInputRead = createDataQuery<PendingRunInputRead>(PENDING_RUN_INPUTS_KEY);
+const usePendingRunInputRead =
+  createRuntimeCatalogQuery<PendingRunInputRead>(PENDING_RUN_INPUTS_KEY);
 
 export function usePendingRunInputs() {
   const generation = useRuntimeGeneration();

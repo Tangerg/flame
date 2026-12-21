@@ -3,7 +3,7 @@ import { type ProviderSelectionCommands } from "./providerSelectionCommands";
 import { type PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
 import { create } from "zustand";
-import { createDataQuery } from "@/extensions/dataQuery";
+import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { type FlameClient } from "@flame/runtime-client";
 import {
@@ -63,11 +63,11 @@ export const INSTALLED_PLUGIN_LOADER = "flame.builtin.installed-plugin-loader";
 
 export const PACKAGES_KEY = "runtime-packages";
 
-export const usePackages = createDataQuery<InstalledPackage[]>(PACKAGES_KEY);
+export const usePackages = createRuntimeCatalogQuery<InstalledPackage[]>(PACKAGES_KEY);
 
 export const PROVIDERS_KEY = "runtime-plugin-providers";
 
-export const usePluginProviders = createDataQuery<Role[]>(PROVIDERS_KEY);
+export const usePluginProviders = createRuntimeCatalogQuery<Role[]>(PROVIDERS_KEY);
 
 export interface PackageOperations {
   plugins: Pick<
