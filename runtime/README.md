@@ -75,8 +75,11 @@ preserves the user's later selections and uninstall decisions.
 
 To remove an enabled installation, call `plugins.setEnabled` with `enabled: false`
 and use the returned installation ID and version for `plugins.uninstall`.
-Unresolved effects, outstanding uses or required dependencies prevent removal.
-Uninstalling retains the plugin's private data.
+Disablement stops new use. Existing calls and backend processes can still be
+retiring when the command returns. Until their release or exit is confirmed,
+`plugins.uninstall` refuses removal with `plugin_in_use`. Unresolved effects
+and required dependencies also prevent removal. Uninstalling retains the
+plugin's private data.
 
 ## Serve the browser application
 

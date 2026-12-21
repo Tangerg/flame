@@ -32,9 +32,21 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	t.Setenv("FLAME_A2A_AGENTS", "")
 	t.Setenv("FLAME_A2A_RPC_ORIGINS", "")
 	cfg := flameruntime.Config{DataDirectory: disttest.TempDirectory(t), UserHomePath: disttest.TempDirectory(t), ConfigDirectories: []string{disttest.TempDirectory(t)}}
-	current, err := flameruntime.Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
+	open := func() *flameruntime.Runtime {
+		t.Helper()
+		current, err := flameruntime.Open(t.Context(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return current
+	}
+	current := open()
+	restart := func() {
+		t.Helper()
+		if err := current.Close(); err != nil {
+			t.Fatal(err)
+		}
+		current = open()
 	}
 	t.Cleanup(func() {
 		if err := current.Close(); err != nil {
@@ -213,13 +225,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if _, err := current.UninstallPlugin(t.Context(), protocol.UninstallPluginRequest{InstallationID: diagnostics.ID, Version: diagnostics.Version}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := current.Close(); err != nil {
-		t.Fatal(err)
-	}
-	current, err = flameruntime.Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	restart()
 	restarted := installations(t, current)
 	if _, err := current.ReadPluginAsset(t.Context(), readGallery); !errors.Is(err, protocol.ErrAssetForbidden) {
 		t.Fatalf("restart allowed loading a module without a use: %v", err)
@@ -241,18 +247,24 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	for i, item := range restarted {
 		restarted[i] = setEnabled(item, false)
 	}
+	// Disable fences new calls. A clean shutdown joins the retiring backends
+	// before we exercise removal with the original acknowledged versions.
+	restart()
+	disabled := installations(t, current)
+	if len(disabled) != len(restarted) {
+		t.Fatalf("restart after disable found %d installations, want %d", len(disabled), len(restarted))
+	}
+	for _, item := range disabled {
+		if item.Enabled {
+			t.Fatalf("restart reenabled %s before uninstall", item.Selected.Name)
+		}
+	}
 	for _, item := range restarted {
 		if _, err := current.UninstallPlugin(t.Context(), protocol.UninstallPluginRequest{InstallationID: item.ID, Version: item.Version}, protocol.CommandOptions{IdempotencyKey: rand.Text()}); err != nil {
 			t.Fatalf("uninstall %s: %v", item.Selected.Name, err)
 		}
 	}
-	if err := current.Close(); err != nil {
-		t.Fatal(err)
-	}
-	current, err = flameruntime.Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	restart()
 	empty := installations(t, current)
 	if len(empty) != 0 {
 		t.Fatalf("restart restored deliberately removed defaults: %v", empty)
@@ -270,10 +282,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	current, err = flameruntime.Open(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	current = open()
 	reset := installations(t, current)
 	if len(reset) != len(initial) {
 		t.Fatalf("empty database did not receive defaults: %v", reset)
