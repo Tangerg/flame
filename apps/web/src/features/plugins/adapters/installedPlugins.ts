@@ -37,6 +37,7 @@ export function createInstalledPlugins(
   let disposal: Promise<void> | undefined;
   return {
     access,
+    prepareWindowExit: () => modules.close(),
     reload: () => modules.reload(),
     reloadRequired: modules.reloadRequired,
     subscribeReloadRequired: modules.subscribeReloadRequired,
@@ -90,17 +91,16 @@ export function createInstalledPlugins(
       // Withdrawn observers can synchronously reenter and must join this same exit.
       const completion = Promise.withResolvers<void>();
       disposal = completion.promise;
-      const releases = [() => generations?.[asyncDisposeSymbol](), () => access.clear()];
+      const releases = [
+        () => modules.close(),
+        () => generations?.[asyncDisposeSymbol](),
+        () => access.clear(),
+      ];
       void Promise.allSettled(releases.map(async (release) => release()))
-        .then(async (retirements) => {
+        .then((retirements) => {
           const failures = retirements.flatMap((result) =>
             result.status === "rejected" ? [result.reason] : [],
           );
-          try {
-            await modules.close();
-          } catch (error) {
-            failures.push(error);
-          }
           if (failures.length)
             throw new AggregateError(failures, "Installed plugin retirement failed");
         })

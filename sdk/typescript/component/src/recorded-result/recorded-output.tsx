@@ -144,7 +144,7 @@ function OutputCaptionActions({
   view: OutputView;
   hasEarlier: boolean;
   totalLines: number;
-  atEnd: boolean;
+  atEnd: boolean | undefined;
   onToggle(origin: HTMLElement): void;
   onJumpToLatest(): void;
   onFind(): void;
@@ -166,7 +166,7 @@ function OutputCaptionActions({
               })}
         </Button>
       )}
-      {expanded && !atEnd && (
+      {expanded && atEnd === false && (
         <Tooltip>
           <Button
             aria-label={t("output.jumpToLatest")}
@@ -297,7 +297,7 @@ function OutputReader({
   const expanded = view.mode !== "preview";
   const finding = view.mode === "finding";
   const query = finding ? view.query : "";
-  const [atEnd, setAtEnd] = useState(true);
+  const [atEnd, setAtEnd] = useState<boolean>();
   const preview = useRef<HTMLDivElement>(null);
   const reader = useRef<ReadingListHandle>(null);
   const search = useRef<HTMLInputElement>(null);

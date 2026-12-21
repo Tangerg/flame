@@ -87,6 +87,7 @@ type storedComponent struct {
 	Contribution    plugin.ContributionID        `json:"contribution"`
 	Material        string                       `json:"material"`
 	SettingsIntent  string                       `json:"settingsIntent"`
+	TaskCatalog     bool                         `json:"taskCatalog,omitzero"`
 	InlineResult    bool                         `json:"inlineResult,omitzero"`
 }
 
@@ -278,7 +279,7 @@ func storeComponent(component plugin.ClientComponent) storedComponent {
 		RuntimeProfile: component.Module.Profile, LocalModules: component.Module.Local, SharedModules: component.Module.Shared,
 		ToolCategory: component.ToolCategory, TargetView: component.TargetView, ID: component.ID, Title: component.Title,
 		LocalizedTitles: component.LocalizedTitles, Scope: component.Scope, Placement: component.Placement, Entry: component.Entry,
-		Export: component.Export, Contribution: component.Contribution, Material: component.Material, SettingsIntent: component.SettingsIntent, InlineResult: component.InlineResult,
+		Export: component.Export, Contribution: component.Contribution, Material: component.Material, SettingsIntent: component.SettingsIntent, TaskCatalog: component.TaskCatalog, InlineResult: component.InlineResult,
 	}
 	if component.Selector != nil {
 		selector := storedRendererSelector(*component.Selector)
@@ -292,7 +293,7 @@ func (s storedComponent) component() plugin.ClientComponent {
 		Module:       plugin.ComponentModule{Profile: s.RuntimeProfile, Local: s.LocalModules, Shared: s.SharedModules},
 		ToolCategory: s.ToolCategory, TargetView: s.TargetView, ID: s.ID, Title: s.Title,
 		LocalizedTitles: s.LocalizedTitles, Scope: s.Scope, Placement: s.Placement, Entry: s.Entry,
-		Export: s.Export, Contribution: s.Contribution, Material: s.Material, SettingsIntent: s.SettingsIntent, InlineResult: s.InlineResult,
+		Export: s.Export, Contribution: s.Contribution, Material: s.Material, SettingsIntent: s.SettingsIntent, TaskCatalog: s.TaskCatalog, InlineResult: s.InlineResult,
 	}
 	if s.Selector != nil {
 		selector := plugin.RendererSelector(*s.Selector)

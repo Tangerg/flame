@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/runtime/managed"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

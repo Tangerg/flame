@@ -6,13 +6,12 @@ import { useComposer } from "@/features/composer/public/composer";
 
 function useStartModelSelection(models: readonly SelectableModel[]) {
   const activeSessionId = useActiveSessionId();
-  const preference = useComposer().useModelPreference(activeSessionId);
+  const unassignedModel = useComposer().useUnassignedModel();
   const { data: session } = useAgentSessionSummary(activeSessionId || undefined);
-  return resolveComposerModelSelection(
-    models,
-    preference,
-    activeSessionId ? (session ? (session.defaultModel ?? null) : undefined) : null,
-  );
+  const selection = activeSessionId
+    ? session?.defaults && (session.defaults.model ?? null)
+    : (unassignedModel ?? null);
+  return resolveComposerModelSelection(models, selection);
 }
 
 export function useSelectedModelSelection() {

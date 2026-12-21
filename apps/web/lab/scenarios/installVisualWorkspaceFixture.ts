@@ -824,9 +824,7 @@ export async function installVisualWorkspaceFixture(
       state,
       directoryState,
     ),
-    ...(directoryState === "refresh-error"
-      ? [createWorkspaceEventsPlugin(visual.agent.access, visual.runtime, runtimeClient)]
-      : []),
+    createWorkspaceEventsPlugin(visual.agent.access, visual.runtime.capabilities, runtimeClient),
     visualFileRenderers(runtimeClient),
   ]);
 

@@ -13,9 +13,9 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -25,7 +25,7 @@ type Lease struct {
 	backends    *Backends
 	id          mcpserver.ID
 	use         framehost.Use
-	root        framehost.UnitRef
+	root        frame.UnitRef
 	process     framehost.InstanceRef
 	activation  plugin.Activation
 	actor       operation.Actor
@@ -57,13 +57,13 @@ func (l *Lease) Call(ctx context.Context, export string, call func(context.Conte
 	return framehost.BorrowExport(ctx, l.use, source, call)
 }
 
-func (l *Lease) export(name string) (framehost.ExportRef, bool) {
+func (l *Lease) export(name string) (frame.ExportRef, bool) {
 	sources := l.use.Sources()
-	index := slices.IndexFunc(sources, func(source framehost.ExportRef) bool {
+	index := slices.IndexFunc(sources, func(source frame.ExportRef) bool {
 		return source.UnitRef == l.root && source.Export == name
 	})
 	if index < 0 {
-		return framehost.ExportRef{}, false
+		return frame.ExportRef{}, false
 	}
 	return sources[index], true
 }
@@ -189,7 +189,7 @@ func (b *Backends) open(ctx context.Context, id mcpserver.ID, use framehost.Use)
 	}
 	unit := plugins.BackendUnit(id.Name())
 	sources := use.Sources()
-	index := slices.IndexFunc(sources, func(source framehost.ExportRef) bool {
+	index := slices.IndexFunc(sources, func(source frame.ExportRef) bool {
 		return source.InstallationID == installation.Host() && source.UnitID == unit
 	})
 	if index < 0 {

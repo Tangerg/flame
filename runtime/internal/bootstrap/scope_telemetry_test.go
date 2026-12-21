@@ -50,7 +50,7 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	t.Cleanup(resumeObserver)
 	t.Cleanup(releaseModel)
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "observe durable exit"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "observe durable exit"}})
 	if err != nil {
 		t.Fatal(err)
 	}

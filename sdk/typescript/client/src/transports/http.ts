@@ -309,6 +309,8 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     try {
       res = await fetchImpl(url, {
         method: HTTP_ENDPOINTS.rpc.method,
+        // Let this small authenticated seal request outlive the document.
+        keepalive: method === "host.seal",
         redirect: "error",
         headers,
         body,

@@ -1,3 +1,4 @@
+import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { create } from "zustand";
 import { fileToInputImage } from "@/features/composer/adapters/imageFiles";
@@ -8,7 +9,6 @@ import {
   type LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
 import {
-  type ComposerModelPreference,
   type ComposerPersistenceState,
   type ComposerSubmission,
 } from "@/features/composer/application/state";
@@ -19,7 +19,7 @@ const SAVED: ComposerPersistenceState = { status: "saved" };
 
 interface ComposerState {
   composer: Composer;
-  modelPreferences: ReadonlyMap<string, ComposerModelPreference>;
+  unassignedModel: SessionModel | undefined;
   persistenceState: ComposerPersistenceState;
   pendingInputDeliveries: ReadonlyMap<string, InputDeliveryClaim>;
 }
@@ -45,7 +45,7 @@ interface ComposerActions {
   startFileReference(prefix: string): void;
   startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
-  setModel(preference: ComposerModelPreference): void;
+  setUnassignedModel(model: SessionModel): void;
   clear(): void;
   captureSubmission(): ComposerSubmission;
   replaceDraft(input: DraftPart[]): void;
@@ -120,7 +120,7 @@ export function createComposerStore() {
     runtimeStore,
     state: {
       composer: Composer.empty(),
-      modelPreferences: new Map(),
+      unassignedModel: undefined,
       persistenceState: runtimeStore === null ? { status: "loading" } : SAVED,
       pendingInputDeliveries: new Map(),
     },
@@ -340,12 +340,8 @@ export function createComposerStore() {
         edit((draft) => draft.withContent(content));
         return true;
       },
-      setModel: (preference) => {
-        const { composer, modelPreferences } = current.state;
-        publish(
-          { modelPreferences: new Map(modelPreferences).set(composer.activeSessionId, preference) },
-          null,
-        );
+      setUnassignedModel: (model) => {
+        if (!current.state.composer.activeSessionId) publish({ unassignedModel: model }, null);
       },
       clear: () => {
         cancelReads(current, current.state.composer.activeSessionId);
@@ -358,15 +354,18 @@ export function createComposerStore() {
         const owner = current;
         const generation = storageGeneration;
         const { activeSessionId: sessionId, draft } = get().composer;
+        const model = sessionId ? undefined : owner.state.unassignedModel;
         return {
           sessionId,
           draft,
+          model,
           claimInputDelivery: () => {
             const { composer, pendingInputDeliveries } = owner.state;
             if (
               generation !== storageGeneration ||
               composer.activeSessionId !== sessionId ||
               composer.draft !== draft ||
+              (!sessionId && model !== owner.state.unassignedModel) ||
               pendingInputDeliveries.has(sessionId)
             )
               return null;
@@ -407,7 +406,13 @@ export function createComposerStore() {
                 const changed =
                   before.activate(sessionId).draft !== composer.activate(sessionId).draft;
                 publish(
-                  { composer, pendingInputDeliveries: inputDeliveries(owner.state, sessionId) },
+                  {
+                    composer,
+                    pendingInputDeliveries: inputDeliveries(owner.state, sessionId),
+                    ...(!sessionId && action === "consume" && owner.state.unassignedModel === model
+                      ? { unassignedModel: undefined }
+                      : {}),
+                  },
                   claim.detachedDraft || changed ? { sessionId, text: "replaced" } : null,
                   owner,
                 );
@@ -512,20 +517,14 @@ export function createComposerStore() {
       },
       moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
       adoptUnassignedDraft: (sessionId) => {
-        const { composer, modelPreferences } = current.state;
+        const { composer } = current.state;
         const next = composer.adoptUnassignedDraft(sessionId);
         if (next === composer) return;
         const previous = composer.activeSessionId;
         // FileReaders belong to the moved draft, including reads still queued.
         for (const read of activeRead ? [activeRead, ...reads] : reads)
           if (read.target === current && read.sessionId === previous) read.sessionId = sessionId;
-        const preferences = new Map(modelPreferences);
-        const preference = preferences.get(previous);
-        if (preference) {
-          preferences.delete(previous);
-          preferences.set(sessionId, preference);
-        }
-        publish({ composer: next, modelPreferences: preferences }, [
+        publish({ composer: next, unassignedModel: undefined }, [
           { sessionId: previous, text: "compared" },
           { sessionId, text: "compared" },
         ]);
@@ -534,13 +533,10 @@ export function createComposerStore() {
         publish((s) => ({ composer: s.composer.activate(sessionId) }), null),
       discardSession: (sessionId) => {
         cancelReads(current, sessionId);
-        const { composer, modelPreferences } = current.state;
-        const preferences = new Map(modelPreferences);
-        preferences.delete(sessionId);
+        const { composer } = current.state;
         publish(
           {
             composer: composer.discardSession(sessionId),
-            modelPreferences: preferences,
             pendingInputDeliveries: inputDeliveries(current.state, sessionId),
           },
           {

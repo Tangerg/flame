@@ -12,8 +12,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"

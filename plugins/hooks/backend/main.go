@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func run(ctx context.Context, data string) (returned error) {

@@ -97,7 +97,7 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	}
 	assertPresentation(installed.Details)
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Summary"}, fixtureCommandKey("summary")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Summary"}}, fixtureCommandKey("summary")).(*protocol.SessionInfo)
 	run, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a summary without any actions."}}, nil)
 	if err != nil {
 		t.Fatal(err)

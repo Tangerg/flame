@@ -30,8 +30,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -766,7 +766,7 @@ func (r *poMCPRuntime) retiredInstallation(id string) protocol.UninstallPluginRe
 	r.t.Helper()
 	ctx, cancel := context.WithTimeout(r.t.Context(), lifecycleWaitBudget(r.t))
 	defer cancel()
-	if err := r.framework.WaitRetired(ctx, framehost.InstallationID(id)); err != nil {
+	if err := r.framework.WaitRetired(ctx, frame.InstallationID(id)); err != nil {
 		r.t.Fatalf("retire disabled backend before uninstall: %v", err)
 	}
 	return r.uninstall(id)

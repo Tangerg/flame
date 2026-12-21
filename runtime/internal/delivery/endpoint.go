@@ -155,7 +155,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if err := method.Meta.checkAudience(ctx); err != nil {
 		return decline(projectError(err))
 	}
-	if err := checkComponentTarget(ctx, name, parameters.members); err != nil {
+	if err := e.target.checkComponentTarget(ctx, name, parameters.members, parameters.value); err != nil {
 		return decline(projectError(err))
 	}
 	wait := options.WaitBudget()

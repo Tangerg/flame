@@ -73,7 +73,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		{Kind: protocol.InputText, Text: "Shorten this title."},
 		{Kind: protocol.InputAttachment, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256},
 	}
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "reference"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "reference"}})
 	if err != nil {
 		t.Fatal(err)
 	}

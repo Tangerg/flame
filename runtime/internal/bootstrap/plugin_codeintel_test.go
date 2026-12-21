@@ -61,7 +61,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 		if err := os.WriteFile(path, []byte(`{"value":1}`), 0600); err != nil {
 			t.Fatal(err)
 		}
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: name}, fixtureCommandKey("session-"+name)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: name}}, fixtureCommandKey("session-"+name)).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, "Change the value.", fixtureCommandKey("run-"+name))
 		run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {

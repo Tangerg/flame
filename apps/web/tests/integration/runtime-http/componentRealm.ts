@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
-import { connectRealm } from "@frame/sdk/browser";
+import { connectRealm } from "@frame/runtime/browser";
 import { acquireComponent, releaseComponent } from "@/features/plugins/adapters/componentLifetime";
 import type { PluginAssetRequest, ComponentContext } from "@flame/runtime-client/wire";
 import type { useRuntimeFixture } from "./fixture";
@@ -99,6 +99,7 @@ export async function openComponentRealm(
     });
     expect(delegated.methods).not.toContain("plugins.install");
     expect(delegated.methods).not.toContain("host.acquire");
+    const releaseUse = () => releaseComponent(use, () => realm.flushProofs());
     return {
       client,
       delegated,
@@ -107,9 +108,10 @@ export async function openComponentRealm(
       configurations,
       grant,
       credential,
+      releaseUse,
       async close() {
         try {
-          await releaseComponent(use, () => realm.flushProofs());
+          await releaseUse();
         } finally {
           await client.close();
           await realm.close();

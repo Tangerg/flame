@@ -169,14 +169,14 @@ func (b Block) validateToolProjection() error {
 	if err := b.Tool.Validate(); err != nil {
 		return fmt.Errorf("block %s: %w", b.ID, err)
 	}
-	want := b.Tool.Status.blockStatus()
+	want := b.Tool.Status.BlockStatus()
 	if b.Status != want {
 		return fmt.Errorf("block %s is %s while its tool is %s", b.ID, b.Status, b.Tool.Status)
 	}
 	return nil
 }
 
-func (t ToolStatus) blockStatus() BlockStatus {
+func (t ToolStatus) BlockStatus() BlockStatus {
 	switch t {
 	case ToolRunning:
 		return BlockStatusRunning

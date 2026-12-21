@@ -9,6 +9,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -22,8 +23,8 @@ import (
 	"github.com/google/uuid"
 )
 
-func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel.Selection, connection modelprovider.Connection) (_ modeladapter.ResolvedEmbedding, returned error) {
-	use, profile, err := p.openUse(ctx, connection)
+func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel.Selection, entry provider.Provider) (_ modeladapter.ResolvedEmbedding, returned error) {
+	use, profile, connection, err := p.openUse(ctx, entry)
 	if err != nil {
 		return modeladapter.ResolvedEmbedding{}, err
 	}
@@ -55,8 +56,8 @@ func (p *ModelProviders) OpenEmbedding(ctx context.Context, selection flamemodel
 	return modeladapter.NewResolvedEmbedding(&providerEmbedding{use: use}, opened.Space, modeladapter.Pricing(profile.ID, profile.Models), use.Close)
 }
 
-func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.ContributionSource, connection modelprovider.Connection) (_ []string, returned error) {
-	use, profile, err := p.openUse(ctx, connection)
+func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) (_ []string, returned error) {
+	use, profile, connection, err := p.openUse(ctx, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +75,8 @@ func (p *ModelProviders) RemoteModels(ctx context.Context, source extension.Cont
 	return providerMethod(ctx, use, method, "", connection)
 }
 
-func (p *ModelProviders) Verify(ctx context.Context, source extension.ContributionSource, connection modelprovider.Connection) (returned error) {
-	use, _, err := p.openUse(ctx, connection)
+func (p *ModelProviders) Verify(ctx context.Context, source extension.ContributionSource, entry provider.Provider) (returned error) {
+	use, _, connection, err := p.openUse(ctx, entry)
 	if err != nil {
 		return err
 	}

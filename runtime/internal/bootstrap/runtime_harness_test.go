@@ -21,8 +21,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/managed"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
 )

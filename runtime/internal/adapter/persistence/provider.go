@@ -7,22 +7,22 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 )
 
-type ProviderStore struct{ db *database }
-
-func newProviderStore(db *database) *ProviderStore {
-	return &ProviderStore{db: db}
+type ProviderStore struct {
+	db       *database
+	registry secret.Registry
 }
 
-func scanProvider(row scanRow) (provider.Provider, error) {
+func (p *ProviderStore) scanProvider(row scanRow) (provider.Provider, error) {
 	var (
-		id, revision string
-		enabled      bool
-		rawAPIKey    sql.NullString
-		rawBaseURL   sql.NullString
+		id, revision   string
+		enabled        bool
+		rawAPIKey, ref sql.NullString
+		rawBaseURL     sql.NullString
 	)
-	if err := row.Scan(&id, &rawAPIKey, &rawBaseURL, &enabled, &revision); err != nil {
+	if err := row.Scan(&id, &rawAPIKey, &ref, &rawBaseURL, &enabled, &revision); err != nil {
 		return provider.Provider{}, err
 	}
 	var (
@@ -30,7 +30,9 @@ func scanProvider(row scanRow) (provider.Provider, error) {
 		baseURL provider.BaseURL
 		err     error
 	)
-	if rawAPIKey.Valid {
+	if ref.Valid {
+		key = provider.ManagedKey(p.registry, ref.String)
+	} else if rawAPIKey.Valid {
 		key, err = provider.NewAPIKey(rawAPIKey.String)
 		if err != nil {
 			return provider.Provider{}, fmt.Errorf("decode credential: %w", err)
@@ -51,14 +53,14 @@ func scanProvider(row scanRow) (provider.Provider, error) {
 
 func (p *ProviderStore) List(ctx context.Context) ([]provider.Provider, error) {
 	return scopedValue(ctx, p.db.read, func(ctx context.Context) ([]provider.Provider, error) {
-		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT id, api_key, base_url, enabled, revision FROM providers ORDER BY id`)
+		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT id, api_key, credential_ref, base_url, enabled, revision FROM providers ORDER BY id`)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: list providers: %w", err)
 		}
 		defer rows.Close()
 		var out []provider.Provider
 		for rows.Next() {
-			entry, scanErr := scanProvider(rows)
+			entry, scanErr := p.scanProvider(rows)
 			if scanErr != nil {
 				return nil, fmt.Errorf("sqlite: scan provider: %w", scanErr)
 			}
@@ -73,7 +75,7 @@ func (p *ProviderStore) List(ctx context.Context) ([]provider.Provider, error) {
 
 func (p *ProviderStore) Get(ctx context.Context, id string) (provider.Provider, bool, error) {
 	return scopedPair(ctx, p.db.read, func(ctx context.Context) (provider.Provider, bool, error) {
-		entry, err := scanProvider(p.db.connection(ctx).QueryRowContext(ctx, `SELECT id, api_key, base_url, enabled, revision FROM providers WHERE id = ?`, id))
+		entry, err := p.scanProvider(p.db.connection(ctx).QueryRowContext(ctx, `SELECT id, api_key, credential_ref, base_url, enabled, revision FROM providers WHERE id = ?`, id))
 		if errors.Is(err, sql.ErrNoRows) {
 			return provider.Provider{}, false, nil
 		}
@@ -84,20 +86,25 @@ func (p *ProviderStore) Get(ctx context.Context, id string) (provider.Provider, 
 	})
 }
 
-func storedProviderValues(entry provider.Provider) (apiKey, baseURL any) {
+func storedProviderValues(entry provider.Provider) (apiKey, ref, baseURL any) {
 	if key, configured := entry.APIKey(); configured {
-		apiKey = key.Reveal()
+		value := key.Stored()
+		if value.ReferenceID() != "" {
+			ref = value.ReferenceID()
+		} else {
+			apiKey = value.Literal()
+		}
 	}
 	if endpoint, present := entry.BaseURL(); present {
 		baseURL = endpoint.String()
 	}
-	return apiKey, baseURL
+	return apiKey, ref, baseURL
 }
 
 func (p *ProviderStore) Seed(ctx context.Context, entry provider.Provider) error {
 	return p.db.write(ctx, func(tx context.Context) error {
-		apiKey, baseURL := storedProviderValues(entry)
-		_, err := p.db.connection(tx).ExecContext(tx, `INSERT INTO providers (id, api_key, base_url, enabled) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, entry.ID(), apiKey, baseURL, entry.Enabled())
+		apiKey, ref, baseURL := storedProviderValues(entry)
+		_, err := p.db.connection(tx).ExecContext(tx, `INSERT INTO providers (id, api_key, credential_ref, base_url, enabled) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, entry.ID(), apiKey, ref, baseURL, entry.Enabled())
 		if err != nil {
 			return fmt.Errorf("sqlite: seed provider: %w", err)
 		}
@@ -126,11 +133,11 @@ func (p *ProviderStore) Update(ctx context.Context, id string, patch provider.Pa
 				return provider.Provider{}, err
 			}
 		}
-		apiKey, baseURL := storedProviderValues(updated)
-		stored, err := scanProvider(p.db.connection(tx).QueryRowContext(tx, `INSERT INTO providers (id, api_key, base_url, enabled) VALUES (?, ?, ?, ?)
+		apiKey, ref, baseURL := storedProviderValues(updated)
+		stored, err := p.scanProvider(p.db.connection(tx).QueryRowContext(tx, `INSERT INTO providers (id, api_key, credential_ref, base_url, enabled) VALUES (?, ?, ?, ?, ?)
  ON CONFLICT(id) DO UPDATE SET
- api_key=excluded.api_key, base_url=excluded.base_url, enabled=excluded.enabled, revision=excluded.revision
- RETURNING id, api_key, base_url, enabled, revision`, updated.ID(), apiKey, baseURL, updated.Enabled()))
+ api_key=excluded.api_key, credential_ref=excluded.credential_ref, base_url=excluded.base_url, enabled=excluded.enabled, revision=excluded.revision
+ RETURNING id, api_key, credential_ref, base_url, enabled, revision`, updated.ID(), apiKey, ref, baseURL, updated.Enabled()))
 		if err != nil {
 			return provider.Provider{}, fmt.Errorf("sqlite: update provider: %w", err)
 		}

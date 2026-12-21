@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 

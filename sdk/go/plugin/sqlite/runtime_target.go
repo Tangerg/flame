@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const RuntimeTargetSchema = `CREATE TABLE IF NOT EXISTS runtime_target (id INTEGER PRIMARY KEY CHECK(id=1), store_id TEXT NOT NULL, generation TEXT NOT NULL)`

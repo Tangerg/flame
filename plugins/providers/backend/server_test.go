@@ -192,6 +192,31 @@ func TestOriginalChatOutcomesAndCredentialSnapshotSurviveRestart(t *testing.T) {
 	}
 }
 
+func TestDeepSeekRequestRefusalDoesNotReachProvider(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		writeChatReply(w)
+	}))
+	defer upstream.Close()
+	owner := openProvider(t, t.TempDir())
+	handle := openChat(t, owner, "deepseek", upstream.URL)
+	method, err := modelprovider.CallMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := providerRequest(handle.Handle)
+	for i := range 17 {
+		request.Request.Options.Stop = append(request.Request.Options.Stop, fmt.Sprintf("end%d", i))
+	}
+	reply, err := method.Command(providerContext(t), owner.service, "unsupported-options", request)
+	if err != nil || calls.Load() != 0 || reply.Failure == nil ||
+		reply.Failure.Kind != modelprovider.ProviderRejected || reply.Failure.Execution != coreinvocation.FailureNotExecuted {
+		t.Fatalf("request refusal: calls=%d failure=%+v err=%v", calls.Load(), reply.Failure, err)
+	}
+}
+
 func TestProviderReceiptsOwnExactlyOneHTTPAttempt(t *testing.T) {
 	for _, binding := range []struct {
 		provider  string

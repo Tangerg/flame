@@ -40,7 +40,7 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 			if pending.Outcome.Status() != scoperun.SettlementStatusUnknown {
 				continue
 			}
-			confirmed, err := i.investigateToolReceipt(ctx, tree.log, pending.Request)
+			confirmed, err := i.investigateToolReceipt(ctx, tree, pending.Request)
 			if err != nil {
 				return resolved, err
 			}
@@ -52,7 +52,7 @@ func (i *interactionSession) investigateToolReceipts(ctx context.Context) (int, 
 	return resolved, nil
 }
 
-func (i *interactionSession) retainedToolReceipt(tree scoperun.Log, request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
+func (i *interactionSession) retainedToolReceipt(tree *executionTree, request scoperun.EffectRequest) (toolCallCapture, *observedInteractionTool, error) {
 	dispatch, err := interaction.DecodeDispatchIntent(request.Effect())
 	_, toolEffect := dispatch.(interaction.ToolCallIntent)
 	if err != nil || !toolEffect {
@@ -86,7 +86,7 @@ func (o *observedInteractionTool) matchesReceipt(proof toolReceiptEvidence) bool
 	return o != nil && o.receiptRelease != nil && *o.receiptRelease == proof.Release && o.sourceFingerprint == proof.Authority
 }
 
-func (i *interactionSession) investigateToolReceipt(ctx context.Context, tree scoperun.Log, request scoperun.EffectRequest) (bool, error) {
+func (i *interactionSession) investigateToolReceipt(ctx context.Context, tree *executionTree, request scoperun.EffectRequest) (bool, error) {
 	metadata, owner, err := i.retainedToolReceipt(tree, request)
 	if err != nil || owner == nil {
 		return false, err

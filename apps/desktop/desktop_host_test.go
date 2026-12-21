@@ -116,3 +116,42 @@ func TestDesktopBootstrapPairsConfiguredEndpointWithProductRootToken(t *testing.
 		})
 	}
 }
+
+func TestWindowExitWaitsForTheCurrentDocumentAndRequest(t *testing.T) {
+	host := mustDesktopHost(t, t.TempDir())
+	resumed := make(chan string, 3)
+	if _, held := host.windowExit.hold(func() { resumed <- "startup" }); held {
+		t.Fatal("the renderer cannot receive exit requests before it has attached")
+	}
+	host.GuardWindowExit()
+	previous, held := host.windowExit.hold(func() { resumed <- "old page" })
+	if !held {
+		t.Fatal("renderer was discarded before its plugin cleanup")
+	}
+	host.windowExit.discard()
+	host.GuardWindowExit()
+	reload, _ := host.windowExit.hold(func() { resumed <- "reload" })
+	quit, held := host.windowExit.hold(func() { resumed <- "quit" })
+	if !held {
+		t.Fatal("quit proceeded without the current document")
+	}
+	for _, stale := range []bridge.WindowExitRequest{previous, reload} {
+		if err := host.ContinueWindowExit(stale.ID); err == nil {
+			t.Fatal("stale permission resumed a different window action")
+		}
+	}
+	if err := host.ContinueWindowExit(quit.ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case action := <-resumed:
+		if action != "quit" {
+			t.Fatalf("resumed %q instead of quit", action)
+		}
+	case <-t.Context().Done():
+		t.Fatal("confirmed exit did not resume")
+	}
+	if err := host.ContinueWindowExit(quit.ID); err == nil {
+		t.Fatal("the same request could close another document")
+	}
+}

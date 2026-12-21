@@ -1,7 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
-import { resolveAgentRunStartOptions } from "@/features/agent/public/runOptions";
 
 import { useActiveSessionId } from "@/features/agent/application/session/activeSession";
 import { useCurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
@@ -17,8 +16,7 @@ export function useSubmitChatInput(): SubmitChatInput {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    (sessionId: string, input: DraftPart[]) =>
-      submitAgentInput(agentAccess, sessionId, input, resolveAgentRunStartOptions(sessionId)),
+    (sessionId: string, input: DraftPart[]) => submitAgentInput(agentAccess, sessionId, input),
     [agentAccess],
   );
 }

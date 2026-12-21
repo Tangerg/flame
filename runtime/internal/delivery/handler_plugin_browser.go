@@ -11,8 +11,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (*protocol.RealmOpened, error) {
@@ -130,7 +131,7 @@ func wireBrowserAuthority(value framebrowser.Authority) protocol.PluginBrowserAu
 	return protocol.PluginBrowserAuthority{ID: value.ID, Epoch: value.Epoch}
 }
 
-func wireBrowserContract(value framehost.ContractRef) protocol.PluginBrowserContractRef {
+func wireBrowserContract(value frame.ContractRef) protocol.PluginBrowserContractRef {
 	return protocol.PluginBrowserContractRef{
 		Name: value.Name, Version: value.Version,
 		Digest: protocol.PluginBrowserDigest(value.Digest.String()),

@@ -43,7 +43,7 @@ interface Props {
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
   maintainScrollAtEndThreshold?: number;
-  onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
+  onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
 }
 
 function DaySeparator({ createdAt }: { createdAt?: string }) {

@@ -45,9 +45,9 @@ func TestActiveRootCancellationRetainsItsOriginalControlOwner(t *testing.T) {
 	}()
 	gate.install(t, home)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel a live root after delayed control acknowledgement",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,9 +193,9 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 		releaseModel()
 	})
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel after the Run parks",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

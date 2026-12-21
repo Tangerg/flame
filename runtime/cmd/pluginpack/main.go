@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 

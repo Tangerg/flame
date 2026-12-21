@@ -18,7 +18,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	if err != nil {
 		return err
 	}
-	calls, settled, err := i.unexecutedProposals(tree.log, preparation.effect.Process, preparation.sequence-1)
+	calls, settled, err := i.unexecutedProposals(tree, preparation.effect.Process, preparation.sequence-1)
 	if err != nil || len(calls) == 0 {
 		return err
 	}
@@ -99,8 +99,8 @@ func (i *interactionSession) rejectedFeedback(
 	return pending, modelResults, nil
 }
 
-func (i *interactionSession) unexecutedProposals(history scoperun.Log, process scoperun.ProcessID, sequence uint64) ([]chat.ToolCall, map[uint32]bool, error) {
-	response, err := committedModelResponse(history, process, sequence)
+func (i *interactionSession) unexecutedProposals(tree *executionTree, process scoperun.ProcessID, sequence uint64) ([]chat.ToolCall, map[uint32]bool, error) {
+	response, err := committedModelResponse(tree.log, process, sequence)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -111,17 +111,17 @@ func (i *interactionSession) unexecutedProposals(history scoperun.Log, process s
 	if len(calls) == 0 {
 		return nil, nil, nil
 	}
-	start, found := capturedStart(history, process)
+	start, found := capturedStart(tree.log, process)
 	program, owned := i.state.deployments.interactions[start.Program]
 	if !found || !owned {
 		return nil, nil, errors.New("execution: proposed Tools have no committed Interaction program")
 	}
-	rounds, err := program.history.SettledResults(history)
+	projected, err := tree.projection(program)
 	if err != nil {
 		return nil, nil, err
 	}
 	settled := make(map[uint32]bool)
-	for _, round := range rounds {
+	for _, round := range projected.SettledResults() {
 		if round.ProcessID() == process && round.ModelCallSequence() == sequence {
 			for _, entry := range round.Entries() {
 				settled[entry.ToolCallIndex] = true

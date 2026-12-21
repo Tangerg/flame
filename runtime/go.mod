@@ -16,7 +16,7 @@ require (
 	github.com/google/jsonschema-go v0.4.4 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/ncruces/go-strftime v1.2.0 // indirect
+	github.com/ncruces/go-strftime v1.2.2 // indirect
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
@@ -37,27 +37,27 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
-	modernc.org/libc v1.83.0 // indirect
+	modernc.org/libc v1.83.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.13.1 // indirect
+	modernc.org/memory v1.13.2 // indirect
 )
 
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.25.0
+	github.com/Tangerg/frame v0.28.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.14
-	github.com/Tangerg/scope/agent v0.80.0
-	github.com/Tangerg/scope/core v0.80.0
-	github.com/Tangerg/scope/httpguard v0.80.0
-	github.com/Tangerg/scope/jsonschema v0.80.0
-	github.com/Tangerg/scope/mcp v0.80.0
-	github.com/Tangerg/scope/models/catalog v0.80.0
-	github.com/Tangerg/scope/otel v0.80.0
-	github.com/Tangerg/scope/otel/agent v0.80.0
-	github.com/Tangerg/scope/skills v0.80.0
-	github.com/Tangerg/scope/tools v0.80.0
-	github.com/Tangerg/scope/tools/skills v0.80.0
+	github.com/Tangerg/scope/agent v0.81.0
+	github.com/Tangerg/scope/core v0.81.0
+	github.com/Tangerg/scope/httpguard v0.81.0
+	github.com/Tangerg/scope/jsonschema v0.81.0
+	github.com/Tangerg/scope/mcp v0.81.0
+	github.com/Tangerg/scope/models/catalog v0.81.0
+	github.com/Tangerg/scope/otel v0.81.0
+	github.com/Tangerg/scope/otel/agent v0.81.0
+	github.com/Tangerg/scope/skills v0.81.0
+	github.com/Tangerg/scope/tools v0.81.0
+	github.com/Tangerg/scope/tools/skills v0.81.0
 	github.com/Tangerg/sse v0.4.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0

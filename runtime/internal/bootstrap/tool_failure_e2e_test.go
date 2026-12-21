@@ -35,7 +35,7 @@ func TestRuntimeFailedReadOnlyToolsReachTheModelAndTheRunCompletes(t *testing.T)
 	stores, r, _, home := newSessionStateE2ERuntime(t, model)
 	writeHookSource(t, stores.DataDirectory, `{"hooks":[{"event":"PostToolUse","matcher":"read","command":"cat > read-outcome.json"}]}`)
 	activateHookProvider(t, r.api)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, home), Title: "read-only failures"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, home), Title: "read-only failures"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	run := r.runText(session.ID, "look around", fixtureCommandKey("read"))
 	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, run), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {

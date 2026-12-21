@@ -39,6 +39,7 @@ type nativeShell struct {
 
 type DesktopHost struct {
 	transfer             exportTransfer
+	windowExit           windowExit
 	localRuntimeEndpoint string
 	localTokenPath       string
 	shell                *nativeShell

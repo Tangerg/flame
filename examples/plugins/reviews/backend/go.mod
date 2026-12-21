@@ -4,14 +4,14 @@ go 1.27.5
 
 require (
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.25.0
-	github.com/Tangerg/scope/core v0.80.0
-	github.com/Tangerg/scope/jsonschema v0.80.0
+	github.com/Tangerg/frame v0.28.0
+	github.com/Tangerg/scope/core v0.81.0
+	github.com/Tangerg/scope/jsonschema v0.81.0
 )
 
 require (
 	github.com/Tangerg/go-sdk v1.9.1-scope.14 // indirect
-	github.com/Tangerg/scope/httpguard v0.80.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.81.0 // indirect
 	github.com/Tangerg/sse v0.4.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.7.0 // indirect
@@ -19,7 +19,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/ncruces/go-strftime v1.2.0 // indirect
+	github.com/ncruces/go-strftime v1.2.2 // indirect
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
@@ -31,9 +31,9 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
-	modernc.org/libc v1.83.0 // indirect
+	modernc.org/libc v1.83.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.13.1 // indirect
+	modernc.org/memory v1.13.2 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
 )
 

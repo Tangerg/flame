@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/frame/sdk/go/distribution"
+	"github.com/Tangerg/frame/runtime/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

@@ -40,10 +40,15 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 			err = errors.Join(err, u.lease.Close())
 		}
 	}()
-	if server.DirectoryRevision != "" {
-		source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
-		if err != nil || source != server.Source {
-			return nil, errors.Join(plugin.ErrStale, err)
+	source, err := mcpserver.ConnectorSource(u.source.InstallationID(), u.source.Digest)
+	if err != nil || server.DirectoryRevision != "" && source != server.Source {
+		return nil, errors.Join(plugin.ErrStale, err)
+	}
+	if replacement != nil && (server.DirectoryRevision == "" || replacement.Enabled) {
+		candidate := *replacement
+		candidate.Source = source
+		if err := candidate.CheckSecrets(); err != nil {
+			return nil, err
 		}
 	}
 	command := operation.Start(ctx, extension.Automatic, c.methods.Change.Method().Name(), "")

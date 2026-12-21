@@ -225,9 +225,18 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const sessionId = asSessionId(session.card.session.id);
     const replied = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
+    let concurrentItem: string | undefined;
     const client = fixture.createRuntimeClient(async (url, init) => {
+      const isStart = new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.start";
+      if (isStart && refuse) {
+        const winner = await fixture.client.runs.start({
+          target: await fixture.startTarget(sessionId),
+          input: [{ kind: "text", text: "E2E_RUN competing input" }],
+        });
+        concurrentItem = winner.userItemId;
+      }
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.start") {
+      if (isStart) {
         replied.resolve();
         await release.promise;
       }
@@ -265,14 +274,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const original = submission.draft.toInput();
       submitComposer({
         submission,
-        sendInput: (id, input) =>
-          submitAgentInput(
-            web.agent.dependencies,
-            id,
-            input,
-            refuse ? { provider: "e2e-unavailable", model: "missing" } : {},
-          ),
-        canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
+        sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
+        canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions),
         restoreFocus: () => {},
         onAccepted: (id) => observedSessions.push(id),
       });
@@ -286,7 +289,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const recorded = snapshot.items.items.find((item) => item.kind === "user");
       if (refuse) {
         expect(observedSessions).toEqual([]);
-        expect(recorded).toBeUndefined();
+        expect(concurrentItem).toBeTruthy();
+        expect(
+          snapshot.items.items.filter((item) => item.kind === "user").map((item) => item.id),
+        ).toEqual([concurrentItem]);
         expect(composer.access.captureSubmission().draft.toInput()).toEqual([
           ...original,
           { kind: "text", text: next },
@@ -372,7 +378,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         submitComposer({
           submission: composer.access.captureSubmission(),
           sendInput: (id, parts) => submitAgentInput(web.agent.dependencies, id, parts),
-          canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
+          canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.actions),
           restoreFocus: () => {},
         });
         const saved = await observeInvalidation(

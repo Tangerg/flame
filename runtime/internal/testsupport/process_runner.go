@@ -6,7 +6,7 @@ import (
 	"time"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/runtime/managed"
 )
 
 func NewProcessRunner(t testing.TB, deployment localruntime.Distribution, directory string) *managed.Supervisor {

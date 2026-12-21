@@ -27,8 +27,8 @@ type BoundProfile struct {
 type ProviderCapabilities interface {
 	Profiles(context.Context) ([]BoundProfile, error)
 	Profile(context.Context, string) (BoundProfile, error)
-	RemoteModels(context.Context, extension.ContributionSource, modelprovider.Connection) ([]string, error)
-	Verify(context.Context, extension.ContributionSource, modelprovider.Connection) error
+	RemoteModels(context.Context, extension.ContributionSource, provider.Provider) ([]string, error)
+	Verify(context.Context, extension.ContributionSource, provider.Provider) error
 }
 
 type Capabilities struct {
@@ -106,11 +106,7 @@ func (c *Capabilities) AdmitSelection(ctx context.Context, selection flamemodel.
 
 func (c *Capabilities) Probe(ctx context.Context, source extension.ContributionSource, entry provider.Provider) error {
 
-	connection, err := connectionFromProvider(entry.ID(), entry)
-	if err != nil {
-		return err
-	}
-	if err := c.adapters.Verify(ctx, source, connection); err != nil {
+	if err := c.adapters.Verify(ctx, source, entry); err != nil {
 		if refusal, ok := frame.RefusalOf(err); ok {
 			switch modelprovider.FailureKind(refusal.Code) {
 			case modelprovider.InvalidCredentials:
@@ -126,11 +122,7 @@ func (c *Capabilities) Probe(ctx context.Context, source extension.ContributionS
 }
 
 func (c *Capabilities) ListModels(ctx context.Context, source extension.ContributionSource, entry provider.Provider) ([]string, error) {
-	connection, err := connectionFromProvider(entry.ID(), entry)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := c.adapters.RemoteModels(ctx, source, connection)
+	ids, err := c.adapters.RemoteModels(ctx, source, entry)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, err)
 	}

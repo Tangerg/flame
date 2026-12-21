@@ -12,8 +12,8 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	processsandbox "github.com/Tangerg/flame/sdk/go/sandbox"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 

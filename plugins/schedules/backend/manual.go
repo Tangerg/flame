@@ -15,8 +15,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 func (t toolCommands) runNow(ctx context.Context, command frame.Invocation, input wire.ItemInput) (schedule.RunReference, error) {

@@ -32,7 +32,7 @@ export async function readRuntimeSessionSummary(
 ): Promise<AgentSessionSummary | null> {
   try {
     const { card, defaults } = await client.sessions.get(asSessionId(sessionId), signal);
-    return { ...(await summary(client, card, undefined, signal)), defaultModel: defaults.model };
+    return { ...(await summary(client, card, undefined, signal)), defaults };
   } catch (error) {
     if (isErrorType(error, "not_found")) return null;
     throw error;

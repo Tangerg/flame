@@ -13,7 +13,7 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 var entriesSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS entries(

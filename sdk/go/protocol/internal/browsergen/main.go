@@ -12,8 +12,9 @@ import (
 	"strconv"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -36,7 +37,7 @@ func generate() ([]byte, error) {
 	collected := browserTypes{}
 	for _, root := range []reflect.Type{
 		reflect.TypeFor[framebrowser.Authority](), reflect.TypeFor[framehost.RealmID](),
-		reflect.TypeFor[framehost.ContractRef](), reflect.TypeFor[framebrowser.UseGrant](),
+		reflect.TypeFor[frame.ContractRef](), reflect.TypeFor[framebrowser.UseGrant](),
 	} {
 		if err := collected.walk(root); err != nil {
 			return nil, err

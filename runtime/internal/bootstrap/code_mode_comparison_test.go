@@ -85,7 +85,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		provider.mu.Lock()
 		provider.variant = variant
 		provider.mu.Unlock()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare sources", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}, fixtureCommandKey("compare-session-"+key)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Compare sources", WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)}}, fixtureCommandKey("compare-session-"+key)).(*protocol.SessionInfo)
 		startedAt := time.Now()
 		runID := r.runText(session.ID, "Read records.csv and page 1 of the archived events. Count unique P1 IDs and return coverage and the greatest exact ID.", fixtureCommandKey("compare-run-"+key))
 		durations = append(durations, time.Since(startedAt))

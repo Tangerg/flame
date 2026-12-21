@@ -18,8 +18,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
-	"github.com/Tangerg/frame/sdk/go/distribution"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	"github.com/Tangerg/frame/runtime/distribution"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -127,7 +127,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 	if manifest.Version == "" {
 		return manifest, fmt.Errorf("%w: a release version is required", plugin.ErrInvalid)
 	}
-	referenced := make(map[framehost.ContractRef]bool)
+	referenced := make(map[frame.ContractRef]bool)
 	metadata := make(map[string]framevalue.JSON, len(declaration.PointValues))
 	for _, point := range declaration.PointValues {
 		metadata[point.ID.String()] = point.Value
@@ -148,13 +148,13 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 			referenced[exported.Contract] = true
 		}
 		switch unit.Profile {
-		case framehost.LocalProcess:
+		case frame.LocalProcess:
 			variants, err := processVariants(declaration, unit.ID, target)
 			if err != nil {
 				return manifest, err
 			}
 			unit.Variants = variants
-		case framehost.BrowserJS:
+		case frame.BrowserJS:
 			index := slices.IndexFunc(declaration.Components, func(component plugin.ClientComponent) bool { return plugins.ComponentUnit(component.ID) == unit.ID })
 			if index < 0 {
 				return manifest, plugin.ErrInvalid
@@ -164,7 +164,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 				return manifest, err
 			}
 			unit.Module = module
-		case framehost.NativeGo:
+		case frame.NativeGo:
 		default:
 			return manifest, fmt.Errorf("%w: unsupported Flame profile %s", plugin.ErrInvalid, unit.Profile)
 		}
@@ -178,7 +178,7 @@ func authorManifest(declaration plugin.Declaration, projection plugins.Framework
 	return manifest, nil
 }
 
-func processVariants(declaration plugin.Declaration, unitID framehost.UnitID, target BuildTarget) ([]distribution.Variant, error) {
+func processVariants(declaration plugin.Declaration, unitID frame.UnitID, target BuildTarget) ([]distribution.Variant, error) {
 	name, err := plugins.BackendServer(unitID)
 	if err != nil {
 		return nil, err
@@ -219,7 +219,7 @@ func validateProjection(release plugin.Release, manifest distribution.Manifest) 
 	}
 	var target BuildTarget
 	for _, unit := range manifest.Units {
-		if unit.Profile != framehost.LocalProcess {
+		if unit.Profile != frame.LocalProcess {
 			continue
 		}
 		for _, variant := range unit.Variants {

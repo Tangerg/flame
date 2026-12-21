@@ -20,7 +20,7 @@ export function useContextUsage() {
   const activeSessionId = useActiveSessionId();
   const { data: session } = useAgentSessionSummary(activeSessionId || undefined);
   const { data: catalog } = useModelCatalog();
-  const servedSelection = currentRun.modelSelection ?? session?.defaultModel;
+  const servedSelection = currentRun.modelSelection ?? session?.defaults?.model;
   const servedModel = catalog?.models.find(
     (model) => model.provider === servedSelection?.provider && model.id === servedSelection?.model,
   );

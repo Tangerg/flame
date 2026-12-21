@@ -20,6 +20,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import {
   InstalledComponent,
+  InstalledComposerStatus,
   RenderingComponent,
   InstalledFileComponent,
   InstalledToolResultComponent,
@@ -211,9 +212,12 @@ function contributePlacedComponent(
   workspace: WorkspaceAccess,
 ) {
   const { placement } = entry;
+  const report = SURFACELESS_PLACEMENTS.has(placement) ? modules.report : undefined;
   const View = lazy(async () => {
-    const rendering = { placement, ...(await load()) };
+    const rendering = { placement, ...(await load()), report };
     switch (placement) {
+      case "composerStatus":
+        return { default: () => <InstalledComposerStatus {...rendering} /> };
       case "messageAction":
         return { default: () => <InstalledMessageAction {...rendering} /> };
       case "transcriptRail":
@@ -242,14 +246,9 @@ function contributePlacedComponent(
         return { default: () => <InstalledComponent {...rendering} scope={entry.scope} /> };
     }
   });
-  const surfaceless = SURFACELESS_PLACEMENTS.has(placement);
   const PlacedComponent = () => (
-    <ComponentBoundary
-      scope={failureScope}
-      reload={() => modules.reload()}
-      report={surfaceless ? modules.report : undefined}
-    >
-      <Suspense fallback={surfaceless ? null : <ComponentLoading />}>
+    <ComponentBoundary scope={failureScope} reload={() => modules.reload()} report={report}>
+      <Suspense fallback={report ? null : <ComponentLoading />}>
         <View />
       </Suspense>
     </ComponentBoundary>

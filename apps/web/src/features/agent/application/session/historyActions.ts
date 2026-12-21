@@ -87,10 +87,10 @@ export function regenerateSessionRun(
       acknowledge: rollback.acknowledge,
     } as const;
     const session = agentAccess.view.getSession(sessionId);
-    if (!refreshed || !session?.send) return unsent;
+    if (!refreshed || !session?.actions) return unsent;
     const root = selectCurrentRootRun(session.view);
     if (root && root.status !== "finished") return unsent;
-    const send = session.send;
+    const send = session.actions.send;
     try {
       const opening = await owner.run(() => send(userInput));
       if (opening?.status === "unknown") return { status: "unknown" };

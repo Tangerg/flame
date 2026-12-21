@@ -33,8 +33,8 @@ export function createNewSession(
   projectId?: string,
 ): void {
   if (!runtimeCommandsAvailable(runtimeAccess)) return;
-  const beforeSelect = projectId ? composerAccess.captureUnassignedDraftAdoption() : undefined;
-  void agentAccess.createSession({ projectId, beforeSelect }).then((result) => {
+  const draft = projectId ? composerAccess.captureUnassignedDraftAdoption() : {};
+  void agentAccess.createSession({ projectId, ...draft }).then((result) => {
     if (result.kind === "needsWorkspace")
       directoryAccess.open({ kind: "create", projectId: result.projectId });
     else if (result.kind === "selected") focusComposer(composerAccess);
@@ -69,7 +69,7 @@ export function useWorkIndexActions(): WorkIndexActions {
         void create({
           workspaceId,
           projectId,
-          beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
+          ...composerAccess.captureUnassignedDraftAdoption(),
         }).then((sessionId) => {
           if (sessionId) focusComposer(composerAccess);
         });

@@ -130,6 +130,16 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 	b := conversation.Block{Feedback: item.Feedback, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
 	switch body.Type {
 	case protocol.BodyMessage:
+		switch item.State {
+		case protocol.ItemOpen:
+			b.Status = conversation.BlockStatusRunning
+		case protocol.ItemSettled:
+			b.Status = conversation.BlockStatusCompleted
+		case protocol.ItemFailed, protocol.ItemCanceled:
+			b.Status = conversation.BlockStatusIncomplete
+		default:
+			return conversation.Block{}, runtimeContractViolation("unknown message state %q", item.State)
+		}
 		b.Kind = conversation.BlockAssistant
 		if item.Kind == protocol.ItemUser {
 			b.Kind = conversation.BlockUser
@@ -143,12 +153,7 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item, reques
 			return conversation.Block{}, err
 		}
 		b.Kind, b.Tool, b.CreatedAt = conversation.BlockTool, &tool, time.Time{}
-		switch tool.Status {
-		case conversation.ToolRunning:
-			b.Status = conversation.BlockStatusRunning
-		case conversation.ToolCanceled, conversation.ToolError:
-			b.Status = conversation.BlockStatusIncomplete
-		}
+		b.Status = tool.Status.BlockStatus()
 	case protocol.BodyPrompt:
 		if request != nil {
 			q, err := projectQuestion(*request)

@@ -15,8 +15,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/samber/lo"
 )
 

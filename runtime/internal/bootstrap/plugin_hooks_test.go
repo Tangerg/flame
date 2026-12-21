@@ -104,7 +104,7 @@ func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`)
 	writeHookSource(t, cfg.defaultWorkspacePath, "{")
 	r := poMCPOpen(t, cfg)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "optional hook source"}, fixtureCommandKey("hook-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "optional hook source"}}, fixtureCommandKey("hook-session")).(*protocol.SessionInfo)
 	start := func(key string) protocol.OperationResult {
 		t.Helper()
 		watch := observeBefore(t, t.Context(), r.api, session.ID)
@@ -300,9 +300,9 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, runtime.api, workspace), Title: "observe Run lifecycle hook",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

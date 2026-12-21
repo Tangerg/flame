@@ -35,7 +35,7 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Session with committed cleanup"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Session with committed cleanup"}})
 	if err != nil {
 		t.Fatal(err)
 	}

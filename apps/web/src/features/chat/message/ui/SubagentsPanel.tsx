@@ -512,7 +512,10 @@ function SubagentTranscript({
 }) {
   const t = useT();
   const visible = useContentVisible();
-  const [reader, setReader] = useState<{ list: ReadingListHandle; atEnd: boolean } | null>(null);
+  const [reader, setReader] = useState<{
+    list: ReadingListHandle;
+    atEnd: boolean | undefined;
+  } | null>(null);
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
   const { narrative, facts } = entry;

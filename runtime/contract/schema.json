@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.3",
+  "protocolVersion": "flame.rpc.4",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -2714,6 +2714,9 @@
         "isolated": {
           "type": "boolean"
         },
+        "model": {
+          "$ref": "#/$defs/SessionModel"
+        },
         "projectId": {
           "type": "string",
           "maxLength": 256,
@@ -4913,7 +4916,7 @@
           "$ref": "#/$defs/Boundary"
         },
         "destination": {
-          "$ref": "#/$defs/CreateSessionRequest"
+          "$ref": "#/$defs/SessionDestination"
         },
         "historyId": {
           "type": "string",
@@ -9444,6 +9447,9 @@
         "targetView": {
           "type": "string"
         },
+        "taskCatalog": {
+          "type": "boolean"
+        },
         "title": {
           "type": "string"
         },
@@ -9460,6 +9466,7 @@
         "localizedTitles",
         "placement",
         "scope",
+        "taskCatalog",
         "title"
       ]
     },
@@ -14193,6 +14200,11 @@
         "op": {
           "$ref": "#/$defs/SecretOperation"
         },
+        "secretId": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
         "value": {
           "type": "string"
         }
@@ -14203,7 +14215,8 @@
           "properties": {
             "op": {
               "const": "set"
-            }
+            },
+            "secretId": false
           },
           "required": [
             "op",
@@ -14213,8 +14226,21 @@
         {
           "properties": {
             "op": {
+              "const": "reference"
+            },
+            "value": false
+          },
+          "required": [
+            "op",
+            "secretId"
+          ]
+        },
+        {
+          "properties": {
+            "op": {
               "const": "clear"
             },
+            "secretId": false,
             "value": false
           },
           "required": [
@@ -14227,6 +14253,7 @@
       "type": "string",
       "enum": [
         "set",
+        "reference",
         "clear"
       ]
     },
@@ -14385,6 +14412,28 @@
       "required": [
         "version"
       ]
+    },
+    "SessionDestination": {
+      "type": "object",
+      "properties": {
+        "isolated": {
+          "type": "boolean"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        }
+      },
+      "unevaluatedProperties": false
     },
     "SessionEvent": {
       "type": "object",

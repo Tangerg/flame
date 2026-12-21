@@ -59,7 +59,7 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	query := protocol.ListSkillProposalsRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Status: protocol.ProposalOpen}
 	submit := func(key, name, instructions string) protocol.SkillProposal {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{WorkspaceID: query.WorkspaceID, Title: key}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: query.WorkspaceID, Title: key}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
 		input := generatedJSON(t, map[string]string{"scope": "user", "name": name, "description": "Review changes", "instructions": instructions})
 		runID := r.runText(session.ID, "Propose this skill: "+input.String(), key)
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run

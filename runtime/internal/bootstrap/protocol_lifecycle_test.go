@@ -191,9 +191,9 @@ func newProtocolLifecycleFixture(t *testing.T) *protocolLifecycleFixture {
 
 func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) protocol.Request {
 	p.t.Helper()
-	session, err := p.api.command[*protocol.SessionInfo](p.ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := p.api.command[*protocol.SessionInfo](p.ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(p.t, p.api, p.home), Title: "protocol lifecycle",
-	})
+	}})
 	if err != nil {
 		p.t.Fatalf("sessions.create: %v", err)
 	}

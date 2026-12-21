@@ -178,8 +178,11 @@ func providerKeyFields(provider protocol.Provider) (*base.Select[formChange], *b
 		{Label: "Keep current key", Value: formChangeKeep},
 		{Label: "Set a stored key", Value: formChangeSet},
 	}
-	if provider.CredentialSource == protocol.ProviderKeySourceStored {
+	switch provider.CredentialSource {
+	case protocol.ProviderKeySourceStored:
 		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Clear stored key", Value: formChangeClear})
+	case protocol.ProviderKeySourceManaged:
+		keyOptions = append(keyOptions, base.Option[formChange]{Label: "Unlink managed key", Value: formChangeClear})
 	}
 	keyChoice := base.NewSelect(base.SelectConfig[formChange]{Same: base.Equal[formChange], Label: "API key change", Initial: formChangeKeep, Rows: providerChangeRows, Options: keyOptions})
 	keyPlaceholder := ""

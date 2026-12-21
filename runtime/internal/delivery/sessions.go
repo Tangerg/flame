@@ -57,7 +57,7 @@ func registerSessions(registry *Registry) {
 
 	registry.command(MethodMeta{
 		Name: SessionsCreate, GoName: "CreateSession",
-		Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrBindingInvalid}, Result: reflect.TypeFor[*protocol.SessionInfo](),
+		Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrBindingInvalid, protocol.ErrModelUnavailable}, Result: reflect.TypeFor[*protocol.SessionInfo](),
 	}, atomicReplay((*Handler).commitCreateSession))
 
 	registry.command(MethodMeta{

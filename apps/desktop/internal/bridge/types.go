@@ -14,3 +14,10 @@ type WindowChrome struct {
 	ControlsInlineEnd float64 `json:"controlsInlineEnd"`
 	Measured          bool    `json:"measured"`
 }
+
+type WindowExitRequest struct {
+	ID string `json:"id"`
+}
+
+//flame:event WindowExitRequest
+const WindowExitRequestedEvent = "desktop:window-exit-requested"

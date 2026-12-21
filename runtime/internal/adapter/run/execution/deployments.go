@@ -33,16 +33,16 @@ type interactionDeploymentSet struct {
 }
 
 type compiledInteraction struct {
-	program scoperun.Program[interaction.Input, interaction.Output]
-	history *interaction.HistoryProjection
+	program   scoperun.Program[interaction.Input, interaction.Output]
+	projector *interaction.HistoryProjector
 }
 
 func newCompiledInteraction(program scoperun.Program[interaction.Input, interaction.Output]) (compiledInteraction, error) {
-	history, err := interaction.NewHistoryProjection(program)
+	projector, err := interaction.NewHistoryProjector(program)
 	if err != nil {
 		return compiledInteraction{}, err
 	}
-	return compiledInteraction{program: program, history: history}, nil
+	return compiledInteraction{program: program, projector: projector}, nil
 }
 
 func (i *interactionDeploymentSet) close() error {
@@ -219,6 +219,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 		Name: definitionName, Description: definitionDescription,
 		Revision: i.executor.buildID.String() + ":" + scoperun.ComputeDigest(configuration).String(),
 		Model:    model, ContextPreparer: contextPreparer, Tools: bound.tools, Delegates: delegates,
+		CompletionValidator: validateConversationOutput,
 	}
 	program, err := interaction.Compile(i.session.engine.Compiler(), config)
 	if err != nil {

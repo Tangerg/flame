@@ -13,8 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 
+	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

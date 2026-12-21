@@ -13,7 +13,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )

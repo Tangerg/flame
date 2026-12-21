@@ -64,7 +64,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	}
 	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), fixtureCommandKey("manual-definition"))
 	script.scheduleID = definition.Id
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, fixtureCommandKey("manual-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Manual schedule caller"}}, fixtureCommandKey("manual-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Run this schedule once now.", fixtureCommandKey("manual-from-model"))
 	var accepted testsupport.SchedulesRunNowV2Output
 	if lost {

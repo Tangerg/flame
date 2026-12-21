@@ -29,9 +29,9 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	r.poMCPTools(server, memoryToolsReady)
 
 	ctx := acceptedCrashContext(t)
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title: "Keep the live approval tied to its complete checkpoint", WorkspaceID: testWorkspaceID(t, r.api, home),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

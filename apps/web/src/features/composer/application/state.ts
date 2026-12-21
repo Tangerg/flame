@@ -1,3 +1,4 @@
+import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
 import {
@@ -5,12 +6,6 @@ import {
   type ComposerReference,
   type LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
-export interface ComposerModelPreference {
-  provider: string;
-  model: string;
-  reasoningEffort?: string;
-}
-
 export interface ComposerInputDelivery {
   readonly sessionId: string;
   detachDraft(): boolean;
@@ -20,6 +15,7 @@ export interface ComposerInputDelivery {
 export interface ComposerSubmission {
   readonly sessionId: string;
   readonly draft: ComposerDraft;
+  readonly model?: SessionModel;
   claimInputDelivery(): ComposerInputDelivery | null;
   consume(): boolean;
 }
@@ -80,7 +76,10 @@ export interface ComposerStatePort {
   getRecoveryDrafts(): string;
   useInputDeliveryPending(): boolean;
   captureSubmission(): ComposerSubmission;
-  captureUnassignedDraftAdoption(): (sessionId: string) => void;
+  captureUnassignedDraftAdoption(): {
+    model?: SessionModel;
+    beforeSelect?(sessionId: string): void;
+  };
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
   replaceDraft(input: DraftPart[], requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(
@@ -105,7 +104,6 @@ export interface ComposerStatePort {
   useMoveTextToEditor(): (id: string, text: string) => void;
   recallPreviousHistory(): boolean;
   recallNextHistory(): boolean;
-  getModelPreference(sessionId: string): ComposerModelPreference | undefined;
-  useModelPreference(sessionId: string): ComposerModelPreference | undefined;
-  useSetModelPreference(): (preference: ComposerModelPreference) => void;
+  useUnassignedModel(): SessionModel | undefined;
+  useSetUnassignedModel(): (model: SessionModel) => void;
 }

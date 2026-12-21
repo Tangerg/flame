@@ -15,6 +15,7 @@ import {
 import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { useRequestCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
 function transcriptSearchNavigation(
@@ -81,9 +82,10 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
   if (!visible || !reader?.sessionId || !input) return null;
   return (
     <RenderingComponent
-      key={reader.sessionId}
+      key={tupleKey(reader.sessionId, reader.historyId)}
       {...props}
       sessionId={reader.sessionId}
+      historyId={reader.historyId}
       input={input}
     />
   );

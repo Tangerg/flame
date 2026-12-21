@@ -95,6 +95,9 @@ func (c *Coordinator) PrepareOpening(ctx context.Context, draft session.Draft) (
 	if err := c.requireProject(ctx, draft.Project); err != nil {
 		return session.Session{}, err
 	}
+	if err := c.admitModel(ctx, draft.Selection); err != nil {
+		return session.Session{}, err
+	}
 	draft.ID = c.newID()
 	draft.CreatedAt = c.now()
 	return session.New(draft)
@@ -121,6 +124,16 @@ func (c *Coordinator) requireProject(ctx context.Context, id identity.ProjectID)
 	return err
 }
 
+func (c *Coordinator) admitModel(ctx context.Context, model flamemodel.Selection) error {
+	if !model.Configured() {
+		return nil
+	}
+	if err := c.models.AdmitSelection(ctx, model); err != nil {
+		return fmt.Errorf("sessions: model selection is not admitted: %w", err)
+	}
+	return nil
+}
+
 func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, version string, model *flamemodel.Selection, limit *int64, complete operation.Reply[session.Defaults]) error {
 	current, err := c.Get(ctx, id)
 	if err != nil {
@@ -130,9 +143,9 @@ func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, ve
 	if err != nil {
 		return err
 	}
-	if model != nil && model.Configured() {
-		if err := c.models.AdmitSelection(ctx, *model); err != nil {
-			return fmt.Errorf("sessions: model selection is not admitted: %w", err)
+	if model != nil {
+		if err := c.admitModel(ctx, *model); err != nil {
+			return err
 		}
 	}
 	if err := complete(ctx, func(tx context.Context) (session.Defaults, error) {

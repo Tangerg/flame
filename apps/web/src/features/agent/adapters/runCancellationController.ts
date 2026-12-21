@@ -2,9 +2,15 @@ import { isErrorType } from "@flame/runtime-client";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
 import { type RunCancellationAccess } from "@/features/agent/application/session/sessionAccess";
+interface Cancellation {
+  runId: string;
+  historyId: string;
+  condition: string;
+}
+
 interface RunCancellationControllerOptions {
-  readHistory: (runId: string) => string | null;
-  execute: (runId: string, historyId: string) => Promise<void>;
+  capture: (runId: string) => Cancellation | null;
+  execute: (target: Cancellation) => Promise<void>;
   revalidateTerminal: (runId: string) => Promise<boolean>;
   onSettled: () => Promise<void>;
   onFailure: (runId: string, error: unknown) => void;
@@ -16,7 +22,7 @@ interface RunCancellationController extends RunCancellationAccess {
 }
 
 export function createRunCancellationController({
-  readHistory,
+  capture,
   execute,
   revalidateTerminal,
   onSettled,
@@ -37,13 +43,13 @@ export function createRunCancellationController({
     },
     cancel(runId) {
       if (cohort.retired) return false;
-      const historyId = readHistory(runId);
-      if (!historyId || pending.has(runId)) return false;
+      const target = capture(runId);
+      if (!target || pending.has(runId)) return false;
       pending.add(runId);
       notify();
 
       void cohort
-        .run(() => execute(runId, historyId))
+        .run(() => execute(target))
         .then(onSettled)
         .catch(async (error: unknown) => {
           if (error === retiredError) return;
@@ -54,7 +60,10 @@ export function createRunCancellationController({
             if (revalidationError === retiredError) return;
             onSynchronizationFailed(revalidationError);
           }
-          if (isErrorType(error, "run_not_cancellable") && superseded) {
+          if (
+            superseded &&
+            (isErrorType(error, "run_not_cancellable") || isErrorType(error, "condition_stale"))
+          ) {
             return onSettled();
           }
           onFailure(runId, error);

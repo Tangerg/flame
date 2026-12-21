@@ -1,6 +1,6 @@
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { type FlameClient } from "@flame/runtime-client";
+import { RUNTIME_WATCH_METHOD, type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import { installFolderIndexRefresh } from "@/features/workspace/adapters/folderIndexRefresh";
@@ -10,22 +10,17 @@ import {
   replaceWorkspaceServerScope,
   retireWorkspaceReadModels,
 } from "@/features/workspace/adapters/queryInvalidation";
-import {
-  canSubscribeWorkspaceEvents,
-  subscribeRuntimeWorkspaceReads,
-  subscribeRuntimeWorkspaceEvents,
-} from "@/features/workspace/adapters/runtimeWorkspaceEvents";
+import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
 import { startWorkspaceEventSubscription } from "@/features/workspace/application/workspaceEventSubscription";
 import {
-  installWorkspaceFocusRefresh,
   subscribeWorkspaceReadTargets,
   workspaceReadTargets,
 } from "@/features/workspace/adapters/workspaceReadObservation";
 import { RUNTIME_SERVER_SCOPE, RUNTIME_STREAM } from "@/features/connection/public/services";
 export function createWorkspaceEventsPlugin(
   agentAccess: AgentAccess,
-  runtimeAccess: RuntimeAccess,
+  capabilities: RuntimeAccess["capabilities"],
   runtimeClient: () => FlameClient,
 ) {
   return definePlugin({
@@ -36,9 +31,8 @@ export function createWorkspaceEventsPlugin(
     },
     setup(ctx) {
       const loop = createWorkspaceEventLoop({
-        subscribeRuntime: (signal) => subscribeRuntimeWorkspaceEvents(runtimeClient, signal),
-        subscribeReads: (target, signal) =>
-          subscribeRuntimeWorkspaceReads(runtimeAccess, runtimeClient, target, signal),
+        subscribeRuntime: (reads, signal) =>
+          subscribeRuntimeWorkspaceEvents(runtimeClient, reads, signal),
         handleEvent: invalidateWorkspaceEvent.bind(null, agentAccess),
         invalidateAll: replaceWorkspaceReadModels.bind(null, agentAccess),
         reportDisconnect: (connectionGeneration) => {
@@ -49,7 +43,6 @@ export function createWorkspaceEventsPlugin(
       });
 
       ctx.lifetime.defer(installFolderIndexRefresh());
-      ctx.lifetime.defer(installWorkspaceFocusRefresh());
       ctx.lifetime.defer(
         ctx.dependencies.serverScope.subscribeReplacement(
           replaceWorkspaceServerScope.bind(null, agentAccess),
@@ -58,11 +51,12 @@ export function createWorkspaceEventsPlugin(
       ctx.contributions.add(READY_HANDLER, () => {
         ctx.lifetime.defer(
           startWorkspaceEventSubscription({
-            canSubscribe: canSubscribeWorkspaceEvents.bind(null, runtimeAccess),
+            canSubscribe: () => capabilities.supportsStreamingMethod(RUNTIME_WATCH_METHOD),
             connectionGeneration: ctx.dependencies.runtime.connectionGeneration,
             subscribeConnection: ctx.dependencies.runtime.subscribeConnection,
             retireReadModels: retireWorkspaceReadModels.bind(null, agentAccess),
-            readTargets: workspaceReadTargets,
+            readTargets: () =>
+              capabilities.hasCapability("fileWatch") ? workspaceReadTargets() : [],
             subscribeReadTargets: subscribeWorkspaceReadTargets,
             loop,
           }),

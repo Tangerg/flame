@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type ScheduleStore struct {

@@ -37,6 +37,11 @@ export const ja: Record<string, string> = {
   "providers.empty": "プロバイダーがありません",
   "providers.empty.sub":
     "Runtime はサポートされている LLM プロバイダーを報告していません。",
+  "providers.managed": "管理対象",
+  "providers.unlink": "管理キーのリンクを解除",
+  "providers.unlink.title": "管理キーのリンクを解除しますか？",
+  "providers.unlink.body":
+    "{{provider}} の参照を削除します。管理キーは保持されます。",
   "providers.fromEnv": "環境変数から",
   "providers.utility.title": "補助モデル",
   "providers.utility.desc": "要約、タイトル、事実抽出に使うモデルです。",

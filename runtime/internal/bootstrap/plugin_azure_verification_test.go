@@ -83,7 +83,7 @@ func TestAzureProviderVerifiesTheResourceAndRunsTheSelectedDeployment(t *testing
 		t.Fatalf("resource models affected deployment discovery: %+v, %v, upstream reads = %d", catalog, err, modelReads.Load())
 	}
 
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Azure deployment"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Azure deployment"}})
 	if err != nil {
 		t.Fatal(err)
 	}

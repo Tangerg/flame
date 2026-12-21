@@ -23,9 +23,9 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 
 	ctx := t.Context()
 	host, api, _ := openProtocolRuntime(t, model)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "steer mid delegation",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

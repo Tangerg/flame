@@ -19,8 +19,8 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/google/uuid"
 )
 

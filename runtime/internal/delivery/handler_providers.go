@@ -54,6 +54,11 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 				return protocol.ErrSecretInvalid
 			}
 			patch.APIKey = provider.Set(key)
+		case protocol.SecretReference:
+			if change.SecretID == "" {
+				return protocol.ErrSecretInvalid
+			}
+			patch.APIKey = provider.Set(provider.ManagedKey(s.managedSecrets, change.SecretID))
 		case protocol.SecretClear:
 			if change.Value != nil {
 				return protocol.ErrSecretInvalid

@@ -2,12 +2,29 @@ import { useCallback } from "react";
 import { useAgentDependencies } from "../agentContext";
 import { type AgentRuntimeGateway } from "../runtimeGateway";
 import { createSessionInWorkspace, type CreateSessionOptions } from "./createSession";
+import { editAgentSession } from "./editSession";
+import { reportSessionError } from "./reportSessionError";
 import { forkSession } from "./forkSession";
 
 export function useCreateSession() {
   const agent = useAgentDependencies();
   return useCallback(
     (options: CreateSessionOptions) => createSessionInWorkspace(agent, options),
+    [agent],
+  );
+}
+
+export function useSetSessionModel() {
+  const agent = useAgentDependencies();
+  return useCallback(
+    async (input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) => {
+      const owner = agent.commands.current();
+      try {
+        await editAgentSession(owner, input.sessionId, () => agent.runtime.setSessionModel(input));
+      } catch (error) {
+        if (owner.isCurrent()) reportSessionError(agent.notifications, "model", error);
+      }
+    },
     [agent],
   );
 }

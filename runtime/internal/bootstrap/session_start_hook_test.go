@@ -45,7 +45,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`,`+refusalRule+`]}`)
 	runtime := poMCPOpen(t, cfg)
 	activateHookProvider(t, runtime.api)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Session startup hooks"}, fixtureCommandKey("create-hook-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Session startup hooks"}}, fixtureCommandKey("create-hook-session")).(*protocol.SessionInfo)
 	start := func(key, prompt string) protocol.OperationResult {
 		watch := observeBefore(t, t.Context(), runtime.api, session.ID)
 		result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{

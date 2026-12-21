@@ -1682,9 +1682,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     plan: {
       version: "visual-3",
       steps: [
-        { id: "step_boundary", text: "Verify boundary ownership", status: "done" },
-        { id: "step_visual", text: "Review visual evidence", status: "active" },
-        { id: "step_gates", text: "Run quality gates", status: "pending" },
+        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
+        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
+        { id: "step_gates", description: "Run quality gates", status: "pending" },
       ],
     },
   },
@@ -1694,9 +1694,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     plan: {
       version: "visual-3",
       steps: [
-        { id: "step_boundary", text: "Verify boundary ownership", status: "done" },
-        { id: "step_visual", text: "Review visual evidence", status: "active" },
-        { id: "step_gates", text: "Run quality gates", status: "pending" },
+        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
+        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
+        { id: "step_gates", description: "Run quality gates", status: "pending" },
       ],
     },
   },
@@ -1706,9 +1706,9 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     plan: {
       version: "visual-3",
       steps: [
-        { id: "step_boundary", text: "Verify boundary ownership", status: "done" },
-        { id: "step_visual", text: "Review visual evidence", status: "active" },
-        { id: "step_gates", text: "Run quality gates", status: "pending" },
+        { id: "step_boundary", description: "Verify boundary ownership", status: "completed" },
+        { id: "step_visual", description: "Review visual evidence", status: "in_progress" },
+        { id: "step_gates", description: "Run quality gates", status: "pending" },
       ],
     },
   },

@@ -490,6 +490,7 @@ type PluginClientComponent struct {
 	ContributionID  string                       `json:"contributionId,omitzero"`
 	Material        string                       `json:"material,omitzero"`
 	SettingsIntent  string                       `json:"settingsIntent,omitzero"`
+	TaskCatalog     bool                         `json:"taskCatalog"`
 	InlineResult    bool                         `json:"inlineResult"`
 }
 

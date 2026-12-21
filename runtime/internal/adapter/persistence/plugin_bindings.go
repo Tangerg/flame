@@ -12,8 +12,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -147,7 +148,7 @@ func (s *ReleaseStore) RetainsRelease(ctx context.Context, ref plugin.Dependency
 
 // Content reclamation is digest-wide. Discovery additionally requires
 // an association with this installation, even for byte-identical packages.
-func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *framehost.InstallationID, includeInstallation bool) (bool, error) {
+func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *frame.InstallationID, includeInstallation bool) (bool, error) {
 	var retained bool
 	err := s.db.read(ctx, func(tx context.Context) error {
 		var installation any
@@ -166,7 +167,7 @@ func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, o
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(executions, func(dependency framehost.ReleaseRef) bool {
+	return slices.ContainsFunc(executions, func(dependency frame.ReleaseRef) bool {
 		return (owner == nil || dependency.InstallationID == *owner) && dependency.Release == digest
 	}), nil
 }
@@ -181,5 +182,5 @@ func (s *ReleaseStore) ProtectsInstallation(ctx context.Context, id identity.Ins
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(outstanding, func(ref framehost.ReleaseRef) bool { return ref.InstallationID == id.Host() }), nil
+	return slices.ContainsFunc(outstanding, func(ref frame.ReleaseRef) bool { return ref.InstallationID == id.Host() }), nil
 }

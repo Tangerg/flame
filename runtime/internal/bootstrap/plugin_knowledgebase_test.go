@@ -114,7 +114,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	r.must(delivery.BindingsCompose, r.compose(contextContract.Config().Reference, installed.source("knowledgebase-context")), "select-knowledge-context")
 	runTask := func(project, key, task string) *protocol.SessionInfo {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: task, ProjectID: project}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: task, ProjectID: project}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, task, fixtureCommandKey("run-"+key))
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {

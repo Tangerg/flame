@@ -34,15 +34,16 @@ func dispatchedModelCall(ctx context.Context) (modelCallSource, interaction.Mode
 
 // toolAttribution reads the model proposal a committed Tool Effect executes
 // from its Program's history projection.
-func (i *interactionSession) toolAttribution(history scoperun.Log, ref scoperun.ProgramRef, id scoperun.EffectID) (interaction.ToolAttribution, error) {
+func (i *interactionSession) toolAttribution(tree *executionTree, ref scoperun.ProgramRef, id scoperun.EffectID) (interaction.ToolAttribution, error) {
 	program, found := i.state.deployments.interactions[ref]
 	if !found {
 		return interaction.ToolAttribution{}, fmt.Errorf("execution: Tool effect %s has no compiled Program", id)
 	}
-	attribution, found, err := program.history.ToolAttribution(history, id)
+	projected, err := tree.projection(program)
 	if err != nil {
 		return interaction.ToolAttribution{}, err
 	}
+	attribution, found := projected.ToolAttribution(id)
 	if !found {
 		return interaction.ToolAttribution{}, fmt.Errorf("execution: missing original Tool effect %s", id)
 	}

@@ -29,9 +29,9 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	defer releaseReservation()
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the root during child reservation",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

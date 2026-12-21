@@ -161,6 +161,7 @@ func buildAssemblyCore(
 			pluginControl: policy.framework.control,
 			pluginsReady:  policy.framework.ready,
 			delivery: delivery.HandlerConfig{
+				ManagedSecrets:         cfg.managedSecrets,
 				IdempotencyStore:       cfg.stores.Idempotency,
 				ActionKey:              cfg.stores.Idempotency.ActionKey(),
 				Sessions:               sessionCoordinator,

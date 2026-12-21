@@ -44,7 +44,7 @@ func TestCompletedRunDispatchesToAnInstalledMaintainer(t *testing.T) {
 	if !installed.Details.Contributions[0].AfterRun {
 		t.Fatal("completed Run contribution was not admitted")
 	}
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Installed Run maintenance"}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Installed Run maintenance"}}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
 	run := func(ctx context.Context) string {
 		t.Helper()
 		started, events, err := runtime.api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish the session."}}, nil)

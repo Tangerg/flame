@@ -1,5 +1,5 @@
 import { startBrowserApplication } from "@/app/browserSupport";
-import { showBrowserStartupFailure } from "@/app/browserSupportFailure";
+import { showBrowserStartupFailure } from "@/app/browserStartup";
 import "@/styles/globals.css";
 import "@/styles/startup.css";
 

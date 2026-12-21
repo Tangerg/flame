@@ -161,7 +161,7 @@ func TestRuntimeClients(t *testing.T) {
 		command := func(key string) protocol.CommandOptions {
 			return protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: key}
 		}
-		session, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{Title: "before"}, command("session-watch-create-view"))
+		session, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "before"}}, command("session-watch-create-view"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +233,7 @@ func TestRuntimeClients(t *testing.T) {
 			return result
 		}
 		options := protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "create-in-other-window"}
-		if _, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{Title: "No command identity"}, protocol.CommandOptions{}); !errors.Is(err, protocol.ErrInvalidParams) {
+		if _, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "No command identity"}}, protocol.CommandOptions{}); !errors.Is(err, protocol.ErrInvalidParams) {
 			t.Fatalf("local session creation without a command identity: %v", err)
 		}
 		query(options.IdempotencyKey, "absent")
@@ -247,7 +247,7 @@ func TestRuntimeClients(t *testing.T) {
 			}
 			waiter <- err
 		}()
-		session, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{Title: "Command lookup"}, options)
+		session, err := rt.CreateSession(ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Command lookup"}}, options)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -443,7 +443,7 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer client.Close()
-		_, err = client.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "refused before admission"}, protocol.CommandOptions{
+		_, err = client.CreateSession(t.Context(), protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "refused before admission"}}, protocol.CommandOptions{
 			IdempotencyKey:       "fixture-command-refused-command",
 			IdempotencyNamespace: discovery.Scope,
 		})
@@ -497,7 +497,7 @@ func TestRuntimeClients(t *testing.T) {
 		first := remoteTestClient(t, server.URL)
 		second := remoteTestClient(t, server.URL)
 		options := protocol.CommandOptions{IdempotencyKey: "fixture-command-shared-create", IdempotencyNamespace: discovery.Scope}
-		request := protocol.CreateSessionRequest{Title: "shared session"}
+		request := protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "shared session"}}
 		invalid := options
 		invalid.IdempotencyKey = "shared create"
 		if _, err := first.CreateSession(t.Context(), request, invalid); !errors.Is(err, protocol.ErrInvalidParams) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
@@ -625,7 +625,7 @@ func TestClientChecksRevisionBeforeSendingCredentialsOrCommands(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client := remoteTestClient(t, server.URL)
-	_, err := client.CreateSession(t.Context(), protocol.CreateSessionRequest{Title: "never sent"}, protocol.CommandOptions{IdempotencyKey: "revision-before-command", IdempotencyNamespace: testsupport.AlternateIdempotencyNamespace})
+	_, err := client.CreateSession(t.Context(), protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "never sent"}}, protocol.CommandOptions{IdempotencyKey: "revision-before-command", IdempotencyNamespace: testsupport.AlternateIdempotencyNamespace})
 	if !errors.Is(err, protocol.ErrRevisionMismatch) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
 		t.Fatalf("invalid revision classified as a dispatched command: %v", err)
 	}

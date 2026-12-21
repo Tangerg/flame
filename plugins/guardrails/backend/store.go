@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/plugins/guardrails/internal/guardrail"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const policyTable = "policy"

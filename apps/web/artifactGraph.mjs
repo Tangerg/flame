@@ -17,6 +17,7 @@ const BOOTSTRAP_FORBIDDEN = new Set([
   "@flame/runtime-client",
   "@flame/backend-sdk",
   "@frame/sdk",
+  "@frame/runtime",
 ]);
 export const artifactDigest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 

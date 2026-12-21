@@ -12,6 +12,7 @@ import (
 
 func composeConfig(cfg config.Settings, stores *persistence.Bundle, buildID string, deployment localruntime.Distribution, preset distributionPreset) assemblyConfig {
 	return assemblyConfig{
+		managedSecrets:             cfg.ManagedSecrets,
 		stores:                     stores,
 		deployment:                 deployment,
 		distribution:               preset,

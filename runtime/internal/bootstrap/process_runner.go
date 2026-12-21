@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/managed"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
 )
 
 func ownProcessRunner(owner frame.Lifetime, driver *managed.Driver, closeRunner func(context.Context) error) (frame.ResourceHandle, error) {

@@ -16,7 +16,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const reviewWorkSchema = `CREATE TABLE IF NOT EXISTS review_work (scope TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`

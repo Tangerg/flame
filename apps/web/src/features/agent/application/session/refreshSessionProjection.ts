@@ -74,9 +74,13 @@ export function synchronizeMountedAgentSessions(
   const sessions = agentAccess.view.getSessions();
   const mountedIds = Object.keys(sessions);
   const requested = request.sessionIds ? new Set(request.sessionIds) : null;
-  const targets = requested
-    ? mountedIds.filter((sessionId) => requested.has(sessionId))
-    : mountedIds;
+  // Catalog invalidation keeps background views current. A bound Session
+  // already observes the same commits at its own ordered cursor.
+  const targets = mountedIds.filter(
+    (sessionId) =>
+      (!requested || requested.has(sessionId)) &&
+      (request.ownership !== "after-live" || !sessions[sessionId]?.synchronize),
+  );
   if (request.ownership === "replace-live" || request.ownership === "retire-live") {
     agentAccess.view.retireProjectionGeneration(targets);
   }

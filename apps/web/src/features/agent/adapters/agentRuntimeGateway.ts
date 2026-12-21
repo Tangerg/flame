@@ -52,14 +52,13 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   readonly runOpenings: RuntimeRunOpenings;
 
   async startInWorkspace(
-    ...[workspaceId, input, options]: Parameters<AgentRuntimeGateway["startInWorkspace"]>
+    ...[workspaceId, input, model]: Parameters<AgentRuntimeGateway["startInWorkspace"]>
   ) {
     let original: RunStartRecovery | undefined;
     try {
       const started = await this.runOpenings.start(
-        { kind: "new", opening: { workspaceId } },
+        { kind: "new", opening: { workspaceId, model } },
         input,
-        options,
         (command) => {
           original = command;
         },
@@ -89,6 +88,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
 
   readonly #pages: SessionPages = new WeakMap();
   #sessionMutations = createMutationSettler();
+  async setSessionModel(input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) {
+    const client = this.runtimeClient();
+    await this.#sessionMutations.settle((signal) => client.sessions.setDefaults(input, signal));
+  }
   async createSession(input: Parameters<AgentRuntimeGateway["createSession"]>[0]) {
     const client = this.runtimeClient();
     const workspaceId = await workspaceIdentity(client, input);
@@ -96,6 +99,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       client.sessions.create(
         {
           workspaceId,
+          model: input.model,
           ...(input.projectId ? { projectId: input.projectId } : {}),
         },
         signal,

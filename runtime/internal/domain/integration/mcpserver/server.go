@@ -54,7 +54,7 @@ func (s Server) Format(state fmt.State, _ rune) {
 	case StdioConnection:
 		connection = fmt.Sprintf("Command:%q, Args:%d, Env:%s, Dir:%q", c.Command, len(c.Args), secret.Presence(len(c.Env) > 0), c.Dir)
 	case HTTPConnection:
-		connection = fmt.Sprintf("URL:%s, Authorization:%s, Headers:%s", secret.Presence(c.URL != ""), secret.Presence(c.Authorization != ""), secret.Presence(len(c.Headers) > 0))
+		connection = fmt.Sprintf("URL:%s, Authorization:%s, Headers:%s", secret.Presence(c.URL != ""), secret.Presence(c.Authorization.Present()), secret.Presence(len(c.Headers) > 0))
 	}
 	_, _ = fmt.Fprintf(state, "Server{ID:%q, Transport:%q, Enabled:%t, Description:%q, %s, HandshakeMS:%d}",
 		s.ID(), s.Transport(), s.Enabled, s.Description, connection, s.HandshakeMS)

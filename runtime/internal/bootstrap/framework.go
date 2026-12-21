@@ -23,12 +23,13 @@ import (
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	"github.com/Tangerg/frame/runtime/distribution"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/managed"
+	frametransport "github.com/Tangerg/frame/runtime/transport"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	"github.com/Tangerg/frame/sdk/go/distribution"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/managed"
-	"github.com/Tangerg/frame/sdk/go/process"
+	framewire "github.com/Tangerg/frame/sdk/go/wire"
 )
 
 const (
@@ -153,7 +154,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	host := framework.host
-	profile, err := managed.New(managed.Config{Supervisor: cfg.processRunner, Host: host, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: process.Stdio{}, MaxFrameBytes: process.MaxFrameBytes()})
+	profile, err := managed.New(managed.Config{Supervisor: cfg.processRunner, Host: host, Source: programs, CloseTimeout: pluginProcessCloseTimeout, Protocol: frametransport.Stdio{}, MaxFrameBytes: framewire.MaxFrameBytes()})
 	if err != nil {
 		return nil, err
 	}

@@ -36,11 +36,11 @@ const (
 
 type HistoryProposal struct {
 	SessionKey
-	Boundary    Boundary              `json:"boundary"`
-	Kind        HistoryKind           `json:"kind"`
-	Destination *CreateSessionRequest `json:"destination,omitzero"`
-	NewTask     bool                  `json:"newTask,omitzero"`
-	Scope       RollbackScope         `json:"scope,omitzero"`
+	Boundary    Boundary            `json:"boundary"`
+	Kind        HistoryKind         `json:"kind"`
+	Destination *SessionDestination `json:"destination,omitzero"`
+	NewTask     bool                `json:"newTask,omitzero"`
+	Scope       RollbackScope       `json:"scope,omitzero"`
 }
 type HistoryPreview struct {
 	Preview       Preview         `json:"preview"`

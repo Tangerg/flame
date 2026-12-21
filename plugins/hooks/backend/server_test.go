@@ -16,8 +16,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	"github.com/Tangerg/frame/runtime/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 // openHooks prepares the production unit in this process and returns its

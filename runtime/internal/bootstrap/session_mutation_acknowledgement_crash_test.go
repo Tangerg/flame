@@ -112,7 +112,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	t.Setenv("FLAME_HOME", home)
 	first, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	ctx := t.Context()
-	original, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Before command"})
+	original, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Before command"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	for range 2 {
 		expectSessionMutationReceipt(t, method, endpoint.Invoke(ctx, method, request, meta), original)
 	}
-	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Different Session"})
+	other, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Different Session"}})
 	if err != nil {
 		t.Fatal(err)
 	}

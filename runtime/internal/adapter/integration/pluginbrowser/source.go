@@ -8,8 +8,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framebrowser "github.com/Tangerg/frame/runtime/browser"
+	framehost "github.com/Tangerg/frame/runtime/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )

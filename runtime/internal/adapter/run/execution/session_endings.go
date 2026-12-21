@@ -2,12 +2,39 @@ package execution
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
+	"github.com/Tangerg/scope/core/chat"
 )
+
+// A successful endpoint exchange can still leave the conversation unanswered.
+// Validate only Scope's final candidate, after tool rounds and pending steering.
+func validateConversationOutput(candidate interaction.CompletionCandidate) (interaction.CompletionDecision, error) {
+	response := candidate.Output().ModelResponse
+	if response == nil {
+		return interaction.AcceptCompletion(), nil // Direct tool results.
+	}
+	switch response.FinishReason {
+	case chat.FinishReasonLength, chat.FinishReasonContentFilter:
+		return interaction.CompletionDecision{}, fmt.Errorf("model output was cut short (%s)", response.FinishReason)
+	}
+	for _, part := range response.Message.Parts {
+		switch part.Kind {
+		case chat.PartMedia:
+			return interaction.AcceptCompletion(), nil
+		case chat.PartText, chat.PartRefusal:
+			if strings.TrimSpace(part.Text) != "" {
+				return interaction.AcceptCompletion(), nil
+			}
+		}
+	}
+	return interaction.CompletionDecision{}, errors.New("model returned no visible answer")
+}
 
 func (i *interactionSession) endingForProcess(owner scoperun.ProcessID, termination scoperun.Termination) run.Ending {
 	if termination.Status() == scoperun.StatusFailed ||
@@ -35,7 +62,11 @@ func terminationEnding(termination scoperun.Termination) run.Ending {
 		return run.Canceled{}
 	case scoperun.TerminationCauseExecutionFailure:
 		failure, _ := termination.Failure()
-		return failed(run.FailureAgentStuck, run.Diagnostic(errors.New(failure.Message())))
+		kind := run.FailureAgentStuck
+		if failure.Classification() == interaction.FailureCompletionValidatorFailed {
+			kind = run.FailureIncompleteOutput
+		}
+		return failed(kind, run.Diagnostic(errors.New(failure.Message())))
 	case scoperun.TerminationCauseExternalFailure:
 		failure, _ := termination.Failure()
 		detail := run.Diagnostic(errors.New(failure.Message()))

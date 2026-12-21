@@ -14,8 +14,8 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 const IsolationExport = "inspect"

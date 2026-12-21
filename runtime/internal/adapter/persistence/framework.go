@@ -9,8 +9,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -52,7 +53,7 @@ type frameworkOwner struct {
 	installations *InstallationStore
 }
 
-func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, installation framehost.InstallationID) ([]framevalue.Digest, error) {
+func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, installation frame.InstallationID) ([]framevalue.Digest, error) {
 	rows, err := reader.QueryContext(ctx, `SELECT digest FROM pending_plugin_release_references WHERE installation_id=? ORDER BY digest`, installation)
 	if err != nil {
 		return nil, err

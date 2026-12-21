@@ -16,13 +16,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -63,7 +64,7 @@ func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
 	return owner, nil
 }
 
-func (p *ModelProviders) heldReleases(_ context.Context, installation framehost.InstallationID) ([]framevalue.Digest, error) {
+func (p *ModelProviders) heldReleases(_ context.Context, installation frame.InstallationID) ([]framevalue.Digest, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var releases []framevalue.Digest
@@ -244,31 +245,41 @@ func (u *providerUse) profile(ctx context.Context, id string) (modelprovider.Pro
 	return profiles[0], nil
 }
 
-func (p *ModelProviders) openUse(ctx context.Context, connection modelprovider.Connection) (_ *providerUse, _ modelprovider.Profile, returned error) {
-	use, err := p.acquireSelected(ctx, connection.Provider)
+func (p *ModelProviders) openUse(ctx context.Context, entry provider.Provider) (_ *providerUse, _ modelprovider.Profile, _ modelprovider.Connection, returned error) {
+	var connection modelprovider.Connection
+	if !entry.Enabled() {
+		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderDisabled
+	}
+	use, err := p.acquireSelected(ctx, entry.ID())
 	if err != nil {
-		return nil, modelprovider.Profile{}, err
+		return nil, modelprovider.Profile{}, connection, err
 	}
 	defer func() {
 		if returned != nil {
 			returned = errors.Join(returned, use.Close(ctx))
 		}
 	}()
-	profile, err := use.profile(ctx, connection.Provider)
+	profile, err := use.profile(ctx, entry.ID())
 	if err != nil {
-		return nil, modelprovider.Profile{}, err
+		return nil, modelprovider.Profile{}, connection, err
 	}
-	if profile.Authentication == modelprovider.KeyRequired && connection.APIKey == "" {
-		return nil, modelprovider.Profile{}, modelapp.ErrProviderUnconfigured
+	key, err := entry.KeyFor(use.binding.ContributionSource())
+	if err != nil || profile.Authentication == modelprovider.KeyRequired && key == "" {
+		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderUnconfigured
 	}
-	if profile.EndpointRequired && connection.BaseURL == "" {
-		return nil, modelprovider.Profile{}, modelapp.ErrProviderBaseURLRequired
+	endpoint, present := entry.BaseURL()
+	if profile.EndpointRequired && !present {
+		return nil, modelprovider.Profile{}, connection, modelapp.ErrProviderBaseURLRequired
 	}
-	return use, profile, nil
+	connection = modelprovider.Connection{Provider: entry.ID(), APIKey: key, BaseURL: endpoint.String()}
+	if err := connection.Validate(); err != nil {
+		return nil, modelprovider.Profile{}, modelprovider.Connection{}, err
+	}
+	return use, profile, connection, nil
 }
 
-func (p *ModelProviders) OpenChat(ctx context.Context, selection flamemodel.Selection, connection modelprovider.Connection) (_ modeladapter.ResolvedChat, returned error) {
-	use, profile, err := p.openUse(ctx, connection)
+func (p *ModelProviders) OpenChat(ctx context.Context, selection flamemodel.Selection, entry provider.Provider) (_ modeladapter.ResolvedChat, returned error) {
+	use, profile, connection, err := p.openUse(ctx, entry)
 	if err != nil {
 		return modeladapter.ResolvedChat{}, err
 	}

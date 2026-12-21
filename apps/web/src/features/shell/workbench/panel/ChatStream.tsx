@@ -1,14 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
 import { isConcealed } from "@flame/ui";
-import { tupleKey } from "@/lib/tupleKey";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
-import { useSessionEmpty } from "@/features/agent/public/sessionMaterial";
+import { tupleKey } from "@/lib/tupleKey";
+import { useActiveHistoryId, useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { Slot } from "@/extensions/host/Slot";
 import {
@@ -136,6 +136,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const t = useT();
   const sessionId = useActiveSessionId();
   const rows = useActiveConversationRows();
+  const historyId = useActiveHistoryId();
 
   const expandedToolIds = useExpandedWorkspaceToolIds();
   const setToolExpanded = useSetWorkspaceToolExpanded();
@@ -164,7 +165,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const reader = useTranscriptReader();
-  const list = reader?.list;
+  // Explicit navigation must not race the first placement.
+  const list = reader?.atEnd === undefined ? undefined : reader.list;
   const quoteToolId = useRevealTranscriptSource({
     rows,
     list,
@@ -387,10 +389,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
               fullWidth={fullWidth}
               {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
             >
-              {hasTranscript && (
+              {hasTranscript && historyId && (
                 <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
                   <MessageStream
-                    key={sessionId}
+                    key={tupleKey(sessionId, historyId)}
+                    historyId={historyId}
                     rows={rows}
                     ctx={ctx}
                     sessionId={sessionId}

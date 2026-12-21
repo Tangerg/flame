@@ -1,3 +1,5 @@
+import { releaseID } from "@/features/plugins/adapters/packages";
+import { openComponentRealm } from "./componentRealm";
 import { lookupKey } from "./transportFaults";
 
 import { reviewNewTree } from "./transfer";
@@ -248,7 +250,9 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
-  const fixture = useRuntimeFixture("workspace", { packages: ["filewatch", "hooks", "providers"] });
+  const fixture = useRuntimeFixture("workspace", {
+    packages: ["filewatch", "hooks", "providers", "task-worktrees"],
+  });
 
   it("recovers the original create receipt after reopening the installed worktree panel", async () => {
     const source = join(fixture.root, "task-worktree-command");
@@ -470,6 +474,59 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     },
     30_000,
   );
+
+  it("grants the workspace panel access to the task catalog and only opens sessions in ready tasks", async () => {
+    const source = join(fixture.root, "panel-source");
+    await mkdir(source);
+    const git = gitIn(source);
+    await git("init", "--quiet", "--template=", "--initial-branch=main");
+    await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    const installed = await fixture.packageNamed("flame.task-worktrees");
+    const component = installed.release.components.find((entry) => entry.id === "tasks")!;
+    const asset = { ...releaseID(installed), componentId: component.id, path: component.entry };
+    const panel = await openComponentRealm(fixture, asset, {
+      scope: "workspace",
+      workspaceId: fixture.workspaceId,
+    });
+    try {
+      const { client, delegated } = panel;
+      expect(delegated.methods).not.toContain("providers.update");
+      expect(delegated.methods).not.toContain("files.read");
+      expect(delegated.methods).not.toContain("sessions.get");
+      const refusal = { data: { code: "audience_forbidden" } };
+      await expect(client.sessions.list({})).rejects.toMatchObject(refusal);
+      await expect(
+        client.sessions.create({ workspaceId: fixture.workspaceId }),
+      ).rejects.toMatchObject(refusal);
+      const target = await client.workspaces.resolve({ kind: "hostPath", path: source });
+      const checkout = await client.workspaces.checkout({ workspaceId: target.id });
+      const task = await client.tasks.create({
+        sourceId: target.id,
+        revision: checkout!.revision,
+        base: "HEAD",
+      });
+      try {
+        const workspaceId = task.workspaceId!;
+        expect((await client.tasks.list({ sourceId: target.id })).items).toContainEqual(task);
+        const result = await client.sessions.create({ workspaceId });
+        const sessionId = asSessionId(result.card.session.id);
+        try {
+          expect((await client.sessions.list({ workspaceId, limit: 1 })).items[0]?.session.id).toBe(
+            sessionId,
+          );
+          await expect(client.sessions.list({ workspaceId: target.id })).rejects.toMatchObject(
+            refusal,
+          );
+        } finally {
+          await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+        }
+      } finally {
+        await client.tasks.release(taskKey(task));
+      }
+    } finally {
+      await panel.close();
+    }
+  }, 30_000);
 
   it("scopes the task worktree catalog before inspecting checkouts", async () => {
     const source = join(fixture.root, "catalog-source");

@@ -2004,9 +2004,19 @@ func (q QuestionField) validateWire(object wireObject) []FieldError {
 
 func (s SecretEdit) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("secretId") {
+		violations.add(
+			identity("secretId", s.SecretID),
+			maxLength("secretId", s.SecretID, 256),
+		)
+	}
 	violations.add(
 		requiredWhen(object.equals("op", "set"), "value", object),
+		forbiddenWhen(object.equals("op", "set"), "secretId", object),
+		requiredWhen(object.equals("op", "reference"), "secretId", object),
+		forbiddenWhen(object.equals("op", "reference"), "value", object),
 		forbiddenWhen(object.equals("op", "clear"), "value", object),
+		forbiddenWhen(object.equals("op", "clear"), "secretId", object),
 	)
 	return violations
 }
@@ -3108,6 +3118,23 @@ func (s Session) validateWire(object wireObject) []FieldError {
 		nonEmptyText("version", s.Version),
 		nonEmptyText("historyId", s.HistoryID),
 	)
+	return violations
+}
+
+func (s SessionDestination) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("projectId") {
+		violations.add(
+			identity("projectId", s.ProjectID),
+			maxLength("projectId", s.ProjectID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			identity("workspaceId", s.WorkspaceID),
+			maxLength("workspaceId", s.WorkspaceID, 256),
+		)
+	}
 	return violations
 }
 

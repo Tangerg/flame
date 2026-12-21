@@ -1,3 +1,4 @@
+import type { SessionDefaults } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import {
   createDataQuery,
@@ -32,7 +33,7 @@ export interface AgentSessionSummary {
   status: SessionStatus;
   lastRootOutcome?: AgentSessionRootOutcome;
   childFailures?: AgentSessionChildFailure[];
-  defaultModel?: { provider: string; model: string; reasoningEffort?: string };
+  defaults?: SessionDefaults;
   workspace: AgentSessionWorkspace;
   projectId?: string;
   favorite: boolean;
@@ -55,9 +56,9 @@ export function fetchAgentSessionSummary(sessionId: string): Promise<AgentSessio
   );
 }
 
-export function invalidateAgentSessions(sessionIds?: readonly string[]): void {
+export function invalidateAgentSessions(sessionIds?: readonly string[]): Promise<void> {
   const affected = sessionIds?.length ? new Set(sessionIds) : undefined;
-  void replaceCachedRead({
+  return replaceCachedRead({
     predicate: ({ queryKey: [key, sessionId] }) =>
       key === AGENT_SESSIONS_KEY ||
       (key === AGENT_SESSION_SUMMARY_KEY &&

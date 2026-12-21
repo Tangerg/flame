@@ -8,8 +8,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
-	"github.com/Tangerg/frame/sdk/go/sqlite"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -75,7 +76,7 @@ func (b *Bundle) AcceptedBinding(ctx context.Context, digest framevalue.Digest) 
 	})
 }
 
-func (b *Bundle) RetainedBindingsForUnits(ctx context.Context, units []framehost.UnitRef) ([]framehost.BindingSnapshot, error) {
+func (b *Bundle) RetainedBindingsForUnits(ctx context.Context, units []frame.UnitRef) ([]framehost.BindingSnapshot, error) {
 	if len(units) == 0 {
 		return nil, nil
 	}

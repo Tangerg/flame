@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/httpguard"
 )
@@ -21,7 +22,7 @@ var (
 
 // No String method, so formatting a Provider cannot print a key.
 type APIKey struct {
-	value string
+	slot secret.Value
 }
 
 func NewAPIKey(value string) (APIKey, error) {
@@ -31,18 +32,19 @@ func NewAPIKey(value string) (APIKey, error) {
 	if strings.TrimSpace(value) != value || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 		return APIKey{}, errAPIKeyInvalid
 	}
-	return APIKey{value: value}, nil
+	return APIKey{slot: secret.Plain(value)}, nil
 }
 
-func (k APIKey) Present() bool { return k.value != "" }
+func ManagedKey(registry secret.Registry, id string) APIKey {
+	return APIKey{slot: registry.Reference(id)}
+}
+func (k APIKey) Present() bool { return k.slot.Present() }
 
 func (k APIKey) Format(state fmt.State, _ rune) {
 	_, _ = state.Write([]byte(secret.Redacted))
 }
 
-// Reveal is an explicit sensitive-data boundary. Callers must not log or
-// project its result.
-func (k APIKey) Reveal() string { return k.value }
+func (k APIKey) Stored() secret.Value { return k.slot }
 
 type BaseURL struct {
 	value string
@@ -70,6 +72,7 @@ type KeySource string
 
 const (
 	KeyStored      KeySource = "stored"
+	KeyManaged     KeySource = "managed"
 	KeyEnvironment KeySource = "environment"
 )
 
@@ -85,6 +88,9 @@ func (c Credential) Format(state fmt.State, _ rune) {
 func storedCredential(key APIKey) Credential {
 	if !key.Present() {
 		return Credential{}
+	}
+	if key.slot.ReferenceID() != "" {
+		return Credential{key: key, source: KeyManaged}
 	}
 	return Credential{key: key, source: KeyStored}
 }
@@ -171,6 +177,26 @@ func (p Provider) Credential() (Credential, bool) {
 
 func (p Provider) APIKey() (APIKey, bool) {
 	return p.credential.APIKey()
+}
+
+// Resolve against the exact admitted contribution before handing any bytes
+// to a provider. A removed grant remains replaceable, never a new fallback.
+func (p Provider) KeyFor(source extension.ContributionSource) (string, error) {
+	slot := p.credential.key.slot
+	if slot.ReferenceID() == "" {
+		return slot.Literal(), nil
+	}
+	key, ok := slot.Resolve(secret.Recipient{
+		InstallationID: source.InstallationID, Release: source.Release, ContributionID: source.Contribution,
+		Provider: p.ID(), BaseURL: p.baseURL.String(),
+	})
+	if !ok {
+		return "", ErrCredentialDestination
+	}
+	if _, err := NewAPIKey(key); err != nil {
+		return "", ErrCredentialDestination
+	}
+	return key, nil
 }
 
 type changeKind uint8

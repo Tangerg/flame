@@ -5,16 +5,11 @@ import {
   CircleDot,
   ListChecks,
 } from "@flame/icons/react";
-import { useEffect } from "react";
 import {
-  failureText,
+  type ComposerStatusInput,
   type PluginComponentProps,
-  useContextState,
   useTranslator,
-  watchRuntimeTopics,
 } from "@flame/component-sdk";
-import { asSessionId } from "@flame/runtime-client";
-import type { Plan } from "@flame/runtime-client/wire";
 import { Button, Icon, Popover, ProgressBar, ScrollRegion } from "@flame/ui";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
@@ -32,62 +27,12 @@ const marks = {
   pending: Circle,
 } as const;
 
-export function PlanProgress({ context, locale }: PluginComponentProps) {
+export function PlanProgress({
+  input,
+  locale,
+}: PluginComponentProps<ComposerStatusInput>) {
   const t = useTranslator(catalogs, locale);
-  const { runtime, sessionId, signal, track } = context;
-  const [state, setState] = useContextState<{
-    plan?: Plan | null;
-    error?: unknown;
-  }>(context);
-
-  useEffect(() => {
-    if (!sessionId) return;
-    const lifetime = new AbortController();
-    const observing = AbortSignal.any([signal, lifetime.signal]);
-    let previousRead: AbortController | undefined;
-    const refresh = () => {
-      previousRead?.abort();
-      const request = new AbortController();
-      previousRead = request;
-      const reading = AbortSignal.any([observing, request.signal]);
-      void track(async () => {
-        const {
-          card: { session },
-          current,
-        } = await runtime.sessions.get(asSessionId(sessionId), reading);
-        return runtime.plans.get(
-          {
-            sessionId: session.id,
-            historyId: session.historyId,
-            version: current.plan?.version,
-          },
-          reading,
-        );
-      }).then(
-        (plan) => {
-          if (!reading.aborted) setState({ plan });
-        },
-        (error: unknown) => {
-          if (!reading.aborted) setState({ error });
-        },
-      );
-    };
-    void track(() =>
-      watchRuntimeTopics(
-        runtime,
-        { topics: [{ name: "plan", sessionId }] },
-        observing,
-        refresh,
-      ),
-    ).catch((error: unknown) => {
-      if (!observing.aborted) setState({ error });
-    });
-    return () => lifetime.abort();
-  }, [runtime, sessionId, signal, track, setState]);
-
-  if (state?.error)
-    return <p role="alert">{failureText(state.error, t("title"))}</p>;
-  const steps = state?.plan?.steps;
+  const steps = input?.steps;
   if (!steps?.length) return null;
   const done = steps.filter((step) => step.status === "completed").length;
   const active = steps.findIndex((step) => step.status === "in_progress");

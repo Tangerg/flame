@@ -76,7 +76,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		runtime.poMCPTools(&serverID, func(tools []protocol.MCPTool) bool { return len(tools) == 1 && tools[0].Name == name })
 	}
 	ready("read")
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "changing tools"}, fixtureCommandKey("create-session")).(*protocol.SessionInfo)
+	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "changing tools"}}, fixtureCommandKey("create-session")).(*protocol.SessionInfo)
 	ctx := t.Context()
 	execute := func(expected string) {
 		t.Helper()
@@ -179,7 +179,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 				return len(tools) == 1 && tools[0].Name == remoteTool
 			})
 			ctx := t.Context()
-			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Dispatch the original tool contract"})
+			session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Dispatch the original tool contract"}})
 			if err != nil {
 				t.Fatal(err)
 			}

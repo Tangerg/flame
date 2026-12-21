@@ -42,7 +42,10 @@ export class CurrentRootMaterial {
 }
 
 export function useStopCurrentRootRun(): (() => boolean) | null {
-  return useAgentDependencies().view.useAction("stop");
+  const { view } = useAgentDependencies();
+  const run = view.useCurrentRootRun();
+  const stop = view.useAction("stop");
+  return run?.actions.cancel.allowed && run.actions.cancel.condition && !run.stopping ? stop : null;
 }
 
 export function useRunCancellationPending(runId: string | null): boolean {

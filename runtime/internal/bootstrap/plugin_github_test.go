@@ -103,7 +103,7 @@ func TestGitHubInstalledSecretLifecycleAndModelWritesShareThePublishedOwner(t *t
 				t.Fatalf("installed original refusal was not recoverable: %+v", replay)
 			}
 		}
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "GitHub " + test.name}, fixtureCommandKey("github-session-"+test.name)).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "GitHub " + test.name}}, fixtureCommandKey("github-session-"+test.name)).(*protocol.SessionInfo)
 		runID := r.runText(session.ID, test.prompt, fixtureCommandKey("github-run-"+test.name))
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed || script.refusalText.Load().(string) != typed.Message {

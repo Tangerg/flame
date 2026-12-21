@@ -62,7 +62,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Learning lifecycle"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learning lifecycle"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	target := testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)
 	run := func(index int) {
 		t.Helper()

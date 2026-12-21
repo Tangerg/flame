@@ -1,3 +1,9 @@
+import type { SessionModel } from "@flame/runtime-client/wire";
+import {
+  useActiveSessionId,
+  useAgentSessionSummary,
+  useSetSessionModel,
+} from "@/features/agent/public/session";
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
@@ -147,7 +153,30 @@ export function ModelPicker() {
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
   const popup = useComposerChoicePopup();
-  const setModel = composer.useSetModelPreference();
+  const sessionId = useActiveSessionId();
+  const { data: session } = useAgentSessionSummary(sessionId || undefined);
+  const setSessionModel = useSetSessionModel();
+  const setUnassignedModel = composer.useSetUnassignedModel();
+  const [saving, setSaving] = useState(false);
+  const defaults = session?.defaults;
+  const disabled = saving || Boolean(sessionId && !defaults);
+  function setModel(choice: SessionModel) {
+    if (disabled) return;
+    if (!sessionId) {
+      setUnassignedModel(choice);
+      return;
+    }
+    if (!defaults) return;
+    const previous = defaults.model;
+    const model =
+      previous && previous.provider === choice.provider && previous.model === choice.model
+        ? { ...previous, ...choice }
+        : choice;
+    setSaving(true);
+    void setSessionModel({ sessionId, version: defaults.version, model }).finally(() =>
+      setSaving(false),
+    );
+  }
   const carriesImages = composer.useHasImages();
   const modelsByItemId = useMemo(
     () => new Map((models ?? []).map((model) => [modelItemId(model), model])),
@@ -263,6 +292,7 @@ export function ModelPicker() {
                 className={stylex.props(styles.levels).className}
                 size="sm"
                 isDetached
+                disabled={disabled}
                 disallowEmptySelection
                 value={[effort]}
                 onValueChange={([next]) => {
@@ -335,7 +365,8 @@ export function ModelPicker() {
           {...popup.trigger}
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}
-          aria-busy={resolvingLabel || undefined}
+          disabled={disabled}
+          aria-busy={resolvingLabel || saving || undefined}
           hint={title}
           label={label}
         />

@@ -15,21 +15,22 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/sdk/go/managed"
+	"github.com/Tangerg/frame/runtime/managed"
 	"github.com/samber/lo"
 )
 
 type modelProviderAdapters interface {
 	modeladapter.ProviderCapabilities
-	OpenChat(context.Context, flamemodel.Selection, modelprovider.Connection) (modeladapter.ResolvedChat, error)
+	OpenChat(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedChat, error)
 	RestoreChat(context.Context, flamemodel.Selection, *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error)
-	OpenEmbedding(context.Context, flamemodel.Selection, modelprovider.Connection) (modeladapter.ResolvedEmbedding, error)
+	OpenEmbedding(context.Context, flamemodel.Selection, provider.Provider) (modeladapter.ResolvedEmbedding, error)
 }
 
 type assemblyConfig struct {
+	managedSecrets     secret.Registry
 	stores             *persistence.Bundle
 	processRunner      *managed.Supervisor
 	closeProcessRunner func(context.Context) error

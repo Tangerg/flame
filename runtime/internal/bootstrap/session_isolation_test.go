@@ -13,9 +13,9 @@ func TestSessionIsolationIsReachableThroughTheProtocol(t *testing.T) {
 
 	_, api, _ := openProtocolRuntime(t, newReplyStub("ok"))
 
-	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "isolation",
-	})
+	}})
 	if err != nil {
 		t.Fatalf("sessions.create: %v", err)
 	}

@@ -19,7 +19,7 @@ func (s *Handler) reviewedFork(ctx context.Context, intent historyIntent) (sessi
 	if err != nil {
 		return sessions.ForkSpec{}, err
 	}
-	draft, err := s.sessionDraft(ctx, *proposal.Destination)
+	draft, err := s.sessionDestination(ctx, *proposal.Destination)
 	if errors.Is(err, protocol.ErrWorkspaceUnavailable) || errors.Is(err, protocol.ErrIsolationUnavailable) {
 		return sessions.ForkSpec{}, protocol.ErrBindingInvalid
 	}

@@ -1,6 +1,6 @@
 package sqlite
 
-import framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+import framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 
 type AgentMemoryStore struct {
 	db framesqlite.Database

@@ -40,7 +40,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/sdk/go"
-	sqlitebase "github.com/Tangerg/frame/sdk/go/sqlite"
+	sqlitebase "github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )

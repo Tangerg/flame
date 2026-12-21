@@ -34,7 +34,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatal("the installed research package did not admit its workspace inbox")
 	}
 	context := func(title, key string) *protocol.SessionInfo {
-		return study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: title, ProjectID: study.project}, key).(*protocol.SessionInfo)
+		return study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: title, ProjectID: study.project}}, key).(*protocol.SessionInfo)
 	}
 	started := context("Research", fixtureCommandKey("research-session"))
 	const old = "Overview\fLimit 30\nIndependent metric 12\f"
@@ -158,7 +158,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	study.provider.toolName.Store(tools[slices.IndexFunc(tools, workTool)].ModelName)
 	readThroughSession := func(project, task string) string {
 		t.Helper()
-		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: project, Title: task}, fixtureCommandKey("session-"+task)).(*protocol.SessionInfo)
+		session := study.runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{ProjectID: project, Title: task}}, fixtureCommandKey("session-"+task)).(*protocol.SessionInfo)
 		runID := study.runtime.runText(session.ID, task, fixtureCommandKey("run-"+task))
 		finished := study.runtime.must(delivery.RunsGet, getRunRequest(t, study.runtime.api, runID), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {

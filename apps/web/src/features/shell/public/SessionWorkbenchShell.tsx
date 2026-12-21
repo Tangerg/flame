@@ -1,4 +1,5 @@
 import { type ComponentProps } from "react";
+import { useActiveHistoryId } from "@/features/agent/public/sessionMaterial";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { SidebarProvider } from "@/features/sidebar/public/SidebarPanel";
@@ -18,11 +19,12 @@ type SessionWorkbenchShellProps = Omit<
 
 export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
   const sessionId = useActiveSessionId();
+  const historyId = useActiveHistoryId();
   const drawer = useSidebarDrawer();
   const sidebarShortcut = useCommandShortcutLabel("view.toggle-sidebar");
   const { layout, save } = useSidebarLayout();
   return (
-    <TranscriptReaderProvider sessionId={sessionId}>
+    <TranscriptReaderProvider sessionId={sessionId} historyId={historyId}>
       <SidebarProvider>
         <AgentAppShell
           {...props}

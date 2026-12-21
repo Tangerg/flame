@@ -10,7 +10,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 )
 
 // Grants admits a backend's calls to its host services. Frame carries the
@@ -22,7 +21,7 @@ type Grants struct {
 }
 
 type grantKey struct {
-	backend    framehost.UnitRef
+	backend    frame.UnitRef
 	invocation framecall.Invocation
 }
 
@@ -35,7 +34,7 @@ func NewGrants() *Grants { return &Grants{active: map[grantKey][]*grant{}} }
 
 // open admits host calls the backend relays under ctx's invocation until
 // release. Scoped implementations answer only inside this call.
-func (g *Grants) open(ctx context.Context, backend framehost.UnitRef, actor operation.Actor, scoped []frame.Implementation) (func(), error) {
+func (g *Grants) open(ctx context.Context, backend frame.UnitRef, actor operation.Actor, scoped []frame.Implementation) (func(), error) {
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {
 		return nil, errors.New("backend: a call into a backend requires its invocation")
@@ -58,7 +57,7 @@ func (g *Grants) open(ctx context.Context, backend framehost.UnitRef, actor oper
 }
 
 // find returns the innermost call still serving the invocation.
-func (g *Grants) find(backend framehost.UnitRef, invocation framecall.Invocation) *grant {
+func (g *Grants) find(backend frame.UnitRef, invocation framecall.Invocation) *grant {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	active := g.active[grantKey{backend: backend, invocation: invocation}]

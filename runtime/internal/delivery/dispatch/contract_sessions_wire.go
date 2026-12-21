@@ -45,9 +45,11 @@ func registerSessionValues(s *Shapes) {
 			Field: "search", Kind: ConstraintMaxLength, Limit: session.MaximumCatalogSearchCharacters,
 		}}, append(resourceIdentity("projectId"), resourceIdentity("idPrefix")...)...),
 	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.CreateSessionRequest](), Constraints: append(resourceIdentity("projectId"), resourceIdentity("workspaceId")...),
-	})
+	for _, request := range []reflect.Type{typeOf[protocol.SessionDestination](), typeOf[protocol.CreateSessionRequest]()} {
+		s.valueConstraint(FieldConstraintSpec{
+			GoType: request, Constraints: append(resourceIdentity("projectId"), resourceIdentity("workspaceId")...),
+		})
+	}
 	for _, request := range []reflect.Type{
 		typeOf[protocol.GetSessionRequest](),
 		typeOf[protocol.ListTrajectoryRequest](),

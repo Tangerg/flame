@@ -136,7 +136,11 @@ func (p ProviderMetadata) DiscoversModelsAtEndpoint() bool {
 
 func (p ProviderMetadata) Embedding() EmbeddingCapability { return p.embedding }
 
-func (p ProviderMetadata) ConfigurationSatisfied(entry provider.Provider) bool {
+func (profile ProviderProfile) configurationSatisfied(entry provider.Provider) bool {
+	if _, err := entry.KeyFor(profile.Source); err != nil {
+		return false
+	}
+	p := profile.Metadata
 	if p.RequiresAPIKey() {
 		if _, configured := entry.Credential(); !configured {
 			return false

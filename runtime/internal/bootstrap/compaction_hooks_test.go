@@ -45,9 +45,9 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	api := runtime.api
 	activateHookProvider(t, api)
 	t.Cleanup(release)
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "compaction hook configuration failure",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

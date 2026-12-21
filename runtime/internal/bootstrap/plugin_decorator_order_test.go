@@ -77,7 +77,7 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 		r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, members...), key)
 	}
 	setOrder([]protocol.Source{first, second}, fixtureCommandKey("original-order"))
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "remote order"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "remote order"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	firstRun := r.startText(session.ID, "first", fixtureCommandKey("first"))
 	select {
 	case <-entered:

@@ -12,10 +12,10 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -62,9 +62,9 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "Consecutive questions",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,13 +173,13 @@ type queuedInputResolver struct {
 	staticTestChatResolver
 }
 
-func (r queuedInputResolver) OpenChat(_ context.Context, selection flamemodel.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
+func (r queuedInputResolver) OpenChat(_ context.Context, selection flamemodel.Selection, _ provider.Provider) (modeladapter.ResolvedChat, error) {
 	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
 		func(context.Context) error { return nil })
 }
 
 func (r queuedInputResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, modelprovider.Connection{})
+	return r.OpenChat(ctx, selection, provider.Provider{})
 }
 
 // queuedInputsScript is the root and child model of the queued inputs scenario:

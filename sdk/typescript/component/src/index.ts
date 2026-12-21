@@ -17,6 +17,7 @@ import type {
 import type { IconGlyph, QuoteSource } from "@flame/ui";
 import type {
   AppliedChange,
+  PlanStep,
   FileEntry,
   ToolID,
   ResultShape,
@@ -322,6 +323,10 @@ export interface TranscriptRailLayout {
   readonly scroll: number;
   readonly viewportLength: number;
   readonly contentLength: number;
+}
+
+export interface ComposerStatusInput {
+  readonly steps: readonly Readonly<PlanStep>[];
 }
 
 export interface TranscriptRailInput {

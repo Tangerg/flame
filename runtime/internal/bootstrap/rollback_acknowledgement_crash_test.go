@@ -125,7 +125,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		BaseURL:    protocol.Set(upstream.URL),
 	}, "configure-rollback-provider")
 	ctx := t.Context()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Rollback receipt"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Rollback receipt"}})
 	if err != nil {
 		t.Fatal(err)
 	}

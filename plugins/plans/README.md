@@ -4,9 +4,10 @@ The selected `plan-workflow` contribution authors immutable Plan revisions.
 Runtime captures the original author and commits accepted changes to the
 Session's Plan.
 
-An enabled release contributes Plan progress above the composer. The view
-observes Runtime's Plan for the captured Session and reads the current revision
-when it opens or the Plan changes. The trigger shows the current step (or the
+An enabled release contributes Plan progress above the composer. The host
+supplies the current steps from the same captured Session history used by
+Task Overview. Composer status components consume that projection through
+`ComposerStatusInput`. The trigger shows the current step (or the
 next pending one) and its position on one line, with the full description and
 other steps in the existing reader. Task Overview shows the same plan while the
 composer waits for a decision. Disabling the package withdraws its progress

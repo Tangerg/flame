@@ -45,7 +45,7 @@ type ComponentContextRenderer = (
 
 type CompositionContext = Pick<
   ComponentContext,
-  "component" | "signal" | "workspace" | "sessionId" | "file" | "toolResult"
+  "component" | "signal" | "workspace" | "sessionId" | "historyId" | "file" | "toolResult"
 >;
 
 function identity(value: ComponentReference): string {
@@ -63,7 +63,7 @@ const CAPTURED_SCOPE_CONTEXT: Partial<Record<ComponentScope, keyof CompositionCo
 
 function assertCapturedScope(scope: ComponentScope, context: CompositionContext): void {
   const key = CAPTURED_SCOPE_CONTEXT[scope];
-  if (key && !context[key])
+  if ((key && !context[key]) || (scope === "session" && !context.historyId))
     throw new Error(`The composed component requires captured ${scope} context.`);
 }
 
@@ -350,14 +350,14 @@ function InstalledComposition({
   requestKey: string;
 }) {
   const retiring = useRef(Promise.resolve());
-  const { component, signal, workspace, sessionId, file, toolResult } = context;
+  const { component, signal, workspace, sessionId, historyId, file, toolResult } = context;
   const instance = useMemo(
     () =>
       new CompositionInstance(
         host,
         lifetime,
         ancestry,
-        { component, signal, workspace, sessionId, file, toolResult },
+        { component, signal, workspace, sessionId, historyId, file, toolResult },
         requestKey,
       ),
     [
@@ -368,6 +368,7 @@ function InstalledComposition({
       signal,
       workspace,
       sessionId,
+      historyId,
       file,
       toolResult,
       requestKey,

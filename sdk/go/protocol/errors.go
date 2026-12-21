@@ -19,6 +19,7 @@ const (
 	ProblemProviderUnavailable = "provider_unavailable"
 	ProblemProviderRejected    = "provider_rejected"
 	ProblemModelCallLimit      = "model_call_limit"
+	ProblemIncompleteOutput    = "incomplete_output"
 	ProblemToolRejected        = "tool_rejected"
 	ProblemToolFailed          = "tool_failed"
 	ProblemToolCanceled        = "tool_canceled"

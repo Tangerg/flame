@@ -9,7 +9,6 @@ import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { resolveAgentRunStartOptions } from "@/features/agent/public/runOptions";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import { TOOL_STANDING_SURFACE } from "@/features/chat/public/tools/types";
 import { t } from "@/lib/i18n/index";
@@ -79,7 +78,6 @@ export function createGoalPlugin(
           runtimeCommandsAvailable(runtimeAccess) &&
           providers.selected(GOAL_WORKFLOW) !== undefined &&
           (existing === null || providers.admits(GOAL_WORKFLOW, existing.author)),
-        runOptions: resolveAgentRunStartOptions,
         captureStart: () => {
           const source = providers.selected(GOAL_WORKFLOW);
           const commands = goals.commands.capture();

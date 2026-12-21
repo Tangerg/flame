@@ -10,8 +10,8 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
 func managementCommands(db framesqlite.Database, contracts rpc.Contracts, coordinator *scheduling.Coordinator) ([]frame.Implementation, error) {

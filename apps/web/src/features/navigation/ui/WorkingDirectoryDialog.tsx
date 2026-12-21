@@ -104,7 +104,7 @@ export function WorkingDirectoryDialog() {
           : await create({
               cwd: current.path,
               projectId: target.projectId,
-              beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
+              ...composerAccess.captureUnassignedDraftAdoption(),
               failureTarget: "caller",
             });
       // Unconfirmed requests can be recovered from the notification after the picker closes.

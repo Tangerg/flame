@@ -13,7 +13,8 @@
         "fr": "Arbres de travail des tâches",
         "de": "Aufgaben-Worktrees"
       },
-      "scope": "client",
+      "scope": "workspace",
+      "taskCatalog": true,
       "placement": "workspaceView",
       "material": "worktrees",
       "entry": "io.github.tangerg.flame/components/component.js",

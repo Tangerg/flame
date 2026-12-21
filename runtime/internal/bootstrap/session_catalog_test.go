@@ -13,9 +13,9 @@ func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	workspace := t.TempDir()
 	create := func(key, title string, workspace string, projectID string) *protocol.SessionInfo {
 		t.Helper()
-		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 			Title: title, WorkspaceID: testWorkspaceID(t, r.api, workspace), ProjectID: projectID,
-		}, key).(*protocol.SessionInfo)
+		}}, key).(*protocol.SessionInfo)
 	}
 	favorite := create(fixtureCommandKey("catalog-favorite"), `Résumé 100\%_ favorite`, workspace, project.ID)
 	pin := protocol.SetFavoriteRequest{SessionID: favorite.ID, Preferences: protocol.Preferences{Version: favorite.Preferences.Version, Favorite: true}}
@@ -115,7 +115,7 @@ func deletionFrom(card protocol.SessionCard) protocol.DeleteSessionRequest {
 
 func TestDeletionProtectsTheReviewedHistory(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
-	opened := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Reviewed history"}, "review-session-to-delete").(*protocol.SessionInfo)
+	opened := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Reviewed history"}}, "review-session-to-delete").(*protocol.SessionInfo)
 	original := deletionFrom(opened.SessionCard)
 	foreign := original
 	foreign.HistoryID = "another-history"

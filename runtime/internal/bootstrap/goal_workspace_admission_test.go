@@ -35,7 +35,7 @@ func TestWaitingGoalLocksItsOriginalWorkspace(t *testing.T) {
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer stop()
-	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{Title: "Move a waiting Goal"})
+	session, err := runtime.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Move a waiting Goal"}})
 	if err != nil {
 		t.Fatal(err)
 	}

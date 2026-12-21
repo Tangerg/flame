@@ -21,6 +21,11 @@ export const en = {
   "packages.module.failed": "The plugin view couldn’t be loaded or displayed.",
   "packages.module.unavailable": "The plugin is unavailable.",
   "packages.module.reload": "Reload window",
+  "window.exit.drafts": "Some drafts are not saved. Leaving this window may discard them.",
+  "window.exit.unconfirmed":
+    "The Runtime has not confirmed plugin shutdown. Leaving may prevent plugin removal.",
+  "window.exit.proceed": "Continue anyway",
+  "window.exit.failed": "The window action could not be completed.",
   "packages.reloadRequired": "Reload the window to open plugins from the connected Runtime.",
   "packages.module.resolvingWorkspace": "Resolving the current workspace…",
   "packages.module.selectWorkspace": "Choose a session with a workspace to view this page.",
@@ -144,6 +149,7 @@ export const en = {
   "projects.home.sessions": "Sessions",
   "projects.home.noSessions": "No sessions yet.",
   "session.action.moveToProject": "Move to project…",
+  "session.error.model": "Couldn’t save the model settings for this session.",
   "session.error.project": "Couldn’t change the session’s project.",
   "workIndex.action.addFolder": "Add folder",
   "workIndex.section.recent": "Recent",
@@ -717,8 +723,8 @@ export const en = {
   "taskOverview.moreResults": "Show more results",
   "taskOverview.empty": "Nothing to review in this task yet.",
   "taskOverview.requestUnavailable": "Couldn’t find this request in the conversation.",
-  "taskOverview.step.done": "Done",
-  "taskOverview.step.active": "In progress",
+  "taskOverview.step.completed": "Done",
+  "taskOverview.step.in_progress": "In progress",
   "taskOverview.step.pending": "Pending",
   "session.environment.label": "Working environment",
   "connection.location.label": "Runs on",
@@ -1049,6 +1055,8 @@ export const en = {
     "The request to the model provider timed out — check your connection and retry.",
   "rpcError.provider_unavailable": "The model provider is temporarily unavailable — retry shortly.",
   "rpcError.provider_rejected": "The model provider rejected the request as invalid.",
+  "rpcError.incomplete_output":
+    "The model returned an empty or incomplete answer. Try asking for a shorter reply.",
   "rpcError.model_call_limit": "This run reached its model call limit.",
   "rpcError.model_unavailable": "Choose an available provider, model and options.",
   "rpcError.agent_stuck":
@@ -1210,6 +1218,8 @@ export const en = {
 
   "composer.mention.status.no-workspace": "Choose a folder to reference its files",
   "settings.search.empty": "No settings match “{{query}}”.",
+  "startup.desktop":
+    "Flame is reading local connection settings. If your system asks about folder access, respond to the prompt to continue.",
   "startup.failed.title": "Flame couldn’t start",
   "startup.unsupported.body":
     "This browser is missing features Flame needs. Update your browser, or update macOS and Safari, then reopen Flame.",

@@ -1,8 +1,14 @@
 import { createElement, type ComponentType, type ReactNode } from "react";
-import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/sdk";
+import { Lifetime, Service, defineUnit, sameContract } from "@frame/sdk";
 import { parseJSON } from "@frame/sdk/json";
-import { connectRealm, type RealmSession, type RealmTransport, type Use } from "@frame/sdk/browser";
-import { PROTOCOL, type PlannedUnit } from "@frame/sdk/protocol";
+import {
+  RealmError,
+  connectRealm,
+  type RealmSession,
+  type RealmTransport,
+  type Use,
+} from "@frame/runtime/browser";
+import { PROTOCOL, type PlannedUnit } from "@frame/runtime/protocol";
 import {
   isErrorType,
   type BrowserUse,
@@ -68,7 +74,7 @@ function assertComponentPlan(unit: PlannedUnit, contract: Service<SourceComponen
     unit.exports[0]!.name !== componentExport ||
     !sameContract(unit.exports[0]!.contract, contract)
   )
-    throw new FrameError(
+    throw new RealmError(
       "contract_mismatch",
       "Flame component plan differs from its published native component contract",
     );
@@ -93,7 +99,7 @@ function componentConfiguration(configurationJson: string): {
     typeof configuration.export !== "string" ||
     !configuration.export
   )
-    throw new FrameError(
+    throw new RealmError(
       "contract_mismatch",
       "Flame component configuration omitted its declared identity or export",
     );
@@ -107,7 +113,7 @@ function componentConfiguration(configurationJson: string): {
         !hostModuleSpecifiers.some((approved) => approved === specifier),
     )
   )
-    throw new FrameError(
+    throw new RealmError(
       "contract_mismatch",
       "component shared imports differ from the current native host module profile",
     );
@@ -196,12 +202,12 @@ export class ComponentModules {
     if (this.#connection) await this.#connection;
     const preceding = this.#rpc;
     if (preceding && preceding.generation.storeNamespace !== generation.storeNamespace)
-      throw new FrameError(
+      throw new RealmError(
         "reload_required",
         "an evaluated browser Realm belongs to its original Runtime store",
       );
     if (this.#phase === "retiring" && !this.#session)
-      throw new FrameError("closed", "this document is retiring its browser Realm");
+      throw new RealmError("closed", "this document is retiring its browser Realm");
     if (this.#attachedGeneration === generation) return;
     this.#connection = this.#bootstrap
       .run(async (signal) => {
@@ -217,7 +223,7 @@ export class ComponentModules {
           if (preceding) {
             const outcome = await preceding.lifetime.close();
             if (outcome.status !== "released")
-              throw new FrameError(
+              throw new RealmError(
                 "close_unconfirmed",
                 "previous browser Realm RPC has not released",
               );
@@ -244,7 +250,7 @@ export class ComponentModules {
             resume: async () => {
               const rpc = this.#rpc!;
               if (this.#addressDisplaced(rpc.generation))
-                throw new FrameError("unavailable", "the original Runtime store is unavailable");
+                throw new RealmError("unavailable", "the original Runtime store is unavailable");
               const resumed = await this.#openRealm(rpc);
               this.#session = resumed;
               return this.#transport(resumed, rpc.generation);
@@ -254,7 +260,7 @@ export class ComponentModules {
               const { unit } = plan;
               assertComponentPlan(unit, contract.ref);
               if (!HTMLScriptElement.supports("importmap"))
-                throw new FrameError(
+                throw new RealmError(
                   "unavailable",
                   "this client cannot share installed component modules",
                 );
@@ -265,7 +271,7 @@ export class ComponentModules {
                 .finally(() => this.#plans.delete(unit))
                 .catch((error: unknown) => {
                   if (
-                    error instanceof FrameError &&
+                    error instanceof RealmError &&
                     error.code === "reload_required" &&
                     this.#phase === "active"
                   ) {
@@ -275,7 +281,7 @@ export class ComponentModules {
                 });
               const component = exports[configuration.export];
               if (!component || (typeof component !== "function" && typeof component !== "object"))
-                throw new FrameError(
+                throw new RealmError(
                   "contract_mismatch",
                   "declared React component export is unavailable",
                 );
@@ -293,7 +299,7 @@ export class ComponentModules {
               });
             },
             remote: () => {
-              throw new FrameError(
+              throw new RealmError(
                 "contract_mismatch",
                 "Flame component authoring declares no portable setup imports",
               );
@@ -332,7 +338,7 @@ export class ComponentModules {
       endpoint.search ||
       endpoint.hash
     )
-      throw new FrameError(
+      throw new RealmError(
         "contract_mismatch",
         "Frame control must use the verified Runtime origin and protocol",
       );
@@ -342,11 +348,11 @@ export class ComponentModules {
       maximumMessageBytes: realm.maximumMessageBytes,
       fetch: (input, init) => {
         if (this.#addressDisplaced(generation))
-          throw new FrameError(
+          throw new RealmError(
             "unavailable",
             "the original Runtime store no longer serves this address",
           );
-        return fetch(input, { ...init, redirect: "error" });
+        return fetch(input, { ...init, redirect: "error", keepalive: this.#phase === "retiring" });
       },
     };
   }
@@ -356,7 +362,7 @@ export class ComponentModules {
     const token = this.#plans.get(unit);
     const opened = this.#session;
     if (!rpc || !token || !opened || this.#addressDisplaced(rpc.generation))
-      throw new FrameError("invalid_plan", "component execution has no current Frame plan");
+      throw new RealmError("invalid_plan", "component execution has no current Frame plan");
     const { componentId } = componentConfiguration(unit.configurationJson);
     const client = await this.#openClient(rpc.generation, {
       credential: opened.credential,
@@ -373,7 +379,7 @@ export class ComponentModules {
         signal,
       );
       if (content.purpose !== "module" || content.sha256 !== unit.module.digest)
-        throw new FrameError("invalid_plan", "asset does not match the approved module");
+        throw new RealmError("invalid_plan", "asset does not match the approved module");
       const bytes = await client.content.read(content, signal);
       return { bytes, close() {} };
     } finally {
@@ -396,8 +402,7 @@ export class ComponentModules {
         return { scope, workspaceId: workspace.workspaceId };
       }
       case "session": {
-        const sessionId = context.sessionId,
-          historyId = context.historyId ?? context.message?.historyId;
+        const { sessionId, historyId } = context;
         if (sessionId && historyId) return { scope, sessionId, historyId };
         break;
       }
@@ -408,7 +413,7 @@ export class ComponentModules {
         break;
       }
     }
-    throw new FrameError("invalid_plan", `Missing captured ${scope} context`);
+    throw new RealmError("invalid_plan", `Missing captured ${scope} context`);
   }
 
   async component(
@@ -421,7 +426,7 @@ export class ComponentModules {
     await this.#connect(generation);
     scope.lifetime.signal.throwIfAborted();
     if (this.#phase !== "active") {
-      throw new FrameError(
+      throw new RealmError(
         "reload_required",
         "the previous browser authority requires a controlled Realm reload",
       );
@@ -457,7 +462,7 @@ export class ComponentModules {
                   this.#rpc !== rpc ||
                   this.#addressDisplaced(rpc.generation)
                 ) {
-                  throw new FrameError(
+                  throw new RealmError(
                     "unavailable",
                     "component admission requires its original Host channel",
                   );
@@ -474,14 +479,14 @@ export class ComponentModules {
         )
         .catch((error: unknown) => {
           if (
-            error instanceof FrameError &&
+            error instanceof RealmError &&
             error.code === "reload_required" &&
             this.#phase === "active"
           )
             this.#changePhase("reloadRequired");
           // The Host sees a cancelled setup. Only the browser can observe the retired module.
           if (this.#phase === "reloadRequired" && isErrorType(error, "binding_stale"))
-            throw new FrameError(
+            throw new RealmError(
               "reload_required",
               "the installed module requires a new document",
               {
@@ -499,7 +504,7 @@ export class ComponentModules {
             sameContract(reference.export.contract, contract.ref),
         );
         if (objects.length !== 1)
-          throw new FrameError(
+          throw new RealmError(
             "contract_mismatch",
             "component grant must identify one exact component object",
           );
@@ -554,7 +559,7 @@ export class ComponentModules {
             (typeof component !== "function" && typeof component !== "object") ||
             isComponentDefinition(component)
           )
-            throw new FrameError(
+            throw new RealmError(
               "contract_mismatch",
               "component source must construct a React component",
             );
@@ -573,7 +578,7 @@ export class ComponentModules {
         }
       }
       if (constructed.definition !== definition || constructed.resources !== resources)
-        throw new FrameError(
+        throw new RealmError(
           "contract_mismatch",
           "component factory changed within its admitted source",
         );
@@ -627,7 +632,7 @@ export class ComponentModules {
     await this.#runtime?.close();
     const outcome = await this.#bootstrap.close();
     if (outcome.status !== "released")
-      throw new FrameError("close_unconfirmed", "browser control transport has not released");
+      throw new RealmError("close_unconfirmed", "browser control transport has not released");
   }
 
   async reload(): Promise<void> {

@@ -441,17 +441,18 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "1/3", "ANCHOR first")
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "Find", "ANCHOR", "2/3", "ANCHOR second", "esc clear")
+	// The other client's run can settle over the transient command notice.
+	// The find bar reports the current occurrence from the displayed transcript.
+	waitForVisibleTerminalText(t, session, "Find ANCHOR  2/3", "ANCHOR second", "esc clear")
 	writeTerminalInput(t, session, "\x1bOR")
-	waitForVisibleTerminalText(t, session, "match 3/3", "ANCHOR third")
-	pinned := waitForVisibleTerminalText(t, session, "↑ You  ANCHOR first", "ANCHOR second")
+	pinned := waitForVisibleTerminalText(t, session, "Find ANCHOR  3/3", "esc clear", "ANCHOR third", "↑ You  ANCHOR first", "ANCHOR second")
 	clickTerminalLabel(t, session, pinned, "↑ You")
 	jumped := waitForVisibleTerminalText(t, session, "Reuse text", "ANCHOR first", "tab prompt")
 	if strings.Contains(strings.Join(jumped.Rows(), "\n"), "ANCHOR second") {
 		t.Fatal("the pinned prompt did not jump back to the start of its turn")
 	}
 	writeTerminalInput(t, session, "\x1bOR")
-	waitForVisibleTerminalText(t, session, "match 1/3", "ANCHOR first")
+	waitForVisibleTerminalText(t, session, "Find ANCHOR  1/3", "esc clear", "ANCHOR first")
 	writeTerminalInput(t, session, "\x06")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	// The next-match key can arrive before the initial scan has finished.

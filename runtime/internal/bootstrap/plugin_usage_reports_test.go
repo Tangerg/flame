@@ -162,7 +162,7 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	run := func(key string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Accounting evidence"}, fixtureCommandKey(key+"-session")).(*protocol.SessionInfo)
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Accounting evidence"}}, fixtureCommandKey(key+"-session")).(*protocol.SessionInfo)
 		r.runText(session.ID, "Produce one retained model attempt.", key)
 	}
 	run(fixtureCommandKey("before-capture"))

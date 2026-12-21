@@ -71,9 +71,9 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 			SELECT RAISE(ABORT, 'test interrupted Goal pause');
 		END`)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, t.TempDir()),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

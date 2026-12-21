@@ -19,7 +19,6 @@ import type {
   AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
-import { runtimePlan } from "./runtimePlan";
 import { runtimeRun } from "./runtimeAgentFacts";
 import { loadMedia, pendingInput, resolveBody } from "./runtimeContent";
 
@@ -260,7 +259,7 @@ async function materialize(
     start: current.start,
     openSet,
     inputs,
-    ...(plan ? { plan: runtimePlan(plan) } : {}),
+    ...(plan ? { plan: { version: plan.version, steps: plan.steps } } : {}),
   };
   signal?.throwIfAborted();
   pages.set(view.inputs, {

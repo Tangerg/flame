@@ -16,13 +16,13 @@ func TestProjectKeepsItsSessionsAcrossRestartWithoutCascading(t *testing.T) {
 	if len(matches.Data) != 1 || matches.Data[0].ID != research.ID {
 		t.Fatalf("wrong project search: %+v", matches)
 	}
-	member := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Compare vendors", ProjectID: research.ID}, fixtureCommandKey("member")).(*protocol.SessionInfo)
-	draft := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Draft checklist"}, fixtureCommandKey("draft")).(*protocol.SessionInfo)
+	member := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Compare vendors", ProjectID: research.ID}}, fixtureCommandKey("member")).(*protocol.SessionInfo)
+	draft := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Draft checklist"}}, fixtureCommandKey("draft")).(*protocol.SessionInfo)
 	joined := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: draft.ID, Version: draft.Version,
 		ProjectID: protocol.Set(review.ID),
 	}, fixtureCommandKey("join")).(*protocol.Session)
-	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{ProjectID: "prj_missing"}, fixtureCommandKey("orphan"), protocol.ErrBindingInvalid)
+	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{ProjectID: "prj_missing"}}, fixtureCommandKey("orphan"), protocol.ErrBindingInvalid)
 	r.must("projects.update", protocol.UpdateProjectRequest{
 		ProjectID: research.ID, Version: research.Version, Archived: new(true),
 	}, fixtureCommandKey("archive"))

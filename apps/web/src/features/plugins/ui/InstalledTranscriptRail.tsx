@@ -4,6 +4,7 @@ import type { ReadingListHandle } from "@flame/ui";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
 import { useMotionScale } from "@/lib/appearance";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
 function transcriptNavigation(
@@ -78,9 +79,10 @@ export function InstalledTranscriptRail(props: InstalledComponentProps) {
   const input: TranscriptRailInput = { messages, navigation };
   return (
     <RenderingComponent
-      key={reader.sessionId}
+      key={tupleKey(reader.sessionId, reader.historyId)}
       {...props}
       sessionId={reader.sessionId}
+      historyId={reader.historyId}
       input={input}
     />
   );

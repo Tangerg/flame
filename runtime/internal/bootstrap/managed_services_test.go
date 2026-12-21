@@ -57,7 +57,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	server := new(installedServerKey(installed.ID, "schedules"))
 	r.poMCPTools(server, scheduleToolsReady)
 	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Schedule from model"}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Schedule from model"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	r.runText(session.ID, "Create a recurring progress inspection.", fixtureCommandKey("schedule-tool-start"))
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "model-owned schedule" {

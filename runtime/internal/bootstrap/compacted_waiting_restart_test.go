@@ -43,9 +43,9 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	first, api, _ := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "waiting after compaction",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

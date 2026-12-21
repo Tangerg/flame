@@ -141,9 +141,9 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 			); END`)
 	}
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, home), Title: "root completion crash",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

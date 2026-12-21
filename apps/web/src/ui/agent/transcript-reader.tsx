@@ -14,8 +14,9 @@ import { type TranscriptSource } from "./transcript-source";
 
 export interface TranscriptReader {
   readonly sessionId: string;
+  readonly historyId: string;
   readonly list: ReadingListHandle;
-  readonly atEnd: boolean;
+  readonly atEnd: boolean | undefined;
 }
 
 type TranscriptReveal = { sessionId: string } & (
@@ -40,15 +41,17 @@ const TranscriptReaderContext = createContext<{
 
 export function TranscriptReaderProvider({
   sessionId,
+  historyId,
   children,
-}: PropsWithChildren<{ sessionId: string }>) {
+}: PropsWithChildren<{ sessionId: string; historyId: string | null }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
   const [reveal, setReveal] = useState<TranscriptReveal | null>(null);
   const [requests, setRequests] = useState<ReadonlyMap<symbol, string>>(() => new Map());
   useLayoutEffect(() => {
     setReveal((current) => (current?.sessionId === sessionId ? current : null));
   }, [sessionId]);
-  const reader = published?.sessionId === sessionId ? published : null;
+  const reader =
+    published?.sessionId === sessionId && published.historyId === historyId ? published : null;
   const complete = [...requests.values()].includes(sessionId);
   const requestComplete = useCallback(() => {
     const request = Symbol();

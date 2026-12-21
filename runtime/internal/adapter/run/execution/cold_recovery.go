@@ -136,7 +136,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 		}
 		return nil, err
 	}
-	if err := session.verifySettledTools(ctx, checkpoint.tree.log, plan.proofs, plan.tools); err != nil {
+	if err := session.verifySettledTools(ctx, checkpoint.tree, plan.proofs, plan.tools); err != nil {
 		return nil, err
 	}
 	if err := session.validateCapturedTools(checkpoint.tree, plan.proofs); err != nil {
@@ -239,7 +239,7 @@ func receiptsBoundRecovery(inspection scoperun.TreeInspection, rootID scoperun.P
 	return true
 }
 
-func (i *interactionSession) verifySettledTools(ctx context.Context, tree scoperun.Log, proofs map[scoperun.EffectID]toolCallCapture, open []runs.RecoveredTool) error {
+func (i *interactionSession) verifySettledTools(ctx context.Context, tree *executionTree, proofs map[scoperun.EffectID]toolCallCapture, open []runs.RecoveredTool) error {
 	unverified := make(map[string]struct{}, len(proofs))
 	for _, metadata := range proofs {
 		unverified[metadata.Start.CallID] = struct{}{}
@@ -317,7 +317,7 @@ func (i *interactionSession) validateCapturedTools(tree *executionTree, proofs m
 			if pending.Request.ID() != id {
 				continue
 			}
-			attribution, err := i.toolAttribution(tree.log, pending.Request.ProgramRef(), id)
+			attribution, err := i.toolAttribution(tree, pending.Request.ProgramRef(), id)
 			if err != nil {
 				return err
 			}

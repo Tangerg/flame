@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -55,7 +54,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 	cfg := d.server
 	switch connection := cfg.Connection.(type) {
 	case mcpserver.HTTPConnection:
-		httpClient, err := endpointHTTPClient(ctx, connection)
+		httpClient, err := endpointHTTPClient(ctx, cfg, connection)
 		if err != nil {
 			return nil, fmt.Errorf("mcp server %q: build HTTP client: %w", cfg.ID(), err)
 		}
@@ -69,7 +68,11 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		return session, authorizationFailure(cfg, err)
 	case mcpserver.StdioConnection:
 		cmd := exec.CommandContext(ctx, connection.Command, connection.Args...)
-		cmd.Env = connection.Environment()
+		env, err := connection.Environment(cfg.Source, cfg.Name)
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = env
 		cmd.Dir = connection.Dir
 		procgroup.Prepare(cmd)
 		cmd.Cancel = func() error { return procgroup.Stop(cmd) }
@@ -147,8 +150,12 @@ var (
 	errMCPResponseFrameTooLarge = errors.New("mcp: response frame too large")
 )
 
-func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConnection) (*http.Client, error) {
+func endpointHTTPClient(lifetime context.Context, server mcpserver.Server, connection mcpserver.HTTPConnection) (*http.Client, error) {
 	endpoint, err := httpguard.ParseEndpoint(connection.URL)
+	if err != nil {
+		return nil, err
+	}
+	authorization, headers, err := connection.Credentials(server.Source, server.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -156,8 +163,8 @@ func endpointHTTPClient(lifetime context.Context, connection mcpserver.HTTPConne
 	transport := &headerRoundTripper{
 		lifetime:      lifetime,
 		origin:        origin,
-		authorization: connection.Authorization,
-		headers:       maps.Clone(connection.Headers),
+		authorization: authorization,
+		headers:       headers,
 		base:          http.DefaultTransport,
 	}
 	return &http.Client{Transport: transport, CheckRedirect: checkRedirect}, nil

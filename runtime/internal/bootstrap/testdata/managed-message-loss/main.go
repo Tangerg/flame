@@ -21,7 +21,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
-	"github.com/Tangerg/frame/sdk/go/process"
+	framewire "github.com/Tangerg/frame/sdk/go/wire"
 	"github.com/google/uuid"
 )
 
@@ -204,7 +204,7 @@ func decodeResult[T any](line []byte) (T, error) {
 
 func (p *probe) forwardRequests(backend io.WriteCloser) error {
 	scanner := bufio.NewScanner(os.Stdin)
-	scanner.Buffer(nil, process.MaxFrameBytes())
+	scanner.Buffer(nil, framewire.MaxFrameBytes())
 	for scanner.Scan() {
 		if err := p.forward(backend, append([]byte(nil), scanner.Bytes()...)); err != nil {
 			return err
@@ -246,7 +246,7 @@ func (p *probe) forward(backend io.Writer, line []byte) error {
 
 func (p *probe) relayResponses(ctx context.Context, backend io.Reader) error {
 	responses := bufio.NewScanner(backend)
-	responses.Buffer(nil, process.MaxFrameBytes())
+	responses.Buffer(nil, framewire.MaxFrameBytes())
 	for responses.Scan() {
 		line, err := p.relay(ctx, responses.Bytes())
 		if err != nil {

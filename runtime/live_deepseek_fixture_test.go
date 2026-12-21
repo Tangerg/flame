@@ -201,10 +201,10 @@ func (f liveDeepSeekFixture) createSession(t *testing.T, title string) *protocol
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := f.runtime.CreateSession(f.ctx, protocol.CreateSessionRequest{
+	session, err := f.runtime.CreateSession(f.ctx, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: workspace.ID,
 		Title:       title,
-	}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	}}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		t.Fatal(err)
 	}

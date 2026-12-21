@@ -12,9 +12,9 @@ import (
 	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
+	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )
@@ -78,7 +78,11 @@ func (h *Host) Publish(endpoint runtimeEndpoint, published ...frame.Implementati
 	return nil
 }
 
-func (h *Host) Setup(ctx context.Context, setup framehost.Setup) ([]framehost.ExportValue, error) {
+func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.ExportValue, error) {
+	setup, ok := preparation.(framehost.Setup)
+	if !ok || !setup.Valid() {
+		return nil, errors.New("backend: host service requires the admitted Frame binding")
+	}
 	binding := setup.Binding()
 	snapshot, server, err := currentSnapshot(ctx, h.installations, binding.Source, binding.Configuration, plugins.HostServer)
 	if err != nil {
@@ -89,10 +93,10 @@ func (h *Host) Setup(ctx context.Context, setup framehost.Setup) ([]framehost.Ex
 		return nil, err
 	}
 	exports := setup.Unit().Exports
-	served := hostService{host: h, actor: actor, backend: framehost.UnitRef{
+	served := hostService{host: h, actor: actor, backend: frame.UnitRef{
 		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: plugins.BackendUnit(server),
 	}}
-	values := make([]framehost.ExportValue, 0, len(exports))
+	values := make([]frame.ExportValue, 0, len(exports))
 	for _, export := range exports {
 		capability, err := setup.Capability(export.Contract)
 		if err != nil {
@@ -106,7 +110,7 @@ func (h *Host) Setup(ctx context.Context, setup framehost.Setup) ([]framehost.Ex
 		if err != nil {
 			return nil, err
 		}
-		values = append(values, framehost.ExportValue{Name: export.Name, Contract: export.Contract, Value: service})
+		values = append(values, frame.ExportValue{ExportDeclaration: export, Value: service})
 	}
 	return values, nil
 }
@@ -144,7 +148,7 @@ func backendActor(ctx context.Context, packages installedPackages, snapshot plug
 type hostService struct {
 	host    *Host
 	actor   operation.Actor
-	backend framehost.UnitRef
+	backend frame.UnitRef
 }
 
 func (s hostService) admit(ctx context.Context) (context.Context, []frame.Implementation, func(), error) {

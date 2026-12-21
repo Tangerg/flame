@@ -40,6 +40,14 @@ and Wails failures against that projection. Rejections carry a local `code` and
 - A connection reads the current native token and discards late results
   after retirement. Resetting an explicit endpoint credential resumes native
   lookup. Desktop can reconnect when a local Runtime starts later.
+  The startup screen stays visible while the native token read is pending.
+  When isolating development instances, give each Runtime and its clients
+  the same private `FLAME_HOME` outside the checkout. A data directory under
+  Desktop or Documents can prompt for folder access before the first RPC.
+- Reload, force reload, window close and application quit keep the WebView
+  alive while the document closes its Frame Realm. Only the latest native
+  request can resume that action. Leaving with an unconfirmed exit does
+  not release the Runtime's protection of the original plugin installation.
 - Notification requests prompt only for an undecided OS setting. Desktop
   reads the setting again after the request. Sending requires a current grant.
 - The latest installed-view link waits for workbench navigation. Connect to

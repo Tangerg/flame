@@ -51,9 +51,9 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 			writeHookSource(t, cfg.userHome, string(document))
 			runtime := poMCPOpen(t, cfg)
 			activateHookProvider(t, runtime.api)
-			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 				Title: "Opening policy",
-			}, "create-prompt-policy-session").(*protocol.SessionInfo)
+			}}, "create-prompt-policy-session").(*protocol.SessionInfo)
 			result := runtime.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 				Target: existingTarget(session),
 				Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Proceed with the task"}},

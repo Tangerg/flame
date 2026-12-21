@@ -73,7 +73,7 @@ return reads.map((read) => read.status === "fulfilled" ? read.value.content.trim
 			t.Fatal(err)
 		}
 	}
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, home), Title: "script"})
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "script"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ return { declared: Object.keys(tools), issue, source: describeTool(%[1]s).source
 	}
 	declared.Store([2]string{names["get_issue"], names["create_issue"]})
 
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "installed script"}, fixtureCommandKey("script-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "installed script"}}, fixtureCommandKey("script-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "inspect", fixtureCommandKey("script-run"))
 	prompt := r.pendingRequest(runID, protocol.RequestApproval)
 	if prompt.Options.Proposal == nil || prompt.Options.Proposal.Tool.Name != string(builtin.RunScript) ||
@@ -249,7 +249,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	engine := activateWorkflow(r, filepath.Join(firstPartyPackages, "code-mode"), "script-cancel-engine", codemode.Reference, "code-mode")
 	activateHookProvider(t, r.api)
 	ctx := t.Context()
-	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, r.api, workspace), Title: "Cancel script"})
+	session, err := r.api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, workspace), Title: "Cancel script"}})
 	if err != nil {
 		t.Fatal(err)
 	}

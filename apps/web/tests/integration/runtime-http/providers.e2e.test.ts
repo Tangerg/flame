@@ -122,10 +122,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     30000,
   );
 
-  it("refuses undeclared credential operations before a provider mutation", async () => {
+  it("rejects mixed credential instructions and unknown handles before changing a provider", async () => {
     const target = await providerTarget(fixture.client, "openai-compatible");
     for (const credential of [
-      { op: "reference", secretId: "undeclared" },
+      { op: "reference", value: "not-a-handle" },
+      { op: "reference", secretId: "other", value: "mixed" },
+      { op: "set", secretId: "other", value: "mixed" },
       { op: "clear", secretId: "unused" },
     ]) {
       const response = await fixture.postRPC(
@@ -135,6 +137,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       );
       expect(await response.json()).toMatchObject({ error: { data: { code: "invalid_params" } } });
     }
+    await expect(
+      fixture.client.providers.update({
+        ...target,
+        credential: { op: "reference", secretId: "undeclared" },
+      }),
+    ).rejects.toMatchObject({ data: { code: "secret_invalid" } });
     expect(await providerTarget(fixture.client, "openai-compatible")).toEqual(target);
   });
 
@@ -405,6 +413,46 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       fixture.providerGate = undefined;
     }
   }, 30_000);
+
+  it("uses the model captured by a new session across turns and keeps one-off overrides local", async () => {
+    const model = { provider: "openai-compatible", model: "e2e-model", reasoningEffort: "medium" };
+    const opening = { workspaceId: fixture.workspaceId, model };
+    const created = await fixture.client.sessions.create(opening);
+    expect(created.defaults.model).toEqual(model);
+
+    const first = await fixture.client.runs.start({
+      target: { kind: "new", opening },
+      input: [{ kind: "text", text: "First turn in the new session." }],
+    });
+    const sessionId = asSessionId(first.sessionId);
+    await expect(awaitRun(fixture.client, first)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
+      model,
+    });
+    const { defaults } = await fixture.client.sessions.get(sessionId);
+    expect(defaults.model).toEqual(model);
+    const changed = await fixture.client.sessions.setDefaults({
+      sessionId,
+      version: defaults.version,
+      model: { ...model, reasoningEffort: "high" },
+    });
+    const next = async (override?: typeof model) => {
+      const started = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "Continue the session." }],
+        ...(override ? { options: { model: override } } : {}),
+      });
+      return awaitRun(fixture.client, started);
+    };
+    await expect(next(model)).resolves.toMatchObject({ outcome: { kind: "completed" }, model });
+    await expect(next()).resolves.toMatchObject({
+      outcome: { kind: "completed" },
+      model: changed.model,
+    });
+    await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
+      defaults: changed,
+    });
+  });
 
   it("keeps later edits and the latest provider read while an earlier save is pending", async () => {
     const providerId = "openai";

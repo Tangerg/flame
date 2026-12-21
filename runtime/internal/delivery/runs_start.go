@@ -19,7 +19,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*protocol.Started, error) {

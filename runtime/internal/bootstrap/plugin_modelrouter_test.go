@@ -9,9 +9,9 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -43,7 +43,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	})
 	r = reopenPluginRuntime(t, r, &cfg)
 	requireDisconnectedBackend(t, r, installed.ID)
-	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Routed work"}, fixtureCommandKey("router-session")).(*protocol.SessionInfo)
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Routed work"}}, fixtureCommandKey("router-session")).(*protocol.SessionInfo)
 	input := protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Run with the selected model."}}}
 	start := func() protocol.OperationResult {
 		t.Helper()
@@ -83,7 +83,7 @@ type routerTestResolver struct {
 	calls *sync.Map
 }
 
-func (r routerTestResolver) OpenChat(_ context.Context, selection model.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
+func (r routerTestResolver) OpenChat(_ context.Context, selection model.Selection, _ provider.Provider) (modeladapter.ResolvedChat, error) {
 	provider := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		r.calls.Store(selection, true)
 		return completedTextResponse("routed"), nil
@@ -92,5 +92,5 @@ func (r routerTestResolver) OpenChat(_ context.Context, selection model.Selectio
 }
 
 func (r routerTestResolver) RestoreChat(ctx context.Context, selection model.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
-	return r.OpenChat(ctx, selection, modelprovider.Connection{})
+	return r.OpenChat(ctx, selection, provider.Provider{})
 }

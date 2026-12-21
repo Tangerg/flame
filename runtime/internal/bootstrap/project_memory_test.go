@@ -59,9 +59,9 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 
 	run := func(projectID, key, task string) {
 		t.Helper()
-		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 			Title: task, WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), ProjectID: projectID,
-		}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
+		}}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo)
 		r.runText(session.ID, task, fixtureCommandKey("start-"+key))
 	}
 	run("", fixtureCommandKey("directory-add"), saveDirectory)

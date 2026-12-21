@@ -9,7 +9,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions {
@@ -19,7 +20,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	}
 	host, err := framehost.New(context.Background(), framehost.Config{
 		Authority: store.Frame,
-		Drivers:   []framehost.Driver{refusalDriver{framehost.LocalProcess}, refusalDriver{framehost.BrowserJS}, refusalDriver{framehost.StaticResource}},
+		Drivers:   []framehost.Driver{refusalDriver{frame.LocalProcess}, refusalDriver{frame.BrowserJS}, refusalDriver{frame.StaticResource}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +36,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	if err != nil {
 		t.Fatal(err)
 	}
-	definitions, err := plugins.NewFrameworkDefinitions(host, refusalDriver{}.Prepare)
+	definitions, err := plugins.NewFrameworkDefinitions(host, refuseSetup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +46,15 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	return definitions
 }
 
-type refusalDriver struct{ profile framehost.Profile }
+type refusalDriver struct{ profile frame.Profile }
 
-func (d refusalDriver) Profile() framehost.Profile { return d.profile }
-func (d refusalDriver) RealmBound() bool           { return d.profile == framehost.BrowserJS }
+func (d refusalDriver) Profile() frame.Profile { return d.profile }
+func (d refusalDriver) RealmBound() bool       { return d.profile == frame.BrowserJS }
 
-func (refusalDriver) Prepare(context.Context, framehost.Setup) ([]framehost.ExportValue, error) {
+func (refusalDriver) Prepare(ctx context.Context, setup framehost.Setup) ([]frame.ExportValue, error) {
+	return refuseSetup(ctx, setup)
+}
+
+func refuseSetup(context.Context, frame.Setup) ([]frame.ExportValue, error) {
 	return nil, errors.New("pluginhost: fixture does not execute plugins")
 }

@@ -76,7 +76,7 @@ func (h *runHost) Admit(ctx context.Context, scope string, observation filewatch
 			}
 			start.Target = protocol.StartTarget{Kind: protocol.StartExisting, SessionID: target.ID, HistoryID: target.HistoryID, Condition: action.Condition.Token}
 		} else {
-			start.Target = protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{Title: trigger.Title, ProjectID: trigger.ProjectID, WorkspaceID: trigger.WorkspaceID}}
+			start.Target = protocol.StartTarget{Kind: protocol.StartNew, Opening: &protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: trigger.Title, ProjectID: trigger.ProjectID, WorkspaceID: trigger.WorkspaceID}}}
 			if trigger.Model != "" {
 				start.Options = &protocol.RunOptions{Model: &protocol.SessionModel{Provider: trigger.Provider, Model: trigger.Model, ReasoningEffort: trigger.ReasoningEffort}}
 			}

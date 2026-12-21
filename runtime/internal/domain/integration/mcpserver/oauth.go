@@ -31,8 +31,12 @@ func (o OAuthTarget) Fingerprint() framevalue.Digest {
 
 func (s Server) OAuthTarget() (OAuthTarget, bool) {
 	connection, ok := s.Connection.(HTTPConnection)
-	if !ok || s.Source.Origin().Kind() != OriginUser || connection.Authorization != "" {
+	if !ok || s.Source.Origin().Kind() != OriginUser || connection.Authorization.Present() {
 		return OAuthTarget{}, false
 	}
-	return OAuthTarget{Source: s.Source, Name: s.Name, URL: connection.URL, Headers: maps.Clone(connection.Headers)}, true
+	_, headers, err := connection.Credentials(s.Source, s.Name)
+	if err != nil {
+		return OAuthTarget{}, false
+	}
+	return OAuthTarget{Source: s.Source, Name: s.Name, URL: connection.URL, Headers: headers}, true
 }

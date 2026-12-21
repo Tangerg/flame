@@ -14,7 +14,7 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
-	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const reviewsSchema = `CREATE TABLE IF NOT EXISTS reviews (

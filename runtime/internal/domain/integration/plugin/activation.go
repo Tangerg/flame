@@ -6,7 +6,8 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	framehost "github.com/Tangerg/frame/sdk/go/host"
+	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -73,12 +74,12 @@ func (a Activation) DependsOn(dependency Dependency) bool {
 	return a.Valid() && slices.Contains(a.evidence.dependencies, dependency)
 }
 
-func (a Activation) HasRoot(source framehost.UnitRef) bool {
+func (a Activation) HasRoot(source frame.UnitRef) bool {
 	if !a.Valid() {
 		return false
 	}
 	binding := a.evidence.binding
-	return slices.Contains(binding.UnitRoots, source) || slices.ContainsFunc(binding.Roots, func(root framehost.ExportRef) bool {
+	return slices.Contains(binding.UnitRoots, source) || slices.ContainsFunc(binding.Roots, func(root frame.ExportRef) bool {
 		return root.UnitRef == source
 	})
 }

@@ -25,7 +25,7 @@ type previewFeed struct {
 }
 
 type sessionPreviews struct {
-	readers map[*previewReader]struct{}
+	readers map[*PreviewReader]struct{}
 	active  map[identity.ItemID]*livePreview
 }
 type livePreview struct {
@@ -34,10 +34,41 @@ type livePreview struct {
 	prefix   []byte
 }
 
-type previewReader struct {
+// Each observer drains its own bounded queue. A slow socket must neither
+// stall execution nor lose a contiguous preview just because a provider
+// split a small reply into many one-character deltas.
+type PreviewReader struct {
+	feed     *previewFeed
 	next     map[string]uint64
 	children bool
-	events   chan Preview
+	ready    chan struct{}
+	queue    []queuedPreview
+}
+
+type queuedPreview struct {
+	part Preview
+	text []byte
+}
+
+func (r *PreviewReader) Ready() <-chan struct{} {
+	if r == nil {
+		return nil
+	}
+	return r.ready
+}
+
+// Take consumes one readiness notification. Only the owning watch reads it.
+func (r *PreviewReader) Take() Preview {
+	r.feed.mu.Lock()
+	defer r.feed.mu.Unlock()
+	first := r.queue[0]
+	r.queue[0] = queuedPreview{}
+	r.queue = r.queue[1:]
+	if len(r.queue) > 0 {
+		r.ready <- struct{}{}
+	}
+	first.part.Text = string(first.text)
+	return first.part
 }
 
 func (f *previewFeed) session(id identity.SessionID) *sessionPreviews {
@@ -45,7 +76,7 @@ func (f *previewFeed) session(id identity.SessionID) *sessionPreviews {
 		f.sessions = make(map[identity.SessionID]*sessionPreviews)
 	}
 	if f.sessions[id] == nil {
-		f.sessions[id] = &sessionPreviews{readers: make(map[*previewReader]struct{}), active: make(map[identity.ItemID]*livePreview)}
+		f.sessions[id] = &sessionPreviews{readers: make(map[*PreviewReader]struct{}), active: make(map[identity.ItemID]*livePreview)}
 	}
 	return f.sessions[id]
 }
@@ -55,9 +86,9 @@ func (f *previewFeed) prune(id identity.SessionID) {
 	}
 }
 
-func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, children bool) (<-chan Preview, func()) {
+func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, children bool) (*PreviewReader, func()) {
 	feed := &s.publications.previews
-	reader := &previewReader{next: make(map[string]uint64), children: children, events: make(chan Preview, 16)}
+	reader := &PreviewReader{feed: feed, next: make(map[string]uint64), children: children, ready: make(chan struct{}, 1)}
 	feed.mu.Lock()
 	session := feed.session(id)
 	session.readers[reader] = struct{}{}
@@ -79,7 +110,7 @@ func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, c
 		feed.prune(id)
 	}
 	stop := context.AfterFunc(ctx, remove)
-	return reader.events, func() {
+	return reader, func() {
 		if stop() {
 			remove()
 		}
@@ -157,22 +188,39 @@ func (s *sessionPreviews) end(id identity.ItemID, reason string) {
 	}
 }
 
-func (r *previewReader) offer(child bool, part Preview) {
+func (r *PreviewReader) offer(child bool, part Preview) {
 	if child && !r.children {
 		return
 	}
-	// A slow observer can display a complete prefix, never a suffix after a gap.
-	// Freezing one observer must not interrupt delivery to other readers.
 	if part.End != "" {
 		delete(r.next, part.ID)
-	} else if part.Offset != r.next[part.ID] {
+	} else {
+		if part.Offset != r.next[part.ID] {
+			return
+		}
+		if n := len(r.queue); n > 0 {
+			tail := &r.queue[n-1]
+			if tail.part.ID == part.ID && len(tail.text)+len(part.Text) <= maxPreviewBytes {
+				tail.text = append(tail.text, part.Text...)
+				r.next[part.ID] += uint64(len(part.Text))
+				return
+			}
+		}
+	}
+
+	// Overflow freezes the affected prefix. Committed items and terminal
+	// states travel independently and always retire their live projections.
+	const maxQueuedPreviews = 16
+	if len(r.queue) == maxQueuedPreviews {
 		return
 	}
-	select {
-	case r.events <- part:
-		if part.End == "" {
-			r.next[part.ID] = part.Offset + uint64(len(part.Text))
-		}
-	default:
+	if part.End == "" {
+		r.next[part.ID] += uint64(len(part.Text))
+	}
+	text := []byte(part.Text)
+	part.Text = ""
+	r.queue = append(r.queue, queuedPreview{part: part, text: text})
+	if len(r.queue) == 1 {
+		r.ready <- struct{}{}
 	}
 }
