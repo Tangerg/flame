@@ -79,7 +79,12 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await git("commit", "--quiet", "-m", "source baseline");
 
     const namespace = fixture.discovery.scope;
-    const send = async (method: WireMethodName, params: unknown, key: string) => {
+    const send = async (
+      method: WireMethodName,
+      params: unknown,
+      key: string,
+      expected: "done" | "failed" = "done",
+    ) => {
       const response = await fixture.postRPC(method, params, {
         commandKey: key,
         [HTTP_HEADERS.scope]: namespace,
@@ -88,7 +93,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
       const reply = (await response.json()) as { result?: { value: unknown }; error?: unknown };
       if (reply.result) {
         expect(reply.result).toMatchObject({
-          state: "done",
+          state: expected,
           receipt: { method, key, scope: namespace },
         });
       }
@@ -124,13 +129,13 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await git("config", "status.showUntrackedFiles", "no");
     await writeFile(draft, draftContents);
     const releaseWithDraft = [release[0], release[1], crypto.randomUUID()] as const;
-    const refused = await send(...releaseWithDraft);
+    const refused = await send(...releaseWithDraft, "failed");
     expect(refused).toMatchObject({
-      error: { data: { code: "task_in_use", recorded: true } },
+      result: { state: "failed", failure: { code: "task_in_use", recorded: true } },
     });
     await expect(readFile(draft, "utf8")).resolves.toBe(draftContents);
     await unlink(draft);
-    await expect(send(...releaseWithDraft)).resolves.toEqual(refused);
+    await expect(send(...releaseWithDraft, "failed")).resolves.toEqual(refused);
 
     const released = await send(...release);
     expect(released).toEqual({
@@ -1588,6 +1593,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(fixture.client.hooks.list({ workspaceId })).resolves.toMatchObject({
       trusted: false,
     });
+    const sources = await fixture.client.guidance.list({ workspaceId }).autoPagingToArray();
+    const first = await fixture.client.guidance.list({ workspaceId, limit: 1 });
+    if (!first.next) throw new Error("the workspace has no instruction cascade");
+    expect(first.items).toEqual(sources.slice(0, 1));
+    await writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "updated workspace instructions\n");
+    const rest = await fixture.client.guidance
+      .list({ workspaceId, cursor: first.next })
+      .autoPagingToArray();
+    expect(rest.map(({ path }) => path)).toEqual(sources.slice(1).map(({ path }) => path));
+    expect(rest.at(-1)?.version).not.toEqual(sources.at(-1)?.version);
     await writeFile(join(workspaceRoot, ".flame", "AGENTS.md"), "a".repeat(32 * 1024));
     await expect(fixture.client.guidance.list({ workspaceId })).rejects.toMatchObject({
       data: { code: "prompt_source_too_large" },

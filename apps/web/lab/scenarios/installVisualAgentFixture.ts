@@ -263,12 +263,49 @@ function visualSession(
 }
 
 function visualAgentRuntimeGateway(
+  state: VisualAgentState,
   snapshot: RuntimeAgentSessionSnapshot,
   initial: AgentSessionSummary,
   sessions: Map<string, AgentSessionSummary>,
   runtimeClient: () => FlameClient,
 ): AgentRuntimeGateway {
+  const pending = new EventTarget();
+  // A newly opened scene represents a different command. The real editor
+  // retains previous delivery markers across page reloads.
+  let rollback =
+    state === "recovery" ? { key: crypto.randomUUID(), draftId: crypto.randomUUID() } : undefined;
   return {
+    startInWorkspace: async () => {
+      throw new Error("The visual fixture cannot dispatch a run");
+    },
+    pendingStarts: () => [],
+    pendingHistory(sessionId) {
+      if (!rollback || sessionId !== initial.id) return [];
+      const { key, draftId } = rollback;
+      return [
+        {
+          key,
+          kind: "rollback",
+          historyId: "history_52785eaa-8565-4272-9248-3c706b514665",
+          runId: "run_0c28a918-5c5b-46ab-b078-48c739d92835",
+          scope: "history",
+          recover: async () => ({
+            draftId,
+            userInput: [
+              { kind: "text", text: "Review the last change and keep the existing tests." },
+            ],
+            acknowledge() {
+              rollback = undefined;
+              pending.dispatchEvent(new Event("change"));
+            },
+          }),
+        },
+      ];
+    },
+    subscribePending(notify) {
+      pending.addEventListener("change", notify);
+      return () => pending.removeEventListener("change", notify);
+    },
     createSession: async ({ cwd, workspaceId, projectId }) => {
       if (workspaceId && workspaceId !== initial.workspace.id)
         throw new Error("This scenario has no task workspaces");
@@ -329,6 +366,7 @@ function visualAgentRuntimeGateway(
       return id;
     },
     loadSessionSnapshot: async (sessionId) => ({
+      cursor: `visual_${sessionId}`,
       snapshot: projectRuntimeAgentSnapshot(snapshot),
       projectAssociatedSharedMaterial: (shared) => shared,
     }),
@@ -340,7 +378,7 @@ function visualAgentRuntimeGateway(
     },
     loadSessionUsage: async () => VISUAL_USAGE.totals,
     rollbackSession: async ({ runId, scope, openingItemId }) => {
-      if (scope === "files") return { recovered: false };
+      if (scope === "files") return {};
       const opening = [...(snapshot.earlierPage?.items ?? []), ...snapshot.items].find(
         (value) =>
           value.runId === runId &&
@@ -352,7 +390,6 @@ function visualAgentRuntimeGateway(
       return {
         draftId: "visual_" + opening.id,
         userInput: await openingDraft(runtimeClient(), opening.body.blocks),
-        recovered: false,
       };
     },
     prepareSteer: async (_sessionId, _historyId, runId, input) => () => {
@@ -602,7 +639,7 @@ export async function installVisualAgentFixture(
   installVisualRuntimeServiceStatusPort(visual, state === "runtime-down" ? "unavailable" : "ready");
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
-    runtime: visualAgentRuntimeGateway(snapshot, initial, sessions, runtimeClient),
+    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient),
   };
 
   visual.agent.sessions.store.setState({

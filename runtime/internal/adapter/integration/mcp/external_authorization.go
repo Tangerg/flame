@@ -30,7 +30,7 @@ func (c *ExternalConnector) AdmitProbe(ctx context.Context) (mcpserver.Source, f
 	return source, func() error { return u.lease.Close() }, nil
 }
 
-func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, receipt operation.ReplayClaim) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
+func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpserver.Server, id mcpapp.AuthorizationAttemptID, submission operation.WorkflowSubmission) (settlement *mcpapp.AuthorizationStartSettlement, returned error) {
 	u, err := c.acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -50,11 +50,11 @@ func (c *ExternalConnector) StartAuthorization(ctx context.Context, server mcpse
 	if err != nil {
 		return nil, err
 	}
-	pending := mcpapp.PendingAuthorizationStart{Intent: intent, Receipt: receipt}
+	pending := mcpapp.PendingAuthorizationStart{Intent: intent, Receipt: submission.Receipt}
 	if err := c.vault.PrepareAuthorizationStart(ctx, pending); err != nil {
 		return nil, err
 	}
-	return c.settleAuthorizationStart(ctx, u, pending, false)
+	return c.settleAuthorizationStart(submission.Dispatch(), u, pending, false)
 }
 
 func (c *ExternalConnector) prepareAuthorizationStart(ctx context.Context, u *connectorUse, server mcpserver.Server, id mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationIntent, error) {

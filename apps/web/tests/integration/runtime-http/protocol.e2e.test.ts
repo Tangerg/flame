@@ -17,6 +17,7 @@ import {
   asSessionId,
   createSidecarClient,
   createHttpTransport,
+  contentDigest,
   createMutationSettler,
   mutationSettlementIsUnknown,
 } from "@flame/runtime-client";
@@ -49,7 +50,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
 
   it("checks public information before sending saved credentials to a different revision", async () => {
     const paths: string[] = [];
-    const client = createFlameClient(
+    const connect = () =>
       createHttpTransport({
         baseUrl: fixture.baseUrl,
         expectedScope: fixture.discovery.scope,
@@ -64,11 +65,45 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           const info = (await response.json()) as object;
           return Response.json({ ...info, revision: "unknown" }, { headers: response.headers });
         },
-      }),
-    );
+      });
+    const client = createFlameClient(connect());
     onTestFinished(() => client.close());
     await expect(client.sessions.list()).rejects.toBeInstanceOf(RpcProtocolError);
     expect(paths).toEqual([HTTP_ENDPOINTS.info.path]);
+
+    const storage = new MemoryMutationStorage();
+    const upload = createFlameClient(connect(), {
+      mutationStorage: storage,
+      capabilities: () => fixture.discovery,
+    });
+    onTestFinished(() => upload.close());
+    await expect(
+      upload.content.stage({
+        purpose: "restore",
+        mediaType: "application/json",
+        data: new TextEncoder().encode("{}"),
+      }),
+    ).rejects.toBeInstanceOf(RpcProtocolError);
+    expect(paths).toEqual([HTTP_ENDPOINTS.info.path, HTTP_ENDPOINTS.info.path]);
+    expect(upload.content.pending()).toEqual([]);
+    expect(storage.size).toBe(0);
+  });
+
+  it("binds original keys to explicit field presence without binding object order", async () => {
+    const commandKey = crypto.randomUUID();
+    const title = "Presence is part of command identity";
+    const create = async (params: unknown) =>
+      (await fixture.postRPC("sessions.create", params, { commandKey })).json();
+    const original = await create({ title, workspaceId: fixture.workspaceId });
+    expect(original).toMatchObject({ result: { state: "done", receipt: { key: commandKey } } });
+    expect(await create({ workspaceId: fixture.workspaceId, title })).toEqual(original);
+    for (const isolated of [false, true]) {
+      expect(await create({ title, workspaceId: fixture.workspaceId, isolated })).toMatchObject({
+        error: { data: { code: "key_conflict" } },
+      });
+    }
+    const lookup = await fixture.client.commands.get({ key: commandKey });
+    expect(original).toHaveProperty("result", lookup.decision);
   });
 
   it("recovers a staged upload through a second authenticated connection", async () => {
@@ -82,12 +117,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     onTestFinished(async () => {
       await Promise.all([original.close(), next.close()]);
     });
+    const data = new TextEncoder().encode('{"title":"snapshot"}');
     const upload = {
+      scope: fixture.discovery.scope,
+      sha256: await contentDigest(data),
       key: crypto.randomUUID(),
       purpose: "restore" as const,
       name: "trial ②.json",
       mediaType: "application/json",
-      data: new TextEncoder().encode('{"title":"snapshot"}'),
+      data,
     };
     const first = await original.content.stage(upload);
     const retry = await next.content.stage(upload);
@@ -107,6 +145,70 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       status: 409,
     });
   });
+
+  it("locates an upload without persisting its bytes and reads a retained response past the replay window", async () => {
+    const storage = new MemoryMutationStorage();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const dispatched: string[] = [];
+    let accepted: unknown;
+    let drop = true;
+    const connect = () =>
+      createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          localToken: fixture.localToken,
+          fetch: async (url, init) => {
+            const response = await fetch(url, init);
+            const key = new Headers(init?.headers).get(HTTP_HEADERS.idempotencyKey);
+            if (!key) return response;
+            dispatched.push(key);
+            if (drop) {
+              drop = false;
+              accepted = await response.json();
+              throw new Error("upload acknowledgement lost after staging");
+            }
+            return response;
+          },
+        }),
+        { mutationStorage: storage, capabilities: () => fixture.discovery },
+      );
+    const first = connect();
+    let cold: FlameClient | undefined;
+    const plaintext = "Private archive source material";
+    const upload = {
+      purpose: "restore" as const,
+      mediaType: "application/json",
+      name: "private-archive-label.json",
+      data: new TextEncoder().encode(plaintext),
+    };
+    try {
+      await expect(first.content.stage(upload)).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(dispatched).toHaveLength(1);
+      expect(storage.size).toBe(1);
+      const stored = JSON.stringify(storage.snapshot());
+      expect(stored).not.toContain(plaintext);
+      expect(stored).not.toContain(upload.name);
+      expect(stored).not.toContain(Buffer.from(upload.data).toString("base64"));
+      await first.close();
+      now += fixture.discovery.limits.receiptMs + 100;
+      cold = connect();
+      expect(cold.content.pending()).toEqual([
+        { namespace: fixture.discovery.scope, idempotencyKey: dispatched[0] },
+      ]);
+      const recovered = await cold.content.stage({ ...upload, data: upload.data.slice() });
+      expect(recovered).toEqual(accepted);
+      expect(dispatched).toHaveLength(1);
+      expect(storage.size).toBe(0);
+      const distinct = await cold.content.stage({ ...upload, name: "another.json" });
+      expect(distinct.receipt.key).not.toBe(dispatched[0]);
+      expect(dispatched).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+      await cold?.close();
+      await first.close();
+    }
+  }, 30000);
 
   it("keeps incoming notifications and ambiguous envelopes out of command delivery", async () => {
     const sessionIds = async () =>

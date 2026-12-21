@@ -93,7 +93,7 @@ func catalogTopics(resource invalidation.Resource) []protocol.TopicName {
 	case invalidation.Components:
 		return []protocol.TopicName{protocol.TopicComponents}
 	case invalidation.Projects:
-		return []protocol.TopicName{protocol.TopicProjects, protocol.TopicBackground}
+		return []protocol.TopicName{protocol.TopicProjects, protocol.TopicBackground, protocol.TopicSessions}
 	case invalidation.TaskWorktrees:
 		return []protocol.TopicName{protocol.TopicTasks, protocol.TopicWorkspaces}
 	default:

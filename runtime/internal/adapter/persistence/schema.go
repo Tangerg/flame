@@ -20,38 +20,16 @@ import (
 // Canonical postorder places the owning Run last in every parked or accepted tree.
 const pendingRootRunSQL = `json_extract(pending, '$.continuations[#-1].runId')`
 
-func modelInvocationStatePredicate(logical []modelref.InvocationState, physical []modelref.InvocationState) string {
-	quote := func(values []string) string { return "'" + strings.Join(values, "','") + "'" }
-	left := make([]string, len(logical))
-	for i, state := range logical {
-		left[i] = string(state)
+func invocationStates(states ...modelref.InvocationState) string {
+	values := make([]string, len(states))
+	for i, state := range states {
+		values[i] = string(state)
 	}
-	right := make([]string, len(physical))
-	for i, state := range physical {
-		right[i] = string(state)
-	}
-	return fmt.Sprintf("((endpoint_json IS NULL AND state IN (%s)) OR (endpoint_json IS NOT NULL AND state IN (%s)))", quote(left), quote(right))
+	return "state IN ('" + strings.Join(values, "','") + "')"
 }
 
-func startedModelInvocationPredicate() string {
-	return modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationStarted}, []modelref.InvocationState{modelref.InvocationStarted})
-}
-
-func endpointResponseStates() []modelref.InvocationState {
-	var states []modelref.InvocationState
-	for _, rule := range modelref.EndpointEvidenceRules() {
-		if rule.Response {
-			states = append(states, rule.State)
-		}
-	}
-	return states
-}
-
-func modelInvocationLatencyColumn() string {
-	return "first_output_latency_millis INTEGER CHECK (first_output_latency_millis IS NULL OR (" +
-		modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationCompleted, modelref.InvocationFailed}, endpointResponseStates()) +
-		" AND first_output_latency_millis >= 0))"
-}
+const retireAttemptContent = `UPDATE model_attempts SET endpoint_json=NULL,outcome_evidence=NULL,endpoint_failure='',segment_id=NULL`
+const retireSessionAttemptContent = retireAttemptContent + ` WHERE session_id=OLD.id AND run_id IS NULL AND endpoint_json IS NOT NULL;`
 
 func currentSchema() []string {
 	firstExactInteger := exactint.First().Value()
@@ -217,7 +195,7 @@ func currentSchema() []string {
 		`CREATE TRIGGER IF NOT EXISTS retain_background_settlement BEFORE DELETE ON runs
  BEGIN
  UPDATE project_background_runs SET retired_outcome=OLD.outcome,retired_ending=OLD.ending,
- retired_effects=OLD.unresolved_effects,retired_finished_at=OLD.finished_at WHERE run_id=OLD.run_id;
+ retired_effects=OLD.unresolved_effects,retired_finished_at=OLD.finished_at WHERE run_id=OLD.run_id AND retired_finished_at IS NULL;
  END`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_session_active
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
@@ -238,43 +216,61 @@ func currentSchema() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_commit
 			ON runs(commit_id) WHERE commit_id != ''`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS model_invocations (
-			logical_request TEXT CHECK (logical_request IS NULL OR json_valid(logical_request)),
-			logical_purpose TEXT CHECK (logical_purpose IS NULL OR logical_purpose IN ('%[2]s','%[3]s')),
-			call_id     TEXT    PRIMARY KEY,
-			session_id  TEXT REFERENCES sessions(id) ON DELETE CASCADE,
-			run_id      TEXT,
-			segment_id  TEXT,
-			state       TEXT    NOT NULL,
-			started_at  INTEGER NOT NULL,
+			logical_request TEXT NOT NULL CHECK (json_valid(logical_request)),
+			logical_purpose TEXT NOT NULL CHECK (logical_purpose IN ('%[1]s','%[2]s')),
+			call_id TEXT PRIMARY KEY,
+			session_id TEXT NOT NULL,
+			run_id TEXT NOT NULL,
+			segment_id TEXT NOT NULL,
+			state TEXT NOT NULL CHECK (%[3]s),
+			started_at INTEGER NOT NULL,
 			finished_at INTEGER,
-			%[1]s,
-			endpoint_json TEXT CHECK (endpoint_json IS NULL OR json_valid(endpoint_json)),
-			endpoint_failure TEXT NOT NULL DEFAULT '',
-			endpoint_project_id TEXT CHECK (endpoint_project_id IS NULL OR endpoint_json IS NOT NULL),
-			endpoint_cost_nano_usd INTEGER CHECK (endpoint_cost_nano_usd IS NULL OR (endpoint_cost_nano_usd >= 0 AND endpoint_json IS NOT NULL AND outcome_evidence IS NOT NULL)),
-			outcome_evidence TEXT CHECK (outcome_evidence IS NULL OR (%[6]s AND json_valid(outcome_evidence) AND json_type(outcome_evidence) = 'object')),
+			first_output_latency_millis INTEGER CHECK (first_output_latency_millis IS NULL OR (%[4]s AND first_output_latency_millis >= 0)),
+			outcome_evidence TEXT CHECK (outcome_evidence IS NULL OR (%[4]s AND json_valid(outcome_evidence) AND json_type(outcome_evidence) = 'object')),
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE,
+			CHECK ((state='%[5]s') = (finished_at IS NULL) AND (finished_at IS NULL OR finished_at >= started_at))
+		)`, run.ModelConversation, run.ModelIndependent, invocationStates(modelref.InvocationState("").Values()...),
+			invocationStates(modelref.InvocationCompleted, modelref.InvocationFailed), modelref.InvocationStarted),
+		`CREATE INDEX IF NOT EXISTS idx_model_invocations_trajectory ON model_invocations(run_id, started_at DESC, call_id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_invocations_session ON model_invocations(session_id, started_at, call_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_invocations_open ON model_invocations(state) WHERE finished_at IS NULL`,
+		// A physical attempt owns its original accounting dimensions. Only the
+		// request and response belong to the removable history.
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS model_attempts (
+			call_id TEXT PRIMARY KEY,
+			caller_id TEXT NOT NULL UNIQUE,
+			open_digest TEXT,
+			origin TEXT NOT NULL,
+			provider TEXT NOT NULL,
+			model TEXT NOT NULL,
+			session_id TEXT,
+			run_id TEXT,
+			segment_id TEXT,
+			endpoint_project_id TEXT,
+			state TEXT NOT NULL CHECK (%[1]s),
+			started_at INTEGER NOT NULL,
+			finished_at INTEGER,
+			tokens TEXT CHECK (tokens IS NULL OR (json_valid(tokens) AND json_type(tokens)='object')),
+			endpoint_cost_nano_usd INTEGER CHECK (endpoint_cost_nano_usd IS NULL OR (endpoint_cost_nano_usd >= 0 AND tokens IS NOT NULL)),
+			endpoint_json TEXT CHECK (endpoint_json IS NULL OR (json_valid(endpoint_json) AND json_extract(endpoint_json,'$.kind') IN ('%[2]s','%[3]s'))),
+			outcome_evidence TEXT CHECK (outcome_evidence IS NULL OR (%[4]s AND json_valid(outcome_evidence) AND json_type(outcome_evidence) = 'object')),
+			endpoint_failure TEXT NOT NULL DEFAULT '',
 			CHECK (run_id IS NULL OR session_id IS NOT NULL),
-			CHECK (endpoint_json IS NULL OR json_extract(endpoint_json,'$.kind') IN ('%[4]s', '%[5]s')),
-			CHECK (endpoint_json IS NOT NULL OR (session_id IS NOT NULL AND run_id IS NOT NULL AND segment_id IS NOT NULL AND logical_purpose IS NOT NULL AND logical_request IS NOT NULL)),
-			CHECK (%[7]s),
-			CHECK ((%[8]s AND finished_at IS NULL) OR (NOT %[8]s AND finished_at IS NOT NULL AND finished_at >= started_at))
-		)`,
-			modelInvocationLatencyColumn(),
-			run.ModelConversation.String(), run.ModelIndependent.String(),
-			modelref.EndpointChat, modelref.EndpointEmbedding,
-			modelInvocationStatePredicate([]modelref.InvocationState{modelref.InvocationCompleted, modelref.InvocationFailed}, endpointResponseStates()),
-			modelInvocationStatePredicate(modelref.InvocationState("").Values(), modelref.InvocationState("").Values()),
-			startedModelInvocationPredicate(),
-		),
-		`CREATE INDEX IF NOT EXISTS idx_model_invocations_trajectory
-			ON model_invocations(run_id, started_at DESC, call_id DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_model_invocations_session
-			ON model_invocations(session_id, started_at, call_id) WHERE session_id IS NOT NULL`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_model_endpoint_parent ON model_invocations(json_extract(endpoint_json,'$.caller.id')) WHERE endpoint_json IS NOT NULL`,
-		`CREATE INDEX IF NOT EXISTS idx_model_endpoint_ancestry ON model_invocations(json_extract(endpoint_json,'$.caller.parent'),started_at DESC,call_id DESC) WHERE endpoint_json IS NOT NULL`,
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_model_invocations_open
-			ON model_invocations(state) WHERE %s`, startedModelInvocationPredicate()),
+			CHECK ((open_digest IS NULL) = (finished_at IS NOT NULL)),
+			CHECK (endpoint_json IS NOT NULL OR (outcome_evidence IS NULL AND endpoint_failure='')),
+			CHECK ((state='%[5]s') = (finished_at IS NULL) AND (finished_at IS NULL OR finished_at >= started_at))
+		)`, invocationStates(modelref.InvocationState("").Values()...), modelref.EndpointChat, modelref.EndpointEmbedding,
+			invocationStates(modelref.InvocationCompleted, modelref.InvocationFailed), modelref.InvocationStarted),
+		`CREATE INDEX IF NOT EXISTS idx_attempts_run ON model_attempts(run_id) WHERE endpoint_json IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_attempts_session ON model_attempts(session_id,started_at,call_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_attempts_time ON model_attempts(started_at,call_id)`,
+		`CREATE VIEW IF NOT EXISTS visible_model_attempts AS SELECT * FROM model_attempts WHERE endpoint_json IS NOT NULL`,
+		`CREATE TRIGGER IF NOT EXISTS retire_run_attempts BEFORE DELETE ON runs BEGIN ` +
+			retireAttemptContent + ` WHERE run_id=OLD.run_id AND endpoint_json IS NOT NULL; END`,
+		`CREATE TRIGGER IF NOT EXISTS retire_session_attempts BEFORE DELETE ON sessions BEGIN ` +
+			retireSessionAttemptContent + ` END`,
+		`CREATE TRIGGER IF NOT EXISTS replace_session_attempts AFTER UPDATE OF history_id ON sessions
+			WHEN OLD.history_id <> NEW.history_id BEGIN ` + retireSessionAttemptContent + ` END`,
 		`CREATE TABLE IF NOT EXISTS installed_tool_callers (call_id TEXT PRIMARY KEY, caller_json TEXT NOT NULL CHECK(json_valid(caller_json)))`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_installed_tool_caller BEFORE UPDATE ON installed_tool_callers BEGIN SELECT RAISE(ABORT,'installed Tool caller is immutable'); END`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS tool_invocations (
@@ -317,13 +313,14 @@ func currentSchema() []string {
 			ON tool_invocations(call_id) WHERE result_digest IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
 			ON tool_invocations(source_message_seq) WHERE source_message_seq IS NOT NULL`,
-		fmt.Sprintf(`CREATE TRIGGER IF NOT EXISTS require_settled_model_invocations
+		`CREATE TRIGGER IF NOT EXISTS require_settled_model_invocations
 			BEFORE UPDATE OF outcome ON runs
 			WHEN OLD.outcome = '' AND NEW.outcome != ''
-			 AND EXISTS (SELECT 1 FROM model_invocations WHERE run_id = NEW.run_id AND %s)
+			 AND (EXISTS (SELECT 1 FROM model_invocations WHERE run_id = NEW.run_id AND finished_at IS NULL)
+              OR EXISTS (SELECT 1 FROM model_attempts WHERE run_id=NEW.run_id AND finished_at IS NULL))
 			BEGIN
 				SELECT RAISE(ABORT, 'model invocations must settle before run terminalization');
-			END`, startedModelInvocationPredicate()),
+			END`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS child_run_start_reservations (
 			member_id  TEXT PRIMARY KEY,
 			run_id     TEXT NOT NULL UNIQUE,
@@ -680,6 +677,7 @@ func currentSchema() []string {
 		`INSERT OR IGNORE INTO runtime_identity(id) VALUES (1)`,
 		`CREATE TABLE IF NOT EXISTS staged_content (
 			ref TEXT PRIMARY KEY NOT NULL,
+			session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
 			principal TEXT NOT NULL,
 			purpose TEXT NOT NULL,
 			media_type TEXT NOT NULL,
@@ -695,6 +693,7 @@ func currentSchema() []string {
 			method       TEXT NOT NULL,
 			request_id   TEXT NOT NULL,
 			decided_at   INTEGER NOT NULL,
+			settlement_owner TEXT NOT NULL DEFAULT 'local' CHECK(settlement_owner IN ('local','plan','workflow')),
 			plugin_id    TEXT UNIQUE REFERENCES plugin_commands(id),
 			payload      BLOB,
 			expires_at   INTEGER,
@@ -781,20 +780,48 @@ func currentSchema() []string {
 			ON executor_checkpoint_resource_references(installation_id)`,
 		pendingBindingDigestsSchema(),
 		pendingReleaseReferencesSchema(),
-		// Deliberately not foreign-keyed: feedback may reference runtime records that were
-		// already cleaned up.
+		// A retained item keeps its annotations across rollbacks. Reusing an
+		// archived ID must never resurrect a deleted item's observations.
 		`CREATE TABLE IF NOT EXISTS session_annotations (
 			command_id TEXT PRIMARY KEY NOT NULL,
 			installation TEXT NOT NULL, release TEXT NOT NULL, contribution TEXT NOT NULL, contract TEXT NOT NULL,
 			session_id TEXT NOT NULL, run_id TEXT NOT NULL, item_id TEXT NOT NULL,
             history_id TEXT NOT NULL, digest TEXT NOT NULL, contract_digest TEXT NOT NULL,
-            author TEXT NOT NULL, supersedes_id TEXT UNIQUE REFERENCES session_annotations(command_id),
+            author TEXT NOT NULL CHECK(json_valid(author)), supersedes_id TEXT UNIQUE REFERENCES session_annotations(command_id),
             position TEXT NOT NULL CHECK(json_valid(position)),
             content TEXT NOT NULL CHECK(json_valid(content)),
-			created_at_ns INTEGER NOT NULL
+			created_at_ns INTEGER NOT NULL,
+			FOREIGN KEY (item_id,session_id) REFERENCES history_items(item_id,session_id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_session ON session_annotations(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_run ON session_annotations(run_id)`,
+		// Project every source into one monotonic item revision in its
+		// owner's transaction. Counting unresolved effects could go backwards.
+		`CREATE TRIGGER IF NOT EXISTS revise_annotated_item AFTER INSERT ON session_annotations BEGIN
+			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.item_id;
+		END`,
+		`CREATE TRIGGER IF NOT EXISTS revise_observed_inputs AFTER UPDATE OF outcome_evidence ON model_attempts
+		 WHEN OLD.outcome_evidence IS NULL AND NEW.outcome_evidence IS NOT NULL BEGIN
+			UPDATE history_items SET revision=revision+1 WHERE item_id IN
+				(SELECT item_id FROM session_inputs WHERE applied_call_id=NEW.caller_id AND run_id=NEW.run_id);
+		END`,
+		`CREATE TRIGGER IF NOT EXISTS revise_settled_inputs AFTER UPDATE OF finished_at ON runs
+		 WHEN OLD.finished_at=0 AND NEW.finished_at!=0 BEGIN
+			UPDATE history_items SET revision=revision+1 WHERE item_id IN
+				(SELECT i.item_id FROM session_inputs i WHERE i.run_id=NEW.run_id AND NOT EXISTS
+				 (SELECT 1 FROM visible_model_attempts m WHERE m.caller_id=i.applied_call_id AND m.run_id=i.run_id AND m.outcome_evidence IS NOT NULL));
+		END`,
+		`CREATE TRIGGER IF NOT EXISTS revise_parent_item AFTER INSERT ON runs WHEN NEW.spawned_by_item_id!='' BEGIN
+			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.spawned_by_item_id;
+		END`,
+		`CREATE TRIGGER IF NOT EXISTS revise_effect_items AFTER UPDATE OF unresolved_effects ON runs
+		 WHEN OLD.unresolved_effects!=NEW.unresolved_effects BEGIN
+			UPDATE history_items SET revision=revision+1 WHERE item_id IN (
+				SELECT item_id FROM tool_invocations WHERE run_id=NEW.run_id AND call_id IN (
+					SELECT value ->> '$.effectId' FROM json_each(OLD.unresolved_effects)
+					UNION SELECT value ->> '$.effectId' FROM json_each(NEW.unresolved_effects)
+				));
+		END`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_item ON session_annotations(item_id)`,
 	}
 

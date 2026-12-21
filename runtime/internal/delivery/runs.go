@@ -18,12 +18,12 @@ const (
 )
 
 func registerRuns(registry *Registry) {
-	registry.query(MethodMeta{Name: InvocationsAttempts, GoName: "ListAttempts", Errors: []error{protocol.ErrCapabilityUnavailable}}, (*Handler).ListAttempts)
-	registry.query(MethodMeta{Name: InvocationsList, GoName: "ListInvocations", Errors: []error{protocol.ErrNotFound, protocol.ErrCapabilityUnavailable}}, (*Handler).ListInvocations)
+	registry.query(MethodMeta{Name: InvocationsAttempts, GoName: "ListAttempts", Errors: []protocol.ProblemKind{protocol.ErrCapabilityUnavailable}}, (*Handler).ListAttempts)
+	registry.query(MethodMeta{Name: InvocationsList, GoName: "ListInvocations", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrCapabilityUnavailable}}, (*Handler).ListInvocations)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsStart, GoName: "StartRun",
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrConditionStale,
 			protocol.ErrCapabilityUnavailable, protocol.ErrSessionBusy,
 			protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrModelUnavailable,
@@ -35,7 +35,7 @@ func registerRuns(registry *Registry) {
 	registry.runCommand(MethodMeta{
 		Name: RunsRespond, GoName: "RespondRun",
 		Acknowledgement: []AcknowledgementMatch{{Request: "rootRunId", Result: "rootRunId", Compare: AcknowledgementEcho}, {Request: "input", Result: "delivery", Compare: AcknowledgementPresence}},
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged,
 			protocol.ErrCapabilityUnavailable, protocol.ErrPreviewChanged, protocol.ErrPreviewExpired,
 			protocol.ErrRunFinished, protocol.ErrRunStopping, protocol.ErrAnswersIncomplete,
@@ -47,7 +47,7 @@ func registerRuns(registry *Registry) {
 	registry.command(MethodMeta{
 		Name: RunsCancel, GoName: "CancelRun",
 		Acknowledgement: []AcknowledgementMatch{{Request: "runId", Result: "runId", Compare: AcknowledgementEcho}},
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged,
 			protocol.ErrCapabilityUnavailable, protocol.ErrRunNotCancellable,
 		}, Result: reflect.TypeFor[*protocol.Cancellation](),
@@ -56,7 +56,7 @@ func registerRuns(registry *Registry) {
 	registry.runCommand(MethodMeta{
 		Name: RunsSteer, GoName: "SteerRun",
 		Acknowledgement: []AcknowledgementMatch{{Request: "rootRunId", Result: "rootRunId", Compare: AcknowledgementEcho}},
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged,
 			protocol.ErrCapabilityUnavailable, protocol.ErrRunWaiting, protocol.ErrRunFinished,
 			protocol.ErrRunStopping, protocol.ErrInputInvalid,
@@ -65,12 +65,12 @@ func registerRuns(registry *Registry) {
 
 	registry.query(MethodMeta{
 		Name: RunsGet, GoName: "GetRun",
-		Errors: []error{protocol.ErrHistoryChanged, protocol.ErrNotFound, protocol.ErrCapabilityUnavailable},
+		Errors: []protocol.ProblemKind{protocol.ErrHistoryChanged, protocol.ErrNotFound, protocol.ErrCapabilityUnavailable},
 	}, (*Handler).GetRun)
 
 	registry.query(MethodMeta{
 		Name: RunsList, GoName: "ListRuns",
 		CapabilityRules: append(descendantsRequireChildRuns("includeChildren"), CapabilityRule{When: []FieldCondition{{Field: "parentRunId", Operator: OperatorPresent}}, Requires: []string{protocol.FeatureChildRuns}}),
-		Errors:          []error{protocol.ErrHistoryChanged, protocol.ErrNotFound},
+		Errors:          []protocol.ProblemKind{protocol.ErrHistoryChanged, protocol.ErrNotFound},
 	}, (*Handler).ListRuns)
 }

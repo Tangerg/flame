@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -252,7 +253,7 @@ func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executable
 	t.Setenv("FLAME_BASEURL", providerURL)
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ(), executables...)
-	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)

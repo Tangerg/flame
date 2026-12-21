@@ -87,7 +87,7 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 
 	childRunID := ""
-	for _, item := range observed.Items {
+	for _, item := range observed.Items.Data {
 		if item.RunID == started.RunID {
 			for _, id := range item.Body.ChildIDs {
 				childRunID = id
@@ -95,7 +95,7 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 		}
 	}
 	if childRunID == "" {
-		t.Fatalf("no child Run appeared in %d items", len(observed.Items))
+		t.Fatalf("no child Run appeared in %d items", len(observed.Items.Data))
 	}
 	steer.RootRunID = childRunID
 	options.IdempotencyKey = "steer-rejected-child-run"

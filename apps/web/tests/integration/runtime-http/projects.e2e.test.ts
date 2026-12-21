@@ -327,6 +327,42 @@ describe("Go Runtime with an empty plugin distribution", () => {
     expect((await fixture.client.sessions.list()).items).toEqual([session.card]);
   });
 
+  it("invalidates existing openings and rejects new roots in an archived Project", async () => {
+    const { client } = fixture;
+    const project = await client.projects.create({ name: "Archive admission" });
+    const opening = { projectId: project.id, workspaceId: fixture.workspaceId };
+    const { card } = await client.sessions.create(opening);
+    const sessionId = asSessionId(card.session.id);
+    const existing = await fixture.startTarget(sessionId);
+    const { events } = await watchCatalog(client, { topics: [{ name: "sessions", sessionId }] });
+    const archived = await client.projects.update({
+      projectId: project.id,
+      version: project.version,
+      archived: true,
+    });
+    await nextSingleSessionChange(events, "sessions", sessionId);
+    const current = await client.sessions.get(sessionId);
+    expect(current.current.start).toMatchObject({ allowed: false, reason: "binding_invalid" });
+    expect(current.current.start).not.toHaveProperty("condition");
+    const input = [{ kind: "text" as const, text: "must stay unstarted" }];
+    for (const target of [existing, { kind: "new" as const, opening }]) {
+      await expect(client.runs.start({ target, input })).rejects.toMatchObject({
+        data: { code: "binding_invalid" },
+      });
+    }
+    expect((await client.runs.list({ sessionId })).items).toEqual([]);
+    await client.projects.update({
+      projectId: project.id,
+      version: archived.version,
+      archived: false,
+    });
+    const reopened = await fixture.startTarget(sessionId);
+    expect(reopened.condition).not.toEqual(existing.condition);
+    await expect(client.runs.start({ target: existing, input })).rejects.toMatchObject({
+      data: { code: "condition_stale" },
+    });
+  }, 30000);
+
   it("observes a Project once when it moves between active and archived", async () => {
     const project = await fixture.client.projects.create({ name: "Archive during a catalog read" });
     const activeRead = Promise.withResolvers<void>();

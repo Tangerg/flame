@@ -1,3 +1,6 @@
+import { FrameError } from "@frame/sdk";
+import { mutationSettlementIsUnknown, type FlameClient } from "@flame/runtime-client";
+import type { AcquireComponentRequest } from "@flame/runtime-client/wire";
 import { closeFailure, type Lifetime, type CloseOutcome } from "@frame/sdk/lifetime";
 
 // Frame owns admission and settlement. The Runtime command owns its identity and retry.
@@ -20,6 +23,61 @@ export function trackComponentWork<P extends Promise<unknown>>(
   });
   if (failure) throw failure.error;
   return original;
+}
+
+// The owner signal survives the mount, so Frame can accept the original
+// grant even if its caller disappears. A new grant would owe a second proof.
+export async function acquireComponent(
+  channel: () => FlameClient,
+  namespace: string,
+  request: AcquireComponentRequest,
+  credential: string,
+  signal: AbortSignal,
+) {
+  const idempotencyKey = crypto.randomUUID();
+  const acquire = () => channel().host.acquire(request, { credential, idempotencyKey, signal });
+  try {
+    return await acquire();
+  } catch (error) {
+    if (!mutationSettlementIsUnknown(error)) throw error;
+    try {
+      const evidence = await channel().commands.get(
+        { key: idempotencyKey, includeResult: false },
+        signal,
+      );
+      const { receipt } = evidence;
+      if (
+        evidence.key !== idempotencyKey ||
+        (receipt &&
+          (receipt.key !== idempotencyKey ||
+            receipt.scope !== namespace ||
+            receipt.method !== "host.acquire"))
+      ) {
+        throw new FrameError(
+          "contract_mismatch",
+          "control receipt does not identify the acquisition",
+        );
+      }
+      if (evidence.state === "retired" || evidence.state === "rejected") throw error;
+      if (evidence.state === "expired")
+        throw new FrameError("reload_required", "control receipt expired");
+      const original = await acquire();
+      if (
+        evidence.state === "accepted" &&
+        !receipt?.refs.some((ref) => ref.type === "Use" && ref.id === original.grant.id)
+      ) {
+        throw new FrameError("contract_mismatch", "Frame returned a different Use");
+      }
+      return original;
+    } catch (cause) {
+      if (cause === error) throw error;
+      throw new FrameError(
+        "reload_required",
+        "the original Realm must clean up an unconfirmed acquisition",
+        { cause },
+      );
+    }
+  }
 }
 
 type Closable = { close(): Promise<CloseOutcome> };

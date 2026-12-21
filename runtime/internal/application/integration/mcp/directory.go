@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, receipt operation.ReplayClaim) error {
+func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, submission operation.WorkflowSubmission) error {
 	id, err := userServer(input.Name)
 	if err != nil {
 		return err
@@ -30,7 +30,7 @@ func (c *Coordinator) CreateServer(ctx context.Context, input ServerInput, recei
 	if err != nil {
 		return err
 	}
-	return c.saveServer(write, srv, receipt)
+	return c.saveServer(write, srv, submission)
 }
 
 type DirectoryTarget struct {
@@ -38,7 +38,7 @@ type DirectoryTarget struct {
 	Version string
 }
 
-func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, patch ServerPatch, receipt operation.ReplayClaim) error {
+func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, patch ServerPatch, submission operation.WorkflowSubmission) error {
 	if patch.Empty() {
 		return fmt.Errorf("%w: update contains no changes", ErrInvalidServerConfiguration)
 	}
@@ -55,16 +55,16 @@ func (c *Coordinator) UpdateServer(ctx context.Context, target DirectoryTarget, 
 	if err != nil {
 		return err
 	}
-	return c.saveServer(write, updated, receipt)
+	return c.saveServer(write, updated, submission)
 }
 
-func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server, receipt operation.ReplayClaim) error {
+func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server, submission operation.WorkflowSubmission) error {
 	if accepted.Enabled {
 		if err := c.connections.CheckLaunch(write.requestCtx, accepted); err != nil {
 			return err
 		}
 	}
-	settlement, err := c.directory.Save(write.requestCtx, accepted, receipt)
+	settlement, err := c.directory.Save(write.requestCtx, accepted, submission)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (c *Coordinator) saveServer(write *mutationScope, accepted mcpserver.Server
 	})
 }
 
-func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, receipt operation.ReplayClaim) error {
+func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, submission operation.WorkflowSubmission) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
@@ -91,7 +91,7 @@ func (c *Coordinator) DeleteServer(ctx context.Context, target DirectoryTarget, 
 		return err
 	}
 	defer release()
-	settlement, err := c.directory.Remove(write.requestCtx, current, receipt)
+	settlement, err := c.directory.Remove(write.requestCtx, current, submission)
 	if err != nil {
 		return err
 	}

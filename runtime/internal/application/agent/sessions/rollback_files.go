@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
@@ -29,7 +30,7 @@ const (
 	resumedAttempt
 )
 
-func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis RestoreBasis) error {
+func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis RestoreBasis, dispatch operation.Dispatch) error {
 	if spec.ToRunID.IsZero() {
 		return errors.New("sessions: file restore requires target Run")
 	}
@@ -74,7 +75,7 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 		attempt = recordingAttempt
 	}
 	c.publishSessionMoved(spec.SessionID)
-	return c.restoreWorkspace(ctx, mutation, boundary, attempt)
+	return c.restoreWorkspace(dispatch(), mutation, boundary, attempt)
 }
 
 func (c *Coordinator) resolveWorkspaceRollbackBoundary(ctx context.Context, spec WorkspaceRollbackSpec) (resolvedRollbackBoundary, error) {

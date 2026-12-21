@@ -51,7 +51,7 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 	if provider, model, configured := role.ProviderModel(); configured {
 		next.Model = &protocol.SessionModel{Provider: provider, Model: model, ReasoningEffort: role.ReasoningEffort()}
 	}
-	saved, err := r.client.SetModelRole(ctx, next, r.commandOptions())
+	saved, err := r.submit(ctx, "models.setRole", next, r.client.SetModelRole)
 	if err != nil {
 		return models.Role{}, classifyError(err)
 	}
@@ -90,7 +90,7 @@ func (r *Connection) Provider(ctx context.Context, id string) (protocol.Provider
 }
 
 func (r *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
-	saved, err := r.client.UpdateProvider(ctx, request, r.commandOptions())
+	saved, err := r.submit(ctx, "providers.update", request, r.client.UpdateProvider)
 	if err != nil {
 		return protocol.Provider{}, classifyError(err)
 	}
@@ -105,7 +105,7 @@ func (r *Connection) TestProvider(ctx context.Context, id string) (protocol.Prob
 	if err != nil {
 		return "", err
 	}
-	result, err := r.client.TestProvider(ctx, protocol.TestProviderRequest{Provider: id, Version: provider.Version}, r.commandOptions())
+	result, err := r.submit(ctx, "providers.test", protocol.TestProviderRequest{Provider: id, Version: provider.Version}, r.client.TestProvider)
 	if err != nil {
 		return "", classifyError(err)
 	}

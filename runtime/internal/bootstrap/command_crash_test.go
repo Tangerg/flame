@@ -65,8 +65,8 @@ type commandCrashStore struct {
 	phase commandCrashPoint
 }
 
-func (s commandCrashStore) Claim(ctx context.Context, claim operation.ReplayClaim) (operation.ReplayRecord, bool, error) {
-	record, claimed, err := s.ReplayStore.Claim(ctx, claim)
+func (s commandCrashStore) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
+	record, claimed, err := s.ReplayStore.Claim(ctx, claim, owner)
 	if err == nil && claimed && s.phase == crashAfterClaim {
 		os.Exit(commandCrashExit)
 	}

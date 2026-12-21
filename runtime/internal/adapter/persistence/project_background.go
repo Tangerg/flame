@@ -20,9 +20,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 	return r.db.write(ctx, func(ctx context.Context) error {
 		db := r.db.connection(ctx)
 		var attached string
-		var archived bool
-		err := db.QueryRowContext(ctx, `SELECT COALESCE(s.project_id, ''), COALESCE(p.archived, 0)
-			FROM sessions s LEFT JOIN projects p ON p.id = s.project_id WHERE s.id = ?`, draft.SessionID).Scan(&attached, &archived)
+		err := db.QueryRowContext(ctx, `SELECT COALESCE(project_id,'') FROM sessions WHERE id=?`, draft.SessionID).Scan(&attached)
 		if err != nil {
 			return err
 		}
@@ -33,7 +31,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 		if err != nil {
 			return err
 		}
-		if archived || !policy.AllowsRun(active, admitted) {
+		if !policy.AllowsRun(active, admitted) {
 			return project.ErrBackgroundCapacity
 		}
 		_, err = db.ExecContext(ctx, `INSERT INTO project_background_runs
@@ -60,7 +58,7 @@ func backgroundAvailability(ctx context.Context, db sqlite.Executor, id identity
 	err = db.QueryRowContext(ctx, `SELECT
 		COUNT(CASE WHEN r.outcome = '' THEN 1 END),
 		COUNT(CASE WHEN b.admitted_at >= ? AND b.admitted_at < ? THEN 1 END)
-		FROM project_background_runs b LEFT JOIN runs r ON r.run_id = b.run_id
+		FROM project_background_runs b LEFT JOIN runs r ON b.retired_finished_at IS NULL AND r.run_id = b.run_id
 		WHERE b.project_id = ?`, start.UnixNano(), end.UnixNano(), id).Scan(&active, &admitted)
 	return policy, active, admitted, err
 }
@@ -81,7 +79,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		query := `SELECT b.installation_id, b.release_digest, b.contribution,b.contract,b.contract_digest, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
  COALESCE(r.state,?), COALESCE(r.outcome,b.retired_outcome),COALESCE(r.ending,b.retired_ending),
  COALESCE(r.unresolved_effects,b.retired_effects),COALESCE(r.finished_at,b.retired_finished_at),b.admitted_at
- FROM project_background_runs b LEFT JOIN runs r ON r.run_id = b.run_id
+ FROM project_background_runs b LEFT JOIN runs r ON b.retired_finished_at IS NULL AND r.run_id = b.run_id
  WHERE b.project_id = ?`
 		args := []any{string(run.Finished), id}
 		if !read.AfterRun.IsZero() {

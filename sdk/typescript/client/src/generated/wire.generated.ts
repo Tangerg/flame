@@ -9,10 +9,10 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.2";
+export const PROTOCOL_VERSION = "flame.rpc.3";
 
 export const ARCHIVE_REVISION = "flame.archive.1";
-export const TRAJECTORY_REVISION = "flame.trajectory.1";
+export const TRAJECTORY_REVISION = "flame.trajectory.2";
 
 export const GOAL_WORKFLOW = "flame.goal-workflow.v2";
 // The maximum length of one opaque pagination cursor on the public wire.
@@ -451,6 +451,7 @@ export interface Action {
 }
 
 export interface Actor {
+  contextDigest?: string;
   id: string;
   kind: ActorKind;
   source?: Source;
@@ -846,6 +847,13 @@ export type ComponentContext =
 
 export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
 
+export interface ComponentRef {
+  componentId: string;
+  contextDigest: string;
+  installationId: string;
+  release: string;
+}
+
 export type ComponentScope = "installation" | "workspace" | "session" | "client" | "file" | "toolResult";
 
 export interface ComposeRequest {
@@ -1211,6 +1219,7 @@ export interface GetBackgroundRequest {
 }
 
 export interface GetCommandRequest {
+  component?: ComponentRef;
   includeResult?: boolean;
   key: string;
   waitMs?: number;
@@ -3147,10 +3156,9 @@ export interface SearchResult {
 
 export type SecretEdit =
   | { op: "set"; value: string }
-  | { op: "clear" }
-  | { op: "reference"; secretId: string };
+  | { op: "clear" };
 
-export type SecretOperation = "set" | "reference" | "clear";
+export type SecretOperation = "set" | "clear";
 
 export interface SecretState {
   changedAt?: string;
@@ -3215,6 +3223,7 @@ export interface SessionEvent {
 }
 
 export interface SessionInfo {
+  annotationCount: string;
   card: SessionCard;
   current: Current;
   defaults: SessionDefaults;
@@ -3797,11 +3806,12 @@ export interface ViewChange {
   invalidItems?: string[];
   invalidate?: ViewSection[];
   items?: Item[];
+  next?: string;
   previous: string;
   requests?: PageOfRequest;
 }
 
-export type ViewSection = "history" | "inputs" | "requests" | "children" | "goal" | "plan" | "actions";
+export type ViewSection = "history" | "feedback" | "inputs" | "requests" | "children" | "goal" | "plan" | "actions";
 
 export type WatchKind = "snapshot" | "replay";
 
@@ -3970,7 +3980,7 @@ export const WIRE_ENUMS = {
   ScriptCallStatus: ["succeeded", "failed", "rejected", "unconfirmed", "notDispatched"],
   ScriptStatus: ["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"],
   SearchField: ["name", "content"],
-  SecretOperation: ["set", "reference", "clear"],
+  SecretOperation: ["set", "clear"],
   SessionStatus: ["running", "waiting", "idle", "stopping", "recovering"],
   ShellChannel: ["stdout", "stderr", "combined"],
   ShellState: ["running", "stopping", "exited", "lost", "released"],
@@ -3992,7 +4002,7 @@ export const WIRE_ENUMS = {
   TreeState: ["preparing", "ready", "handingOff", "releasing", "released", "failed", "needsReconciliation"],
   UsageCompleteness: ["complete", "partial", "unknown"],
   UsageDimension: ["day", "provider", "model", "origin", "session", "project"],
-  ViewSection: ["history", "inputs", "requests", "children", "goal", "plan", "actions"],
+  ViewSection: ["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"],
   WatchKind: ["snapshot", "replay"],
   WorkspaceKind: ["local", "task"],
   WorkspaceState: ["ready", "missing", "unavailable", "released"],

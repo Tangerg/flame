@@ -22,11 +22,17 @@ import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   let catalogReads = 0;
+  let holdProbe:
+    { entered: PromiseWithResolvers<void>; gate: PromiseWithResolvers<void> } | undefined;
   let catalogFailure: AbortSignal | undefined;
   const fixture = useRuntimeFixture("providers", {
     packages: ["providers"],
-    modelCatalogUnavailable: () => {
+    modelCatalogUnavailable: async () => {
       catalogReads++;
+      if (holdProbe) {
+        holdProbe.entered.resolve();
+        await holdProbe.gate.promise;
+      }
       return catalogFailure?.aborted === false;
     },
   });
@@ -36,6 +42,100 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       ...(await providerTarget(fixture.client, "anthropic")),
       credential: { op: "set", value: "catalog-test-key" },
     });
+  });
+
+  it("keeps a retired key closed when its original probe arrives late", async () => {
+    const key = crypto.randomUUID();
+    const target = await providerTarget(fixture.client, "openai-compatible");
+    const before = catalogReads;
+    const retirement = await fixture.postRPC(
+      "commands.retire",
+      { key },
+      { commandKey: crypto.randomUUID() },
+    );
+    expect(await retirement.json()).toMatchObject({
+      result: { state: "done", value: { key, prior: "absent" } },
+    });
+    const late = await fixture.postRPC("providers.test", target, { commandKey: key });
+    expect(await late.json()).toMatchObject({
+      error: { data: { code: "command_retired", recorded: true } },
+    });
+    expect(catalogReads).toBe(before);
+    await expect(fixture.client.commands.get({ key })).resolves.toMatchObject({ state: "retired" });
+  });
+
+  it.each(["zero", "bounded"])(
+    "preserves admission for %s wait and concurrent provider probes",
+    async (budget) => {
+      const key = crypto.randomUUID();
+      const target = await providerTarget(fixture.client, "openai-compatible");
+      const before = catalogReads;
+      const probe = (waitMs: number) =>
+        fixture
+          .postRPC("providers.test", { ...target, _command: { key, waitMs } })
+          .then((response) => response.json());
+      const gate = Promise.withResolvers<void>();
+      const entered = Promise.withResolvers<void>();
+      holdProbe = { entered, gate };
+      try {
+        const original = probe(budget === "zero" ? 0 : fixture.discovery.limits.waitMs);
+        await within(entered.promise, "provider entered the admitted probe");
+        if (budget === "zero") {
+          expect(
+            await within(original, "probe acceptance without the provider response"),
+          ).toMatchObject({
+            result: { state: "pending", receipt: { method: "providers.test", key } },
+          });
+        }
+        const pending = await fixture.client.commands.get({ key });
+        const receipt = pending.receipt;
+        expect(receipt).toMatchObject({ method: "providers.test", key });
+        if (budget === "zero") expect(await original).toHaveProperty("result.receipt", receipt);
+        expect(await within(probe(0), "pending same-key request")).toMatchObject({
+          result: { state: "pending", receipt },
+        });
+        expect(pending).toMatchObject({
+          state: "accepted",
+          outcome: "pending",
+          receipt,
+        });
+        gate.resolve();
+        const completed = await fixture.client.commands.get({
+          key,
+          waitMs: Math.min(5000, fixture.discovery.limits.waitMs),
+        });
+        expect(completed).toMatchObject({
+          state: "accepted",
+          outcome: "done",
+          receipt,
+          decision: { state: "done", value: { state: "reachable" } },
+        });
+        if (budget === "bounded")
+          expect(await original).toMatchObject({ result: completed.decision });
+        expect(await probe(0)).toMatchObject({ result: completed.decision });
+        expect(catalogReads - before).toBe(1);
+      } finally {
+        gate.resolve();
+        holdProbe = undefined;
+      }
+    },
+    30000,
+  );
+
+  it("refuses undeclared credential operations before a provider mutation", async () => {
+    const target = await providerTarget(fixture.client, "openai-compatible");
+    for (const credential of [
+      { op: "reference", secretId: "undeclared" },
+      { op: "clear", secretId: "unused" },
+    ]) {
+      const response = await fixture.postRPC(
+        "providers.update",
+        { ...target, credential },
+        { commandKey: crypto.randomUUID() },
+      );
+      expect(await response.json()).toMatchObject({ error: { data: { code: "invalid_params" } } });
+    }
+    expect(await providerTarget(fixture.client, "openai-compatible")).toEqual(target);
   });
 
   it("pins the catalog filters and replays a probe without contacting the provider twice", async () => {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -201,6 +202,42 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	}
 	if next, err := time.Parse(time.RFC3339Nano, string(*page.Rows[0].NextRunAt)); err != nil || !next.After(due) {
 		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
+	}
+	if !restart {
+		// Restored history reuses the original IDs. Even conflicting imported
+		// outcomes cannot settle the same background admission a second time.
+		original := activity().Recent.Data[0]
+		charges := func() protocol.UsageBucket {
+			return r.must(delivery.UsageReport, protocol.UsageReportRequest{ProjectID: project.ID}, "").(*protocol.UsageReport).Totals
+		}
+		billed := charges()
+		if original.Outcome == nil || original.Outcome.Kind != runoutcome.Completed || billed.CallCount == 0 {
+			t.Fatalf("missing project settlement: %+v, %+v", original, billed)
+		}
+		archive, err := r.api.exportArchive(ctx, sessionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(archive.Runs) != 1 || archive.Runs[0].ID != runID {
+			t.Fatalf("unexpected scheduled history: %+v", archive.Runs)
+		}
+		for _, detail := range []string{"first imported outcome", "second imported outcome"} {
+			archive.Runs[0].Outcome = protocol.Outcome{Kind: runoutcome.Canceled, Detail: detail}
+			restored, err := restoreArchive(ctx, r.Endpoint(), *archive)
+			if err != nil {
+				t.Fatal(err)
+			}
+			imported := r.must("runs.get", protocol.GetRunRequest{SessionKey: protocol.SessionKey{SessionID: sessionID, HistoryID: restored.Session.HistoryID}, RunID: runID}, "").(*protocol.RunDetail)
+			if imported.Run.Background != nil || imported.Run.Outcome == nil || imported.Run.Outcome.Detail != detail {
+				t.Fatalf("imported run retained live authority: %+v", imported.Run)
+			}
+			if recent := activity().Recent.Data; len(recent) != 1 || !reflect.DeepEqual(recent[0], original) {
+				t.Fatalf("archive changed original admission: %+v vs %+v", recent, original)
+			}
+			if after := charges(); !reflect.DeepEqual(after, billed) {
+				t.Fatalf("archive changed project charges: %+v vs %+v", after, billed)
+			}
+		}
 	}
 }
 

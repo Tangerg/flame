@@ -47,10 +47,7 @@ export async function stageInput(
                   ? await client.content.read(part.content, signal)
                   : Uint8Array.fromBase64(part.data),
             };
-    const { value } = await client.content.stage(
-      { key: crypto.randomUUID(), purpose: "attachment", ...source },
-      signal,
-    );
+    const { value } = await client.content.stage({ purpose: "attachment", ...source }, signal);
     const { ref, sha256 } = value;
     input.push(
       part.kind === "image"

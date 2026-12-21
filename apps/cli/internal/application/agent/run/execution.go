@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -32,11 +33,12 @@ type SessionReader interface {
 type Lifecycle interface {
 	OpeningSource
 	Observer
-	CancelRun(context.Context, conversation.CancelRun, mutation.Delivery) (protocol.Cancellation, error)
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 }
 
 type Runtime interface {
 	Lifecycle
+	CommandStore() (*workbench.Store, error)
 	SessionReader
 }
 
@@ -48,6 +50,29 @@ type Invocation struct {
 	AnswerInterrupts func(context.Context, []conversation.Interrupt) (conversation.InterruptDecisions, error)
 
 	ReplayPolicy mutation.ReplayPolicy
+}
+
+// Each one-shot invocation expresses a new intent. Retain its identity for
+// inspection after exit without copying the prompt or interactive answers.
+func (invocation Invocation) once[T any](method string, id authoring.CommandID, dispatch func(authoring.ReplayGuard) (T, error)) (T, error) {
+	var zero T
+	store, err := invocation.Runtime.CommandStore()
+	if err != nil {
+		return zero, err
+	}
+	claim, err := store.ClaimWrite(invocation.ReplayPolicy, workbench.Write{Method: method, Once: id})
+	if err != nil {
+		return zero, err
+	}
+	result, err := dispatch(claim.Replay)
+	settled := err == nil || mutation.DefinitelyRejected(err) || errors.Is(err, conversation.ErrOpeningRetired)
+	if cleanup := claim.Finish(settled); cleanup != nil {
+		err = errors.Join(err, fmt.Errorf("settle %s command %s: %w", method, id, cleanup))
+	}
+	if !settled {
+		return zero, fmt.Errorf("%s command %s: %w", method, id, err)
+	}
+	return result, err
 }
 
 func Execute(ctx context.Context, invocation Invocation) (runErr error) {
@@ -71,10 +96,6 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	command := authoring.StartRun{CommandID: invocation.Start.CommandID, Target: target, Options: invocation.Start.Options.Clone(), Input: invocation.Input}
 	if err := command.Validate(); err != nil {
 		return err
-	}
-	startReplay, err := invocation.ReplayPolicy.NewGuard()
-	if err != nil {
-		return fmt.Errorf("prepare run start replay guard: %w", err)
 	}
 	if err := context.Cause(ctx); err != nil {
 		return err
@@ -100,14 +121,16 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	opened, err := openStartCommand(observationCtx, invocation.Runtime, command, startReplay, invocation.ReplayPolicy)
+	opened, err := invocation.once("runs.start", command.CommandID, func(guard authoring.ReplayGuard) (Opening, error) {
+		return openStartCommand(observationCtx, invocation.Runtime, command, guard, invocation.ReplayPolicy)
+	})
 	if err != nil {
 		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && mutation.OutcomeUnknown(err) {
 			return &CancellationError{cause: fmt.Errorf("confirm opening before cancellation: %w", err)}
 		}
 		return err
 	}
-	watcher := watchCancellation(ctx, invocation.Runtime, opened.SessionID, opened.RootRunID)
+	watcher := watchCancellation(ctx, invocation, opened.SessionID, opened.RootRunID)
 	defer func() { runErr = errors.Join(runErr, watcher.Finish()) }()
 	run := conversation.Run{ID: opened.RootRunID, SessionID: opened.SessionID, Lineage: conversation.RootRunLineage()}
 	if beginErr := invocation.Renderer.Begin(run, invocation.Start.Options); beginErr != nil {
@@ -137,15 +160,13 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		if !conversation.InterruptsEqual(snapshot.Interrupts, decisions.Interrupts()) {
 			return conversation.ErrRequestClosed
 		}
-		guard, err := invocation.ReplayPolicy.NewGuard()
-		if err != nil {
-			return err
-		}
 		if cause := context.Cause(ctx); cause != nil {
 			return cause
 		}
 		answer := conversation.RespondRun{CommandID: mutation.NewCommandID(), Decisions: decisions}
-		if _, err := respond(observationCtx, invocation.Runtime, answer, guard, invocation.ReplayPolicy); err != nil {
+		if _, err := invocation.once("runs.respond", answer.CommandID, func(guard authoring.ReplayGuard) (Opening, error) {
+			return respond(observationCtx, invocation.Runtime, answer, guard, invocation.ReplayPolicy)
+		}); err != nil {
 			return err
 		}
 	}
@@ -158,7 +179,7 @@ type cancellationWatcher struct {
 
 func watchCancellation(
 	ctx context.Context,
-	runtime Runtime,
+	invocation Invocation,
 	sessionID, runID string,
 ) *cancellationWatcher {
 	watcher := &cancellationWatcher{exit: make(chan struct{}), result: make(chan error, 1)}
@@ -171,7 +192,7 @@ func watchCancellation(
 			watcher.result <- nil
 			return
 		}
-		if err := cancelRequestedRun(ctx, runtime, sessionID, runID); err != nil {
+		if err := cancelRequestedRun(ctx, invocation, sessionID, runID); err != nil {
 			watcher.result <- &CancellationError{cause: err}
 			return
 		}
@@ -193,19 +214,18 @@ func (c *CancellationError) Unwrap() error { return c.cause }
 
 func cancelRequestedRun(
 	ctx context.Context,
-	runtime Runtime,
+	invocation Invocation,
 	sessionID, runID string,
 ) error {
-	commandID := mutation.NewCommandID()
 	cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancellationTimeout)
 	defer cancel()
-	snapshot, err := runtime.GetSession(cancelCtx, sessionID)
+	snapshot, err := invocation.Runtime.GetSession(cancelCtx, sessionID)
 	if err != nil {
 		return err
 	}
-	_, err = runtime.CancelRun(cancelCtx, conversation.CancelRun{
-		CommandID: commandID, SessionKey: snapshot.Session.Key(), RunID: runID, Reason: "CLI execution canceled",
-	}, mutation.Initial)
+	_, err = invocation.Runtime.CancelRun(cancelCtx, conversation.CancelRun{
+		SessionKey: snapshot.Session.Key(), RunID: runID, Reason: "CLI execution canceled",
+	})
 	if errors.Is(err, conversation.ErrRunFinished) {
 		return nil
 	}

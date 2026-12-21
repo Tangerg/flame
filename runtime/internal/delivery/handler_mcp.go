@@ -11,63 +11,50 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
 
-	size, err := pagination.PageSize(in.Limit)
+	programs, err := s.mcp.Programs(ctx)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	return frozenPage(ctx, s, hostExecutables, nil, in.Cursor, size, func() ([]protocol.Executable, error) {
-		programs, err := s.mcp.Programs(ctx)
-		if err != nil {
-			return nil, err
-		}
-		out := make([]protocol.Executable, 0, len(programs))
-		for _, program := range programs {
-			out = append(out, presentProgram(program.Program, program.Enabled))
-		}
-		return out, nil
-	})
+	out := make([]protocol.Executable, 0, len(programs))
+	for _, program := range programs {
+		out = append(out, presentProgram(program.Program, program.Enabled))
+	}
+	return catalogPage(ctx, s, out, hostExecutables, in, nil, func(v protocol.Executable) string { return v.ID })
 }
 
 func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
-	size, err := pagination.PageSize(in.Limit)
+	servers, err := s.mcp.Servers(ctx)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, wireMCPError(err)
 	}
-	return frozenPage(ctx, s, MCPServersList, []string{in.ServerID, string(in.Origin)}, in.Cursor, size, func() ([]protocol.MCPServer, error) {
-		servers, err := s.mcp.Servers(ctx)
+	out := make([]protocol.MCPServer, 0, len(servers))
+	for _, server := range servers {
+		if in.ServerID != "" && in.ServerID != server.ID.Key() || in.Origin != "" && string(in.Origin) != string(server.ID.Origin().Kind()) {
+			continue
+		}
+		value, err := presentMCPServer(server)
 		if err != nil {
-			return nil, wireMCPError(err)
+			return nil, err
 		}
-		out := make([]protocol.MCPServer, 0, len(servers))
-		for _, server := range servers {
-			if in.ServerID != "" && in.ServerID != server.ID.Key() || in.Origin != "" && string(in.Origin) != string(server.ID.Origin().Kind()) {
-				continue
-			}
-			value, err := presentMCPServer(server)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, value)
-		}
-		return out, nil
-	})
+		out = append(out, value)
+	}
+	return catalogPage(ctx, s, out, MCPServersList, in.PageQuery, []string{in.ServerID, string(in.Origin)}, func(v protocol.MCPServer) string { return v.ID })
 }
 
-func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, claim operation.ReplayClaim) error {
+func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, submission operation.WorkflowSubmission) error {
 	input, err := s.mcpDraft(ctx, in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.CreateServer(ctx, input, claim)
+	return s.mcp.CreateServer(ctx, input, submission)
 }
 
-func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, claim operation.ReplayClaim) error {
+func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, submission operation.WorkflowSubmission) error {
 	target, err := mcpTarget(in.MCPServerTarget)
 	if err != nil {
 		return err
@@ -80,15 +67,15 @@ func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServ
 		}
 		patch.Connection = &change
 	}
-	return s.mcp.UpdateServer(ctx, target, patch, claim)
+	return s.mcp.UpdateServer(ctx, target, patch, submission)
 }
 
-func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarget, claim operation.ReplayClaim) error {
+func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarget, submission operation.WorkflowSubmission) error {
 	target, err := mcpTarget(in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.DeleteServer(ctx, target, claim)
+	return s.mcp.DeleteServer(ctx, target, submission)
 }
 
 func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.Probe, error) {
@@ -167,59 +154,47 @@ func (s *Handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthor
 }
 
 func (s *Handler) ListMCPTools(ctx context.Context, in protocol.ListMCPToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
-	size, err := pagination.PageSize(in.Limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
-	return frozenPage(ctx, s, MCPToolsList, []string{in.ServerID, in.Search}, in.Cursor, size, func() ([]protocol.MCPTool, error) {
-		var filter *mcpserver.ID
-		if in.ServerID != "" {
-			id, err := parseMCPServerID(in.ServerID)
-			if err != nil {
-				return nil, err
-			}
-			filter = &id
-		}
-		views, err := s.mcp.Tools(ctx, filter)
-		if err != nil {
-			return nil, wireMCPError(err)
-		}
-		out := make([]protocol.MCPTool, 0, len(views))
-		search := strings.ToLower(in.Search)
-		for _, view := range views {
-			if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{view.Reference.String(), view.ModelName, view.Definition.Title, view.Definition.Description}, " ")), search) {
-				continue
-			}
-			item, err := presentMCPTool(view)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, item)
-		}
-		return out, nil
-	})
-}
-
-func (s *Handler) ListMCPExposures(ctx context.Context, in protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
-	size, err := pagination.PageSize(in.Limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
-	return frozenPage(ctx, s, mcpToolsExposure, in.ServerID, in.Cursor, size, func() ([]protocol.MCPExposure, error) {
-		server, err := parseMCPServerID(in.ServerID)
+	var filter *mcpserver.ID
+	if in.ServerID != "" {
+		id, err := parseMCPServerID(in.ServerID)
 		if err != nil {
 			return nil, err
 		}
-		views, err := s.mcp.Tools(ctx, &server)
+		filter = &id
+	}
+	views, err := s.mcp.Tools(ctx, filter)
+	if err != nil {
+		return nil, wireMCPError(err)
+	}
+	out := make([]protocol.MCPTool, 0, len(views))
+	search := strings.ToLower(in.Search)
+	for _, view := range views {
+		if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{view.Reference.String(), view.ModelName, view.Definition.Title, view.Definition.Description}, " ")), search) {
+			continue
+		}
+		item, err := presentMCPTool(view)
 		if err != nil {
-			return nil, wireMCPError(err)
+			return nil, err
 		}
-		out := make([]protocol.MCPExposure, 0, len(views))
-		for _, view := range views {
-			out = append(out, presentExposure(view.Exposure))
-		}
-		return out, nil
-	})
+		out = append(out, item)
+	}
+	return catalogPage(ctx, s, out, MCPToolsList, in.PageQuery, []string{in.ServerID, in.Search}, func(v protocol.MCPTool) string { return v.ID })
+}
+
+func (s *Handler) ListMCPExposures(ctx context.Context, in protocol.ListMCPExposureRequest) (*protocol.Page[protocol.MCPExposure], error) {
+	server, err := parseMCPServerID(in.ServerID)
+	if err != nil {
+		return nil, err
+	}
+	views, err := s.mcp.Tools(ctx, &server)
+	if err != nil {
+		return nil, wireMCPError(err)
+	}
+	out := make([]protocol.MCPExposure, 0, len(views))
+	for _, view := range views {
+		out = append(out, presentExposure(view.Exposure))
+	}
+	return catalogPage(ctx, s, out, mcpToolsExposure, in.PageQuery, in.ServerID, func(v protocol.MCPExposure) string { return v.ToolID })
 }
 
 func (s *Handler) commitMCPToolExposure(ctx context.Context, in protocol.SetMCPToolExposureRequest, outcome atomicOutcome) error {

@@ -42,20 +42,20 @@
       "list": {
         "method": "skills.library",
         "refresh": "skills",
-        "rows": "items",
+        "rows": "/items",
         "paging": {
-          "input": "cursor",
-          "output": "next"
+          "input": "/cursor",
+          "output": "/next"
         },
-        "key": "name",
+        "key": "/name",
         "columns": [
           {
             "title": "Lifecycle",
-            "field": "state"
+            "field": "/state"
           },
           {
             "title": "Description",
-            "field": "description"
+            "field": "/description"
           }
         ]
       }

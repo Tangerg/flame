@@ -117,6 +117,7 @@ export const de: Record<string, string> = {
     "Dieses aufgezeichnete Bild konnte nicht angezeigt werden.",
   "import.create": "Unterhaltung importieren",
   "import.replace": "Unterhaltung ersetzen",
+  "import.resume": "Ursprünglichen Import fortsetzen",
   "import.cancel": "Abbrechen",
   "import.review":
     "{{id}} in {{workspace}} importieren. Das Archiv enthält {{roots}} Läufe, {{items}} Einträge und {{effects}} ungeklärte Aktionen.",

@@ -9,6 +9,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"iter"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -19,7 +20,7 @@ import (
 )
 
 // A notification is only a reason to read. Multiple commits may coalesce while
-// a client is slow, so the next change always replaces a complete bounded view.
+// a client is slow. Compute a single change from its last delivered position.
 type sessionViews struct {
 	instance string
 	secret   []byte
@@ -58,7 +59,7 @@ func (v *sessionViews) subscribe(ctx context.Context, id string) (<-chan *sessio
 
 func (v *sessionViews) changed(notice invalidation.Notice) {
 	switch notice.Resource {
-	case invalidation.Approvals, invalidation.View, invalidation.Sessions, invalidation.Runs, invalidation.Interrupts, invalidation.Goals, invalidation.Plan, invalidation.Resync:
+	case invalidation.Approvals, invalidation.View, invalidation.Sessions, invalidation.Runs, invalidation.Interrupts, invalidation.Goals, invalidation.Plan, invalidation.Feedback, invalidation.Plugins, invalidation.Projects, invalidation.Resync:
 	default:
 		return
 	}
@@ -202,6 +203,98 @@ func presentPreview(preview runs.Preview) protocol.SessionEvent {
 	}}
 }
 
+// A watcher retains hashes, never a second mutable window. This also
+// isolates callers of the in-process API from changes to a delivered view.
+type windowStamp struct {
+	items                                 map[string][sha256.Size]byte
+	next                                  string
+	inputs, requests, plan, goal, current [sha256.Size]byte
+	latest, active, annotations           string
+}
+
+func stampWindow(view *protocol.SessionView) (windowStamp, error) {
+	current := view.Info.Current
+	out := windowStamp{items: make(map[string][sha256.Size]byte, len(view.Items.Data)), next: view.Items.NextCursor, annotations: view.Info.AnnotationCount}
+	if current.Latest != nil {
+		out.latest = current.Latest.ID
+	}
+	if current.Active != nil {
+		out.active = current.Active.ID
+	}
+	stamp := func(v any, dst *[sha256.Size]byte) error {
+		hash := sha256.New()
+		if err := json.MarshalWrite(hash, v, json.Deterministic(true)); err != nil {
+			return err
+		}
+		hash.Sum(dst[:0])
+		return nil
+	}
+	for _, part := range []struct {
+		v   any
+		dst *[sha256.Size]byte
+	}{
+		{view.Inputs, &out.inputs}, {view.Requests, &out.requests}, {current.Plan, &out.plan}, {current.Goal, &out.goal}, {current, &out.current},
+	} {
+		if err := stamp(part.v, part.dst); err != nil {
+			return out, err
+		}
+	}
+	for _, item := range view.Items.Data {
+		var digest [sha256.Size]byte
+		if err := stamp(item, &digest); err != nil {
+			return out, err
+		}
+		out.items[item.ID] = digest
+	}
+	return out, nil
+}
+
+func (last windowStamp) change(previous string, view *protocol.SessionView, next windowStamp) *protocol.ViewChange {
+	change := &protocol.ViewChange{Previous: previous, Cursor: view.Cursor, Info: &view.Info, PageContinuation: view.Items.PageContinuation}
+	// A replay cursor proves the old observation without retaining its data.
+	// If its window is unknown, replace the page and discard old continuations.
+	if last.items == nil {
+		change.Invalidate = append(change.Invalidate, protocol.ViewHistory)
+		change.Items = view.Items.Data
+	} else {
+		for _, item := range view.Items.Data {
+			if digest, found := last.items[item.ID]; !found || digest != next.items[item.ID] {
+				change.Items = append(change.Items, item)
+			}
+		}
+		for id := range last.items {
+			if _, found := next.items[id]; !found {
+				change.InvalidItems = append(change.InvalidItems, id)
+			}
+		}
+		slices.Sort(change.InvalidItems)
+	}
+	if last.items == nil || last.inputs != next.inputs || last.latest != next.latest || last.active != next.active {
+		change.Inputs = &view.Inputs
+		change.Invalidate = append(change.Invalidate, protocol.ViewInputs)
+	}
+	if last.items == nil || last.requests != next.requests {
+		change.Requests = &view.Requests
+		change.Invalidate = append(change.Invalidate, protocol.ViewRequests)
+	}
+	if last.current != next.current || len(change.Items) > 0 || len(change.InvalidItems) > 0 || last.next != next.next {
+		change.Invalidate = append(change.Invalidate, protocol.ViewChildren)
+	}
+	if last.annotations != next.annotations {
+		change.Invalidate = append(change.Invalidate, protocol.ViewFeedback)
+	}
+	if last.plan != next.plan {
+		change.Invalidate = append(change.Invalidate, protocol.ViewPlan)
+	}
+	if last.goal != next.goal {
+		change.Invalidate = append(change.Invalidate, protocol.ViewGoal)
+	}
+	if last.current != next.current || change.Requests != nil {
+		change.Invalidate = append(change.Invalidate, protocol.ViewActions)
+	}
+	return change
+}
+
 func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.WatchStart, iter.Seq2[protocol.SessionEvent, error], error) {
 	window := request.GetSessionSnapshotRequest
 	// Register first so a commit racing this read is either in the snapshot
@@ -228,6 +321,14 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 		previous = request.After
 	}
 
+	var last windowStamp
+	if previous == view.Cursor {
+		last, err = stampWindow(view)
+		if err != nil {
+			remove()
+			return nil, nil, err
+		}
+	}
 	var previews <-chan runs.Preview
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
@@ -244,11 +345,13 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 		var pending *runs.Preview
 		for ctx.Err() == nil {
 			if view != nil && view.Cursor != previous {
-				change := &protocol.ViewChange{
-					Previous: previous, Cursor: view.Cursor, Info: &view.Info, Items: view.Items.Data, Inputs: &view.Inputs, Requests: &view.Requests,
-					Invalidate: []protocol.ViewSection{protocol.ViewHistory, protocol.ViewInputs, protocol.ViewRequests, protocol.ViewChildren, protocol.ViewGoal, protocol.ViewPlan, protocol.ViewActions},
+				next, err := stampWindow(view)
+				if err != nil {
+					yield(protocol.SessionEvent{}, err)
+					return
 				}
-				previous = view.Cursor
+				change := last.change(previous, view, next)
+				last, previous = next, view.Cursor
 				if !yield(protocol.SessionEvent{Change: change}, nil) {
 					return
 				}

@@ -50,7 +50,7 @@ func (r *cancellationReceipt) SettleRefusal(ctx context.Context, reason error) e
 }
 
 func (r *cancellationReceipt) Stage(ctx context.Context, ref runs.ExecutorRef, commit func(context.Context) (runs.CancelResult, error)) error {
-	err := r.completion.Stage(ctx, func(tx context.Context) ([]byte, error) {
+	err := r.completion.Stage(ctx, operation.LocalSettlement, func(tx context.Context) ([]byte, error) {
 		result, err := commit(tx)
 		if err != nil {
 			return nil, err
@@ -86,7 +86,7 @@ func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunR
 		}
 		return encodeAtomicResult(method, presentCancelResult(result))
 	}, func(data []byte, recoverPending bool) ([]byte, error) {
-		pending, err := decodeCancellationSettlement(method, in, data)
+		pending, err := s.decodeCancellationSettlement(ctx, method, in, data)
 		if err != nil {
 			return nil, err
 		}
@@ -103,12 +103,12 @@ func (s *Handler) replayCancellation(ctx context.Context, in protocol.CancelRunR
 	return call.result(ctx, payload, wireCancellationError(err))
 }
 
-func decodeCancellationSettlement(method *Method, request protocol.CancelRunRequest, data []byte) (cancellationSettlement, error) {
+func (s *Handler) decodeCancellationSettlement(ctx context.Context, method *Method, request protocol.CancelRunRequest, data []byte) (cancellationSettlement, error) {
 	var pending cancellationSettlement
 	if err := decodeStoredJSON(data, &pending); err != nil {
 		return pending, fmt.Errorf("idempotency: decode cancellation settlement: %w", err)
 	}
-	reply := replayOutcome(method, pending.Outcome)
+	reply := replayOutcome(ctx, s.content, method, pending.Outcome)
 	if reply.Failure != nil {
 		return pending, fmt.Errorf("idempotency: invalid cancellation outcome: %w", reply.Failure)
 	}

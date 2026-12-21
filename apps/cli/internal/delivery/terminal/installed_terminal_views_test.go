@@ -58,7 +58,7 @@ func TestTerminalManagementViewsFollowTheInstalledPackages(t *testing.T) {
 	host.Shows(t, "Repository trusted false")
 	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
 		ReleaseID: installed[hooks].Release.ReleaseID, Version: installed[hooks].Version, Enabled: false,
-	}, ""); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	host.Hides(t, "Repository trusted false")

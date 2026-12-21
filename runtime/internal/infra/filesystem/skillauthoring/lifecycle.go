@@ -31,7 +31,7 @@ type MoveJournal interface {
 
 var errUserLifecycleRequired = errors.New("skillauthoring: lifecycle commands require the personal library")
 
-func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, receipt operation.ReplayClaim, result []byte, validateProvider func(context.Context) error) error {
+func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, submission operation.WorkflowSubmission, result []byte, validateProvider func(context.Context) error) error {
 	name := entry.Name
 	if s.moves == nil {
 		return errUserLifecycleRequired
@@ -68,11 +68,11 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 	if err != nil {
 		return err
 	}
-	move := LifecycleMove{Result: result, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: receipt}
+	move := LifecycleMove{Result: result, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: submission.Receipt}
 	if err := s.moves.Prepare(ctx, move, validateProvider); err != nil {
 		return err
 	}
-	refusal, err := s.completeMove(ctx, root, move, usage)
+	refusal, err := s.completeMove(submission.Dispatch(), root, move, usage)
 	return errors.Join(refusal, err)
 }
 

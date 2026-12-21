@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -82,48 +81,36 @@ func (s *Handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (
 		return nil, err
 	}
 
-	return presentPluginRelease(in, release)
+	return s.presentPluginRelease(ctx, in, release)
 }
 
 func (s *Handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {
-	size, err := pagination.PageSize(in.Limit)
+	entries, err := s.plugins.Catalog(ctx, in.CatalogID, in.Search)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, protocol.ErrCatalogUnavailable
 	}
-	return frozenPage(ctx, s, PluginsCatalog, []string{in.CatalogID, in.Search}, in.Cursor, size, func() ([]protocol.CatalogEntry, error) {
-		entries, err := s.plugins.Catalog(ctx, in.CatalogID, in.Search)
-		if err != nil {
-			return nil, protocol.ErrCatalogUnavailable
-		}
-		return presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
-			return protocol.CatalogEntry{CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String(), Trusted: true}
-		}), nil
-	})
+	return catalogPage(ctx, s, presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
+		return protocol.CatalogEntry{CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String(), Trusted: true}
+	}), PluginsCatalog, in.PageQuery, []string{in.CatalogID, in.Search}, func(v protocol.CatalogEntry) string { return v.CatalogID + "\x00" + v.EntryID })
 }
 
 func (s *Handler) ListPlugins(ctx context.Context, in protocol.ListPluginsRequest) (*protocol.Page[protocol.PluginInstallation], error) {
-	size, err := pagination.PageSize(in.Limit)
+	records, err := s.plugins.List(ctx)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	return frozenPage(ctx, s, PluginsList, []any{in.InstallationID, in.Enabled}, in.Cursor, size, func() ([]protocol.PluginInstallation, error) {
-		records, err := s.plugins.List(ctx)
+	result := make([]protocol.PluginInstallation, 0, len(records))
+	for _, inspection := range records {
+		if in.InstallationID != "" && inspection.View.ID.String() != in.InstallationID || in.Enabled != nil && inspection.View.Enabled != *in.Enabled {
+			continue
+		}
+		value, err := presentInstallation(inspection)
 		if err != nil {
 			return nil, err
 		}
-		result := make([]protocol.PluginInstallation, 0, len(records))
-		for _, inspection := range records {
-			if in.InstallationID != "" && inspection.View.ID.String() != in.InstallationID || in.Enabled != nil && inspection.View.Enabled != *in.Enabled {
-				continue
-			}
-			value, err := presentInstallation(inspection)
-			if err != nil {
-				return nil, err
-			}
-			result = append(result, *value)
-		}
-		return result, nil
-	})
+		result = append(result, *value)
+	}
+	return catalogPage(ctx, s, result, PluginsList, in.PageQuery, []any{in.InstallationID, in.Enabled}, func(v protocol.PluginInstallation) string { return v.ID })
 }
 
 func (s *Handler) packageInput(ctx context.Context, in protocol.PackageSource) (plugins.PackageInput, error) {
@@ -224,7 +211,7 @@ func (o atomicOutcome) installationError(err error) error {
 func (s *Handler) commitPluginInstall(ctx context.Context, in protocol.InstallPluginRequest, o atomicOutcome) error {
 	input, err := s.packageInput(ctx, in.Source)
 	if err == nil {
-		err = s.plugins.Install(ctx, plugins.InstallRequest{PackageInput: input, RequireIsolation: in.Isolated}, o.installation())
+		err = s.plugins.Install(ctx, plugins.InstallRequest{PackageInput: input, RequireIsolation: in.Isolated != nil && *in.Isolated}, o.installation())
 	}
 	return o.installationError(err)
 }

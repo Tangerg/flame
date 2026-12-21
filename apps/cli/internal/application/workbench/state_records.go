@@ -317,7 +317,7 @@ func (s *Store) CancellationReady(commandID authoring.CommandID) error {
 			}
 		}
 	}
-	return nil
+	return authoring.ErrCommandNotDispatched
 }
 
 func (s *Store) installSessionState(sessionID string, state sessionAuthoring) {

@@ -20,7 +20,7 @@ type frozenCursor struct {
 
 // Freeze projected evidence, never an open SQLite transaction or a grant
 // to retrieve an internal snapshot over the public content route.
-func frozenPage[T any](ctx context.Context, s *Handler, method Name, filter any, cursor string, size int, read func() ([]T, error)) (*protocol.Page[T], error) {
+func frozenPage[T any](ctx context.Context, s *Handler, source protocol.SessionKey, method Name, filter any, cursor string, size int, read func() ([]T, error)) (*protocol.Page[T], error) {
 	encoded, err := json.Marshal(filter, json.Deterministic(true))
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func frozenPage[T any](ctx context.Context, s *Handler, method Name, filter any,
 			}
 			pos.Ref = rand.Text()
 			now := time.Now().UTC()
-			if err := s.content.PublishContent(ctx, operation.ContentOwner(ctx), operation.StagedContent{Ref: pos.Ref, Purpose: frozenPurpose, MediaType: "application/json", SHA256: protocol.ContentDigest(data), ExpiresAt: now.Add(operation.StagingLifetime), Data: data}, now); err != nil {
+			if err := s.content.PublishContent(ctx, operation.ContentOwner(ctx), operation.StagedContent{SessionID: source.SessionID, HistoryID: source.HistoryID, Ref: pos.Ref, Purpose: frozenPurpose, MediaType: "application/json", SHA256: protocol.ContentDigest(data), ExpiresAt: now.Add(operation.StagingLifetime), Data: data}, now); err != nil {
 				return nil, err
 			}
 		}

@@ -19,17 +19,17 @@ func (c *DeferredCompletion) ReserveForRun(ctx context.Context, runID identity.R
 	if runID.IsZero() {
 		return errors.New("idempotency: deferred live work requires its original Run")
 	}
-	if err := c.claim(ctx, runID); err != nil {
+	if err := c.claim(ctx, runID, LocalSettlement); err != nil {
 		return err
 	}
 	c.reserved.Store(true)
 	return nil
 }
 
-func (c *DeferredCompletion) Stage(ctx context.Context, write func(context.Context) ([]byte, error)) error {
+func (c *DeferredCompletion) Stage(ctx context.Context, owner SettlementOwner, write func(context.Context) ([]byte, error)) error {
 	return c.replay.store.Transact(ctx, func(tx context.Context) error {
 		if !c.reserved.Load() {
-			if err := c.claim(tx, identity.RunID{}); err != nil {
+			if err := c.claim(tx, identity.RunID{}, owner); err != nil {
 				return err
 			}
 		}
@@ -55,10 +55,10 @@ func (c *DeferredCompletion) Complete(ctx context.Context, payload []byte) (Repl
 	return c.replay.persistOutcome(ctx, record)
 }
 
-func (c *DeferredCompletion) claim(ctx context.Context, runID identity.RunID) error {
+func (c *DeferredCompletion) claim(ctx context.Context, runID identity.RunID, owner SettlementOwner) error {
 	record, claimed, err := c.replay.store.Claim(ctx, ReplayClaim{
 		Key: c.record.Key, Fingerprint: c.record.Fingerprint, RunID: runID,
-	})
+	}, owner)
 	if err != nil {
 		return fmt.Errorf("idempotency: reserve settlement: %w", err)
 	}

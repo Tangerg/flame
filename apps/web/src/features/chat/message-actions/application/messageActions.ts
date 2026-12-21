@@ -47,7 +47,7 @@ export function regenerateMessage(
     )
     .then((result) => {
       if (result.status === "notReady") {
-        recoverDraft(result.userInput, result.draftId);
+        recoverDraft(result.userInput, result.draftId, result.acknowledge);
         const copy = result.refusal && describeRpcError(result.refusal.error);
         notifications.notify(
           result.refusal ? "error" : "info",
@@ -56,6 +56,8 @@ export function regenerateMessage(
             source: "session",
           },
         );
+      } else if (result.status === "unknown") {
+        notifications.notify("info", t("agent.command.unknown"), { source: "session" });
       } else if (result.status === "noInput") {
         notifications.notify("info", t("session.regenerate.noInput"), {
           source: "session",
@@ -105,7 +107,7 @@ export function editAndRerunMessage(
             notifications.notify("info", t("session.regenerate.noInput"), { source: "session" });
             return;
           }
-          if (!recoverDraft(rollback.userInput, rollback.draftId)) {
+          if (!recoverDraft(rollback.userInput, rollback.draftId, rollback.acknowledge)) {
             notifications.notify("info", t("session.editRerun.draftRetained"), {
               source: "session",
             });
@@ -126,7 +128,7 @@ export function restoreCheckpoint(
   const conversation = agentAccess.activeAgentConversation();
   if (!conversation || !canRollbackMessage(msg, conversation.messages)) return;
   void agentAccess
-    .rollbackSessionFromMessage(conversation.sessionId, msg, restoreType)
+    .rollbackSessionFromMessage(conversation.sessionId, msg, restoreType, false)
     .then((rollback) => {
       if (rollback.status === "committed") {
         notifications.notify("info", restoreCopy(restoreType), { source: "session" });

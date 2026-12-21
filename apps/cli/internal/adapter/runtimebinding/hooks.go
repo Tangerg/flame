@@ -23,9 +23,9 @@ func (r *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (w
 }
 
 func (r *Connection) SetRepositoryTrust(ctx context.Context, current workspace.RepositoryHookTrust, trusted bool) error {
-	result, err := r.client.SetHookTrust(ctx, protocol.SetHookTrustRequest{
+	result, err := r.submit(ctx, "hooks.setTrust", protocol.SetHookTrustRequest{
 		WorkspaceID: current.WorkspaceID, Version: current.Version, Trusted: trusted,
-	}, r.commandOptions())
+	}, r.client.SetHookTrust)
 	if err != nil {
 		return classifyError(err)
 	}

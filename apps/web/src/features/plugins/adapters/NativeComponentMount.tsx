@@ -17,6 +17,7 @@ import { releaseComponent, trackComponentWork } from "./componentLifetime";
 import type {
   ComponentContext,
   ComponentDefinition,
+  FileComponentProps,
   PluginComponent,
   SaveFileRequest,
 } from "@flame/component-sdk";
@@ -26,21 +27,28 @@ import { Placed, useContentVisible, usePlacement, type Placement, isConcealed } 
 const styles = stylex.create({ container: { display: "contents" } });
 const ComponentUse = createContext<Use | undefined>(undefined);
 
-export interface ComponentAcquisition {
+export type ComponentAcquisition = (
+  | {
+      readonly file: FileComponentProps["context"]["file"]["source"];
+      readonly runtime: FileComponentProps["context"]["runtime"];
+    }
+  | { readonly runtime: ComponentContext["runtime"] }
+) & {
   readonly use: Use;
-  readonly runtime: ComponentContext["runtime"];
   readonly reference: ObjectRef;
   readonly contract: Service<SourceComponent>;
   flush(): Promise<void>;
-}
+};
 
+type Instantiation = {
+  instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
+};
+type HostInput = ComponentProps<PluginComponent> & Instantiation;
 export type SourceComponent = ComponentType<
-  ComponentProps<PluginComponent> & {
-    instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
-  }
+  (ComponentProps<PluginComponent> | FileComponentProps) & Instantiation
 >;
 
-type Props = ComponentProps<SourceComponent> & {
+type Props = HostInput & {
   acquire(context: ComponentContext, parent?: Use): Promise<ComponentAcquisition>;
   wrap(children: ReactNode): ReactNode;
   report(error: unknown): void;
@@ -52,7 +60,7 @@ interface ContextProjection {
 }
 
 function ownedInput(
-  input: ComponentInput,
+  input: HostInput,
   acquisition: ComponentAcquisition,
   projection: ContextProjection,
 ): ComponentInput {
@@ -61,6 +69,21 @@ function ownedInput(
   const signal = AbortSignal.any([input.context.signal, lifetime.signal]);
   const track: ComponentContext["track"] = (operation) =>
     trackComponentWork(lifetime, signal, operation);
+  if ("file" in acquisition) {
+    const { component, file } = input.context;
+    if (
+      !file ||
+      file.source.workspaceId !== acquisition.file.workspaceId ||
+      file.source.path !== acquisition.file.path ||
+      file.source.version !== acquisition.file.version
+    )
+      throw new Error("File renderer lost its captured source");
+    return {
+      instantiate: input.instantiate,
+      locale: input.locale,
+      context: Object.freeze({ component, file, runtime: acquisition.runtime, signal, track }),
+    };
+  }
   const context: ComponentContext = Object.freeze({
     ...input.context,
     runtime: acquisition.runtime,

@@ -16,7 +16,6 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -38,9 +37,14 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
 	doc := &protocol.ContractDoc{Source: in.Source}
-	for _, method := range contract.Methods() {
+	methods := contract.Methods()
+	operations, err := s.describePluginOperations(ctx, in.Source, methods)
+	if err != nil {
+		return nil, err
+	}
+	for i, method := range methods {
 		descriptor := method.Descriptor()
-		op := describePluginOperation(source.Contract, method)
+		op := operations[i]
 		doc.Signatures = append(doc.Signatures, protocol.Signature{Source: in.Source, Operation: op, Input: descriptor.Input, Output: descriptor.Output, Chunk: descriptor.Stream})
 	}
 	body, err := json.Marshal(doc.Signatures)
@@ -59,23 +63,53 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	return doc, nil
 }
 
-func describePluginOperation(reference string, method frame.Method) protocol.PluginOperation {
+func (s *Handler) describePluginOperations(ctx context.Context, source protocol.Source, methods []frame.Method) ([]protocol.PluginOperation, error) {
+	parsed, err := parseContributionSource(source)
+	if err != nil {
+		return nil, err
+	}
+	reason := ""
+	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, source) {
+		reason = protocol.ErrAudienceForbidden.Code()
+	} else if err := s.plugins.CheckActive(ctx, parsed); err != nil {
+		switch {
+		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
+			reason = protocol.ErrSourceChanged.Code()
+		case errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrUnavailable):
+			reason = protocol.ErrPluginUnavailable.Code()
+		default:
+			return nil, err
+		}
+	}
+	return presentAllOrError(methods, func(method frame.Method) (protocol.PluginOperation, error) {
+		return describePluginOperation(source, method, reason)
+	})
+}
+
+func describePluginOperation(source protocol.Source, method frame.Method, reason string) (protocol.PluginOperation, error) {
 	op := protocol.PluginOperation{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none"}
 	if method.Streaming() {
 		op.Delivery = "stream"
 	}
-	if plugins.HostOperation(reference, method) {
-		op.Audience = "host"
-		op.Budget = protocol.OperationBudget{Availability: "unavailable", Reason: "audience_forbidden"}
-		return op
-	}
 	op.Audience = "professional"
-	op.Callable = true
-	// Limits apply to complete encoded envelopes, including credentials,
-	// command receipts and the Frame transport's own framing bytes.
-	frameLimit := process.MaxFrameBytes()
-	op.Budget = protocol.OperationBudget{Availability: "restricted", RequestBytes: min(frameLimit, MaxRPCBodyBytes), ResponseBytes: min(frameLimit, protocol.MaximumMessageBytes), FrameBytes: min(frameLimit, protocol.MaximumMessageBytes), Reason: "encoded_envelope"}
-	return op
+	if plugins.HostOperation(source.Contract, method) {
+		op.Audience = "host"
+		reason = protocol.ErrAudienceForbidden.Code()
+	}
+	if method.Streaming() && source.Contract == "flame.computer.v1" && method.Name() == "flame.computer/watch.v2" {
+		op.Resume = "snapshot"
+	}
+	if reason != "" {
+		op.Budget = protocol.OperationBudget{Availability: "unavailable", Reason: reason}
+		return op, nil
+	}
+	budget, err := pluginBudget(source, method)
+	if err != nil {
+		return op, err
+	}
+	op.Budget = budget
+	op.Callable = budget.Availability != "unavailable"
+	return op, nil
 }
 
 func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery) (plugins.Call, error) {
@@ -86,6 +120,19 @@ func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 	contract, err := s.plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, wirePluginError(err)
+	}
+	method, ok := contract.Method(in.Operation)
+	if !ok {
+		return nil, protocol.ErrOperationUnknown
+	}
+	if !plugins.HostOperation(source.Contract, method) {
+		budget, err := pluginBudget(in.Source, method)
+		if err != nil {
+			return nil, err
+		}
+		if len(in.Input) > budget.RequestBytes || budget.Availability == "unavailable" {
+			return nil, protocol.ErrOperationLimited
+		}
 	}
 	input, err := framevalue.ParseJSON(in.Input)
 	if err != nil {
@@ -211,15 +258,8 @@ func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, t
 		defer finished()
 		result <- invokeUnaryPlugin(opened, target)
 	}()
-	if wait > 0 {
-		timer := time.NewTimer(wait)
-		defer timer.Stop()
-		select {
-		case value := <-result:
-			return value
-		case <-ctx.Done():
-		case <-timer.C:
-		}
+	if value, completed := awaitDispatch(ctx, wait, result); completed {
+		return value
 	}
 	return rawResult{err: protocol.ErrCommandProcessing}
 }
@@ -241,7 +281,7 @@ func (s *Handler) authorizePluginTarget(ctx context.Context, target framecall.Ta
 		return protocol.ErrTargetInvalid
 	}
 	if target.Scope == extension.ScopeSession {
-		if binding, ok := operation.ComponentFrom(ctx); ok && binding.Context.SessionID != "" && target.Reference != binding.Context.SessionID {
+		if binding, ok := operation.ComponentFrom(ctx); ok && binding.Effective.SessionID != "" && target.Reference != binding.Effective.SessionID {
 			return protocol.ErrTargetInvalid
 		}
 		session, err := sessionParameter(target.Reference)

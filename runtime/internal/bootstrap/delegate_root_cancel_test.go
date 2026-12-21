@@ -65,7 +65,7 @@ func TestCancelingTheRootMidDelegationCancelsTheWholeTree(t *testing.T) {
 	}
 
 	childRunIDs := map[string]struct{}{}
-	for _, item := range observed.Items {
+	for _, item := range observed.Items.Data {
 		if item.RunID == started.RunID {
 			for _, id := range item.Body.ChildIDs {
 				childRunIDs[id] = struct{}{}

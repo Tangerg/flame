@@ -29,12 +29,22 @@ func (c *confirmPrompt) ask(title, question, action, content string, confirm fun
 }
 
 func (c *confirmPrompt) askWhile(title, question, action, content string, admitted func() bool, confirm func()) {
+	c.chooseWhile(title, question, content, admitted, []confirmAction{{action, confirm}})
+}
+
+type confirmAction struct {
+	label string
+	apply func()
+}
+
+func (c *confirmPrompt) chooseWhile(title, question, content string, admitted func() bool, actions []confirmAction) {
 	c.dismiss()
 	generation := c.session.context
-	choice := base.NewSelect(base.SelectConfig[bool]{
-		Same: base.Equal[bool], Label: question, Rows: 2,
-		Options: []base.Option[bool]{{Label: cancelLabel, Value: false}, {Label: action, Value: true}},
-	})
+	options := []base.Option[int]{{Label: cancelLabel}}
+	for i, action := range actions {
+		options = append(options, base.Option[int]{Label: action.label, Value: i + 1})
+	}
+	choice := base.NewSelect(base.SelectConfig[int]{Same: base.Equal[int], Label: question, Rows: len(options), Options: options})
 	var dialog *base.Dialog
 	dismiss := func() {
 		if c.dialog == dialog {
@@ -54,8 +64,8 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 					return scene.Unchanged, base.ErrInvalidValue
 				}
 				dismiss()
-				if selected.Value && c.session.context.current(generation) && (admitted == nil || admitted()) {
-					confirm()
+				if selected.Value != 0 && c.session.context.current(generation) && (admitted == nil || admitted()) {
+					actions[selected.Value-1].apply()
 				}
 				return scene.Applied, nil
 			},
@@ -65,7 +75,7 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 		Hints:  []keymap.Action{base.Submit, base.Cancel},
 	})
 	body := formBody.Element()
-	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight}
+	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight + len(actions) - 1}
 	if content != "" {
 		viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(kit.NewParagraph(content, c.theme.Text)))})
 		pane := &confirmationContentPane{viewport: viewport, form: formBody}

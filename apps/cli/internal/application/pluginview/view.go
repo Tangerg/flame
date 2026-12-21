@@ -85,7 +85,11 @@ type Context struct {
 type Row map[string]jsontext.Value
 
 func (r Row) Field(path string) (jsontext.Value, bool) {
-	segments := strings.Split(path, "/")
+	pointer := jsontext.Pointer(path)
+	if pointer == "" || !pointer.IsValid() {
+		return nil, false
+	}
+	segments := slices.Collect(pointer.Tokens())
 	value, found := r[segments[0]]
 	for _, segment := range segments[1:] {
 		if !found {
@@ -178,7 +182,13 @@ func encodeInput(bindings []protocol.PluginTerminalInput, context Context, row R
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", binding.Path, err)
 		}
-		place(input, strings.Split(binding.Path, "/"), value)
+		pointer := jsontext.Pointer(binding.Path)
+		if pointer == "" || !pointer.IsValid() {
+			return nil, fmt.Errorf("invalid input pointer %q", binding.Path)
+		}
+		if !place(input, slices.Collect(pointer.Tokens()), value) {
+			return nil, fmt.Errorf("input %q overlaps another binding", binding.Path)
+		}
 	}
 	return json.Marshal(input, json.Deterministic(true))
 }
@@ -331,15 +341,23 @@ func formValue(form protocol.PluginTerminalFormField, entered string) (any, erro
 	}
 }
 
-func place(object map[string]any, segments []string, value any) {
-	if len(segments) == 1 {
-		object[segments[0]] = value
-		return
+func place(object map[string]any, segments []string, value any) bool {
+	for _, name := range segments[:len(segments)-1] {
+		child, present := object[name]
+		if !present {
+			child = make(map[string]any)
+			object[name] = child
+		}
+		next, ok := child.(map[string]any)
+		if !ok {
+			return false
+		}
+		object = next
 	}
-	child, ok := object[segments[0]].(map[string]any)
-	if !ok {
-		child = make(map[string]any)
-		object[segments[0]] = child
+	last := segments[len(segments)-1]
+	if _, exists := object[last]; exists {
+		return false
 	}
-	place(child, segments[1:], value)
+	object[last] = value
+	return true
 }

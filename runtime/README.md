@@ -152,7 +152,7 @@ checks are `GET /health/live` and `GET /health/ready`. Private diagnostics stay
 with the host. Use `POST /frame` only for Frame calls with a realm credential.
 
 Send a JSON-RPC call to `POST /rpc` with the compiled `Flame-Revision`,
-a nonempty string ID, named parameters and `Accept: application/json`.
+a nonempty string ID of at most 256 UTF-8 bytes, named parameters and `Accept: application/json`.
 Check `GET /info` before sending credentials. The first authenticated call
 to `runtime.describe` establishes `Flame-Scope`.
 Pin that value for all subsequent requests, including content transfers.
@@ -170,7 +170,11 @@ successful unary command or run admission returns `state: "done"`, the
 original `receipt` and the typed `value`. A Run can still fail after
 admission. The Go and TypeScript clients verify the scope, method,
 and key before exposing the value. An invalid acknowledgement leaves the
-outcome unresolved.
+outcome unresolved. Member order and insignificant whitespace are immaterial
+to JSON command identity. Array order, number spelling, omitted members,
+explicit null and explicit false remain significant. Reuse the exact
+confirmed request, including answers in the submitted order.
+
 `commands.get` reads the key under the same authority. It accepts
 `includeResult: false` for metadata alone and `waitMs` up to the negotiated
 limit. A missing record cannot exclude a delayed request. To abandon an
@@ -188,21 +192,32 @@ provider's own code and message are carried by `failure.plugin`. A different
 installed server cannot look up or retire that delegated key.
 Runtime asks the original provider for the final reply when requested.
 Check `body.state` before consuming `decision`. A redacted or expired body
-can leave only the receipt and outcome available.
+can leave only the receipt and outcome available. The command replay deadline
+limits dispatch. A caller can still query the original store afterwards.
+For commands that dispatch external work, `params._command.waitMs` bounds
+observation after admission. A zero budget lets the caller leave after
+the durable reservation. A live dispatch returns `pending` with its receipt.
+If dispatch stops without proof of the outcome, the same receipt becomes
+`unconfirmed`. Check the original key before concluding whether any effect
+occurred. A request blocked before admission has no accepted receipt.
 
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is
 a percent-encoded file name. The upload and receipt share a commit.
 `GET /content/{ref}` rechecks authority before cache validators or a
 single byte range. Staging expires independently of receipt retention.
-A replay of an expired upload returns its original reference and expiry.
-Upload again with a new intent to obtain new storage.
+Replaying an expired upload returns `content_gone`. Use
+`commands.get` with the original key to confirm the decision and see the
+expired body state. A new upload requires a new intent.
 
 This development revision changes both the wire and the database schema.
 Stop the old process and preserve its directory. Start with a fresh isolated
 Runtime home and matching clients and plugin builds. Resolve unconfirmed work
 against its original store before switching. Never copy its journal into a
-new store.
+new store. The [SDK revision](../sdk/go/protocol/version.go) is the only
+accepted RPC revision. Build all generated contracts and the distribution
+together. The archive, trajectory and installed contribution descriptors have
+independent identities. Never reinterpret an old artifact as a new format.
 
 ## Run commands and strict request identity
 
@@ -273,8 +288,12 @@ own continuations with `inputs.list` and `requests.list`.
 `sessions.watch` subscribes before reading the view. Omit `after` for
 a snapshot. Reconnect with the same Session, window and last applied
 cursor to resume. Ignore a redelivery of the current cursor. Check each
-new change’s `previous`, invalidate the named
-projections and apply the new window before saving `cursor`. A watch may
+new change’s `previous`. Remove `invalidItems`, upsert `items` by ID and
+order by descending decimal ordinal. Replace the continuation with `next`
+(absence ends the page). An invalidation of `history` replaces the whole
+window, including when the new page is empty. Supplied `info`, `requests`
+and `inputs` replace their sections. Invalidate the named detail projections.
+Apply the entire change before saving `cursor`. A watch may
 coalesce several commits. After `cursor_expired` or a reset with
 `canReload`, resubscribe without `after`. Deletion ends observation and
 invalidates cached material. Leaving the stream leaves execution running.
@@ -285,11 +304,21 @@ Track UTF-8 byte offsets separately for each `previewId`, block and channel.
 Freeze on a gap and replace the preview with the committed Item. Previews have no replay cursor.
 Pass `previews: false` to omit them.
 
+Mutable catalog cursors retain the first page's ordered range of IDs. Each
+continuation rechecks membership, visibility and current values. Follow
+`next` even on an empty page. IDs sort in ascending order unless the
+catalog has its own ordering. The MCP connector orders servers by origin
+and identity. Guidance files follow the admitted cascade. A trajectory
+cursor keeps the original evidence snapshot for its history.
+
 `runtime.watch` invalidates catalog topics separately. Subscribe before
 reading the corresponding projection. Refetch affected topics after
 invalidation, resync or reconnect. A topic never advances Session history.
 A contribution watch requires the exact selected, enabled source. Retaining
 a release for a previous receipt does not grant a live subscription.
+Session, shell and catalog observers also lose access when their use ends.
+A shell log failure ends byte delivery. Only the process owner can confirm
+exit, and release waits for the output reader to finish.
 
 After acknowledgement, `stream.error` ends any of the four streams. Honor
 `reconnect` and `failure.retryAfterMs` when reopening an observation.
@@ -301,6 +330,10 @@ Run, provider or model and supply the dimensions in `groupBy`. Daily
 buckets use the requested time zone. Decimal strings preserve token counts
 and charges. Missing measurements stay absent. A continuation refuses
 changed evidence so totals and buckets cannot span two observations.
+The original invocation ledger survives transcript rewrites. Copying or
+restoring a Session preserves historical usage for context without charging
+again. A completed automation keeps the recorded destination of its original
+admission even if that Run later leaves the transcript.
 
 `models.role` reads one `utility` or `embedding` selection. `models.setRole`
 requires its current version and an explicit `model`. Use a provider/model
@@ -311,7 +344,12 @@ version in the transaction that commits the command receipt. Re-read after a
 `trajectory.list` pages durable evidence by source and identity. It joins
 Run, Item, and model evidence without maintaining another history store. The
 cursor belongs to the Session and descendant filter. Use the trajectory export
-for a consistent complete document across source records.
+for a consistent complete document across source records. An annotation
+binds the evidence digest, author and selected provider independently.
+`supersedesId` requires the original author and subject. A vote advances the
+annotation count and the affected Item projection without changing the
+digest of its underlying response. `info.annotationCount` and the `feedback`
+invalidation cover changes outside the watched Item page as well.
 
 `invocations.list` reports logical model attempts. A settled unknown is
 an observation of uncertainty. Its timestamps yield neither a provider
@@ -323,6 +361,9 @@ can overlap, so sum usage from a single accounting owner.
 
 `history.preview` binds the session's history generation, root boundary,
 operation and any workspace evidence to a short-lived preview.
+`newTask` requests an isolated fork for a new task. Its worktree preview
+includes `plannedRoot` when a destination is known. Ordinary forks follow
+the reviewed destination. A planned location is never proof of creation.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.
@@ -333,7 +374,10 @@ automatically. Uncertain file effects block further writes until reconciled.
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`, revision `flame.archive.1`) contains
 the complete continuation graph. It retains item-specific fields, proposals,
-citations and usage evidence needed by the original owners. The selected
+citations and usage evidence needed by the original owners. Run `steps`
+and `activeMs` carry execution measurements. An Item can carry its closed
+question `fields`, Plan `proposal`, block-indexed `citations` or compaction
+`droppedMessages`. Omitted optional evidence adds no new activity or links. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
 Markdown. The `trajectory` format is evidence for inspection only. It admits
 up to 100,000 source records and 64 MiB of stored input. Oversize exports
@@ -344,7 +388,10 @@ the digest, archive, destination workspace and identity constraints.
 Creating requires free identities. Replacing requires the current session
 key. Confirm that exact review with `history.restore`. Restored sessions
 retain archive IDs and receive a new local history generation. Refresh the
-view and discard previous conditions after a rewrite.
+view and discard previous conditions after a rewrite. Content produced for
+a review, export, fork or rollback follows its owner's lifetime. Command
+lookup and replay recheck access before disclosing the body. Retaining
+a receipt alone never keeps removed content readable.
 
 ## Workspace and installed Tools
 
@@ -481,6 +528,20 @@ Use separate command keys for `host.openRealm`, `host.acquire` and
 `Flame-Realm-Credential` and the acquired `Flame-Use`. Resolve lost
 command replies with their original keys. Sealing ends access to that
 realm. An acquired component cannot retarget its captured source.
+The host records the installation, exact release, component and issued
+`contextDigest`. This digest binds the delegated source chain to its business
+target, including file versions and session history. Document, realm, grant
+and connection IDs do not change the client’s business identity on reload.
+For a previous use, an owner can pass that `component` and
+`includeResult: false` to `commands.get` for evidence only. This grants
+neither execution nor access to a component result. Lost acquisition
+replies are checked under the original key. If the credential cannot be
+recovered, seal that realm before restarting it.
+
+A provider update accepts `credential.op` of `set` with a value or `clear`
+without one. Reads expose state only. The provider's `endpoint` describes
+how its URL is supplied. When present, `endpointPolicy` supplies its
+additional restrictions. Absence leaves the provider's base rules in force.
 
 ## Module instructions
 

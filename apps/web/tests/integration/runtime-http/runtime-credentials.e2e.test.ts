@@ -175,7 +175,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
     if (!goalCommands) throw new Error("the Goal command target was not bound");
     const objective = "E2E_GOAL_AFTER_CREDENTIAL verify desktop startup.";
     const [importOutcome, goalOutcome] = await Promise.allSettled([
-      createSessionImport(async () => true)(
+      createSessionImport(async () => "new")(
         {
           runtime: connection.client(),
           track: (operation) => operation(signal),

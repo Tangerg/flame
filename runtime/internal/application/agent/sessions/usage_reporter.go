@@ -23,7 +23,7 @@ import (
 var ErrUsageRange = errors.New("sessions: invalid usage range")
 
 type usageSource interface {
-	VisitEndpointInvocations(context.Context, identity.SessionID, time.Time, time.Time, func(modelref.EndpointObservation) error) error
+	VisitEndpointUsage(context.Context, identity.SessionID, time.Time, time.Time, func(modelref.EndpointUsage) error) error
 }
 
 type UsageFilter struct {
@@ -153,11 +153,7 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 	// A late settlement can change a bucket without moving its start time.
 	// Reject that continuation so one report cannot mix two sets of evidence.
 	digest := sha256.New()
-	err = r.source.VisitEndpointInvocations(ctx, f.SessionID, f.From, report.Until, func(observation modelref.EndpointObservation) error {
-		call, err := observation.Usage()
-		if err != nil {
-			return err
-		}
+	err = r.source.VisitEndpointUsage(ctx, f.SessionID, f.From, report.Until, func(call modelref.EndpointUsage) error {
 		if !f.includes(call) {
 			return nil
 		}

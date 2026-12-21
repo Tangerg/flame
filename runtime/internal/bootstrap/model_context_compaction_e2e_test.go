@@ -352,8 +352,8 @@ func completedTextResponse(text string) *chat.Response {
 	return &chat.Response{Message: &message, FinishReason: chat.FinishReasonStop}
 }
 
-func compactionSummary(change *protocol.ViewChange) (string, bool) {
-	for _, item := range change.Items {
+func compactionSummary(change *protocol.SessionView) (string, bool) {
+	for _, item := range change.Items.Data {
 		if item.Kind == protocol.ItemCompaction {
 			return item.Body.Summary, true
 		}

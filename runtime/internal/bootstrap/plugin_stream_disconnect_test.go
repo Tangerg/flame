@@ -121,7 +121,7 @@ func TestInstalledQueryReleasesPluginOnAbandonmentAndBeforeResult(t *testing.T) 
 			r := poMCPOpen(t, testRuntimeConfig(t))
 			defer r.close()
 			installed := installCallContributor(t, r, binary, "stream-query", "", contract)
-			request := installationCall(installed, "contributor", contract.Descriptor().Methods[0].Name, `{}`)
+			request := installationCall(installed, "contributor", "example.records/read.v1", `{}`)
 			stream := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CommandOptions{})
 			if stream.Failure != nil {
 				t.Fatal(stream.Failure)

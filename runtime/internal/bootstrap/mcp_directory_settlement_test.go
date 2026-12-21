@@ -117,7 +117,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			options := protocol.CommandOptions{
 				IdempotencyKey: fixtureCommandKey("withdraw-server")}
 			result := runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
-			if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+			if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 				t.Fatalf("withdrawal hid the local storage failure: %+v", result)
 			}
 			catalog := runtime.must(delivery.MCPServersList, protocol.ListMCPServersRequest{}, "").(*protocol.Page[protocol.MCPServer])
@@ -180,7 +180,7 @@ func TestMCPReplacementLaunchUsesTheConnectorReceipt(t *testing.T) {
 	}
 	const key = "replace-original-transport"
 	result := host.Endpoint().Invoke(t.Context(), delivery.MCPServersUpdate, change, protocol.CommandOptions{IdempotencyKey: key})
-	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("the unconfirmed public acknowledgement = %+v", result)
 	}
 	expectTool("replacement")

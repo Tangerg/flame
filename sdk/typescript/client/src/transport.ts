@@ -37,8 +37,13 @@ export type TransportEvent =
       metadata?: TransportResponseMetadata;
     };
 
-export interface ContentUpload {
+export interface PreparedUpload extends ContentUpload {
   key: string;
+  scope: string;
+  sha256: string;
+}
+
+export interface ContentUpload {
   purpose: "attachment" | "restore" | "package";
   name?: string;
   mediaType: string;
@@ -47,8 +52,13 @@ export interface ContentUpload {
 
 export interface Transport {
   readonly content: {
-    stage(upload: ContentUpload, signal?: AbortSignal): Promise<ContentDecision>;
-    read(content: Content, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
+    // Persist dispatch after preflight, immediately before sending any bytes.
+    stage(
+      upload: PreparedUpload,
+      signal?: AbortSignal,
+      beforeDispatch?: () => void,
+    ): Promise<ContentDecision>;
+    read(content: Content, signal?: AbortSignal, scope?: string): Promise<Uint8Array<ArrayBuffer>>;
   };
   readonly needsDiscovery?: boolean;
   send(msg: TransportRequest, signal?: AbortSignal, options?: TransportSendOptions): Promise<void>;

@@ -107,6 +107,7 @@ export const zh: Record<string, string> = {
   "image.unavailable": "无法显示这张已记录的图片。",
   "import.create": "导入会话",
   "import.replace": "覆盖会话",
+  "import.resume": "继续原导入操作",
   "import.cancel": "取消",
   "import.review":
     "将 {{id}} 导入 {{workspace}}。归档中有 {{roots}} 次运行、{{items}} 个条目和 {{effects}} 项结果未明的操作。",

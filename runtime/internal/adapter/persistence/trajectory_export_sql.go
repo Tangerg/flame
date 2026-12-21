@@ -27,12 +27,15 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 		UNION ALL SELECT COUNT(*), SUM(octet_length(steps)) FROM session_plans JOIN plan_documents ON digest = document WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(outcome_evidence), 0) + octet_length(call_id)
 			+ COALESCE(octet_length(run_id),0) + COALESCE(octet_length(segment_id),0) + octet_length(state)
-			+ COALESCE(octet_length(endpoint_json),0) + octet_length(endpoint_failure)) FROM model_invocations WHERE session_id = ?1
+			+ octet_length(logical_request)) FROM model_invocations WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(outcome_evidence), 0) + octet_length(call_id)
+			+ COALESCE(octet_length(run_id),0) + COALESCE(octet_length(segment_id),0) + octet_length(state)
+			+ octet_length(endpoint_json) + octet_length(endpoint_failure)) FROM visible_model_attempts WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(call_id) + octet_length(item_id)
 			+ octet_length(run_id) + octet_length(segment_id) + octet_length(state)) FROM tool_invocations WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(content) + octet_length(session_id)
 			+ octet_length(run_id) + octet_length(item_id) + octet_length(command_id)
-			+ octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
+			+ octet_length(author)+octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
 	)`
 		if err = s.db.connection(ctx).QueryRowContext(ctx, query, sessionID).Scan(&records, &bytes); err != nil {
 			err = fmt.Errorf("sqlite: measure trajectory export: %w", err)

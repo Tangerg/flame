@@ -4,10 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 )
 
@@ -18,13 +17,13 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 		var decided, accepted int64
 		var expiry, retired sql.NullInt64
 		var payload []byte
-		err := i.db.connection(ctx).QueryRowContext(ctx, `SELECT c.kind,c.method,c.request_id,c.decided_at,c.expires_at,c.payload,
+		err := i.db.connection(ctx).QueryRowContext(ctx, `SELECT c.kind,c.settlement_owner <> 'local',c.fingerprint,c.method,c.request_id,c.decided_at,c.expires_at,c.payload,
             COALESCE(c.operation,''),COALESCE(c.run_id,''),COALESCE(c.session_id,''),COALESCE(c.user_item_id,''),
             COALESCE(c.segment_id,''),c.material_run_id IS NULL,COALESCE(c.plugin_id,''),p.retired_at,
             COALESCE(c.admitted_history_id,''),COALESCE(i.seq,0),COALESCE(i.accepted_at,0)
             FROM idempotency_records c LEFT JOIN plugin_commands p ON c.plugin_id=p.id
             LEFT JOIN session_inputs i ON i.item_id=c.user_item_id AND i.run_id=c.material_run_id WHERE c.key=?`, key).Scan(
-			&kind, &result.Method, &result.RequestID, &decided, &expiry, &payload, &result.RunOperation, &result.RunID, &result.SessionID, &result.UserItemID,
+			&kind, &result.External, &result.Fingerprint, &result.Method, &result.RequestID, &decided, &expiry, &payload, &result.RunOperation, &result.RunID, &result.SessionID, &result.UserItemID,
 			&result.SegmentID, &result.Removed, &pluginID, &retired, &result.HistoryID, &result.InputSequence, &accepted)
 		if errors.Is(err, sql.ErrNoRows) {
 			return result, false, nil

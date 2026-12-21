@@ -117,11 +117,11 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 func requireAnswerAction(action protocol.Action, token string) error {
 	if !action.Allowed {
 		switch action.Reason {
-		case protocol.ErrCapabilityUnavailable.Error():
+		case protocol.ErrCapabilityUnavailable.Code():
 			return protocol.ErrCapabilityUnavailable
-		case protocol.ErrRunStopping.Error():
+		case protocol.ErrRunStopping.Code():
 			return protocol.ErrRunStopping
-		case protocol.ErrRunFinished.Error():
+		case protocol.ErrRunFinished.Code():
 			return protocol.ErrRunFinished
 		default:
 			return protocol.ErrRequestClosed

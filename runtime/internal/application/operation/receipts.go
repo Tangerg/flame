@@ -19,8 +19,8 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 
 // A command's originating request is evidence, never part of the replay fingerprint.
 type CommandOrigin struct {
-	Method, RequestID   string
-	PluginKey, PluginID string
+	Method, RequestID                string
+	PluginKey, PluginID, Fingerprint string
 }
 
 func RequestID(ctx context.Context) string {
@@ -36,10 +36,11 @@ func Originate(ctx context.Context, method string) context.Context {
 	return context.WithValue(ctx, commandOriginKey{}, CommandOrigin{Method: method, RequestID: id})
 }
 
-func BindPlugin(ctx context.Context, key, id string) context.Context {
+func BindPlugin(ctx context.Context, key, id, fingerprint string) context.Context {
 	origin := OriginatingCommand(ctx)
 	origin.PluginKey = key
 	origin.PluginID = id
+	origin.Fingerprint = fingerprint
 	return context.WithValue(ctx, commandOriginKey{}, origin)
 }
 
@@ -51,9 +52,10 @@ func OriginatingCommand(ctx context.Context) CommandOrigin {
 // A single read of the key and the fact it owns. Payload is populated only for
 // local replay records. Installed commands keep their binding and phase in Frame.
 type CommandEvidence struct {
+	External                                bool
 	Answered                                []transcript.Item
 	Expired                                 bool
-	Method, RequestID                       string
+	Method, RequestID, Fingerprint          string
 	DecidedAt, LookupUntil                  time.Time
 	Payload                                 []byte
 	Refusal                                 error
@@ -67,13 +69,18 @@ type CommandEvidence struct {
 	RetiredAt                               time.Time
 }
 
+func (r CommandEvidence) AwaitingDispatchResult() bool {
+	return r.External && len(r.Payload) == 0 && r.Refusal == nil ||
+		r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched
+}
+
 func (r CommandEvidence) Retired() bool {
 	return r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandRetired
 }
 
 type CommandReader interface {
 	NextCommandChange() <-chan struct{}
-	Dispatching(string) bool
+	ActiveDispatch(string) <-chan struct{}
 	InspectCommand(context.Context, string) (CommandEvidence, bool, error)
 }
 
@@ -82,7 +89,7 @@ type CommandReader interface {
 type CommandChanges struct {
 	mu     sync.Mutex
 	next   chan struct{}
-	active map[string]struct{}
+	active map[string]chan struct{}
 }
 
 func (c *CommandChanges) NextCommandChange() <-chan struct{} {
@@ -112,22 +119,23 @@ func (c *CommandChanges) signal() {
 func (c *CommandChanges) TrackDispatch(key string) func() {
 	c.mu.Lock()
 	if c.active == nil {
-		c.active = make(map[string]struct{})
+		c.active = make(map[string]chan struct{})
 	}
-	c.active[key] = struct{}{}
+	done := make(chan struct{})
+	c.active[key] = done
 	c.signal()
 	c.mu.Unlock()
 	return func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		close(done)
 		delete(c.active, key)
 		c.signal()
 	}
 }
 
-func (c *CommandChanges) Dispatching(key string) bool {
+func (c *CommandChanges) ActiveDispatch(key string) <-chan struct{} {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_, active := c.active[key]
-	return active
+	return c.active[key]
 }

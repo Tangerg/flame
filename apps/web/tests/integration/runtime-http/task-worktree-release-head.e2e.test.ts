@@ -79,7 +79,11 @@ exec ${shellWord(actualWriter)} "$@"
 
       const receipt = await within(release, "the release response after the external commit");
       expect(receipt).toMatchObject({
-        error: { data: { code: "workspace_changed", recorded: true } },
+        result: {
+          state: "failed",
+          failure: { code: "workspace_changed", recorded: true, recovery: "refresh" },
+          receipt: { method: "tasks.release", key: "release-after-checkout-advanced" },
+        },
       });
       await expect(call()).resolves.toEqual(receipt);
       expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);

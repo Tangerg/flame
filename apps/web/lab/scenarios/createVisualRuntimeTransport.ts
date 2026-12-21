@@ -16,6 +16,7 @@ import {
   type GetModelRoleRequest,
   type ListModelsRequest,
   type SessionCard,
+  type SessionInfo,
   type GetSessionRequest,
   type GetItemRequest,
   type GetRunRequest,
@@ -231,13 +232,19 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     if (!session) throw new Error(`Visual Runtime has no Session named "${id}"`);
     return {
       card: session,
+      annotationCount: String(
+        visualTrajectory(snapshot).reduce(
+          (total, entry) => total + (entry.sessionId === id ? entry.annotations.length : 0),
+          0,
+        ),
+      ),
       current: {
         policy: visualMode(approval, planning.has(id)),
         start: { allowed: session.activity === "idle" },
       },
       preferences: { version: "visual-preference-" + id, favorite: session.favorite },
       defaults: { version: "visual-defaults-" + id },
-    };
+    } satisfies SessionInfo;
   },
   "items.get": (params, { snapshot }) =>
     snapshot.items.find((item) => item.id === (params as GetItemRequest).itemId),

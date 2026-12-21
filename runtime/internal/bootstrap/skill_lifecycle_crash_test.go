@@ -62,7 +62,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_move_settlement
 		`+cut+` BEGIN SELECT test_skill_lifecycle_crash(); END`)
 	result := callSkillMove(t.Context(), runtime, request, skillMoveCrashKey)
-	if point == skillMoveBeforeRename && errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+	if point == skillMoveBeforeRename && result.Receipt != nil && errors.Is(result.Failure, protocol.ErrEffectUnresolved) {
 		os.Exit(commandCrashExit)
 	}
 	t.Fatalf("receipt cutpoint was not reached: %v", result.Failure)
@@ -175,13 +175,13 @@ func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
 	allowReceipt := refuseCommandReceipt(t, home)
 	result := callSkillMove(t.Context(), endpoint, request, skillMoveCrashKey)
 	allowReceipt()
-	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrEffectUnresolved) {
 		t.Fatalf("refused archive receipt: %v", result.Failure)
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
 	const restoreKey = "test-command-restore-after-refusal"
 	restore := skillMoveQuery(endpoint, skillMoveCrashName, protocol.SkillActive)
-	if result := callSkillMove(t.Context(), endpoint, restore, restoreKey); !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+	if result := callSkillMove(t.Context(), endpoint, restore, restoreKey); result.Receipt != nil || !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
 		t.Fatalf("a different key advanced the unsettled move: %+v, %v", result.Value, result.Failure)
 	}
 	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)

@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -11,7 +10,7 @@ import (
 
 // Freeze only the identities and their order. A later page must still use
 // the current authorized projection and skip entries that left the catalog.
-func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, q protocol.PageQuery, filters []string, key func(T) string) (*protocol.Page[T], error) {
+func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, q protocol.PageQuery, filters any, key func(T) string) (*protocol.Page[T], error) {
 	size, err := pagination.PageSize(q.Limit)
 	if err != nil {
 		return nil, wirePageError(err)
@@ -24,8 +23,17 @@ func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, 
 		}
 		byID[id] = row
 	}
-	ids, err := frozenPage(ctx, s, method, filters, q.Cursor, size, func() ([]string, error) {
-		return slices.Sorted(maps.Keys(byID)), nil
+	ids, err := frozenPage(ctx, s, protocol.SessionKey{}, method, filters, q.Cursor, size, func() ([]string, error) {
+		keys := make([]string, len(rows))
+		for i, row := range rows {
+			keys[i] = key(row)
+		}
+		// The connector orders server identities by origin and guidance
+		// has a precedence order. Other catalogs use their public IDs.
+		if method != MCPServersList && method != guidanceList {
+			slices.Sort(keys)
+		}
+		return keys, nil
 	})
 	if err != nil {
 		return nil, err

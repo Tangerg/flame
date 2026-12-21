@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -14,7 +15,9 @@ import (
 )
 
 type Info struct {
+	AnnotationCount int64
 	CatalogEntry
+	Project              project.Project
 	Policy               approvals.Policy
 	Plan                 plan.Current
 	Goal                 *goal.Goal
@@ -29,10 +32,13 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 	if i.ActiveRoot != nil || i.HasUnresolvedEffects {
 		return runs.OpeningBasis{}, run.ErrSessionBusy
 	}
+	if err := i.Project.CheckWork(); err != nil {
+		return runs.OpeningBasis{}, err
+	}
 	value := i.Session
 	basis := runs.OpeningBasis{
 		SessionID: value.ID(), HistoryID: i.HistoryID, WorkspaceID: value.Workspace().ID(),
-		Project: value.Project(), Isolated: value.Isolated(), DefaultsVersion: value.Defaults().Version,
+		Project: value.Project(), ProjectRevision: i.Project.Revision(), Isolated: value.Isolated(), DefaultsVersion: value.Defaults().Version,
 	}
 	if i.LastRoot != nil {
 		basis.LatestRoot = i.LastRoot.ID()

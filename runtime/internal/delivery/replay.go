@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
@@ -10,7 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
-	"slices"
+	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -37,17 +38,26 @@ func encodeAcknowledgement(err error) ([]byte, error) {
 
 type keyedCall struct {
 	replay      *operation.Replay
+	content     operation.ContentStore
 	method      *Method
 	key         string
 	fingerprint string
 	admit       operation.ReplayAdmission
+	dispatch    operation.Dispatch
+}
+
+func (c keyedCall) workflow() operation.WorkflowSubmission {
+	return operation.WorkflowSubmission{
+		Receipt:  operation.ReplayClaim{Key: c.key, Fingerprint: c.fingerprint},
+		Dispatch: c.dispatch,
+	}
 }
 
 type ownedReplay func(target *Handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult
 
 var errIdempotencyRebound = errors.New("idempotency key is already bound to another operation")
 
-func (e *Endpoint) replayOperation(ctx context.Context, method *Method, parameters admittedParameters, key string) protocol.OperationResult {
+func (e *Endpoint) replayOperation(ctx context.Context, method *Method, parameters admittedParameters, key string, wait time.Duration) protocol.OperationResult {
 	// The original receipt can be read while the capability used to produce it
 	// is unavailable. Check today's requirements only for a new admission.
 	admit := func(ctx context.Context) error {
@@ -56,18 +66,17 @@ func (e *Endpoint) replayOperation(ctx context.Context, method *Method, paramete
 		}
 		return nil
 	}
-	fingerprint, err := operationFingerprint(method.Meta.Name, parameters.value)
-	if err != nil {
-		return failed(projectError(fmt.Errorf("idempotency: fingerprint operation: %w", err)))
+	call := keyedCall{replay: e.idempotency, content: e.store, method: method, key: key, fingerprint: parameters.fingerprint, admit: admit}
+	if method.dispatchLoss != nil {
+		return e.observeExternal(ctx, call, parameters.value, wait)
 	}
-	call := keyedCall{replay: e.idempotency, method: method, key: key, fingerprint: fingerprint, admit: admit}
 	return method.ownedReplay(e.target, ctx, parameters.value, call)
 }
 
 func (c keyedCall) result(ctx context.Context, payload []byte, err error) protocol.OperationResult {
 	switch {
 	case err == nil:
-		return replayOutcome(c.method, payload)
+		return replayOutcome(ctx, c.content, c.method, payload)
 	case errors.Is(err, frame.ErrConflict):
 		return failed(protocol.NewFailure(protocol.ErrKeyConflict, errIdempotencyRebound.Error()))
 	case errors.Is(err, operation.ErrOutcomePending):
@@ -156,7 +165,59 @@ func encodeAtomicResult(method *Method, value any) ([]byte, error) {
 	return encodeStoredOutcome(protocol.OperationResult{Value: value})
 }
 
-func replayOutcome(method *Method, payload []byte) protocol.OperationResult {
+// Resolve revocable material on every disclosure, including direct replay.
+func (stored *storedOutcome) disclose(ctx context.Context, store operation.ContentStore, name Name) ([]protocol.Ref, error) {
+	var ref string
+	var refs []protocol.Ref
+	switch name {
+	case sessionsRollback:
+		var result protocol.RollbackResult
+		if err := decodeStoredJSON(stored.Value, &result); err != nil {
+			return nil, err
+		}
+		if err := discloseDraft(ctx, store, &result); err != nil {
+			return nil, err
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			return nil, err
+		}
+		stored.Value = data
+		return []protocol.Ref{{Type: "Maintenance", ID: result.Maintenance.ID}}, nil
+	case historyExport:
+		var exported protocol.Exported
+		if err := decodeStoredJSON(stored.Value, &exported); err != nil {
+			return nil, err
+		}
+		ref = exported.File.Ref
+	case sessionsFork:
+		var forked protocol.Forked
+		if err := decodeStoredJSON(stored.Value, &forked); err != nil {
+			return nil, err
+		}
+		refs = []protocol.Ref{{Type: "Session", ID: forked.Session.ID}}
+		ref = forked.Remap.Ref
+	case stageMethod:
+		var staged protocol.Content
+		if err := decodeStoredJSON(stored.Value, &staged); err != nil {
+			return nil, err
+		}
+		ref = staged.Ref
+	default:
+		return nil, nil
+	}
+	refs = append(refs, protocol.Ref{Type: "Content", ID: ref})
+	available, err := store.ContentAvailable(ctx, ref, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !available {
+		return refs, protocol.ErrContentGone
+	}
+	return refs, nil
+}
+
+func replayOutcome(ctx context.Context, store operation.ContentStore, method *Method, payload []byte) protocol.OperationResult {
 	var stored storedOutcome
 	if err := decodeStoredJSON(payload, &stored); err != nil {
 		return failed(projectError(fmt.Errorf("idempotency: decode stored outcome: %w", err)))
@@ -171,12 +232,12 @@ func replayOutcome(method *Method, payload []byte) protocol.OperationResult {
 		}
 		return failed(failure)
 	}
+	if _, err := stored.disclose(ctx, store, method.Meta.Name); err != nil {
+		return failed(protocol.WithRegistration(projectError(err), true))
+	}
 	value, err := method.Meta.DecodeResult(stored.Value)
 	if err != nil {
 		return failed(projectError(fmt.Errorf("idempotency: decode stored result: %w", err)))
-	}
-	if rollback, ok := value.(*protocol.RollbackResult); ok {
-		expireDraft(rollback)
 	}
 	return protocol.OperationResult{Value: value}
 }
@@ -200,30 +261,21 @@ func decodeStoredJSON(encoded []byte, target any) error {
 	return json.Unmarshal(encoded, target, json.RejectUnknownMembers(true))
 }
 
-func operationFingerprint(name Name, parameters any) (string, error) {
-	// Two requests carrying the same parameters must hash alike, and
-	// encoding/json/v2 leaves map members in iteration order.
-	encoded, err := json.Marshal(parameters, json.Deterministic(true))
-	if err != nil {
-		return "", err
-	}
-	hash := sha256.New()
-	_, _ = hash.Write([]byte(name))
-	_, _ = hash.Write([]byte{0})
-	_, _ = hash.Write(encoded)
-	return hex.EncodeToString(hash.Sum(nil)), nil
+func (e *Endpoint) operationFingerprint(name Name, canonical []byte) string {
+	// Use the store's persistent key so even a low-entropy secret is not
+	// recorded as a public digest of a predictable parameter document.
+	hash := hmac.New(sha256.New, e.target.views.actionKey[:])
+	_, _ = hash.Write([]byte("intent\x00" + string(name) + "\x00"))
+	_, _ = hash.Write(canonical)
+	return hex.EncodeToString(hash.Sum(nil))
 }
 
-func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*Handler, context.Context, P) (*T, error)) {
+func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, loss protocol.ProblemKind, apply func(*Handler, context.Context, P) (*T, error)) {
 	meta.Result = reflect.TypeFor[*T]()
 
-	loss := protocol.ErrOutcomeUnknown
-	if slices.Contains(meta.Errors, protocol.ErrEffectUnresolved) {
-		loss = protocol.ErrEffectUnresolved
-	}
-	method := registry.command(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
-		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, func() ([]byte, error) {
-			value, err := apply(owner, ctx, in)
+	registry.external(meta, loss, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, call.dispatch, func(work context.Context) ([]byte, error) {
+			value, err := apply(owner, work, in)
 			if err != nil {
 				if projectError(err).Problem().Recovery == protocol.RecoverLookup {
 					return nil, err
@@ -240,5 +292,4 @@ func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, appl
 		}
 		return call.result(ctx, payload, err)
 	})
-	method.dispatchLoss = loss
 }

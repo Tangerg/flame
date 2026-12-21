@@ -89,7 +89,7 @@ func (s StartRun) Validate() error {
 	if len(s.Input) == 0 {
 		return errors.New("start run: input is empty")
 	}
-	return errors.Join(s.Options.Validate(), protocol.ValidateWireTree(s.Target))
+	return errors.Join(s.CommandID.Validate(), s.Options.Validate(), protocol.ValidateWireTree(s.Target))
 }
 
 func (s SteerTarget) validate() error {

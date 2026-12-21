@@ -38,7 +38,6 @@ func (r RespondRun) Clone() RespondRun {
 
 type CancelRun struct {
 	protocol.SessionKey
-	CommandID authoring.CommandID
-	RunID     string
-	Reason    string
+	RunID  string
+	Reason string
 }

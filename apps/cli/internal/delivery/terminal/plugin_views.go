@@ -150,7 +150,7 @@ func pluginViewUsage(view pluginview.View) string {
 	for _, action := range view.Actions {
 		usage := action.ID
 		if action.Target == extension.TerminalActionRow {
-			usage += " <" + strings.ToLower(view.List.Key) + ">"
+			usage += " <" + strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()) + ">"
 		}
 		actions = append(actions, usage)
 	}
@@ -299,7 +299,7 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 		return p.preparePluginViewAction(view, here, action, nil, "")
 	}
 	if key == "" {
-		return fmt.Errorf("/%s %s needs a %s", viewCommandName(view), action.ID, strings.ToLower(view.List.Key))
+		return fmt.Errorf("/%s %s needs a %s", viewCommandName(view), action.ID, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()))
 	}
 	if p.workbench != nil {
 		if _, pending := p.workbench.PendingInstalledCommand(pluginViewIntent(view, action, key)); pending {
@@ -358,9 +358,9 @@ func selectPluginViewRow(view pluginview.View, rows []pluginview.Row, key string
 	case 1:
 		return prefixed[0], nil
 	case 0:
-		return nil, fmt.Errorf("%s has no %s %s", view.Title, strings.ToLower(view.List.Key), key)
+		return nil, fmt.Errorf("%s has no %s %s", view.Title, strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()), key)
 	default:
-		return nil, fmt.Errorf("%s %s matches %d rows", strings.ToLower(view.List.Key), key, len(prefixed))
+		return nil, fmt.Errorf("%s %s matches %d rows", strings.ToLower(jsontext.Pointer(view.List.Key).LastToken()), key, len(prefixed))
 	}
 }
 

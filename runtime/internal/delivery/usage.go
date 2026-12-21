@@ -7,6 +7,6 @@ import (
 const UsageReport Name = "usage.report"
 
 func registerUsage(registry *Registry) {
-	registry.query(MethodMeta{Name: UsageReport, GoName: "GetUsageReport", Errors: []error{protocol.ErrNotFound, protocol.ErrRangeInvalid}},
+	registry.query(MethodMeta{Name: UsageReport, GoName: "GetUsageReport", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrRangeInvalid}},
 		(*Handler).UsageReport)
 }

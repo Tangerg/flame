@@ -18,26 +18,26 @@ func (r *Connection) GetGoal(ctx context.Context, key protocol.SessionKey) (prot
 }
 
 func (r *Connection) ClearGoal(ctx context.Context, target protocol.GoalTarget) error {
-	_, err := r.client.ClearGoal(ctx, target, r.commandOptions())
+	_, err := r.submit(ctx, "goals.clear", target, r.client.ClearGoal)
 	return classifyError(err)
 }
 
 func (r *Connection) StartGoal(ctx context.Context, in protocol.StartGoalRequest) error {
-	_, err := r.client.StartGoal(ctx, in, r.commandOptions())
+	_, err := r.submit(ctx, "goals.start", in, r.client.StartGoal)
 	return classifyError(err)
 }
 
 func (r *Connection) ReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest) error {
-	_, err := r.client.ReviseGoal(ctx, in, r.commandOptions())
+	_, err := r.submit(ctx, "goals.revise", in, r.client.ReviseGoal)
 	return classifyError(err)
 }
 
 func (r *Connection) StopGoal(ctx context.Context, in protocol.GoalTarget) error {
-	_, err := r.client.StopGoal(ctx, in, r.commandOptions())
+	_, err := r.submit(ctx, "goals.stop", in, r.client.StopGoal)
 	return classifyError(err)
 }
 
 func (r *Connection) ResumeGoal(ctx context.Context, in protocol.GoalTarget) error {
-	_, err := r.client.ResumeGoal(ctx, in, r.commandOptions())
+	_, err := r.submit(ctx, "goals.resume", in, r.client.ResumeGoal)
 	return classifyError(err)
 }

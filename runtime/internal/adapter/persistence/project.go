@@ -80,6 +80,14 @@ func (s *ProjectStore) Get(ctx context.Context, id identity.ProjectID) (project.
 	})
 }
 
+func (db *database) sessionProject(ctx context.Context, id identity.SessionID) (project.Project, error) {
+	current, err := rowToProject(db.connection(ctx).QueryRowContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE id=(SELECT project_id FROM sessions WHERE id=?)`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return project.Project{}, nil
+	}
+	return current, err
+}
+
 func (s *ProjectStore) ListPage(ctx context.Context, read projects.CatalogRead) ([]project.Project, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]project.Project, error) {
 		query := `SELECT ` + projectColumns + ` FROM projects`

@@ -20,7 +20,7 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 		if err := s.requireForkParent(tx, plan); err != nil {
 			return err
 		}
-		if _, claimed, err := s.replay.Claim(tx, intent.Receipt); err != nil {
+		if _, claimed, err := s.replay.Claim(tx, intent.Receipt, operation.WorkflowSettlement); err != nil {
 			return err
 		} else if !claimed {
 			return operation.ErrInProgress

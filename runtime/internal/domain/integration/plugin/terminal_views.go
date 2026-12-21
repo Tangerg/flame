@@ -1,9 +1,9 @@
 package plugin
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -238,7 +238,7 @@ func admitRuntimeTerminalList(view TerminalView) error {
 }
 
 func validTerminalPath(path string) bool {
-	return path != "" && !slices.Contains(splitPath(path), "")
+	return path != "" && jsontext.Pointer(path).IsValid()
 }
 
 func validTerminalTitle(title string) bool {
@@ -383,7 +383,8 @@ func admitBindings(input schemaNode, bindings []InputBinding, row *schemaNode, a
 
 func terminalPathOverlaps(paths []string, candidate string) bool {
 	return slices.ContainsFunc(paths, func(path string) bool {
-		return path == candidate || strings.HasPrefix(path, candidate+"/") || strings.HasPrefix(candidate, path+"/")
+		a, b := jsontext.Pointer(path), jsontext.Pointer(candidate)
+		return a.Contains(b) || b.Contains(a)
 	})
 }
 
@@ -441,11 +442,4 @@ func (r Release) TerminalViews() []TerminalView {
 		views[i] = views[i].clone()
 	}
 	return views
-}
-
-func splitPath(path string) []string {
-	if path == "" {
-		return nil
-	}
-	return strings.Split(path, "/")
 }

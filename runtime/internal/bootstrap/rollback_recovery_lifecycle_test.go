@@ -106,7 +106,7 @@ func TestFileRollbackRetriesTheOriginalIntent(t *testing.T) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER file_rollback_history_refusal BEFORE DELETE ON runs
 		BEGIN SELECT RAISE(ABORT, 'test refused the rollback commit'); END`)
 	meta := protocol.CommandOptions{IdempotencyKey: "original-file-rollback"}
-	if value, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request, meta); value != nil || !errors.Is(err, protocol.ErrCommandProcessing) {
+	if value, err := endpoint.Call[protocol.Confirmation, *protocol.RollbackResult](ctx, rollbackCrashMethod, request, meta); value != nil || !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("refused history commit = %+v, %v, want a retained original outcome", value, err)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER file_rollback_history_refusal")
@@ -169,7 +169,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 		t.Fatalf("runs.start: %v", err)
 	}
 	boundary := awaitBoundary(t, events, "first turn")
-	next := protocol.StartRunRequest{Target: existingTarget(boundary.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}}
+	next := protocol.StartRunRequest{Target: existingTarget(&boundary.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}}
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	if err := os.WriteFile(material, []byte("material after the checkpoint"), 0o644); err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	const originalKey = "recover-unfinished-file-rollback"
 	questionCrashDatabase(t, home, `CREATE TRIGGER block_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
 		BEGIN SELECT RAISE(ABORT, 'test withheld rollback receipt'); END`)
-	if _, err := callSessionRollback(ctx, first.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrCommandProcessing) {
+	if _, err := callSessionRollback(ctx, first.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("file rollback with a refused receipt = %v, want an unfinished operation", err)
 	}
 	questionCrashDatabase(t, home, "DROP TRIGGER block_rollback_receipt")
@@ -217,7 +217,7 @@ func TestUnfinishedFileRollbackFencesTheSessionUntilRecovery(t *testing.T) {
 	if err != nil || m.State != protocol.MaintenanceNeedsReconciliation || len(m.Effects) != 1 || m.Effects[0].State != protocol.EffectUnknown {
 		t.Fatalf("uncertain maintenance: %+v, %v", m, err)
 	}
-	if _, err := callSessionRollback(ctx, uncertain.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrCommandProcessing) {
+	if _, err := callSessionRollback(ctx, uncertain.Endpoint(), original, originalKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("retry crossed a different working tree: %v", err)
 	}
 	if got, err := os.ReadFile(material); err != nil || string(got) != later {

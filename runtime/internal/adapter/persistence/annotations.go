@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -17,6 +18,10 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 		if err := e.Validate(); err != nil {
 			return err
 		}
+		author, err := json.Marshal(e.Author, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_annotations
         (command_id,installation,release,contribution,contract,session_id,run_id,item_id,content,created_at_ns,
         history_id,digest,contract_digest,author,position,supersedes_id)
@@ -27,7 +32,7 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
         AND session_id=?6 AND run_id=?7 AND item_id=?8 AND history_id=?11 AND digest=?12 AND contract_digest=?13 AND author=?14)
         ON CONFLICT DO NOTHING`, e.CommandID, e.Source.InstallationID, e.Source.Release, e.Source.Contribution, e.Source.ContractReference,
 			e.Subject.SessionID, e.Subject.RunID, e.Subject.ItemID, e.Content.String(), e.CreatedAt.UnixNano(), e.Subject.HistoryID,
-			e.Subject.Digest, e.Source.ContractDigest, e.Author, e.Position.String(), e.SupersedesID)
+			e.Subject.Digest, e.Source.ContractDigest, string(author), e.Position.String(), e.SupersedesID)
 		if err != nil {
 			return err
 		}
@@ -52,9 +57,12 @@ func (s *annotationStore) ListSession(ctx context.Context, sessionID identity.Se
 		entries := make([]annotation.Entry, 0)
 		for rows.Next() {
 			var e annotation.Entry
-			var content, position []byte
+			var content, position, author []byte
 			var ns int64
-			if err := rows.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &content, &ns, &e.Subject.HistoryID, &e.Subject.Digest, &e.Source.ContractDigest, &e.Author, &position, &e.SupersedesID); err != nil {
+			if err := rows.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &content, &ns, &e.Subject.HistoryID, &e.Subject.Digest, &e.Source.ContractDigest, &author, &position, &e.SupersedesID); err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal(author, &e.Author, json.RejectUnknownMembers(true)); err != nil {
 				return nil, err
 			}
 			e.CreatedAt = time.Unix(0, ns).UTC()

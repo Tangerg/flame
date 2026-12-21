@@ -14,13 +14,16 @@ const previewLifetime = 5 * time.Minute
 
 // Only the caller and method that reviewed this input may submit it. The
 // preparation is immutable, but its preconditions must be checked again.
-func (s *Handler) issuePreview(ctx context.Context, method Name, value any) (protocol.Preview, error) {
+func (s *Handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any) (protocol.Preview, error) {
 	data, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return protocol.Preview{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	stored := operation.StagedContent{Ref: rand.Text(), Purpose: "private." + string(method), MediaType: "application/json", SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: now.Add(previewLifetime)}
+	if source != nil {
+		stored.SessionID, stored.HistoryID = source.SessionID, source.HistoryID
+	}
 	if err := s.content.PublishContent(ctx, operation.ContentOwner(ctx), stored, now); err != nil {
 		return protocol.Preview{}, err
 	}

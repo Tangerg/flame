@@ -19,15 +19,15 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-func (c *ExternalConnector) Save(ctx context.Context, server mcpserver.Server, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
-	return c.change(ctx, server, &server, receipt)
+func (c *ExternalConnector) Save(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
+	return c.change(ctx, server, &server, submission)
 }
 
-func (c *ExternalConnector) Remove(ctx context.Context, server mcpserver.Server, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {
-	return c.change(ctx, server, nil, receipt)
+func (c *ExternalConnector) Remove(ctx context.Context, server mcpserver.Server, submission operation.WorkflowSubmission) (*mcpapp.DirectorySettlement, error) {
+	return c.change(ctx, server, nil, submission)
 }
 
-func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server, replacement *mcpserver.Server, receipt operation.ReplayClaim) (settle *mcpapp.DirectorySettlement, err error) {
+func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server, replacement *mcpserver.Server, submission operation.WorkflowSubmission) (settle *mcpapp.DirectorySettlement, err error) {
 	u, err := c.acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -59,12 +59,12 @@ func (c *ExternalConnector) change(ctx context.Context, server mcpserver.Server,
 		}
 	}
 	pending, err := c.vault.PrepareDirectoryChange(ctx, mcpapp.PendingDirectoryChange{
-		Intent: mcpapp.DirectoryIntent{Source: u.source.ContributionSource(), Invocation: invocation, Change: input}, Receipt: receipt,
+		Intent: mcpapp.DirectoryIntent{Source: u.source.ContributionSource(), Invocation: invocation, Change: input}, Receipt: submission.Receipt,
 	}, replacement)
 	if err != nil {
 		return nil, err
 	}
-	return c.settleDirectory(ctx, u, pending, false)
+	return c.settleDirectory(submission.Dispatch(), u, pending, false)
 }
 
 func (c *ExternalConnector) RecoverDirectoryChange(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.DirectorySettlement, error) {

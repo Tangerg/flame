@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -37,7 +38,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	t.Setenv("FLAME_BASEURL", provider.URL)
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ())
-	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)
@@ -216,7 +217,12 @@ func (o *openingObservationFault) GetCommand(ctx context.Context, request protoc
 	return receipt, err
 }
 
-func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun, mode mutation.Delivery) (protocol.Cancellation, error) {
+func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
-	return o.Connection.CancelRun(ctx, request, mode)
+	return o.Connection.CancelRun(ctx, request)
+}
+
+func (o *openingObservationFault) CancelOpeningRun(ctx context.Context, request conversation.CancelRun, id authoring.CommandID, mode mutation.Delivery) (protocol.Cancellation, error) {
+	o.cancellations <- request.RunID
+	return o.Connection.CancelOpeningRun(ctx, request, id, mode)
 }

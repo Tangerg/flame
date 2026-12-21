@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Content } from "@flame/runtime-client/wire";
+import { validateWire } from "@flame/runtime-client/validation";
 import {
   type DurableComposerDraft,
   type ComposerDraft,
@@ -16,10 +18,22 @@ const draftSegment = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string().min(1) }).strict(),
   z.object({ kind: z.literal("file"), path: z.string().min(1) }).strict(),
 ]);
+const bodyIdentity = { id: z.string().min(1), revision: z.string().min(1) };
 const attachmentRecord = z.discriminatedUnion("kind", [
-  z
-    .object({ kind: z.literal("text"), id: z.string().min(1), revision: z.string().min(1) })
-    .strict(),
+  z.strictObject({
+    ...bodyIdentity,
+    kind: z.literal("image"),
+    name: z.string().optional(),
+    label: z.string().optional(),
+    mime: z.string().min(1),
+  }),
+  z.strictObject({
+    ...bodyIdentity,
+    kind: z.literal("attachment"),
+    label: z.string(),
+    content: z.custom<Content>((value) => validateWire("Content", value).length === 0),
+  }),
+  z.object({ kind: z.literal("text"), ...bodyIdentity }).strict(),
   z
     .object({
       kind: z.literal("reference"),
@@ -34,6 +48,7 @@ const draftRecord = z
     runtimeStore: z.string().min(1),
     session: z.string(),
     content: z.array(draftSegment),
+    deliveries: z.array(z.string().min(1)).min(1).optional(),
     beforeEditor: z.array(attachmentRecord),
     afterEditor: z.array(attachmentRecord),
   })
@@ -45,7 +60,16 @@ const draftRecord = z
 type StoredAttachment = z.infer<typeof attachmentRecord>;
 
 function storedAttachment(part: DurableDraftAttachment): StoredAttachment {
-  return part.kind === "text" ? { kind: "text", id: part.id, revision: part.revision } : part;
+  if (part.kind === "reference") return part;
+  const { id, revision, kind } = part;
+  switch (kind) {
+    case "text":
+      return { kind, id, revision };
+    case "image":
+      return { kind, id, revision, name: part.name, label: part.label, mime: part.mime };
+    case "attachment":
+      return { kind, id, revision, label: part.label, content: part.content };
+  }
 }
 const textBodyRecord = z
   .object({
@@ -128,7 +152,7 @@ export class DraftDatabase {
     return this.connection;
   }
 
-  async read(runtimeStore: string): Promise<ReadonlyMap<string, DurableComposerDraft>> {
+  async read(runtimeStore: string) {
     const db = await this.open();
     const transaction = db.transaction(STORES, "readonly");
     const done = completion(transaction, {});
@@ -149,14 +173,20 @@ export class DraftDatabase {
       }),
     );
     const texts = new Map<string, DurableComposerDraft>();
+    const delivered = new Map<string, string>();
     for (const value of drafts) {
       const saved = draftRecord.parse(value);
+      for (const id of saved.deliveries ?? []) {
+        if (delivered.has(id)) throw new Error("draft recovery id is not unique");
+        delivered.set(id, saved.session);
+      }
       const restore = (part: StoredAttachment): DurableDraftAttachment => {
         if (part.kind === "reference") return part;
         const row = byRevision.get(part.revision);
-        if (row?.session !== saved.session)
-          throw new Error("saved draft text attachment is missing");
-        return { ...part, text: row.text };
+        if (row?.session !== saved.session) throw new Error("saved draft attachment is missing");
+        if (part.kind === "text") return { ...part, text: row.text };
+        if (part.kind === "image") return { ...part, status: "ready", data: row.text };
+        return { ...part, data: row.text };
       };
       texts.set(saved.session, {
         content: DraftContent.of(saved.content),
@@ -165,10 +195,14 @@ export class DraftDatabase {
       });
     }
     this.recovery.delete(runtimeStore);
-    return texts;
+    return { drafts: texts, delivered };
   }
 
-  async write(runtimeStore: string, drafts: ReadonlyMap<string, ComposerDraft>): Promise<void> {
+  async write(
+    runtimeStore: string,
+    drafts: ReadonlyMap<string, ComposerDraft>,
+    deliveries: ReadonlyMap<string, string[]>,
+  ): Promise<void> {
     const db = await this.open();
     const transaction = db.transaction(STORES, "readwrite");
     const failure: { cause?: unknown } = {};
@@ -188,25 +222,36 @@ export class DraftDatabase {
             request.result === undefined ? undefined : draftRecord.parse(request.result);
           const previousRevisions = new Set(
             (previous ? [...previous.beforeEditor, ...previous.afterEditor] : [])
-              .filter((part) => part.kind === "text")
+              .filter((part) => part.kind !== "reference")
               .map((part) => part.revision),
           );
           // The chip keeps its identity when edited. Its immutable body revision
           // lets ordinary typing commit only the draft layout.
           for (const part of [...beforeEditor, ...afterEditor]) {
-            if (part.kind === "text" && !previousRevisions.delete(part.revision)) {
-              bodyStore.add({ runtimeStore, session, revision: part.revision, text: part.text });
+            if (part.kind !== "reference" && !previousRevisions.delete(part.revision)) {
+              bodyStore.add({
+                runtimeStore,
+                session,
+                revision: part.revision,
+                text: part.kind === "text" ? part.text : part.data,
+              });
             }
           }
           for (const revision of previousRevisions)
             bodyStore.delete([runtimeStore, session, revision]);
-          if (content.isEmpty && !beforeEditor.length && !afterEditor.length)
+          if (
+            content.isEmpty &&
+            !beforeEditor.length &&
+            !afterEditor.length &&
+            !deliveries.has(session)
+          )
             draftStore.delete([runtimeStore, session]);
           else
             draftStore.put({
               runtimeStore,
               session,
               content: content.segments,
+              deliveries: deliveries.get(session),
               beforeEditor: beforeEditor.map(storedAttachment),
               afterEditor: afterEditor.map(storedAttachment),
             });

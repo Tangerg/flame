@@ -32,6 +32,25 @@ const (
 	afterCheckoutRemoval           taskGitBoundary = "after-remove"
 )
 
+func settledTask(t *testing.T, r *poMCPRuntime, method delivery.Name, key string, initial protocol.OperationResult) *protocol.TaskTree {
+	t.Helper()
+	if initial.Receipt == nil || initial.Receipt.Key != key || initial.Receipt.Method != method.String() {
+		t.Fatalf("missing task admission after handoff: %+v", initial)
+	}
+	if initial.Failure != nil && !errors.Is(initial.Failure, protocol.ErrCommandProcessing) {
+		t.Fatalf("task after handoff: %v", initial.Failure)
+	}
+	evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key, WaitMs: protocol.MaxCommandWaitMs}, "").(*protocol.CommandLookup)
+	result, err := evidence.Result[protocol.TaskTree](initial.Receipt.Scope, method.String(), key)
+	if err != nil || evidence.Receipt.RequestID != initial.Receipt.RequestID || !evidence.Receipt.DecidedAt.Equal(initial.Receipt.DecidedAt) {
+		t.Fatalf("settlement changed the original task admission: %+v, %+v, %v", initial, evidence, err)
+	}
+	if initial.Failure == nil && !reflect.DeepEqual(result, initial.Value) {
+		t.Fatalf("lookup changed task result: %+v, want %+v", result, initial.Value)
+	}
+	return result
+}
+
 func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the Git timing fixture uses a POSIX shell")
@@ -109,12 +128,13 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 					t.Fatalf("release changed the checkout during cancelled preflight: %v", err)
 				}
 			}
+			var settled *protocol.TaskTree
 			if boundary == beforeHandoffPreview || boundary == beforeCheckoutReleasePreflight {
 				if initial.Failure == nil {
 					t.Fatalf("cancelled preflight returned a success: %+v", initial.Value)
 				}
-			} else if initial.Failure != nil {
-				t.Fatalf("the accepted operation did not settle: %v", initial.Failure)
+			} else {
+				settled = settledTask(t, r, method, options.IdempotencyKey, initial)
 			}
 
 			r = reopenPluginRuntime(t, r, &cfg)
@@ -125,8 +145,8 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 			if result.Failure != nil {
 				t.Fatalf("retry with the original key after %s = %v", boundary, result.Failure)
 			}
-			if initial.Failure == nil && !reflect.DeepEqual(result.Value, initial.Value) {
-				t.Fatalf("restart changed the accepted receipt: %+v; want %+v", result.Value, initial.Value)
+			if settled != nil && !reflect.DeepEqual(result.Value, settled) {
+				t.Fatalf("restart changed the accepted receipt: %+v; want %+v", result.Value, settled)
 			}
 			if releasing {
 				tasks := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
@@ -197,12 +217,13 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 			}
 			caller.Wait()
 			initial := <-first
+			var settled *protocol.TaskTree
 			if boundary == beforeBaseResolution {
 				if paths := registered(); initial.Failure == nil || len(paths) != 1 {
 					t.Fatalf("cancelled preflight = %+v, %v; Git registrations = %q", initial.Value, initial.Failure, paths)
 				}
-			} else if initial.Failure != nil {
-				t.Errorf("the registered checkout did not produce a receipt: %v", initial.Failure)
+			} else {
+				settled = settledTask(t, r, delivery.TaskWorktreesCreate, options.IdempotencyKey, initial)
 			}
 
 			r = reopenPluginRuntime(t, r, &cfg)
@@ -218,8 +239,8 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 				len(published.Data) != 1 || !reflect.DeepEqual(published.Data[0], *task) {
 				t.Fatalf("creation receipt = %+v; registrations = %q; catalog = %+v", task, paths, published.Data)
 			}
-			if boundary == afterCheckoutRegistration && (paths[1] != testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath || !reflect.DeepEqual(initial.Value, result.Value)) {
-				t.Fatalf("restart changed the registered checkout: before = %+v (%q), after = %+v", initial.Value, paths[1], task)
+			if boundary == afterCheckoutRegistration && (paths[1] != testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath || !reflect.DeepEqual(settled, result.Value)) {
+				t.Fatalf("restart changed the registered checkout: before = %+v (%q), after = %+v", settled, paths[1], task)
 			}
 		})
 	}

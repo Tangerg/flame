@@ -41,10 +41,11 @@ type SessionCard struct {
 }
 
 type SessionInfo struct {
-	SessionCard `json:"card"`
-	Preferences Preferences     `json:"preferences"`
-	Defaults    SessionDefaults `json:"defaults"`
-	Current     Current         `json:"current"`
+	AnnotationCount string `json:"annotationCount"`
+	SessionCard     `json:"card"`
+	Preferences     Preferences     `json:"preferences"`
+	Defaults        SessionDefaults `json:"defaults"`
+	Current         Current         `json:"current"`
 }
 
 type ListSessionsRequest struct {
@@ -92,7 +93,7 @@ type CreateSessionRequest struct {
 	WorkspaceID string `json:"workspaceId,omitempty"`
 	ProjectID   string `json:"projectId,omitempty"`
 	Title       string `json:"title,omitempty"`
-	Isolated    bool   `json:"isolated,omitzero"`
+	Isolated    *bool  `json:"isolated,omitzero"`
 }
 
 type Preferences struct {

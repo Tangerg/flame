@@ -59,6 +59,21 @@ The [generated reference](../contract/API_REFERENCE.md) lists methods.
    transports the call. The backend owns its business transaction. Missing
    evidence leaves the result unconfirmed, even if a newer installation is live.
 
+For work spanning a database commit and an external call,
+the owner commits the reservation and the recovery intent together.
+[Dispatch](../internal/delivery/external_dispatch.go) then transfers work to
+the Runtime lifetime. Request cancellation stops waiting. The settlement
+owner identifies the recovery path. Operation reads only its own execution
+plans. A worktree fork, file rollback, skill change or MCP mutation retains
+its workflow journal and reconciles with the original writer. A local claim
+alone provides no evidence of dispatch.
+
+[Session observation](../internal/delivery/session_watch.go) registers
+before the initial read. A reader retains one notification and hashes of
+its last delivered window. A changed cursor without that window requires
+an explicit replacement. Notifications always cause an owner read. Metadata
+changes can leave the transcript and detail caches intact.
+
 See [caller recovery](../README.md#run-commands-and-strict-request-identity)
 for the public contract.
 
@@ -71,6 +86,10 @@ Scope's Program, Effect log and checkpoints. A Scope Effect identifies work in
 a tree. A logical invocation identifies the model or Tool operation in Runtime.
 A physical provider attempt records one actual call. Keep those identities
 separate when tracing a retry or computing [usage](../internal/domain/run/accounting).
+An in-flight attempt retains an admission digest until settlement. Replacing
+or deleting its history can revoke the request and response immediately.
+A late title or utility result still settles its original charge, with no
+authority to repopulate the retired history.
 
 An execution fact produces a transient preview or at most one durable write.
 When a write carries a Run, its state selects the operation. A running Run

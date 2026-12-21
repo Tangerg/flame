@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/frame/sdk/go"
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
@@ -104,7 +105,7 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 	var empty framebrowser.UseGrant
 	if request.ParentUseID != "" {
 		parent, err := s.Use(ctx, request.ParentUseID)
-		if err != nil || parent.Grant.Realm != request.Realm || !parent.Context.Allows(request.Context) {
+		if err != nil || parent.Grant.Realm != request.Realm || !parent.Effective.Allows(request.Context) {
 			return empty, pluginbrowser.ErrComponent
 		}
 	}
@@ -129,15 +130,34 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 
 func (s *Service) Use(ctx context.Context, id string) (pluginbrowser.Binding, error) {
 	token := pluginbrowser.FromContext(ctx).Realm
-	s.mu.Lock()
-	binding, found := s.bindings[id]
-	s.mu.Unlock()
-	if !found || token == "" {
+	var binding pluginbrowser.Binding
+	var lineage []string
+	for id != "" {
+		s.mu.Lock()
+		current, found := s.bindings[id]
+		s.mu.Unlock()
+		if !found || token == "" {
+			return pluginbrowser.Binding{}, plugin.ErrStale
+		}
+		if err := s.config.Bridge.ValidateUse(ctx, token, current.Grant); err != nil {
+			return pluginbrowser.Binding{}, consumerError(err)
+		}
+		if binding.Grant.ID == "" {
+			binding = current
+		} else if current.Realm != binding.Realm || !current.Context.Allows(binding.Effective) {
+			return pluginbrowser.Binding{}, plugin.ErrStale
+		}
+		lineage = append(lineage, current.Installation.String(), current.Digest.String(), current.Component.String())
+		binding.Effective = current.Context
+		id = current.ParentUseID
+	}
+	if binding.Grant.ID == "" {
 		return pluginbrowser.Binding{}, plugin.ErrStale
 	}
-	if err := s.config.Bridge.ValidateUse(ctx, token, binding.Grant); err != nil {
-		return pluginbrowser.Binding{}, consumerError(err)
-	}
+	// A document and its grants are replaceable. A different parent,
+	// file, workspace, history or tool result cannot inherit their receipts.
+	target := binding.Effective
+	binding.ContextDigest = identity.DigestStrings(append(lineage, string(target.Scope), target.WorkspaceID, target.SessionID, target.HistoryID, target.ItemID, target.Path, target.Version)...).String()
 	return binding, nil
 }
 

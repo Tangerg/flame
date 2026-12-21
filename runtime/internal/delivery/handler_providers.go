@@ -46,7 +46,7 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 	if change := in.Credential; change != nil {
 		switch change.Op {
 		case protocol.SecretSet:
-			if change.Value == nil || change.SecretID != "" {
+			if change.Value == nil {
 				return protocol.ErrSecretInvalid
 			}
 			key, err := provider.NewAPIKey(*change.Value)
@@ -55,7 +55,7 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 			}
 			patch.APIKey = provider.Set(key)
 		case protocol.SecretClear:
-			if change.Value != nil || change.SecretID != "" {
+			if change.Value != nil {
 				return protocol.ErrSecretInvalid
 			}
 			patch.APIKey = provider.Clear[provider.APIKey]()

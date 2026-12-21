@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -122,7 +123,7 @@ func TestAttachmentSnapshotFollowsPendingRun(t *testing.T) {
 
 func openPersistentWorkbench(t *testing.T, directory string) *workbench.Store {
 	t.Helper()
-	store, err := openWorkbenchDirectory(directory)
+	store, err := workbenchdb.OpenDirectory(directory)
 	if err != nil {
 		t.Fatal(err)
 	}

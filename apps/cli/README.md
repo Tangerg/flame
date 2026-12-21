@@ -546,6 +546,14 @@ pending decisions and local queued work before leaving the attached session.
   16 MiB. Entering another Session loads its own draft.
   Settle pending commands before replacing an incompatible Workbench.
   Keep its files separately and start with a fresh local store.
+- `flame commands pending` lists unresolved direct writes and uploads for this
+  endpoint and store. Use `flame commands get --request '{"key":"…"}'` with
+  the original key. Add `--acknowledge` to remove a matching final decision
+  after printing it. A timeout, missing body or missing record cannot by
+  itself establish success. After the replay deadline only lookup is allowed.
+  The journal retains no provider secret or uploaded bytes. Repeating an
+  upload requires identical bytes and metadata. A credential update with an
+  uncertain outcome must be checked before another credential can be sent.
 - `/retry-input <original-key>` redelivers saved input. `/rollback retry` recovers
   the original rollback, including opening input returned for draft recovery.
   Repeat the exact `/fork` or `/mcp-auth <server>` request to recover its receipt.
@@ -556,7 +564,11 @@ pending decisions and local queued work before leaving the attached session.
   `/grep --scan-all` continues through the catalog within Runtime's source budget.
 - `/skills <name>` reads the selected Skill document. `/utility default` uses the Runtime default
   and `/utility <provider/model>` selects an exact utility model.
-- `/feedback` targets the latest finished reply. `/copy-last` copies the latest
+- `/feedback` selects the latest finished reply once. Repeating an unresolved
+  submission with the same payload checks its original Item and provider,
+  even if the Session has advanced. On import, choose a pending original by
+  key and target history or review the new destination separately.
+  `/copy-last` copies the latest
   saved reply with text. Installed views appear under their admitted commands.
 
 Oolong renders Markdown, display math, and completed Mermaid diagrams. Mermaid
@@ -617,8 +629,11 @@ version. `plugins point` resolves values for a consumer's point.
 
 `plugins call --request '<JSON>'` takes `source`, `operation`, `target` and
 the typed JSON `input`. Supply a fresh `--command-id` for a command. Omit it
-for a query. Management commands and uploads print their key on stderr.
-Retain each key with its original request and Runtime scope.
+for a query. Retain that key with its original request and Runtime scope.
+Management commands and package uploads reserve their keys in the Workbench.
+Use `flame commands pending` after a lost response. Repeating an identical
+request checks the original decision first. A configuration change containing
+secret inputs requires explicit confirmation of any unresolved prior write.
 
 ```sh
 flame commands get --request "{\"key\":\"$key\"}"

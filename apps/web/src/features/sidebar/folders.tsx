@@ -104,7 +104,9 @@ function FoldersSection() {
                   actions={actions}
                   activeWorkspaceId={workIndex.activeWorkspaceId}
                   activeSessionId={workIndex.activeSessionId}
-                  onNewSession={(folder) => actions.startSessionInFolder(folder.id)}
+                  onNewSession={(folder) =>
+                    actions.startSessionInFolder({ workspaceId: folder.id })
+                  }
                 />
               ))}
             </AgentWorkIndexGroupList>

@@ -181,7 +181,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   const selectFolder = async (workspaceId: string) => {
     if (!enabled) return;
     if (!session) {
-      actions.startSessionInFolder(workspaceId);
+      actions.startSessionInFolder({ workspaceId });
       return;
     }
     setBusy(true);

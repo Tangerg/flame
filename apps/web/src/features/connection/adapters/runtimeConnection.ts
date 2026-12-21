@@ -119,21 +119,6 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
-  function componentStorage(
-    source: import("@flame/component-sdk").ComponentReference,
-  ): MutationJournalStorage {
-    const prefix = `component:${tupleKey(source.installationId, source.release, source.componentId)}:`;
-    return {
-      get: (key) => storage.get(prefix + key),
-      set: (key, value) => storage.set(prefix + key, value),
-      remove: (key) => storage.remove(prefix + key),
-      keys: () =>
-        storage
-          .keys()
-          .filter((key) => key.startsWith(prefix))
-          .map((key) => key.slice(prefix.length)),
-    };
-  }
   const clientAt = ({ endpoint: baseUrl, localToken, expectedScope }: RuntimeEndpointTarget) => {
     assertOpen();
     const signature = tupleKey(baseUrl, localToken ?? "", expectedScope ?? "");
@@ -175,7 +160,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
           createHttpTransport({ baseUrl: endpoint, localToken, browser }),
           capabilities,
           source,
-          { mutationStorage: componentStorage(source), signal },
+          { mutationStorage: storage, signal },
         );
         if (projection.stream.connectionGeneration() !== generation) {
           await client.close();

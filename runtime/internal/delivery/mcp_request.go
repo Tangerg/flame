@@ -102,11 +102,11 @@ func mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit,
 func mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
 	switch edit.Op {
 	case protocol.SecretSet:
-		if edit.Value != nil && edit.SecretID == "" {
+		if edit.Value != nil {
 			return mcpserver.SlotEdit{Value: edit.Value}, nil
 		}
 	case protocol.SecretClear:
-		if edit.Value == nil && edit.SecretID == "" {
+		if edit.Value == nil {
 			return mcpserver.SlotEdit{}, nil
 		}
 	}

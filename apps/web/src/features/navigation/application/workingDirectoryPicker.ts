@@ -1,5 +1,6 @@
 type DirectoryTarget =
   | { kind: "create"; projectId?: string }
+  | { kind: "send"; projectId?: never; submit(workspaceId: string): Promise<void> }
   | { kind: "inspect"; projectId: string; browserId: string; origin: HTMLElement }
   | { kind: "relocate"; projectId?: string; sessionId: string; version: string };
 

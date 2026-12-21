@@ -18,12 +18,17 @@ export interface ComposerInputDelivery {
 }
 
 export interface ComposerSubmission {
+  readonly sessionId: string;
   readonly draft: ComposerDraft;
   claimInputDelivery(): ComposerInputDelivery | null;
   consume(): boolean;
 }
 
-export type ComposerDraftRecovery = (input: DraftPart[], draftId?: string) => boolean;
+export type ComposerDraftRecovery = (
+  input: DraftPart[],
+  draftId?: string,
+  acknowledge?: () => void,
+) => boolean;
 export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
 export type ComposerFocusPresentation = (focus: () => void, source?: "reference") => void;
 

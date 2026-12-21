@@ -244,6 +244,9 @@ import {
   CREATE_TASK_WORKTREE,
   RELEASE_TASK_WORKTREE,
   type PendingRuntimeCommand,
+  historyIntent,
+  restoreIntent,
+  type ReviewIntent,
 } from "./mutationJournalEntry";
 
 import { callOrDispose, type StreamingResult } from "./stream";
@@ -254,17 +257,12 @@ type WorktreeCommandRecovery = {
   retry(signal?: AbortSignal): MutationPromise<TaskTree>;
 };
 
-type HistorySource = Pick<HistoryProposal, "sessionId" | "boundary" | "scope" | "newTask">;
-function historyIdentity({ sessionId, boundary, scope, newTask }: HistorySource) {
-  return JSON.stringify([sessionId, boundary.position, boundary.runId, scope, newTask === true]);
-}
-
-type RestoreSource = Pick<RestorePreview, "sha256" | "workspaceId">;
-// A fresh upload and review issue new references. Recovery must reuse the
-// original confirmation, including the version it allowed replacing.
-function restoreIdentity({ sha256, workspaceId }: RestoreSource): string {
-  return JSON.stringify([workspaceId, sha256]);
-}
+type PendingReview<T> = {
+  readonly idempotencyKey: string;
+  readonly intent: ReviewIntent;
+  recover(signal?: AbortSignal): MutationPromise<T>;
+  acknowledge(): void;
+};
 
 interface ControlCommand {
   idempotencyKey: string;
@@ -274,6 +272,7 @@ interface ControlCommand {
 
 export interface Methods {
   commands: {
+    subscribePending(notify: () => void): () => void;
     get: (request: GetCommandRequest, signal?: AbortSignal) => Promise<CommandLookup>;
     retire: (request: RetireCommandRequest, signal?: AbortSignal) => MutationPromise<Retirement>;
   };
@@ -316,18 +315,18 @@ export interface Methods {
     preview: (proposal: HistoryProposal, signal?: AbortSignal) => Promise<HistoryPreview>;
     operation: (input: HistoryOperationRequest, signal?: AbortSignal) => Promise<Maintenance>;
     fork: (review: HistoryPreview, signal?: AbortSignal) => MutationPromise<Forked>;
-    pendingFork: (
-      source: HistorySource,
-    ) => ((signal?: AbortSignal) => MutationPromise<Forked>) | undefined;
-    rollback: (review: HistoryPreview, signal?: AbortSignal) => MutationPromise<RollbackResult>;
-    pendingRollback: (
-      source: HistorySource,
-    ) => ((signal?: AbortSignal) => MutationPromise<RollbackResult>) | undefined;
+    pendingForks(sessionId: string): PendingReview<Forked>[];
+    rollback: (
+      review: HistoryPreview,
+      signal?: AbortSignal,
+      handoff?: "composer",
+    ) => MutationPromise<RollbackResult>;
+    pendingRollbacks(sessionId: string): PendingReview<RollbackResult>[];
     export: (input: ExportHistoryRequest, signal?: AbortSignal) => MutationPromise<Exported>;
     previewRestore: (input: PreviewRestoreRequest, signal?: AbortSignal) => Promise<RestorePreview>;
-    pendingRestore: (
-      source: RestoreSource,
-    ) => ((signal?: AbortSignal) => MutationPromise<Restored>) | undefined;
+    pendingRestores(
+      source: Pick<RestorePreview, "sessionId" | "sha256" | "workspaceId">,
+    ): PendingReview<Restored>[];
     restore: (review: RestorePreview, signal?: AbortSignal) => MutationPromise<Restored>;
   };
   projects: {
@@ -359,7 +358,8 @@ export interface Methods {
     ) => AutoPagingPromise<Page<Invocation>>;
   };
   runs: {
-    recoverCommands: (signal?: AbortSignal) => Promise<RunCommandRecovery[]>;
+    pendingStarts: ReturnType<typeof createRunCommands>["pendingStarts"];
+    recoverCommands: (signal?: AbortSignal, sessionId?: string) => Promise<RunCommandRecovery[]>;
     start: (params: StartRunRequest, signal?: AbortSignal) => MutationPromise<Started>;
     respond: (params: RespondRunRequest, signal?: AbortSignal) => MutationPromise<Responded>;
     cancel: (request: CancelRunRequest) => MutationPromise<Cancellation>;
@@ -594,6 +594,7 @@ export function createMethods(
 
   return {
     commands: {
+      subscribePending: (notify) => mutationJournal.subscribePending(notify),
       get: (request, signal) => call("commands.get", request, { signal }),
       retire: (request, signal) => call("commands.retire", request, { signal }),
     },
@@ -650,43 +651,70 @@ export function createMethods(
           { preview: review.preview },
           (params, reservation, attempt) =>
             wire.dispatchCommand("history.fork", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: historyIdentity(review.proposal) },
+          { signal, reviewIntent: historyIntent(review.proposal) },
         ),
-      pendingFork(source) {
-        const pending = mutationJournal.pendingReview("history.fork", historyIdentity(source));
-        if (pending)
-          return (signal) =>
-            wire.retryCommand("history.fork", pending, pending.request.params, signal);
-      },
-      rollback: (review, signal) =>
+      pendingForks: (sessionId) =>
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "fork" && p.intent.sessionId === sessionId
+              ? [
+                  {
+                    ...p,
+                    recover: (signal?: AbortSignal) =>
+                      wire.retryCommand("history.fork", p, p.request.params, signal),
+                  },
+                ]
+              : [],
+          ),
+      rollback: (review, signal, handoff) =>
         wire.openMutation(
           "history.rollback",
           { preview: review.preview },
           (params, reservation, attempt) =>
             wire.dispatchCommand("history.rollback", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: historyIdentity(review.proposal) },
+          { signal, reviewIntent: historyIntent(review.proposal, handoff === "composer") },
         ),
-      pendingRollback(source) {
-        const pending = mutationJournal.pendingReview("history.rollback", historyIdentity(source));
-        if (pending)
-          return (signal) =>
-            wire.retryCommand("history.rollback", pending, pending.request.params, signal);
-      },
+      pendingRollbacks: (sessionId) =>
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "rollback" && p.intent.sessionId === sessionId
+              ? [
+                  {
+                    ...p,
+                    recover: (signal?: AbortSignal) =>
+                      wire.retryCommand("history.rollback", p, p.request.params, signal),
+                  },
+                ]
+              : [],
+          ),
       export: (input, signal) => call("history.export", input, { signal }),
       previewRestore: (input, signal) => call("history.previewRestore", input, { signal }),
-      pendingRestore(source) {
-        const pending = mutationJournal.pendingReview("history.restore", restoreIdentity(source));
-        if (!pending) return;
-        return (signal) =>
-          wire.retryCommand("history.restore", pending, pending.request.params, signal);
-      },
+      pendingRestores: ({ sessionId, workspaceId, sha256 }) =>
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "restore" &&
+            p.intent.sessionId === sessionId &&
+            p.intent.workspaceId === workspaceId &&
+            p.intent.sha256 === sha256
+              ? [
+                  {
+                    ...p,
+                    recover: (signal?: AbortSignal) =>
+                      wire.retryCommand("history.restore", p, p.request.params, signal),
+                  },
+                ]
+              : [],
+          ),
       restore: (review, signal) =>
         wire.openMutation(
           "history.restore",
           { preview: review.preview },
           (params, reservation, attempt) =>
             wire.dispatchCommand("history.restore", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: restoreIdentity(review) },
+          { signal, reviewIntent: restoreIntent(review) },
         ),
     },
     projects: {
@@ -707,7 +735,8 @@ export function createMethods(
       list: (query, signal) => call("invocations.list", query, { signal }),
     },
     runs: {
-      recoverCommands: (signal) => runCommands.recover(signal),
+      pendingStarts: runCommands.pendingStarts,
+      recoverCommands: runCommands.recover,
       start: (params, signal) => runCommands.execute("runs.start", params, signal),
       respond: (params, signal) => runCommands.execute("runs.respond", params, signal),
       cancel: (request) => call("runs.cancel", request),

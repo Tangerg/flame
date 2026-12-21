@@ -47,10 +47,10 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 			return forkError(err)
 		})
 	}
-	receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
+	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.worktreeForks.Resume(ctx, receipt, s.features.git)
+			return s.worktreeForks.Resume(call.dispatch(), submission.Receipt, s.features.git)
 		}
 		if reviewErr != nil {
 			return reviewErr
@@ -59,7 +59,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 		if err != nil {
 			return err
 		}
-		return forkError(s.worktreeForks.Fork(ctx, spec, intent.Task, receipt))
+		return forkError(s.worktreeForks.Fork(ctx, spec, intent.Task, submission))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }
@@ -93,7 +93,7 @@ func encodeFork(tx context.Context, content operation.ContentStore, result sessi
 	if err != nil {
 		return nil, err
 	}
-	mapping, err := publishFor(tx, content, origin.Owner, "result", "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
+	mapping, err := publishFor(tx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, "result", "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
 	if err != nil {
 		return nil, err
 	}

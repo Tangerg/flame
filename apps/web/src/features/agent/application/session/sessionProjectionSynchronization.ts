@@ -12,52 +12,60 @@ interface SessionProjectionSynchronizationOptions {
 export function createSessionProjectionSynchronization({
   synchronize,
 }: SessionProjectionSynchronizationOptions): SessionProjectionSynchronization {
-  type Refresh = ReturnType<typeof Promise.withResolvers<boolean>>;
+  type Refresh = {
+    completion: PromiseWithResolvers<boolean>;
+    read: AbortController;
+  };
   let disposed = false;
-  let generationAbort: AbortController | null = null;
-  let pending: Refresh | null = null;
-  let active: Refresh | null = null;
+  let active: Refresh | undefined;
 
-  const drain = (): void => {
-    if (disposed || active || !pending) return;
-    const refresh = pending;
-    pending = null;
-    active = refresh;
-    generationAbort?.abort();
-    const controller = new AbortController();
-    generationAbort = controller;
-    void settleBeforeAbort(synchronize(controller.signal), controller.signal)
-      .then((committed) => (committed === ABORTED ? false : committed))
-      .catch(() => false)
-      .then(refresh.resolve)
-      .finally(() => {
-        active = null;
-        drain();
-      });
+  // All waiters need the latest committed view. A superseded detail read
+  // cannot settle the synchronization or re-enable actions on an older view.
+  const drain = async (refresh: Refresh) => {
+    try {
+      while (active === refresh) {
+        const signal = refresh.read.signal;
+        const value = await settleBeforeAbort(synchronize(signal), signal);
+        if (active !== refresh) return;
+        if (signal.aborted) {
+          refresh.read = new AbortController();
+          continue;
+        }
+        active = undefined;
+        refresh.completion.resolve(value !== ABORTED && value);
+      }
+    } catch (error) {
+      if (active === refresh) {
+        active = undefined;
+        refresh.completion.reject(error);
+      }
+    }
   };
 
-  const enqueue = (): Promise<boolean> => {
-    if (disposed) return Promise.resolve(false);
-    pending ??= Promise.withResolvers<boolean>();
-    const promise = pending.promise;
-    drain();
-    return promise;
-  };
-
-  const retire = (): void => {
-    generationAbort?.abort();
-    pending?.resolve(false);
-    pending = null;
-    active?.resolve(false);
+  const retire = () => {
+    const previous = active;
+    active = undefined;
+    previous?.read.abort();
+    previous?.completion.resolve(false);
   };
 
   return {
-    request: enqueue,
+    request() {
+      if (disposed) return Promise.resolve(false);
+      if (active) {
+        const refresh = active;
+        refresh.read.abort();
+        return refresh.completion.promise;
+      }
+      const refresh = { completion: Promise.withResolvers<boolean>(), read: new AbortController() };
+      active = refresh;
+      void drain(refresh);
+      return refresh.completion.promise;
+    },
     retire,
     dispose() {
       disposed = true;
       retire();
-      generationAbort = null;
     },
   };
 }

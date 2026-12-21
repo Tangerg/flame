@@ -1,13 +1,17 @@
 import { readArchive, readMarkdown, reviewRestore, restoreArchive } from "./transfer";
 
 import { parseJSON, stringifyJSON, type JSONValue } from "@frame/sdk/json";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { releaseID } from "@/features/plugins/adapters/packages";
+import { openComponentRealm } from "./componentRealm";
 import {
+  applySessionChange,
   asRunId,
   asSessionId,
   createFlameClient,
   createHttpTransport,
   RpcProtocolError,
+  RpcStreamError,
 } from "@flame/runtime-client";
 import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runtime-client/methods";
 import { HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
@@ -42,32 +46,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     packages: ["feedback", "plans", "providers", "trajectory"],
   });
 
-  it("drains every retained byte even when the first page already reports exit", async () => {
+  async function launchShell(text: string, edits?: { command: string; description: string }) {
     const { client } = fixture;
     const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
     const started = await client.runs.start({
       target: await fixture.startTarget(sessionId),
-      input: [{ kind: "text", text: "E2E_APPROVAL print the build log." }],
+      input: [{ kind: "text", text }],
     });
     const set = await waitingSet(client, started);
     const approval = set.requests[0];
     if (approval?.kind !== "approval") throw new Error("expected a shell approval");
     const { events } = await watchCatalog(client, { topics: [{ name: "shells" }] });
-    // Split the first UTF-8 character across the 256 KiB page boundary.
-    const { preview } = await client.requests.preview({
-      ...sessionKey(set),
-      condition: set.condition,
-      requestId: approval.id,
-      decision: "allow",
-      arguments: { command: "printf '%0262143d中文' 0", description: "Print the build log" },
-    });
-    await client.runs.respond(
-      response(set, { requestId: approval.id, decision: "allow", preview }),
-    );
+    const answer = { requestId: approval.id, decision: "allow" as const };
+    if (edits) {
+      const { preview } = await client.requests.preview({
+        ...sessionKey(set),
+        condition: set.condition,
+        ...answer,
+        arguments: edits,
+      });
+      await client.runs.respond(response(set, { ...answer, preview }));
+    } else {
+      await client.runs.respond(response(set, answer));
+    }
     await awaitRun(client, started);
     await nextSingleSessionChange(events, "shells", sessionId);
-    const { shells } = client;
+    return { sessionId, started, events };
+  }
+
+  it("drains every retained byte even when the first page already reports exit", async () => {
+    // Split the first UTF-8 character across the 256 KiB page boundary.
+    const { sessionId, started, events } = await launchShell("E2E_APPROVAL print the build log.", {
+      command: "printf '%0262143d中文' 0",
+      description: "Print the build log",
+    });
+    const { shells } = fixture.client;
     const [shell] = (await shells.list({ sessionId, runId: started.runId, state: "exited" })).items;
     if (!shell || shell.exitCode !== 0) throw new Error("missing completed command log");
     const ref = { sessionId, shellId: shell.id };
@@ -107,6 +121,57 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     await nextSingleSessionChange(events, "shells", sessionId);
     expect((await shells.list({ sessionId })).items).toEqual([]);
     await expect(shells.watch(ref)).rejects.toMatchObject({ data: { code: "output_released" } });
+  }, 30_000);
+
+  it("revokes idle session and shell streams when the granting host releases its use", async () => {
+    const installed = await fixture.packageNamed("flame.trajectory");
+    const component = installed.release.components.find((entry) => entry.id === "trajectory")!;
+    const asset = { ...releaseID(installed), componentId: component.id, path: component.entry };
+    const { sessionId, started } = await launchShell("E2E_BACKGROUND_SHELL");
+    const { shells } = fixture.client;
+    const query = { sessionId, runId: started.runId, state: "running" as const };
+    const [shell] = (await shells.list(query)).items;
+    if (!shell) throw new Error("missing live shell");
+    const ref = { sessionId, shellId: shell.id };
+    try {
+      const live = await openComponentRealm(fixture, asset, {
+        scope: "session",
+        ...sessionKey(started),
+      });
+      // Keep transport cancellation separate from retirement of the Use.
+      const observe = async () => {
+        try {
+          const observer = await fixture.openBrowserClient(
+            { credential: live.credential, use: live.use },
+            asset,
+          );
+          onTestFinished(() => observer.close());
+          const session = await observer.sessions.watch({ sessionId, previews: false });
+          const log = await observer.shells.watch(ref);
+          const pages = log.events[Symbol.asyncIterator]();
+          expect(await within(pages.next(), "the current shell tail")).toMatchObject({
+            value: { data: { shellId: shell.id, hasMore: false } },
+          });
+          return [session.events[Symbol.asyncIterator](), pages] as const;
+        } finally {
+          await live.close();
+        }
+      };
+      for (const stream of await observe()) {
+        const end: Promise<unknown> = stream.next();
+        const failure = await within(
+          end.catch((error: unknown) => error),
+          "revocation of the idle observation",
+        );
+        expect(failure).toBeInstanceOf(RpcStreamError);
+        expect(failure).toMatchObject({ data: { code: "forbidden" }, reconnect: false });
+      }
+      expect((await shells.list(query)).items).toContainEqual(
+        expect.objectContaining({ id: shell.id }),
+      );
+    } finally {
+      await shells.stop(ref);
+    }
   }, 30_000);
 
   it("returns the original acceptance without opening another observation", async () => {
@@ -480,16 +545,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await within(gate.arrived.promise, "streaming provider");
       gate.release.resolve();
       await awaitRun(client, started);
-      let previous = initialView(watch.result).cursor;
+      let view = initialView(watch.result);
       for (;;) {
         const next = await iterator.next();
         if (next.done || next.value.reset) throw new Error("watch lost the committed view");
         const change = next.value.change;
         if (!change) continue;
-        expect(change.previous).toBe(previous);
-        previous = change.cursor;
-        if (change.info?.current.latest?.id === started.runId) {
-          expect(change.items?.find((item) => item.kind === "assistant")?.body).toMatchObject({
+        view = applySessionChange(view, change);
+        if (view.info.current.latest?.id === started.runId) {
+          expect(view.items.items.find((item) => item.kind === "assistant")?.body).toMatchObject({
             type: "message",
             blocks: [{ kind: "text", text: textChunks.join("") }],
           });
@@ -711,6 +775,139 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   }, 30_000);
 
+  it("retains physical usage and withdraws temporary content when its session is deleted", async () => {
+    const { client } = fixture;
+    const started = await client.runs.start({
+      target: {
+        kind: "new",
+        opening: { workspaceId: fixture.workspaceId, title: "Physical accounting" },
+      },
+      input: [{ kind: "text", text: "E2E_USAGE retain physical accounting after deletion." }],
+    });
+    await awaitRun(client, started);
+    const usage = async () =>
+      (
+        await client.usage.report({
+          sessionId: started.sessionId,
+          runId: started.runId,
+          groupBy: ["session"],
+        })
+      ).totals;
+    const measured = await usage();
+    const ledger = await client.usage.report({ groupBy: ["session"] });
+    const checkCharges = async () => {
+      expect(await usage()).toEqual(measured);
+      const current = await client.usage.report({ until: ledger.until, groupBy: ["session"] });
+      expect(current.totals).toEqual(ledger.totals);
+      expect(current.items).toEqual(ledger.items);
+    };
+    expect(measured.callCount).toBe(1);
+    expect(measured.coverage.reported).toBe(1);
+    const key = sessionKey(started);
+    const exporting = client.history.export({ ...key, format: "archive" });
+    const { file } = await exporting;
+    expect((await client.content.read(file)).length).toBe(Number(file.bytes));
+    const review = await client.history.preview({
+      ...key,
+      kind: "rollback",
+      scope: "history",
+      boundary: { position: "beginning" },
+    });
+    const rollback = client.history.rollback(review);
+    const { draft } = await rollback;
+    expect(draft?.blocks).toMatchObject([
+      { kind: "text", text: "E2E_USAGE retain physical accounting after deletion." },
+    ]);
+    const originalDraft = () => client.commands.get({ key: rollback.idempotencyKey });
+    await expect(originalDraft()).resolves.toMatchObject({ decision: { value: { draft } } });
+    await checkCharges();
+    await client.sessions.delete(await fixture.deletionTarget(asSessionId(started.sessionId)));
+    await checkCharges();
+    await expect(client.content.read(file)).rejects.toMatchObject({ status: 410 });
+    const exported = await client.commands.get({ key: exporting.idempotencyKey });
+    expect(exported).toMatchObject({
+      state: "accepted",
+      outcome: "done",
+      body: { state: "expired" },
+    });
+    expect(exported).not.toHaveProperty("decision");
+    const removed = await originalDraft();
+    expect(removed).toMatchObject({
+      state: "accepted",
+      outcome: "done",
+      decision: { value: { unavailable: "removed" } },
+    });
+    expect(removed.decision?.value).not.toHaveProperty("draft");
+    const replay = await fixture.postRPC(
+      "history.rollback",
+      { preview: review.preview },
+      { commandKey: rollback.idempotencyKey },
+    );
+    const body = await replay.json();
+    expect(body).toMatchObject({ result: { state: "done", value: { unavailable: "removed" } } });
+    expect(body).not.toHaveProperty("result.value.draft");
+    const expired = await fixture.postRPC(
+      "history.export",
+      { ...key, format: "archive" },
+      { commandKey: exporting.idempotencyKey },
+    );
+    expect(await expired.json()).toMatchObject({ error: { data: { code: "content_gone" } } });
+  }, 30000);
+
+  it("keeps the same evidence and annotation across delivery changes", async () => {
+    const gate = createProviderGate("E2E_OBSERVE_FEEDBACK");
+    fixture.providerGate = gate;
+    const { client } = fixture;
+    try {
+      const started = await client.runs.start({
+        target: { kind: "new", opening: { workspaceId: fixture.workspaceId } },
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the open model request");
+      const key = sessionKey(started);
+      const read = async () => client.items.get({ ...key, itemId: started.userItemId });
+      const item = await read();
+      const feedback = item.feedback;
+      if (!feedback?.sources.length)
+        throw new Error("missing feedback target for the opening input");
+      const evidence = {
+        ...key,
+        target: feedback.ref,
+        digest: feedback.digest,
+        source: feedback.sources[0]!,
+      };
+      const record = client.feedback.record({
+        ...evidence,
+        payload: { rating: "positive", text: "review while pending" },
+      });
+      const note = await record;
+      expect(note.author.kind).toBe("owner");
+      const repeat = await fixture.postRPC(
+        "feedback.record",
+        { ...evidence, payload: { text: "review while pending", rating: "positive" } },
+        { commandKey: record.idempotencyKey },
+      );
+      expect(await repeat.json()).toMatchObject({ result: { state: "done", value: note } });
+      const changed = await fixture.postRPC(
+        "feedback.record",
+        { ...evidence, payload: { text: "different", rating: "positive" } },
+        { commandKey: record.idempotencyKey },
+      );
+      expect(await changed.json()).toMatchObject({ error: { data: { code: "key_conflict" } } });
+      gate.release.resolve();
+      await awaitRun(client, started);
+      const settled = await read();
+      expect(settled.revision).not.toBe(item.revision);
+      expect(settled.feedback?.digest).toBe(feedback.digest);
+      const trace = await client.trajectory.list({ ...key, itemId: item.id, kind: "item" });
+      expect(trace.items).toMatchObject([{ feedback, annotations: [note] }]);
+      expect((await client.sessions.get(asSessionId(started.sessionId))).annotationCount).toBe("1");
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+    }
+  }, 30000);
+
   it("forks a visible durable conversation at the selected run boundary", async () => {
     const source = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
@@ -753,7 +950,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       destination: { workspaceId: source.card.session.workspaceId, title: "HTTP visible fork" },
       boundary: { position: "through", runId: started.runId },
     });
+    const charged = (await fixture.client.usage.report({ groupBy: ["session"] })).totals;
     const { session: fork, remap } = await fixture.client.history.fork(review);
+    expect((await fixture.client.usage.report({ groupBy: ["session"] })).totals).toEqual(charged);
     const identities = parseJSON(
       new TextDecoder().decode(await fixture.client.content.read(remap)),
     );
@@ -864,7 +1063,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       boundary: { position: "through", runId: first.runId },
     });
     expect(rollbackPreview.affectedRoots).toEqual([second.runId]);
+    const charges = async () =>
+      (await fixture.client.usage.report({ groupBy: ["session"] })).totals;
+    const charged = await charges();
     const rolledBack = await fixture.client.history.rollback(rollbackPreview);
+    expect(await charges()).toEqual(charged);
     expect(rolledBack.draft).toMatchObject({
       runId: second.runId,
       blocks: [{ kind: "text", text: "E2E_TRANSFER remove and restore this turn." }],
@@ -905,6 +1108,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     });
 
     const imported = await restoreArchive(fixture.client, fixture.workspaceId, archive);
+    expect(await charges()).toEqual(charged);
     expect(imported.session.id).toBe(source.card.session.id);
     expect(imported.session.version).not.toBe(current.version);
     expect(

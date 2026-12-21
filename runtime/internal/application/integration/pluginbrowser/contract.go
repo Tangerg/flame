@@ -79,15 +79,17 @@ type ComponentContext struct {
 }
 
 func (parent ComponentContext) Allows(child ComponentContext) bool {
-	// An installation-scoped export of another provider runs only as that
-	// provider, without inheriting a workspace, file or transcript.
-	return child.Scope == extension.ComponentScopeInstallation || parent == child
+	// A reader cannot delegate to an export with a wider surface.
+	return parent == child || parent.Scope != extension.ComponentScopeFile && child.Scope == extension.ComponentScopeInstallation
 }
 
 type Binding struct {
 	ComponentRequest
-	Contribution plugin.ContributionID
-	Grant        framebrowser.UseGrant
+	// Effective is derived by validating the entire chain of live grants.
+	Effective     ComponentContext
+	ContextDigest string
+	Contribution  plugin.ContributionID
+	Grant         framebrowser.UseGrant
 }
 
 type Retention struct {

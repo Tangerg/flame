@@ -25,8 +25,9 @@ func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 		if err != nil {
 			return nil, err
 		}
-		return nil, complete.Stage(ctx, func(context.Context) ([]byte, error) { return data, nil })
+		return nil, complete.Stage(ctx, operation.WorkflowSettlement, func(context.Context) ([]byte, error) { return data, nil })
 	}, func(data []byte, recovering bool) ([]byte, error) {
+		work := call.dispatch()
 		var target workspace.SkillReviewTarget
 		if err := json.Unmarshal(data, &target, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
@@ -34,7 +35,7 @@ func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 		if err := target.Validate(); err != nil {
 			return nil, err
 		}
-		root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
+		root, err := s.skillRoot(work, in.WorkspaceID, protocol.ErrPathForbidden)
 		if err != nil || root != target.Root {
 			if recovering {
 				return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -45,9 +46,9 @@ func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 			return encodeAcknowledgement(protocol.ErrPathForbidden)
 		}
 		if in.Decision == protocol.SkillApprove {
-			err = s.workspaceSkills.ApproveProposal(ctx, target)
+			err = s.workspaceSkills.ApproveProposal(work, target)
 		} else {
-			err = s.workspaceSkills.RejectProposal(ctx, target)
+			err = s.workspaceSkills.RejectProposal(work, target)
 		}
 		return settleSkillReview(call, in, err, recovering)
 	})

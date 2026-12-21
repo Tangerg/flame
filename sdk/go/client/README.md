@@ -41,7 +41,10 @@ target key and separate `CommandOptions` for the retirement.
 
 `StageContent` takes a `protocol.Upload` with scope, key, purpose, media type
 and bytes. It computes the digest before dispatch. Preserve the upload across
-an unknown acknowledgement. `ReadContent` checks the complete representation
+an unknown acknowledgement. `Upload.Intent` identifies the required bytes
+and metadata without persisting the bytes. Check `GetCommand` first on
+reconnect. Only a verified absence within the replay period permits a retry
+with the original key and matching input. `ReadContent` checks the complete representation
 against its length and digest. Both operations are available on the local
 Runtime and the HTTP client. A Frame backend has no direct content channel.
 

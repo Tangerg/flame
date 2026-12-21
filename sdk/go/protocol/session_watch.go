@@ -25,6 +25,7 @@ type ViewSection string
 
 const (
 	ViewHistory  ViewSection = "history"
+	ViewFeedback ViewSection = "feedback"
 	ViewInputs   ViewSection = "inputs"
 	ViewRequests ViewSection = "requests"
 	ViewChildren ViewSection = "children"
@@ -34,6 +35,9 @@ const (
 )
 
 type ViewChange struct {
+	// The resulting item continuation travels with the batch. A history
+	// invalidation replaces the first page, other batches patch it by id.
+	PageContinuation
 	Previous     string          `json:"previous"`
 	Cursor       string          `json:"cursor"`
 	Info         *SessionInfo    `json:"info,omitzero"`

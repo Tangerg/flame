@@ -133,11 +133,12 @@ func (s *Handler) sessionDraft(ctx context.Context, in protocol.CreateSessionReq
 	if err != nil {
 		return session.Draft{}, err
 	}
-	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, in.Isolated)
+	isolated := in.Isolated != nil && *in.Isolated
+	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, isolated)
 	if err != nil {
 		return session.Draft{}, err
 	}
-	return session.Draft{Title: in.Title, Workspace: bound, Project: project, Isolated: in.Isolated}, nil
+	return session.Draft{Title: in.Title, Workspace: bound, Project: project, Isolated: isolated}, nil
 }
 
 func presentRemoval(saved sessions.Removal) *protocol.Removed {

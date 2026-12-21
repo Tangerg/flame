@@ -64,15 +64,13 @@ type UpdateProviderRequest struct {
 type SecretOperation string
 
 const (
-	SecretSet       SecretOperation = "set"
-	SecretReference SecretOperation = "reference"
-	SecretClear     SecretOperation = "clear"
+	SecretSet   SecretOperation = "set"
+	SecretClear SecretOperation = "clear"
 )
 
 type SecretEdit struct {
-	Op       SecretOperation `json:"op"`
-	Value    *string         `json:"value,omitzero"`
-	SecretID string          `json:"secretId,omitempty"`
+	Op    SecretOperation `json:"op"`
+	Value *string         `json:"value,omitzero"`
 }
 type SecretState struct {
 	Configured bool       `json:"configured"`

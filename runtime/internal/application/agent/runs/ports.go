@@ -2,19 +2,19 @@ package runs
 
 import (
 	"context"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"iter"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
@@ -156,6 +156,7 @@ type sessionReader interface {
 }
 
 type sessionCreator interface {
+	CheckProjectWork(context.Context, identity.ProjectID) error
 	PrepareOpening(ctx context.Context, draft session.Draft) (session.Session, error)
 	DefaultModelSelection() flamemodel.Selection
 }

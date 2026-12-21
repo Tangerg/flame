@@ -35,6 +35,9 @@ func (r *Connection) deliver[T any](ctx context.Context, mode mutation.Delivery,
 		return value, nil
 	}
 	err = classifyError(err)
+	if _, accepted := errors.AsType[*protocol.CommandError](err); accepted || errors.Is(err, authoring.ErrCommandNotDispatched) {
+		return nil, err
+	}
 	if failure, ok := errors.AsType[protocol.Failure](err); ok && failure.Recorded() {
 		return nil, err
 	}
@@ -66,7 +69,7 @@ func (r *Connection) lookup[T any](ctx context.Context, method string, options p
 		return value, false, nil
 	}
 	if failure, ok := errors.AsType[protocol.Failure](err); ok && failure.Recorded() {
-		return nil, false, classifyError(failure)
+		return nil, false, classifyError(err)
 	}
 	return nil, false, errors.Join(authoring.ErrCommandOutcomeUnknown, classifyError(err))
 }

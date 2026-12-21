@@ -109,6 +109,7 @@ export const ko: Record<string, string> = {
   "image.unavailable": "이 기록된 이미지를 표시할 수 없습니다.",
   "import.create": "대화 가져오기",
   "import.replace": "대화 덮어쓰기",
+  "import.resume": "이전 가져오기 계속",
   "import.cancel": "취소",
   "import.review":
     "{{id}}을(를) {{workspace}}에 가져옵니다. 실행 {{roots}}개, 항목 {{items}}개, 결과가 불확실한 작업 {{effects}}개가 포함되어 있습니다.",

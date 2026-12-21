@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -97,6 +97,29 @@ func (c contextReader) Read(buffer []byte) (int, error) {
 	return c.Reader.Read(buffer)
 }
 
+func (r *Connection) stage(ctx context.Context, upload protocol.Upload) (*protocol.Content, error) {
+	intent, err := upload.Intent()
+	if err != nil {
+		return nil, err
+	}
+	staged, err := r.write(ctx, workbench.Write{Method: "content.stage", Request: intent}, func(options protocol.CommandOptions) (*protocol.Content, error) {
+		upload.Scope = options.IdempotencyNamespace
+		upload.Key = options.IdempotencyKey
+		receipt, err := r.client.StageContent(ctx, upload)
+		if err != nil {
+			return nil, err
+		}
+		return &receipt.Value, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !staged.MatchesUpload(intent) {
+		return nil, runtimeContractViolation("content does not match the original upload")
+	}
+	return staged, nil
+}
+
 func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message) ([]protocol.InputBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
@@ -122,14 +145,11 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		if attachment.Kind == protocol.InputAttachment && (!utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0) {
 			return nil, fmt.Errorf("read attachment %q: content is not valid text", attachment.Name)
 		}
-		staged, err := r.client.StageContent(ctx, protocol.Upload{Scope: r.discovery.Scope, Key: string(mutation.NewCommandID()), Purpose: "attachment", Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data})
+		staged, err := r.stage(ctx, protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data})
 		if err != nil {
 			return nil, fmt.Errorf("upload attachment %q: %w", attachment.Name, classifyError(err))
 		}
-		if staged.Value.SHA256 != protocol.ContentDigest(data) || staged.Value.Ref == "" {
-			return nil, runtimeContractViolation("upload returned invalid content for %q", attachment.Name)
-		}
-		block := protocol.InputBlock{Kind: attachment.Kind, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256}
+		block := protocol.InputBlock{Kind: attachment.Kind, Ref: staged.Ref, SHA256: staged.SHA256}
 		if attachment.Kind == protocol.InputImage {
 			block.Alt = attachment.Name
 		}

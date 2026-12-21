@@ -19,9 +19,17 @@ type Subject struct {
 	ItemID    identity.ItemID
 }
 
+// Author identifies who submitted the observation. The selected provider
+// interprets its payload and can be a different contribution entirely.
+type Author struct {
+	ContextDigest string                      `json:"contextDigest,omitempty"`
+	ID            string                      `json:"id"`
+	Component     *extension.AnnotationSource `json:"component,omitzero"`
+}
+
 type Entry struct {
 	CommandID    string
-	Author       string
+	Author       Author
 	Position     framevalue.JSON
 	SupersedesID string
 	Source       extension.AnnotationSource
@@ -33,8 +41,19 @@ type Entry struct {
 var ErrConflict = errors.New("annotation: command already produced another observation")
 
 func (e Entry) Validate() error {
-	if e.CommandID == "" || e.Author == "" || e.SupersedesID == e.CommandID || e.Subject.HistoryID == "" || e.CreatedAt.IsZero() {
+	if e.CommandID == "" || e.Author.ID == "" || e.SupersedesID == e.CommandID || e.Subject.HistoryID == "" || e.CreatedAt.IsZero() {
 		return errors.New("annotation: evidence is incomplete")
+	}
+	if component := e.Author.Component; component != nil {
+		if err := component.Validate(); err != nil {
+			return err
+		}
+		if _, err := framevalue.ParseDigest(e.Author.ContextDigest); err != nil {
+			return err
+		}
+		if e.Author.ID != component.Contribution {
+			return errors.New("annotation: author does not identify the component")
+		}
 	}
 	if err := e.Source.Validate(); err != nil {
 		return err

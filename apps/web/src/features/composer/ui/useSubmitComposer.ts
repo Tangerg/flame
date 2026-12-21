@@ -1,5 +1,6 @@
 import { use, useCallback } from "react";
 import { isConcealed, useContentVisible } from "@flame/ui";
+import { useAgent } from "@/features/agent/public/agent";
 import { useSubmitChatInput } from "@/features/agent/public/input";
 import { submitComposer } from "@/features/composer/application/submitComposer";
 import { useComposer } from "@/features/composer/public/composer";
@@ -12,6 +13,7 @@ import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilitie
 export function useSubmitComposer(): () => void {
   const composer = useComposer();
   const runtime = useRuntime();
+  const agent = useAgent();
   const sendInput = useSubmitChatInput();
   const directory = useWorkingDirectory();
   const visible = useContentVisible();
@@ -29,10 +31,10 @@ export function useSubmitComposer(): () => void {
     submitComposer({
       submission,
       restoreFocus: composer.captureFocus(),
-      sendInput: (target, input) => {
-        if (target) return sendInput(target, input);
-        directory.open();
-        return null;
+      sendInput,
+      first: {
+        prepare: agent.captureFirstInput,
+        choose: (submit) => directory.open({ kind: "send", submit }),
       },
       canSend: () => runtimeCommandsAvailable(runtime),
       onAccepted: (acceptedSessionId) => {
@@ -47,5 +49,5 @@ export function useSubmitComposer(): () => void {
         void list?.scrollToEnd({ animated: false });
       },
     });
-  }, [composer, runtime, sendInput, directory, visible, list, sessionId, rejectsImages]);
+  }, [agent, composer, runtime, sendInput, directory, visible, list, sessionId, rejectsImages]);
 }

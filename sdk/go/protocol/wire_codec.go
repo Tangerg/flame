@@ -40,7 +40,7 @@ func decodeWire(encoded []byte, target any) (WireMembers, error) {
 }
 
 func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMembers, error) {
-	members := WireMembers{values: make(map[jsontext.Pointer]jsontext.Value)}
+	members := WireMembers{document: encoded, values: make(map[jsontext.Pointer]jsontext.Value)}
 	if err := members.inspect(encoded, value.Type(), ""); err != nil {
 		if violation, ok := errors.AsType[*ConstraintError](err); ok {
 			violation.Shape = wireShapeName(value.Type())
@@ -54,7 +54,14 @@ func validateWireDocument(value reflect.Value, encoded jsontext.Value) (WireMemb
 }
 
 type WireMembers struct {
-	values map[jsontext.Pointer]jsontext.Value
+	document jsontext.Value
+	values   map[jsontext.Pointer]jsontext.Value
+}
+
+// CanonicalDocument preserves field presence, array order and exact JSON
+// numbers, including documents whose professional schema is opaque to Go.
+func (members WireMembers) CanonicalDocument() (framevalue.JSON, error) {
+	return framevalue.ParseJSON(members.document)
 }
 
 func (members WireMembers) Has(path jsontext.Pointer) bool {

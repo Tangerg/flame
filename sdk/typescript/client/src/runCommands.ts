@@ -110,7 +110,7 @@ export function createRunCommands(
       verifyReceipt(method, params, receipt);
       return { receipt };
     }
-    if (!decision) throw new MutationLookupError(result);
+    if (!decision) throw MutationLookupError.observed(result);
     const value = readMethodResult(
       method,
       decisionValue(decision),
@@ -208,7 +208,32 @@ export function createRunCommands(
 
   return {
     execute,
-    recover: async (signal?: AbortSignal) =>
-      Promise.all(journal.pendingCommands().map((command) => recoverCommand(command, signal))),
+    pendingStarts: () =>
+      journal.pendingCommands().flatMap((command) => {
+        if (command.operation !== "start" || command.params.target.kind !== "new") return [];
+        return [
+          {
+            idempotencyKey: command.idempotencyKey,
+            workspaceId: command.params.target.opening?.workspaceId,
+            input: structuredClone(command.params.input),
+            retry: (signal?: AbortSignal) => execute("runs.start", command.params, signal, command),
+          },
+        ];
+      }),
+    recover: async (signal?: AbortSignal, sessionId?: string) =>
+      Promise.all(
+        journal
+          .pendingCommands()
+          .filter((command) => {
+            if (sessionId === undefined) return true;
+            if (command.operation === "start")
+              return (
+                command.params.target.kind === "existing" &&
+                command.params.target.sessionId === sessionId
+              );
+            return command.params.sessionId === sessionId;
+          })
+          .map((command) => recoverCommand(command, signal)),
+      ),
   };
 }

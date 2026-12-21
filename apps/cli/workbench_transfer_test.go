@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 )
@@ -31,7 +32,7 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	directory := t.TempDir()
 	openStore := func() *workbench.Store {
 		t.Helper()
-		store, err := openWorkbenchDirectory(directory)
+		store, err := workbenchdb.OpenDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}

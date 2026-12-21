@@ -9,7 +9,11 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import type { FlameClient, CatalogEvent } from "@flame/runtime-client";
+import type {
+  FlameClient,
+  FileComponentRuntime,
+  CatalogEvent,
+} from "@flame/runtime-client";
 import type { IconGlyph, QuoteSource } from "@flame/ui";
 import type {
   AppliedChange,
@@ -22,7 +26,7 @@ import type {
   FileChange,
   FeedbackTarget,
   Source,
-  ReleaseID,
+  ComponentRef,
   WatchRuntimeRequest,
   Topic,
 } from "@flame/runtime-client/wire";
@@ -494,9 +498,7 @@ export interface ComponentViews {
   subscribeTarget(listener: (target: string) => void): () => void;
 }
 
-export interface ComponentReference extends Readonly<ReleaseID> {
-  readonly componentId: string;
-}
+export type ComponentReference = Readonly<Omit<ComponentRef, "contextDigest">>;
 
 export interface ComponentComposition {
   readonly pointId: string;
@@ -510,6 +512,14 @@ export interface ComponentComposition {
 export interface ComponentValue<Props = unknown> {
   readonly component: string;
   readonly props?: Props;
+}
+
+export interface FileComponentProps {
+  readonly context: Pick<ComponentContext, "component" | "signal" | "track"> & {
+    readonly file: Readonly<CapturedFile>;
+    readonly runtime: FileComponentRuntime;
+  };
+  readonly locale: string;
 }
 
 export interface PluginComponentProps<Input = unknown, Props = unknown> {

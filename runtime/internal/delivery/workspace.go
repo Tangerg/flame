@@ -19,24 +19,24 @@ func registerWorkspace(registry *Registry) {
 	registerTaskWorktrees(registry)
 	registry.query(MethodMeta{
 		Name: WorkspacesResolve, GoName: "ResolveWorkspace",
-		Errors: []error{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden},
+		Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden},
 	}, (*Handler).ResolveWorkspace)
 
 	registry.query(MethodMeta{Name: workspacesList, GoName: "ListWorkspaces"},
 		(*Handler).ListWorkspaces)
 
 	registry.query(MethodMeta{Name: WorkspaceCheckoutGet, GoName: "GetWorkspaceCheckout", ResultNullable: true,
-		Errors:          []error{protocol.ErrWorkspaceUnavailable},
+		Errors:          []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable},
 		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetWorkspaceCheckout)
 	registry.query(MethodMeta{Name: WorkspaceChangesList, GoName: "ListChanges",
-		Errors:          []error{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged},
+		Errors:          []protocol.ProblemKind{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged},
 		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).ListChanges)
 	registry.query(MethodMeta{Name: WorkspaceDiffGet, GoName: "GetDiff",
-		Errors:          []error{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrChangeInvalid},
+		Errors:          []protocol.ProblemKind{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrChangeInvalid},
 		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetDiff)
 
-	fileErrors := []error{protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
+	fileErrors := []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
 	registry.query(MethodMeta{Name: workspaceFilesSearch, GoName: "SearchFiles", Errors: fileErrors}, (*Handler).SearchFiles)
 	registry.query(MethodMeta{Name: workspaceFilesList, GoName: "ListFiles", Errors: fileErrors}, (*Handler).ListFiles)
-	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: []error{protocol.ErrPathForbidden, protocol.ErrWorkspaceChanged, protocol.ErrWorkspaceUnavailable, protocol.ErrMediaUnsupported}}, (*Handler).ReadFile)
+	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: []protocol.ProblemKind{protocol.ErrPathForbidden, protocol.ErrWorkspaceChanged, protocol.ErrWorkspaceUnavailable, protocol.ErrMediaUnsupported}}, (*Handler).ReadFile)
 }

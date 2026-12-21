@@ -12,6 +12,7 @@ import {
   createHttpTransport,
   JSONRPC_VERSION,
   type SessionId,
+  type MutationJournalStorage,
   type DeleteSessionRequest,
 } from "@flame/runtime-client";
 import { isWireStreamingMethodName, type WireMethodName } from "@flame/runtime-client/methods";
@@ -117,7 +118,7 @@ export function useRuntimeFixture(
     packages: readonly string[] | "all";
     instructions?: string;
     isolationUnavailable?: boolean;
-    modelCatalogUnavailable?: () => boolean;
+    modelCatalogUnavailable?: () => boolean | Promise<boolean>;
   },
 ) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
@@ -659,14 +660,15 @@ export function useRuntimeFixture(
       browser?: BrowserUse,
       source?: Parameters<typeof connectComponentClient>[2],
       signal?: AbortSignal,
+      options?: { mutationStorage?: MutationJournalStorage; fetch?: typeof globalThis.fetch },
     ) {
       const { baseUrl, localToken, discovery, connect } = current();
       if (!source) return connect(undefined, browser);
       return connectComponentClient(
-        createHttpTransport({ baseUrl, localToken, browser }),
+        createHttpTransport({ baseUrl, localToken, browser, fetch: options?.fetch }),
         discovery,
         source,
-        { signal },
+        { signal, mutationStorage: options?.mutationStorage },
       );
     },
     postRPC,

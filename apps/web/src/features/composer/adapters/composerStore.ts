@@ -34,6 +34,8 @@ export interface DraftCapture {
   recover(
     input: DraftPart[],
     policy: "preserveCurrent" | "replaceCaptured",
+    draftId?: string,
+    acknowledge?: () => void,
   ): "active" | "stored" | "retired";
 }
 
@@ -68,6 +70,8 @@ interface RuntimeDrafts {
   authored: boolean;
   textTouched: Set<string>;
   dirty: Map<string, ComposerDraft>;
+  delivered: Set<string>;
+  transfers: Map<string, { sessionId: string; acknowledge?: () => void }>;
 }
 interface ImageRead {
   target: RuntimeDrafts;
@@ -125,6 +129,8 @@ export function createComposerStore() {
     authored: false,
     textTouched: new Set(),
     dirty: new Map(),
+    delivered: new Set(),
+    transfers: new Map(),
   });
   let current = runtimeDrafts(null);
   const reads: ImageRead[] = [];
@@ -154,7 +160,19 @@ export function createComposerStore() {
     owner.writing = true;
     const batch = new Map(owner.dirty);
     try {
-      await database.write(owner.runtimeStore, batch);
+      // Persist the handoff id with the editor checkpoint. A crash between
+      // this commit and journal cleanup cannot insert the same draft twice.
+      const transfers = [...owner.transfers].filter(([, item]) => batch.has(item.sessionId));
+      const delivered = new Map<string, string[]>();
+      for (const [id, { sessionId }] of transfers)
+        delivered.set(sessionId, [...(delivered.get(sessionId) ?? []), id]);
+      await database.write(owner.runtimeStore, batch, delivered);
+      for (const [id, { acknowledge }] of transfers) {
+        owner.delivered.add(id);
+        if (!acknowledge) continue;
+        acknowledge();
+        owner.transfers.delete(id);
+      }
       for (const [session, draft] of batch)
         if (owner.dirty.get(session) === draft) owner.dirty.delete(session);
       persistence(owner, owner.dirty.size ? { status: "pending" } : SAVED);
@@ -170,9 +188,15 @@ export function createComposerStore() {
     owner.hydration = "reading";
     persistence(owner, { status: "loading" });
     try {
-      const loaded = await database.read(owner.runtimeStore);
+      const { drafts: loaded, delivered } = await database.read(owner.runtimeStore);
       if (disposed) return;
       owner.hydration = "loaded";
+      // Until the original command is acknowledged a subsequent edit
+      // must keep the handoff marker in the saved revision.
+      for (const [id, sessionId] of delivered) {
+        owner.delivered.add(id);
+        owner.transfers.set(id, { sessionId });
+      }
       owner.state = {
         ...owner.state,
         composer: owner.state.composer.hydrateDrafts(loaded, owner.textTouched),
@@ -335,6 +359,7 @@ export function createComposerStore() {
         const generation = storageGeneration;
         const { activeSessionId: sessionId, draft } = get().composer;
         return {
+          sessionId,
           draft,
           claimInputDelivery: () => {
             const { composer, pendingInputDeliveries } = owner.state;
@@ -425,17 +450,36 @@ export function createComposerStore() {
             get().replaceDraft(input);
             return true;
           },
-          recover(input, policy) {
+          recover(input, policy, draftId, acknowledge) {
             if (generation !== storageGeneration) return "retired";
+            if (draftId) {
+              if (target.delivered.has(draftId)) {
+                const original = target.transfers.get(draftId);
+                if (original && original.sessionId !== sessionId) return "retired";
+                if (acknowledge) {
+                  acknowledge();
+                  target.transfers.delete(draftId);
+                }
+                return "stored";
+              }
+              if (target.transfers.has(draftId)) return "stored";
+              if (target.hydration !== "loaded") return "retired";
+            }
             const recovery = target.state.composer.recoverDraft(
               sessionId,
-              ComposerDraft.fromInput(input, newAttachmentId),
+              ComposerDraft.fromInput(input, newAttachmentId, !!draftId),
               newAttachmentId,
               policy === "replaceCaptured" ? draft : undefined,
             );
             if (!recovery) return "retired";
+            if (draftId) {
+              if (acknowledge && target.runtimeStore !== null)
+                target.transfers.set(draftId, { sessionId, acknowledge });
+              else target.delivered.add(draftId);
+            }
             publish({ composer: recovery.composer }, { sessionId, text: "replaced" });
             if (recovery.replaced) cancelReads(target, sessionId);
+            if (target.runtimeStore === null) acknowledge?.();
             return target.state.composer.activeSessionId === sessionId ? "active" : "stored";
           },
         };

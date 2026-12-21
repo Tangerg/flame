@@ -30,7 +30,7 @@ func (m *MCPServerStore) PrepareAuthorizationStart(ctx context.Context, pending 
 		if existing {
 			return operation.ErrInProgress
 		}
-		_, claimed, err := m.receipts.Claim(tx, pending.Receipt)
+		_, claimed, err := m.receipts.Claim(tx, pending.Receipt, operation.WorkflowSettlement)
 		if err != nil {
 			return err
 		}

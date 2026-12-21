@@ -45,7 +45,10 @@ func (s *Handler) itemReference(ctx context.Context, key protocol.SessionKey, id
 func (s *Handler) readItemContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	var empty operation.StagedContent
 	var source itemSource
-	if !s.openReference(ctx, itemContentPrefix, ref, &source) {
+	if !s.openReference(ctx, itemContentPrefix, ref, &source) || !componentSession(ctx, source.SessionID) {
+		return empty, ErrContentGone
+	}
+	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.SessionID != "" && (b.Effective.HistoryID != source.HistoryID || b.Effective.ItemID != "" && b.Effective.ItemID != source.ItemID) {
 		return empty, ErrContentGone
 	}
 	id, err := identity.ParseSession(source.SessionID)

@@ -9,6 +9,7 @@ import {
   type WatchSessionRequest,
   type WatchStart,
   type ViewChange,
+  type SessionView,
   type SessionReset,
   type PreviewDelta,
   type PreviewEnd,
@@ -186,6 +187,69 @@ export function streamShellOutput(request: WatchShellRequest, signal?: AbortSign
         end,
       };
     },
+  };
+}
+
+function compareDecimal(left: string, right: string) {
+  return left.length - right.length || (left < right ? -1 : left === right ? 0 : 1);
+}
+
+// Project a complete page in one step, leaving the previous cursor untouched
+// on malformed data. Session detail reads remain owned by this new position.
+export function applySessionChange(view: SessionView, change: ViewChange): SessionView {
+  const invalid = (path: string): never => {
+    throw new RpcProtocolError("session change", [
+      { path, detail: "Batch does not continue this view" },
+    ]);
+  };
+  const { session } = view.info.card;
+  const info = change.info ?? view.info;
+  if (
+    !view.cursor ||
+    view.cursor !== change.previous ||
+    change.cursor === view.cursor ||
+    !change.cursor
+  )
+    invalid("previous");
+  if (info.card.session.id !== session.id || info.card.session.historyId !== session.historyId)
+    invalid("info");
+  const drop = change.invalidate ?? [];
+  if (
+    (drop.includes("inputs") && !change.inputs) ||
+    (drop.includes("requests") && !change.requests)
+  )
+    invalid("invalidate");
+  const byId = new Map(
+    (drop.includes("history") ? [] : view.items.items).map((item) => [item.id, item]),
+  );
+  const changed = new Set<string>();
+  for (const id of change.invalidItems ?? []) {
+    if (!byId.delete(id)) invalid("invalidItems");
+    changed.add(id);
+  }
+  for (const item of change.items ?? []) {
+    const old = byId.get(item.id);
+    if (
+      changed.has(item.id) ||
+      item.sessionId !== session.id ||
+      item.historyId !== session.historyId ||
+      (old && (old.ordinal !== item.ordinal || compareDecimal(old.revision, item.revision) > 0))
+    )
+      invalid("items");
+    byId.set(item.id, item);
+    changed.add(item.id);
+  }
+  const items = [...byId.values()].sort((a, b) => compareDecimal(b.ordinal, a.ordinal));
+  if (items.some((item, i) => items[i - 1]?.ordinal === item.ordinal)) invalid("items.ordinal");
+  return {
+    info,
+    cursor: change.cursor,
+    items:
+      changed.size === 0 && !drop.includes("history") && view.items.next === change.next
+        ? view.items
+        : { items, ...(change.next ? { next: change.next } : {}) },
+    inputs: change.inputs ?? view.inputs,
+    requests: change.requests ?? view.requests,
   };
 }
 

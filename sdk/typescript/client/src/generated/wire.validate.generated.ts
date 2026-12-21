@@ -79,6 +79,7 @@ export type WireTypeName =
   | "ComparisonMode"
   | "ComponentContext"
   | "ComponentPlacement"
+  | "ComponentRef"
   | "ComponentScope"
   | "ComposeRequest"
   | "Composition"
@@ -590,6 +591,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     reason: text(),
   }, ["allowed"]),
   Actor: object({
+    contextDigest: text(),
     id: allOf([text(), minLength(1)]),
     kind: ref(() => CHECKS.ActorKind),
     source: ref(() => CHECKS.Source),
@@ -1323,6 +1325,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ComponentPlacement: enumOf(["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"]),
+  ComponentRef: object({
+    componentId: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
+    contextDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    installationId: allOf([text(), pattern("^(?:[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|000000[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|0000000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-00[1-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-000[1-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000[1-9a-f][0-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-000000000[1-9a-f][0-9a-f][0-9a-f]|00000000-0000-0000-0000-0000000000[1-9a-f][0-9a-f]|00000000-0000-0000-0000-00000000000[1-9a-f])$")]),
+    release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["componentId", "contextDigest", "installationId", "release"]),
   ComponentScope: enumOf(["installation", "workspace", "session", "client", "file", "toolResult"]),
   ComposeRequest: object({
     contract: allOf([text(), minLength(1)]),
@@ -1707,6 +1715,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["projectId"]),
   GetCommandRequest: object({
+    component: ref(() => CHECKS.ComponentRef),
     includeResult: flag(),
     key: text(),
     waitMs: allOf([integer(), minimum("0"), maximum("30000")]),
@@ -3389,7 +3398,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["approvalToken", "authority", "execution", "id", "objects", "operationId", "realm", "scopeGeneration", "scopeId"]),
   PluginCallFailure: object({
     code: allOf([text(), minLength(1), maxLength(256)]),
-    message: allOf([text(), minLength(1)]),
+    message: text(),
   }, ["code", "message"]),
   PluginChunk: object({
     data: anything(),
@@ -3433,7 +3442,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PluginDiagnosticCode: enumOf(["unknownField", "invalidDeclaration", "unsupportedContribution", "componentLimit", "invalidDependencies", "unavailableComponent"]),
   PluginFailure: object({
     code: allOf([text(), minLength(1), maxLength(256)]),
-    message: allOf([text(), minLength(1)]),
+    message: text(),
     operation: text(),
     source: ref(() => CHECKS.Source),
   }, ["code", "message", "operation", "source"]),
@@ -4697,26 +4706,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SecretEdit: allOf([
     object({
       op: ref(() => CHECKS.SecretOperation),
-      secretId: allOf([text(), minLength(1)]),
       value: text(),
     }, []),
     oneOf([
       fields({
         op: literal("set"),
-        secretId: absent(),
       }, ["op", "value"]),
       fields({
         op: literal("clear"),
-        secretId: absent(),
         value: absent(),
       }, ["op"]),
-      fields({
-        op: literal("reference"),
-        value: absent(),
-      }, ["op", "secretId"]),
     ]),
   ]),
-  SecretOperation: enumOf(["set", "reference", "clear"]),
+  SecretOperation: enumOf(["set", "clear"]),
   SecretState: object({
     changedAt: text(),
     configured: flag(),
@@ -4772,11 +4774,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     reset: ref(() => CHECKS.SessionReset),
   }, []),
   SessionInfo: object({
+    annotationCount: text(),
     card: ref(() => CHECKS.SessionCard),
     current: ref(() => CHECKS.Current),
     defaults: ref(() => CHECKS.SessionDefaults),
     preferences: ref(() => CHECKS.Preferences),
-  }, ["card", "current", "defaults", "preferences"]),
+  }, ["annotationCount", "card", "current", "defaults", "preferences"]),
   SessionKey: object({
     historyId: text(),
     sessionId: text(),
@@ -5283,7 +5286,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     historyId: text(),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
-    revision: allOf([text(), pattern("^flame\\.trajectory\\.1$")]),
+    revision: allOf([text(), pattern("^flame\\.trajectory\\.2$")]),
     runs: array(ref(() => CHECKS.Run)),
     sessionId: text(),
   }, ["attempts", "blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
@@ -5420,10 +5423,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     invalidItems: allOf([array(text()), minItems(1), uniqueItems()]),
     invalidate: allOf([array(ref(() => CHECKS.ViewSection)), uniqueItems()]),
     items: array(ref(() => CHECKS.Item)),
+    next: allOf([text(), maxLength(65536)]),
     previous: allOf([text(), minLength(1)]),
     requests: ref(() => CHECKS.PageOfRequest),
   }, ["cursor", "previous"]),
-  ViewSection: enumOf(["history", "inputs", "requests", "children", "goal", "plan", "actions"]),
+  ViewSection: enumOf(["history", "feedback", "inputs", "requests", "children", "goal", "plan", "actions"]),
   WatchKind: enumOf(["snapshot", "replay"]),
   WatchRuntimeRequest: object({
     topics: array(ref(() => CHECKS.Topic)),

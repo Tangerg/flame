@@ -139,13 +139,17 @@ func ComponentFrom(ctx context.Context) (pluginbrowser.Binding, bool) {
 	return value, found
 }
 
+// ComponentKey identifies a receipt domain. Its inputs confer no authority.
+func ComponentKey(installation, release, component, contextDigest, key string) string {
+	return "component " + scopedIdentity(identity.DigestStrings(installation, release, component, contextDigest).String(), key)
+}
+
 func ScopedKey(ctx context.Context, key string) string {
 	if grant := GrantFrom(ctx); grant != nil && key != "" {
 		return "reader " + scopedIdentity(grant.scope, key)
 	}
 	if b, ok := ComponentFrom(ctx); ok && key != "" {
-		source := b.Installation.String() + "\x00" + b.Digest.String() + "\x00" + b.Component.String()
-		return "component " + scopedIdentity(source, key)
+		return ComponentKey(b.Installation.String(), b.Digest.String(), b.Component.String(), b.ContextDigest, key)
 	}
 	actor, found := ActorFrom(ctx)
 	if key == "" || !found {

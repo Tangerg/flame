@@ -15,34 +15,36 @@ import (
 var errViewAdvanced = errors.New("session advanced while loading its details")
 
 func (r *Connection) GetSession(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-	return r.sessionSnapshot(ctx, id, nil, false)
+	out, _, err := r.sessionSnapshot(ctx, id, nil, false)
+	return out, err
 }
 
 func (r *Connection) ReadSessionTranscript(ctx context.Context, id string) (conversation.SessionSnapshot, error) {
-	return r.sessionSnapshot(ctx, id, nil, true)
+	out, _, err := r.sessionSnapshot(ctx, id, nil, true)
+	return out, err
 }
 
 // Secondary reads may race a commit. Never attach a new answer set or run detail to
 // an older root. Only retry on evidence that the committed view has advanced.
-func (r *Connection) sessionSnapshot(ctx context.Context, id string, view *protocol.SessionView, full bool) (conversation.SessionSnapshot, error) {
+func (r *Connection) sessionSnapshot(ctx context.Context, id string, view *protocol.SessionView, full bool) (conversation.SessionSnapshot, *protocol.SessionView, error) {
 	var previous string
 	for {
 		if view == nil {
 			var err error
 			view, err = r.client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: id})
 			if err != nil {
-				return conversation.SessionSnapshot{}, classifyError(err)
+				return conversation.SessionSnapshot{}, nil, classifyError(err)
 			}
 		}
 		if view == nil || view.Info.ID != id || view.Cursor == "" {
-			return conversation.SessionSnapshot{}, runtimeContractViolation("invalid snapshot for %q", id)
+			return conversation.SessionSnapshot{}, nil, runtimeContractViolation("invalid snapshot for %q", id)
 		}
 		if view.Cursor == previous {
-			return conversation.SessionSnapshot{}, runtimeContractViolation("session %q details disagree with its view", id)
+			return conversation.SessionSnapshot{}, nil, runtimeContractViolation("session %q details disagree with its view", id)
 		}
 		out, err := r.projectSessionSnapshot(ctx, view, full)
 		if !errors.Is(err, errViewAdvanced) {
-			return out, err
+			return out, view, err
 		}
 		previous, view = view.Cursor, nil
 	}
@@ -260,11 +262,13 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 		cancel()
 		return out, runtimeContractViolation("watch omitted session baseline")
 	}
-	out.Snapshot, err = r.sessionSnapshot(ctx, id, start.View, false)
+	var observed *protocol.SessionView
+	out.Snapshot, observed, err = r.sessionSnapshot(ctx, id, start.View, false)
 	if err != nil {
 		cancel()
 		return out, err
 	}
+	latest := out.Snapshot
 	out.Updates = func(yield func(conversation.SessionUpdate, error) bool) {
 		defer cancel()
 		for event, err := range events {
@@ -286,13 +290,35 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 				}
 				return
 			case event.Change != nil:
-				// Invalidation discards pagination anchors. Re-read the authoritative
-				// window so a coalesced batch can never leave a hole in history.
-				view, err := r.GetSession(ctx, id)
+				change := event.Change
+				if change.Cursor == observed.Cursor {
+					continue
+				}
+				// A detail read may have required a newer snapshot while this
+				// change was in transit. Only patch its exact predecessor.
+				var next *protocol.SessionView
+				if change.Previous == observed.Cursor {
+					applied, err := observed.Apply(*change)
+					if err != nil {
+						yield(update, runtimeContractViolation("invalid session change"))
+						return
+					}
+					next = &applied
+				}
+				var view conversation.SessionSnapshot
+				if next != nil && len(change.Invalidate) == 0 && len(change.Items) == 0 && len(change.InvalidItems) == 0 && change.Inputs == nil && change.Requests == nil {
+					view = latest
+					observed = next
+					view.Session, err = r.projectSession(ctx, next.Info)
+					view.BeforeItems = next.Items.NextCursor
+				} else {
+					view, observed, err = r.sessionSnapshot(ctx, id, next, false)
+				}
 				if err != nil {
 					yield(update, err)
 					return
 				}
+				latest = view
 				update.Snapshot = &view
 			default:
 				yield(update, runtimeContractViolation("empty session notification"))

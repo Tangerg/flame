@@ -81,7 +81,10 @@ import {
   WorkspaceViewPicker,
 } from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
-import { TASK_OVERVIEW_ID, TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
+import {
+  TASK_OVERVIEW_ID,
+  TaskOverviewAction,
+} from "@/features/shell/workbench/panel/TaskOverview";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
@@ -219,14 +222,16 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
     <Tooltip>
       <Button
         disabled={!canCreateSession}
-        onClick={() => startSessionInFolder(folder.cwd, folder.projectId)}
+        onClick={() => startSessionInFolder(folder)}
         variant="tertiary"
         size="sm"
       >
         {t("projects.home.startInFolder")}
       </Button>
       <Tooltip.Content placement="bottom end">
-        <bdi dir="ltr" {...stylex.props(styles.pathHint)}>{folder.cwd}</bdi>
+        <bdi dir="ltr" {...stylex.props(styles.pathHint)}>
+          {folder.cwd}
+        </bdi>
       </Tooltip.Content>
     </Tooltip>
   );
@@ -239,7 +244,9 @@ export function ChatPanel({ ref }: Props) {
   const workspaceAccess = useWorkspace();
   const folderVisit = workspaceAccess.navigation.useFolderVisit();
   const folder = folderVisit === "expired" ? null : folderVisit;
-  const folderName = folder ? (workspaceLabels([folder.cwd]).get(folder.cwd) ?? folder.cwd) : undefined;
+  const folderName = folder
+    ? (workspaceLabels([folder.cwd]).get(folder.cwd) ?? folder.cwd)
+    : undefined;
 
   const activeMainView = useActiveWorkspaceViewId();
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
@@ -351,8 +358,10 @@ export function ChatPanel({ ref }: Props) {
     id === WORKSPACE_DOCK_CATALOG
       ? { label: t(CATALOG_VIEW_TITLE) }
       : (displayTitle(id) ?? {
-        label: t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title"),
-      });
+          label: t(
+            isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title",
+          ),
+        });
   const panelTitle = (id: string) => describePanel(id).label;
 
   const openPanels = new Map<string, OpenDockPanel>();

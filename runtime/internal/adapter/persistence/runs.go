@@ -49,6 +49,17 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 	}
 	now := admitted.CreatedAt().UnixNano()
 	return r.db.write(ctx, func(ctx context.Context) error {
+		// New root work follows the committed project binding. Continuations
+		// and children can still finish work admitted before archival.
+		if !lineage.IsChild() {
+			current, err := r.db.sessionProject(ctx, draft.SessionID)
+			if err != nil {
+				return err
+			}
+			if err := current.CheckWork(); err != nil {
+				return err
+			}
+		}
 		// Admission shares the write transaction with the ownership check. An
 		// author decision or handoff may have committed while the drive prepared.
 		if !draft.GoalIncarnationID.IsZero() {

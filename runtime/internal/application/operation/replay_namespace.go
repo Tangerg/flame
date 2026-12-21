@@ -39,7 +39,15 @@ func (i StoreIdentity) Validate() error {
 }
 
 func (i StoreIdentity) Scope(ctx context.Context) string {
-	source := ScopedKey(ctx, i.ID+"\x00"+i.Generation)
+	return i.scope(func(key string) string { return ScopedKey(ctx, key) })
+}
+
+func (i StoreIdentity) ComponentScope(installation, release, component, contextDigest string) string {
+	return i.scope(func(key string) string { return ComponentKey(installation, release, component, contextDigest, key) })
+}
+
+func (i StoreIdentity) scope(scoped func(string) string) string {
+	source := scoped(i.ID + "\x00" + i.Generation)
 	return ReplayNamespacePrefix + scopedIdentity("flame.scope", source)[:replayNamespaceHexCharacters]
 }
 

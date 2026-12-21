@@ -47,26 +47,26 @@ func registerPlugins(r *Registry) {
 	r.registerExtension(PluginsStream, "StreamPlugin", plugins.Streaming)
 	r.command(MethodMeta{
 		Name: HostInvalidate, GoName: "InvalidateContribution", CapabilityRules: requires(protocol.FeaturePlugins),
-		Errors: []error{protocol.ErrBindingStale},
+		Errors: []protocol.ProblemKind{protocol.ErrBindingStale},
 	}, atomicReplay((*Handler).commitInvalidation))
 
-	r.query(MethodMeta{Name: PluginsAsset, GoName: "ReadPluginAsset", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrReleaseUnavailable, protocol.ErrAssetForbidden, protocol.ErrBindingStale}}, (*Handler).ReadPluginAsset)
-	r.query(MethodMeta{Name: PluginsReadLocale, GoName: "ReadPluginLocale", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrLocaleMissing, protocol.ErrReleaseUnavailable}}, (*Handler).ReadPluginLocale)
-	r.query(MethodMeta{Name: BindingsPoint, GoName: "ResolvePluginPoint", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrTargetInvalid, protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolvePluginPoint)
-	r.query(MethodMeta{Name: BindingsResolve, GoName: "ResolveBindings", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolveBindings)
+	r.query(MethodMeta{Name: PluginsAsset, GoName: "ReadPluginAsset", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrReleaseUnavailable, protocol.ErrAssetForbidden, protocol.ErrBindingStale}}, (*Handler).ReadPluginAsset)
+	r.query(MethodMeta{Name: PluginsReadLocale, GoName: "ReadPluginLocale", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrLocaleMissing, protocol.ErrReleaseUnavailable}}, (*Handler).ReadPluginLocale)
+	r.query(MethodMeta{Name: BindingsPoint, GoName: "ResolvePluginPoint", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrTargetInvalid, protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolvePluginPoint)
+	r.query(MethodMeta{Name: BindingsResolve, GoName: "ResolveBindings", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).ResolveBindings)
 	r.registerExtension(PluginsCall, "CallPlugin", plugins.Unary)
 	r.query(MethodMeta{Name: BindingsRoles, GoName: "ListRoles", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListRoles)
-	r.command(MethodMeta{Name: BindingsChoose, GoName: "ChooseRole", Result: reflect.TypeFor[*protocol.Role](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrRoleInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitRole))
+	r.command(MethodMeta{Name: BindingsChoose, GoName: "ChooseRole", Result: reflect.TypeFor[*protocol.Role](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrRoleInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitRole))
 	r.query(MethodMeta{Name: BindingsCompositions, GoName: "ListCompositions", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListCompositions)
-	r.command(MethodMeta{Name: BindingsCompose, GoName: "Compose", Result: reflect.TypeFor[*protocol.Composition](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrCompositionInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitComposition))
+	r.command(MethodMeta{Name: BindingsCompose, GoName: "Compose", Result: reflect.TypeFor[*protocol.Composition](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrCompositionInvalid, protocol.ErrDependencyMissing}}, atomicReplay((*Handler).commitComposition))
 	r.query(MethodMeta{Name: PluginsRetention, GoName: "ListRetention", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListRetention)
-	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).GetPluginContract)
-	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrReleaseUnavailable}}, (*Handler).GetPluginRelease)
+	r.query(MethodMeta{Name: PluginsContract, GoName: "GetPluginContract", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrContractInvalid}}, (*Handler).GetPluginContract)
+	r.query(MethodMeta{Name: PluginsRelease, GoName: "GetPluginRelease", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrReleaseUnavailable}}, (*Handler).GetPluginRelease)
 
-	r.query(MethodMeta{Name: PluginsCatalog, GoName: "ListPluginCatalog", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrCatalogUnavailable}}, (*Handler).ListPluginCatalog)
+	r.query(MethodMeta{Name: PluginsCatalog, GoName: "ListPluginCatalog", CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrCatalogUnavailable}}, (*Handler).ListPluginCatalog)
 	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListPlugins)
 	installation := reflect.TypeFor[*protocol.PluginInstallation]()
-	meta := func(name Name, goName string, result reflect.Type, failures ...error) MethodMeta {
+	meta := func(name Name, goName string, result reflect.Type, failures ...protocol.ProblemKind) MethodMeta {
 		if name != PluginsInstall {
 			failures = append(failures, protocol.ErrNotFound)
 		}
@@ -82,7 +82,7 @@ func registerPlugins(r *Registry) {
 }
 
 func (r *Registry) registerExtension(name Name, goName string, delivery plugins.Delivery) {
-	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: []error{protocol.ErrSourceChanged, protocol.ErrBindingStale, protocol.ErrTargetInvalid, protocol.ErrOperationUnknown, protocol.ErrContractInvalid, protocol.ErrPluginRefused, protocol.ErrPluginUnavailable, protocol.ErrNotFound},
+	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged, protocol.ErrBindingStale, protocol.ErrTargetInvalid, protocol.ErrOperationUnknown, protocol.ErrContractInvalid, protocol.ErrPluginRefused, protocol.ErrPluginUnavailable, protocol.ErrNotFound},
 		Operation: OperationExtension, Idempotency: idempotencyOwnerPlugin, Pagination: paginationNone,
 		Params: reflect.TypeFor[protocol.CallPluginRequest](), Kind: kindUnary, Result: reflect.TypeFor[*protocol.PluginOutput]()}
 	if delivery == plugins.Streaming {

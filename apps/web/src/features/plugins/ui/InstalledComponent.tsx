@@ -860,21 +860,26 @@ function ClientComponent(props: InstalledComponentProps) {
   const selection = useActiveSessionWorkspace();
   const sessionId = useActiveSessionId();
   const active = useActiveSessionProject();
-  const workspaceId = resolvedWorkspaceId(selection);
-  const cwd = resolvedWorkspaceCwd(selection);
+  const currentFolder = use(WorkspaceFolderContext);
+  const folder = props.placement === "workspaceView" ? currentFolder : undefined;
+  const workspaceId = folder?.workspaceId ?? resolvedWorkspaceId(selection);
+  const cwd = folder?.cwd ?? resolvedWorkspaceCwd(selection);
   const workspace = useMemo<WorkspaceContext | undefined>(
     () => (cwd && workspaceId ? { workspaceId, hostPath: cwd } : undefined),
     [workspaceId, cwd],
   );
-  if (active.pending) return props.fallback ?? <ComponentLoading />;
+  if (!folder && active.pending) return props.fallback ?? <ComponentLoading />;
+  const project = folder ? undefined : active.project;
+  const session = folder ? undefined : sessionId;
   return (
     <RenderingComponent
-      key={JSON.stringify([sessionId, workspaceId, active.project?.id ?? null])}
+      key={JSON.stringify([session, workspaceId, project?.id, folder?.id])}
       {...props}
       workspace={workspace}
-      project={active.project}
-      sessionId={sessionId ?? undefined}
-      composer={composer}
+      project={project}
+      folderVisitId={folder?.id}
+      sessionId={session ?? undefined}
+      composer={folder ? undefined : composer}
     />
   );
 }

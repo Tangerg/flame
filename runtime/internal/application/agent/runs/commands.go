@@ -85,6 +85,7 @@ type OpeningBasis struct {
 	LatestRoot      identity.RunID
 	WorkspaceID     string
 	Project         identity.ProjectID
+	ProjectRevision uint64
 	Isolated        bool
 	DefaultsVersion string
 }

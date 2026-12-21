@@ -7,7 +7,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func allowsProfessionalCalls(ctx context.Context) bool {
+	_, backend := operation.ActorFrom(ctx)
+	return !backend && operation.GrantFrom(ctx) == nil
+}
+
 func (m MethodMeta) checkAudience(ctx context.Context) error {
+	if m.Operation == OperationExtension && !allowsProfessionalCalls(ctx) {
+		return protocol.ErrAudienceForbidden
+	}
 	if operation.GrantFrom(ctx) != nil {
 		switch m.Name {
 		case RuntimeDescribe, WorkspacesResolve, workspacesList, workspaceFilesList, workspaceFilesSearch, workspaceFilesRead:
@@ -17,7 +25,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 		}
 	}
 	_, backend := operation.ActorFrom(ctx)
-	_, component := operation.ComponentFrom(ctx)
+	b, component := operation.ComponentFrom(ctx)
 	if m.Name == HostInvalidate && !backend {
 		return protocol.ErrAudienceForbidden
 	}
@@ -27,10 +35,10 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 			return protocol.ErrForbidden
 		}
 	}
+	if component && !componentMethod(b.Effective.Scope, m.Name) {
+		return protocol.ErrAudienceForbidden
+	}
 	if backend {
-		if m.Operation == OperationExtension {
-			return protocol.ErrAudienceForbidden
-		}
 		switch m.Name {
 		case guidanceList, SkillsDiscoveredGet, SkillsReview:
 			return protocol.ErrPathForbidden

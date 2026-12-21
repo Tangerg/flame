@@ -25,7 +25,7 @@ func (s *Handler) commitExport(ctx context.Context, in protocol.ExportHistoryReq
 		return err
 	}
 	return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-		file, err := s.publishContent(tx, document.purpose, document.name, document.media, document.data)
+		file, err := s.publishSessionContent(tx, in.SessionKey, document.purpose, document.name, document.media, document.data)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +65,7 @@ func (s *Handler) exportTrajectory(ctx context.Context, id identity.SessionID, i
 		return err
 	}
 	defer release()
-	trace, err := s.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: !in.IncludeChildren}, true)
+	trace, err := s.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: in.IncludeChildren == nil || !*in.IncludeChildren}, true)
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func (s *Handler) exportSession(ctx context.Context, id identity.SessionID, in p
 	if err != nil {
 		return err
 	}
-	includeChildren := in.Format == protocol.ExportArchive || in.IncludeChildren
+	includeChildren := in.Format == protocol.ExportArchive || in.IncludeChildren != nil && *in.IncludeChildren
 	art, err := makeArchive(ctx, snapshot, includeChildren)
 	if err != nil {
 		return protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)

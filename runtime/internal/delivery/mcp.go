@@ -22,21 +22,21 @@ const (
 )
 
 func registerMCP(r *Registry) {
-	meta := func(name Name, goName string, result reflect.Type, kinds ...error) MethodMeta {
-		failures := append([]error{protocol.ErrConnectorUnavailable}, kinds...)
+	meta := func(name Name, goName string, result reflect.Type, kinds ...protocol.ProblemKind) MethodMeta {
+		failures := append([]protocol.ProblemKind{protocol.ErrConnectorUnavailable}, kinds...)
 		return MethodMeta{Name: name, GoName: goName, Result: result, Errors: failures, CapabilityRules: requires(protocol.FeatureMCP)}
 	}
 	r.query(MethodMeta{Name: hostExecutables, GoName: "ListExecutables", CapabilityRules: requires(protocol.FeatureMCP)}, (*Handler).ListExecutables)
 	r.query(meta(MCPServersList, "ListMCPServers", nil), (*Handler).ListMCPServers)
 	server := reflect.TypeFor[*protocol.MCPServer]()
-	r.command(meta(MCPServersCreate, "CreateMCPServer", server, protocol.ErrServerExists, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), directoryReplay((*Handler).createMCPServer))
-	r.command(meta(MCPServersUpdate, "UpdateMCPServer", server, protocol.ErrServerManaged, protocol.ErrNotFound, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), directoryReplay((*Handler).updateMCPServer))
-	r.command(meta(MCPServersDelete, "DeleteMCPServer", reflect.TypeFor[*protocol.Removed](), protocol.ErrNotFound, protocol.ErrServerManaged, protocol.ErrServerBusy), directoryReplay((*Handler).deleteMCPServer))
-	registerExternalCommand(r, meta(mcpServersTest, "TestMCPServer", nil, protocol.ErrTestForbidden, protocol.ErrNotFound), (*Handler).testMCPServer)
+	r.external(meta(MCPServersCreate, "CreateMCPServer", server, protocol.ErrServerExists, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), protocol.ErrDispatchUnconfirmed, directoryReplay((*Handler).createMCPServer))
+	r.external(meta(MCPServersUpdate, "UpdateMCPServer", server, protocol.ErrServerManaged, protocol.ErrNotFound, protocol.ErrLaunchForbidden, protocol.ErrSecretInvalid, protocol.ErrEndpointForbidden), protocol.ErrDispatchUnconfirmed, directoryReplay((*Handler).updateMCPServer))
+	r.external(meta(MCPServersDelete, "DeleteMCPServer", reflect.TypeFor[*protocol.Removed](), protocol.ErrNotFound, protocol.ErrServerManaged, protocol.ErrServerBusy), protocol.ErrDispatchUnconfirmed, directoryReplay((*Handler).deleteMCPServer))
+	registerExternalCommand(r, meta(mcpServersTest, "TestMCPServer", nil, protocol.ErrTestForbidden, protocol.ErrNotFound), protocol.ErrOutcomeUnknown, (*Handler).testMCPServer)
 	r.command(meta(MCPServersReconnect, "ReconnectMCPServer", server, protocol.ErrNotFound, protocol.ErrServerDisabled), atomicReplay((*Handler).commitMCPReconnect))
 	r.query(meta(MCPToolsList, "ListMCPTools", nil), (*Handler).ListMCPTools)
 	r.query(meta(mcpToolsExposure, "ListMCPExposures", nil), (*Handler).ListMCPExposures)
 	r.command(meta(MCPToolsSetExposure, "SetMCPToolExposure", reflect.TypeFor[*protocol.MCPExposure](), protocol.ErrNotFound, protocol.ErrSourceChanged), atomicReplay((*Handler).commitMCPToolExposure))
-	r.command(meta(MCPAuthorizationAttemptsCreate, "AuthorizeMCPServer", reflect.TypeFor[*protocol.MCPAuthorization](), protocol.ErrNotFound, protocol.ErrAuthInProgress, protocol.ErrAuthUnsupported), (*Handler).replayMCPAuthorization)
+	r.external(meta(MCPAuthorizationAttemptsCreate, "AuthorizeMCPServer", reflect.TypeFor[*protocol.MCPAuthorization](), protocol.ErrNotFound, protocol.ErrAuthInProgress, protocol.ErrAuthUnsupported), protocol.ErrDispatchUnconfirmed, (*Handler).replayMCPAuthorization)
 	r.query(meta(mcpAuthorizationAttemptsGet, "GetMCPAuthorization", nil, protocol.ErrAuthExpired), (*Handler).GetMCPAuthorization)
 }

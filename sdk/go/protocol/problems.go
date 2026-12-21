@@ -35,7 +35,7 @@ const (
 
 type problemSpec struct {
 	rpcCode          int
-	sentinel         error
+	sentinel         ProblemKind
 	methodDeclarable bool
 	recovery         Recovery
 }
@@ -173,11 +173,11 @@ var problemSpecs = mustProblemSpecs([]problemSpec{
 	declaredProblem(ErrWorkspaceUnavailable, rpcDomain, RecoverReview),
 })
 
-func frameworkProblem(sentinel error, code int, recovery Recovery) problemSpec {
+func frameworkProblem(sentinel ProblemKind, code int, recovery Recovery) problemSpec {
 	return problemSpec{rpcCode: code, sentinel: sentinel, recovery: recovery}
 }
 
-func declaredProblem(sentinel error, code int, recovery Recovery) problemSpec {
+func declaredProblem(sentinel ProblemKind, code int, recovery Recovery) problemSpec {
 	return problemSpec{rpcCode: code, sentinel: sentinel, methodDeclarable: true, recovery: recovery}
 }
 
@@ -276,7 +276,7 @@ func (s problemSpec) failure(detail string, cause error) Failure {
 }
 
 func (s problemSpec) problem(detail string) FailureData {
-	return failureData(s.sentinel.Error(), detail, s.recovery)
+	return failureData(s.sentinel.Code(), detail, s.recovery)
 }
 
 func failureData(code, detail string, recovery Recovery) FailureData {
@@ -358,6 +358,14 @@ func RecoveryFor(problemType string) (Recovery, bool) {
 	return spec.recovery, ok
 }
 
+func ProblemType(err error) string {
+	if failure, ok := errors.AsType[Failure](err); ok {
+		return failure.Problem().Code
+	}
+	kind, _ := errors.AsType[ProblemKind](err)
+	return kind.Code()
+}
+
 func ProblemScope(problemType string) string {
 	spec, ok := problemSpecForType(problemType)
 	switch {
@@ -380,7 +388,7 @@ func ProblemCode(problemType string) (int, bool) {
 func ProblemCodes() map[string]int {
 	codes := make(map[string]int, len(problemSpecs))
 	for _, spec := range problemSpecs {
-		codes[spec.sentinel.Error()] = spec.rpcCode
+		codes[spec.sentinel.Code()] = spec.rpcCode
 	}
 	return codes
 }
@@ -396,7 +404,7 @@ func problemSpecForError(err error) (problemSpec, bool) {
 
 func problemSpecForType(problemType string) (problemSpec, bool) {
 	for _, spec := range problemSpecs {
-		if spec.sentinel.Error() == problemType {
+		if spec.sentinel.Code() == problemType {
 			return spec, true
 		}
 	}
@@ -409,14 +417,14 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 		switch {
 		case spec.rpcCode == 0:
 			panic(fmt.Sprintf("operation: problem spec %d has no RPC category", index))
-		case spec.sentinel == nil:
+		case spec.sentinel == "":
 			panic(fmt.Sprintf("operation: problem spec %d has no sentinel", index))
-		case seen[spec.sentinel.Error()]:
+		case seen[spec.sentinel.Code()]:
 			panic(fmt.Sprintf("operation: problem type %q is registered twice", spec.sentinel))
 		case spec.recovery == "":
 			panic(fmt.Sprintf("operation: problem type %q has no recovery", spec.sentinel))
 		}
-		seen[spec.sentinel.Error()] = true
+		seen[spec.sentinel.Code()] = true
 	}
 	return specs
 }

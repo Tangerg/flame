@@ -2,7 +2,10 @@ import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { type Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
-import { type RollbackScope } from "@/features/agent/application/runtimeGateway";
+import {
+  type RecoveredOpening,
+  type RollbackScope,
+} from "@/features/agent/application/runtimeGateway";
 
 import {
   selectCurrentRootRun,
@@ -13,13 +16,17 @@ import { type AgentCommandOwner } from "@/features/agent/application/agentComman
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };
 
-type SessionRollbackResult =
-  | { status: "committed"; draftId?: string; userInput?: DraftPart[]; recovered: boolean }
-  | RollbackRefusal;
+type SessionRollbackResult = ({ status: "committed" } & RecoveredOpening) | RollbackRefusal;
 
 type SessionRegenerationResult =
-  | { status: "submitted" | "noInput" }
-  | { status: "notReady"; draftId?: string; userInput: DraftPart[]; refusal?: { error: unknown } }
+  | { status: "submitted" | "noInput" | "unknown" }
+  | {
+      status: "notReady";
+      draftId?: string;
+      acknowledge?: () => void;
+      userInput: DraftPart[];
+      refusal?: { error: unknown };
+    }
   | RollbackRefusal;
 
 interface ActiveAgentConversation {
@@ -43,9 +50,18 @@ export function rollbackSessionFromMessage(
   sessionId: string,
   { id, runId }: { id: string; runId: string },
   restoreType: RollbackScope = "history",
+  handoff = true,
 ): Promise<SessionRollbackResult> {
   return withSessionRollback(agentAccess, sessionId, async (owner) => {
-    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, id);
+    const rollback = await rollbackBeforeRun(
+      agentAccess,
+      owner,
+      sessionId,
+      runId,
+      restoreType,
+      id,
+      handoff,
+    );
     if (rollback.status === "committed") void refreshAfterRollback(agentAccess, owner, sessionId);
     return rollback;
   });
@@ -64,8 +80,12 @@ export function regenerateSessionRun(
     owner.assertCurrent();
     const { userInput } = rollback;
     if (!userInput) return { status: "noInput" };
-    const unsent = { status: "notReady", userInput, draftId: rollback.draftId } as const;
-    if (rollback.recovered) return unsent;
+    const unsent = {
+      status: "notReady",
+      userInput,
+      draftId: rollback.draftId,
+      acknowledge: rollback.acknowledge,
+    } as const;
     const session = agentAccess.view.getSession(sessionId);
     if (!refreshed || !session?.send) return unsent;
     const root = selectCurrentRootRun(session.view);
@@ -73,11 +93,13 @@ export function regenerateSessionRun(
     const send = session.send;
     try {
       const opening = await owner.run(() => send(userInput));
-      if (!opening) return unsent;
+      if (opening?.status === "unknown") return { status: "unknown" };
+      if (opening?.status !== "accepted") return unsent;
     } catch (error) {
       owner.assertCurrent();
       return { ...unsent, refusal: { error } };
     }
+    rollback.acknowledge?.();
     return { status: "submitted" };
   });
 }
@@ -109,6 +131,7 @@ async function rollbackBeforeRun(
   runId: string,
   restoreType: RollbackScope,
   openingItemId?: string,
+  handoff = true,
 ): Promise<SessionRollbackResult> {
   const historyId = agentAccess.view.getSession(sessionId)?.view.historyId ?? undefined;
   const result = await owner.run(() =>
@@ -118,6 +141,7 @@ async function rollbackBeforeRun(
       runId,
       scope: restoreType,
       openingItemId,
+      handoff: handoff && restoreType !== "files",
     }),
   );
   owner.assertCurrent();

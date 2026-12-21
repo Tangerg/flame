@@ -11,6 +11,19 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
+type rowQuery struct {
+	Filter string `json:"filter/name~"`
+	Cursor string `json:"/cursor,omitempty"`
+}
+type row struct {
+	Key   string `json:"row/key"`
+	Label string `json:"~label"`
+}
+type page struct {
+	Rows []row  `json:"page/rows"`
+	Next string `json:"~next,omitempty"`
+}
+
 func main() {
 	method, err := frame.NewTypedStreamingMethod[struct{}, string, bool](frame.MethodConfig{
 		Name: "example.records/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
@@ -19,11 +32,18 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	list, err := frame.NewTypedMethod[rowQuery, page](frame.MethodConfig{
+		Name: "example.records/rows.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
+		Description: "Read a page with literal slash and tilde keys.",
+	})
+	if err != nil {
+		fail(err)
+	}
 	capability, err := contract.NewCapability(contract.CapabilityConfig{
 		Reference:   "example.records/streaming.v1",
 		Composition: contract.Selection,
 		Scope:       extension.ScopeInstallation,
-	}, method.Method())
+	}, method.Method(), list.Method())
 	if err != nil {
 		fail(err)
 	}
@@ -44,12 +64,18 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	rows, err := list.ImplementQuery(func(_ context.Context, in rowQuery) (page, error) {
+		return page{Rows: []row{{Key: "first", Label: in.Filter}}}, nil
+	})
+	if err != nil {
+		fail(err)
+	}
 	backend.Main("stream query", func(ctx context.Context, _ string) error {
 		return backend.Serve(ctx, backend.Unit{
 			Name:          "contributor",
 			Contributions: map[string]*contract.Capability{"contributor": capability},
 			Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
-				return backend.Prepared{Contributions: map[string][]frame.Implementation{"contributor": {read}}}, nil
+				return backend.Prepared{Contributions: map[string][]frame.Implementation{"contributor": {read, rows}}}, nil
 			},
 		})
 	})

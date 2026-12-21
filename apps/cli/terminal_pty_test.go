@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -2006,7 +2007,7 @@ func launchTerminalPTY(t *testing.T, size ptytest.Size, env []string, flags ...s
 
 func observePTYRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *runtimebinding.Connection {
 	t.Helper()
-	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
+	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {
 			t.Error(err)

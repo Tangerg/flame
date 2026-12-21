@@ -231,6 +231,16 @@ const SCRIPT: readonly ScriptRule[] = [
     }),
   },
   {
+    when: (turn) =>
+      said(turn, "E2E_BACKGROUND_SHELL") && turn.tools.has("shell") && turn.toolResults === 0,
+    reply: () =>
+      call("shell", {
+        command: "mkfifo stream-gate && read -r line < stream-gate",
+        description: "Wait for an explicit stop",
+        run_in_background: true,
+      }),
+  },
+  {
     when: (turn) => said(turn, "E2E_APPROVAL") && turn.tools.has("shell") && turn.toolResults === 0,
     reply: () =>
       call("shell", { command: "printf approval-ok", description: "Print the approval marker" }),
@@ -529,7 +539,7 @@ async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: S
 
 export async function startFakeProvider(
   currentGate: () => ProviderGate | undefined,
-  modelCatalogUnavailable?: () => boolean,
+  modelCatalogUnavailable?: () => boolean | Promise<boolean>,
 ): Promise<FakeProvider> {
   let providerCalls = 0;
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
@@ -551,7 +561,7 @@ export async function startFakeProvider(
   const provider = createHttpServer(async (request, response) => {
     try {
       if (request.method === "GET" && request.url?.endsWith("/models")) {
-        if (modelCatalogUnavailable?.()) writeInjectedFailure(response, 404);
+        if (await modelCatalogUnavailable?.()) writeInjectedFailure(response, 404);
         else writeModels(response);
       } else if (request.method === "POST" && request.url?.endsWith("/embeddings"))
         await writeEmbeddings(request, response);

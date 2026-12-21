@@ -393,6 +393,9 @@ func (c *Openings) resolveSessionSelection(
 	if err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
+	if err := c.sessionCreator.CheckProjectWork(ctx, sess.Project()); err != nil {
+		return session.Session{}, flamemodel.Selection{}, err
+	}
 	effective := requested
 	if !effective.Configured() {
 		effective = sess.Defaults().EffectiveModel(c.sessionCreator.DefaultModelSelection())

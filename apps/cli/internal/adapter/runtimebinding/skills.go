@@ -67,7 +67,7 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 		if row.Name != name {
 			continue
 		}
-		_, err := r.client.SetSkillState(ctx, protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, Provider: row.Provider, State: state}, r.commandOptions())
+		_, err := r.submit(ctx, "skills.setState", protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, Provider: row.Provider, State: state}, r.client.SetSkillState)
 		return classifyError(err)
 	}
 	return fmt.Errorf("managed skill %q not found", name)
@@ -75,7 +75,7 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 
 func (r *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {
 	request := protocol.ReviewSkillRequest{WorkspaceID: proposal.WorkspaceID, ProposalID: proposal.ID, Version: proposal.Version, Digest: proposal.Digest, Author: proposal.Author, Decision: decision}
-	result, err := r.client.ReviewSkill(ctx, request, r.commandOptions())
+	result, err := r.submit(ctx, "skills.review", request, r.client.ReviewSkill)
 	if err != nil {
 		return protocol.Publication{}, classifyError(err)
 	}

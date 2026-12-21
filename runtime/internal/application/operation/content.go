@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/Tangerg/flame/sdk/go/extension"
 )
 
 const (
@@ -14,6 +16,9 @@ const (
 var ErrStagingFull = errors.New("content staging capacity exhausted")
 
 type StagedContent struct {
+	// HistoryID guards publication. The session owns the bytes until
+	// expiry, deletion or replacement, including across later rollbacks.
+	SessionID, HistoryID                  string
 	Ref, Purpose, Name, MediaType, SHA256 string
 	ExpiresAt                             time.Time
 	Data                                  []byte
@@ -21,9 +26,15 @@ type StagedContent struct {
 
 type ContentStore interface {
 	PublishContent(context.Context, string, StagedContent, time.Time) error
+	ContentAvailable(context.Context, string, time.Time) (bool, error)
 	ReadContent(context.Context, string, time.Time) (StagedContent, bool, error)
 }
 
 // Recovery can run without the original principal in its context. Capture
 // this namespace with the accepted intent, before any external write.
-func ContentOwner(ctx context.Context) string { return ScopedKey(ctx, "content") }
+func ContentOwner(ctx context.Context) string {
+	if b, ok := ComponentFrom(ctx); ok && b.Effective.Scope == extension.ComponentScopeFile {
+		return ScopedKey(ctx, "file-use\x00"+b.Grant.ID)
+	}
+	return ScopedKey(ctx, "content")
+}

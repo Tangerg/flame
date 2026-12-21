@@ -4,6 +4,10 @@ The workspace dock presents worktree creation, handoff preview, staging in the
 original checkout and worktree release. Open a task to continue the newest
 session in its folder or start one there.
 
+The panel has client scope because users can select a source outside the
+current workspace and open sessions in the resulting checkout. Its placement
+in the workspace dock supplies the initial selection.
+
 The catalog defaults to the Runtime-resolved checkout, or to the recorded
 source when the session is inside a task worktree. The scope control can show
 every worktree in the Runtime or filter by its recorded source checkout.

@@ -107,6 +107,7 @@ export const zhTW: Record<string, string> = {
   "image.unavailable": "無法顯示這張已記錄的圖片。",
   "import.create": "匯入對話",
   "import.replace": "覆寫對話",
+  "import.resume": "繼續原匯入操作",
   "import.cancel": "取消",
   "import.review":
     "將 {{id}} 匯入 {{workspace}}。封存中有 {{roots}} 次執行、{{items}} 個項目和 {{effects}} 個結果未明的操作。",

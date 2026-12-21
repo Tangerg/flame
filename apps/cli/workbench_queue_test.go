@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -27,7 +28,7 @@ func TestWorkbenchSettlesDispatchWhenPromptHistoryFills(t *testing.T) {
 	directory := t.TempDir()
 	open := func() *workbench.Store {
 		t.Helper()
-		store, err := openWorkbenchDirectory(directory)
+		store, err := workbenchdb.OpenDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +110,7 @@ func TestWorkbenchQueueReopensItsCommittedEntries(t *testing.T) {
 	directory := t.TempDir()
 	openQueue := func() (*workbench.Store, *workbench.Queue) {
 		t.Helper()
-		store, err := openWorkbenchDirectory(directory)
+		store, err := workbenchdb.OpenDirectory(directory)
 		if err != nil {
 			t.Fatal(err)
 		}

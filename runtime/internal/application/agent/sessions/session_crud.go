@@ -100,6 +100,17 @@ func (c *Coordinator) PrepareOpening(ctx context.Context, draft session.Draft) (
 	return session.New(draft)
 }
 
+func (c *Coordinator) CheckProjectWork(ctx context.Context, id identity.ProjectID) error {
+	if id.IsZero() {
+		return nil
+	}
+	current, err := c.projects.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return current.CheckWork()
+}
+
 // Projects are never deleted, so an existence check before the write cannot be
 // invalidated by the time the membership commits.
 func (c *Coordinator) requireProject(ctx context.Context, id identity.ProjectID) error {

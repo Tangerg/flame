@@ -63,15 +63,10 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 	if !found {
 		return plugins.ContributionBinding{}, plugin.ErrNotFound
 	}
-	if snapshot.Selected.Digest() != r.Digest {
-		return plugins.ContributionBinding{}, plugin.ErrStale
-	}
-	contribution, found := snapshot.Selected.Contribution(r.Contribution)
-	if !found || contribution.Contract != r.Contract.Identity() {
-		return plugins.ContributionBinding{}, plugin.ErrUnavailable
-	}
-	if !snapshot.Installation.ServerEnabled(contribution.Server) {
-		return plugins.ContributionBinding{}, plugin.ErrDisabled
+	source := plugin.ContributionSource{Installation: r.Installation, Release: r.Digest, Contribution: r.Contribution, Contract: r.Contract.Config().Reference, ContractDigest: r.Contract.Identity().Digest()}
+	contribution, err := source.Active(snapshot)
+	if err != nil {
+		return plugins.ContributionBinding{}, err
 	}
 	return plugins.BindContribution(snapshot, contribution)
 }

@@ -23,14 +23,14 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 	workspaceID := l.state.current.Workspace.ID
 	l.root.message("checking session archive")
 	started := l.tasks.session(sessionOutputOperation,
-		func(ctx context.Context) (protocol.RestorePreview, error) {
+		func(ctx context.Context) (session.ImportChoices, error) {
 			artifact, err := sessionartifact.Store{}.Load(workspace, path)
 			if err != nil {
-				return protocol.RestorePreview{}, err
+				return session.ImportChoices{}, err
 			}
 			return l.runtime.PreviewImport(ctx, artifact, workspaceID)
 		},
-		func(prepared protocol.RestorePreview, err error) {
+		func(prepared session.ImportChoices, err error) {
 			if err != nil {
 				l.root.message("import session failed: " + err.Error())
 				return
@@ -39,14 +39,26 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 				l.root.message("import canceled because its plugin view was withdrawn")
 				return
 			}
-			action := "Import"
-			detail := fmt.Sprintf("Create session %s", prepared.SessionID)
-			if existing := prepared.Existing; existing != nil {
-				action = "Import and replace"
-				detail = fmt.Sprintf("Replace session %s, history %s", existing.SessionID, existing.HistoryID)
+			current := prepared.Current
+			detail := fmt.Sprintf("Session %s in workspace %s from %s. %d runs, %d items, %d unresolved effects.", current.SessionID, current.WorkspaceID, path, prepared.Roots, prepared.Items, prepared.Unresolved)
+			var actions []confirmAction
+			for _, original := range prepared.Originals {
+				target := "create"
+				if original.Existing != nil {
+					target = "replace history " + original.Existing.HistoryID
+				}
+				actions = append(actions, confirmAction{"Recover original import " + string(original.Original) + " (" + target + ")", func() { l.importSession(original) }})
 			}
-			detail += fmt.Sprintf(" in workspace %s from %s? %d runs, %d items, %d unresolved effects.", prepared.WorkspaceID, path, prepared.Roots, prepared.Items, len(prepared.Unresolved))
-			l.confirm.askWhile("Import session", detail, action, "", admitted, func() { l.importSession(prepared) })
+			if len(prepared.BlockedBy) > 0 {
+				detail += " New import blocked by " + strings.Join(prepared.BlockedBy, ", ")
+			} else {
+				action := "Import"
+				if current.Existing != nil {
+					action = "Import and replace history " + current.Existing.HistoryID
+				}
+				actions = append(actions, confirmAction{action, func() { l.importSession(current) }})
+			}
+			l.confirm.chooseWhile("Import session", detail, "", admitted, actions)
 		},
 	)
 	if !started {
@@ -55,7 +67,7 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 	return nil
 }
 
-func (l *sessionLifecycle) importSession(preview protocol.RestorePreview) {
+func (l *sessionLifecycle) importSession(preview session.ImportReview) {
 	text := sessionChangeText{working: "importing session", committed: "imported session"}
 	l.runSessionMutation(text, readCommittedSession, func(ctx context.Context) (sessionMutationResult, error) {
 		imported, err := l.runtime.ImportSession(ctx, preview)

@@ -1,5 +1,5 @@
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
-import { useRef, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
   Button,
   CodeBlock,
@@ -12,7 +12,8 @@ import {
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
-import type { InvocationTarget } from "@flame/runtime-client/wire";
+import type { PendingComponentCommand } from "@flame/runtime-client";
+import type { CommandLookup, InvocationTarget } from "@flame/runtime-client/wire";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useCodeActionLabels } from "@/ui/index";
@@ -78,6 +79,85 @@ function OperationDetails({ details, output }: { details: string; output?: strin
   );
 }
 
+function componentOutcome(evidence: CommandLookup, t: Translate) {
+  if (evidence.state === "retired") return t("packages.commands.retired");
+  if (evidence.state === "expired" || evidence.body?.state === "expired")
+    return t("packages.commands.expired");
+  if (evidence.state === "processing" || evidence.outcome === "pending")
+    return t("packages.commands.pending");
+  if (evidence.state === "rejected" || evidence.outcome === "failed")
+    return t("packages.commands.failedDecision");
+  return t(
+    evidence.outcome === "done" ? "packages.commands.confirmed" : "packages.commands.unknown",
+  );
+}
+
+function ComponentCommandRow({
+  command,
+  operations,
+}: {
+  command: PendingComponentCommand;
+  operations: Pick<PackageOperations, "pendingCommands" | "signal">;
+}) {
+  const t = useT();
+  const [observation, setObservation] =
+    useState<Awaited<ReturnType<PendingComponentCommand["check"]>>>();
+  const [failure, setFailure] = useState<{ error: unknown }>();
+  const [checking, setChecking] = useState(false);
+  const inspect = async () => {
+    setChecking(true);
+    setFailure(undefined);
+    setObservation(undefined);
+    try {
+      setObservation(await operations.pendingCommands.check(command));
+    } catch (error) {
+      setFailure({ error });
+    } finally {
+      setChecking(false);
+    }
+  };
+  const name = command.component.componentId + " · " + (command.operation ?? command.method);
+  const evidence = observation?.evidence;
+  return (
+    <ListRow role="group" aria-label={name}>
+      <RecordBody>{name}</RecordBody>
+      {evidence && <Metadata role="status">{componentOutcome(evidence, t)}</Metadata>}
+      {evidence?.body?.state === "redacted" && (
+        <Metadata>{t("packages.commands.restricted")}</Metadata>
+      )}
+      {failure && <Metadata role="alert">{diagnosticError(failure.error, t)}</Metadata>}
+      <Toolbar label={name}>
+        <Button
+          disabled={operations.signal.aborted || checking}
+          onClick={() => void inspect()}
+          variant="secondary"
+          size="sm"
+        >
+          {t("packages.providers.reconcile")}
+        </Button>
+        {observation?.acknowledge && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={operations.signal.aborted}
+            onClick={() => {
+              try {
+                observation.acknowledge?.();
+                operations.pendingCommands.refresh();
+              } catch (error) {
+                setFailure({ error });
+              }
+            }}
+          >
+            {t("packages.commands.acknowledge")}
+          </Button>
+        )}
+      </Toolbar>
+      <OperationDetails details={JSON.stringify({ ...command, evidence }, null, 2)} />
+    </ListRow>
+  );
+}
+
 function outcomeMessage(outcome: PluginCommandOutcome, t: Translate): string {
   return t(
     outcome.type === "unknown" && outcome.action === "retire"
@@ -104,7 +184,7 @@ export function PendingCommands({
   const panel = useRef<HTMLElement>(null);
   const snapshot = useSyncExternalStore(commands.subscribe, commands.snapshot);
   if (!snapshot) return null;
-  const { read, observation } = snapshot;
+  const { read, observation, components } = snapshot;
   const checking = observation?.type === "checking";
   const outcome = observation && observation.type !== "checking" ? observation : undefined;
   const disabled = checking || operations.signal.aborted;
@@ -113,7 +193,14 @@ export function PendingCommands({
     outcome && !pending.some(({ idempotencyKey }) => idempotencyKey === outcome.key)
       ? { idempotencyKey: outcome.key, binding: outcome.binding, pending: false }
       : undefined;
-  if (read.type === "ready" && pending.length === 0 && !observation) return null;
+  if (
+    components.type === "ready" &&
+    components.commands.length === 0 &&
+    read.type === "ready" &&
+    pending.length === 0 &&
+    !observation
+  )
+    return null;
   const rows = pending.map((command) => ({ ...command, pending: true }));
   if (settled) rows.push(settled);
   const title = t(
@@ -128,7 +215,7 @@ export function PendingCommands({
       title={title}
       description={pending.length > 0 ? t("packages.commands.explanation") : undefined}
       actions={
-        read.type === "failed" && (
+        (read.type === "failed" || components.type === "failed") && (
           <Button disabled={disabled} onClick={commands.refresh} variant="tertiary" size="sm">
             {t("packages.commands.refresh")}
           </Button>
@@ -148,6 +235,21 @@ export function PendingCommands({
           <Metadata role="alert">{t("packages.commands.failed")}</Metadata>
           <OperationDetails details={diagnosticError(read.error, t)} />
         </RecordGroup>
+      )}
+      {components.type === "failed" ? (
+        <Metadata role="alert">{diagnosticError(components.error, t)}</Metadata>
+      ) : (
+        components.commands.length > 0 && (
+          <RecordGroup variant="list">
+            {components.commands.map((command) => (
+              <ComponentCommandRow
+                key={JSON.stringify([command.namespace, command.idempotencyKey])}
+                operations={operations}
+                command={command}
+              />
+            ))}
+          </RecordGroup>
+        )
       )}
       {rows.length > 0 && (
         <RecordGroup variant="list">

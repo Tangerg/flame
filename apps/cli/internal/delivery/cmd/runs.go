@@ -6,7 +6,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -217,9 +216,8 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			commandID := mutation.NewCommandID()
-			request := conversation.CancelRun{SessionKey: key, CommandID: commandID, RunID: args[0], Reason: reason}
-			result, err := runtime.CancelRun(cmd.Context(), request, mutation.Initial)
+			request := conversation.CancelRun{SessionKey: key, RunID: args[0], Reason: reason}
+			result, err := runtime.CancelRun(cmd.Context(), request)
 			if err != nil {
 				return err
 			}

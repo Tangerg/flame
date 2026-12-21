@@ -20,7 +20,7 @@ const TrajectoryList Name = "trajectory.list"
 func registerSessionTrajectory(registry *Registry) {
 	registry.query(MethodMeta{Name: TrajectoryList, GoName: "ListTrajectory",
 		Materializes:    []Name{RunsList, ItemsList, InvocationsList, InvocationsAttempts},
-		Errors:          []error{protocol.ErrNotFound, protocol.ErrHistoryChanged},
+		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListTrajectory)
 }
 
@@ -50,7 +50,7 @@ func (s *Handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 			return nil, wireItemScopeError(err)
 		}
 	}
-	return frozenPage(ctx, s, TrajectoryList, f, in.Cursor, size, func() ([]protocol.Trace, error) {
+	return frozenPage(ctx, s, in.SessionKey, TrajectoryList, f, in.Cursor, size, func() ([]protocol.Trace, error) {
 		projection, err := s.trajectory(ctx, f, false)
 		if err != nil {
 			return nil, wireItemScopeError(err)
@@ -133,26 +133,19 @@ func (s *Handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(item.Kind) + " · " + string(item.State)
 				row.Evidence = []protocol.Ref{{Type: "Item", ID: item.ID}}
 				row.Effects = item.Body.Effects
-				if provider != nil || len(notes[item.ID]) > 0 {
-					target, err := itemEvidence(item)
-					if err != nil {
-						return err
-					}
-					if target != nil {
-						if provider != nil {
-							target.Sources = []protocol.Source{*provider}
-							row.Feedback, item.Feedback = target, target
+				if err := offerFeedback(&item, provider); err != nil {
+					return err
+				}
+				row.Feedback = item.Feedback
+				// The ledger is linked to the retained item. An old observation
+				// names its own evidence, even after its provider is withdrawn.
+				if item.Body.Type != protocol.BodyRestricted {
+					for _, note := range notes[item.ID] {
+						value, err := presentAnnotation(note)
+						if err != nil {
+							return err
 						}
-						for _, note := range notes[item.ID] {
-							if note.Subject.Digest != target.Digest {
-								continue
-							}
-							value, err := presentAnnotation(note)
-							if err != nil {
-								return err
-							}
-							row.Annotations = append(row.Annotations, *value)
-						}
+						row.Annotations = append(row.Annotations, *value)
 					}
 				}
 				for _, call := range tools[item.ID] {

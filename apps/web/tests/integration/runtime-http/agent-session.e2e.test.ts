@@ -6,7 +6,7 @@ import {
   createFlameClient,
   createHttpTransport,
 } from "@flame/runtime-client";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
 import {
@@ -35,6 +35,279 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
     packages: ["providers", "trajectory"],
   });
+
+  it("freezes the actions during a superseded read and applies title changes without another detail read", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "Keep this transcript" }],
+    });
+    await awaitRun(fixture.client, started);
+    const reads: string[] = [];
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method) ?? "";
+      reads.push(method);
+      const response = await fetch(url, init);
+      if (method === "runs.get" && reads.filter((m) => m === method).length === 1) {
+        held.resolve();
+        await release.promise;
+      }
+      return response;
+    });
+    const web = openWebSession(client, sessionId);
+    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+      "title",
+      (_, material) => material.info.card.session.title,
+    );
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    const entry = () => web.agent.dependencies.view.getSession(sessionId);
+    try {
+      await within(held.promise, "held run detail");
+      expect(entry()?.send).toBeNull();
+      const rename = async (title: string) => {
+        const current = await fixture.client.sessions.get(sessionId);
+        await fixture.client.sessions.update({
+          sessionId,
+          version: current.card.session.version,
+          title,
+        });
+        await expect.poll(() => entry()?.view.shared.title).toBe(title);
+        await expect.poll(() => Boolean(entry()?.send)).toBe(true);
+      };
+      await rename("Superseding the held read");
+      release.resolve();
+      const before = reads.length;
+      await rename("Only the title changed");
+      expect(reads.slice(before)).toEqual([]);
+      expect(entry()?.view.messages.some((message) => message.runId === started.runId)).toBe(true);
+    } finally {
+      release.resolve();
+      unbind();
+      unregister();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
+  it("never publishes a queued watch batch behind a newer authoritative read", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const queued = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const following = Promise.withResolvers<void>();
+    const projected = Promise.withResolvers<string | undefined>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (
+        new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.watch" ||
+        !response.body
+      )
+        return response;
+      let buffered = "";
+      const delayed = new TransformStream<string, string>({
+        async transform(text, controller) {
+          buffered += text;
+          for (let end; (end = buffered.indexOf("\n\n")) >= 0;) {
+            const frame = buffered.slice(0, end + 2);
+            buffered = buffered.slice(end + 2);
+            if (frame.includes("queued title")) {
+              queued.resolve();
+              await release.promise;
+            }
+            if (frame.includes("newer title")) await following.promise;
+            controller.enqueue(frame);
+          }
+        },
+      });
+      return new Response(
+        response.body
+          .pipeThrough(new TextDecoderStream())
+          .pipeThrough(delayed)
+          .pipeThrough(new TextEncoderStream()),
+        { headers: response.headers },
+      );
+    });
+    const web = openWebSession(client, sessionId);
+    let released = false;
+    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+      "title",
+      (_, view) => {
+        const title = view.info.card.session.title;
+        if (released) projected.resolve(title);
+        return title;
+      },
+    );
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    const entry = () => web.agent.dependencies.view.getSession(sessionId);
+    const rename = async (title: string) => {
+      const current = await fixture.client.sessions.get(sessionId);
+      await fixture.client.sessions.update({
+        sessionId,
+        version: current.card.session.version,
+        title,
+      });
+    };
+    try {
+      await expect.poll(() => Boolean(entry()?.send)).toBe(true);
+      await rename("queued title");
+      await within(queued.promise, "the earlier change reaching the transport");
+      await rename("newer title");
+      expect(await entry()?.synchronize?.("after-live")).toBe(true);
+      expect(entry()?.view.shared.title).toBe("newer title");
+      released = true;
+      release.resolve();
+      expect(await within(projected.promise, "reconciling the delayed change")).toBe("newer title");
+      following.resolve();
+      await rename("still observing");
+      await expect.poll(() => entry()?.view.shared.title).toBe("still observing");
+    } finally {
+      release.resolve();
+      following.resolve();
+      unbind();
+      unregister();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
+  it("keeps the rollback draft until a regenerated opening is acknowledged", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const text = "Keep the original while checking the new opening";
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text }],
+    });
+    await awaitRun(fixture.client, started);
+    const replaced = Promise.withResolvers<void>();
+    let sends = 0;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "commands.get" && sends) throw new TypeError("lookup interrupted");
+      const response = await fetch(url, init);
+      if (method === "history.rollback") await within(replaced.promise, "watching the new history");
+      if (method === "runs.start") {
+        sends++;
+        await response.arrayBuffer();
+        throw new TypeError("lost the regenerated opening");
+      }
+      return response;
+    });
+    const web = openWebSession(client, sessionId);
+    const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
+      "history",
+      (_, view) => {
+        const id = view.info.card.session.historyId;
+        if (id !== started.historyId) replaced.resolve();
+        return id;
+      },
+    );
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      await expect
+        .poll(() => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send))
+        .toBe(true);
+      await expect(
+        web.agent.access.regenerateSessionRun(sessionId, started.runId),
+      ).resolves.toMatchObject({ status: "unknown" });
+      expect(sends).toBe(1);
+      const [pending] = client.history.pendingRollbacks(sessionId);
+      expect(pending?.intent).toMatchObject({
+        kind: "rollback",
+        historyId: started.historyId,
+        handoff: true,
+      });
+      const [replacement] = (await fixture.client.runs.list({ sessionId })).items;
+      if (!replacement || replacement.id === started.runId)
+        throw new Error("missing regenerated Run");
+      await awaitRun(fixture.client, {
+        sessionId,
+        historyId: replacement.historyId,
+        runId: replacement.id,
+      });
+      expect(sends).toBe(1);
+    } finally {
+      replaced.resolve();
+      unbind();
+      unregister();
+      web.dispose();
+      await client.close();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
+  it("shows an accepted but unapplied steer and its cancellation reason after a cold read", async () => {
+    const gate = createProviderGate("E2E_CANCEL_STEER_OBSERVATION");
+    fixture.providerGate = gate;
+    const { client } = fixture;
+    try {
+      const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(session.card.session.id);
+      const started = await client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the steer delivery boundary");
+      const steer = client.runs.steer({
+        ...(await fixture.steerTarget(session.card.session, started.runId)),
+        input: [{ kind: "text", text: "Instruction the model will never receive" }],
+      });
+      const accepted = await steer;
+      const details = await client.runs.get(runKey(started));
+      await client.runs.cancel({
+        ...runKey(started),
+        condition: details.run.actions.cancel.condition!.token,
+      });
+      await awaitRun(client, started);
+      const evidence = await client.commands.get({ key: steer.idempotencyKey });
+      expect(evidence.decision?.value).toEqual(accepted);
+      const view = await client.sessions.snapshot({ sessionId });
+      expect(view.inputs.items).toEqual([]);
+      expect(view.items.items.some((item) => item.id === accepted.userItemId)).toBe(false);
+      const cold = openWebSession(client, sessionId);
+      try {
+        expect(await cold.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+        const steers = cold.agent.dependencies.view
+          .getCurrentView()
+          .messages.filter((message) => message.id === accepted.userItemId);
+        expect(steers).toMatchObject([
+          {
+            steer: {
+              runId: started.runId,
+              receipt: "accepted",
+              application: "notApplied",
+              reason: "cancelled",
+            },
+          },
+        ]);
+      } finally {
+        cold.dispose();
+      }
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+    }
+  }, 30000);
 
   it("restores ordered user content and the provider's cited answer", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
@@ -350,9 +623,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const sessionId = asSessionId(session.card.session.id);
     const dispatched = Promise.withResolvers<void>();
     const releaseDispatch = Promise.withResolvers<void>();
+    let snapshots = 0;
     let starts = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.snapshot") snapshots++;
       if (method === "runs.start") {
         starts++;
         dispatched.resolve();
@@ -369,11 +644,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     );
     const { view } = web.agent.dependencies;
     try {
+      const synchronize = view.getSession(sessionId)?.synchronize;
+      if (!synchronize) throw new Error("Session is not bound");
+      await expect(within(synchronize("after-live"), "original Session material")).resolves.toBe(
+        true,
+      );
+      expect(snapshots).toBe(0);
       const entry = view.getSession(sessionId);
-      if (!entry?.synchronize || !entry.send) throw new Error("Session is not bound");
-      await expect(
-        within(entry.synchronize("after-live"), "original Session material"),
-      ).resolves.toBe(true);
+      if (!entry?.send) throw new Error("Session did not become actionable");
       const text = "Keep the input submitted before retiring its observer.";
       const { events } = await watchCatalog(fixture.client, { topics: [{ name: "runs" }] });
       const input = [{ kind: "text" as const, text }];

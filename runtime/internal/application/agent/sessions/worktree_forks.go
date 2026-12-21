@@ -50,7 +50,7 @@ func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees,
 	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode}
 }
 
-func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval WorktreeForkApproval, receipt operation.ReplayClaim) error {
+func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval WorktreeForkApproval, submission operation.WorkflowSubmission) error {
 	releaseSession, err := f.sessions.claimSessionMutation(ctx, spec.ParentID)
 	if err != nil {
 		return err
@@ -83,11 +83,11 @@ func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval Worktr
 	if err != nil {
 		return err
 	}
-	intent := WorktreeForkIntent{Checkout: checkout, Receipt: receipt, WriteID: writerID}
+	intent := WorktreeForkIntent{Checkout: checkout, Receipt: submission.Receipt, WriteID: writerID}
 	if err := f.journal.AdmitWorktreeFork(ctx, intent, plan); err != nil {
 		return err
 	}
-	return f.settle(context.WithoutCancel(ctx), intent, true)
+	return f.settle(submission.Dispatch(), intent, true)
 }
 
 func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClaim, gitAvailable bool) error {
@@ -95,7 +95,7 @@ func (f *WorktreeForks) Resume(ctx context.Context, receipt operation.ReplayClai
 	if err != nil {
 		return err
 	}
-	return f.settle(context.WithoutCancel(ctx), intent, gitAvailable)
+	return f.settle(ctx, intent, gitAvailable)
 }
 
 func (f *WorktreeForks) settle(ctx context.Context, intent WorktreeForkIntent, gitAvailable bool) error {

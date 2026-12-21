@@ -164,9 +164,6 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 			input.RootFinishedAt = time.Unix(0, finished).UTC()
 		}
 		out.Delivery = &input
-		if input.ResponseRecorded || finished != 0 {
-			out.Revision++
-		}
 	case transcript.ToolCallBody:
 		if err := decodeStoredJSON([]byte(children), &out.Children); err != nil {
 			return out, err
@@ -178,7 +175,6 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 		if len(out.Effects) > 0 {
 			out.EffectsAt = time.Unix(0, finished).UTC()
 		}
-		out.Revision += int64(len(out.Children) + len(out.Effects))
 	}
 	return out, nil
 }

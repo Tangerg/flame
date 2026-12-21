@@ -5,17 +5,16 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_id, r.root_run_id,
@@ -81,7 +80,7 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 
 // The launch item owns the task label. History rewrites remap that item
 // together with its child, so a page never needs a separately stored label.
-const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id `
+const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id AND bg.retired_finished_at IS NULL `
 const runRecordColumns = runColumns + `,
     coalesce(bg.project_id,''),coalesce(bg.installation_id,''),coalesce(bg.release_digest,''),coalesce(bg.contribution,''),coalesce(bg.contract,''),coalesce(bg.contract_digest,''),
     coalesce(bg.source_name,''),coalesce(bg.source_id,''),coalesce(bg.source_version,''),coalesce(bg.title,''),

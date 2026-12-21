@@ -31,7 +31,15 @@ describe("task worktree creation after Runtime exit", () => {
     await rename(writer, offline);
     try {
       await expect(call()).resolves.toMatchObject({
-        error: { data: { code: "command_processing" } },
+        result: {
+          state: "unconfirmed",
+          failure: { code: "effect_unresolved", recovery: "lookup" },
+          receipt: {
+            method: "tasks.create",
+            key: "admitted-task-creation",
+            scope: capabilities.scope,
+          },
+        },
       });
       expect((await git("worktree", "list", "--porcelain")).stdout).toBe(registered);
       await fixture.stopRuntimeProcess();

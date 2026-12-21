@@ -174,7 +174,7 @@ func presentRequest(policy *approvals.RuntimePolicy, row sessions.RequestRow, ac
 		ID:         requestID(item.ID()), RootRunID: root.ID().String(), RunID: item.RunID().String(), ItemID: item.ID().String(),
 		CreatedAt: item.OccurredAt(), RequiredCount: root.RequiredCount, Answer: action,
 	}
-	if action.Reason == protocol.ErrCapabilityUnavailable.Error() {
+	if action.Reason == protocol.ErrCapabilityUnavailable.Code() {
 		out.Kind = protocol.RequestUnavailable
 		out.Options = protocol.RequestOptions{Reason: action.Reason, CanReadDetail: new(false)}
 		return out, nil

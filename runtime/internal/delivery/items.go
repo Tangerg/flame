@@ -12,16 +12,16 @@ const (
 )
 
 func registerItems(registry *Registry) {
-	registry.query(MethodMeta{Name: ItemsGet, GoName: "GetItem", Errors: []error{
+	registry.query(MethodMeta{Name: ItemsGet, GoName: "GetItem", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrItemNotCommitted,
 	}}, (*Handler).GetItem)
-	registry.query(MethodMeta{Name: ItemsList, GoName: "ListItems", Errors: []error{
+	registry.query(MethodMeta{Name: ItemsList, GoName: "ListItems", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged,
 	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListItems)
-	registry.query(MethodMeta{Name: ItemsResult, GoName: "GetItemResult", Errors: []error{
+	registry.query(MethodMeta{Name: ItemsResult, GoName: "GetItemResult", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrResultUnavailable,
 	}}, (*Handler).GetItemResult)
-	registry.query(MethodMeta{Name: ItemsResults, GoName: "ListItemResults", Errors: []error{
+	registry.query(MethodMeta{Name: ItemsResults, GoName: "ListItemResults", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrSourceChanged,
 	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListItemResults)
 }

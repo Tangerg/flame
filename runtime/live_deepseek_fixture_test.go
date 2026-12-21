@@ -40,10 +40,7 @@ func newLiveDeepSeekFixture(t *testing.T, timeout time.Duration) *liveDeepSeekFi
 		t.Skipf("set %s=1 to run paid live DeepSeek E2E", liveDeepSeekEnvironment)
 	}
 	configDirectory := resolveLiveConfigDirectory(t)
-	workspace, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	workspace := disttest.TempDirectory(t)
 	ctx, cancel := context.WithTimeout(t.Context(), timeout)
 	t.Cleanup(cancel)
 	fixture := &liveDeepSeekFixture{
@@ -220,7 +217,7 @@ type liveTurn struct {
 	run            *protocol.RunDetail
 }
 
-func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.SessionInfo, iter.Seq2[protocol.SessionEvent, error]) {
+func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.SessionInfo, iter.Seq[protocol.SessionView]) {
 	t.Helper()
 	ctx, stop := context.WithCancel(f.ctx)
 	t.Cleanup(stop)
@@ -228,34 +225,47 @@ func (f liveDeepSeekFixture) observe(t *testing.T, sessionID string) (*protocol.
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &start.View.Info, events
+	return &start.View.Info, func(yield func(protocol.SessionView) bool) {
+		defer stop()
+		view := *start.View
+		for event, err := range events {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if event.Reset != nil {
+				t.Fatalf("unexpected reset: %+v", event.Reset)
+			}
+			if event.Change == nil {
+				continue
+			}
+			view, err = view.Apply(*event.Change)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !yield(view) {
+				return
+			}
+		}
+	}
 }
 
 func liveTarget(info *protocol.SessionInfo) protocol.StartTarget {
 	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition.Token}
 }
 
-func liveBoundary(t *testing.T, events iter.Seq2[protocol.SessionEvent, error], runID string, waiting bool) *protocol.ViewChange {
+func liveBoundary(t *testing.T, views iter.Seq[protocol.SessionView], runID string, waiting bool) protocol.SessionView {
 	t.Helper()
-	for event, err := range events {
-		if err != nil {
-			t.Fatal(err)
+	for view := range views {
+		current := view.Info.Current
+		if active := current.Active; waiting && active != nil && active.ID == runID && active.Status == protocol.RunStatusWaiting {
+			return view
 		}
-		if event.Reset != nil {
-			t.Fatalf("unexpected reset: %+v", event.Reset)
-		}
-		if change := event.Change; change != nil && change.Info != nil {
-			current := change.Info.Current
-			if active := current.Active; waiting && active != nil && active.ID == runID && active.Status == protocol.RunStatusWaiting {
-				return change
-			}
-			if last := current.Latest; last != nil && last.ID == runID && last.Status == protocol.RunStatusFinished {
-				return change
-			}
+		if last := current.Latest; last != nil && last.ID == runID && last.Status == protocol.RunStatusFinished {
+			return view
 		}
 	}
 	t.Fatalf("session watch ended before %s settled", runID)
-	return nil
+	return protocol.SessionView{}
 }
 
 func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liveTurn {
@@ -267,12 +277,12 @@ func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liv
 	if err != nil {
 		t.Fatal(err)
 	}
-	change := liveBoundary(t, events, started.RunID, false)
-	compactionSeen := slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+	view := liveBoundary(t, events, started.RunID, false)
+	compactionSeen := slices.ContainsFunc(view.Items.Data, func(item protocol.Item) bool {
 		return item.RunID == started.RunID && item.Kind == protocol.ItemCompaction
 	})
 	run := f.getCompletedRun(t, sessionID, started.RunID)
-	if last := change.Info.Current.Latest; last.Outcome == nil || last.Outcome.Kind != run.Run.Outcome.Kind || !last.FinishedAt.Equal(run.Run.FinishedAt) {
+	if last := view.Info.Current.Latest; last.Outcome == nil || last.Outcome.Kind != run.Run.Outcome.Kind || !last.FinishedAt.Equal(run.Run.FinishedAt) {
 		t.Fatalf("session boundary disagrees with completed run: %+v, %+v", last, run.Run)
 	}
 	return liveTurn{finalText: f.finalAnswer(t, run.Run), compactionSeen: compactionSeen, run: run}

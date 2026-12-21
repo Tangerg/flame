@@ -27,6 +27,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const declaration = {
       protocol: "io.github.tangerg.flame/plugin/1",
       managedBackends: [{ id: "contributor", runtime: "native", entry: "stream" }],
+      terminalViews: [
+        {
+          id: "records",
+          title: "Records",
+          contribution: "contributor",
+          list: {
+            method: "example.records/rows.v1",
+            rows: "/page~1rows",
+            key: "/row~1key",
+            columns: [{ title: "Name", field: "/~0label" }],
+            input: { "/filter~1name~0": { value: "selected" } },
+            paging: { input: "/~1cursor", output: "/~0next" },
+          },
+        },
+      ],
       contributions: [
         { id: "contributor", server: "contributor", contract: extension + "/stream.json" },
       ],
@@ -59,7 +74,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       { cwd: runtime },
     );
     const { value: archive } = await fixture.client.content.stage({
-      key: crypto.randomUUID(),
       purpose: "package",
       mediaType: "application/zip",
       name: "stream.zip",
@@ -76,6 +90,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       });
       await waitUntilReady(fixture.baseUrl, () => fixture.processOutput);
       const released = (await fixture.getInstallation(installation.id)).release;
+      expect(released.terminalViews).toMatchObject([
+        {
+          id: "records",
+          list: {
+            rows: "/page~1rows",
+            key: "/row~1key",
+            columns: [{ field: "/~0label" }],
+            input: [{ path: "/filter~1name~0" }],
+            paging: { input: "/~1cursor", output: "/~0next" },
+          },
+        },
+      ]);
       const source = released.contributions.find((row) => row.id === "contributor")!.source;
       const request = {
         source,

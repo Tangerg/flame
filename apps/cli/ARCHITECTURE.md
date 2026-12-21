@@ -49,7 +49,8 @@ See the [Runtime receipt contract](../../runtime/README.md#run-commands-and-stri
 ## Reattaching to a Run
 
 [Recovery](internal/application/agent/run/recovery.go) follows a Session
-snapshot and its committed replacements through `sessions.watch`. Check
+snapshot and its committed changes through `sessions.watch`. Apply each
+batch with `SessionView.Apply` before projecting a new boundary. Check
 the original Session and root. Read the full transcript when a bounded
 window cannot establish the boundary. Reconnect with a fresh baseline.
 Execution can continue while observation is disconnected.
@@ -59,6 +60,12 @@ and member identities. Completed Items replace previews by identity.
 Each open Request retains its own Run. Submit the required set to the
 root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
 discards work from a retired observation when the user switches Sessions.
+
+The connection opens one Workbench for its endpoint and discovered store.
+The terminal and scripted commands share its reservations. The Workbench
+owns the original identity and replay guard. Runtime alone decides whether
+a command was accepted. A changed precondition may trigger lookup of the
+original and cannot authorize a changed request under that key.
 
 ## Terminal interaction
 

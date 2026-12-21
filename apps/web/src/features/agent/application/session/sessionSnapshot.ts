@@ -58,6 +58,7 @@ function userMessage(delivery: Delivery, blocks: ContentBlock[], runId: string |
           steer: {
             runId: rootRunId,
             receipt: "accepted",
+            reason: delivery.reason,
             ...(disposition !== "pending" ? { application: disposition } : {}),
           },
         }

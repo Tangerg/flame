@@ -104,7 +104,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	request := r.serverTarget(server)
 	allowReceipt := refuseCommandReceipt(t, cfg.stores.DataDirectory)
 	initial := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CommandOptions{IdempotencyKey: authorizationAckCrashKey})
-	if !errors.Is(initial.Failure, protocol.ErrCommandProcessing) {
+	if initial.Receipt == nil || !errors.Is(initial.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("unacknowledged authorization = %+v", initial)
 	}
 	allowReceipt()
@@ -121,7 +121,7 @@ func TestMCPAuthorizationRetryPreservesTheAttemptWhileItsStatusIsUnavailable(t *
 	if _, err := store.ExecContext(t.Context(), `ALTER TABLE attempts RENAME COLUMN unavailable_started TO started`); err != nil {
 		t.Fatal(err)
 	}
-	if !errors.Is(interrupted.Failure, protocol.ErrCommandProcessing) {
+	if interrupted.Receipt == nil || !errors.Is(interrupted.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("status read failure settled the original command: %+v", interrupted)
 	}
 
@@ -159,7 +159,7 @@ func TestMCPAuthorizationUnacceptedStartCrashChild(t *testing.T) {
 	}
 	request := r.serverTarget(server)
 	result := r.Endpoint().Invoke(t.Context(), delivery.MCPAuthorizationAttemptsCreate, request, protocol.CommandOptions{IdempotencyKey: authorizationAckCrashKey})
-	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) {
+	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("interrupted authorization = %+v", result)
 	}
 	if err := os.WriteFile(filepath.Join(home, unacceptedAuthorizationStore), []byte(path), 0600); err != nil {

@@ -19,18 +19,22 @@ function mismatch(path: string): never {
   ]);
 }
 
-export function pluginRefusal(plugin: PluginFailure, binding: InvocationTarget) {
+export function pluginRefusal(
+  plugin: PluginFailure,
+  binding: InvocationTarget,
+  receipt?: CommandDecision["receipt"],
+) {
   if (
     plugin.operation !== binding.operation ||
     canonicalJSON(plugin.source) !== canonicalJSON(binding.source)
   )
     mismatch("failure.plugin");
-  return new OperationFailure(plugin.code, plugin.message, plugin);
+  return new OperationFailure(plugin.code, plugin.message, plugin, receipt);
 }
 
 export function pluginError(error: unknown, binding: InvocationTarget) {
   if (isErrorType(error, "plugin_refused") && error.data.plugin)
-    return pluginRefusal(error.data.plugin, binding);
+    return pluginRefusal(error.data.plugin, binding, error.receipt);
   return error;
 }
 
@@ -39,10 +43,10 @@ export function pluginDecision(decision: CommandDecision, binding: InvocationTar
   if (state === "failed") {
     if (failure?.code !== "plugin_refused" || failure.recovery !== "review" || value !== undefined)
       mismatch("failure");
-    if (failure.plugin) throw pluginRefusal(failure.plugin, binding);
-    throw new OperationFailure(failure.code, failure.message);
+    if (failure.plugin) throw pluginRefusal(failure.plugin, binding, decision.receipt);
+    throw new OperationFailure(failure.code, failure.message, undefined, decision.receipt);
   }
-  if (state === "unconfirmed" || state === "pending") throw new MutationLookupError(decision);
+  if (state === "unconfirmed" || state === "pending") throw MutationLookupError.observed(decision);
   if (state !== "done" || failure) mismatch("state");
   const violations = validateWire("PluginOutput", value);
   if (violations.length) throw new RpcProtocolError("plugin command value", violations);
@@ -57,9 +61,9 @@ export async function lookupPluginCommand(
   reservation: MutationReservation,
   signal?: AbortSignal,
 ): Promise<PluginOutput> {
-  const scope = reservation.authorizeDispatch();
+  const scope = reservation.lookup().namespace;
   const key = reservation.idempotencyKey;
   const result = await inspectCommand(wire.callDirect, method, key, scope, signal, binding);
-  if (!result.decision) throw new MutationLookupError(result);
+  if (!result.decision) throw MutationLookupError.observed(result);
   return pluginDecision(result.decision, binding);
 }

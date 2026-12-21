@@ -174,7 +174,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		}
 		list.PageQuery = protocol.PageQuery{Cursor: calls.NextCursor, Limit: new(51)}
 	}
-	request := protocol.ExportHistoryRequest{SessionKey: key, Format: protocol.ExportTrajectory, IncludeChildren: true}
+	request := protocol.ExportHistoryRequest{SessionKey: key, Format: protocol.ExportTrajectory, IncludeChildren: new(true)}
 	options := protocol.CommandOptions{IdempotencyKey: rand.Text()}
 	exported := testsupport.Must(rt.ExportHistory(ctx, request, options))
 	data := testsupport.Must(rt.ReadContent(ctx, exported.File.Ref))

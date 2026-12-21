@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -34,6 +36,10 @@ func projectError(err error) protocol.Failure {
 // expose the installation and release decisions behind that dependency.
 func dependencyError(err error) error {
 	switch {
+	case errors.Is(err, sessions.ErrHistoryChanged):
+		return protocol.ErrHistoryChanged
+	case errors.Is(err, operation.ErrStagingFull):
+		return protocol.ErrOperationLimited
 	case errors.Is(err, plugin.ErrStale):
 		return protocol.ErrConditionStale
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):

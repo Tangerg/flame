@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -33,6 +34,16 @@ func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) 
 			access.Roots = append(access.Roots, protocol.Root{ID: root.ID(), Label: filepath.Base(root.Path())})
 		}
 		features = []string{}
+	}
+	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.WorkspaceID != "" {
+		root, err := s.workspaceDiscovery.Require(ctx, b.Effective.WorkspaceID)
+		if err != nil {
+			return nil, protocol.ErrWorkspaceUnavailable
+		}
+		access = protocol.WorkspaceAccess{Mode: protocol.AccessRoots, Roots: []protocol.Root{{ID: root.ID(), Label: filepath.Base(root.Path())}}}
+		if b.Effective.Scope == extension.ComponentScopeFile {
+			features = []string{}
+		}
 	}
 	methods := make([]string, 0, len(registry.names))
 	for _, name := range registry.names {
@@ -77,7 +88,7 @@ func callerActor(ctx context.Context) (protocol.Actor, error) {
 			return protocol.Actor{}, err
 		}
 		ref := component.Ref()
-		return protocol.Actor{Kind: protocol.ActorComponent, ID: b.Component.String(), Source: &protocol.Source{
+		return protocol.Actor{Kind: protocol.ActorComponent, ID: b.Component.String(), ContextDigest: b.ContextDigest, Source: &protocol.Source{
 			InstallationID: b.Installation.String(), Release: b.Digest.String(), ContributionID: b.Component.String(), Contract: ref.Name, ContractDigest: ref.Digest.String(),
 		}}, nil
 	}

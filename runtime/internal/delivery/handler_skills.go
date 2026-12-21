@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -32,10 +31,6 @@ func skillReadError(err, unavailable error) error {
 }
 
 func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
-	size, err := pagination.PageSize(in.Limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
 	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
 	if err != nil {
 		return nil, err
@@ -48,17 +43,15 @@ func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	for _, d := range found.Diagnostics {
 		diagnostics = append(diagnostics, protocol.SkillIssue{Name: d.Name, Detail: d.Detail})
 	}
-	page, err := frozenPage(ctx, s, SkillsDiscoveredList, []any{in.WorkspaceID, diagnostics}, in.Cursor, size, func() ([]protocol.Skill, error) {
-		out := make([]protocol.Skill, 0, len(found.Skills))
-		for _, skill := range found.Skills {
-			value, err := presentSkillSummary(skill)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, value)
+	out := make([]protocol.Skill, 0, len(found.Skills))
+	for _, skill := range found.Skills {
+		value, err := presentSkillSummary(skill)
+		if err != nil {
+			return nil, err
 		}
-		return out, nil
-	})
+		out = append(out, value)
+	}
+	page, err := catalogPage(ctx, s, out, SkillsDiscoveredList, in.PageQuery, in.WorkspaceID, func(v protocol.Skill) string { return v.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -106,10 +99,6 @@ func skillProvider(source extension.ContributionSource) (protocol.Source, error)
 }
 
 func (s *Handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
-	size, err := pagination.PageSize(in.Limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
 	source, err := s.workspaceSkills.LibraryProvider(ctx)
 	if err != nil {
 		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
@@ -118,20 +107,18 @@ func (s *Handler) ListManagedSkills(ctx context.Context, in protocol.ListManaged
 	if err != nil {
 		return nil, err
 	}
-	return frozenPage(ctx, s, SkillsLibraryList, []any{provider, in.State}, in.Cursor, size, func() ([]protocol.ManagedSkill, error) {
-		entries, err := s.workspaceSkills.Managed(ctx)
-		if err != nil {
-			return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
+	entries, err := s.workspaceSkills.Managed(ctx)
+	if err != nil {
+		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
+	}
+	out := make([]protocol.ManagedSkill, 0, len(entries))
+	for _, entry := range entries {
+		row := presentManagedSkill(entry, provider)
+		if in.State == "" || row.State == in.State {
+			out = append(out, row)
 		}
-		out := make([]protocol.ManagedSkill, 0, len(entries))
-		for _, entry := range entries {
-			row := presentManagedSkill(entry, provider)
-			if in.State == "" || row.State == in.State {
-				out = append(out, row)
-			}
-		}
-		return out, nil
-	})
+	}
+	return catalogPage(ctx, s, out, SkillsLibraryList, in.PageQuery, []any{provider, in.State}, func(v protocol.ManagedSkill) string { return v.Skill.ID })
 }
 
 func presentManagedSkill(entry skills.Entry, provider protocol.Source) protocol.ManagedSkill {
@@ -141,32 +128,26 @@ func presentManagedSkill(entry skills.Entry, provider protocol.Source) protocol.
 }
 
 func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
-	size, err := pagination.PageSize(in.Limit)
-	if err != nil {
-		return nil, wirePageError(err)
-	}
 	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
 	if err != nil {
 		return nil, err
 	}
-	return frozenPage(ctx, s, SkillsProposalsList, []string{in.WorkspaceID, string(in.Status)}, in.Cursor, size, func() ([]protocol.SkillProposal, error) {
-		proposals, err := s.workspaceSkills.Proposals(ctx, path)
+	proposals, err := s.workspaceSkills.Proposals(ctx, path)
+	if err != nil {
+		return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
+	}
+	out := make([]protocol.SkillProposal, 0, len(proposals))
+	for _, p := range proposals {
+		if in.Status != "" && in.Status != protocol.ProposalStatus(p.Status) {
+			continue
+		}
+		row, err := presentSkillProposal(in.WorkspaceID, p)
 		if err != nil {
-			return nil, skillReadError(workspaceTargetError(err, protocol.ErrNotFound), protocol.ErrWorkflowUnavailable)
+			return nil, err
 		}
-		out := make([]protocol.SkillProposal, 0, len(proposals))
-		for _, p := range proposals {
-			if in.Status != "" && in.Status != protocol.ProposalStatus(p.Status) {
-				continue
-			}
-			row, err := presentSkillProposal(in.WorkspaceID, p)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, row)
-		}
-		return out, nil
-	})
+		out = append(out, row)
+	}
+	return catalogPage(ctx, s, out, SkillsProposalsList, in.PageQuery, []string{in.WorkspaceID, string(in.Status)}, func(v protocol.SkillProposal) string { return v.ID })
 }
 
 func presentSkillProposal(workspaceID string, p skills.ProposalReview) (protocol.SkillProposal, error) {

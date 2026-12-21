@@ -37,7 +37,6 @@ export async function reviewRestore(
   mode: "create" | "replace" = "replace",
 ) {
   const { value } = await client.content.stage({
-    key: crypto.randomUUID(),
     purpose: "restore",
     mediaType: "application/json",
     data: new TextEncoder().encode(stringifyJSON(archive)),

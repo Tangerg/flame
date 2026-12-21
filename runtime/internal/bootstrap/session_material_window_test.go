@@ -133,7 +133,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	}
 	awaitBoundary(t, original, "original live observation")
 	var liveMessages int
-	for _, completed := range awaitBoundary(t, live, "bounded snapshot observation").Items {
+	for _, completed := range awaitBoundary(t, live, "bounded snapshot observation").Items.Data {
 		if completed.Kind == protocol.ItemAssistant && completed.State == protocol.ItemSettled && completed.RunID == newer.RunID {
 			if _, duplicate := seen[completed.ID]; duplicate {
 				t.Fatalf("live completion crossed the captured transcript boundary: %s", completed.ID)

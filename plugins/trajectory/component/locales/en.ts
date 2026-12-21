@@ -114,6 +114,7 @@ export const en: Record<string, string> = {
   "image.unavailable": "This recorded image couldn’t be displayed.",
   "import.create": "Import conversation",
   "import.replace": "Replace conversation",
+  "import.resume": "Continue original import",
   "import.cancel": "Cancel",
   "import.review":
     "Import {{id}} into {{workspace}}. The archive contains {{roots}} runs, {{items}} items and {{effects}} unresolved effects.",

@@ -51,7 +51,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	host.Shows(t, "Import and replace")
 	disabled, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
 		ReleaseID: protocol.ReleaseID{InstallationID: trajectory.ID, Release: trajectory.Selected.Digest}, Version: trajectory.Version, Enabled: false,
-	}, "")
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestTerminalSessionTransferFollowsItsInstalledView(t *testing.T) {
 	host.Press(input.Esc)
 	if _, err := connection.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{
 		ReleaseID: protocol.ReleaseID{InstallationID: trajectory.ID, Release: trajectory.Selected.Digest}, Version: disabled.Version, Enabled: true,
-	}, ""); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if !host.Type("/import") {

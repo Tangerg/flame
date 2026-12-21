@@ -139,8 +139,8 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 			return out
 		}
 		before := answers(resumedEvents.view.Items.Data)
-		if len(before) == 0 || !reflect.DeepEqual(before, answers(after.Items)) {
-			t.Fatalf("resuming sibling A changed completed sibling B: %+v", after.Items)
+		if len(before) == 0 || !reflect.DeepEqual(before, answers(after.Items.Data)) {
+			t.Fatalf("resuming sibling A changed completed sibling B: %+v", after.Items.Data)
 		}
 	default:
 		t.Fatalf("unknown cancellation target %q", cancelTarget)
@@ -342,7 +342,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending.Data) != 2 || openingEvents.Requests == nil || len(openingEvents.Requests.Data) != 2 {
+	if len(pending.Data) != 2 || len(openingEvents.Requests.Data) != 2 {
 		t.Fatalf("waiting sibling barrier = %+v, change=%+v", pending, openingEvents.Requests)
 	}
 	canceledRunID := pending.Data[0].RunID

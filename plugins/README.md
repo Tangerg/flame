@@ -204,6 +204,26 @@ backend needs no capability descriptor. See the
 [Go plugin SDK](../sdk/go/plugin/README.md) and
 [TypeScript backend SDK](../sdk/typescript/backend/README.md).
 
+The generated descriptor in the selected package governs the current
+operation, including scope, composition, ordering and optional participation
+at an extension point. A missing extension point creates no implicit binding.
+Inspect `plugins.contract` with the exact source. Its callable flag reflects
+live admission for that caller. Respect the advertised serialized input,
+result and stream budgets. Count UTF-8 JSON bytes, including escapes and
+string quotes. The result budget covers a success value or the JSON string
+of a refusal message. Runtime accounts for the bounded refusal code, the
+process and RPC envelopes, and the backend's retained reply on lookup. An operation can be described while
+unavailable for dispatch.
+
+When regenerating the distribution, rebuild filewatch and schedules against
+captured workspace IDs. Paths remain useful for presentation and selection.
+Rebuild guardrails, knowledgebase, modelrouter and providers together when the
+shared model input, tool result or response types change. Plans carries the
+step identities through updates and reads. Usage reports consumes its current
+versioned descriptor. A change in any generated digest requires rebinding
+even when the number of operations stays the same. Old receipts keep their
+captured source.
+
 ## Shared page resources
 
 Components compile against the same shared exports as Web. The
@@ -223,7 +243,12 @@ withdraws its controls.
 ## Terminal views
 
 A `terminalViews` list declares a query `method`, `rows`, row `key` and
-`columns`. Optional `summary` reads the accepted result. Field paths use `/`.
+`columns`. Optional `summary` reads the accepted result. Field paths are RFC 6901 JSON Pointers into objects. For example,
+`/rows` selects the row array and `/latestRun/firedAt` selects a nested field.
+Use `~1` for a slash, `~0` for a tilde and `/` for an empty member name.
+Input keys, paging positions, column fields and row bindings all use that
+syntax. Each input binds a distinct property. An ancestor and its descendant
+cannot both be bound.
 
 A view with a `contribution` can declare pagination and actions. Bind each
 argument through a literal `value`, captured `row`, client `context`

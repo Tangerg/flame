@@ -59,13 +59,13 @@ type crashAfterLateCancellationClaim struct {
 	proceed <-chan struct{}
 }
 
-func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operation.ReplayClaim) (operation.ReplayRecord, bool, error) {
+func (g crashAfterLateCancellationClaim) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
 	if claim.Key != activeRootCancelKey {
-		return g.ReplayStore.Claim(ctx, claim)
+		return g.ReplayStore.Claim(ctx, claim, owner)
 	}
 	close(g.entered)
 	<-g.proceed
-	record, claimed, err := g.ReplayStore.Claim(ctx, claim)
+	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner)
 	if err == nil && !claimed && errors.Is(record.Refusal, runs.ErrRunFinished) {
 		os.Exit(commandCrashExit)
 	}

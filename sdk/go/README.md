@@ -68,9 +68,13 @@ session. Refresh both on `protocol.TopicPolicy`.
   A Go zero value alone cannot tell whether the caller supplied the field.
   `protocol.DecodeRPCFailure` exposes the public problem and recorded outcome.
   Use a registered kind for `protocol.NewFailure` and pass local causes as
-  diagnostics.
+  diagnostics. Use `errors.AsType[*protocol.CommandError]` to retain the
+  verified `Evidence` of a recorded decision including processing and
+  unconfirmed results. Use the typed problem kind or `errors.Is` for control
+  flow. Human-readable messages may change.
 - `WatchSession` returns the initial view or accepted position and a stream
-  of changes. Apply a complete replacement before saving the new cursor.
+  of changes. Use `SessionView.Apply` to validate and merge each batch.
+  Discard invalidated detail caches before saving the new cursor.
   On a reloadable reset, subscribe again without `After`. On deletion,
   discard the local view and its position.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.

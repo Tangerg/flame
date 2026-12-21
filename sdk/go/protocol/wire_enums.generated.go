@@ -860,7 +860,6 @@ func (SearchField) wireEnumValues() []string {
 func (SecretOperation) wireEnumValues() []string {
 	return []string{
 		string(SecretSet),
-		string(SecretReference),
 		string(SecretClear),
 	}
 }
@@ -1025,6 +1024,7 @@ func (UsageDimension) wireEnumValues() []string {
 func (ViewSection) wireEnumValues() []string {
 	return []string{
 		string(ViewHistory),
+		string(ViewFeedback),
 		string(ViewInputs),
 		string(ViewRequests),
 		string(ViewChildren),

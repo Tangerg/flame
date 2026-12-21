@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -93,7 +94,7 @@ func (r *Connection) ExportSession(ctx context.Context, request protocol.ExportH
 	if err := r.requireFeature(protocol.FeatureSessionExport); err != nil {
 		return session.Document{}, err
 	}
-	result, err := r.client.ExportHistory(ctx, request, r.commandOptions())
+	result, err := r.submit(ctx, "history.export", request, r.client.ExportHistory)
 	if err != nil {
 		return session.Document{}, classifyError(err)
 	}
@@ -111,8 +112,10 @@ func (r *Connection) ExportSession(ctx context.Context, request protocol.ExportH
 	return document, nil
 }
 
-func (r *Connection) PreviewImport(ctx context.Context, source session.Document, workspaceID string) (protocol.RestorePreview, error) {
-	var empty protocol.RestorePreview
+const restoreMethod = "history.restore"
+
+func (r *Connection) PreviewImport(ctx context.Context, source session.Document, workspaceID string) (session.ImportChoices, error) {
+	var empty session.ImportChoices
 	if err := r.requireFeature(protocol.FeatureSessionExport); err != nil {
 		return empty, err
 	}
@@ -135,6 +138,14 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	if err := json.Unmarshal(data, &header); err != nil || header.Session.ID == "" {
 		return empty, protocol.ErrArchiveInvalid
 	}
+	store, err := r.CommandStore()
+	if err != nil {
+		return empty, err
+	}
+	pending, err := store.PendingWrites()
+	if err != nil {
+		return empty, err
+	}
 	in := protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, WorkspaceID: workspaceID}
 	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: header.Session.ID})
 	if err == nil {
@@ -143,11 +154,11 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	} else if !errors.Is(err, protocol.ErrNotFound) {
 		return empty, classifyError(err)
 	}
-	receipt, err := r.client.StageContent(ctx, protocol.Upload{Purpose: "restore", MediaType: "application/json", Data: data, Scope: r.discovery.Scope, Key: string(mutation.NewCommandID())})
+	staged, err := r.stage(ctx, protocol.Upload{Purpose: protocol.ContentRestore, MediaType: "application/json", Data: data})
 	if err != nil {
 		return empty, classifyError(err)
 	}
-	in.Ref, in.SHA256 = receipt.Value.Ref, receipt.Value.SHA256
+	in.Ref, in.SHA256 = staged.Ref, staged.SHA256
 	preview, err := r.client.PreviewRestore(ctx, in)
 	if err != nil {
 		return empty, classifyError(err)
@@ -155,14 +166,28 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 	if preview == nil || preview.SessionID != header.Session.ID || preview.Mode != in.Mode || preview.SHA256 != in.SHA256 || preview.WorkspaceID != workspaceID {
 		return empty, runtimeContractViolation("import preview does not match the selected archive or destination")
 	}
-	if len(preview.BlockedBy) > 0 {
+	choices := session.ImportChoices{Current: session.ImportReview{RestoreSelection: workbench.RestoreSelection{
+		SessionID: preview.SessionID, WorkspaceID: preview.WorkspaceID, SHA256: preview.SHA256,
+		Mode: preview.Mode, Existing: preview.Existing, Preview: preview.Preview,
+	}}, Roots: preview.Roots, Items: preview.Items, Unresolved: len(preview.Unresolved), BlockedBy: preview.BlockedBy}
+	for _, entry := range pending {
+		target := entry.Selection.Restore
+		if target != nil && target.SessionID == preview.SessionID && target.WorkspaceID == workspaceID && target.SHA256 == preview.SHA256 {
+			choices.Originals = append(choices.Originals, session.ImportReview{RestoreSelection: *target, Original: entry.CommandID})
+		}
+	}
+	if len(preview.BlockedBy) > 0 && len(choices.Originals) == 0 {
 		return empty, fmt.Errorf("restore blocked by %s", strings.Join(preview.BlockedBy, ", "))
 	}
-	return *preview, nil
+	return choices, nil
 }
 
-func (r *Connection) ImportSession(ctx context.Context, review protocol.RestorePreview) (conversation.Session, error) {
-	result, err := r.client.RestoreHistory(ctx, protocol.Confirmation{Preview: review.Preview}, r.commandOptions())
+func (r *Connection) ImportSession(ctx context.Context, review session.ImportReview) (conversation.Session, error) {
+	request := protocol.Confirmation{Preview: review.Preview}
+	write := workbench.Write{Method: restoreMethod, Original: review.Original, Request: request, Selection: workbench.WriteSelection{Restore: &review.RestoreSelection}}
+	result, err := r.write(ctx, write, func(options protocol.CommandOptions) (*protocol.Restored, error) {
+		return r.client.RestoreHistory(ctx, request, options)
+	})
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}

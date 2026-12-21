@@ -43,12 +43,12 @@ func (r *Connection) UpdateServer(ctx context.Context, commandID authoring.Comma
 }
 
 func (r *Connection) DeleteServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.client.DeleteMCPServer(ctx, target, r.commandOptions())
+	_, err := r.submit(ctx, "mcp.delete", target, r.client.DeleteMCPServer)
 	return classifyError(err)
 }
 
 func (r *Connection) ReconnectServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.client.ReconnectMCPServer(ctx, target, r.commandOptions())
+	_, err := r.submit(ctx, "mcp.reconnect", target, r.client.ReconnectMCPServer)
 	return classifyError(err)
 }
 
@@ -167,7 +167,7 @@ func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.Authori
 }
 
 func (r *Connection) SetToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest) error {
-	result, err := r.client.SetMCPToolExposure(ctx, request, r.commandOptions())
+	result, err := r.submit(ctx, "mcp.setExposure", request, r.client.SetMCPToolExposure)
 	if err != nil {
 		return classifyError(err)
 	}

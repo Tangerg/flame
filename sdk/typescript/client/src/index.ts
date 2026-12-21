@@ -35,10 +35,22 @@ export type { PluginCommandInput, PluginCommandBinding } from "./mutationJournal
 export { createMutationSettler } from "./mutationSettlement";
 export type { MutationSettler } from "./mutationSettlement";
 export type { Methods } from "./methods";
+export type { PendingComponentCommand } from "./componentJournal";
 export type { StreamingResult } from "./stream";
+export { applySessionChange } from "./stream";
 export type { RunCommandRecovery } from "./runCommands";
-export { createFlameClient, connectComponentClient, componentRuntime } from "./sdk";
-export type { FlameClient, FlameClientOptions, ComponentRuntime } from "./sdk";
+export {
+  createFlameClient,
+  connectComponentClient,
+  componentRuntime,
+  fileComponentRuntime,
+} from "./sdk";
+export type {
+  FlameClient,
+  FlameClientOptions,
+  ComponentRuntime,
+  FileComponentRuntime,
+} from "./sdk";
 export { HTTP_ENDPOINTS, PROTOCOL_VERSION } from "@flame/runtime-client/wire";
 export type {
   ServerCapabilities,
@@ -227,6 +239,7 @@ export type {
 export type { WireFeature } from "@flame/runtime-client/methods";
 export { createSidecarClient } from "./sidecar";
 export type { LivenessStatus, ReadinessStatus, RuntimeInfo, SidecarClient } from "./sidecar";
+export { contentDigest } from "./request";
 export { createHttpTransport } from "./transports/http";
 export { JSONRPC_VERSION } from "./rpcMessage";
 export { endpointAcceptsBearer, normalizeRuntimeEndpoint } from "./endpoint";
@@ -243,6 +256,7 @@ export { RUNTIME_WATCH_METHOD } from "./transport";
 export type {
   Transport,
   ContentUpload,
+  PreparedUpload,
   TransportRequest,
   TransportEvent,
   TransportMessageMetadata,

@@ -30,7 +30,7 @@ type SkillCatalog interface {
 
 type SkillCurator interface {
 	List(ctx context.Context) ([]skills.Entry, error)
-	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, receipt operation.ReplayClaim, result []byte, validateProvider func(context.Context) error) error
+	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte, validateProvider func(context.Context) error) error
 	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error
 	RecoverPendingMove(ctx context.Context) error
 }
@@ -142,8 +142,8 @@ func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
 func (s *Skills) LibraryProvider(ctx context.Context) (extension.ContributionSource, error) {
 	return s.proposals.LibraryProvider(ctx)
 }
-func (s *Skills) Move(ctx context.Context, provider extension.ContributionSource, entry skills.Entry, destination skills.Lifecycle, receipt operation.ReplayClaim, result []byte) error {
-	return s.curator.Move(ctx, entry, destination, receipt, result, func(tx context.Context) error {
+func (s *Skills) Move(ctx context.Context, provider extension.ContributionSource, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error {
+	return s.curator.Move(ctx, entry, destination, submission, result, func(tx context.Context) error {
 		current, err := s.proposals.LibraryProvider(tx)
 		if err != nil {
 			return err

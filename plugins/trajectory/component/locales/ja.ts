@@ -111,6 +111,7 @@ export const ja: Record<string, string> = {
   "image.unavailable": "この記録された画像を表示できませんでした。",
   "import.create": "会話をインポート",
   "import.replace": "会話を上書き",
+  "import.resume": "前のインポートを再開",
   "import.cancel": "キャンセル",
   "import.review":
     "{{id}} を {{workspace}} にインポートします。実行 {{roots}} 件、項目 {{items}} 件、結果が未確定の操作 {{effects}} 件が含まれます。",

@@ -17,23 +17,23 @@ const (
 )
 
 func registerApproval(registry *Registry) {
-	ruleErrors := []error{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrRuleConflict, protocol.ErrRuleInvalid, protocol.ErrSourceChanged}
+	ruleErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrRuleConflict, protocol.ErrRuleInvalid, protocol.ErrSourceChanged}
 	registry.command(MethodMeta{Name: approvalSetRule, GoName: "PutRule", Errors: ruleErrors, Result: reflect.TypeFor[*protocol.Rule]()}, atomicReplay((*Handler).commitRule))
 
 	registry.query(MethodMeta{Name: approvalGetMode, GoName: "GetApprovalMode"},
 		(*Handler).GetApprovalMode)
 
-	registry.query(MethodMeta{Name: approvalGetSessionMode, GoName: "GetSessionApprovalMode", Errors: []error{protocol.ErrNotFound}},
+	registry.query(MethodMeta{Name: approvalGetSessionMode, GoName: "GetSessionApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrNotFound}},
 		(*Handler).GetSessionApprovalMode)
 
 	registry.command(MethodMeta{
 		Name: approvalSetPlanMode, GoName: "SetPlanMode",
-		Errors:          []error{protocol.ErrNotFound, protocol.ErrSessionBusy, protocol.ErrModeForbidden},
+		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrSessionBusy, protocol.ErrModeForbidden},
 		CapabilityRules: requires(protocol.FeaturePlan), Result: reflect.TypeFor[*protocol.EffectiveMode](),
 	}, atomicReplay((*Handler).commitPlanMode))
 
-	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode", Errors: []error{protocol.ErrModeForbidden}, Result: reflect.TypeFor[*protocol.Policy]()}, atomicReplay((*Handler).commitApprovalMode))
+	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrModeForbidden}, Result: reflect.TypeFor[*protocol.Policy]()}, atomicReplay((*Handler).commitApprovalMode))
 
-	registry.query(MethodMeta{Name: ApprovalListRules, GoName: "ListRules", Errors: []error{protocol.ErrNotFound}}, (*Handler).ListRules)
+	registry.query(MethodMeta{Name: ApprovalListRules, GoName: "ListRules", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).ListRules)
 	registry.command(MethodMeta{Name: approvalForgetRule, GoName: "RemoveRule", Result: reflect.TypeFor[*protocol.Removed]()}, atomicReplay((*Handler).commitRemoveRule))
 }

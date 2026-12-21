@@ -359,7 +359,9 @@ func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.Sh
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 	page, err := sh.readOutputLocked(offset)
-	if err != nil || page.Exit != nil || page.HasMore {
+	// Spool failure requests cancellation. Only process settlement may
+	// announce the exit, so keep observers armed until that happens.
+	if page.ShellID == "" || page.Exit != nil || page.HasMore || err != nil && !page.Dropped {
 		return sh.snapshotLocked(), page, nil, err
 	}
 	return sh.snapshotLocked(), page, sh.outputChangedLocked(), nil

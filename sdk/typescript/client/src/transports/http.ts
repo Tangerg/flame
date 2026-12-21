@@ -1,6 +1,6 @@
 import { pluginDecision } from "../pluginResult";
 import { verifyCommandReceipt, decisionValue } from "../commandResult";
-import { contentDigest } from "../request";
+import { contentDigest, verifyUpload } from "../request";
 import { createSidecarClient } from "../sidecar";
 import { bodyCancellation, isExpectedAbort, isPrimaryFailure } from "./body";
 import {
@@ -27,7 +27,7 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { errorMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
 import {
   type Transport,
-  type ContentUpload,
+  type PreparedUpload,
   type TransportEvent,
   type TransportRequest,
   type TransportResponseMetadata,
@@ -378,6 +378,14 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     return acceptDocument(res, span, msg, metadata, requestSignal, key);
   }
 
+  function bindScope(negotiated?: string) {
+    const expected = scope ?? expectedScope;
+    if (negotiated !== undefined && expected !== undefined && negotiated !== expected)
+      throw new TypeError("Connection belongs to a different runtime scope");
+    scope ??= negotiated;
+    return scope ?? expectedScope;
+  }
+
   function rpcHeaders(
     method: TransportRequest["method"],
     options: TransportSendOptions,
@@ -390,11 +398,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
         ? `${RPC_HTTP.streamMediaType}, ${RPC_HTTP.documentMediaType}`
         : RPC_HTTP.documentMediaType,
     });
-    const expected = scope ?? expectedScope;
-    if (options.scope !== undefined && expected !== undefined && options.scope !== expected)
-      throw new TypeError("Connection belongs to a different runtime scope");
-    scope ??= options.scope;
-    const bound = scope ?? expectedScope;
+    const bound = bindScope(options.scope);
     if (bound) headers[HTTP_HEADERS.scope] = bound;
     if (options.realmCredential !== undefined) {
       if (browser || !endpointAcceptsBearer(baseUrl) || !bound)
@@ -524,7 +528,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
             [{ path: "$", detail: "Discovery disagrees with the HTTP connection" }],
             metadata.requestId,
           );
-        scope = confirmed;
+        bindScope(confirmed);
       }
     } catch (error) {
       endSpan(span, error);
@@ -594,18 +598,20 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   }
 
   async function transfer<T>(
+    negotiated: string | undefined,
     signal: AbortSignal | undefined,
     run: (scope: string, requestSignal: AbortSignal) => Promise<T>,
   ): Promise<T> {
-    const bound = scope ?? expectedScope;
-    if (!bound) throw new TypeError("Content requires a negotiated Runtime scope");
     const requestSignal = signal
       ? AbortSignal.any([signal, closeController.signal])
       : closeController.signal;
     requestSignal.throwIfAborted();
-    const task = scope
-      ? run(bound, requestSignal)
-      : checkRevision(requestSignal).then(() => run(bound, requestSignal));
+    const start = () => {
+      const bound = bindScope(negotiated);
+      if (!bound) throw new TypeError("Content requires a negotiated Runtime scope");
+      return run(bound, requestSignal);
+    };
+    const task = scope ? start() : checkRevision(requestSignal).then(start);
     activeSends.add(task);
     try {
       return await task;
@@ -620,6 +626,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     signal: AbortSignal,
     extra: Record<string, string>,
     body?: Uint8Array<ArrayBuffer>,
+    beforeDispatch?: () => void,
   ) {
     const headers = requestHeaders({
       [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
@@ -627,6 +634,8 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       ...extra,
     });
     requireExactHeaderValues(headers);
+    signal.throwIfAborted();
+    beforeDispatch?.();
     const response = await fetchImpl(baseUrl + path, {
       method: body ? HTTP_ENDPOINTS.stageContent.method : HTTP_ENDPOINTS.readContent.method,
       redirect: "error",
@@ -659,12 +668,12 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     return { response, id };
   }
 
-  function stageContent(upload: ContentUpload, signal?: AbortSignal) {
-    return transfer(signal, async (boundScope, requestSignal) => {
+  function stageContent(upload: PreparedUpload, signal?: AbortSignal, beforeDispatch?: () => void) {
+    return transfer(upload.scope, signal, async (boundScope, requestSignal) => {
       const { key, purpose, name, mediaType } = upload;
       if (!isIdempotencyKey(key)) throw new TypeError("Invalid upload key");
       const data = new Uint8Array(upload.data);
-      const digest = await contentDigest(data);
+      const digest = upload.sha256;
       const { response, id } = await requestContent(
         HTTP_ENDPOINTS.stageContent.path,
         boundScope,
@@ -678,6 +687,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
           ...(name !== undefined ? { [HTTP_HEADERS.filename]: encodeURIComponent(name) } : {}),
         },
         data,
+        beforeDispatch,
       );
       const text = await readResponseDocument(
         response,
@@ -699,29 +709,16 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       const violations = validateWire("ContentDecision", raw);
       if (violations.length) throw new RpcProtocolError("Content receipt", violations, id);
       const result = projectWire("ContentDecision", raw) as ContentDecision;
-      const { receipt, value } = result;
-      if (
-        result.state !== "done" ||
-        receipt.method !== "content.stage" ||
-        receipt.key !== key ||
-        receipt.scope !== boundScope ||
-        value.purpose !== purpose ||
-        value.name !== name ||
-        !value.ref ||
-        value.sha256 !== digest ||
-        value.bytes !== String(data.length)
-      )
-        throw new RpcProtocolError(
-          "Content receipt",
-          [{ path: "$", detail: "Receipt does not match the uploaded bytes" }],
-          id,
-        );
-      return result;
+      return verifyUpload(upload, result, id);
     });
   }
 
-  function readContent({ ref, sha256, bytes: size }: Content, signal?: AbortSignal) {
-    return transfer(signal, async (boundScope, requestSignal) => {
+  function readContent(
+    { ref, sha256, bytes: size }: Content,
+    signal?: AbortSignal,
+    negotiated?: string,
+  ) {
+    return transfer(negotiated, signal, async (boundScope, requestSignal) => {
       if (ref === "." || ref === ".." || !/^[A-Za-z0-9._~-]+$/u.test(ref))
         throw new TypeError("Invalid content reference");
       const { response, id } = await requestContent(

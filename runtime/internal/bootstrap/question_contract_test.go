@@ -95,7 +95,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 	if last := complete.Info.Current.Latest; last == nil || last.Outcome == nil || last.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("model did not accept selected values: %+v", last)
 	}
-	assertQuestion(complete.Items)
+	assertQuestion(complete.Items.Data)
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}

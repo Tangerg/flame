@@ -32,12 +32,12 @@ func (s *Handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 		if !errors.Is(err, sessions.ErrUnresolvedHistory) && !errors.Is(err, run.ErrSessionBusy) {
 			return nil, restoreError(err)
 		}
-		review.BlockedBy = restoreError(err).Error()
+		review.BlockedBy = protocol.ProblemType(restoreError(err))
 		result.BlockedBy = []string{review.BlockedBy}
 	} else if in.Existing == nil && review.Basis.HistoryID != "" || in.Existing != nil && (in.Existing.HistoryID == "" || in.Existing.HistoryID != review.Basis.HistoryID) {
 		return nil, protocol.ErrIdentityConflict
 	}
-	result.Preview, err = s.issuePreview(ctx, historyRestore, review)
+	result.Preview, err = s.issuePreview(ctx, historyRestore, in.Existing, review)
 	if err != nil {
 		return nil, err
 	}
@@ -96,9 +96,9 @@ func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	}
 	switch review.BlockedBy {
 	case "":
-	case protocol.ErrEffectUnresolved.Error():
+	case protocol.ErrEffectUnresolved.Code():
 		return protocol.ErrEffectUnresolved
-	case protocol.ErrSessionBusy.Error():
+	case protocol.ErrSessionBusy.Code():
 		return protocol.ErrSessionBusy
 	default:
 		return protocol.ErrPreviewChanged

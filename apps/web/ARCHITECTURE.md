@@ -51,15 +51,23 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    identity, receipt lookup and retry. Web supplies [journal storage](src/features/connection/adapters/runtimeMutationJournalStorage.ts).
    Start, Respond and Steer may retain sensitive input, images and approvals.
    Check unresolved commands on reconnect. Retry only the original request
-   within its scope and deadline.
+   within its scope and deadline. A blank composer captures its generation,
+   options and input before the directory picker opens. Submit one
+   `runs.start` with a new target. A lost reply remains discoverable before
+   a Session ID is available.
 3. A Session change can arrive before the admission. Read a coherent view
    and follow `sessions.watch`. Apply changes against the previous cursor.
+   Reuse unchanged pages. Freeze actions while a newer batch supersedes
+   detail reads. Commit metadata, details and action conditions together.
    A retired receipt never authorizes attachment to a reused Run ID.
    Report a failed refresh separately from the command result.
 4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
    joins each input to its committed user Item by ID. Delivery and model
    observation come from Runtime. A pending input can be visible before an
-   Item exists.
+   Item exists. A steer can settle as `notApplied` without entering history.
+   Read its actual reason from the input record. A rollback command stays
+   recoverable until the composer receives its restored text and attachments.
+   The saved delivery marker prevents a second insertion after reopening.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
    with its condition to `runs.respond`. Stop requests cancellation. Only

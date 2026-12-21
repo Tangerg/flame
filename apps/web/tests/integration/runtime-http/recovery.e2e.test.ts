@@ -1,4 +1,4 @@
-import { readArchive, restoreArchive } from "./transfer";
+import { readArchive, restoreArchive, pixel } from "./transfer";
 
 import { stageInput } from "@/features/agent/adapters/runtimeContent";
 import { mkdtemp, rename } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { disposeSymbol } from "dougong";
 import { batchSnapshotNotifications } from "dougong/advanced";
 import { QueryObserver } from "@tanstack/react-query";
 import {
+  applySessionChange,
   asRunId,
   asSessionId,
   createFlameClient,
@@ -105,6 +106,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const current = await client.sessions.snapshot({ sessionId }, signal);
     expect(change?.cursor).toEqual(current.cursor);
     expect(change?.items).toEqual(current.items.items);
+    expect(change?.invalidate).toContain("history");
+    expect(applySessionChange(baseline, change!)).toEqual(current);
+    expect(() => applySessionChange(current, change!)).toThrow();
     expect(change?.items).toContainEqual(expect.objectContaining({ kind: "user" }));
     await client.sessions.delete(await fixture.deletionTarget(sessionId));
     await expect(events.next()).resolves.toEqual({
@@ -656,7 +660,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     );
     const importOwner = new AbortController();
     const { signal } = importOwner;
-    const importer = createSessionImport(async () => true);
+    const importer = createSessionImport(async (_review, _workspace, _signal, originals) =>
+      originals.length ? { original: originals[0]!.id } : "new",
+    );
     const importContext = {
       runtime: client,
       track: <P extends Promise<unknown>>(operation: (signal: AbortSignal) => P) =>
@@ -796,9 +802,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       );
     const first = client(true);
     const reopened = client(false);
-    const importFromPicker = (runtime: FlameClient) => {
+    const importFromPicker = (runtime: FlameClient, choice: "new" | "original" = "new") => {
       const { signal } = new AbortController();
-      return createSessionImport(async () => true)(
+      return createSessionImport(async (review, _workspace, _signal, originals) => {
+        if (runtime === first) {
+          expect(originals).toHaveLength(0);
+          return "new";
+        }
+        expect(originals).toEqual([
+          { id: keys[0], mode: "replace", historyId: source.card.session.historyId },
+        ]);
+        expect(review.existing?.historyId).not.toBe(source.card.session.historyId);
+        return choice === "original" ? { original: originals[0]!.id } : "new";
+      })(
         { runtime, track: (start) => start(signal) },
         { signal, pickTextFile: async () => JSON.stringify(artifact) },
         (key) => key,
@@ -825,11 +841,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           },
         },
       });
-      await rename("Edited after the original import");
-      expect(keys).toHaveLength(1);
+      await rename("A new target for the same archive");
       await expect(importFromPicker(reopened)).resolves.toBe("import.success");
-      expect(keys).toHaveLength(1);
-      expect(checked).toEqual(keys);
+      expect(new Set(keys).size).toBe(2);
+      expect(checked).toEqual([]);
+      expect(storage.size).toBe(1);
+      await rename("Edited after the original import");
+      await expect(importFromPicker(reopened, "original")).resolves.toBe("import.success");
+      expect(keys).toHaveLength(2);
+      expect(checked).toEqual([keys[0]]);
       expect(storage.size).toBe(0);
       await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
         card: {
@@ -843,6 +863,186 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     }
   }, 30_000);
+
+  it("keeps separate fork destinations while an earlier confirmation is unresolved", async () => {
+    const { client } = fixture;
+    const {
+      card: { session },
+    } = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.id);
+    const storage = new MemoryMutationStorage();
+    const writes: string[] = [];
+    const forks = [sessionId];
+    let loseFirst = true;
+    const remote = createFlameClient(
+      createHttpTransport({
+        baseUrl: fixture.baseUrl,
+        localToken: fixture.localToken,
+        fetch: async (url, init) => {
+          const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+          if (loseFirst && method === "commands.get") throw new Error("lookup offline");
+          const response = await fetch(url, init);
+          if (method === "history.fork") {
+            const key = rpcCommandKey(init?.body);
+            if (!key) throw new Error("missing fork identity");
+            writes.push(key);
+            if (loseFirst) {
+              await response.arrayBuffer();
+              throw new Error("connection closed");
+            }
+          }
+          return response;
+        },
+      }),
+      { capabilities: () => fixture.discovery, mutationStorage: storage },
+    );
+    try {
+      const started = await client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "Fork this turn" }],
+      });
+      await awaitRun(client, started);
+      const preview = (title: string) =>
+        remote.history.preview({
+          sessionId,
+          historyId: session.historyId,
+          kind: "fork",
+          boundary: { position: "through", runId: started.runId },
+          destination: { workspaceId: fixture.workspaceId, title },
+        });
+      const first = "First private fork title";
+      const next = "Second destination";
+      await expect(remote.history.fork(await preview(first))).rejects.toThrow();
+      loseFirst = false;
+      const [original] = remote.history.pendingForks(sessionId);
+      expect(original?.intent).toMatchObject({
+        kind: "fork",
+        historyId: session.historyId,
+        workspaceId: fixture.workspaceId,
+      });
+      expect(JSON.stringify(storage.snapshot())).not.toContain(first);
+      await expect(async () => remote.history.fork(await preview(first))).rejects.toThrow(
+        /original history command/,
+      );
+      const second = await remote.history.fork(await preview(next));
+      forks.push(asSessionId(second.session.id));
+      expect(second.session.title).toBe(next);
+      const recovered = await original!.recover();
+      forks.push(asSessionId(recovered.session.id));
+      expect(recovered.session.title).toBe(first);
+      expect(recovered.session.id).not.toBe(second.session.id);
+      expect(writes).toHaveLength(2);
+      expect(new Set(writes).size).toBe(2);
+      expect(storage.size).toBe(0);
+    } finally {
+      await remote.close();
+      for (const id of forks.reverse())
+        await client.sessions.delete(await fixture.deletionTarget(id));
+    }
+  }, 30000);
+
+  it("hands off a rollback after both a lost decision and a cold attachment read failure", async () => {
+    const { client } = fixture;
+    const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const text = "Original rollback text";
+    const input = await stageInput(client, [
+      { kind: "text", text },
+      { kind: "image", mime: pixel.mime, data: pixel.data },
+    ]);
+    const run = await client.runs.start({ target: await fixture.startTarget(sessionId), input });
+    await awaitRun(client, run);
+    const storage = new MemoryMutationStorage();
+    const writes: string[] = [];
+    const open = (loss: "decision" | "attachment" | undefined) => {
+      const remote = createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          localToken: fixture.localToken,
+          fetch: async (url, init) => {
+            const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+            if (loss === "decision" && method === "commands.get")
+              throw new Error("receipt unavailable");
+            if (loss === "attachment" && String(url).includes("/content/"))
+              throw new Error("attachment offline");
+            const response = await fetch(url, init);
+            if (method === "history.rollback") {
+              writes.push(rpcCommandKey(init?.body)!);
+              if (loss === "decision") {
+                await response.arrayBuffer();
+                throw new Error("rollback committed but response lost");
+              }
+            }
+            return response;
+          },
+        }),
+        { capabilities: () => fixture.discovery, mutationStorage: storage },
+      );
+      const web = openWebSession(remote, sessionId);
+      return {
+        web,
+        access: web.agent.access,
+        async close() {
+          web.dispose();
+          await remote.close();
+        },
+      };
+    };
+    const first = open("decision");
+    try {
+      await expect(
+        first.access.rollbackSessionFromMessage(sessionId, {
+          id: run.userItemId,
+          runId: run.runId,
+        }),
+      ).rejects.toThrow();
+      expect(writes).toHaveLength(1);
+      expect((await client.sessions.snapshot({ sessionId })).items.items).toEqual([]);
+      expect(storage.size).toBe(1);
+    } finally {
+      await first.close();
+    }
+    const second = open("attachment");
+    try {
+      const originals = second.access.pendingHistory(sessionId);
+      expect(originals).toMatchObject([
+        { kind: "rollback", key: writes[0], historyId: run.historyId, runId: run.runId },
+      ]);
+      await expect(originals[0]!.recover()).rejects.toThrow();
+      expect(storage.size).toBe(1);
+    } finally {
+      await second.close();
+    }
+    const third = open(undefined);
+    const composer = openWebComposer(third.web, sessionId);
+    try {
+      const newer = "Draft written after rollback";
+      composer.access.checkpoint(DraftContent.fromText(newer));
+      const deliver = composer.access.captureDraftRecovery(sessionId);
+      const original = third.access.pendingHistory(sessionId)[0]!;
+      const draft = await original.recover();
+      expect(draft.userInput).toMatchObject([
+        { kind: "text", text },
+        { kind: "image", data: pixel.data },
+      ]);
+      expect(storage.size).toBe(1);
+      expect(deliver(draft.userInput!, draft.draftId, draft.acknowledge)).toBe(true);
+      expect(storage.size).toBe(0);
+      expect(deliver(draft.userInput!, draft.draftId, draft.acknowledge)).toBe(true);
+      expect(composer.access.captureSubmission().draft.toInput()).toMatchObject([
+        { kind: "text", text },
+        { kind: "image", data: pixel.data },
+        { kind: "text", text: newer },
+      ]);
+      expect(third.access.pendingHistory(sessionId)).toEqual([]);
+      expect(writes).toHaveLength(1);
+      expect((await client.sessions.snapshot({ sessionId })).items.items).toEqual([]);
+    } finally {
+      composer.dispose();
+      await third.close();
+      await client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
 
   it("returns the committed rollback input when the next Session read fails", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
@@ -875,7 +1075,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       ).resolves.toEqual({
         status: "committed",
         draftId: expect.any(String),
-        recovered: false,
+        acknowledge: expect.any(Function),
         userInput: [{ kind: "text", text: input }],
       });
       await within(refreshing.promise, "Session refresh after the committed rollback");

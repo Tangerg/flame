@@ -109,8 +109,7 @@ func (r *Connection) SetApprovalMode(ctx context.Context, request protocol.SetAp
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.Policy{}, err
 	}
-	options := r.commandOptions()
-	result, err := r.client.SetApprovalMode(ctx, request, options)
+	result, err := r.submit(ctx, "policy.setMode", request, r.client.SetApprovalMode)
 	if err != nil {
 		return protocol.Policy{}, classifyError(err)
 	}
@@ -127,7 +126,7 @@ func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanMo
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.EffectiveMode{}, err
 	}
-	result, err := r.client.SetPlanMode(ctx, request, r.commandOptions())
+	result, err := r.submit(ctx, "policy.setPlanMode", request, r.client.SetPlanMode)
 	if err != nil {
 		return protocol.EffectiveMode{}, classifyError(err)
 	}
@@ -167,7 +166,7 @@ func (r *Connection) ListRules(ctx context.Context, sessionID string) (protocol.
 }
 
 func (r *Connection) RemoveRule(ctx context.Context, request protocol.RemoveRuleRequest) error {
-	removed, err := r.client.RemoveRule(ctx, request, r.commandOptions())
+	removed, err := r.submit(ctx, "rules.remove", request, r.client.RemoveRule)
 	if err != nil {
 		return classifyError(err)
 	}
@@ -178,7 +177,7 @@ func (r *Connection) RemoveRule(ctx context.Context, request protocol.RemoveRule
 }
 
 func (r *Connection) PutRule(ctx context.Context, request protocol.PutRuleRequest) error {
-	saved, err := r.client.PutRule(ctx, request, r.commandOptions())
+	saved, err := r.submit(ctx, "rules.put", request, r.client.PutRule)
 	if err != nil {
 		return classifyError(err)
 	}

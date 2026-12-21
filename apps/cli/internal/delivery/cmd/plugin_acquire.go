@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/pluginarchive"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 
 	"github.com/Tangerg/frame/sdk/go/value"
 	"github.com/spf13/cobra"
@@ -33,30 +31,17 @@ func newPluginSearchCommand(provider runtimeProvider) *cobra.Command {
 }
 
 func newPluginUploadCommand(provider runtimeProvider) *cobra.Command {
-	var key string
-	command := &cobra.Command{Use: "upload <local-directory-or-zip>", Short: "Upload a built package and return its installation source", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	return &cobra.Command{Use: "upload <local-directory-or-zip>", Short: "Upload a built package and return its installation source", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		runtime, err := requirePluginRuntime(cmd, provider)
 		if err != nil {
 			return err
 		}
-		id := authoring.CommandID(key)
-		if id == "" {
-			id = mutation.NewCommandID()
-		}
-		if err := id.Validate(); err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "command-id:", id); err != nil {
-			return err
-		}
-		source, err := runtime.UploadPackage(cmd.Context(), args[0], id)
+		source, err := runtime.UploadPackage(cmd.Context(), args[0])
 		if err != nil {
 			return err
 		}
 		return writeJSONLine(cmd.OutOrStdout(), source)
 	}}
-	command.Flags().StringVar(&key, commandIDFlag, "", "Command identity for this exact package upload")
-	return command
 }
 
 func newPluginAcquireCommand() *cobra.Command {

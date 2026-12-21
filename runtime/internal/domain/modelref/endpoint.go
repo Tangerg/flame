@@ -87,6 +87,7 @@ type EndpointResponse interface {
 	Kind() EndpointKind
 	validate() error
 	reportedUsage() *chat.Usage
+	servedModel() string
 }
 
 type ChatEndpointResponse struct{ Chat *chat.Response }
@@ -121,6 +122,20 @@ func (r ChatEndpointResponse) reportedUsage() *chat.Usage {
 
 func (r EmbeddingEndpointResponse) reportedUsage() *chat.Usage {
 	return embeddingReportedUsage(r.Embedding)
+}
+
+func (r ChatEndpointResponse) servedModel() string {
+	if r.Chat == nil || r.Chat.Metadata == nil {
+		return ""
+	}
+	return r.Chat.Metadata.Model
+}
+
+func (r EmbeddingEndpointResponse) servedModel() string {
+	if r.Embedding == nil || r.Embedding.Metadata == nil {
+		return ""
+	}
+	return r.Embedding.Metadata.Model
 }
 
 type EndpointInvocation struct {
@@ -291,6 +306,28 @@ type EndpointObservation struct {
 	reportedUsage *chat.Usage
 }
 
+func (o EndpointObservation) withResponse(response EndpointResponse) EndpointObservation {
+	if response != nil {
+		if model := response.servedModel(); model != "" {
+			o.servedModel = model
+		}
+		o.reportedUsage = response.reportedUsage()
+		if chatResponse, ok := response.(ChatEndpointResponse); ok {
+			o.response = chatResponse.Chat
+		}
+	}
+	return o
+}
+
+func (o EndpointOutcome) Usage(invocation EndpointInvocation) (EndpointUsage, error) {
+	state, err := o.State(invocation)
+	if err != nil {
+		return EndpointUsage{}, err
+	}
+	observation := EndpointObservation{record: EndpointRecord{Invocation: invocation, State: state, Cost: o.Cost}, servedModel: invocation.Model}
+	return observation.withResponse(o.Response).Usage()
+}
+
 func (o EndpointObservation) withKnownResponse() (EndpointObservation, error) {
 	raw := o.record.ResponseJSON.Bytes()
 	switch o.record.Invocation.Kind() {
@@ -299,25 +336,16 @@ func (o EndpointObservation) withKnownResponse() (EndpointObservation, error) {
 		if err != nil {
 			return EndpointObservation{}, err
 		}
-		o.response = response
-		if response.Metadata == nil {
-			return o, nil
-		}
-		if response.Metadata.Model != "" {
-			o.servedModel = response.Metadata.Model
-		}
-		o.reportedUsage = response.Metadata.Usage
+		return o.withResponse(ChatEndpointResponse{Chat: response}), nil
 	case EndpointEmbedding:
 		response, err := decodeEndpointResponse[embedding.Response](raw)
 		if err != nil {
 			return EndpointObservation{}, err
 		}
-		if response.Metadata != nil && response.Metadata.Model != "" {
-			o.servedModel = response.Metadata.Model
-		}
-		o.reportedUsage = embeddingReportedUsage(response)
+		return o.withResponse(EmbeddingEndpointResponse{Embedding: response}), nil
+	default:
+		return EndpointObservation{}, errors.New("modelref: unknown endpoint kind")
 	}
-	return o, nil
 }
 
 func decodeEndpointResponse[R any, P interface {

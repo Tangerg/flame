@@ -11,7 +11,6 @@ func registerProviderUnions(s *Shapes) {
 		Variants: []VariantSpec{
 			{Tag: string(protocol.SecretSet), Required: []string{"value"}},
 			{Tag: string(protocol.SecretClear)},
-			{Tag: string(protocol.SecretReference), Required: []string{"secretId"}},
 		},
 	})
 }
@@ -32,7 +31,6 @@ func registerUsageValues(s *Shapes) {
 
 func registerProviderValues(s *Shapes) {
 	nonEmpty[protocol.Provider](s, "id", "version", "name")
-	nonEmpty[protocol.SecretEdit](s, "secretId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListProvidersRequest](), Constraints: boundedIdentity("provider", model.MaximumProviderIdentityCharacters)})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateProviderRequest](), Constraints: append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)})
 	test := append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)

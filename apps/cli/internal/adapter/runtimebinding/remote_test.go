@@ -9,12 +9,16 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -65,6 +69,214 @@ func TestRemoteConnectionRecoversLostDeletionAcknowledgement(t *testing.T) {
 	}
 	if _, err := connection.GetSession(t.Context(), created.ID); !errors.Is(err, conversation.ErrNotFound) {
 		t.Fatalf("session after deletion = %v", err)
+	}
+}
+
+func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing.T) {
+	configureRecordingModel(t)
+	ctx := t.Context()
+	workspace := t.TempDir()
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	target, err := url.Parse(remote.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offline atomic.Bool
+	var votes, uploads atomic.Int32
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+	proxy.ModifyResponse = func(response *http.Response) error {
+		request := response.Request
+		method := request.Header.Get("X-Method")
+		vote := method == "feedback.record"
+		upload := request.Method == http.MethodPost && request.URL.Path == "/content"
+		if vote {
+			votes.Add(1)
+		}
+		if upload {
+			uploads.Add(1)
+		}
+		if offline.Load() && (vote || upload || method == "commands.get") {
+			_ = response.Body.Close()
+			panic(http.ErrAbortHandler)
+		}
+		return nil
+	}
+	server := httptest.NewServer(proxy)
+	t.Cleanup(server.Close)
+	config := Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())}
+	open := func() (*Owner, *Connection) {
+		t.Helper()
+		owner := NewOwner(config)
+		connection, err := owner.Connection(ctx, settings.Runtime{Endpoint: server.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return owner, connection
+	}
+	owner, connection := open()
+	created, err := connection.CreateSession(ctx, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(prompt string) *protocol.FeedbackTarget {
+		t.Helper()
+		stream, err := connection.StartRun(ctx, testStartRequest(t, connection, created.ID, prompt))
+		if err != nil {
+			t.Fatal(err)
+		}
+		awaitRunBoundary(t, ctx, connection, created.ID, stream.RunID)
+		for reply, err := range connection.RecentAssistantReplies(ctx, created.Key()) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if reply.Feedback == nil || len(reply.Feedback.Sources) == 0 {
+				t.Fatal("the reply has no feedback source")
+			}
+			return reply.Feedback
+		}
+		t.Fatal("the model did not reply")
+		return nil
+	}
+	original := run("First reply")
+	source := original.Sources[0]
+	path := filepath.Join(workspace, "note.txt")
+	const content = "Attached to the original submission"
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	message := authoring.Message{Text: "Read this note", Attachments: []authoring.PlacedAttachment{{Attachment: authoring.Attachment{ID: "note", Kind: protocol.InputAttachment, Name: filepath.Base(path), Path: path, Size: int64(len(content)), MimeType: "text/plain"}}}}
+	offline.Store(true)
+	if _, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"rating":"positive","text":"original"}`)); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+		t.Fatalf("lost feedback acknowledgement = %v", err)
+	}
+	if _, err := connection.CaptureAttachments(ctx, message); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+		t.Fatalf("lost upload acknowledgement = %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	offline.Store(false)
+	owner, connection = open()
+	t.Cleanup(func() {
+		if err := owner.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	store, err := connection.CommandStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.PendingWrites(); err != nil || len(pending) != 2 {
+		t.Fatalf("pending after reopening = %+v, %v", pending, err)
+	}
+	if latest := run("Newer reply"); latest.Ref == original.Ref {
+		t.Fatal("expected a new target")
+	}
+	id, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"text":"original","rating":"positive"}`))
+	if err != nil || id != original.Ref.ID || votes.Load() != 1 {
+		t.Fatalf("resumed feedback targeted %q, want %q in one submission, got %d submissions, %v", id, original.Ref.ID, votes.Load(), err)
+	}
+	blocks, err := connection.CaptureAttachments(ctx, message)
+	if err != nil || len(blocks) != 1 || blocks[0].Ref == "" || uploads.Load() != 1 {
+		t.Fatalf("resumed attachments = %+v after %d uploads, %v", blocks, uploads.Load(), err)
+	}
+	if pending, err := store.PendingWrites(); err != nil || len(pending) != 0 {
+		t.Fatalf("unsettled after recovery = %+v, %v", pending, err)
+	}
+}
+
+func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) {
+	configureIntegrationRuntime(t)
+	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeDelegatedApproval))
+	t.Cleanup(provider.Close)
+	t.Setenv("FLAME_PROVIDER", "deepseek")
+	t.Setenv("FLAME_MODEL", "deepseek-chat")
+	t.Setenv("FLAME_BASEURL", provider.URL)
+	ctx := t.Context()
+	workspace := t.TempDir()
+	remote := runtimefixture.StartService(t, workspace, os.Environ())
+	target, err := url.Parse(remote.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offline atomic.Bool
+	var sent atomic.Int32
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+	proxy.ModifyResponse = func(response *http.Response) error {
+		method := response.Request.Header.Get("X-Method")
+		if method == "runs.cancel" {
+			sent.Add(1)
+		}
+		if offline.Load() && (method == "runs.cancel" || method == "commands.get") {
+			_ = response.Body.Close()
+			panic(http.ErrAbortHandler)
+		}
+		return nil
+	}
+	server := httptest.NewServer(proxy)
+	t.Cleanup(server.Close)
+	remote.Endpoint = server.URL
+	connection := connectTestRuntime(t, remote)
+	policy, err := connection.GetApprovalMode(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.SetApprovalMode(ctx, protocol.SetApprovalModeRequest{Mode: protocol.ApprovalModeSafe, Version: policy.Version}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := connection.CreateSession(ctx, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := connection.StartRun(ctx, testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(awaitRunBoundary(t, ctx, connection, session.ID, started.RunID).Interrupts) == 0 {
+		t.Fatal("the Run did not reach the delegated approval")
+	}
+	watch, err := connection.ObserveSession(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel := conversation.CancelRun{SessionKey: session.Key(), RunID: started.RunID, Reason: "stop this approval"}
+	offline.Store(true)
+	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, authoring.ErrCommandOutcomeUnknown) {
+		t.Fatalf("lost cancellation reply = %v", err)
+	}
+	store, err := connection.CommandStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := store.PendingWrites()
+	if err != nil || len(pending) != 1 || pending[0].Method != "runs.cancel" {
+		t.Fatalf("pending cancellation = %+v, %v", pending, err)
+	}
+	finished := false
+	for update, err := range watch.Updates {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if update.Snapshot != nil {
+			if run, found := update.Snapshot.RunByID(started.RunID); found && run.Status == protocol.RunStatusFinished {
+				finished = true
+				break
+			}
+		}
+	}
+	if !finished {
+		t.Fatal("the canceled Run did not finish")
+	}
+	offline.Store(false)
+	recovered, err := connection.CancelRun(ctx, cancel)
+	if err != nil || recovered.RunID != started.RunID || sent.Load() != 1 {
+		t.Fatalf("original decision = %+v after %d dispatches, %v", recovered, sent.Load(), err)
+	}
+	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, conversation.ErrRunFinished) {
+		t.Fatalf("new cancellation after settlement = %v", err)
+	}
+	if pending, err := store.PendingWrites(); err != nil || len(pending) != 0 || sent.Load() != 1 {
+		t.Fatalf("cancellation left pending = %+v, dispatches %d, %v", pending, sent.Load(), err)
 	}
 }
 

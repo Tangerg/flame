@@ -112,6 +112,13 @@ func (r *Registry) runCommand[Params, Response any](meta MethodMeta, call func(*
 }
 
 // The endpoint only dispatches a value inspected or decoded as Meta.Params.
+func (r *Registry) external[Params any](meta MethodMeta, loss protocol.ProblemKind, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+	if protocol.ProblemScope(loss.Code()) == protocol.ProblemMethod && !slices.Contains(meta.Errors, loss) {
+		meta.Errors = append(slices.Clone(meta.Errors), loss)
+	}
+	r.command(meta, settle).dispatchLoss = loss
+}
+
 // Register a single invocation path for each kind of receipt owner.
 func (r *Registry) command[Params any](
 	meta MethodMeta,

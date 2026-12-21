@@ -100,11 +100,12 @@ func (a *protocolFixture) respondObserved(ctx context.Context, request protocol.
 	return resumed, observation, nil
 }
 
-func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *protocol.ViewChange {
+func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *protocol.SessionView {
 	t.Helper()
 	defer window.cancel()
 	timer := time.AfterFunc(lifecycleWaitBudget(t), window.cancel)
 	defer timer.Stop()
+	view := *window.view
 	position := window.view.Cursor
 	for event, err := range window.changes {
 		if err != nil {
@@ -120,16 +121,20 @@ func awaitBoundary(t *testing.T, window *sessionObservation, phase string) *prot
 		if change.Previous != position || change.Cursor == position {
 			t.Fatalf("%s: discontinuous session change", phase)
 		}
+		view, err = view.Apply(*change)
+		if err != nil {
+			t.Fatalf("%s: invalid session patch: %v", phase, err)
+		}
 		position = change.Cursor
 		if change.Info == nil {
 			continue
 		}
 		current := change.Info.Current
 		if root := current.Latest; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusFinished {
-			return change
+			return &view
 		}
 		if root := current.Active; root != nil && root.ID == window.rootID && root.Status == protocol.RunStatusWaiting {
-			return change
+			return &view
 		}
 	}
 	t.Fatalf("%s: session observation ended before run %s reached a decision or finished", phase, window.rootID)
@@ -205,7 +210,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	finished := awaitBoundary(t, run, "prepare history")
-	if len(finished.Items) < 2 {
+	if len(finished.Items.Data) < 2 {
 		t.Fatal("expected both opening and reply")
 	}
 	watch := func(limit *int) func() *protocol.ViewChange {
@@ -244,16 +249,15 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 		pair.Go(func() { left = first() })
 		pair.Go(func() { right = second() })
 		pair.Wait()
-		if left == nil || right == nil || left.Cursor != right.Cursor || left.Info.Version != version || len(left.Items) != len(finished.Items) || len(right.Items) != len(left.Items) {
+		if left == nil || right == nil || left.Cursor != right.Cursor || left.Info.Version != version || len(left.Items) != 0 || len(right.Items) != 0 || len(left.Invalidate) != 0 || left.Inputs != nil || left.Requests != nil {
 			t.Fatalf("observers disagree after %q", title)
 		}
 		left.Info.Title = "local draft"
-		left.Items[0].ID = "local"
-		if right.Info.Title != title || right.Items[0].ID != finished.Items[0].ID {
+		if right.Info.Title != title {
 			t.Fatal("one observer mutated another observer's result")
 		}
 	}
-	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 1 || slow.Items[0].ID != finished.Items[0].ID {
+	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 0 || slow.NextCursor == "" {
 		t.Fatalf("delayed observer did not receive its own latest window: %+v", slow)
 	}
 }

@@ -40,7 +40,7 @@ type Runtime interface {
 	DiagnosticTools
 	AuthoringContext
 	Hooks
-	RecordFeedback(context.Context, protocol.FeedbackRequest) error
+	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, authoring.CommandID, protocol.CreateTaskRequest, mutation.Delivery) (workspace.TaskDirectory, error)
@@ -67,7 +67,8 @@ type Runtime interface {
 	ReadInputDelivery(context.Context, protocol.GetInputRequest) (protocol.Delivery, error)
 	SteerRun(context.Context, authoring.SteerRun) (protocol.Delivery, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	CancelRun(context.Context, conversation.CancelRun, mutation.Delivery) (protocol.Cancellation, error)
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
+	CancelOpeningRun(context.Context, conversation.CancelRun, authoring.CommandID, mutation.Delivery) (protocol.Cancellation, error)
 	ListModels(context.Context) ([]protocol.ModelInfo, error)
 	ApprovalPolicy
 }

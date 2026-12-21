@@ -58,7 +58,7 @@ type AuthorizationAttempt struct {
 	FinishedAt *time.Time
 }
 
-func (c *Coordinator) StartAuthorization(ctx context.Context, server DirectoryTarget, receipt operation.ReplayClaim) error {
+func (c *Coordinator) StartAuthorization(ctx context.Context, server DirectoryTarget, submission operation.WorkflowSubmission) error {
 	write, err := c.beginMutation(ctx)
 	if err != nil {
 		return err
@@ -68,7 +68,7 @@ func (c *Coordinator) StartAuthorization(ctx context.Context, server DirectoryTa
 	if err != nil {
 		return err
 	}
-	settlement, err := c.external.StartAuthorization(write.requestCtx, target, newAuthorizationAttemptID(), receipt)
+	settlement, err := c.external.StartAuthorization(write.requestCtx, target, newAuthorizationAttemptID(), submission)
 	if err != nil {
 		return err
 	}

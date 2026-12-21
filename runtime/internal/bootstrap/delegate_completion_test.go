@@ -103,7 +103,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 				t.Fatalf("item %s escaped filter for run %s", item.ID, value.ID)
 			}
 		}
-		if value.ID != rootRunID && !slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+		if value.ID != rootRunID && !slices.ContainsFunc(change.Items.Data, func(item protocol.Item) bool {
 			return item.ID == value.SpawnedByItemID && item.RunID == rootRunID && slices.Contains(item.Body.ChildIDs, value.ID)
 		}) {
 			t.Fatalf("child %s missing from delegation %s", value.ID, value.SpawnedByItemID)
@@ -121,7 +121,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			}
 		}
 		persistedAnswers := committedAnswers(t, value.ID, page.Data, want)
-		streamedAnswers := committedAnswers(t, value.ID, change.Items, want)
+		streamedAnswers := committedAnswers(t, value.ID, change.Items.Data, want)
 		if persistedAnswers != 1 || streamedAnswers != 1 {
 			t.Fatalf("Run %s has %d durable and %d streamed answers, want one each", value.ID, persistedAnswers, streamedAnswers)
 		}

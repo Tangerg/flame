@@ -7,25 +7,31 @@ import (
 	"os"
 	"slices"
 	"sync"
-
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/protocol"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type Config struct {
-	ProductRoot string
-	RemoteToken string
+	OpenWorkbench func(settings.Runtime, string) (*workbench.Store, error)
+	ProductRoot   string
+	RemoteToken   string
 }
 
 type Connection struct {
-	client    *runtimeclient.Client
-	discovery protocol.DiscoverResponse
+	client        *runtimeclient.Client
+	discovery     protocol.DiscoverResponse
+	policy        mutation.ReplayPolicy
+	mu            sync.Mutex
+	openWorkbench func() (*workbench.Store, error)
+	authoring     *workbench.Store
 }
 
 func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*Connection, error) {
@@ -61,23 +67,35 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 	if err != nil {
 		return nil, errors.Join(classifyError(err), binding.Close())
 	}
+	if cfg.OpenWorkbench == nil {
+		return nil, errors.Join(errors.New("runtime workbench is not configured"), binding.Close())
+	}
+	connection.policy, err = mutation.NewReplayPolicy(discovery.ServerCapabilities, time.Now)
+	if err != nil {
+		return nil, errors.Join(err, binding.Close())
+	}
+	connection.openWorkbench = func() (*workbench.Store, error) { return cfg.OpenWorkbench(target, discovery.Scope) }
 	connection.discovery = *discovery
 	return connection, nil
 }
 
-func (r *Connection) commandOptions() protocol.CommandOptions {
-	key := string(mutation.NewCommandID())
-	return protocol.CommandOptions{
-		IdempotencyKey:       key,
-		IdempotencyNamespace: r.discovery.Scope,
+func (r *Connection) CommandStore() (*workbench.Store, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.openWorkbench == nil {
+		return nil, conversation.ErrDisconnected
 	}
-}
-
-func (r *Connection) commandOptionsFor(commandID authoring.CommandID) (protocol.CommandOptions, error) {
-	if commandID == "" {
-		return r.commandOptions(), nil
+	if r.authoring == nil {
+		store, err := r.openWorkbench()
+		if err != nil {
+			return nil, err
+		}
+		if store == nil {
+			return nil, workbench.ErrUnavailable
+		}
+		r.authoring = store
 	}
-	return r.originalCommandOptions(commandID)
+	return r.authoring, nil
 }
 
 func (r *Connection) originalCommandOptions(commandID authoring.CommandID) (protocol.CommandOptions, error) {
@@ -165,5 +183,13 @@ func (o *Owner) Close() error {
 	if o.connection == nil {
 		return nil
 	}
-	return o.connection.client.Close()
+	connection := o.connection
+	err := connection.client.Close()
+	connection.mu.Lock()
+	defer connection.mu.Unlock()
+	connection.openWorkbench = nil
+	if connection.authoring != nil {
+		err = errors.Join(err, connection.authoring.Close())
+	}
+	return err
 }

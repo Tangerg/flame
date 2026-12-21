@@ -25,7 +25,17 @@ func (r OperationResult) ValueAs[T any]() (T, bool) {
 func (r OperationResult) Response[T any](method string) (T, error) {
 	var zero T
 	if r.Failure != nil {
-		return zero, r.Failure
+		if r.Receipt == nil {
+			return zero, r.Failure
+		}
+		decision, err := r.Receipt.FailureDecision(r.Failure)
+		if err != nil {
+			return zero, err
+		}
+		if decision.State == DecisionUnconfirmed {
+			return zero, decision.commandError(ErrDispatchUnconfirmed)
+		}
+		return zero, decision.commandError(r.Failure)
 	}
 	value, ok := r.ValueAs[T]()
 	if !ok {

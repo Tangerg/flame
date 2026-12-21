@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { type CapturedFile } from "@flame/component-sdk";
-import { type FlameClient } from "@flame/runtime-client";
+import { fileComponentRuntime, type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { InstalledFileComponent } from "@/features/plugins/ui/InstalledComponent";
@@ -18,7 +18,22 @@ export function visualFileRenderers(runtimeClient: () => FlameClient) {
         const lifetime = ctx.contributions.child(entry.id);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
         const File = ({ file, fallback }: { file: CapturedFile; fallback: ReactNode }) =>
-          createElement(InstalledFileComponent, { ...sources, file, fallback, entry: Markdown });
+          createElement(InstalledFileComponent, {
+            ...sources,
+            file,
+            fallback,
+            entry: ({ context: { component, signal, track }, locale }) =>
+              createElement(Markdown, {
+                context: {
+                  component,
+                  signal,
+                  track,
+                  file,
+                  runtime: fileComponentRuntime(sources.runtime, file.source),
+                },
+                locale,
+              }),
+          });
         lifetime.add(
           WORKSPACE_FILE_RENDERER,
           {

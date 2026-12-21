@@ -216,18 +216,11 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	shellStarted, steerSent := false, false
-	for event, eventErr := range events {
-		if eventErr != nil {
-			t.Fatal(eventErr)
-		}
-		change := event.Change
-		if change == nil || change.Info == nil {
-			continue
-		}
-		if last := change.Info.Current.Latest; last != nil && last.ID == started.RunID && last.Status == protocol.RunStatusFinished {
+	for view := range events {
+		if last := view.Info.Current.Latest; last != nil && last.ID == started.RunID && last.Status == protocol.RunStatusFinished {
 			break
 		}
-		if !slices.ContainsFunc(change.Items, func(item protocol.Item) bool {
+		if !slices.ContainsFunc(view.Items.Data, func(item protocol.Item) bool {
 			return item.RunID == started.RunID && item.State == protocol.ItemOpen && item.Body.Tool != nil && item.Body.Tool.Name == "shell"
 		}) {
 			continue
@@ -319,10 +312,7 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	t.Cleanup(cancel)
 
 	configDirectory := resolveLiveConfigDirectory(t)
-	workspace, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	workspace := disttest.TempDirectory(t)
 	dataDirectory := filepath.Join(disttest.TempDirectory(t), "runtime")
 	userHome := disttest.TempDirectory(t)
 	coordinationDirectory := disttest.TempDirectory(t)

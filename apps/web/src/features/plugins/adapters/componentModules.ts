@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, type ComponentType, type ReactNode } from "react";
 import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/sdk";
 import { parseJSON } from "@frame/sdk/json";
 import { connectRealm, type RealmSession, type RealmTransport, type Use } from "@frame/sdk/browser";
@@ -7,6 +7,7 @@ import {
   isErrorType,
   type BrowserUse,
   componentRuntime,
+  fileComponentRuntime,
   type FlameClient,
 } from "@flame/runtime-client";
 import {
@@ -35,7 +36,7 @@ import {
   type ComponentAcquisition,
   type SourceComponent,
 } from "@/features/plugins/adapters/NativeComponentMount";
-import { releaseComponent } from "./componentLifetime";
+import { acquireComponent, releaseComponent } from "./componentLifetime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export interface LoadedComponent {
@@ -281,8 +282,8 @@ export class ComponentModules {
               const view: SourceComponent = ({ instantiate, ...props }) => {
                 const Entry = isComponentDefinition(component)
                   ? instantiate(component, owner.signal)
-                  : (component as PluginComponent);
-                return createElement(Entry, props);
+                  : component;
+                return createElement(Entry as ComponentType<typeof props>, props);
               };
               return defineUnit({
                 id: unit.source.unitId,
@@ -437,37 +438,47 @@ export class ComponentModules {
       context: ComponentContext,
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
-      const idempotencyKey = crypto.randomUUID();
+      context.signal.throwIfAborted();
+      scope.abortSignal.throwIfAborted();
       const captured = this.#context(entry.scope, context);
+      const intent = Object.freeze({
+        ...request,
+        realmId: session.id,
+        context: captured,
+        ...(parent ? { parentUseId: parent.id } : {}),
+      });
       const use = await this.#bootstrap
         .run((owner) =>
-          runtime.acquireFrom(
-            (signal) => {
-              if (
-                this.#phase !== "active" ||
-                this.#rpc !== rpc ||
-                this.#addressDisplaced(generation)
-              )
-                throw new FrameError(
-                  "unavailable",
-                  "component admission requires the current Host control channel",
-                );
-              return rpc.client.host
-                .acquire(
-                  {
-                    ...request,
-                    realmId: session.id,
-                    context: captured,
-                    ...(parent ? { parentUseId: parent.id } : {}),
-                  },
-                  { credential, idempotencyKey, signal },
-                )
-                .then((result) => result.grant);
-            },
-            AbortSignal.any([owner, scope.abortSignal, context.signal]),
-          ),
+          runtime.acquireFrom(async (signal) => {
+            const admitted = await acquireComponent(
+              () => {
+                if (
+                  this.#phase !== "active" ||
+                  this.#rpc !== rpc ||
+                  this.#addressDisplaced(rpc.generation)
+                ) {
+                  throw new FrameError(
+                    "unavailable",
+                    "component admission requires its original Host channel",
+                  );
+                }
+                return rpc.client;
+              },
+              rpc.generation.storeNamespace,
+              intent,
+              credential,
+              signal,
+            );
+            return admitted.grant;
+          }, owner),
         )
         .catch((error: unknown) => {
+          if (
+            error instanceof FrameError &&
+            error.code === "reload_required" &&
+            this.#phase === "active"
+          )
+            this.#changePhase("reloadRequired");
           // The Host sees a cancelled setup. Only the browser can observe the retired module.
           if (this.#phase === "reloadRequired" && isErrorType(error, "binding_stale"))
             throw new FrameError(
@@ -501,7 +512,12 @@ export class ComponentModules {
         use.lifetime.cleanup(() => delegate.close());
         return {
           use,
-          runtime: componentRuntime(delegate),
+          ...(captured.scope === "file"
+            ? {
+                file: context.file!.source,
+                runtime: fileComponentRuntime(delegate, context.file!.source),
+              }
+            : { runtime: componentRuntime(delegate) }),
           reference: objects[0]!,
           contract,
           flush: () => runtime.flushProofs(),

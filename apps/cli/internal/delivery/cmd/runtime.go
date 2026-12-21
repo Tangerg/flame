@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -23,6 +24,7 @@ type RuntimeProfile interface {
 }
 
 type Runtime interface {
+	CommandStore() (*workbench.Store, error)
 	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
 	RetireCommand(context.Context, protocol.RetireCommandRequest, authoring.CommandID) (*protocol.Retirement, error)
 	PrepareStart(context.Context, authoring.RunStartParameters) (protocol.StartTarget, error)
@@ -45,7 +47,7 @@ type Runtime interface {
 	DeleteSession(context.Context, conversation.DeleteSession, mutation.Delivery) error
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
 	ListRuns(context.Context, conversation.RunQuery) (conversation.RunPage, error)
-	CancelRun(context.Context, conversation.CancelRun, mutation.Delivery) (protocol.Cancellation, error)
+	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
 	ListRules(context.Context, string) (protocol.RuleSet, error)
 	RemoveRule(context.Context, protocol.RemoveRuleRequest) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)

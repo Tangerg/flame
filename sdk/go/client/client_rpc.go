@@ -86,7 +86,7 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 		if result.Events == nil {
 			call.finish(body)
 		}
-		if dispatched && operation == commandOperation && err != nil && !knownTransportRefusal(err) && !errors.Is(err, ErrAcknowledgementUnknown) {
+		if dispatched && operation == commandOperation && result.Receipt == nil && err != nil && !RejectedBeforeDispatch(err) && !errors.Is(err, ErrAcknowledgementUnknown) {
 			err = errors.Join(ErrAcknowledgementUnknown, err)
 		}
 	}()
@@ -168,7 +168,7 @@ func (r *Client) checkRevision(ctx context.Context) error {
 
 func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CommandOptions) (*http.Request, error) {
 	name := meta.Name
-	body, err := encodeRemoteRequest(id, name, parameters, options)
+	body, err := protocol.EncodeRPCRequest(id, name, parameters, options)
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
@@ -253,14 +253,6 @@ func setOptionalHeader(headers http.Header, name, value string) {
 	}
 }
 
-func encodeRemoteRequest(id jsonrpc.ID, name string, parameters any, metadata protocol.CommandOptions) ([]byte, error) {
-	encoded, err := protocol.JoinRequest(parameters, metadata)
-	if err != nil {
-		return nil, err
-	}
-	return jsonrpc.EncodeMessage(&jsonrpc.Request{ID: id, Method: name, Params: encoded})
-}
-
 func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, parameters any, key, scope string) (protocol.OperationResult, error) {
 	message, err := protocol.DecodeRPCMessage(encoded)
 	if err != nil {
@@ -305,29 +297,17 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 		}
 		if request, ok := parameters.(protocol.CallPluginRequest); ok {
 			output, err := decision.PluginOutput(request.InvocationTarget)
-			if failure, ok := errors.AsType[protocol.Failure](err); ok {
-				return protocol.OperationResult{Receipt: receipt, Failure: failure}, nil
-			}
-			switch {
-			case err == nil:
-				return protocol.OperationResult{Value: output, Receipt: receipt}, nil
-			case errors.Is(err, protocol.ErrPluginRefused):
-				return protocol.OperationResult{Receipt: receipt, Failure: protocol.NewFailure(protocol.ErrPluginRefused, "the original provider refused the operation")}, nil
-			case errors.Is(err, protocol.ErrDispatchUnconfirmed):
-				return protocol.OperationResult{Receipt: receipt}, ErrAcknowledgementUnknown
-			default:
+			if errors.Is(err, protocol.ErrInvalidResponse) {
 				return protocol.OperationResult{}, invalidRemote("invalid plugin command decision")
 			}
+			return protocol.OperationResult{Value: output, Receipt: receipt}, err
 		}
 		value, err := decision.ResultValue()
-		if errors.Is(err, protocol.ErrOutcomeUnknown) {
-			return protocol.OperationResult{Receipt: receipt}, errors.Join(ErrAcknowledgementUnknown, err)
-		}
-		if failure, ok := errors.AsType[protocol.Failure](err); ok {
-			return protocol.OperationResult{Receipt: receipt, Failure: failure}, nil
+		if errors.Is(err, protocol.ErrInvalidResponse) {
+			return protocol.OperationResult{}, invalidRemote("invalid command outcome")
 		}
 		if err != nil {
-			return protocol.OperationResult{}, invalidRemote("invalid command outcome")
+			return protocol.OperationResult{Receipt: receipt}, err
 		}
 		response.Result = value
 	}
@@ -407,7 +387,8 @@ func decodeTransportError(response *http.Response, mediaType string, limit int) 
 	return failure
 }
 
-func knownTransportRefusal(err error) bool {
+// RejectedBeforeDispatch reports a verified HTTP admission refusal for this attempt only.
+func RejectedBeforeDispatch(err error) bool {
 	problem, ok := errors.AsType[*TransportError](err)
 	if !ok {
 		return false

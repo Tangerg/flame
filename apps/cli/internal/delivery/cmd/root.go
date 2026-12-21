@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -39,7 +39,6 @@ const (
 type Dependencies struct {
 	OpenRuntime   func(context.Context, settings.Runtime) (Runtime, error)
 	StartTerminal func(context.Context, TerminalRequest) error
-	OpenWorkbench func(target settings.Runtime, namespace string) (*workbench.Store, error)
 }
 
 type TerminalRequest struct {
@@ -52,8 +51,8 @@ type TerminalRequest struct {
 }
 
 type runtimeProvider struct {
-	open          func(context.Context, settings.Runtime) (Runtime, error)
-	openWorkbench func(settings.Runtime, string) (*workbench.Store, error)
+	open func(context.Context, settings.Runtime) (Runtime, error)
+
 	configuration *viper.Viper
 	prepare       func(*cobra.Command) error
 }
@@ -77,8 +76,8 @@ const (
 )
 
 func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Command, error) {
-	if dependencies.OpenRuntime == nil || dependencies.StartTerminal == nil || dependencies.OpenWorkbench == nil {
-		return nil, errors.New("cli: runtime, terminal and workbench factories are required")
+	if dependencies.OpenRuntime == nil || dependencies.StartTerminal == nil {
+		return nil, errors.New("cli: runtime and terminal factories are required")
 	}
 	if agentTransport == nil {
 		return nil, errors.New("cli: ACP transport is required")
@@ -97,7 +96,7 @@ func NewRoot(dependencies Dependencies, agentTransport acp.Transport) (*cobra.Co
 	}
 	provider := runtimeProvider{
 		configuration: v, prepare: prepare,
-		open: dependencies.OpenRuntime, openWorkbench: dependencies.OpenWorkbench,
+		open: dependencies.OpenRuntime,
 	}
 	root := newRootCommand(v, dependencies.StartTerminal, prepare)
 	configureRoot(v, root)
@@ -234,21 +233,6 @@ func resolveLocalDirectory(cmd *cobra.Command) (string, error) {
 		}
 	}
 	return canonicalWorkspacePath(cwd)
-}
-
-func (r runtimeProvider) workbench(namespace string) (*workbench.Store, error) {
-	configured, err := readSettings(r.configuration)
-	if err != nil {
-		return nil, err
-	}
-	authoring, err := r.openWorkbench(configured.Runtime, namespace)
-	if err != nil {
-		return nil, fmt.Errorf("open CLI workbench: %w", err)
-	}
-	if authoring == nil {
-		return nil, errors.New("workbench factory returned no authoring store")
-	}
-	return authoring, nil
 }
 
 func canonicalWorkspacePath(path string) (string, error) {

@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 
@@ -68,12 +67,11 @@ func (n schemaNode) properties() map[string]schemaNode {
 }
 
 func (n schemaNode) property(path string) (schemaNode, bool) {
-	segments := splitPath(path)
-	if len(segments) == 0 {
+	if !validTerminalPath(path) {
 		return schemaNode{}, false
 	}
 	current := n
-	for _, segment := range segments {
+	for segment := range jsontext.Pointer(path).Tokens() {
 		if !current.acceptsType(framevalue.SchemaTypeObject) {
 			return schemaNode{}, false
 		}
@@ -212,28 +210,21 @@ func (n schemaNode) required() []string {
 }
 
 func (n schemaNode) requireBound(prefix string, bound []string) error {
-	join := func(name string) string {
-		if prefix == "" {
-			return name
-		}
-		return prefix + "/" + name
-	}
+	join := func(name string) string { return string(jsontext.Pointer(prefix).AppendToken(name)) }
 	partial := func(path string) bool {
-		return slices.ContainsFunc(bound, func(value string) bool { return strings.HasPrefix(value, path+"/") })
+		return slices.ContainsFunc(bound, func(value string) bool {
+			return value != path && jsontext.Pointer(path).Contains(jsontext.Pointer(value))
+		})
 	}
 	for _, name := range n.required() {
 		if path := join(name); !slices.Contains(bound, path) && !partial(path) {
 			return fmt.Errorf("required input %q is not bound", path)
 		}
 	}
-	for name := range n.properties() {
+	for name, child := range n.properties() {
 		path := join(name)
 		if !partial(path) {
 			continue
-		}
-		child, ok := n.property(name)
-		if !ok {
-			return fmt.Errorf("input %q has no schema", path)
 		}
 		if err := child.requireBound(path, bound); err != nil {
 			return err

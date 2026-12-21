@@ -28,10 +28,10 @@ type sessionShells interface {
 
 func registerSessionShells(registry *Registry) {
 	missing, released := protocol.ErrNotFound, protocol.ErrOutputReleased
-	registry.query(MethodMeta{Name: sessionShellsList, GoName: "ListShells", Errors: []error{missing}}, (*Handler).ListShells)
-	registry.subscription(MethodMeta{Name: sessionShellsSubscribe, GoName: "WatchShell", Errors: []error{missing, released, protocol.ErrOffsetInvalid}}, (*Handler).WatchShell)
-	registerExternalCommand(registry, MethodMeta{Name: sessionShellsStop, GoName: "StopShell", Errors: []error{missing, released}}, (*Handler).stopShell)
-	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []error{missing, protocol.ErrShellRunning, protocol.ErrEffectUnresolved}}, (*Handler).releaseShell)
+	registry.query(MethodMeta{Name: sessionShellsList, GoName: "ListShells", Errors: []protocol.ProblemKind{missing}}, (*Handler).ListShells)
+	registry.subscription(MethodMeta{Name: sessionShellsSubscribe, GoName: "WatchShell", Errors: []protocol.ProblemKind{missing, released, protocol.ErrOffsetInvalid}}, (*Handler).WatchShell)
+	registerExternalCommand(registry, MethodMeta{Name: sessionShellsStop, GoName: "StopShell", Errors: []protocol.ProblemKind{missing, released}}, protocol.ErrOutcomeUnknown, (*Handler).stopShell)
+	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning}}, protocol.ErrEffectUnresolved, (*Handler).releaseShell)
 }
 
 func (s *Handler) shellSession(ctx context.Context, id string) (identity.SessionID, error) {
@@ -121,15 +121,14 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 			}
 			firstPage = false
 			if !page.HasMore {
-				if page.Exit != nil || err != nil {
+				if err != nil && page.Exit == nil && changed == nil {
+					yield(protocol.ShellEvent{}, protocol.NewFailure(protocol.ErrUnavailable, "shell output cannot be observed", err))
+					return
+				}
+				if page.Exit != nil {
 					final := presentShell(current)
 					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: data.Next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal}
-					if final.EndedAt != nil {
-						exit.EndedAt = *final.EndedAt
-					} else {
-						exit.EndedAt = time.Now().UTC()
-						exit.State = protocol.ShellLost
-					}
+					exit.EndedAt = page.Exit.EndedAt
 					if err != nil {
 						exit.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell output or process cleanup could not be confirmed").Problem())
 					}

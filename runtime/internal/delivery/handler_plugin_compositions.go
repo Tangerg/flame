@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -133,17 +132,11 @@ func presentRole(value plugins.Role) protocol.Role {
 	return row
 }
 func (s *Handler) ListRoles(ctx context.Context, in protocol.ListRolesRequest) (*protocol.Page[protocol.Role], error) {
-	size, err := pagination.PageSize(in.Limit)
+	rows, err := s.pluginBindings.Roles(ctx, in.Role)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	return frozenPage(ctx, s, BindingsRoles, in.Role, in.Cursor, size, func() ([]protocol.Role, error) {
-		rows, err := s.pluginBindings.Roles(ctx, in.Role)
-		if err != nil {
-			return nil, err
-		}
-		return presentAll(rows, presentRole), nil
-	})
+	return catalogPage(ctx, s, presentAll(rows, presentRole), BindingsRoles, in.PageQuery, in.Role, func(v protocol.Role) string { return v.Role })
 }
 func (s *Handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest, o atomicOutcome) error {
 	var selected plugin.ContributionSource
@@ -164,17 +157,11 @@ func presentComposition(row plugins.Composition) protocol.Composition {
 }
 
 func (s *Handler) ListCompositions(ctx context.Context, in protocol.ListCompositionsRequest) (*protocol.Page[protocol.Composition], error) {
-	size, err := pagination.PageSize(in.Limit)
+	rows, err := s.pluginBindings.ListCompositions(ctx, in.Contract)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	return frozenPage(ctx, s, BindingsCompositions, in.Contract, in.Cursor, size, func() ([]protocol.Composition, error) {
-		rows, err := s.pluginBindings.ListCompositions(ctx, in.Contract)
-		if err != nil {
-			return nil, err
-		}
-		return presentAll(rows, presentComposition), nil
-	})
+	return catalogPage(ctx, s, presentAll(rows, presentComposition), BindingsCompositions, in.PageQuery, in.Contract, func(v protocol.Composition) string { return v.Contract })
 }
 func (s *Handler) commitComposition(ctx context.Context, in protocol.ComposeRequest, o atomicOutcome) error {
 	members, err := parseBindingSources(in.Members)

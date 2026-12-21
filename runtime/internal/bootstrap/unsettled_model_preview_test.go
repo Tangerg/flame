@@ -25,7 +25,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	cfg.modelProviders = observationResolver{modelProviderAdapters: cfg.modelProviders}
 	host, api := buildProtocolRuntime(t, cfg, home)
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_failed_model_publication BEFORE UPDATE OF state ON model_invocations
-		WHEN NEW.state = 'failed' AND OLD.endpoint_json IS NULL
+		WHEN NEW.state = 'failed'
 		BEGIN SELECT RAISE(ABORT, 'failed model publication refused'); END`)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()

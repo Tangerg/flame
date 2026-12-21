@@ -61,36 +61,36 @@
       "contribution": "schedules-provider",
       "list": {
         "method": "flame.schedules/list.v2",
-        "rows": "rows",
-        "key": "id",
+        "rows": "/rows",
+        "key": "/id",
         "paging": {
-          "input": "cursor",
-          "output": "nextCursor"
+          "input": "/cursor",
+          "output": "/nextCursor"
         },
         "columns": [
           {
             "title": "Title",
-            "field": "title"
+            "field": "/title"
           },
           {
             "title": "Cron",
-            "field": "cron"
+            "field": "/cron"
           },
           {
             "title": "Time zone",
-            "field": "timeZone"
+            "field": "/timeZone"
           },
           {
             "title": "Next run",
-            "field": "nextRunAt"
+            "field": "/nextRunAt"
           },
           {
             "title": "Last run",
-            "field": "latestRun/firedAt"
+            "field": "/latestRun/firedAt"
           },
           {
             "title": "Workspace",
-            "field": "cwd"
+            "field": "/cwd"
           }
         ]
       },
@@ -101,7 +101,7 @@
           "method": "flame.schedules/create.v2",
           "target": "view",
           "input": {
-            "title": {
+            "/title": {
               "form": {
                 "title": "Title",
                 "default": {
@@ -109,12 +109,12 @@
                 }
               }
             },
-            "instructions": {
+            "/instructions": {
               "form": {
                 "title": "Instructions"
               }
             },
-            "cron": {
+            "/cron": {
               "form": {
                 "title": "Cron",
                 "default": {
@@ -122,7 +122,7 @@
                 }
               }
             },
-            "timeZone": {
+            "/timeZone": {
               "form": {
                 "title": "Time zone",
                 "default": {
@@ -130,7 +130,7 @@
                 }
               }
             },
-            "cwd": {
+            "/cwd": {
               "form": {
                 "title": "Workspace",
                 "default": {
@@ -138,7 +138,7 @@
                 }
               }
             },
-            "modelSelection/provider": {
+            "/modelSelection/provider": {
               "form": {
                 "title": "Provider",
                 "default": {
@@ -146,7 +146,7 @@
                 }
               }
             },
-            "modelSelection/model": {
+            "/modelSelection/model": {
               "form": {
                 "title": "Model",
                 "default": {
@@ -154,10 +154,10 @@
                 }
               }
             },
-            "modelSelection/reasoningEffort": {
+            "/modelSelection/reasoningEffort": {
               "value": ""
             },
-            "enabled": {
+            "/enabled": {
               "value": true
             }
           }
@@ -168,65 +168,65 @@
           "method": "flame.schedules/update.v2",
           "target": "row",
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             },
-            "expectedRevision": {
-              "row": "revision"
+            "/expectedRevision": {
+              "row": "/revision"
             },
-            "title": {
+            "/title": {
               "form": {
                 "title": "Title",
                 "default": {
-                  "row": "title"
+                  "row": "/title"
                 }
               }
             },
-            "instructions": {
+            "/instructions": {
               "form": {
                 "title": "Instructions",
                 "default": {
-                  "row": "instructions"
+                  "row": "/instructions"
                 }
               }
             },
-            "cron": {
+            "/cron": {
               "form": {
                 "title": "Cron",
                 "default": {
-                  "row": "cron"
+                  "row": "/cron"
                 }
               }
             },
-            "timeZone": {
+            "/timeZone": {
               "form": {
                 "title": "Time zone",
                 "default": {
-                  "row": "timeZone"
+                  "row": "/timeZone"
                 }
               }
             },
-            "cwd": {
+            "/cwd": {
               "form": {
                 "title": "Workspace",
                 "default": {
-                  "row": "cwd"
+                  "row": "/cwd"
                 }
               }
             },
-            "modelSelection/provider": {
+            "/modelSelection/provider": {
               "form": {
                 "title": "Provider",
                 "default": {
-                  "row": "modelSelection/provider"
+                  "row": "/modelSelection/provider"
                 }
               }
             },
-            "modelSelection/model": {
+            "/modelSelection/model": {
               "form": {
                 "title": "Model",
                 "default": {
-                  "row": "modelSelection/model"
+                  "row": "/modelSelection/model"
                 }
               }
             }
@@ -238,13 +238,13 @@
           "method": "flame.schedules/update.v2",
           "target": "row",
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             },
-            "expectedRevision": {
-              "row": "revision"
+            "/expectedRevision": {
+              "row": "/revision"
             },
-            "enabled": {
+            "/enabled": {
               "value": true
             }
           }
@@ -255,13 +255,13 @@
           "method": "flame.schedules/update.v2",
           "target": "row",
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             },
-            "expectedRevision": {
-              "row": "revision"
+            "/expectedRevision": {
+              "row": "/revision"
             },
-            "enabled": {
+            "/enabled": {
               "value": false
             }
           }
@@ -272,8 +272,8 @@
           "method": "flame.schedules/runNow.v2",
           "target": "row",
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             }
           }
         },
@@ -284,11 +284,11 @@
           "target": "row",
           "confirm": true,
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             },
-            "expectedRevision": {
-              "row": "revision"
+            "/expectedRevision": {
+              "row": "/revision"
             }
           }
         }

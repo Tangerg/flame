@@ -20,7 +20,11 @@ import type {
   PluginCommandInput,
   PluginCommandBinding,
 } from "./mutationJournal";
-import type { PendingRuntimeCommand, RuntimeCommandMethod } from "./mutationJournalEntry";
+import type {
+  PendingRuntimeCommand,
+  RuntimeCommandMethod,
+  ReviewIntent,
+} from "./mutationJournalEntry";
 import { requireCapabilities } from "./preflight";
 import type { DispatchPhase } from "./durableMutationJournal";
 import {
@@ -115,7 +119,7 @@ interface OriginalMutation {
 
 type MutationOpeningOptions = {
   signal?: AbortSignal;
-  reviewIntent?: string;
+  reviewIntent?: ReviewIntent;
 } & (
   | { original: OriginalMutation; requestedKey?: never }
   | { original?: undefined; requestedKey?: string }
@@ -165,13 +169,9 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     callOptions?: CommandCallOptions<WireResult<M>>,
   ) => {
     const prepared = checkRequest(method, params);
-    const idempotencyNamespace = reservation.authorizeDispatch();
+    const { namespace: idempotencyNamespace, delivery } = reservation.lookup();
     const owner = WIRE_METHOD_POLICY[method].idempotency;
-    if (
-      owner !== "ownerRun" &&
-      owner !== "ownerPlugin" &&
-      reservation.lookup().delivery !== "reserved"
-    ) {
+    if (owner !== "ownerRun" && owner !== "ownerPlugin" && delivery !== "reserved") {
       const lookup = await inspectCommand(
         callDirect,
         method,
@@ -180,7 +180,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
         callOptions?.signal,
       );
       if (lookup.state !== "absent") {
-        if (!lookup.decision) throw new MutationLookupError(lookup);
+        if (!lookup.decision) throw MutationLookupError.observed(lookup);
         return readMethodResult(
           method,
           decisionValue(lookup.decision),
@@ -189,9 +189,9 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
           lookup.receipt?.requestId,
         ) as WireResult<M>;
       }
-      // The lookup may race scope replacement or revocation of the local owner.
-      reservation.authorizeDispatch();
     }
+    // Retention bounds another dispatch, never observation of the original decision.
+    reservation.authorizeDispatch();
     let phase: DispatchPhase | undefined;
     try {
       return await client.call(method, prepared, {

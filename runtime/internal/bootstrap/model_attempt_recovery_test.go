@@ -63,12 +63,12 @@ func TestOpenModelAttemptCrashHelper(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, model)
 	switch point {
 	case beforeModelEndpoint:
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE INSERT ON model_invocations
-			WHEN NEW.endpoint_json IS NOT NULL AND NEW.run_id IS NOT NULL
+		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE INSERT ON model_attempts
+			WHEN NEW.run_id IS NOT NULL
 			BEGIN SELECT test_exit_model_attempt(); END`)
 	case afterModelResponse:
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_attempt BEFORE UPDATE OF state ON model_invocations
-			WHEN NEW.endpoint_json IS NULL AND NEW.state = 'completed'
+			WHEN NEW.state = 'completed'
 			BEGIN SELECT test_exit_model_attempt(); END`)
 	}
 	ctx := t.Context()

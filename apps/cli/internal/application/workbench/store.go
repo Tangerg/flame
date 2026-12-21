@@ -118,6 +118,7 @@ type Store struct {
 	queue             Queue
 	sessionDeletions  map[string]PendingSessionDeletion
 	installedCommands map[string]PendingInstalledCommand
+	activeWrites      map[authoring.CommandID]bool
 	closed            bool
 	closeErr          error
 }

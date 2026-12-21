@@ -42,7 +42,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		if previous {
 			return fmt.Errorf("%w: a directory change for %q is awaiting settlement", operation.ErrInProgress, intent.Change.Name)
 		}
-		_, claimed, err := m.receipts.Claim(tx, pending.Receipt)
+		_, claimed, err := m.receipts.Claim(tx, pending.Receipt, operation.WorkflowSettlement)
 		if err != nil {
 			return err
 		}

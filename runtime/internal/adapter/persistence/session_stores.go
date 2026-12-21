@@ -94,6 +94,12 @@ func (s *SessionStore) readOpening(ctx context.Context, id identity.SessionID, i
 		return err
 	}
 	info.CatalogEntry = entry
+	if !entry.Session.Project().IsZero() {
+		info.Project, err = s.db.sessionProject(ctx, id)
+		if err != nil {
+			return err
+		}
+	}
 	var operationID string
 	err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT
 			coalesce((SELECT operation_id FROM pending_workspace_mutations WHERE session_id=?),''),
@@ -121,6 +127,9 @@ func (s *SessionStores) readInfo(tx context.Context, id identity.SessionID) (ses
 		return info, err
 	}
 	var err error
+	if err := s.db.connection(tx).QueryRowContext(tx, `SELECT count(*) FROM session_annotations WHERE session_id=?`, id).Scan(&info.AnnotationCount); err != nil {
+		return info, err
+	}
 	info.Policy, err = s.modes.Policy(tx, id)
 	if err != nil {
 		return info, err
@@ -407,6 +416,9 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 		return err
 	}
 	sessionID := replacement.State().ID()
+	if _, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM staged_content WHERE session_id=?`, sessionID.String()); err != nil {
+		return err
+	}
 	prior, _ := replacement.Expected()
 	defaults := replacement.State().Defaults()
 	defaults.Version = prior.Defaults().Version

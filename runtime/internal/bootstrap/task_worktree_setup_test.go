@@ -149,7 +149,17 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 	existing := r.must(delivery.TaskWorktreesCreate, request, fixtureCommandKey("existing-task")).(*protocol.TaskTree)
 	setup := holdTaskSetup(t, r, request, git, "task-with-canceled-setup")
 	setup.cancel()
-	<-setup.result
+	result := <-setup.result
+	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) || result.Receipt == nil || result.Receipt.Key != setup.key {
+		t.Fatalf("ending observation lost the admitted setup: %+v", result)
+	}
+	lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: setup.key}, "").(*protocol.CommandLookup)
+	if lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionPending {
+		t.Fatalf("observer cancellation stopped an admitted writer: %+v", lookup)
+	}
+
+	// Runtime shutdown, unlike cancellation of one observer, interrupts setup.
+	r = reopenPluginRuntime(t, r, &cfg)
 
 	list := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
 	if len(list.Data) != 2 {

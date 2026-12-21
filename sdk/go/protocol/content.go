@@ -3,7 +3,13 @@ package protocol
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"mime"
+	"strconv"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 //flame:enum
@@ -45,6 +51,21 @@ type Upload struct {
 	Scope, Key, Name, MediaType string
 	Purpose                     ContentPurpose
 	Data                        []byte
+}
+
+// Intent describes the bytes before the store assigns a reference and expiry.
+func (upload Upload) Intent() (Content, error) {
+	media, params, err := mime.ParseMediaType(upload.MediaType)
+	name := upload.Name
+	if err != nil || !strings.Contains(media, "/") || strings.Contains(media, "*") ||
+		!utf8.ValidString(name) || len(name) > 255 || strings.ContainsAny(name, `/\:`) || name == "." || name == ".." || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return Content{}, InvalidParameters(errors.New("invalid upload metadata"))
+	}
+	return Content{Purpose: upload.Purpose, MediaType: mime.FormatMediaType(media, params), Name: name, SHA256: ContentDigest(upload.Data), Bytes: strconv.Itoa(len(upload.Data))}, nil
+}
+
+func (content Content) MatchesUpload(intent Content) bool {
+	return content.Ref != "" && content.SHA256 == intent.SHA256 && content.Purpose == intent.Purpose && content.Name == intent.Name && content.Bytes == intent.Bytes && content.MediaType == intent.MediaType
 }
 
 func ContentDigest(data []byte) string {

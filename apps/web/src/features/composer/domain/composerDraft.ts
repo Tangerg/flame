@@ -7,7 +7,8 @@ import {
   type ImageReadResult,
 } from "./draft";
 
-type DraftImage = ComposerImageAttachment & { readonly kind: "image" };
+type DraftImage = ComposerImageAttachment & { readonly kind: "image"; readonly revision?: string };
+type FileAttachment = DraftFile & { readonly id: string; readonly revision?: string };
 type DraftReference = ComposerDraftReference & { readonly kind: "reference" };
 export interface DraftTextAttachment {
   readonly kind: "text";
@@ -16,9 +17,14 @@ export interface DraftTextAttachment {
   readonly text: string;
 }
 
-export type DurableDraftAttachment = DraftReference | DraftTextAttachment;
-export type ComposerAttachment =
-  DurableDraftAttachment | DraftImage | (DraftFile & { readonly id: string });
+export type DurableDraftAttachment =
+  | DraftReference
+  | DraftTextAttachment
+  | ((Extract<DraftImage, { status: "ready" }> | FileAttachment) & {
+      readonly revision: string;
+      readonly data: string;
+    });
+export type ComposerAttachment = DraftReference | DraftTextAttachment | DraftImage | FileAttachment;
 
 export interface DurableComposerDraft {
   readonly content: DraftContent;
@@ -31,7 +37,10 @@ function textAttachment(text: string, revision: string, id = revision): DraftTex
 }
 
 const durable = (part: ComposerAttachment): part is DurableDraftAttachment =>
-  part.kind === "text" || part.kind === "reference";
+  part.kind === "text" ||
+  part.kind === "reference" ||
+  (part.revision !== undefined &&
+    (part.kind === "attachment" ? part.data !== undefined : part.status === "ready"));
 const isImage = (part: ComposerAttachment): part is DraftImage => part.kind === "image";
 
 function sameDurableParts(
@@ -83,7 +92,11 @@ export class ComposerDraft {
     return ComposerDraft.EMPTY;
   }
 
-  static fromInput(input: DraftPart[], newId: () => string): ComposerDraft {
+  static fromInput(
+    input: DraftPart[],
+    newId: () => string,
+    checkpointMedia = false,
+  ): ComposerDraft {
     let editor: DraftContent | undefined;
     const before: ComposerAttachment[] = [];
     const after: ComposerAttachment[] = [];
@@ -98,7 +111,9 @@ export class ComposerDraft {
           side.push({ kind: "reference", label: part.label, text: part.text, id: newId() });
           break;
         case "attachment":
-          side.push({ ...part, id: newId() });
+          if (checkpointMedia && part.data === undefined)
+            throw new Error("recovered attachment data is missing");
+          side.push({ ...part, id: newId(), revision: checkpointMedia ? newId() : undefined });
           break;
         case "image":
           side.push({
@@ -107,6 +122,7 @@ export class ComposerDraft {
             kind: "image",
             mime: part.mime,
             data: part.data,
+            revision: checkpointMedia ? newId() : undefined,
             id: newId(),
             status: "ready",
           });

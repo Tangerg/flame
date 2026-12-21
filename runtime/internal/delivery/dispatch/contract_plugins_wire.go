@@ -119,6 +119,7 @@ func registerPluginValues(s *Shapes) {
 		{GoType: typeOf[protocol.PluginPoint](), Constraints: []FieldConstraint{nonEmpty("contract"), declared("id")}},
 		{GoType: typeOf[protocol.PluginPointValue](), Constraints: []FieldConstraint{nonEmpty("contract"), declared("id")}},
 		{GoType: typeOf[protocol.ResolvePluginPointRequest](), Constraints: []FieldConstraint{declared("pointId"), nonEmpty("target.scope"), nonEmpty("target.reference")}},
+		{GoType: typeOf[protocol.ComponentRef](), Constraints: []FieldConstraint{declared("componentId"), {Field: "contextDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.ReleaseID](), Constraints: []FieldConstraint{installation, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.Source](), Constraints: []FieldConstraint{installation, declared("contributionId"), nonEmpty("contract"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
 		{GoType: typeOf[protocol.PluginRequirement](), Constraints: []FieldConstraint{declared("id"), nonEmpty("contract")}},
@@ -136,7 +137,6 @@ func registerPluginValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginCallFailure](), Constraints: []FieldConstraint{
 		{Field: "code", Kind: ConstraintNonEmpty},
 		{Field: "code", Kind: ConstraintMaxLength, Limit: protocol.MaximumPluginFailureCodeCharacters},
-		{Field: "message", Kind: ConstraintNonEmpty},
 	}})
 
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginStreamEvent](), Rules: []ConditionalRule{

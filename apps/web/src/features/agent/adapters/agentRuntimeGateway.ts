@@ -13,6 +13,8 @@ import {
   type AgentRuntimeGateway,
   type SessionLocation,
   type AgentSessionCreation,
+  type PendingHistoryAction,
+  type RecoveredOpening,
   type AgentOpeningCommand,
   type AgentSteerInput,
   type AgentUnresolvedSteer,
@@ -20,8 +22,8 @@ import {
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { pendingInput, stageInput, openingDraft } from "./runtimeContent";
 import {
-  recoveredCommandBelongs,
   runtimeSessionMaterial,
+  type SessionPages,
   runtimeHistory,
   unresolvedOpening,
   unresolvedSteer,
@@ -29,6 +31,7 @@ import {
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { readRuntimeSessionSummary } from "@/features/agent/adapters/runtimeSessionSummary";
 
+import { RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
 type CreateSessionMutation = ReturnType<FlameClient["sessions"]["create"]>;
 
 async function workspaceIdentity(client: FlameClient, location: SessionLocation): Promise<string> {
@@ -43,8 +46,48 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     private readonly runtimeClient: () => FlameClient,
     private readonly sharedMaterial: AgentSharedMaterial,
     private readonly commands: AgentCommands,
-  ) {}
+  ) {
+    this.runOpenings = new RuntimeRunOpenings(runtimeClient);
+  }
+  readonly runOpenings: RuntimeRunOpenings;
 
+  async startInWorkspace(
+    ...[workspaceId, input, options]: Parameters<AgentRuntimeGateway["startInWorkspace"]>
+  ) {
+    let original: RunStartRecovery | undefined;
+    try {
+      const started = await this.runOpenings.start(
+        { kind: "new", opening: { workspaceId } },
+        input,
+        options,
+        (command) => {
+          original = command;
+        },
+      );
+      return { status: "accepted" as const, sessionId: started.sessionId };
+    } catch (error) {
+      if (!original || !mutationSettlementIsUnknown(error)) throw error;
+      return { status: "unknown" as const, idempotencyKey: original.idempotencyKey };
+    }
+  }
+
+  pendingStarts() {
+    const client = this.runtimeClient();
+    return client.runs.pendingStarts().map((command) => ({
+      key: command.idempotencyKey,
+      workspaceId: command.workspaceId,
+      summary: command.input
+        .find((block) => block.kind === "text")
+        ?.text.trim()
+        .slice(0, 80),
+      recover: async () => {
+        if (client !== this.runtimeClient()) throw new Error("The active Runtime changed");
+        return (await this.#sessionMutations.settle(command.retry)).sessionId;
+      },
+    }));
+  }
+
+  readonly #pages: SessionPages = new WeakMap();
   #sessionMutations = createMutationSettler();
   async createSession(input: Parameters<AgentRuntimeGateway["createSession"]>[0]) {
     const client = this.runtimeClient();
@@ -179,19 +222,16 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
 
   async forkSession(input: Parameters<AgentRuntimeGateway["forkSession"]>[0]) {
     const client = this.runtimeClient();
-    const boundary = input.fromRunId
-      ? { position: "through" as const, runId: input.fromRunId }
-      : { position: "latest" as const };
-    const recover = client.history.pendingFork({
-      sessionId: input.sessionId,
-      boundary,
-      newTask: !!input.review?.worktree,
-    });
-    if (recover) return (await this.#sessionMutations.settle(recover)).session.id;
     const review =
       input.review ??
       (await this.#previewFork(input.sessionId, input.fromRunId, false, input.expectedWorkspaceId));
-    if (review.proposal.sessionId !== input.sessionId)
+    if (
+      review.proposal.kind !== "fork" ||
+      review.proposal.sessionId !== input.sessionId ||
+      (input.expectedWorkspaceId &&
+        review.proposal.destination?.workspaceId !== input.expectedWorkspaceId) ||
+      review.proposal.boundary.runId !== input.fromRunId
+    )
       throw new Error("the fork review belongs to another session");
     const fork = await this.#sessionMutations.settle((signal) =>
       client.history.fork(review, signal),
@@ -206,7 +246,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     try {
       // Observe receipts before reading material so the transcript and all Run
       // states reflect one Runtime snapshot taken after those observations.
-      const commands = await client.runs.recoverCommands(signal);
+      const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
       const snapshot =
         baseline && commands.length === 0
@@ -214,13 +254,18 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           : await client.sessions.snapshot({ sessionId: sid }, signal);
       if (snapshot.info.card.session.id !== sessionId)
         throw new Error("snapshot belongs to a different session");
-      const material = await runtimeSessionMaterial(client, this.sharedMaterial, snapshot, signal);
+      const material = await runtimeSessionMaterial(
+        client,
+        this.sharedMaterial,
+        snapshot,
+        signal,
+        this.#pages,
+      );
       const unresolvedOpenings: AgentOpeningCommand[] = [];
       const retiredSteers: AgentSteerInput[] = [];
       const unresolvedSteers: AgentUnresolvedSteer[] = [];
       const acknowledge: Array<() => void> = [];
       for (const command of commands) {
-        if (!recoveredCommandBelongs(command, sessionId)) continue;
         const { observation } = command;
         if (observation.type === "recorded") {
           acknowledge.push(observation.acknowledge);
@@ -279,48 +324,136 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return report.totals;
   }
 
+  subscribePending(notify: () => void) {
+    return this.runtimeClient().commands.subscribePending(notify);
+  }
+
+  pendingHistory(sessionId: string): PendingHistoryAction[] {
+    const client = this.runtimeClient();
+    const forks = client.history
+      .pendingForks(sessionId)
+      .flatMap<PendingHistoryAction>((original) => {
+        const { intent } = original;
+        if (intent.kind !== "fork") return [];
+        return [
+          {
+            kind: "fork",
+            key: original.idempotencyKey,
+            historyId: intent.historyId,
+            runId: intent.boundary.runId,
+            workspaceId: intent.workspaceId,
+            recover: async () => {
+              const result = await this.#sessionMutations.settle(original.recover);
+              if (
+                result.source.sessionId !== sessionId ||
+                result.source.historyId !== intent.historyId
+              )
+                throw new Error("Fork returned another source");
+              return { forkedId: result.session.id };
+            },
+          },
+        ];
+      });
+    const rollbacks = client.history
+      .pendingRollbacks(sessionId)
+      .flatMap<PendingHistoryAction>((original) => {
+        const { intent } = original;
+        if (intent.kind !== "rollback") return [];
+        return [
+          {
+            kind: "rollback",
+            key: original.idempotencyKey,
+            historyId: intent.historyId,
+            scope: intent.scope,
+            runId: intent.boundary.runId,
+            recover: async () => {
+              const result = await this.#sessionMutations.settle(original.recover);
+              return this.#rollbackOpening(
+                client,
+                result,
+                sessionId,
+                intent.historyId,
+                intent.boundary.runId,
+                undefined,
+                intent.handoff ? original.acknowledge : undefined,
+              );
+            },
+          },
+        ];
+      });
+    return [...forks, ...rollbacks];
+  }
+
   async rollbackSession({
     sessionId,
     historyId,
     runId,
     openingItemId,
     scope,
+    handoff,
   }: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
     const client = this.runtimeClient();
-    const source = { sessionId, boundary: { position: "before" as const, runId }, scope };
-    const recover = client.history.pendingRollback(source);
-    const commit = async () => {
-      if (recover) return this.#sessionMutations.settle(recover);
-      const review = await client.history.preview({
-        ...source,
-        kind: "rollback",
-        historyId:
-          historyId ?? (await client.sessions.get(asSessionId(sessionId))).card.session.historyId,
-      });
-      if (
-        scope !== "files" &&
-        openingItemId !== undefined &&
-        review.openingItemId !== openingItemId
-      )
-        return null;
-      return this.#sessionMutations.settle((signal) => client.history.rollback(review, signal));
-    };
-    const result = await commit();
-    if (!result) return null;
-    if (result.maintenance.sessionId !== sessionId || result.maintenance.state !== "committed")
-      throw new Error("unexpected history operation");
-    if (!result.draft) return { recovered: !!recover };
+    const originalHistory =
+      historyId ?? (await client.sessions.get(asSessionId(sessionId))).card.session.historyId;
+    const review = await client.history.preview({
+      sessionId,
+      historyId: originalHistory,
+      kind: "rollback",
+      scope,
+      boundary: { position: "before", runId },
+    });
+    if (scope !== "files" && openingItemId !== undefined && review.openingItemId !== openingItemId)
+      return null;
+    let key: string | undefined;
+    const result = await this.#sessionMutations.settle(
+      (signal) => client.history.rollback(review, signal, handoff ? "composer" : undefined),
+      {
+        onCommand: (command) => {
+          key = command.idempotencyKey;
+        },
+      },
+    );
+    const delivery = handoff
+      ? client.history.pendingRollbacks(sessionId).find((command) => command.idempotencyKey === key)
+      : undefined;
+    if (handoff && !delivery) throw new Error("Missing rollback handoff");
+    return this.#rollbackOpening(
+      client,
+      result,
+      sessionId,
+      originalHistory,
+      runId,
+      openingItemId,
+      delivery?.acknowledge,
+    );
+  }
+
+  async #rollbackOpening(
+    client: FlameClient,
+    result: Awaited<ReturnType<FlameClient["history"]["rollback"]>>,
+    sessionId: string,
+    historyId: string,
+    runId?: string,
+    openingItemId?: string,
+    acknowledge?: () => void,
+  ): Promise<RecoveredOpening> {
+    if (
+      result.maintenance.sessionId !== sessionId ||
+      result.maintenance.priorHistoryId !== historyId ||
+      result.maintenance.state !== "committed"
+    )
+      throw new Error("Unexpected history operation");
+    if (!acknowledge || !result.draft) {
+      acknowledge?.();
+      return {};
+    }
     const draft = result.draft;
     if (
       draft.runId !== runId ||
       (openingItemId !== undefined && draft.openingItemId !== openingItemId)
     )
-      throw new Error("rollback returned an unrelated opening");
-    return {
-      draftId: draft.id,
-      userInput: await openingDraft(client, draft.blocks),
-      recovered: !!recover,
-    };
+      throw new Error("Rollback returned an unrelated opening");
+    return { draftId: draft.id, userInput: await openingDraft(client, draft.blocks), acknowledge };
   }
 
   async prepareSteer(
@@ -366,6 +499,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
 
   dispose(): void {
+    this.runOpenings.dispose();
     this.#sessionMutations.dispose();
   }
 }

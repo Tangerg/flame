@@ -1,18 +1,33 @@
-import { watchCatalog, nextInvalidation, within } from "./observation";
+import { MemoryMutationStorage } from "./mutationStorage";
+import {
+  watchCatalog,
+  nextInvalidation,
+  within,
+  sessionKey,
+  runKey,
+  awaitRun,
+} from "./observation";
 
 import { readComponentModule, openComponentRealm } from "./componentRealm";
-import { cp, readFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
 import {
   RpcStreamError,
+  createFlameClient,
+  createHttpTransport,
   mutationSettlementIsUnknown,
   type PluginCommandChange,
   type PluginRecoveryResolution,
 } from "@flame/runtime-client";
-import { HTTP_HEADERS, type RealmOpened, type PackageSource } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  type RealmOpened,
+  type Use,
+  type PackageSource,
+} from "@flame/runtime-client/wire";
 import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
@@ -27,6 +42,103 @@ import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   const fixture = useRuntimeFixture("plugins", { packages: "all" });
+
+  it("revalidates catalog membership, projection and operations when a package is disabled", async () => {
+    const { plugins } = fixture.client;
+    const enabled = await plugins.list({ enabled: true, limit: 1 });
+    const all = await plugins.list({ limit: 1 });
+    const installation = await fixture.packageNamed("flame.schedules");
+    expect(installation.id).not.toBe(enabled.items[0]?.id);
+    expect(installation.id).not.toBe(all.items[0]?.id);
+    if (!enabled.next || !all.next) throw new Error("missing continuation");
+    const provider = installation.release.contributions.find(
+      ({ id }) => id === "schedules-provider",
+    )!;
+    const { source } = provider;
+    const request = {
+      source,
+      operation: "flame.schedules/list.v2",
+      target: { scope: "installation", reference: installation.id },
+      input: { limit: 1 },
+    };
+    const document = () => plugins.contract({ source });
+    const initial = (await document()).signatures!.find(
+      ({ operation }) => operation.name === request.operation,
+    )!.operation;
+    expect(initial.callable).toBe(true);
+    await plugins.call(request);
+    const disabled = await plugins.setEnabled({
+      ...installationTarget(installation),
+      enabled: false,
+    });
+    try {
+      const remaining = await plugins
+        .list({ enabled: true, cursor: enabled.next })
+        .autoPagingToArray();
+      expect(remaining.some(({ id }) => id === installation.id)).toBe(false);
+      const unfiltered = await plugins.list({ cursor: all.next }).autoPagingToArray();
+      expect(unfiltered.find(({ id }) => id === installation.id)).toMatchObject({
+        enabled: false,
+        version: disabled.version,
+      });
+      const signatures = (await document()).signatures!;
+      expect(signatures.length).toBeGreaterThan(0);
+      for (const { operation } of signatures) {
+        expect(operation).toMatchObject({
+          callable: false,
+          budget: { availability: "unavailable", reason: "plugin_unavailable" },
+        });
+      }
+      await expect(plugins.call(request)).rejects.toMatchObject({
+        data: { code: "plugin_unavailable" },
+      });
+    } finally {
+      await plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+    }
+    expect(
+      (await document()).signatures!.find(({ operation }) => operation.name === request.operation)
+        ?.operation,
+    ).toEqual(initial);
+  }, 30000);
+
+  it("delivers the advertised input budget including escapes and rejects one excess byte before dispatch", async () => {
+    const installed = await fixture.packageNamed("flame.schedules");
+    const { source, operations } = installed.release.contributions.find(
+      ({ id }) => id === "schedules-provider",
+    )!;
+    const operation = "flame.schedules/delete.v3";
+    const { budget } = operations.find((entry) => entry.name === operation)!;
+    expect(budget.availability).toBe("restricted");
+    const target = { scope: "installation", reference: installed.id };
+    const send = async (size: number, commandKey: string) => {
+      const input = { id: "", expectedRevision: 1 };
+      const count = size - JSON.stringify(input).length;
+      input.id = "\\".repeat(Math.floor(count / 2)) + "x".repeat(count % 2);
+      expect(Buffer.byteLength(JSON.stringify(input))).toBe(size);
+      return (
+        await fixture.postRPC("plugins.call", { source, target, operation, input }, { commandKey })
+      ).json();
+    };
+    const key = crypto.randomUUID();
+    const delivered = await send(budget.requestBytes, key);
+    expect(delivered).toMatchObject({
+      result: {
+        state: "failed",
+        failure: { code: "plugin_refused", plugin: { source, operation } },
+      },
+    });
+    expect(delivered).toHaveProperty(
+      "result",
+      (await fixture.client.commands.get({ key })).decision,
+    );
+    const excessive = crypto.randomUUID();
+    expect(await send(budget.requestBytes + 1, excessive)).toMatchObject({
+      error: { data: { code: "operation_limited" } },
+    });
+    expect(await fixture.client.commands.get({ key: excessive })).toMatchObject({
+      state: "absent",
+    });
+  }, 30000);
 
   it("discloses native sandbox signatures without granting host execution", async () => {
     const sandbox = await fixture.packageNamed("flame.sandbox");
@@ -152,9 +264,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     );
     const workspaceViews = releases
       .flatMap((item) => item.components)
-      .filter((entry) => entry.placement === "workspaceView" && entry.scope === "workspace");
+      .filter((entry) => entry.placement === "workspaceView");
     for (const role of ["files", "worktrees", "diff"]) {
-      expect(workspaceViews.filter((view) => view.material === role)).toHaveLength(1);
+      expect(workspaceViews.filter((view) => view.material === role)).toMatchObject([
+        { scope: role === "worktrees" ? "client" : "workspace" },
+      ]);
     }
     const defaultTrajectory = packages.find((item) => item.selected.name === "flame.trajectory")!;
     const original = await fixture.client.plugins.setEnabled({
@@ -326,6 +440,195 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       messages,
     });
   }, 30_000);
+
+  it("grants a renderer only its reviewed file and exact version", async () => {
+    const installed = await fixture.packageNamed("flame.file-renderers");
+    const entry = installed.release.components.find(({ id }) => id === "markdown")!;
+    const asset = { ...releaseID(installed), componentId: entry.id, path: entry.entry };
+    const path = "review.md";
+    const workspaceId = fixture.workspaceId;
+    const location = join(await fixture.workspacePath(workspaceId), path);
+    await writeFile(location, "reviewed file version");
+    const read = { workspaceId, path, mode: "raw" as const };
+    const owner = await fixture.client.files.read(read);
+    const context = { scope: "file" as const, workspaceId, path, version: owner.version };
+    const file = await openComponentRealm(fixture, asset, context);
+    try {
+      const { delegated, client } = file;
+      expect(delegated.actor.contextDigest).toBeTruthy();
+      expect([...delegated.methods].sort()).toEqual(["files.read", "runtime.describe"]);
+      const headers = {
+        [HTTP_HEADERS.scope]: delegated.scope,
+        [HTTP_HEADERS.use]: file.use,
+        [HTTP_HEADERS.realmCredential]: file.credential,
+      };
+      const refused = await fixture.postRPC("files.list", { workspaceId, directory: "" }, headers);
+      expect(await refused.json()).toMatchObject({
+        error: { data: { code: "audience_forbidden" } },
+      });
+      for (const input of [
+        read,
+        { ...read, path: "different.md", version: owner.version },
+        { ...read, version: "another" },
+      ]) {
+        const result = await fixture.postRPC("files.read", input, headers);
+        expect(await result.json()).toMatchObject({ error: { data: { code: "path_forbidden" } } });
+      }
+      const delegatedFile = await client.files.read({ ...read, version: owner.version });
+      expect(new TextDecoder().decode(await client.content.read(delegatedFile.file!))).toBe(
+        "reviewed file version",
+      );
+      await expect(client.content.read(owner.file!)).rejects.toMatchObject({ status: 410 });
+      await writeFile(location, "replacement");
+      await expect(client.files.read({ ...read, version: owner.version })).rejects.toThrow();
+      await expect(client.content.read(delegatedFile.file!)).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await file.close();
+    }
+  }, 30000);
+
+  it("retains the delegated author and original redacted evidence after a component closes", async () => {
+    const { client } = fixture;
+    const installed = await fixture.packageNamed("flame.feedback");
+    const entry = installed.release.components.find(({ id }) => id === "rate-response")!;
+    const asset = { ...releaseID(installed), componentId: entry.id, path: entry.entry };
+    const started = await client.runs.start({
+      target: { kind: "new", opening: { workspaceId: fixture.workspaceId } },
+      input: [{ kind: "text", text: "E2E_USAGE check the actual delegated author." }],
+    });
+    await awaitRun(client, started);
+    const item = (await client.items.list({ ...runKey(started), kind: ["assistant"] })).items[0]!;
+    const feedback = item.feedback!;
+    const target = {
+      ...sessionKey(started),
+      target: feedback.ref,
+      digest: feedback.digest,
+      source: feedback.sources[0]!,
+    };
+    const request = { ...target, payload: { rating: "positive", text: "retained by source" } };
+    const storage = new MemoryMutationStorage();
+    const context = { scope: "session" as const, ...sessionKey(started) };
+    const author = await openComponentRealm(fixture, asset, context, {
+      mutationStorage: storage,
+      fetch: async (url, init) => {
+        const response = await fetch(url, init);
+        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "feedback.record")
+          return response;
+        const body = await response.json();
+        expect(body).toHaveProperty("result.value.id", expect.any(String));
+        throw new Error("lost the delegated reply after commit");
+      },
+    });
+    const command = author.client.feedback.record(request);
+    try {
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+    } finally {
+      await author.close();
+    }
+    const trace = await client.trajectory.list({
+      ...sessionKey(started),
+      kind: "item",
+      itemId: item.id,
+    });
+    const [note] = trace.items[0]!.annotations;
+    expect(note?.author).toEqual(author.delegated.actor);
+    await expect(
+      client.feedback.record({ ...request, supersedesId: note!.id }),
+    ).rejects.toMatchObject({ data: { code: "source_changed" } });
+    const other = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const unrelated = await openComponentRealm(
+      fixture,
+      asset,
+      {
+        scope: "session",
+        sessionId: other.card.session.id,
+        historyId: other.card.session.historyId,
+      },
+      { mutationStorage: storage },
+    );
+    try {
+      expect(unrelated.delegated.scope).not.toBe(author.delegated.scope);
+      expect(unrelated.client.runtime.pendingCommands()).toEqual([]);
+      await expect(
+        unrelated.client.commands.get({ key: command.idempotencyKey }),
+      ).resolves.toMatchObject({ state: "absent" });
+    } finally {
+      await unrelated.close();
+    }
+    const disabled = await client.plugins.setEnabled({
+      ...installationTarget(installed),
+      enabled: false,
+    });
+    const host = createFlameClient(
+      createHttpTransport({ baseUrl: fixture.baseUrl, localToken: fixture.localToken }),
+      { capabilities: () => fixture.discovery, mutationStorage: storage },
+    );
+    try {
+      const pending = host.componentCommands.pending();
+      expect(pending).toHaveLength(1);
+      const original = pending[0]!;
+      expect(original).toMatchObject({
+        method: "feedback.record",
+        idempotencyKey: command.idempotencyKey,
+        namespace: author.delegated.scope,
+      });
+      await expect(
+        host.commands.get({ component: original.component, key: original.idempotencyKey }),
+      ).rejects.toMatchObject({ data: { code: "lookup_forbidden" } });
+      const { evidence, acknowledge } = await original.check();
+      expect(evidence).toMatchObject({
+        state: "accepted",
+        outcome: "done",
+        body: { state: "redacted" },
+        receipt: { scope: author.delegated.scope, key: command.idempotencyKey },
+      });
+      expect(evidence).not.toHaveProperty("decision");
+      expect(JSON.stringify(evidence)).not.toContain(note!.id);
+      expect(acknowledge).toBeDefined();
+      acknowledge!();
+      expect(host.componentCommands.pending()).toEqual([]);
+    } finally {
+      await host.close();
+      await client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
+    }
+  }, 30000);
+
+  it("reattaches the accepted component Use when its first grant response is lost", async () => {
+    const panel = await fixture.packageNamed("flame.schedules");
+    const component = panel.release.components.find(({ id }) => id === "schedules")!;
+    const keys: (string | null)[] = [];
+    let accepted: string | undefined;
+    const host = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire") return response;
+      keys.push(rpcCommandKey(init?.body));
+      if (keys.length !== 1) return response;
+      accepted = ((await response.json()) as { result: { value: Use } }).result.value.grant.id;
+      throw new Error("lost grant after host admission");
+    });
+    try {
+      const live = await openComponentRealm(
+        fixture,
+        { ...releaseID(panel), componentId: component.id, path: component.entry },
+        { scope: "client", clientId: crypto.randomUUID() },
+        { host },
+      );
+      try {
+        expect(keys).toEqual([expect.any(String), keys[0]]);
+        expect(live.use).toBe(accepted);
+        const evidence = await host.commands.get({ key: keys[0]! });
+        expect(evidence).toMatchObject({
+          state: "accepted",
+          body: { state: "redacted", refs: [{ type: "Use", id: accepted }] },
+        });
+        expect(evidence).not.toHaveProperty("decision");
+      } finally {
+        await live.close();
+      }
+    } finally {
+      await host.close();
+    }
+  }, 30000);
 
   it("recovers a lost browser realm acknowledgement through its original operation", async () => {
     const { events } = await watchCatalog(fixture.client, { topics: [{ name: "components" }] });

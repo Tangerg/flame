@@ -9,7 +9,7 @@ const planGet Name = "plans.get"
 func registerPlan(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: planGet, GoName: "GetPlan",
-		ResultNullable: true, Errors: []error{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrPlanUnavailable},
+		ResultNullable: true, Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrPlanUnavailable},
 		CapabilityRules: requires(protocol.FeaturePlan),
 	}, (*Handler).GetPlan)
 }

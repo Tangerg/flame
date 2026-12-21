@@ -54,6 +54,7 @@ export interface Message {
     runId: string;
     receipt?: "accepted" | "retired";
     application?: "notApplied" | "applied";
+    reason?: string;
     delivery?: "pending" | "unknown";
   };
 }

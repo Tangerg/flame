@@ -5,6 +5,7 @@ import (
 	"errors"
 	"iter"
 	"sync"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -63,8 +64,45 @@ func (i *invocationGroup) attach(parent context.Context) (context.Context, func(
 	}, nil
 }
 
+// Retirement wakes an idle stream too. Heartbeats cover changes outside the
+// catalog, including the retirement of the captured history.
+func (s *Handler) guardComponentStream(parent context.Context, release func()) (context.Context, func()) {
+	if _, ok := operation.ComponentFrom(parent); !ok {
+		return parent, release
+	}
+	ctx, cancel := context.WithCancelCause(parent)
+	sub, remove := s.runtimeEvents.register(nil, true)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer remove()
+		pulse := time.NewTicker(StreamHeartbeat)
+		defer pulse.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-sub.recheck:
+			case <-pulse.C:
+			}
+			if err := s.checkComponentAccess(ctx); err != nil {
+				cancel(projectError(err))
+				return
+			}
+		}
+	}()
+	return ctx, func() {
+		cancel(nil)
+		<-done
+		release()
+	}
+}
+
 func streamCancellation(ctx context.Context, kind OperationKind) error {
 	err := frame.ContextError(ctx)
+	if failure, ok := context.Cause(ctx).(protocol.Failure); ok {
+		return protocol.NewStreamError(failure, operation.RequestID(ctx), kind == OperationSubscription)
+	}
 	if err == nil || context.Cause(ctx) != errRuntimeStopping {
 		return err
 	}

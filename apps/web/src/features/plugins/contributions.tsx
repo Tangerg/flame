@@ -150,7 +150,12 @@ export function registerPackageContributions(
     component: SharedEffects,
   });
   const { abortSignal: signal, lifetime, track } = scope;
-  const pendingCommands = new PendingPluginCommands(signal, client.plugins, track);
+  const pendingCommands = new PendingPluginCommands(
+    signal,
+    client.plugins,
+    client.componentCommands,
+    track,
+  );
   const providerSelections = new ProviderSelectionCommands({
     signal,
     select: (request) => track((owned) => client.bindings.choose(request, owned)),

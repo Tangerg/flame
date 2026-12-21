@@ -1,5 +1,3 @@
-import type { RuntimeCommandMethod } from "./mutationJournalEntry";
-
 import {
   mutationEntryKey,
   openDurableMutationJournal,
@@ -7,12 +5,13 @@ import {
   type DurableMutationJournalOptions,
   type DispatchPhase,
 } from "./durableMutationJournal";
-import type { WireMethodName } from "@flame/runtime-client/methods";
 import {
   mutationIdentity,
   runtimeCommandMethod,
   type DurableMutationIdentity,
   type MutationKey,
+  type ReviewIntent,
+  type JournalMethod,
   type PendingRuntimeCommand,
   type RunCommand,
   type WorktreeCommand,
@@ -216,25 +215,54 @@ export class MutationJournal {
     });
   }
 
-  pendingReview(method: RuntimeCommandMethod, intent: string) {
+  readonly #pendingChanges = new EventTarget();
+  subscribePending(notify: () => void) {
+    const stop = this.#journal.subscribe(notify);
+    this.#pendingChanges.addEventListener("change", notify);
+    return () => {
+      stop();
+      this.#pendingChanges.removeEventListener("change", notify);
+    };
+  }
+
+  #acknowledge(identity: DurableMutationIdentity) {
+    // A local editor checkpoint may finish after its original connection retires.
+    // settle verifies that the exact entry still belongs to the captured namespace.
+    this.#journal.settle(identity);
+    this.#pendingChanges.dispatchEvent(new Event("change"));
+  }
+
+  pendingUploads() {
     this.#assertCurrent();
-    for (const entry of this.#journal.pendingEntries()) {
+    return this.#journal.pendingEntries().flatMap((entry) => {
+      if (entry.command.kind !== "upload" || this.#claimed(entry)) return [];
+      const { namespace, idempotencyKey } = entry;
+      return [{ namespace, idempotencyKey }];
+    });
+  }
+
+  pendingReviews() {
+    this.#assertCurrent();
+    return this.#journal.pendingEntries().flatMap((entry) => {
       const { command, namespace, idempotencyKey } = entry;
-      if (
-        command.kind === "history" &&
-        command.request.method === method &&
-        command.intent === intent
-      ) {
-        return { request: command.request, namespace, idempotencyKey };
-      }
-    }
-    return undefined;
+      if (command.kind !== "history" || this.#claimed(entry)) return [];
+      const identity = mutationIdentity(entry);
+      return [
+        {
+          request: copyJournalProjection(command.request),
+          intent: copyJournalProjection(command.intent),
+          namespace,
+          idempotencyKey,
+          acknowledge: () => this.#acknowledge(identity),
+        },
+      ];
+    });
   }
 
   pendingWorktreeCommands(): PendingWorktreeCommand[] {
     this.#assertCurrent();
     return this.#journal
-      .replayableEntries()
+      .pendingEntries()
       .sort((left, right) => left.createdAt - right.createdAt)
       .flatMap((entry) => {
         const { command, namespace, idempotencyKey } = entry;
@@ -388,7 +416,7 @@ export class MutationJournal {
         ...copyJournalProjection(command.request),
         idempotencyKey: identity.idempotencyKey,
         namespace: identity.namespace,
-        acknowledge: () => this.#journal.settle(identity),
+        acknowledge: () => this.#acknowledge(identity),
         reserve: () => {
           this.#assertCurrent();
           if (this.#claimed(identity))
@@ -403,10 +431,10 @@ export class MutationJournal {
   }
 
   reserve(
-    method: WireMethodName,
+    method: JournalMethod,
     params: unknown,
     requestedKey?: string,
-    reviewIntent?: string,
+    reviewIntent?: ReviewIntent,
   ): MutationReservation {
     this.#assertCurrent();
     const identity = this.#journal.reserve(
@@ -447,15 +475,16 @@ export class MutationJournal {
 
   #own(identity: DurableMutationIdentity): void {
     this.#claims.set(mutationEntryKey(identity), identity);
-    this.#publishPluginCommandChange(identity);
+    this.#publishCommandChange(identity);
   }
 
   #claimed = (key: MutationKey): boolean => this.#claims.has(mutationEntryKey(key));
 
-  #publishPluginCommandChange(
+  #publishCommandChange(
     identity: DurableMutationIdentity,
     resolution?: PluginRecoveryResolution<unknown>,
   ): void {
+    this.#pendingChanges.dispatchEvent(new Event("change"));
     if (identity.command.kind !== "plugin") return;
     this.#pluginCommandVersion += 1;
     const {
@@ -484,7 +513,7 @@ export class MutationJournal {
       if (this.#claims.get(claimKey) !== identity) return;
       this.#claims.delete(claimKey);
       if (observation.type !== "confirmed" || !observation.mutation.publishResolution()) {
-        this.#publishPluginCommandChange(identity);
+        this.#publishCommandChange(identity);
       }
     };
     const confirmationOf = (confirmation: MutationConfirmation<T>): MutationObservation<T> => {
@@ -494,10 +523,15 @@ export class MutationJournal {
         mutation: new ConfirmedMutation(
           confirmation,
           () => {
-            this.#journal.settle(identity);
+            const { command } = identity;
+            const handoff =
+              command.kind === "history" &&
+              command.intent.kind === "rollback" &&
+              command.intent.handoff;
+            if (!handoff || confirmation.type !== "accepted") this.#journal.settle(identity);
             releaseClaim();
           },
-          resolution && (() => this.#publishPluginCommandChange(identity, resolution)),
+          resolution && (() => this.#publishCommandChange(identity, resolution)),
         ),
       };
     };
@@ -528,10 +562,10 @@ export class MutationJournal {
         return;
       }
       try {
-        if (outcome.type === "canceled") {
-          reopen = this.#journal.withdrawBeforeDispatch(identity);
-          if (reopen) observation = { type: "unobserved" };
-        }
+        // A preflight failure is as definitive as cancellation while the
+        // durable owner still proves that no attempt crossed dispatch.
+        reopen = this.#journal.withdrawBeforeDispatch(identity);
+        if (reopen) observation = { type: "unobserved" };
       } finally {
         releaseClaim();
       }

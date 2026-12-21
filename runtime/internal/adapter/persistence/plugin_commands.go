@@ -197,7 +197,7 @@ func (s *pluginCommandStore) save(ctx context.Context, command *plugin.Command, 
 			return nil
 		}
 		result, err := db.ExecContext(ctx, `INSERT INTO idempotency_records(key,kind,method,request_id,decided_at,plugin_id,fingerprint)
-            VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING`, origin.PluginKey, idempotencyPlugin, origin.Method, origin.RequestID, time.Now().UnixMilli(), r.ID, r.ID)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO NOTHING`, origin.PluginKey, idempotencyPlugin, origin.Method, origin.RequestID, time.Now().UnixMilli(), r.ID, origin.Fingerprint)
 		if err != nil {
 			return err
 		}

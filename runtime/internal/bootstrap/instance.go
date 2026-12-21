@@ -129,6 +129,9 @@ func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, va
 	if err := h.bindEndpoint(handler, h.application.delivery.IdempotencyStore, validateDirectory); err != nil {
 		return err
 	}
+	if err := h.Endpoint().RecoverExternal(ctx); err != nil {
+		return err
+	}
 	if err := h.publishHostServices(); err != nil {
 		return err
 	}

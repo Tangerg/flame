@@ -4,6 +4,7 @@ import {
   type FailureData,
   type HTTPProblem,
   type PluginFailure,
+  type Receipt,
 } from "@flame/runtime-client/wire";
 import type { WireViolation } from "./validation/wireCheck";
 
@@ -34,6 +35,7 @@ export class OperationFailure extends Error {
     readonly code: string,
     message: string,
     readonly plugin?: PluginFailure,
+    readonly receipt?: Receipt,
   ) {
     super(message);
     this.name = "OperationFailure";
@@ -44,6 +46,7 @@ export class RpcError extends Error {
   constructor(
     readonly data: FailureData & { code: RpcFailureCode },
     readonly requestId = data.requestId,
+    readonly receipt?: Receipt,
   ) {
     super(data.message);
     this.name = "RpcError";

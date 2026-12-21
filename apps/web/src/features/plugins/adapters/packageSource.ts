@@ -17,7 +17,6 @@ export async function preparePackageSource(
     signal.throwIfAborted();
     const { value } = await operations.content.stage(
       {
-        key: crypto.randomUUID(),
         purpose: "package",
         name: choice.name,
         mediaType: "application/zip",

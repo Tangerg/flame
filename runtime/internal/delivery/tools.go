@@ -8,6 +8,6 @@ const (
 )
 
 func registerTools(registry *Registry) {
-	registry.query(MethodMeta{Name: toolsList, GoName: "ListTools", Errors: []error{protocol.ErrNotFound}}, (*Handler).ListTools)
-	registry.query(MethodMeta{Name: toolsInspect, GoName: "InspectTool", Errors: []error{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden, protocol.ErrSourceChanged, protocol.ErrDiagnosticForbidden}}, (*Handler).InspectTool)
+	registry.query(MethodMeta{Name: toolsList, GoName: "ListTools", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).ListTools)
+	registry.query(MethodMeta{Name: toolsInspect, GoName: "InspectTool", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden, protocol.ErrSourceChanged, protocol.ErrDiagnosticForbidden}}, (*Handler).InspectTool)
 }

@@ -15,7 +15,7 @@ func historyProposal(t *testing.T, e *delivery.Endpoint, id, through string, kin
 	}
 	selection := protocol.HistoryProposal{SessionKey: protocol.SessionKey{SessionID: id, HistoryID: info.HistoryID}, Kind: kind, Boundary: protocol.Boundary{Position: protocol.BoundaryThrough, RunID: through}}
 	if kind == protocol.HistoryFork {
-		selection.Destination = &protocol.CreateSessionRequest{WorkspaceID: info.WorkspaceID, ProjectID: info.ProjectID, Isolated: info.Isolated}
+		selection.Destination = &protocol.CreateSessionRequest{WorkspaceID: info.WorkspaceID, ProjectID: info.ProjectID, Isolated: new(info.Isolated)}
 		if through == "" {
 			selection.Boundary.Position = protocol.BoundaryLatest
 		}

@@ -41,72 +41,72 @@
       "list": {
         "method": "mcp.servers",
         "refresh": "mcp",
-        "rows": "items",
+        "rows": "/items",
         "paging": {
-          "input": "cursor",
-          "output": "next"
+          "input": "/cursor",
+          "output": "/next"
         },
-        "key": "id",
+        "key": "/id",
         "columns": [
           {
             "title": "Name",
-            "field": "name"
+            "field": "/name"
           },
           {
             "title": "State",
-            "field": "state"
+            "field": "/state"
           },
           {
             "title": "Tools",
-            "field": "toolCount"
+            "field": "/toolCount"
           },
           {
             "title": "Problem",
-            "field": "problem/message"
+            "field": "/problem/message"
           },
           {
             "title": "Origin",
-            "field": "origin"
+            "field": "/origin"
           },
           {
             "title": "Installation",
-            "field": "release/installationId"
+            "field": "/release/installationId"
           },
           {
             "title": "Description",
-            "field": "description"
+            "field": "/description"
           },
           {
             "title": "Transport",
-            "field": "connection/transport"
+            "field": "/connection/transport"
           },
           {
             "title": "URL",
-            "field": "connection/url"
+            "field": "/connection/url"
           },
           {
             "title": "Executable",
-            "field": "connection/executable/label"
+            "field": "/connection/executable/label"
           },
           {
             "title": "Workspace",
-            "field": "connection/workspaceId"
+            "field": "/connection/workspaceId"
           },
           {
             "title": "Headers",
-            "field": "connection/headers"
+            "field": "/connection/headers"
           },
           {
             "title": "Environment",
-            "field": "connection/env"
+            "field": "/connection/env"
           },
           {
             "title": "Authorization",
-            "field": "connection/authorization/configured"
+            "field": "/connection/authorization/configured"
           },
           {
             "title": "Handshake timeout (ms)",
-            "field": "handshakeMs"
+            "field": "/handshakeMs"
           }
         ]
       }

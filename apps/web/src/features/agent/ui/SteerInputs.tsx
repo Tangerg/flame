@@ -78,7 +78,11 @@ export function SteerInputs() {
             })}
           </span>
           <div {...stylex.props(si.status)}>
-            <SteerInputStatus feedback={steerInputFeedback(message)} messageId={message.id} />
+            <SteerInputStatus
+              feedback={steerInputFeedback(message)}
+              messageId={message.id}
+              reason={message.steer?.reason}
+            />
           </div>
         </div>
       ))}

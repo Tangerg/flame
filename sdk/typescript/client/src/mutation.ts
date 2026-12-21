@@ -1,3 +1,4 @@
+import type { CommandDecision, CommandLookup } from "@flame/runtime-client/wire";
 import { RpcError, RpcProtocolError, RpcTransportError, RpcCancellationError } from "./errors";
 
 export interface MutationAttemptOptions {
@@ -34,8 +35,19 @@ type MutationExecution<T> = (idempotencyKey: string, options: MutationAttemptOpt
 
 export class MutationLookupError extends Error {
   override readonly name = "MutationLookupError";
-  constructor(cause: unknown) {
-    super("command acceptance lookup failed", { cause });
+  constructor(
+    cause: unknown,
+    readonly evidence?: CommandDecision | CommandLookup,
+  ) {
+    super(
+      evidence
+        ? "Command result is not available: " + evidence.state
+        : "command acceptance lookup failed",
+      { cause },
+    );
+  }
+  static observed(evidence: CommandDecision | CommandLookup) {
+    return new MutationLookupError(evidence, evidence);
   }
 }
 

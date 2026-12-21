@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -140,6 +141,18 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("utility model did not begin generating the title")
 			}
+			// A later follow-up may start another model request. Count only the
+			// attempts already owned by Runtime at the title boundary.
+			until := time.Now().UTC()
+			usage := func() protocol.UsageBucket {
+				t.Helper()
+				report, err := api.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{Until: &until})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return report.Totals
+			}
+			before := usage()
 			if err := test.mutate(ctx, t, api, host.Endpoint(), *empty, started.RunID); err != nil {
 				t.Fatal(err)
 			}
@@ -150,6 +163,11 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			close(releaseTitle)
 			if err := host.lifetime.runEffectTasks.Drain(ctx); err != nil {
 				t.Fatal(err)
+			}
+			after := usage()
+			if after.CallCount != before.CallCount || after.Coverage.Possible != before.Coverage.Possible ||
+				after.Coverage.Settled != before.Coverage.Settled+1 {
+				t.Fatalf("the original utility attempt must settle exactly once: before=%+v after=%+v", before, after)
 			}
 			select {
 			case <-titleEntered:

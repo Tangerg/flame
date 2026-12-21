@@ -62,6 +62,10 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, protocol.ErrDigestMismatch, "incorrect content digest")
 	case errors.Is(err, delivery.ErrInvalidContent):
 		writeProblem(w, protocol.ErrContentInvalid, "invalid content metadata")
+	case errors.Is(err, protocol.ErrContentGone):
+		writeProblem(w, protocol.ErrContentGone, "original upload is unavailable")
+	case errors.Is(err, protocol.ErrCommandProcessing):
+		writeProblem(w, protocol.ErrCommandProcessing, "original upload is processing")
 	case errors.Is(err, operation.ErrStagingFull):
 		writeProblem(w, protocol.ErrQuotaExceeded, "staging capacity exhausted")
 	case errors.Is(err, frame.ErrConflict):

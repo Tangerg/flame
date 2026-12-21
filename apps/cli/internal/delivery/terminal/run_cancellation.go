@@ -32,7 +32,7 @@ func (r *runs) cancel() {
 	}
 	if r.execution.pendingCancel != nil {
 		r.status.doing = "retrying cancellation"
-		r.cancelRuntime(r.execution.pendingCancel.request)
+		r.startCancellation(*r.execution.pendingCancel)
 		return
 	}
 	if !r.execution.conversation.Busy() {
@@ -102,11 +102,7 @@ func (r *runs) reconcileCanceledStart(pending workbench.PendingRun) {
 			}
 			return
 		}
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(),
-			CommandID: pending.Cancellation().CommandID,
-			RunID:     opened.RootRunID,
-			Reason:    unconfirmedStartCancellationReason,
-		})
+		r.startCancellation(r.openingCancellation(pending, opened.RootRunID))
 	})
 }
 
@@ -122,65 +118,49 @@ func (r *runs) retireCanceledStart(pending workbench.PendingRun) error {
 type pendingCancellation struct {
 	request          conversation.CancelRun
 	openingCommandID authoring.CommandID
-	replay           authoring.ReplayGuard
+	original         *workbench.StartCancellation
+}
+
+func (r *runs) openingCancellation(pending workbench.PendingRun, runID string) pendingCancellation {
+	return pendingCancellation{
+		request:          conversation.CancelRun{SessionKey: r.session.current.Key(), RunID: runID, Reason: unconfirmedStartCancellationReason},
+		openingCommandID: pending.Command.CommandID,
+		original:         pending.Cancellation(),
+	}
 }
 
 func (r *runs) cancelRuntime(target conversation.CancelRun) {
-	retained := target.CommandID != ""
-	if !retained {
-		target.CommandID = mutation.NewCommandID()
-	}
-	pending := pendingCancellation{
-		request: target, openingCommandID: r.openingCommandForRun(target.RunID),
-	}
-	head, _ := r.queue.Head(r.session.current.ID)
-	current := r.execution.pendingCancel
-	switch original := head.Cancellation(); {
-	case original != nil && original.CommandID == target.CommandID:
-		pending.openingCommandID = head.Command.CommandID
-		pending.replay = original.Replay
-	case current != nil && current.request.CommandID == target.CommandID:
-		pending.openingCommandID = current.openingCommandID
-		pending.replay = current.replay
-	default:
-		guard, err := r.replayPolicy.NewGuard()
-		if err != nil {
-			r.link.message("could not cancel run: " + err.Error())
-			return
-		}
-		pending.replay = guard
-	}
-	if pending.openingCommandID == "" && current != nil && current.request.RunID == target.RunID {
-		pending.openingCommandID = current.openingCommandID
-	}
+	r.startCancellation(pendingCancellation{request: target, openingCommandID: r.openingCommandForRun(target.RunID)})
+}
 
+func (r *runs) startCancellation(pending pendingCancellation) {
 	r.execution.pendingCancel = &pending
-	r.tasks.application(cancelRunOperation, func(ctx context.Context) (pendingCancellation, error) {
-		return pending, r.submitCancellation(ctx, target, pending.replay, retained)
+	r.tasks.application(cancelRunOperation, func(ctx context.Context) (*pendingCancellation, error) {
+		return &pending, r.submitCancellation(ctx, pending)
 	}, r.handleRuntimeCancellation)
 }
 
-func (r *runs) submitCancellation(
-	ctx context.Context,
-	target conversation.CancelRun,
-	replayGuard authoring.ReplayGuard,
-	retained bool,
-) error {
+func (r *runs) submitCancellation(ctx context.Context, pending pendingCancellation) error {
 	ctx, cancel := context.WithTimeout(ctx, runtimeControlTimeout)
 	defer cancel()
-	mode, err := r.replayPolicy.Delivery(replayGuard, retained)
+	original := pending.original
+	if original == nil {
+		_, err := r.runtime.CancelRun(ctx, pending.request)
+		return err
+	}
+	mode, err := r.replayPolicy.Delivery(original.Replay, true)
 	if err != nil {
 		return err
 	}
-	if err := r.workbench.CancellationReady(target.CommandID); err != nil {
+	if err := r.workbench.CancellationReady(original.CommandID); err != nil {
 		return err
 	}
-	_, err = r.runtime.CancelRun(ctx, target, mode)
+	_, err = r.runtime.CancelOpeningRun(ctx, pending.request, original.CommandID, mode)
 	return err
 }
 
 func (r *runs) handleRuntimeCancellation(
-	pending pendingCancellation,
+	pending *pendingCancellation,
 	err error,
 ) {
 	if r.link.terminalClosed() {
@@ -201,7 +181,7 @@ func (r *runs) handleRuntimeCancellation(
 	} else {
 		r.report(workbenchCancellationOwnership, nil)
 	}
-	if current := r.execution.pendingCancel; current != nil && current.request.CommandID == pending.request.CommandID {
+	if r.execution.pendingCancel == pending {
 		r.execution.pendingCancel = nil
 	}
 	r.execution.opening = nil
@@ -230,12 +210,8 @@ func (r *runs) retireCanceledRuntimeOwnership(runID string, openingCommandID aut
 	return err
 }
 
-func (r *runs) cancelRuntimeNow(
-	ownerCtx context.Context,
-	target conversation.CancelRun,
-	replayGuard authoring.ReplayGuard,
-) error {
-	err := r.submitCancellation(context.WithoutCancel(ownerCtx), target, replayGuard, true)
+func (r *runs) cancelRuntimeNow(ownerCtx context.Context, pending pendingCancellation) error {
+	err := r.submitCancellation(context.WithoutCancel(ownerCtx), pending)
 	if errors.Is(err, conversation.ErrRunFinished) {
 		return nil
 	}
@@ -255,11 +231,7 @@ func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, pending workbench.P
 		}
 		return fmt.Errorf("reconcile run start during terminal close: %w", err)
 	}
-	cancelErr := r.cancelRuntimeNow(ctx, conversation.CancelRun{SessionKey: r.session.current.Key(),
-		CommandID: pending.Cancellation().CommandID,
-		RunID:     opened.RootRunID,
-		Reason:    unconfirmedStartCancellationReason,
-	}, pending.Cancellation().Replay)
+	cancelErr := r.cancelRuntimeNow(ctx, r.openingCancellation(pending, opened.RootRunID))
 	if cancelErr != nil {
 		return fmt.Errorf("cancel run opened during terminal close: %w", cancelErr)
 	}

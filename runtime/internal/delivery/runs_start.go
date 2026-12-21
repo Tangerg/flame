@@ -230,6 +230,8 @@ func wireRunStartErr(err error) error {
 		errors.Is(err, runs.ErrInvalidStart),
 		errors.Is(err, session.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+	case errors.Is(err, project.ErrArchived):
+		return protocol.NewFailure(protocol.ErrBindingInvalid, err.Error(), err)
 	case errors.Is(err, project.ErrBackgroundCapacity):
 		return protocol.NewFailure(protocol.ErrTriggerBlocked, err.Error(), err)
 	case errors.Is(err, project.ErrInvalid):

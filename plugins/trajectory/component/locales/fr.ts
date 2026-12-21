@@ -119,6 +119,7 @@ export const fr: Record<string, string> = {
   "image.unavailable": "Cette image enregistrée n’a pas pu être affichée.",
   "import.create": "Importer la conversation",
   "import.replace": "Remplacer la conversation",
+  "import.resume": "Poursuivre l’importation d’origine",
   "import.cancel": "Annuler",
   "import.review":
     "Importer {{id}} dans {{workspace}}. L’archive contient {{roots}} exécutions, {{items}} éléments et {{effects}} actions non résolues.",

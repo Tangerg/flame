@@ -52,36 +52,36 @@
       "list": {
         "method": "providers.list",
         "refresh": "models",
-        "rows": "items",
+        "rows": "/items",
         "paging": {
-          "input": "cursor",
-          "output": "next"
+          "input": "/cursor",
+          "output": "/next"
         },
-        "key": "id",
+        "key": "/id",
         "columns": [
           {
             "title": "Configured",
-            "field": "configured"
+            "field": "/configured"
           },
           {
             "title": "Enabled",
-            "field": "enabled"
+            "field": "/enabled"
           },
           {
             "title": "Credential source",
-            "field": "credentialSource"
+            "field": "/credentialSource"
           },
           {
             "title": "Endpoint",
-            "field": "baseUrl"
+            "field": "/baseUrl"
           },
           {
             "title": "Endpoint policy",
-            "field": "endpoint"
+            "field": "/endpoint"
           },
           {
             "title": "Embeddings",
-            "field": "embeddingCapable"
+            "field": "/embeddingCapable"
           }
         ]
       }

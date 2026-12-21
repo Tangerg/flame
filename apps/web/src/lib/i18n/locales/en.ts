@@ -54,6 +54,13 @@ export const en = {
   "packages.commands.retire": "Cancel if unsent",
   "packages.commands.notCanceled":
     "Cancellation couldn’t be confirmed. The operation still needs attention.",
+  "packages.commands.restricted": "Only the original component can read the result.",
+  "packages.commands.pending": "The operation is still in progress.",
+  "packages.commands.expired": "The original result has expired.",
+  "packages.commands.acknowledge": "Dismiss confirmed entry",
+  "packages.commands.failedDecision": "The operation failed.",
+  "session.rollback.resume": "Resume original rollback and recover draft",
+  "session.fork.resume": "Resume original session copy",
   "packages.commands.unknown": "Recovery couldn’t confirm the outcome.",
   "packages.commands.details": "Operation details",
   "packages.commands.explanation":
@@ -602,6 +609,9 @@ export const en = {
   "agent.command.retry": "Retry original submission",
   "agent.steer.retired": "Task history unavailable. Delivery to the model is unconfirmed.",
   "agent.run.modelCallLimit": "Model call limit {{limit}}",
+  "agent.steer.cancelled": "The task was canceled before these instructions were applied.",
+  "agent.steer.recoveryFailed": "Task recovery failed before these instructions were applied.",
+  "agent.steer.historyReplaced": "History changed before these instructions were applied.",
   "agent.steer.notApplied": "The task ended before the model received these instructions.",
   "agent.acceptedRunRetired": "The accepted run is no longer available.",
   "agent.synchronizationIncomplete":

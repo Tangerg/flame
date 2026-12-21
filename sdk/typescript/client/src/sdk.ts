@@ -1,3 +1,5 @@
+import { componentCommands, componentStorage } from "./componentJournal";
+import { contentClient } from "./content";
 import { createRpcClient } from "./client";
 import { createMethods, type Methods } from "./methods";
 import type { Transport } from "./transport";
@@ -12,7 +14,8 @@ import { requireCapabilities } from "./preflight";
 import { createWireCallPath, type WireCallPath } from "./wireCallPath";
 
 export interface FlameClient extends Methods {
-  readonly content: Transport["content"];
+  readonly content: ReturnType<typeof contentClient>;
+  readonly componentCommands: ReturnType<typeof componentCommands>;
   queryJSON: WireCallPath["queryJSON"];
   close(): Promise<void>;
 }
@@ -44,7 +47,8 @@ export function createFlameClient(
       requireCapabilities(method, params, capabilities?.());
     },
   });
-  const rpc = createRpcClient(transport, () => capabilities?.()?.scope, commandWaitMs);
+  const scope = () => capabilities?.()?.scope;
+  const rpc = createRpcClient(transport, scope, commandWaitMs);
   const wire = createWireCallPath(rpc, { capabilities, mutationJournal });
   let closePromise: Promise<void> | undefined;
   const close = (): Promise<void> => {
@@ -54,9 +58,11 @@ export function createFlameClient(
     }
     return closePromise;
   };
-  return Object.assign(createMethods(wire, mutationJournal), {
+  const methods = createMethods(wire, mutationJournal);
+  return Object.assign(methods, {
+    componentCommands: componentCommands(mutationStorage, scope, methods.commands),
     close,
-    content: transport.content,
+    content: contentClient(transport.content, mutationJournal, wire, scope),
     queryJSON: wire.queryJSON,
   });
 }
@@ -70,9 +76,15 @@ export async function connectComponentClient(
   options: { mutationStorage?: MutationJournalStorage; signal?: AbortSignal } = {},
 ): Promise<FlameClient> {
   let capabilities: ServerCapabilities | undefined;
+  let contextDigest: string | undefined;
   const client = createFlameClient(transport, {
     capabilities: () => capabilities,
-    mutationStorage: options.mutationStorage,
+    mutationStorage:
+      options.mutationStorage &&
+      componentStorage(options.mutationStorage, host.scope, () => {
+        if (!contextDigest) throw new Error("The delegated context has not been authenticated");
+        return { ...component, contextDigest };
+      }),
   });
   try {
     const discovery = await client.runtime.describe(options.signal);
@@ -83,6 +95,7 @@ export async function connectComponentClient(
       store.id !== host.store.id ||
       store.generation !== host.store.generation ||
       actor.kind !== "component" ||
+      !actor.contextDigest ||
       actor.id !== component.componentId ||
       source?.installationId !== component.installationId ||
       source.release !== component.release ||
@@ -95,6 +108,7 @@ export async function connectComponentClient(
         },
       ]);
     }
+    contextDigest = actor.contextDigest;
     capabilities = discovery;
     return client;
   } catch (error) {
@@ -108,7 +122,13 @@ export async function connectComponentClient(
 export function componentRuntime(client: FlameClient) {
   const { plugins, runtime, host, bindings } = client;
   return Object.freeze({
-    runtime: Object.freeze({ describe: runtime.describe, watch: runtime.watch }),
+    runtime: Object.freeze({
+      describe: runtime.describe,
+      watch: runtime.watch,
+      pendingCommands: runtime.pendingCommands,
+      retryCommand: runtime.retryCommand,
+    }),
+    commands: Object.freeze({ get: client.commands.get }),
     host: Object.freeze({ executables: host.executables }),
     bindings: Object.freeze({ resolve: bindings.resolve, point: bindings.point }),
     plugins: Object.freeze({
@@ -153,3 +173,23 @@ export function componentRuntime(client: FlameClient) {
   });
 }
 export type ComponentRuntime = ReturnType<typeof componentRuntime>;
+
+export function fileComponentRuntime(
+  client: FlameClient,
+  source: { readonly workspaceId: string; readonly path: string; readonly version: string },
+) {
+  const { workspaceId, path, version } = source;
+  return Object.freeze({
+    files: Object.freeze({
+      read: (
+        request: Omit<
+          Parameters<FlameClient["files"]["read"]>[0],
+          "workspaceId" | "path" | "version"
+        >,
+        signal?: AbortSignal,
+      ) => client.files.read({ ...request, workspaceId, path, version }, signal),
+    }),
+    content: Object.freeze({ read: client.content.read }),
+  });
+}
+export type FileComponentRuntime = ReturnType<typeof fileComponentRuntime>;

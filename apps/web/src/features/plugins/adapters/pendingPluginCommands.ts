@@ -3,6 +3,8 @@ import {
   isErrorType,
   OperationFailure,
   type Methods,
+  type FlameClient,
+  type PendingComponentCommand,
   type PluginCommandRecovery,
 } from "@flame/runtime-client";
 
@@ -28,6 +30,7 @@ type PendingCommand = Pick<PluginCommandRecovery, "idempotencyKey" | "binding">;
 type PendingSnapshot = Readonly<{
   read: PendingRead<PendingCommand>;
   observation?: Observation;
+  components: PendingRead<PendingComponentCommand>;
 }>;
 
 export class PendingPluginCommands {
@@ -37,6 +40,7 @@ export class PendingPluginCommands {
   constructor(
     private readonly signal: AbortSignal,
     private readonly journal: Pick<Methods["plugins"], "commands" | "subscribeCommands">,
+    private readonly components: FlameClient["componentCommands"],
     private readonly track: <P extends Promise<unknown>>(
       operation: (signal: AbortSignal) => P,
     ) => P,
@@ -44,6 +48,7 @@ export class PendingPluginCommands {
     if (signal.aborted) return;
     const stop = journal.subscribeCommands(this.refresh);
     signal.addEventListener("abort", stop, { once: true });
+    signal.addEventListener("abort", components.subscribe(this.refresh), { once: true });
     this.refresh();
   }
 
@@ -100,8 +105,20 @@ export class PendingPluginCommands {
     }
   }
 
+  check(command: PendingComponentCommand) {
+    return this.track((signal) => command.check(signal));
+  }
+  #componentCommands(): PendingRead<PendingComponentCommand> {
+    try {
+      return { type: "ready", commands: this.components.pending() };
+    } catch (error) {
+      return { type: "failed", error };
+    }
+  }
+
   #publish(read: PendingRead<PluginCommandRecovery>, observation?: Observation): void {
     this.#snapshot = {
+      components: this.#componentCommands(),
       read:
         read.type === "ready"
           ? {

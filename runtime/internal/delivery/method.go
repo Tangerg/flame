@@ -148,7 +148,7 @@ type MethodMeta struct {
 	Idempotency IdempotencyPolicy
 	Pagination  PaginationKind
 
-	Errors []error
+	Errors []protocol.ProblemKind
 
 	CapabilityRules []CapabilityRule
 	Acknowledgement []AcknowledgementMatch
@@ -179,25 +179,25 @@ func (m MethodMeta) Features() []string {
 func (m MethodMeta) ProblemTypes() []string {
 	problems := make([]string, 0, len(m.Errors))
 	for _, kind := range m.Errors {
-		problems = append(problems, kind.Error())
+		problems = append(problems, kind.Code())
 	}
 	if len(m.CapabilityRules) > 0 {
-		problems = append(problems, protocol.ErrCapabilityUnavailable.Error())
+		problems = append(problems, protocol.ErrCapabilityUnavailable.Code())
 	}
 	if m.Pagination != paginationNone {
-		problems = append(problems, protocol.ErrCursorInvalid.Error(), protocol.ErrCursorExpired.Error(), protocol.ErrAccessChanged.Error())
+		problems = append(problems, protocol.ErrCursorInvalid.Code(), protocol.ErrCursorExpired.Code(), protocol.ErrAccessChanged.Code())
 	}
 	for _, field := range protocol.WireFields(m.Params) {
 		switch field.Name {
 		case "version":
 			// A query may select a historical version. Commands compare it.
 			if m.RequiresCommand() {
-				problems = append(problems, protocol.ErrVersionConflict.Error())
+				problems = append(problems, protocol.ErrVersionConflict.Code())
 			}
 		case "condition":
-			problems = append(problems, protocol.ErrConditionStale.Error())
+			problems = append(problems, protocol.ErrConditionStale.Code())
 		case "preview":
-			problems = append(problems, protocol.ErrPreviewExpired.Error(), protocol.ErrPreviewChanged.Error())
+			problems = append(problems, protocol.ErrPreviewExpired.Code(), protocol.ErrPreviewChanged.Code())
 		}
 	}
 	return problems
@@ -254,7 +254,7 @@ func (m MethodMeta) validateIdentity() error {
 
 func (m MethodMeta) validateProblems() error {
 	for index, problem := range m.Errors {
-		if problem == nil || protocol.ProblemScope(problem.Error()) != protocol.ProblemMethod {
+		if protocol.ProblemScope(problem.Code()) != protocol.ProblemMethod {
 			return fmt.Errorf("%s: %q is not a declarable problem type", m.Name, problem)
 		}
 		if slices.Contains(m.Errors[:index], problem) {

@@ -25,34 +25,33 @@ const (
 
 func registerTaskWorktrees(registry *Registry) {
 	git := requires(protocol.FeatureGit)
-	registry.command(MethodMeta{Name: TaskWorktreesCreate, GoName: "CreateTask", CapabilityRules: git,
-		Result: reflect.TypeFor[*protocol.TaskTree](), Errors: []error{
+	registry.external(MethodMeta{Name: TaskWorktreesCreate, GoName: "CreateTask", CapabilityRules: git,
+		Result: reflect.TypeFor[*protocol.TaskTree](), Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable,
 			protocol.ErrLaunchForbidden, protocol.ErrTaskConflict,
-		}}, (*Handler).replayCreateTask)
+		}}, protocol.ErrEffectUnresolved, (*Handler).replayCreateTask)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTasks", CapabilityRules: git},
 		(*Handler).ListTasks)
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewTaskHandoff", CapabilityRules: git,
-		Errors: []error{protocol.ErrVersionConflict, protocol.ErrNotFound, protocol.ErrTaskNotReady, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable}},
+		Errors: []protocol.ProblemKind{protocol.ErrVersionConflict, protocol.ErrNotFound, protocol.ErrTaskNotReady, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable}},
 		(*Handler).PreviewTaskHandoff)
 	registerWorktreeWrite(registry, MethodMeta{Name: TaskWorktreesApply, GoName: "HandoffTask", CapabilityRules: git,
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrVersionConflict,
 			protocol.ErrWorkspaceChanged, protocol.ErrTaskConflict, protocol.ErrTaskNotReady,
-			protocol.ErrEffectUnresolved,
 		}}, (*Handler).applyWorktreeHandoff)
 	registerWorktreeWrite(registry, MethodMeta{Name: TaskWorktreesRelease, GoName: "ReleaseTask", CapabilityRules: git,
-		Errors: []error{
+		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrTaskInUse,
-			protocol.ErrWorkspaceChanged, protocol.ErrEffectUnresolved,
+			protocol.ErrWorkspaceChanged,
 		}}, (*Handler).releaseTaskWorktree)
 }
 
 func registerWorktreeWrite[Params any](registry *Registry, meta MethodMeta,
 	prepare func(*Handler, context.Context, Params, operation.ExternalReply[workspace.TaskWorktree]) error) {
 	meta.Result = reflect.TypeFor[*protocol.TaskTree]()
-	registry.command(meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
-		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, owner.taskWorktrees.Writer(),
+	registry.external(meta, protocol.ErrEffectUnresolved, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+		payload, err := call.replay.InvokeOwnedExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWorktrees.Writer(),
 			func(complete operation.ExternalCompletion) error {
 				return prepare(owner, ctx, in, func(ctx context.Context, value workspace.TaskWorktree, write operation.ExternalExecution) (bool, error) {
 					success, err := encodeAtomicResult(call.method, new(presentTask(value)))
@@ -76,8 +75,27 @@ func EncodeTaskCreationReceipt(task workspace.TaskWorktree) ([]byte, error) {
 	return encodeAtomicResult(method, new(presentTask(task)))
 }
 
+func (e *Endpoint) RecoverExternal(ctx context.Context) error {
+	return e.idempotency.RecoverExternal(ctx, e.target.taskWorktrees.Writer(), e.target.registerCreatedTask)
+}
+
+func (s *Handler) registerCreatedTask(ctx context.Context, payload []byte) error {
+	var outcome storedOutcome
+	if err := decodeStoredJSON(payload, &outcome); err != nil {
+		return err
+	}
+	if outcome.Problem != nil {
+		return nil
+	}
+	var task protocol.TaskTree
+	if err := decodeStoredJSON(outcome.Value, &task); err != nil {
+		return err
+	}
+	return s.taskWorktrees.Register(ctx, task.ID, task.WorkspaceID)
+}
+
 func (s *Handler) replayCreateTask(ctx context.Context, in protocol.CreateTaskRequest, call keyedCall) protocol.OperationResult {
-	payload, written, err := call.replay.InvokePlannedExternal(ctx, call.key, call.fingerprint, call.admit, s.taskWorktrees.Writer(),
+	payload, written, err := call.replay.InvokePlannedExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, s.taskWorktrees.Writer(), s.registerCreatedTask,
 		func(ctx context.Context) ([]byte, error) {
 			source, err := s.workspaceDiscovery.Require(ctx, in.SourceID)
 			if err != nil {
@@ -97,13 +115,8 @@ func (s *Handler) replayCreateTask(ctx context.Context, in protocol.CreateTaskRe
 			return plan, nil
 		}, EncodeTaskWriteRefusal)
 	result := call.result(ctx, payload, err)
-	if task, ok := result.ValueAs[*protocol.TaskTree](); ok && task != nil {
-		if err := s.taskWorktrees.Register(context.WithoutCancel(ctx), task.ID, task.WorkspaceID); err != nil {
-			return call.result(ctx, nil, errors.Join(operation.ErrOutcomePending, err))
-		}
-		if written {
-			s.taskWorktrees.PublishCatalogChange()
-		}
+	if written && result.Failure == nil {
+		s.taskWorktrees.PublishCatalogChange()
 	}
 	return result
 }
@@ -188,7 +201,7 @@ func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if err != nil {
 		return nil, err
 	}
-	preview, err := s.issuePreview(ctx, TaskWorktreesApply, handoffIntent{Key: in, Target: target, Revision: checkout.Revision, Digest: result.Digest})
+	preview, err := s.issuePreview(ctx, TaskWorktreesApply, nil, handoffIntent{Key: in, Target: target, Revision: checkout.Revision, Digest: result.Digest})
 	if err != nil {
 		return nil, err
 	}

@@ -466,11 +466,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const runtime = new RuntimeAgentGateway(() => client, createAgentSharedMaterial(), commands);
     try {
       const initial = await client.approval.getSessionMode(sessionId);
+      const { events } = await watchCatalog(fixture.client, {
+        topics: [{ name: "plan", sessionId }],
+      });
       const entered = await setPlanMode(
         { commands, runtime },
         { sessionId, version: initial.version, enabled: true },
       );
       expect(entered.planOnly).toBe(true);
+      await nextSingleSessionChange(events, "plan", sessionId);
       expect(entered.version).not.toBe(initial.version);
       await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual(entered);
       const next = await fixture.client.approval.setMode({
@@ -494,6 +498,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         { sessionId, version: entered.version, enabled: false },
       );
       expect(exited).toMatchObject({ planOnly: false, base: "auto", gates: next.gates });
+      await nextSingleSessionChange(events, "plan", sessionId);
       await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual(exited);
     } finally {
       commands.dispose();

@@ -47,7 +47,9 @@ func matchesCondition(action protocol.Action, token string) bool {
 	return action.Allowed && action.Condition != nil && hmac.Equal([]byte(action.Condition.Token), []byte(token))
 }
 
-func unavailableAction(reason error) protocol.Action { return protocol.Action{Reason: reason.Error()} }
+func unavailableAction(reason error) protocol.Action {
+	return protocol.Action{Reason: projectError(reason).Problem().Code}
+}
 
 func (s *Handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
 	basis, err := entry.OpeningBasis()
@@ -58,7 +60,7 @@ func (s *Handler) startAction(ctx context.Context, entry sessions.Info) (protoco
 	if basis.Isolated && !s.features.isolation {
 		return unavailableAction(protocol.ErrIsolationUnavailable), basis, protocol.ErrIsolationUnavailable
 	}
-	return s.views.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
+	return s.views.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
 }
 
 func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
@@ -90,7 +92,7 @@ func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 	if entry.Maintenance != nil {
 		current.Maintenance = new(presentMaintenance(*entry.Maintenance))
 	}
-	return &protocol.SessionInfo{SessionCard: card, Preferences: protocol.Preferences(entry.Preferences), Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
+	return &protocol.SessionInfo{AnnotationCount: strconv.FormatInt(entry.AnnotationCount, 10), SessionCard: card, Preferences: protocol.Preferences(entry.Preferences), Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
 }
 
 func presentTrigger(source project.BackgroundSource) protocol.TriggerRef {

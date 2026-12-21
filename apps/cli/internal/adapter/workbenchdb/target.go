@@ -1,29 +1,28 @@
-package main
+package workbenchdb
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/scope/httpguard"
 )
 
-func workbenchFactory(base string) func(settings.Runtime, string) (*workbench.Store, error) {
+func ForTargets(base string) func(settings.Runtime, string) (*workbench.Store, error) {
 	return func(target settings.Runtime, storeNamespace string) (*workbench.Store, error) {
 		storeDigest := directoryDigest(storeNamespace)
 		endpoint, err := httpguard.ParseEndpoint(target.Endpoint)
 		if err != nil {
 			return nil, err
 		}
-		return openWorkbenchDirectory(filepath.Join(base, "targets", directoryDigest(endpoint.CanonicalBase()), storeDigest))
+		return OpenDirectory(filepath.Join(base, "targets", directoryDigest(endpoint.CanonicalBase()), storeDigest))
 	}
 }
 
-func openWorkbenchDirectory(directory string) (*workbench.Store, error) {
-	persistence, err := workbenchdb.Open(directory)
+func OpenDirectory(directory string) (*workbench.Store, error) {
+	persistence, err := Open(directory)
 	if err != nil {
 		return nil, err
 	}

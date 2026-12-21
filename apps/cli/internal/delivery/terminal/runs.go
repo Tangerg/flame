@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
@@ -111,9 +110,7 @@ const (
 
 type runShutdown struct {
 	owes         shutdownCancellation
-	target       conversation.CancelRun
-	opening      authoring.CommandID
-	replay       authoring.ReplayGuard
+	cancellation pendingCancellation
 	pendingStart workbench.PendingRun
 }
 
@@ -130,7 +127,7 @@ func (r *runs) settleOpeningForShutdown() error {
 
 func (r *runs) planShutdown(stageable bool) runShutdown {
 	if pending := r.execution.pendingCancel; pending != nil {
-		return runShutdown{owes: shutdownCancelsRun, target: pending.request, opening: pending.openingCommandID, replay: pending.replay}
+		return runShutdown{owes: shutdownCancelsRun, cancellation: *pending}
 	}
 	if stageable {
 		if pending, found := r.queue.Head(r.session.current.ID); found && pending.Cancellation() != nil {
@@ -143,10 +140,10 @@ func (r *runs) planShutdown(stageable bool) runShutdown {
 func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 	switch plan.owes {
 	case shutdownCancelsRun:
-		if err := r.cancelRuntimeNow(ctx, plan.target, plan.replay); err != nil {
+		if err := r.cancelRuntimeNow(ctx, plan.cancellation); err != nil {
 			return err
 		}
-		return r.retireCanceledRuntimeOwnership(plan.target.RunID, plan.opening)
+		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.openingCommandID)
 	case shutdownCancelsStart:
 		return r.cancelOpeningRunNow(ctx, plan.pendingStart)
 	default:

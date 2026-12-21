@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -30,7 +31,7 @@ func openIntegrationRuntime(t *testing.T, workspace string) *Connection {
 
 func connectTestRuntime(t *testing.T, remote runtimeclient.RemoteConfig) *Connection {
 	t.Helper()
-	owner := NewOwner(Config{RemoteToken: remote.Token})
+	owner := NewOwner(Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	runtime, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +50,7 @@ func testStartRequest(t *testing.T, connection *Connection, sessionID, text stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	return authoring.StartRun{Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}}
+	return authoring.StartRun{CommandID: mutation.NewCommandID(), Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}}
 }
 
 func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, sessionID, runID string) conversation.SessionSnapshot {

@@ -58,7 +58,8 @@ and principal that returned it.
 - `sessions.watch({ sessionId, after }, signal)` returns `result` and `events`.
   Omit `after` for a snapshot. Narrow `result.kind` to `snapshot` or `replay`.
   The SDK skips repeat deliveries of the current cursor and rejects gaps.
-  Apply each change atomically before saving the cursor. Clear cached data
+  Use `applySessionChange(view, event.change)` to validate and merge a batch.
+  Invalidate dependent details and commit the resulting cursor with the view. Clear cached data
   on deletion or loss of access. A reloadable `reset` needs a new baseline.
 - A `stream.error` frame rejects iteration with `RpcStreamError`. Honor
   `reconnect` and `data.retryAfterMs` for observations. Resolve an interrupted
@@ -94,8 +95,10 @@ wait. A lookup can return `absent` before a late delivery reaches Runtime.
 future dispatch only where Runtime can prove no dispatch has occurred.
 
 Use `client.content.stage(upload, signal)` and
-`client.content.read(ref, signal)` after discovery. Retain the upload key and the
-exact bytes until acknowledgement. The transport checks the scope, revision
+`client.content.read(ref, signal)` after discovery. The SDK reserves an upload key
+before dispatch. A repeat with the exact bytes, purpose, media type and name
+first checks the original receipt. `client.content.pending()` lists unresolved
+identities. Preserve the original bytes outside the journal. The transport checks the scope, revision
 and digest on the response. Downloading a reference is subject to expiry
 even when its receipt remains readable.
 
@@ -122,12 +125,19 @@ Discovery selects the Runtime store's idempotency namespace. Reconnect to the
 original store and recover using the original metadata. The client refuses
 dispatch when it cannot reserve the command. Invalid records remain available
 for inspection. Keep the original deployment and journal together until
-outstanding work settles.
+outstanding work settles. The replay deadline limits new delivery. Lookup
+continues against the original scope afterwards. `MutationLookupError.evidence`
+carries the accepted decision or observation when available. A recorded refusal
+can carry its receipt on the error. Use `commands.subscribePending` to refresh
+lists after reservations and settlements.
 
 | Command | Recovery |
 | --- | --- |
 | Ordinary Runtime command | Find the identity in `runtime.pendingCommands()`. Supply the original input to `runtime.retryCommand(method, identity, params)`. The journal keeps a fingerprint of that input. |
 | Start, Respond or Steer | Read `runs.recoverCommands()`. Check `observation.type`. Apply a `recorded` receipt before calling `observation.acknowledge()`. Keep `notRecorded` and `unknown` unresolved. |
+| First input in a new Session | Use `runs.pendingStarts()` even when no Session is selected. Recover the original `runs.start` with its captured opening and input. |
+| History | Use `history.pendingForks(sessionId)`, `pendingRollbacks(sessionId)` and `pendingRestores(target)`. Show the original generation and destination before calling `recover()`. A new preview never replaces a captured confirmation. For a composer handoff, call `acknowledge()` only once its draft is safely available. |
+| Installed component from an earlier context | The host uses `componentCommands.pending()` and the selected entry's `check()` to see redacted evidence. Only final evidence offers acknowledgement. |
 | Task handoff or release | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest. |
 | Installed plugin | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch. |
 

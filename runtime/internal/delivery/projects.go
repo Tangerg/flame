@@ -20,13 +20,13 @@ func registerProjects(registry *Registry) {
 
 	registry.query(MethodMeta{
 		Name: projectsGet, GoName: "GetProject",
-		Errors: []error{protocol.ErrNotFound},
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
 	}, (*Handler).GetProject)
 
 	registry.command(MethodMeta{Name: projectsCreate, GoName: "CreateProject", Result: reflect.TypeFor[*protocol.Project]()}, atomicReplay((*Handler).commitCreateProject))
 
 	registry.command(MethodMeta{
 		Name: projectsUpdate, GoName: "UpdateProject",
-		Errors: []error{protocol.ErrNotFound}, Result: reflect.TypeFor[*protocol.Project](),
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound}, Result: reflect.TypeFor[*protocol.Project](),
 	}, atomicReplay((*Handler).commitUpdateProject))
 }

@@ -11,9 +11,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/accounting"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -23,8 +23,8 @@ import (
 // shared budget. Reading a finished child never counts later sibling calls.
 const admittedModelCalls = `(
 SELECT COUNT(*)
-FROM model_invocations AS recorded
-WHERE recorded.endpoint_json IS NOT NULL AND recorded.run_id IN (
+FROM visible_model_attempts AS recorded
+WHERE recorded.run_id IN (
 	SELECT r.run_id
 	UNION ALL
 	SELECT child.run_id FROM runs AS child
@@ -77,16 +77,12 @@ func (s storedEndpointInvocation) invocation() (modelref.EndpointInvocation, err
 	}, nil
 }
 
-func encodeEndpointInvocation(value modelref.EndpointInvocation) ([]byte, error) {
+func encodeEndpointInvocation(value modelref.EndpointInvocation) (framevalue.JSON, error) {
 	data, err := encodeStoredJSON(storeEndpointInvocation(value))
 	if err != nil {
-		return nil, err
+		return framevalue.JSON{}, err
 	}
-	input, err := framevalue.ParseJSON(data)
-	if err != nil {
-		return nil, err
-	}
-	return []byte(input.String()), nil
+	return framevalue.ParseJSON(data)
 }
 
 func encodeEndpointOutcome(outcome modelref.EndpointOutcome) (*string, error) {
@@ -139,20 +135,20 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 			}
 			scope = `SELECT owner.session_id, owner.run_id, owner.segment_id FROM (
 			SELECT session_id,run_id,segment_id,started_at FROM model_invocations
-			WHERE call_id=? AND endpoint_json IS NULL AND state=?
+			WHERE call_id=? AND state=?
 			UNION ALL SELECT session_id,run_id,segment_id,started_at FROM tool_invocations
 			WHERE call_id=? AND state=?
 		) owner JOIN runs ON runs.run_id=owner.run_id
 		WHERE runs.state=? AND runs.active_segment_id=owner.segment_id AND owner.started_at<=?`
 			args = []any{ownerCallID, string(modelref.InvocationStarted), ownerCallID, string(runs.ToolInvocationStarted), string(rundomain.Running), invocation.StartedAt.UTC().UnixNano()}
 		}
-		query := `INSERT INTO model_invocations(call_id,session_id,run_id,segment_id,state,started_at,endpoint_json,endpoint_project_id)
- SELECT ?,scope.session_id,scope.run_id,scope.segment_id,?,?,?,(SELECT project_id FROM sessions WHERE id=scope.session_id) FROM (` + scope + `) scope
+		query := `INSERT INTO model_attempts(call_id,caller_id,origin,provider,model,session_id,run_id,segment_id,state,started_at,endpoint_json,open_digest,endpoint_project_id)
+ SELECT ?,?,?,?,?,scope.session_id,scope.run_id,scope.segment_id,?,?,?,?,(SELECT project_id FROM sessions WHERE id=scope.session_id) FROM (` + scope + `) scope
  WHERE (scope.session_id IS NULL OR EXISTS(SELECT 1 FROM sessions WHERE id=scope.session_id))
  AND (? IS NULL OR scope.session_id=?)
- AND NOT EXISTS(SELECT 1 FROM model_invocations WHERE endpoint_json IS NULL AND call_id=? AND call_id!=?)
+ AND NOT EXISTS(SELECT 1 FROM model_invocations WHERE call_id=? AND call_id!=?)
  AND NOT EXISTS(SELECT 1 FROM tool_invocations WHERE call_id=?)`
-		parameters := []any{invocation.ID, modelref.InvocationStarted, invocation.StartedAt.UTC().UnixNano(), string(encoded)}
+		parameters := []any{invocation.ID, invocation.Caller.ID, invocation.Caller.Origin, invocation.Provider, invocation.Model, modelref.InvocationStarted, invocation.StartedAt.UTC().UnixNano(), encoded.String(), encoded.Digest().String()}
 		parameters = append(parameters, args...)
 		parameters = append(parameters, session, session, invocation.Caller.ID, ownerCallID, invocation.Caller.ID)
 		result, err := m.db.connection(ctx).ExecContext(ctx, query, parameters...)
@@ -173,7 +169,7 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 		var admitted int64
 		err = m.db.connection(ctx).QueryRowContext(ctx, `
 			SELECT r.max_model_calls, CASE WHEN r.max_model_calls > 0 THEN `+admittedModelCalls+` ELSE 0 END
-			FROM model_invocations AS admitted
+			FROM visible_model_attempts AS admitted
 			JOIN runs AS member ON member.run_id = admitted.run_id
 			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
 			WHERE admitted.call_id = ?`, invocation.ID).Scan(&limit, &admitted)
@@ -189,7 +185,7 @@ func (m *ModelInvocationStore) StartEndpointInvocation(ctx context.Context, invo
 
 func (m *ModelInvocationStore) SettleEndpointInvocation(ctx context.Context, invocation modelref.EndpointInvocation, outcome modelref.EndpointOutcome) error {
 	return m.db.write(ctx, func(ctx context.Context) error {
-		state, err := outcome.State(invocation)
+		usage, err := outcome.Usage(invocation)
 		if err != nil {
 			return err
 		}
@@ -197,9 +193,20 @@ func (m *ModelInvocationStore) SettleEndpointInvocation(ctx context.Context, inv
 		if err != nil {
 			return err
 		}
-		return m.finishOpenEndpoint(ctx, invocation, `UPDATE model_invocations
-		SET state=?,finished_at=?,outcome_evidence=?,endpoint_failure=?,endpoint_cost_nano_usd=?`,
-			state, outcome.FinishedAt.UTC().UnixNano(), response, outcome.Failure, outcome.Cost.OptionalNanoUSD())
+		var tokens *string
+		if usage.Tokens != nil {
+			raw, err := encodeStoredJSON(usage.Tokens)
+			if err != nil {
+				return err
+			}
+			tokens = new(string(raw))
+		}
+		return m.finishOpenEndpoint(ctx, invocation, `UPDATE model_attempts
+		SET model=?,tokens=?,state=?,finished_at=?,open_digest=NULL,
+		    outcome_evidence=CASE WHEN endpoint_json IS NOT NULL THEN ? END,
+		    endpoint_failure=CASE WHEN endpoint_json IS NOT NULL THEN ? ELSE '' END,
+		    endpoint_cost_nano_usd=?`,
+			usage.Model.Model(), tokens, usage.State, outcome.FinishedAt.UTC().UnixNano(), response, outcome.Failure, outcome.Cost.OptionalNanoUSD())
 	})
 }
 
@@ -208,7 +215,7 @@ func (m *ModelInvocationStore) DiscardUnexecutedEndpoint(ctx context.Context, in
 		return err
 	}
 	return m.db.write(ctx, func(ctx context.Context) error {
-		return m.finishOpenEndpoint(ctx, invocation, `DELETE FROM model_invocations`)
+		return m.finishOpenEndpoint(ctx, invocation, `DELETE FROM model_attempts`)
 	})
 }
 
@@ -217,9 +224,11 @@ func (m *ModelInvocationStore) finishOpenEndpoint(ctx context.Context, invocatio
 	if err != nil {
 		return err
 	}
-	args = append(args, invocation.ID, modelref.InvocationStarted, invocation.StartedAt.UTC().UnixNano(), string(encoded))
+	// History retirement can remove the input before this attempt settles.
+	// Its open digest still restricts settlement to the exact admitted request.
+	args = append(args, invocation.ID, modelref.InvocationStarted, invocation.StartedAt.UTC().UnixNano(), encoded.Digest().String())
 	result, err := m.db.connection(ctx).ExecContext(ctx, statement+`
-	WHERE call_id=? AND state=? AND started_at=? AND endpoint_json=?`, args...)
+	WHERE call_id=? AND state=? AND started_at=? AND open_digest=?`, args...)
 	if err != nil {
 		return err
 	}
@@ -292,7 +301,9 @@ func (m *ModelInvocationStore) RecoverInterruptedEndpoints(ctx context.Context, 
 		if err := instant.Validate(settledAt); err != nil {
 			return err
 		}
-		_, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_invocations SET state=?,finished_at=MAX(started_at,?),endpoint_failure='process stopped before endpoint completion was recorded' WHERE endpoint_json IS NOT NULL AND state=?`, modelref.InvocationUnknown, settledAt.UTC().UnixNano(), modelref.InvocationStarted)
+		_, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_attempts SET state=?,finished_at=MAX(started_at,?),open_digest=NULL,
+		    endpoint_failure=CASE WHEN endpoint_json IS NOT NULL THEN 'process stopped before endpoint completion was recorded' ELSE '' END
+		    WHERE state=?`, modelref.InvocationUnknown, settledAt.UTC().UnixNano(), modelref.InvocationStarted)
 		if err != nil {
 			return fmt.Errorf("sqlite: recover interrupted model endpoints: %w", err)
 		}
@@ -302,7 +313,7 @@ func (m *ModelInvocationStore) RecoverInterruptedEndpoints(ctx context.Context, 
 
 func (m *ModelInvocationStore) EndpointForCaller(ctx context.Context, caller string) (modelref.EndpointObservation, bool, error) {
 	return scopedPair(ctx, m.db.read, func(ctx context.Context) (modelref.EndpointObservation, bool, error) {
-		row := m.db.connection(ctx).QueryRowContext(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations WHERE endpoint_json IS NOT NULL AND json_extract(endpoint_json,'$.caller.id')=?`, caller)
+		row := m.db.connection(ctx).QueryRowContext(ctx, `SELECT `+endpointObservationColumns+` FROM visible_model_attempts WHERE caller_id=?`, caller)
 		value, err := scanEndpointObservation(row)
 		if errors.Is(err, sql.ErrNoRows) {
 			return modelref.EndpointObservation{}, false, nil
@@ -316,7 +327,7 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 	startedAt, finishedAt, source := abandoned.StartedAt, abandoned.FinishedAt, abandoned.Endpoint
 	return m.db.write(ctx, func(ctx context.Context) error {
 		var actualPurpose string
-		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT logical_purpose FROM model_invocations WHERE call_id=? AND endpoint_json IS NULL`, callID).Scan(&actualPurpose); err != nil {
+		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT logical_purpose FROM model_invocations WHERE call_id=?`, callID).Scan(&actualPurpose); err != nil {
 			return err
 		}
 		if actualPurpose != abandoned.Purpose.String() {
@@ -337,9 +348,9 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 			return err
 		}
 		result, err := m.db.connection(ctx).ExecContext(ctx, `UPDATE model_invocations AS logical
-	SET state=?,finished_at=?,outcome_evidence=physical.outcome_evidence FROM model_invocations AS physical
+	SET state=?,finished_at=?,outcome_evidence=physical.outcome_evidence FROM visible_model_attempts AS physical
 	WHERE logical.call_id=? AND logical.session_id=? AND logical.run_id=? AND logical.segment_id=?
-	AND logical.state=? AND logical.started_at=? AND logical.endpoint_json IS NULL
+	AND logical.state=? AND logical.started_at=?
 	AND physical.call_id=? AND physical.session_id=logical.session_id
 	AND physical.run_id=logical.run_id AND physical.segment_id=logical.segment_id`,
 			string(modelref.InvocationFailed), finishedAt.UTC().UnixNano(), callID, sessionID, runID, segmentID,
@@ -358,7 +369,7 @@ func (m *ModelInvocationStore) RecoverModelInvocation(ctx context.Context, aband
 	})
 }
 
-func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, sessionID identity.SessionID, since, until time.Time, yield func(modelref.EndpointObservation) error) error {
+func (m *ModelInvocationStore) VisitEndpointUsage(ctx context.Context, sessionID identity.SessionID, since, until time.Time, yield func(modelref.EndpointUsage) error) error {
 	if yield == nil {
 		return errors.New("sqlite: endpoint usage consumer is required")
 	}
@@ -366,16 +377,8 @@ func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, ses
 		return err
 	}
 	return m.db.read(ctx, func(ctx context.Context) error {
-		if !sessionID.IsZero() {
-			var exists bool
-			if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=?)`, sessionID).Scan(&exists); err != nil {
-				return err
-			}
-			if !exists {
-				return session.ErrNotFound
-			}
-		}
-		query := `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE endpoint_json IS NOT NULL AND started_at<?`
+		query := `SELECT call_id,caller_id,origin,provider,model,session_id,run_id,endpoint_project_id,
+               state,started_at,tokens,endpoint_cost_nano_usd FROM model_attempts WHERE started_at<?`
 		args := []any{until.UnixNano()}
 		if !sessionID.IsZero() {
 			query += ` AND session_id=?`
@@ -392,7 +395,28 @@ func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, ses
 		}
 		defer rows.Close()
 		for rows.Next() {
-			value, err := scanEndpointObservation(rows)
+			var value modelref.EndpointUsage
+			var startedAt int64
+			var provider, model string
+			var tokens *string
+			var cost *int64
+			if err := rows.Scan(&value.ID, &value.CallerID, &value.Origin, &provider, &model, &value.SessionID, &value.RunID, &value.ProjectID, &value.State, &startedAt, &tokens, &cost); err != nil {
+				return err
+			}
+			value.StartedAt = time.Unix(0, startedAt).UTC()
+			if value.Model, err = flamemodel.New(provider, model); err != nil {
+				return err
+			}
+			if tokens != nil {
+				value.Tokens = new(accounting.Tokens)
+				if err := decodeStoredJSON([]byte(*tokens), value.Tokens); err != nil {
+					return err
+				}
+				if err := value.Tokens.Validate(); err != nil {
+					return err
+				}
+			}
+			value.Cost, err = accounting.CostFromOptionalNanoUSD(cost)
 			if err != nil {
 				return err
 			}
@@ -406,9 +430,9 @@ func (m *ModelInvocationStore) VisitEndpointInvocations(ctx context.Context, ses
 
 func (m *ModelInvocationStore) ListIndependentEndpoints(ctx context.Context) ([]modelref.EndpointObservation, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]modelref.EndpointObservation, error) {
-		return m.collectEndpointObservations(ctx, `SELECT `+endpointObservationColumns+` FROM model_invocations
- WHERE endpoint_json IS NOT NULL AND run_id IN (SELECT run_id FROM runs WHERE state!=?)
- AND NOT EXISTS(SELECT 1 FROM model_invocations logical WHERE logical.endpoint_json IS NULL AND logical.call_id=json_extract(model_invocations.endpoint_json,'$.caller.id'))
+		return m.collectEndpointObservations(ctx, `SELECT `+endpointObservationColumns+` FROM visible_model_attempts AS physical
+ WHERE run_id IN (SELECT run_id FROM runs WHERE state!=?)
+ AND NOT EXISTS(SELECT 1 FROM model_invocations logical WHERE logical.call_id=physical.caller_id)
  ORDER BY session_id,run_id,call_id`, string(rundomain.Finished))
 	})
 }
@@ -431,7 +455,7 @@ func (m *ModelInvocationStore) ValidateIndependentEndpoint(ctx context.Context, 
 			return err
 		}
 		var logical int
-		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT count(*) FROM model_invocations WHERE call_id=? AND endpoint_json IS NULL`, expected.CallerID()).Scan(&logical); err != nil {
+		if err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT count(*) FROM model_invocations WHERE call_id=?`, expected.CallerID()).Scan(&logical); err != nil {
 			return err
 		}
 		if logical != 0 {

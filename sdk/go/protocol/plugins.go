@@ -6,6 +6,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -26,7 +27,7 @@ type PluginStart struct {
 	Receipt *Receipt `json:"receipt,omitzero"`
 }
 
-const MaximumPluginFailureCodeCharacters = 256
+const MaximumPluginFailureCodeCharacters = frame.MaxNameBytes
 
 type PluginCallFailure struct {
 	Code    string `json:"code"`
@@ -355,7 +356,7 @@ const (
 
 type InstallPluginRequest struct {
 	Source   PackageSource `json:"source"`
-	Isolated bool          `json:"isolated,omitzero"`
+	Isolated *bool         `json:"isolated,omitzero"`
 }
 type StagePluginRequest struct {
 	InstallationID string        `json:"installationId"`

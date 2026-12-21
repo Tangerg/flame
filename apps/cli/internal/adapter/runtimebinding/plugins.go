@@ -42,11 +42,7 @@ func (r *Connection) ListPluginCatalog(ctx context.Context, catalogID, search st
 	}, func(v protocol.CatalogEntry) string { return v.CatalogID + "\x00" + v.EntryID })
 }
 
-func (r *Connection) UploadPackage(ctx context.Context, path string, commandID authoring.CommandID) (protocol.PackageSource, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return protocol.PackageSource{}, err
-	}
+func (r *Connection) UploadPackage(ctx context.Context, path string) (protocol.PackageSource, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return protocol.PackageSource{}, err
@@ -60,11 +56,11 @@ func (r *Connection) UploadPackage(ctx context.Context, path string, commandID a
 	if err != nil {
 		return protocol.PackageSource{}, err
 	}
-	decision, err := r.client.StageContent(ctx, protocol.Upload{Scope: options.IdempotencyNamespace, Key: options.IdempotencyKey, Purpose: "package", MediaType: "application/zip", Name: "package.zip", Data: data})
+	staged, err := r.stage(ctx, protocol.Upload{Purpose: "package", MediaType: "application/zip", Name: "package.zip", Data: data})
 	if err != nil {
 		return protocol.PackageSource{}, classifyError(err)
 	}
-	return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: decision.Value.Ref, SHA256: decision.Value.SHA256}, nil
+	return protocol.PackageSource{Kind: protocol.PackageUpload, Ref: staged.Ref, SHA256: staged.SHA256}, nil
 }
 
 func (r *Connection) GetPluginRelease(ctx context.Context, request protocol.ReleaseID) (*protocol.Release, error) {
@@ -90,7 +86,7 @@ func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.Re
 func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, commandID authoring.CommandID) (*protocol.PluginOutput, error) {
 	options := protocol.CommandOptions{}
 	if commandID != "" {
-		command, err := r.commandOptionsFor(commandID)
+		command, err := r.originalCommandOptions(commandID)
 		if err != nil {
 			return nil, err
 		}
@@ -110,12 +106,8 @@ func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPlugin
 	return result, nil
 }
 
-func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRoleRequest, commandID authoring.CommandID) (*protocol.Role, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.ChooseRole(ctx, request, options)
+func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRoleRequest) (*protocol.Role, error) {
+	value, err := r.submit(ctx, "bindings.choose", request, r.client.ChooseRole)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -125,12 +117,8 @@ func (r *Connection) ChooseRole(ctx context.Context, request protocol.ChooseRole
 	return value, nil
 }
 
-func (r *Connection) Compose(ctx context.Context, request protocol.ComposeRequest, commandID authoring.CommandID) (*protocol.Composition, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.Compose(ctx, request, options)
+func (r *Connection) Compose(ctx context.Context, request protocol.ComposeRequest) (*protocol.Composition, error) {
+	value, err := r.submit(ctx, "bindings.compose", request, r.client.Compose)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -140,12 +128,8 @@ func (r *Connection) Compose(ctx context.Context, request protocol.ComposeReques
 	return value, nil
 }
 
-func (r *Connection) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.InstallPlugin(ctx, request, options)
+func (r *Connection) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.install", request, r.client.InstallPlugin)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -155,12 +139,8 @@ func (r *Connection) InstallPlugin(ctx context.Context, request protocol.Install
 	return value, nil
 }
 
-func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePluginRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.StagePlugin(ctx, request, options)
+func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePluginRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.stage", request, r.client.StagePlugin)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -170,12 +150,8 @@ func (r *Connection) StagePlugin(ctx context.Context, request protocol.StagePlug
 	return value, nil
 }
 
-func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.SelectPlugin(ctx, request, options)
+func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPluginRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.select", request, r.client.SelectPlugin)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -185,12 +161,8 @@ func (r *Connection) SelectPlugin(ctx context.Context, request protocol.SelectPl
 	return value, nil
 }
 
-func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.SetPluginReleaseTracking(ctx, request, options)
+func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.track", request, r.client.SetPluginReleaseTracking)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -200,12 +172,8 @@ func (r *Connection) SetPluginReleaseTracking(ctx context.Context, request proto
 	return value, nil
 }
 
-func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.ConfigurePlugin(ctx, request, options)
+func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.ConfigurePluginRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.configure", request, r.client.ConfigurePlugin)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -215,12 +183,8 @@ func (r *Connection) ConfigurePlugin(ctx context.Context, request protocol.Confi
 	return value, nil
 }
 
-func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.SetPluginEnablementRequest, commandID authoring.CommandID) (*protocol.PluginInstallation, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.SetPluginEnablement(ctx, request, options)
+func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.SetPluginEnablementRequest) (*protocol.PluginInstallation, error) {
+	value, err := r.submit(ctx, "plugins.setEnabled", request, r.client.SetPluginEnablement)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -230,12 +194,8 @@ func (r *Connection) SetPluginEnablement(ctx context.Context, request protocol.S
 	return value, nil
 }
 
-func (r *Connection) UninstallPlugin(ctx context.Context, request protocol.UninstallPluginRequest, commandID authoring.CommandID) (*protocol.Removed, error) {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return nil, err
-	}
-	value, err := r.client.UninstallPlugin(ctx, request, options)
+func (r *Connection) UninstallPlugin(ctx context.Context, request protocol.UninstallPluginRequest) (*protocol.Removed, error) {
+	value, err := r.submit(ctx, "plugins.uninstall", request, r.client.UninstallPlugin)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -246,7 +206,7 @@ func (r *Connection) UninstallPlugin(ctx context.Context, request protocol.Unins
 }
 
 func (r *Connection) RetireCommand(ctx context.Context, request protocol.RetireCommandRequest, commandID authoring.CommandID) (*protocol.Retirement, error) {
-	options, err := r.commandOptionsFor(commandID)
+	options, err := r.originalCommandOptions(commandID)
 	if err != nil {
 		return nil, err
 	}

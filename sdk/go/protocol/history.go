@@ -16,7 +16,7 @@ const (
 type ExportHistoryRequest struct {
 	SessionKey
 	Format          ExportFormat `json:"format"`
-	IncludeChildren bool         `json:"includeChildren,omitzero"`
+	IncludeChildren *bool        `json:"includeChildren,omitzero"`
 }
 type Exported struct {
 	SessionKey

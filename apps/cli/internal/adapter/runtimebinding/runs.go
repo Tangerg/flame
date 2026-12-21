@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -54,7 +55,7 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (pr
 	if err := r.requireInputCapabilities(input.Input); err != nil {
 		return protocol.Started{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	options, err := r.commandOptionsFor(input.CommandID)
+	options, err := r.originalCommandOptions(input.CommandID)
 	if err != nil {
 		return protocol.Started{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
@@ -78,31 +79,47 @@ func (r *Connection) StartRun(ctx context.Context, input authoring.StartRun) (pr
 	return *ack, nil
 }
 
-func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun, mode mutation.Delivery) (protocol.Cancellation, error) {
-	options, err := r.originalCommandOptions(input.CommandID)
+func (r *Connection) CancelRun(ctx context.Context, input conversation.CancelRun) (protocol.Cancellation, error) {
+	result, err := r.write(ctx, workbench.Write{Method: "runs.cancel", Request: input}, func(options protocol.CommandOptions) (*protocol.Cancellation, error) {
+		return r.sendCancellation(ctx, input, options)
+	})
+	return cancellationResult(input.RunID, result, err)
+}
+
+// A canceled opening already owns the key in its durable queue entry.
+func (r *Connection) CancelOpeningRun(ctx context.Context, input conversation.CancelRun, id authoring.CommandID, mode mutation.Delivery) (protocol.Cancellation, error) {
+	options, err := r.originalCommandOptions(id)
 	if err != nil {
 		return protocol.Cancellation{}, err
 	}
 	result, err := r.deliver(ctx, mode, "runs.cancel", options, func() (*protocol.Cancellation, error) {
-		detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
-		if err != nil {
-			return nil, err
-		}
-		action := detail.Run.Actions.Cancel
-		if !action.Allowed || action.Condition == nil {
-			if detail.Run.Status == protocol.RunStatusFinished {
-				return nil, conversation.ErrRunFinished
-			}
-			return nil, fmt.Errorf("run cannot be canceled: %s", action.Reason)
-		}
-		request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}
-		return r.client.CancelRun(ctx, request, options)
+		return r.sendCancellation(ctx, input, options)
 	})
+	return cancellationResult(input.RunID, result, err)
+}
+
+func (r *Connection) sendCancellation(ctx context.Context, input conversation.CancelRun, options protocol.CommandOptions) (*protocol.Cancellation, error) {
+	detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
+	}
+	action := detail.Run.Actions.Cancel
+	if !action.Allowed || action.Condition == nil {
+		if detail.Run.Status == protocol.RunStatusFinished {
+			return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, conversation.ErrRunFinished)
+		}
+		return nil, fmt.Errorf("%w: run cannot be canceled: %s", authoring.ErrCommandNotDispatched, action.Reason)
+	}
+	request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}
+	return r.client.CancelRun(ctx, request, options)
+}
+
+func cancellationResult(runID string, result *protocol.Cancellation, err error) (protocol.Cancellation, error) {
 	if err != nil {
 		return protocol.Cancellation{}, err
 	}
-	if result == nil || result.RunID != input.RunID {
-		return protocol.Cancellation{}, runtimeContractViolation("cancel run did not acknowledge %q", input.RunID)
+	if result == nil || result.RunID != runID {
+		return protocol.Cancellation{}, runtimeContractViolation("cancel run did not acknowledge %q", runID)
 	}
 	return *result, nil
 }
@@ -125,7 +142,7 @@ func (r *Connection) SteerRun(ctx context.Context, input authoring.SteerRun) (pr
 	if err := r.requireInputCapabilities(input.Input); err != nil {
 		return protocol.Delivery{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}
-	options, err := r.commandOptionsFor(input.CommandID)
+	options, err := r.originalCommandOptions(input.CommandID)
 	if err != nil {
 		return protocol.Delivery{}, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, err)
 	}

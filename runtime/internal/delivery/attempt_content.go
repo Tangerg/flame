@@ -88,6 +88,9 @@ func (s *Handler) attemptReference(ctx context.Context, observation modelref.End
 
 func (s *Handler) readAttemptContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	var source attemptSource
+	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.ItemID != "" {
+		return operation.StagedContent{}, ErrContentGone
+	}
 	if _, delegated := operation.ActorFrom(ctx); delegated || !s.openReference(ctx, attemptPrefix, ref, &source) {
 		return operation.StagedContent{}, ErrContentGone
 	}
@@ -95,7 +98,7 @@ func (s *Handler) readAttemptContent(ctx context.Context, ref string) (operation
 	if err != nil {
 		return operation.StagedContent{}, err
 	}
-	if !found {
+	if !found || !componentSession(ctx, row.Snapshot().Invocation.SessionID.String()) {
 		return operation.StagedContent{}, ErrContentGone
 	}
 	data, err := attemptBody(row, source.Response)

@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 	"reflect"
 	"time"
 )
@@ -22,9 +23,10 @@ const (
 )
 
 type Actor struct {
-	Kind   ActorKind `json:"kind"`
-	ID     string    `json:"id"`
-	Source *Source   `json:"source,omitzero"`
+	ContextDigest string    `json:"contextDigest,omitempty"`
+	Kind          ActorKind `json:"kind"`
+	ID            string    `json:"id"`
+	Source        *Source   `json:"source,omitzero"`
 }
 
 type Source struct {
@@ -47,10 +49,17 @@ type Receipt struct {
 	Refs        []Ref     `json:"refs"`
 }
 
+type ComponentRef struct {
+	ContextDigest string `json:"contextDigest"`
+	ReleaseID
+	ComponentID string `json:"componentId"`
+}
+
 type GetCommandRequest struct {
-	Key           string `json:"key"`
-	WaitMs        int    `json:"waitMs,omitzero"`
-	IncludeResult *bool  `json:"includeResult,omitzero"`
+	Component     *ComponentRef `json:"component,omitzero"`
+	Key           string        `json:"key"`
+	WaitMs        int           `json:"waitMs,omitzero"`
+	IncludeResult *bool         `json:"includeResult,omitzero"`
 }
 
 type RetireCommandRequest struct {
@@ -176,7 +185,7 @@ func (lookup CommandLookup) RunReferences(scope, method, key string) (sessionID,
 		return "", "", "", err
 	}
 	if lookup.Outcome != DecisionDone {
-		return "", "", "", ErrOutcomeUnknown
+		return "", "", "", lookup.unavailable()
 	}
 	receipt := lookup.Receipt
 	for _, ref := range receipt.Refs {
@@ -206,6 +215,61 @@ func (receipt Receipt) MatchesPlugin(binding InvocationTarget) bool {
 	return receipt.Source != nil && *receipt.Source == binding.Source && receipt.Operation == binding.Operation
 }
 
+// CommandError carries the verified evidence even when a synchronous call
+// cannot return a value. Transport failures have no such evidence.
+type CommandError struct {
+	Evidence CommandLookup
+	cause    error
+}
+
+func (e *CommandError) Error() string { return e.cause.Error() }
+func (e *CommandError) Unwrap() error { return e.cause }
+
+func (lookup CommandLookup) commandError(cause error) error {
+	if cause == nil || cause == ErrInvalidResponse {
+		return cause
+	}
+	return &CommandError{Evidence: lookup, cause: cause}
+}
+
+func (receipt Receipt) FailureDecision(failure Failure) (*CommandDecision, error) {
+	if failure == nil {
+		return nil, ErrInvalidResponse
+	}
+	decision := &CommandDecision{Receipt: receipt}
+	switch {
+	case errors.Is(failure, ErrCommandProcessing):
+		decision.State = DecisionPending
+	case errors.Is(failure, ErrDispatchUnconfirmed), errors.Is(failure, ErrOutcomeUnknown), errors.Is(failure, ErrEffectUnresolved):
+		decision.State = DecisionUnconfirmed
+		decision.Failure = new(failure.Problem())
+	case errors.Is(failure, ErrPluginRefused), receipt.Source == nil:
+		decision.State = DecisionFailed
+		decision.Failure = new(failure.Problem())
+	default:
+		return nil, failure
+	}
+	return decision, nil
+}
+
+func (decision CommandDecision) commandError(cause error) error {
+	lookup := CommandLookup{Key: decision.Receipt.Key, State: LookupAccepted, Outcome: decision.State, Receipt: &decision.Receipt, Decision: &decision, Body: &CommandBody{State: BodyIncluded}, RetryAfterMS: decision.RetryAfterMS}
+	return lookup.commandError(cause)
+}
+
+func (lookup CommandLookup) unavailable() error {
+	switch lookup.Outcome {
+	case DecisionPending:
+		return lookup.commandError(ErrCommandProcessing)
+	case DecisionUnconfirmed:
+		return lookup.commandError(ErrDispatchUnconfirmed)
+	case DecisionDone, DecisionFailed:
+		return lookup.commandError(ErrResultUnavailable)
+	default:
+		return lookup.commandError(ErrOutcomeUnknown)
+	}
+}
+
 func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginOutput, error) {
 	if !decision.Receipt.MatchesPlugin(binding) {
 		return nil, ErrInvalidResponse
@@ -217,20 +281,23 @@ func (decision CommandDecision) PluginOutput(binding InvocationTarget) (*PluginO
 			return nil, ErrInvalidResponse
 		}
 		if failure.Plugin == nil {
-			return nil, ErrPluginRefused
+			return nil, decision.commandError(ErrPluginRefused)
 		}
-		if failure.Plugin.Source != binding.Source || failure.Plugin.Operation != binding.Operation || failure.Plugin.Code == "" || failure.Plugin.Message == "" {
+		if failure.Plugin.Source != binding.Source || failure.Plugin.Operation != binding.Operation || failure.Plugin.Code == "" {
 			return nil, ErrInvalidResponse
 		}
-		return nil, ProviderRefusal(*failure.Plugin)
+		return nil, decision.commandError(ProviderRefusal(*failure.Plugin))
 	case "retired":
-		return nil, ErrCommandRetired
+		return nil, decision.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
 	case "unconfirmed", "pending":
 		if len(decision.Value) != 0 || decision.State == "pending" && decision.Failure != nil ||
 			decision.State == "unconfirmed" && len(decision.Effects) == 0 && decision.Failure == nil {
 			return nil, ErrInvalidResponse
 		}
-		return nil, ErrDispatchUnconfirmed
+		if decision.State == DecisionPending {
+			return nil, decision.commandError(ErrCommandProcessing)
+		}
+		return nil, decision.commandError(ErrDispatchUnconfirmed)
 	case "done":
 		var result PluginOutput
 		if decision.Failure != nil || DecodeResponse(decision.Value, &result) != nil {
@@ -252,6 +319,16 @@ func (receipt Receipt) Matches(scope, method, key string, binding *InvocationTar
 	return receipt.Source == nil && receipt.Operation == ""
 }
 
+// Settled checks final evidence without requiring the result body to still be available.
+func (lookup CommandLookup) Settled(scope, method, key string) bool {
+	err := lookup.verify(scope, method, key, nil)
+	if err != nil {
+		failure, ok := errors.AsType[Failure](err)
+		return ok && failure.Recorded() && (lookup.State == LookupRejected || lookup.State == LookupRetired)
+	}
+	return lookup.Outcome == DecisionDone || lookup.Outcome == DecisionFailed || lookup.Outcome == DecisionRetired
+}
+
 func (lookup CommandLookup) verify(scope, method, key string, binding *InvocationTarget) error {
 	receipt := lookup.Receipt
 	if lookup.Key != key || key == "" || receipt != nil && !receipt.Matches(scope, method, key, binding) {
@@ -262,16 +339,16 @@ func (lookup CommandLookup) verify(scope, method, key string, binding *Invocatio
 		if receipt == nil || lookup.Rejection == nil {
 			return ErrInvalidResponse
 		}
-		return recordedRejection(*lookup.Rejection)
+		return lookup.commandError(recordedRejection(*lookup.Rejection))
 	case LookupRetired:
 		if lookup.Retirement == nil || lookup.Retirement.Key != key {
 			return ErrInvalidResponse
 		}
-		return WithRegistration(ProjectError(ErrCommandRetired), true)
+		return lookup.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
 	case LookupProcessing:
-		return ErrCommandProcessing
+		return lookup.commandError(ErrCommandProcessing)
 	case LookupAbsent, LookupExpired:
-		return ErrOutcomeUnknown
+		return lookup.commandError(ErrOutcomeUnknown)
 	case LookupAccepted:
 		if receipt == nil || lookup.Body == nil || lookup.Outcome == "" || (lookup.Body.State == BodyIncluded) != (lookup.Decision != nil) {
 			return ErrInvalidResponse
@@ -298,7 +375,7 @@ func (lookup CommandLookup) PluginOutput(scope, method, key string, binding Invo
 		return nil, err
 	}
 	if lookup.Decision == nil {
-		return nil, ErrDispatchUnconfirmed
+		return nil, lookup.unavailable()
 	}
 	return lookup.Decision.PluginOutput(binding)
 }
@@ -311,7 +388,7 @@ func (lookup CommandLookup) Result[T any](scope, method, key string) (*T, error)
 	}
 	decision := lookup.Decision
 	if decision == nil {
-		return nil, ErrOutcomeUnknown
+		return nil, lookup.unavailable()
 	}
 
 	value, err := decision.ResultValue()
@@ -336,18 +413,18 @@ func (decision CommandDecision) ResultValue() (jsontext.Value, error) {
 		if decision.Failure == nil || len(decision.Value) != 0 {
 			return nil, ErrInvalidResponse
 		}
-		return nil, recordedRejection(*decision.Failure)
+		return nil, decision.commandError(recordedRejection(*decision.Failure))
 	case DecisionPending:
 		if decision.Failure == nil && len(decision.Value) == 0 {
-			return nil, ErrOutcomeUnknown
+			return nil, decision.commandError(ErrCommandProcessing)
 		}
 	case DecisionUnconfirmed:
 		if len(decision.Value) == 0 && (len(decision.Effects) != 0 || decision.Failure != nil) {
-			return nil, ErrOutcomeUnknown
+			return nil, decision.commandError(ErrDispatchUnconfirmed)
 		}
 	case DecisionRetired:
 		if decision.Failure == nil && len(decision.Value) == 0 && len(decision.Effects) == 0 {
-			return nil, WithRegistration(ProjectError(ErrCommandRetired), true)
+			return nil, decision.commandError(WithRegistration(ProjectError(ErrCommandRetired), true))
 		}
 	case DecisionDone:
 		if decision.Failure == nil && len(decision.Value) != 0 {

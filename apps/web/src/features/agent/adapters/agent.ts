@@ -18,7 +18,6 @@ import { createAgentSessionStore } from "@/features/agent/adapters/agentSessionS
 import { createAgentStore } from "@/features/agent/adapters/agentStore";
 import { createAgentState } from "@/features/agent/adapters/agentStatePorts";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
-import { RuntimeRunOpenings } from "./runtimeRunOpenings";
 import { createActiveSessionObservation } from "@/features/agent/adapters/activeSessionObservation";
 import { type NotificationFeed } from "@/features/notifications/public/notifications";
 export function createAgent(
@@ -56,7 +55,7 @@ export function composeAgent(
   const gateway = new RuntimeAgentGateway(client, sharedMaterial, commands);
   commands.replace();
   usage.replace(gateway);
-  const runOpenings = new RuntimeRunOpenings(client);
+  const runOpenings = gateway.runOpenings;
   const answers = new AnswerDrafts(state.view);
   const approvalActions = new ApprovalActionRegistry();
   const sessionDependencies = () => ({
@@ -129,7 +128,6 @@ export function composeAgent(
       commands.dispose();
       usage.dispose();
       gateway.dispose();
-      runOpenings.dispose();
       state.dispose();
       projection.dispose();
     },

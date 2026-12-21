@@ -81,10 +81,8 @@ func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) (
 // Only the physical endpoint of the admitted conversation call can attest
 // to delivery. Independent calls and child executions have different owners.
 const inputEvidence = `
-    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM model_invocations m WHERE m.endpoint_json IS NOT NULL
-        AND json_extract(m.endpoint_json,'$.caller.id')=i.applied_call_id AND m.run_id=i.run_id),
-    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM model_invocations m WHERE m.endpoint_json IS NOT NULL
-        AND json_extract(m.endpoint_json,'$.caller.id')=i.applied_call_id AND m.run_id=i.run_id
+    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM visible_model_attempts m WHERE m.caller_id=i.applied_call_id AND m.run_id=i.run_id),
+    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM visible_model_attempts m WHERE m.caller_id=i.applied_call_id AND m.run_id=i.run_id
         AND m.outcome_evidence IS NOT NULL)`
 
 func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {

@@ -310,18 +310,17 @@ func newSessionsForkCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			journal, err := provider.workbench(capabilities.Scope)
+			journal, err := runtime.CommandStore()
 			if err != nil {
 				return err
 			}
 			forked, err := session.Fork(cmd.Context(), runtime, journal, conversation.ForkSession{
 				SessionID: args[0], FromRunID: fromRun, Title: title,
 			}, policy)
-			closeErr := journal.Close()
 			if err != nil {
-				return errors.Join(err, closeErr)
+				return err
 			}
-			if cleanupErr := errors.Join(forked.LocalCleanupError, closeErr); cleanupErr != nil {
+			if cleanupErr := forked.LocalCleanupError; cleanupErr != nil {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session forked. Local state cleanup is pending (%v)\n", cleanupErr)
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), forked.Session.ID)
@@ -355,7 +354,7 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("runtime command replay policy: %w", err)
 			}
-			authoring, err := provider.workbench(capabilities.Scope)
+			authoring, err := runtime.CommandStore()
 			if err != nil {
 				return err
 			}
@@ -363,11 +362,10 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 				cmd.Context(), runtime, authoring, args[0],
 				replayPolicy,
 			)
-			closeErr := authoring.Close()
 			if err != nil {
-				return errors.Join(err, closeErr)
+				return err
 			}
-			if cleanupErr := errors.Join(result.LocalCleanupError, closeErr); cleanupErr != nil {
+			if cleanupErr := result.LocalCleanupError; cleanupErr != nil {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "session deleted. Local state cleanup is pending (%v)\n", cleanupErr)
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), args[0])

@@ -6,7 +6,13 @@ import {
   type WireMutationMethodName,
 } from "@flame/runtime-client/methods";
 import { z } from "zod";
-import type { CallPluginRequest, Confirmation, InvocationTarget } from "@flame/runtime-client/wire";
+import type {
+  CallPluginRequest,
+  Confirmation,
+  InvocationTarget,
+  HistoryProposal,
+  RestorePreview,
+} from "@flame/runtime-client/wire";
 import { checkRequest } from "./request";
 import { validateWire } from "./generated/wire.validate.generated";
 import { MutationJournalError } from "./mutationJournalErrors";
@@ -23,6 +29,8 @@ const FINGERPRINT_PATTERN = new RegExp(`^[0-9a-f]{${FINGERPRINT_HEX_LENGTH}}$`);
 export const CREATE_TASK_WORKTREE = "tasks.create";
 export const APPLY_WORKTREE_HANDOFF = "tasks.handoff";
 export const RELEASE_TASK_WORKTREE = "tasks.release";
+
+export type JournalMethod = WireMethodName | "content.stage";
 
 export type RuntimeCommandMethod = {
   [M in WireMutationMethodName]: (typeof WIRE_METHOD_POLICY)[M]["idempotency"] extends "ownerRun"
@@ -87,12 +95,76 @@ const boundedText = z.string().min(1).max(MAX_IDENTITY_LENGTH);
 
 const digest = z.string().regex(FINGERPRINT_PATTERN);
 
+const originalSession = z.strictObject({ sessionId: boundedText, historyId: boundedText });
+const reviewIntent = z.discriminatedUnion("kind", [
+  originalSession.extend({
+    kind: z.enum(["fork", "rollback"]),
+    boundary: z.strictObject({
+      position: z.enum(["beginning", "latest", "before", "through"]),
+      runId: boundedText.optional(),
+    }),
+    scope: z.enum(["files", "history", "historyAndFiles"]).optional(),
+    newTask: z.boolean(),
+    destination: digest.optional(),
+    workspaceId: boundedText.optional(),
+    handoff: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("restore"),
+    mode: z.enum(["create", "replace"]),
+    existing: originalSession.optional(),
+    sessionId: boundedText,
+    workspaceId: boundedText,
+    sha256: boundedText,
+  }),
+]);
+export type ReviewIntent = z.infer<typeof reviewIntent>;
+
+// Preview ids rotate. Only the original command stores its confirmation.
+// The target includes the destination but never persists a user-supplied title.
+export function historyIntent(proposal: HistoryProposal, handoff = false): ReviewIntent {
+  const { kind, sessionId, historyId, boundary, scope, destination, newTask } = proposal;
+  return reviewIntent.parse({
+    kind,
+    sessionId,
+    historyId,
+    boundary,
+    newTask: newTask === true,
+    handoff,
+    ...(scope ? { scope } : {}),
+    ...(destination
+      ? {
+          destination: fingerprint(canonicalJSON(destination)),
+          ...(destination.workspaceId ? { workspaceId: destination.workspaceId } : {}),
+        }
+      : {}),
+  });
+}
+
+export function restoreIntent({
+  sessionId,
+  workspaceId,
+  sha256,
+  mode,
+  existing,
+}: RestorePreview): ReviewIntent {
+  return reviewIntent.parse({
+    kind: "restore",
+    sessionId,
+    workspaceId,
+    sha256,
+    mode,
+    ...(existing ? { existing } : {}),
+  });
+}
+
 const journalCommand = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("upload") }),
   z.strictObject({ kind: z.literal("run"), request: runCommand }),
   z.strictObject({ kind: z.literal("worktree"), request: worktreeCommand }),
   z.strictObject({
     kind: z.literal("history"),
-    intent: boundedText,
+    intent: reviewIntent,
     request: z.strictObject({
       method: z.enum(["history.restore", "history.fork", "history.rollback"]),
       params: z.custom<Confirmation>((value) => validateWire("Confirmation", value).length === 0),
@@ -143,8 +215,10 @@ export function mutationIdentity(entry: JournalEntry): DurableMutationIdentity {
   return identity;
 }
 
-function commandMethod(command: JournalCommand): WireMethodName {
+export function commandMethod(command: JournalCommand): JournalMethod {
   switch (command.kind) {
+    case "upload":
+      return "content.stage";
     case "run":
       return `runs.${command.request.operation}`;
     case "plugin":
@@ -179,6 +253,11 @@ export function decodeJournalEntry(value: unknown): JournalEntry | undefined {
   const entry = admission.data;
   if (entry.expiresAt <= entry.createdAt) return undefined;
   if (
+    entry.command.kind === "history" &&
+    entry.command.request.method !== `history.${entry.command.intent.kind}`
+  )
+    return undefined;
+  if (
     (entry.command.kind === "run" ||
       entry.command.kind === "history" ||
       entry.command.kind === "worktree") &&
@@ -189,16 +268,20 @@ export function decodeJournalEntry(value: unknown): JournalEntry | undefined {
 }
 
 export function captureJournalCommand(
-  method: WireMethodName,
+  method: JournalMethod,
   params: unknown,
   salt: string,
-  intent: string | null,
+  intent: string | ReviewIntent | null,
 ): JournalCommand {
   switch (method) {
+    case "content.stage":
+      return { kind: "upload" };
     case "history.fork":
     case "history.rollback":
     case "history.restore":
       if (!intent) return { kind: "method", method };
+      if (typeof intent === "string" || method !== `history.${intent.kind}`)
+        throw new MutationJournalError("Incorrect history confirmation");
       return {
         kind: "history",
         intent,
@@ -236,6 +319,8 @@ export function captureJournalCommand(
       };
     case "plugins.call":
     case "plugins.stream": {
+      if (intent !== null && typeof intent !== "string")
+        throw new MutationJournalError("Incorrect plugin intent");
       const { source, operation, target } = checkRequest(method, cloneJSON(params));
       return {
         kind: "plugin",
@@ -288,13 +373,13 @@ export function pluginBindingForIntent(
   return undefined;
 }
 
-export function fingerprintCommand(salt: string, method: WireMethodName, params: unknown): string {
+export function fingerprintCommand(salt: string, method: JournalMethod, params: unknown): string {
   return fingerprint([salt, method, canonicalJSON(params)].join(FINGERPRINT_FIELD_SEPARATOR));
 }
 
 export function matchesCommand(
   identity: DurableMutationIdentity,
-  method: WireMethodName,
+  method: JournalMethod,
   params: unknown,
 ): boolean {
   return (

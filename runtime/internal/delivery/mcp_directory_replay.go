@@ -8,14 +8,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func directoryReplay[Params any](invoke func(*Handler, context.Context, Params, operation.ReplayClaim) error) func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult {
+func directoryReplay[Params any](invoke func(*Handler, context.Context, Params, operation.WorkflowSubmission) error) func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult {
 	return func(s *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
-		receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
+		submission := call.workflow()
 		payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 			if retained {
-				return s.mcp.RecoverDirectoryChange(ctx, receipt)
+				return s.mcp.RecoverDirectoryChange(call.dispatch(), submission.Receipt)
 			}
-			return invoke(s, ctx, in, receipt)
+			return invoke(s, ctx, in, submission)
 		}, func(cause error) ([]byte, error) { return encodeAcknowledgement(wireMCPError(cause)) })
 		return call.result(ctx, payload, err)
 	}

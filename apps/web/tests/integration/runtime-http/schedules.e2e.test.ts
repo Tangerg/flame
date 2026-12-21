@@ -239,6 +239,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       const management = new PendingPluginCommands(
         replacementLifetime.signal,
         client.plugins,
+        client.componentCommands,
         (operation) => operation(replacementLifetime.signal),
       );
       expect(management.snapshot()?.read).toMatchObject({ type: "ready", commands: [] });

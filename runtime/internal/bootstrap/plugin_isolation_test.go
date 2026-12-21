@@ -36,7 +36,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	}
 
 	ordinary := source("1.1.0", false)
-	install := protocol.InstallPluginRequest{Source: r.packageSource(ordinary), Isolated: true}
+	install := protocol.InstallPluginRequest{Source: r.packageSource(ordinary), Isolated: new(true)}
 	r.mustFail(delivery.PluginsInstall, install, fixtureCommandKey("reject-trusted-source"), protocol.ErrIsolationUnavailable)
 	install.Source = r.packageSource(source("1.0.0", true))
 	receipt := r.must(delivery.PluginsInstall, install, fixtureCommandKey("isolate")).(*protocol.PluginInstallation)

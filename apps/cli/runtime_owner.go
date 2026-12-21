@@ -3,23 +3,25 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/cmd"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/terminal"
 )
 
 func newRuntimeOwnerAt(flameHome string) *runtimebinding.Owner {
 	return runtimebinding.NewOwner(runtimebinding.Config{
-		ProductRoot: flameHome,
-		RemoteToken: os.Getenv("FLAME_RUNTIME_TOKEN"),
+		ProductRoot:   flameHome,
+		OpenWorkbench: workbenchdb.ForTargets(filepath.Join(flameHome, "cli")),
+		RemoteToken:   os.Getenv("FLAME_RUNTIME_TOKEN"),
 	})
 }
 
-func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd.Dependencies {
-	openWorkbench := workbenchFactory(stateDirectory)
+func runtimeDependencies(owner *runtimebinding.Owner) cmd.Dependencies {
+
 	return cmd.Dependencies{
 		OpenRuntime: func(ctx context.Context, target settings.Runtime) (cmd.Runtime, error) {
 			return owner.Connection(ctx, target)
@@ -30,22 +32,19 @@ func runtimeDependencies(owner *runtimebinding.Owner, stateDirectory string) cmd
 				if err != nil {
 					return terminal.Config{}, err
 				}
-				return terminalConfig(connection, request, openWorkbench), nil
+				return terminalConfig(connection, request), nil
 			})
 		},
-		OpenWorkbench: openWorkbench,
 	}
 }
 
-func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalRequest, openWorkbench func(settings.Runtime, string) (*workbench.Store, error)) terminal.Config {
+func terminalConfig(connection *runtimebinding.Connection, request cmd.TerminalRequest) terminal.Config {
 	configured := request.Settings.Clone()
 	return terminal.Config{
 		Runtime:       connection,
 		Dashboard:     request.Dashboard,
 		ClientVersion: cmd.Version(), SessionID: request.SessionID, Workspace: request.Workspace,
 		InitialPrompt: request.InitialPrompt, Settings: configured, LocalDirectory: request.LocalDirectory,
-		OpenWorkbench: func() (*workbench.Store, error) {
-			return openWorkbench(configured.Runtime, connection.Discovery().Scope)
-		},
+		OpenWorkbench: connection.CommandStore,
 	}
 }

@@ -64,6 +64,9 @@ func classifyError(err error) error {
 	if err == nil {
 		return nil
 	}
+	if _, ok := errors.AsType[projectedError](err); ok {
+		return err
+	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
@@ -80,6 +83,8 @@ func classifyError(err error) error {
 		{protocol.ErrSourceChanged, conversation.ErrPluginChanged},
 		{protocol.ErrVersionConflict, conversation.ErrRevisionConflict},
 		{protocol.ErrCommandProcessing, conversation.ErrCommandInProgress},
+		{protocol.ErrDispatchUnconfirmed, authoring.ErrCommandOutcomeUnknown},
+		{protocol.ErrOutcomeUnknown, authoring.ErrCommandOutcomeUnknown},
 		{protocol.ErrKeyConflict, conversation.ErrCommandConflict},
 		{protocol.ErrScopeMismatch, conversation.ErrCommandStoreMismatch},
 		{protocol.ErrCapabilityUnavailable, conversation.ErrIncompatibleRuntime},

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -314,14 +315,18 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
         BEGIN SELECT RAISE(ABORT, 'lost stop receipt'); END`)
 	_, err = second.StopShell(ctx, stopRequest, uncertain)
 	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER lose_stop_receipt")
-	if !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrOutcomeUnknown) {
+	if errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("lost dispatch receipt: %v", err)
+	}
+	evidence, ok := errors.AsType[*protocol.CommandError](err)
+	if !ok || evidence.Evidence.Receipt == nil || evidence.Evidence.Receipt.Key != uncertain.IdempotencyKey || evidence.Evidence.Outcome != protocol.DecisionUnconfirmed {
+		t.Fatalf("stop error lost the accepted decision: %v", err)
 	}
 	lookup, err := second.GetCommand(ctx, protocol.GetCommandRequest{Key: uncertain.IdempotencyKey})
 	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionUnconfirmed || lookup.Decision == nil || lookup.Decision.Failure == nil || lookup.Decision.Failure.Code != protocol.ErrOutcomeUnknown.Error() {
 		t.Fatalf("unconfirmed stop lookup: %+v %v", lookup, err)
 	}
-	if _, err := lookup.Result[protocol.Shell](discovery.Scope, "shells.stop", uncertain.IdempotencyKey); !errors.Is(err, protocol.ErrOutcomeUnknown) {
+	if _, err := lookup.Result[protocol.Shell](discovery.Scope, "shells.stop", uncertain.IdempotencyKey); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("stop outcome after receipt loss: %v", err)
 	}
 	release := protocol.ReleaseShellRequest{ShellKey: ref, Version: done.Data[0].Version}
@@ -333,7 +338,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil || *again != *removed {
 		t.Fatalf("release replay: %+v %v", again, err)
 	}
-	if _, err := second.StopShell(ctx, stopRequest, uncertain); !errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrOutcomeUnknown) {
+	if _, err := second.StopShell(ctx, stopRequest, uncertain); errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("unconfirmed replay after release: %v", err)
 	}
 	proof, err := second.GetCommand(ctx, protocol.GetCommandRequest{Key: uncertain.IdempotencyKey, IncludeResult: new(false)})
@@ -369,7 +374,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	const complete = "distribution shell\nbefore\n中文 foreground result\n"
 	view := awaitBoundary(t, events, foreground)
 	var completed int
-	for _, item := range view.Items {
+	for _, item := range view.Items.Data {
 		if item.RunID == acknowledged.RunID && item.Kind == protocol.ItemTool && item.State == protocol.ItemSettled {
 			completed++
 		}
@@ -397,4 +402,74 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		t.Fatalf("hard execution deadline did not terminate the process: %s, %v", execution, err)
 	}
 
+	// Two remote readers hit a real spool failure. Neither reader may
+	// invent an exit while the original process is being reaped.
+	output = call(second, "overflow-shell", "shell", `{"command":"read -r line < advance; exec head -c 10000000 /dev/zero","description":"Exceed the retained log quota","run_in_background":true}`)
+	var overflowing struct {
+		ShellID string `json:"shell_id"`
+	}
+	if err := json.Unmarshal([]byte(output), &overflowing); err != nil || overflowing.ShellID == "" {
+		t.Fatalf("overflow launch: %s, %v", output, err)
+	}
+	key := protocol.ShellKey{SessionID: session.ID, ShellID: overflowing.ShellID}
+	observer := connect()
+	defer observer.Close()
+	type shellObservation struct {
+		exit  *protocol.ShellExit
+		err   error
+		count int
+	}
+	outcomes := make(chan shellObservation, 2)
+	for _, viewer := range []*runtimeclient.Client{second, observer} {
+		_, stream, err := viewer.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			var value shellObservation
+			for event, err := range stream {
+				if err != nil {
+					value.err = err
+					break
+				}
+				if event.Data != nil {
+					value.count += len(event.Data.Bytes)
+				}
+				if event.Exit != nil {
+					if value.exit != nil {
+						value.err = errors.New("duplicate shell exit")
+					}
+					value.exit = event.Exit
+				}
+			}
+			outcomes <- value
+		}()
+	}
+	write := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'overflow\\n' > advance")
+	write.Dir = workspace
+	if err := write.Run(); err != nil {
+		t.Fatal(err)
+	}
+	var owner *protocol.ShellExit
+	for range 2 {
+		seen := <-outcomes
+		if seen.err != nil || seen.exit == nil || seen.exit.Problem == nil || seen.exit.EndedAt.IsZero() || seen.count == 0 || seen.exit.Next != strconv.Itoa(seen.count) {
+			t.Fatalf("overflow did not drain before exit: %+v, %v (%d bytes)", seen.exit, seen.err, seen.count)
+		}
+		if owner != nil && !reflect.DeepEqual(owner, seen.exit) {
+			t.Fatalf("observers disagreed on exit: %+v vs %+v", owner, seen.exit)
+		}
+		owner = seen.exit
+	}
+	listed, err := second.ListShells(ctx, protocol.ListShellsRequest{SessionID: key.SessionID, ShellID: key.ShellID})
+	if err != nil || len(listed.Data) != 1 {
+		t.Fatalf("retained overflow process: %+v %v", listed, err)
+	}
+	ended := listed.Data[0]
+	if ended.EndedAt == nil || !ended.EndedAt.Equal(owner.EndedAt) || ended.State != owner.State || ended.Next != owner.Next || ended.Signal != owner.Signal || !reflect.DeepEqual(ended.ExitCode, owner.ExitCode) {
+		t.Fatalf("process result differs from observation: %+v vs %+v", ended, owner)
+	}
+	if _, err := second.ReleaseShell(ctx, protocol.ReleaseShellRequest{ShellKey: key, Version: ended.Version}, options("release-overflow")); err != nil {
+		t.Fatal(err)
+	}
 }

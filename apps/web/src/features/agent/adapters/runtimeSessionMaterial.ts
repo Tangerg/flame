@@ -1,3 +1,4 @@
+import { canonicalJSON } from "@frame/sdk/json";
 import {
   asSessionId,
   type RunCommandRecovery,
@@ -162,22 +163,22 @@ export async function runtimeHistory(
   return { items, runs, media, beforeItems: page.next };
 }
 
-async function materialize(
-  client: FlameClient,
-  shared: AgentSharedMaterial,
-  view: SessionView,
-  signal?: AbortSignal,
-): Promise<AgentSessionMaterialRead> {
-  const key = keyOf(view);
-  const { current, card } = view.info;
-  const openSet = await answerSet(client, view, signal);
-  const items = [...view.items.items];
-  for (const request of openSet?.requests ?? []) {
-    if (items.some((item) => item.id === request.itemId)) continue;
-    const item = await client.items.get({ ...key, itemId: request.itemId }, signal);
-    if (item.state !== "open") throw new ChangedView("request already settled");
-    items.push(item);
+// The SDK preserves the page object only while the subscription keeps
+// that section valid. A new baseline or a replacement has a different key.
+export type SessionPages = WeakMap<
+  SessionView["inputs"],
+  {
+    client: FlameClient;
+    items: SessionView["items"];
+    requests: SessionView["requests"];
+    current: string;
+    inputs: InputRecord[];
+    snapshot: AgentSessionMaterialRead["snapshot"];
   }
+>;
+
+async function readInputs(client: FlameClient, view: SessionView, signal?: AbortSignal) {
+  const key = keyOf(view);
   const pending = [...view.inputs.items];
   if (view.inputs.next) {
     for await (const delivery of client.inputs.list(
@@ -186,13 +187,58 @@ async function materialize(
     ))
       pending.push(delivery);
   }
+  // Unapplied inputs never enter items.list. Follow their own cursor,
+  // including steers settled while the reader was disconnected.
+  for await (const delivery of client.inputs.list({ ...key, disposition: "notApplied" }, signal)) {
+    if (delivery.origin === "steer") pending.push(delivery);
+  }
   const inputs: InputRecord[] = [];
   for (const delivery of pending) {
     const record = await client.inputs.get({ ...key, userItemId: delivery.userItemId }, signal);
-    if (record.delivery.disposition !== delivery.disposition)
+    if (
+      record.delivery.userItemId !== delivery.userItemId ||
+      record.delivery.rootRunId !== delivery.rootRunId ||
+      record.delivery.disposition !== delivery.disposition
+    )
       throw new ChangedView("input delivery changed");
     inputs.push(record);
   }
+
+  return inputs;
+}
+
+async function materialize(
+  client: FlameClient,
+  shared: AgentSharedMaterial,
+  view: SessionView,
+  pages: SessionPages,
+  signal?: AbortSignal,
+): Promise<AgentSessionMaterialRead> {
+  const key = keyOf(view);
+  const { current, card } = view.info;
+  const cached = pages.get(view.inputs);
+  const previous = cached?.client === client ? cached : undefined;
+  const signature = canonicalJSON(current);
+  if (
+    previous?.items === view.items &&
+    previous.requests === view.requests &&
+    previous.current === signature
+  ) {
+    return {
+      cursor: view.cursor,
+      snapshot: previous.snapshot,
+      projectAssociatedSharedMaterial: shared.stage(key.sessionId, view),
+    };
+  }
+  const openSet = await answerSet(client, view, signal);
+  const items = [...view.items.items];
+  for (const request of openSet?.requests ?? []) {
+    if (items.some((item) => item.id === request.itemId)) continue;
+    const item = await client.items.get({ ...key, itemId: request.itemId }, signal);
+    if (item.state !== "open") throw new ChangedView("request already settled");
+    items.push(item);
+  }
+  const inputs = previous?.inputs ?? (await readInputs(client, view, signal));
   const plan =
     current.plan && (await client.plans.get({ ...key, version: current.plan.version }, signal));
   if (
@@ -208,15 +254,26 @@ async function materialize(
     current,
     inputs,
   );
+  const snapshot = {
+    ...history,
+    historyId: key.historyId,
+    start: current.start,
+    openSet,
+    inputs,
+    ...(plan ? { plan: runtimePlan(plan) } : {}),
+  };
+  signal?.throwIfAborted();
+  pages.set(view.inputs, {
+    client,
+    items: view.items,
+    requests: view.requests,
+    current: signature,
+    inputs,
+    snapshot,
+  });
   return {
-    snapshot: {
-      ...history,
-      historyId: key.historyId,
-      start: current.start,
-      openSet,
-      inputs,
-      ...(plan ? { plan: runtimePlan(plan) } : {}),
-    },
+    cursor: view.cursor,
+    snapshot,
     projectAssociatedSharedMaterial: shared.stage(key.sessionId, view),
   };
 }
@@ -226,10 +283,11 @@ export async function runtimeSessionMaterial(
   shared: AgentSharedMaterial,
   view: SessionView,
   signal?: AbortSignal,
+  pages: SessionPages = new WeakMap(),
 ) {
   for (;;) {
     try {
-      return await materialize(client, shared, view, signal);
+      return await materialize(client, shared, view, pages, signal);
     } catch (error) {
       if (
         !(error instanceof ChangedView) &&
@@ -251,17 +309,6 @@ export async function runtimeSessionMaterial(
 
 type RecoveredSteer = Extract<RunCommandRecovery, { operation: "steer" }>;
 type RecoveredOpening = Exclude<RunCommandRecovery, { operation: "steer" }>;
-
-export function recoveredCommandBelongs(command: RunCommandRecovery, sessionId: string): boolean {
-  const { observation } = command;
-  if (observation.type === "recorded")
-    return observation.receipt.refs.some((ref) => ref.type === "Session" && ref.id === sessionId);
-  if (command.operation === "start")
-    return (
-      command.params.target.kind === "existing" && command.params.target.sessionId === sessionId
-    );
-  return command.params.sessionId === sessionId;
-}
 
 export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
   return {

@@ -382,7 +382,11 @@ function MessageBlockInner({
             {body}
             {actions}
           </div>
-          <SteerInputStatus feedback={row.inputFeedback} messageId={msg.id} />
+          <SteerInputStatus
+            feedback={row.inputFeedback}
+            messageId={msg.id}
+            reason={msg.steer?.reason}
+          />
         </>
       ) : (
         <>

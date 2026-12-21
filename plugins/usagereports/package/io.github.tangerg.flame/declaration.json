@@ -42,16 +42,16 @@
       "contribution": "usage-reports",
       "list": {
         "method": "flame.usage-reports/list.v2",
-        "rows": "reports",
-        "key": "id",
+        "rows": "/reports",
+        "key": "/id",
         "columns": [
           {
             "title": "Period",
-            "field": "period"
+            "field": "/period"
           },
           {
             "title": "Captured",
-            "field": "observedAt"
+            "field": "/observedAt"
           }
         ]
       },
@@ -62,7 +62,7 @@
           "method": "flame.usage-reports/capture.v1",
           "target": "view",
           "input": {
-            "period": {
+            "/period": {
               "value": "daily"
             }
           }
@@ -73,7 +73,7 @@
           "method": "flame.usage-reports/capture.v1",
           "target": "view",
           "input": {
-            "period": {
+            "/period": {
               "value": "weekly"
             }
           }
@@ -84,8 +84,8 @@
           "method": "flame.usage-reports/get.v2",
           "target": "row",
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             }
           }
         },
@@ -96,8 +96,8 @@
           "target": "row",
           "confirm": true,
           "input": {
-            "id": {
-              "row": "id"
+            "/id": {
+              "row": "/id"
             }
           }
         }

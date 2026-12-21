@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (s *Handler) replaySkillMove(ctx context.Context, in protocol.SetSkillStateRequest, call keyedCall) protocol.OperationResult {
-	receipt := operation.ReplayClaim{Key: call.key, Fingerprint: call.fingerprint}
+	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.workspaceSkills.ResumeMove(ctx, receipt)
+			return s.workspaceSkills.ResumeMove(call.dispatch(), submission.Receipt)
 		}
 
 		source, err := s.workspaceSkills.LibraryProvider(ctx)
@@ -51,7 +50,7 @@ func (s *Handler) replaySkillMove(ctx context.Context, in protocol.SetSkillState
 			if err != nil {
 				return err
 			}
-			return s.workspaceSkills.Move(ctx, source, entry, destination, receipt, result)
+			return s.workspaceSkills.Move(ctx, source, entry, destination, submission, result)
 		}
 		return protocol.ErrSourceChanged
 	}, EncodeSkillMoveReceipt)

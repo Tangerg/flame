@@ -1,7 +1,13 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { openingDraft, stageInput } from "@/features/agent/adapters/runtimeContent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asRunId, asSessionId } from "@flame/runtime-client";
+import { MemoryMutationStorage } from "./mutationStorage";
+import {
+  asRunId,
+  asSessionId,
+  createFlameClient,
+  createHttpTransport,
+} from "@flame/runtime-client";
 import { pixel } from "./transfer";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
@@ -36,6 +42,101 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it("submits a blank image draft to one new root and recovers its identity after losing the reply", async () => {
+    const storage = new MemoryMutationStorage();
+    const sent: string[] = [];
+    let lost = true;
+    const connect = () =>
+      createFlameClient(
+        createHttpTransport({
+          baseUrl: fixture.baseUrl,
+          localToken: fixture.localToken,
+          fetch: async (url, init) => {
+            const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+            if (method === "runs.start" || method === "sessions.create") sent.push(method);
+            if (lost && method === "commands.get") throw new Error("acknowledgements unavailable");
+            const response = await fetch(url, init);
+            if (lost && method === "runs.start") {
+              await response.arrayBuffer();
+              throw new Error("lost first send receipt");
+            }
+            return response;
+          },
+        }),
+        { mutationStorage: storage, capabilities: () => fixture.discovery },
+      );
+    const first = connect();
+    const web = openWebSession(first, "");
+    const composer = openWebComposer(web, "");
+    const text = "E2E_RUN first input from a blank composer";
+    let choose: ((workspaceId: string) => Promise<void>) | undefined;
+    try {
+      composer.store.getState().replaceDraft([
+        { kind: "text", text },
+        { kind: "image", mime: pixel.mime, data: pixel.data },
+      ]);
+      submitComposer({
+        submission: composer.access.captureSubmission(),
+        sendInput: () => {
+          throw new Error("unexpected existing session send");
+        },
+        first: {
+          prepare: web.agent.access.captureFirstInput,
+          choose: (submit) => {
+            choose = submit;
+          },
+        },
+        restoreFocus: () => {},
+        canSend: () => true,
+      });
+      expect(sent).toEqual([]);
+      if (!choose) throw new Error("first send did not request a workspace");
+      await choose(fixture.workspaceId);
+      expect(sent).toEqual(["runs.start"]);
+      expect(web.agent.access.getActiveSessionId()).toBe("");
+      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      expect(storage.size).toBe(1);
+    } finally {
+      composer.dispose();
+      web.dispose();
+      await first.close();
+    }
+    lost = false;
+    const cold = connect();
+    const reopened = openWebSession(cold, "");
+    try {
+      const other = await fixture.client.sessions.create();
+      await cold.runs.recoverCommands(undefined, other.card.session.id);
+      const pending = reopened.agent.access.pendingStarts();
+      expect(pending).toMatchObject([{ workspaceId: fixture.workspaceId, summary: text }]);
+      await pending[0]!.recover();
+      const sessionId = asSessionId(reopened.agent.access.getActiveSessionId());
+      expect(sessionId).not.toEqual(other.card.session.id);
+      const session = await fixture.client.sessions.get(sessionId);
+      expect(session.card.session.workspaceId).toBe(fixture.workspaceId);
+      const runs = await fixture.client.runs.list({ sessionId });
+      expect(runs.items).toHaveLength(1);
+      const opening = {
+        sessionId,
+        historyId: session.card.session.historyId,
+        runId: asRunId(runs.items[0]!.id),
+      };
+      await awaitRun(fixture.client, opening);
+      const user = (await fixture.client.items.list({ ...opening, kind: ["user"] })).items[0]!;
+      if (user.body.type !== "message") throw new Error("missing opening message");
+      expect(await openingDraft(fixture.client, user.body.blocks)).toMatchObject([
+        { kind: "text", text },
+        { kind: "image", data: pixel.data },
+      ]);
+      expect(sent).toEqual(["runs.start"]);
+      expect(reopened.agent.access.pendingStarts()).toEqual([]);
+      expect(storage.size).toBe(0);
+    } finally {
+      reopened.dispose();
+      await cold.close();
+    }
+  }, 30000);
 
   it("withdraws a pending Steer when its first observer replaces the command owner", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

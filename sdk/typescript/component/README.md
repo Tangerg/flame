@@ -59,6 +59,13 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
 | A component supplied to another package | `export` through a declared point value |
 
+File renderers receive `FileComponentProps`. The host captures the workspace,
+path and file version. `context.runtime.files.read` takes only the remaining
+read options, and `content.read` requires an authorized file reference.
+A file grant cannot open another workspace, run commands or subscribe to a
+catalog. Nested uses remain bound to the live parent chain. A context change
+creates a distinct command identity even for the same release and component.
+
 ## Keep work with its owner
 
 - Use the captured `project`, `workspace`, `sessionId`, `sessionTarget`,

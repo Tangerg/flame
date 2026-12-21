@@ -25,7 +25,7 @@ type ledger interface {
 type Command struct {
 	Subject      annotation.Subject
 	Source       extension.AnnotationSource
-	Author       string
+	Author       annotation.Author
 	Position     framevalue.JSON
 	SupersedesID string
 	Payload      framevalue.JSON

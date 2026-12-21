@@ -1,3 +1,4 @@
+import type { AgentRunStartOptions } from "@/features/agent/public/runOptions";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import type {
   SessionView,
@@ -42,6 +43,7 @@ export interface AgentSessionSnapshot extends AgentHistoryPage {
 }
 
 export interface AgentSessionMaterialRead {
+  cursor: string;
   snapshot: AgentSessionSnapshot;
   projectAssociatedSharedMaterial(shared: Record<string, unknown>): Record<string, unknown>;
   acknowledgeRecoveredCommands?: () => void;
@@ -79,6 +81,21 @@ export type AgentSessionCreation =
 
 export type SessionLocation =
   { cwd: string; workspaceId?: never } | { workspaceId: string; cwd?: never };
+export interface RecoveredOpening {
+  draftId?: string;
+  userInput?: DraftPart[];
+  acknowledge?: () => void;
+}
+export interface PendingHistoryAction {
+  key: string;
+  kind: "fork" | "rollback";
+  historyId: string;
+  scope?: string;
+  runId?: string;
+  workspaceId?: string;
+  recover(): Promise<RecoveredOpening & { forkedId?: string }>;
+}
+
 export interface AgentRuntimeGateway {
   createSession(input: SessionLocation & { projectId?: string }): Promise<AgentSessionCreation>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
@@ -120,13 +137,29 @@ export interface AgentRuntimeGateway {
     signal?: AbortSignal,
   ): Promise<AgentHistoryPage>;
   loadSessionUsage(sessionId: string, signal?: AbortSignal): Promise<AgentSessionUsage>;
+  pendingHistory(sessionId: string): PendingHistoryAction[];
+  subscribePending(notify: () => void): () => void;
+  startInWorkspace(
+    workspaceId: string,
+    input: DraftPart[],
+    options: AgentRunStartOptions,
+  ): Promise<
+    { status: "accepted"; sessionId: string } | { status: "unknown"; idempotencyKey: string }
+  >;
+  pendingStarts(): {
+    key: string;
+    workspaceId?: string;
+    summary?: string;
+    recover(): Promise<string>;
+  }[];
   rollbackSession(input: {
     sessionId: string;
     historyId?: string;
     runId: string;
     openingItemId?: string;
     scope: RollbackScope;
-  }): Promise<{ draftId?: string; userInput?: DraftPart[]; recovered: boolean } | null>;
+    handoff: boolean;
+  }): Promise<RecoveredOpening | null>;
   prepareSteer(
     sessionId: string,
     historyId: string,

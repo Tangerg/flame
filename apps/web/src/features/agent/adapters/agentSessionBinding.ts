@@ -9,7 +9,7 @@ import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
 import { type RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
 import { type AgentRunStartOptions } from "@/features/agent/public/runOptions";
-import { isErrorType, RpcConnectionError } from "@flame/runtime-client";
+import { applySessionChange, isErrorType, RpcConnectionError } from "@flame/runtime-client";
 import { queryClient } from "@/lib/queryClient";
 import {
   settleAgentInput,
@@ -23,7 +23,6 @@ import { createRunOpeningController } from "@/features/agent/adapters/runOpening
 import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
 import { createSessionProjectionSynchronization } from "@/features/agent/application/session/sessionProjectionSynchronization";
 import { createRunCancellationController } from "@/features/agent/adapters/runCancellationController";
-import { revalidateRunTermination } from "@/features/agent/application/run/revalidateRunTermination";
 import { isRuntimeAuthenticationFailure } from "@/features/connection/public/serviceStatus";
 
 export interface AgentSessionDependencies {
@@ -43,7 +42,17 @@ export function bindAgentSession(
 
   let observation: AbortController | null = null;
   let disposed = false;
-  let commandsReady = false;
+  function commandsReady() {
+    return store().sessions[sessionId]?.send === send;
+  }
+
+  function publishActions(ready: boolean) {
+    const entry = store().sessions[sessionId];
+    if (!entry || (!ready && entry.send !== send)) return;
+    store().setSend(sessionId, ready ? send : null);
+    store().setStop(sessionId, ready ? stop : null);
+    store().setRespond(sessionId, ready ? respond : null);
+  }
 
   const reportSynchronizationFailure = (error: unknown) => {
     if (error instanceof RpcConnectionError || isRuntimeAuthenticationFailure(error)) {
@@ -55,19 +64,22 @@ export function bindAgentSession(
     });
   };
 
-  let baseline: SessionView | undefined;
+  let openingWatch: Promise<boolean> | undefined;
+  let observed: SessionView | undefined;
+  let needsSnapshot = false;
   const projectionSynchronization = createSessionProjectionSynchronization({
     async synchronize(signal) {
-      const initial = baseline;
-      baseline = undefined;
       try {
-        const view = await refreshAgentSessionProjection(agentAccess, sessionId, {
+        const cursor = await refreshAgentSessionProjection(agentAccess, sessionId, {
           signal,
-          baseline: initial,
+          baseline: needsSnapshot ? undefined : observed,
           canCommit: () => !signal.aborted && !disposed,
         });
-        if (disposed || signal.aborted || !view) return false;
-        commandsReady = true;
+        if (disposed || signal.aborted || !cursor) return false;
+        // Receipt recovery or a racing detail read can advance past queued
+        // events. Resume incremental projection only at a shared position.
+        needsSnapshot = observed?.cursor !== cursor;
+        publishActions(true);
         return true;
       } catch (error) {
         if (!signal.aborted && !disposed) reportSynchronizationFailure(error);
@@ -75,15 +87,23 @@ export function bindAgentSession(
       }
     },
   });
-  const refresh = () => {
-    commandsReady = false;
+  const project = () => {
+    if (!observation || disposed) return Promise.resolve(false);
+    publishActions(false);
     return projectionSynchronization.request();
+  };
+  const refresh = () => {
+    if (openingWatch) return openingWatch;
+    needsSnapshot = true;
+    return project();
   };
   const stopObservation = () => {
     observation?.abort();
     observation = null;
-    baseline = undefined;
-    commandsReady = false;
+    openingWatch = undefined;
+    observed = undefined;
+    needsSnapshot = false;
+    publishActions(false);
     store().setPreviews(sessionId, []);
     projectionSynchronization.retire();
   };
@@ -102,14 +122,22 @@ export function bindAgentSession(
   async function observe(): Promise<boolean> {
     stopObservation();
     observation = new AbortController();
-    const { signal } = observation;
+    const opened = openWatch(observation.signal);
+    openingWatch = opened;
+    try {
+      return await opened;
+    } finally {
+      if (openingWatch === opened) openingWatch = undefined;
+    }
+  }
+  async function openWatch(signal: AbortSignal): Promise<boolean> {
     const previews = new SessionPreviews();
     try {
       const watch = await client().sessions.watch({ sessionId }, signal);
       if (signal.aborted) return false;
       if (watch.result.kind !== "snapshot") throw new Error("missing initial session snapshot");
-      baseline = watch.result.view;
-      const initial = refresh();
+      observed = watch.result.view;
+      const initial = project();
       void (async () => {
         for await (const event of watch.events) {
           if (signal.aborted) return;
@@ -122,7 +150,9 @@ export function bindAgentSession(
           }
           if (event.change) {
             recordSessionEvent("change");
-            void refresh();
+            if (!observed) throw new Error("missing watch baseline");
+            observed = applySessionChange(observed, event.change);
+            void project();
           } else {
             recordSessionEvent(event.previewEnd ? "previewEnd" : "preview");
             if (event.previewEnd) previews.end(event.previewEnd);
@@ -168,7 +198,7 @@ export function bindAgentSession(
     options: AgentRunStartOptions = {},
   ): Promise<AgentInputSettlement> | null => {
     if (
-      !commandsReady ||
+      !commandsReady() ||
       runOpening.isStarting() ||
       store().sessions[sessionId]?.openingCommands.length
     )
@@ -227,7 +257,7 @@ export function bindAgentSession(
   ): boolean => {
     const entry = store().sessions[sessionId];
     if (
-      !commandsReady ||
+      !commandsReady() ||
       runOpening.isStarting() ||
       !entry ||
       entry.openingCommands.length ||
@@ -249,6 +279,7 @@ export function bindAgentSession(
     const admittedClient = () => (generationClient ??= client());
     return createRunCancellationController({
       readHistory: (runId) => {
+        if (!commandsReady()) return null;
         const view = store().sessions[sessionId]?.view;
         const run = view?.runsById.get(runId);
         return run && run.status !== "finished" ? (view?.historyId ?? null) : null;
@@ -263,12 +294,14 @@ export function bindAgentSession(
         const receipt = await runtime.runs.cancel({ ...target, condition: action.condition.token });
         if (receipt.runId !== runId) throw new Error("runtime canceled a different run");
       },
-      revalidateTerminal: (runId) => revalidateRunTermination(agentAccess, sessionId, runId),
+      revalidateTerminal: async (runId) =>
+        (await refresh()) &&
+        store().sessions[sessionId]?.view.runsById.get(runId)?.status === "finished",
       onSettled: async () => {
         void queryClient.invalidateQueries({
           queryKey: agentAccess.usage.queryKey(sessionId),
         });
-        await projectionSynchronization.request();
+        await refresh();
       },
       onSynchronizationFailed: reportSynchronizationFailure,
       onFailure: (runId, error) => {
@@ -281,16 +314,14 @@ export function bindAgentSession(
   let runCancellation = createCancellationGeneration();
 
   const stop = (): boolean => {
+    if (!commandsReady()) return false;
     const view = store().sessions[sessionId]?.view;
     const root = view ? selectCurrentRootRun(view) : null;
     return root !== null && root.status !== "finished" && runCancellation.cancel(root.id);
   };
 
-  store().setSend(sessionId, send);
-  store().setStop(sessionId, stop);
-  store().setRespond(sessionId, respond);
   store().setRetryOpening(sessionId, (command) => {
-    if (!commandsReady || runOpening.isStarting()) return null;
+    if (!commandsReady() || runOpening.isStarting()) return null;
     if (!store().sessions[sessionId]?.openingCommands.includes(command)) return null;
     const opening = runOpening.begin(command.retry, {
       onResult: () => store().projectOpeningAccepted(sessionId, command.idempotencyKey),
@@ -306,7 +337,7 @@ export function bindAgentSession(
       ownership === "retire-live" ||
       ownership === "replace-server"
     ) {
-      commandsReady = false;
+      publishActions(false);
       runOpening.retire();
       runCancellation.retire();
       if (ownership === "retire-live") {
@@ -317,7 +348,7 @@ export function bindAgentSession(
       store().setRunCancellation(sessionId, runCancellation);
       return observe();
     }
-    return projectionSynchronization.request();
+    return refresh();
   });
   store().setRunCancellation(sessionId, runCancellation);
   const stopSettlements = projection.subscribeRootRunSettlements((settlement) => {
@@ -333,9 +364,6 @@ export function bindAgentSession(
     stopSettlements();
     stopObservation();
     projectionSynchronization.dispose();
-    store().setSend(sessionId, null);
-    store().setStop(sessionId, null);
-    store().setRespond(sessionId, null);
     store().setRetryOpening(sessionId, null);
     store().setSynchronize(sessionId, null);
     store().setRunCancellation(sessionId, null);

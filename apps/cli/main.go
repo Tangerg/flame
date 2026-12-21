@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/Tangerg/acp"
@@ -33,7 +32,7 @@ func run() int {
 		return reportFailure(err, failureExitStatus)
 	}
 	owner := newRuntimeOwnerAt(flameHome)
-	dependencies := runtimeDependencies(owner, filepath.Join(flameHome, "cli"))
+	dependencies := runtimeDependencies(owner)
 	ctx, stop := processSignalContext()
 	defer stop()
 

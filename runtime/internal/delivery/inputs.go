@@ -20,10 +20,10 @@ const (
 )
 
 func registerInputs(registry *Registry) {
-	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []error{
+	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrInputUnavailable,
 	}}, (*Handler).GetInput)
-	registry.query(MethodMeta{Name: InputsList, GoName: "ListInputs", Errors: []error{
+	registry.query(MethodMeta{Name: InputsList, GoName: "ListInputs", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged,
 	}}, (*Handler).ListInputs)
 }

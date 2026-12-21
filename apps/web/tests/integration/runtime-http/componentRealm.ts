@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/sdk/browser";
-import { releaseComponent } from "@/features/plugins/adapters/componentLifetime";
+import { acquireComponent, releaseComponent } from "@/features/plugins/adapters/componentLifetime";
 import type { PluginAssetRequest, ComponentContext } from "@flame/runtime-client/wire";
 import type { useRuntimeFixture } from "./fixture";
 
@@ -12,6 +12,7 @@ export async function openComponentRealm(
   fixture: Fixture,
   asset: PluginAssetRequest,
   context: ComponentContext,
+  options?: Parameters<Fixture["openBrowserClient"]>[3] & { host?: Fixture["client"] },
 ) {
   const { realm: session, credential } = await fixture.client.host.openRealm(
     { resumeToken: crypto.randomUUID() + crypto.randomUUID() },
@@ -73,12 +74,22 @@ export async function openComponentRealm(
   const { installationId, release, componentId } = asset;
   try {
     const request = { realmId: session.id, installationId, release, componentId, context };
-    const options = { credential, idempotencyKey: crypto.randomUUID() };
-    const admitted = await fixture.client.host.acquire(request, options);
+    const admitted = await acquireComponent(
+      () => options?.host ?? fixture.client,
+      fixture.discovery.scope,
+      request,
+      credential,
+      lifetime.signal,
+    );
     const { grant } = admitted;
     expect(admitted).toMatchObject(request);
     const use = await realm.accept(grant);
-    const client = await fixture.openBrowserClient({ credential, use: use.id }, asset);
+    const client = await fixture.openBrowserClient(
+      { credential, use: use.id },
+      asset,
+      undefined,
+      options,
+    );
     const delegated = await client.runtime.describe();
     expect(delegated.scope).not.toEqual(fixture.discovery.scope);
     expect(delegated.actor).toMatchObject({
@@ -90,6 +101,8 @@ export async function openComponentRealm(
     expect(delegated.methods).not.toContain("host.acquire");
     return {
       client,
+      delegated,
+      use: use.id,
       session,
       configurations,
       grant,

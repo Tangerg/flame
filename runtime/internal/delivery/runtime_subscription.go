@@ -7,5 +7,5 @@ import (
 const RuntimeWatch Name = "runtime.watch"
 
 func registerRuntimeSubscription(registry *Registry) {
-	registry.subscription(MethodMeta{Name: RuntimeWatch, GoName: "WatchRuntime", Errors: []error{protocol.ErrTopicInvalid, protocol.ErrPathForbidden}}, (*Handler).WatchRuntime)
+	registry.subscription(MethodMeta{Name: RuntimeWatch, GoName: "WatchRuntime", Errors: []protocol.ProblemKind{protocol.ErrTopicInvalid, protocol.ErrPathForbidden}}, (*Handler).WatchRuntime)
 }

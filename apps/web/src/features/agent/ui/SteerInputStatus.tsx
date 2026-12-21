@@ -18,9 +18,11 @@ const LABELS = {
 export function SteerInputStatus({
   feedback,
   messageId,
+  reason,
 }: {
   feedback?: SteerInputFeedback;
   messageId: string;
+  reason?: string;
 }) {
   const agentAccess = useAgent();
 
@@ -28,7 +30,19 @@ export function SteerInputStatus({
   if (!feedback || feedback === "applied") return null;
   return (
     <>
-      <Chip {...stylex.props(styles.text)}>{t(LABELS[feedback])}</Chip>
+      <Chip {...stylex.props(styles.text)}>
+        {t(
+          feedback === "notApplied"
+            ? reason === "cancelled"
+              ? "agent.steer.cancelled"
+              : reason === "recovery_failed"
+                ? "agent.steer.recoveryFailed"
+                : reason === "history_replaced"
+                  ? "agent.steer.historyReplaced"
+                  : LABELS.notApplied
+            : LABELS[feedback],
+        )}
+      </Chip>
       {feedback === "unknown" && (
         <Button variant="ghost" size="sm" onClick={() => agentAccess.retrySteerInput(messageId)}>
           {t("agent.command.retry")}

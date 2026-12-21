@@ -1,5 +1,5 @@
 import { canonicalJSON } from "@frame/sdk/json";
-import type { WireMethodName } from "@flame/runtime-client/methods";
+import type { JournalMethod } from "./mutationJournalEntry";
 import {
   PROBLEM_RECOVERY,
   type CommandDecision,
@@ -20,7 +20,7 @@ function mismatch(path: string): never {
 
 export function verifyCommandReceipt(
   receipt: Receipt,
-  method: WireMethodName,
+  method: JournalMethod,
   key: string,
   scope: string | undefined,
   binding?: InvocationTarget,
@@ -45,18 +45,22 @@ export function verifyCommandReceipt(
   }
 }
 
-function refused(data: FailureData | undefined): never {
+function refused(data: FailureData | undefined, receipt: Receipt): never {
   if (!data || data.recorded === false || !isRpcFailure(data)) mismatch("failure");
-  throw new RpcError({ ...data, recorded: true });
+  throw new RpcError({ ...data, recorded: true }, data.requestId, receipt);
 }
 
-function retired(): never {
-  throw new RpcError({
-    code: "command_retired",
-    recovery: PROBLEM_RECOVERY.command_retired,
-    message: "command retired",
-    recorded: true,
-  });
+function retired(receipt?: Receipt): never {
+  throw new RpcError(
+    {
+      code: "command_retired",
+      recovery: PROBLEM_RECOVERY.command_retired,
+      message: "command retired",
+      recorded: true,
+    },
+    receipt?.requestId,
+    receipt,
+  );
 }
 
 export function decisionValue(decision: CommandDecision): unknown {
@@ -64,12 +68,12 @@ export function decisionValue(decision: CommandDecision): unknown {
     case "done":
       return decision.value;
     case "failed":
-      return refused(decision.failure);
+      return refused(decision.failure, decision.receipt);
     case "retired":
-      return retired();
+      return retired(decision.receipt);
     case "pending":
     case "unconfirmed":
-      throw new MutationLookupError(decision);
+      throw MutationLookupError.observed(decision);
   }
 }
 
@@ -77,7 +81,7 @@ export function decisionValue(decision: CommandDecision): unknown {
 // consider another submission. A missing body never means absence.
 export async function inspectCommand(
   call: RpcClient["call"],
-  method: WireMethodName,
+  method: JournalMethod,
   key: string,
   scope: string,
   signal?: AbortSignal,
@@ -98,13 +102,13 @@ export async function inspectCommand(
       return result;
     case "retired":
       if (result.retirement?.key !== key) mismatch("retirement.key");
-      return retired();
+      return retired(receipt);
     case "rejected":
       if (!receipt) mismatch("receipt");
-      return refused(result.rejection);
+      return refused(result.rejection, receipt);
     case "processing":
     case "expired":
-      throw new MutationLookupError(result);
+      throw MutationLookupError.observed(result);
     case "accepted":
       if (!receipt || !result.outcome || !body || (body.state === "included") !== Boolean(decision))
         mismatch("body");

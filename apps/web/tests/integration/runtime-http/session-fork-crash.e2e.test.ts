@@ -71,6 +71,21 @@ describe("independent Session fork commit", () => {
       "read-tree",
       call,
       async () => {
+        const key = "original-worktree-fork";
+        const evidence = await fixture.client.commands.get({ key });
+        expect(evidence).toMatchObject({
+          state: "accepted",
+          outcome: "pending",
+          receipt: { key, method, scope: namespace },
+        });
+        const duplicate = await fixture.postRPC(
+          method,
+          { preview: review.preview, _command: { key, waitMs: 0 } },
+          { [HTTP_HEADERS.scope]: namespace },
+        );
+        expect(await duplicate.json()).toMatchObject({
+          result: { state: "pending", receipt: evidence.receipt },
+        });
         expect((await git("worktree", "list", "--porcelain")).stdout).toContain(destination);
         expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(tree.target.head);
         expect((await checkout("show", `:${file}`)).stdout).toBe(approved);
@@ -132,7 +147,7 @@ describe("independent Session fork commit", () => {
 });
 
 describe("independent Session fork admission", () => {
-  const fixture = useRuntimeFixture("fork-launch", { packages: ["providers"] });
+  const fixture = useRuntimeFixture("fork-launch", { packages: [] });
 
   it("finishes the original fork on restart when the admitted writer could not start", async () => {
     const source = join(fixture.root, "source");
@@ -156,25 +171,36 @@ describe("independent Session fork admission", () => {
       destination,
     } = await reviewNewTree(fixture.client, parent.card.session);
     const namespace = fixture.discovery.scope;
+    const key = "fork-before-native-write";
     const call = async () =>
       (
         await fixture.postRPC(
           "history.fork",
           { preview: review.preview },
           {
-            commandKey: "fork-before-native-write",
+            commandKey: key,
             [HTTP_HEADERS.scope]: namespace,
           },
         )
       ).json();
 
+    const unresolved = {
+      state: "unconfirmed",
+      receipt: { key, method: "history.fork", scope: namespace },
+      failure: { code: "effect_unresolved", recovery: "lookup" },
+    };
     const writer = fixture.worktreeWriterExecutable;
     const unavailable = writer + ".unavailable";
     await rename(writer, unavailable);
     try {
-      expect(await call()).toMatchObject({
-        error: { data: { code: "command_processing" } },
+      const first = await call();
+      const proof = await fixture.client.commands.get({ key });
+      expect(proof).toMatchObject({
+        state: "accepted",
+        outcome: "unconfirmed",
+        decision: unresolved,
       });
+      expect(first).toHaveProperty("result", proof.decision);
       await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
       await fixture.client.close();
       await fixture.killRuntimeProcess();
@@ -192,9 +218,7 @@ describe("independent Session fork admission", () => {
       executableSearchPath: replacement + delimiter + (process.env.PATH ?? ""),
     });
 
-    await expect(call()).resolves.toMatchObject({
-      error: { data: { code: "command_processing" } },
-    });
+    await expect(call()).resolves.toMatchObject({ result: unresolved });
     await expect(stat(destination)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await fixture.client.sessions.list()).items.map(({ session: { id } }) => id)).toEqual([
       parent.card.session.id,
@@ -209,7 +233,7 @@ describe("independent Session fork admission", () => {
     await expect(fixture.workspacePath(child?.session.workspaceId)).resolves.toBe(destination);
     await expect(call()).resolves.toMatchObject({
       result: {
-        receipt: { key: "fork-before-native-write" },
+        receipt: { key },
         value: { session: { id: child?.session.id, workspaceId: child?.session.workspaceId } },
       },
     });

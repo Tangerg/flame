@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framebrowser "github.com/Tangerg/frame/sdk/go/browser"
@@ -40,6 +39,11 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	component, err := plugin.ParseContributionID(in.ComponentID)
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
+	}
+	if in.ParentUseID != "" {
+		if _, err := s.componentUse(ctx, in.ParentUseID); err != nil {
+			return nil, browserError(err)
+		}
 	}
 	target := pluginbrowser.ComponentContext(in.Context)
 	if err := s.verifyComponentContext(ctx, in.InstallationID, target); err != nil {
@@ -155,40 +159,36 @@ func wireBrowserUse(value framebrowser.UseGrant) protocol.PluginBrowserUseGrant 
 }
 
 func (s *Handler) ListRetention(ctx context.Context, in protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {
-	size, err := pagination.PageSize(in.Limit)
+	retained, err := s.pluginBrowser.Retained(ctx)
 	if err != nil {
-		return nil, wirePageError(err)
+		return nil, err
 	}
-	return frozenPage(ctx, s, PluginsRetention, []string{in.InstallationID, string(in.RealmID)}, in.Cursor, size, func() ([]protocol.Retention, error) {
-		retained, err := s.pluginBrowser.Retained(ctx)
-		if err != nil {
-			return nil, err
+	items := make([]protocol.Retention, 0, len(retained))
+	for _, item := range retained {
+		realm := protocol.PluginBrowserRealmID(item.Realm)
+		if in.RealmID != "" && in.RealmID != realm {
+			continue
 		}
-		items := make([]protocol.Retention, 0, len(retained))
-		for _, item := range retained {
-			realm := protocol.PluginBrowserRealmID(item.Realm)
-			if in.RealmID != "" && in.RealmID != realm {
-				continue
-			}
-			matched := in.InstallationID == ""
-			releases := make([]protocol.ReleaseID, 0, len(item.Releases))
-			for _, release := range item.Releases {
-				ref := protocol.ReleaseID{InstallationID: release.InstallationID.String(), Release: release.Release.String()}
-				releases = append(releases, ref)
-				matched = matched || ref.InstallationID == in.InstallationID
-			}
-			if !matched {
-				continue
-			}
-			status := protocol.RetentionActive
-			if item.Closing {
-				status = protocol.RetentionClosing
-			}
-			if item.Unconfirmed {
-				status = protocol.RetentionUnconfirmed
-			}
-			items = append(items, protocol.Retention{RealmID: realm, ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases, Status: status})
+		matched := in.InstallationID == ""
+		releases := make([]protocol.ReleaseID, 0, len(item.Releases))
+		for _, release := range item.Releases {
+			ref := protocol.ReleaseID{InstallationID: release.InstallationID.String(), Release: release.Release.String()}
+			releases = append(releases, ref)
+			matched = matched || ref.InstallationID == in.InstallationID
 		}
-		return items, nil
+		if !matched {
+			continue
+		}
+		status := protocol.RetentionActive
+		if item.Closing {
+			status = protocol.RetentionClosing
+		}
+		if item.Unconfirmed {
+			status = protocol.RetentionUnconfirmed
+		}
+		items = append(items, protocol.Retention{RealmID: realm, ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases, Status: status})
+	}
+	return catalogPage(ctx, s, items, PluginsRetention, in.PageQuery, []string{in.InstallationID, string(in.RealmID)}, func(v protocol.Retention) string {
+		return string(v.RealmID) + "\x00" + v.ExecutionID + "\x00" + v.UseID
 	})
 }

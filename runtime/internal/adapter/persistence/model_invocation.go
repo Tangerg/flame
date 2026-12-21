@@ -28,7 +28,7 @@ func (m *ModelInvocationStore) ListOpenModelInvocations(ctx context.Context) ([]
 		rows, err := m.db.connection(ctx).QueryContext(ctx, `
 		SELECT session_id, run_id, segment_id, call_id, started_at, logical_purpose
 		  FROM model_invocations
-		 WHERE state = ? AND endpoint_json IS NULL
+		 WHERE state = ?
 		 ORDER BY session_id, run_id, segment_id, call_id
 	`, string(modelref.InvocationStarted))
 		if err != nil {
@@ -178,13 +178,13 @@ const modelInvocationColumns = `run_id, call_id, segment_id, logical_purpose, lo
 
 func (m *ModelInvocationStore) LastInvocation(ctx context.Context, id identity.RunID) (sessions.InvocationPosition, error) {
 	var pos sessions.InvocationPosition
-	err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT started_at,call_id FROM model_invocations WHERE run_id=? AND endpoint_json IS NULL ORDER BY started_at DESC,call_id DESC LIMIT 1`, id).Scan(&pos.StartedAt, &pos.CallID)
+	err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT started_at,call_id FROM model_invocations WHERE run_id=? ORDER BY started_at DESC,call_id DESC LIMIT 1`, id).Scan(&pos.StartedAt, &pos.CallID)
 	return pos, err
 }
 
 func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID identity.RunID, after, through sessions.InvocationPosition, limit int) ([]runs.ModelInvocationCommit, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]runs.ModelInvocationCommit, error) {
-		query := `SELECT ` + modelInvocationColumns + ` FROM model_invocations WHERE run_id = ? AND endpoint_json IS NULL`
+		query := `SELECT ` + modelInvocationColumns + ` FROM model_invocations WHERE run_id = ?`
 		args := []any{runID}
 		if after.CallID != "" {
 			query += ` AND (started_at, call_id) > (?, ?)`

@@ -23,7 +23,6 @@ import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
-import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 
 function SendButton() {
   const composerAccess = useComposer();
@@ -40,7 +39,6 @@ function SendButton() {
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
-  const directory = useWorkingDirectory();
   const { warningId } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
@@ -120,7 +118,7 @@ function SendButton() {
           aria-label={label}
           aria-describedby={showStop ? undefined : warningId}
           aria-haspopup={!showStop && needsFolder ? "dialog" : undefined}
-          onClick={showStop ? cancel : needsFolder ? () => directory.open() : submit}
+          onClick={showStop ? cancel : submit}
           variant={variant}
           isIconOnly
           {...stylex.props(composerStyles.cornerAction)}

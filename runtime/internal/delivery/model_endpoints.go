@@ -40,7 +40,7 @@ func (s *Handler) ListAttempts(ctx context.Context, in protocol.ListAttemptsRequ
 		return nil, err
 	}
 	var values []protocol.Attempt
-	if found {
+	if found && componentSession(ctx, row.Snapshot().Invocation.SessionID.String()) {
 		attempt, err := s.presentAttempt(ctx, row)
 		if err != nil {
 			return nil, err

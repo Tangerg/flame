@@ -11,12 +11,17 @@ import {
 } from "@flame/runtime-client";
 import { AlertDialog, Button } from "@flame/ui";
 import { catalogs } from "./catalogs";
-import { createSessionImport } from "./importSession";
+import {
+  createSessionImport,
+  type ImportChoice,
+  type OriginalImport,
+} from "./importSession";
 
 type Review = {
   review: RestorePreview;
   workspace: string;
-  decide: (accepted: boolean) => void;
+  originals: readonly OriginalImport[];
+  decide: (choice: ImportChoice) => void;
 };
 
 async function saveSessionExport(
@@ -62,17 +67,17 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   const [importSession] = useState(() =>
     createSessionImport(
-      (review, workspace, signal) =>
+      (review, workspace, signal, originals) =>
         new Promise((resolve) => {
           signal.throwIfAborted();
-          const stop = () => decide(false);
-          const decide = (accepted: boolean) => {
+          const stop = () => decide("cancel");
+          const decide = (accepted: ImportChoice) => {
             signal.removeEventListener("abort", stop);
             setPending(undefined);
             resolve(accepted);
           };
           signal.addEventListener("abort", stop, { once: true });
-          setPending({ review, workspace, decide });
+          setPending({ review, workspace, decide, originals });
         }),
     ),
   );
@@ -109,7 +114,7 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open) decide(false);
+        if (!open) decide("cancel");
       }}
     >
       <AlertDialog.Backdrop>
@@ -137,17 +142,31 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
                     })}
               </AlertDialog.Description>
             </AlertDialog.Body>
+            {pending.originals.map((original) => (
+              <Button
+                variant="secondary"
+                key={original.id}
+                onClick={() => decide({ original: original.id })}
+              >
+                {t("import.resume")} ·{" "}
+                {original.mode === "replace"
+                  ? t("import.replace")
+                  : t("import.create")}{" "}
+                · {original.historyId ?? original.id}
+              </Button>
+            ))}
             <AlertDialog.Footer>
               <Button
                 ref={cancel}
                 variant="tertiary"
-                onClick={() => decide(false)}
+                onClick={() => decide("cancel")}
               >
                 {t("import.cancel")}
               </Button>
               <Button
                 variant={replacing ? "danger" : "primary"}
-                onClick={() => decide(true)}
+                disabled={review.blockedBy.length > 0}
+                onClick={() => decide("new")}
               >
                 {t(replacing ? "import.replace" : "import.create")}
               </Button>

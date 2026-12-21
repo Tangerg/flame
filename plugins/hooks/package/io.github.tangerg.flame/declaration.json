@@ -44,55 +44,55 @@
       "list": {
         "method": "hooks.list",
         "refresh": "hooks",
-        "rows": "items",
-        "key": "event",
+        "rows": "/items",
+        "key": "/event",
         "input": {
-          "workspaceId": {
+          "/workspaceId": {
             "context": "workspaceId"
           }
         },
         "summary": [
           {
             "title": "Repository trusted",
-            "field": "trusted"
+            "field": "/trusted"
           },
           {
             "title": "Repository",
-            "field": "root/label"
+            "field": "/root/label"
           }
         ],
         "columns": [
           {
             "title": "Active",
-            "field": "active"
+            "field": "/active"
           },
           {
             "title": "Scope",
-            "field": "scope"
+            "field": "/scope"
           },
           {
             "title": "Source",
-            "field": "source"
+            "field": "/source"
           },
           {
             "title": "Matcher",
-            "field": "matcher"
+            "field": "/matcher"
           },
           {
             "title": "Command",
-            "field": "command"
+            "field": "/command"
           },
           {
             "title": "Injected context",
-            "field": "inject"
+            "field": "/inject"
           },
           {
             "title": "Timeout (ms)",
-            "field": "timeoutMs"
+            "field": "/timeoutMs"
           },
           {
             "title": "Failure policy",
-            "field": "failurePolicy"
+            "field": "/failurePolicy"
           }
         ]
       }

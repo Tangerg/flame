@@ -14,9 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
-
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -31,8 +28,7 @@ func (s *Handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntim
 	if err != nil {
 		return nil, nil, err
 	}
-	_, component := operation.ComponentFrom(ctx)
-	restricted := component || slices.ContainsFunc(interests, func(i catalogInterest) bool { return i.topic.Source != nil })
+	restricted := slices.ContainsFunc(interests, func(i catalogInterest) bool { return i.topic.Source != nil })
 	subscription, unregister := s.runtimeEvents.register(interests, restricted)
 	if restricted {
 		if err := s.checkCatalogAccess(ctx, interests); err != nil {
@@ -95,7 +91,7 @@ func (s *Handler) catalogInterests(ctx context.Context, topics []protocol.Topic)
 	interests := make([]catalogInterest, len(topics))
 	ids := make(map[string]bool)
 	for i, topic := range topics {
-		if !slices.Contains(protocol.TopicNames(), topic.Name) || slices.ContainsFunc(topics[:i], topic.Equal) {
+		if !allowsComponentTopic(ctx, topic) || !slices.Contains(protocol.TopicNames(), topic.Name) || slices.ContainsFunc(topics[:i], topic.Equal) {
 			return nil, protocol.ErrTopicInvalid
 		}
 		if topic.WatchID != "" {
@@ -146,7 +142,7 @@ func (s *Handler) catalogInterests(ctx context.Context, topics []protocol.Topic)
 }
 
 func (s *Handler) checkCatalogSource(ctx context.Context, source protocol.Source) error {
-	if b, ok := operation.ComponentFrom(ctx); ok && b.Contribution != "" && (source.InstallationID != b.Installation.String() || source.Release != b.Digest.String() || source.ContributionID != b.Contribution.String()) {
+	if !componentAllowsSource(ctx, source) {
 		return protocol.ErrTopicInvalid
 	}
 	parsed, err := parseContributionSource(source)
@@ -282,14 +278,6 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 }
 
 func (s *Handler) checkCatalogAccess(ctx context.Context, interests []catalogInterest) error {
-	if _, ok := operation.ComponentFrom(ctx); ok {
-		if _, err := s.pluginBrowser.Use(ctx, pluginbrowser.FromContext(ctx).Use); err != nil {
-			if errors.Is(err, plugin.ErrStale) || errors.Is(err, pluginbrowser.ErrRealm) {
-				return protocol.NewFailure(protocol.ErrForbidden, "the component is no longer authorized", err)
-			}
-			return err
-		}
-	}
 	for _, i := range interests {
 		if source := i.topic.Source; source != nil {
 			if err := s.checkCatalogSource(ctx, *source); err != nil {

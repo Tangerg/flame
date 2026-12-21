@@ -1804,6 +1804,22 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [PROMPT, RESPONSE],
   },
   canceled: {
+    inputs: [
+      {
+        delivery: {
+          rootRunId: ROOT_RUN_ID,
+          userItemId: "item_canceled_steer",
+          origin: "steer",
+          sequence: "2",
+          acceptedAt: "2026-07-31T08:00:10.000Z",
+          resolvedAt: "2026-07-31T08:00:12.000Z",
+          disposition: "notApplied",
+          observation: "notIncluded",
+          reason: "cancelled",
+        },
+        blocks: [{ kind: "text", text: "Check the archive before finishing the review." }],
+      },
+    ],
     runs: [
       run("finished", {
         finishedAt: "2026-07-31T08:00:12.000Z",

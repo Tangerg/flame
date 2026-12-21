@@ -71,6 +71,17 @@ export function WorkingDirectoryDialog() {
       return;
     directoryAccess.update(selection, { busy: true, error: null });
     try {
+      if (target.kind === "send") {
+        const { workspaceId } = await directoryAccess.resolve(current.path);
+        if (directoryAccess.selection()?.owner !== selection.owner) return;
+        if (current.endpoint !== runtimeAccess.endpoint.currentRuntimeEndpoint()) {
+          directoryAccess.update(selection, null);
+          return;
+        }
+        await target.submit(workspaceId);
+        if (directoryAccess.update(selection, null)) focusComposer(composerAccess);
+        return;
+      }
       if (target.kind === "inspect") {
         const location = await directoryAccess.resolve(current.path);
         if (directoryAccess.selection()?.owner !== selection.owner) return;
@@ -150,7 +161,9 @@ export function WorkingDirectoryDialog() {
           ? "projects.home.browseFiles"
           : target.kind === "relocate"
             ? "session.directory.use"
-            : "session.directory.create",
+            : target.kind === "send"
+              ? "composer.action.send"
+              : "session.directory.create",
       )}
       cancelLabel={t("common.cancel")}
       browse={

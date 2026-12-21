@@ -33,9 +33,9 @@ func (s *Handler) commitPluginConfiguration(ctx context.Context, in protocol.Con
 			continue
 		}
 		switch {
-		case edit.Op == protocol.SecretSet && edit.Value != nil && edit.SecretID == "":
+		case edit.Op == protocol.SecretSet && edit.Value != nil:
 			changes.Values[key] = plugin.SetValue(*edit.Value)
-		case edit.Op == protocol.SecretClear && edit.Value == nil && edit.SecretID == "":
+		case edit.Op == protocol.SecretClear && edit.Value == nil:
 			changes.Values[key] = plugin.ClearValue()
 		default:
 			return protocol.ErrSecretInvalid

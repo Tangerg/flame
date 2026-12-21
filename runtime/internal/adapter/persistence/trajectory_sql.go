@@ -15,9 +15,11 @@ const trajectoryKeys = `SELECT occurred_at, kind, id FROM (
 	SELECT created_at AS occurred_at, '` + string(sessions.TrajectoryKindRun) + `' AS kind, run_id AS id, run_id
 	  FROM runs WHERE session_id = ?1
 	UNION ALL
-	SELECT started_at, CASE WHEN endpoint_json IS NULL THEN '` + string(sessions.TrajectoryKindModel) + `'
-	                       ELSE '` + string(sessions.TrajectoryKindEndpoint) + `' END, call_id, run_id
+	SELECT started_at, '` + string(sessions.TrajectoryKindModel) + `', call_id, run_id
 	  FROM model_invocations WHERE session_id = ?1
+	UNION ALL
+	SELECT started_at, '` + string(sessions.TrajectoryKindEndpoint) + `', call_id, run_id
+	  FROM visible_model_attempts WHERE session_id = ?1
 	UNION ALL
 	SELECT occurred_at, '` + string(sessions.TrajectoryKindItem) + `', item_id, run_id
 	  FROM history_items WHERE session_id = ?1 AND json_extract(payload,'$.kind')!='reasoning'
@@ -129,7 +131,7 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 			return scanModelInvocation(row)
 		}
 	case sessions.TrajectoryKindEndpoint:
-		query = `SELECT ` + endpointObservationColumns + ` FROM model_invocations WHERE call_id`
+		query = `SELECT ` + endpointObservationColumns + ` FROM visible_model_attempts WHERE call_id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
 			value, err := scanEndpointObservation(row)
 			return sessions.TrajectoryEndpoint{Observation: value}, err

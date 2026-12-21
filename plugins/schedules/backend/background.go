@@ -110,7 +110,7 @@ func (b *scheduleScanner) resumeCaptured(ctx context.Context, request schedule.R
 	case schedule.Occurrence:
 		ref, err := b.host.admit(ctx, run)
 		if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
-			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, protocol.ErrWorkspaceUnavailable.Error()))
+			return errors.Join(err, b.server.store.RefuseOccurrence(ctx, run, protocol.ErrWorkspaceUnavailable.Code()))
 		}
 		if err != nil {
 			return err

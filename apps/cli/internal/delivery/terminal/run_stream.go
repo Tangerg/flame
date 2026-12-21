@@ -174,11 +174,7 @@ func (r *runs) acceptStartedRun(input authoring.RunStartParameters, runID string
 		return
 	}
 	r.status.active(statusCanceling)
-	r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.current.Key(),
-		CommandID: cancellation.CommandID,
-		RunID:     runID,
-		Reason:    unconfirmedStartCancellationReason,
-	})
+	r.startCancellation(r.openingCancellation(pending, runID))
 }
 
 func (r *runs) requeueDefinitivelyRefusedStart(input authoring.RunStartParameters, failure error) error {

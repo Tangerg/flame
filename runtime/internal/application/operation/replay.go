@@ -58,6 +58,15 @@ type ReplayRecord struct {
 
 func (r ReplayRecord) Settled() bool { return len(r.Payload) != 0 || r.Refusal != nil }
 
+// Only the owner that persisted the intent can interpret and recover it.
+type SettlementOwner string
+
+const (
+	LocalSettlement    SettlementOwner = "local"
+	PlanSettlement     SettlementOwner = "plan"
+	WorkflowSettlement SettlementOwner = "workflow"
+)
+
 type ReplayClaim struct {
 	Key         string
 	Fingerprint string
@@ -81,9 +90,10 @@ type ReplayStore interface {
 	TrackDispatch(string) func()
 	StoreIdentity() StoreIdentity
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
+	PendingExternal(context.Context) ([]ReplayRecord, error)
 	Transact(context.Context, func(context.Context) error) error
 	// An existing claim never authorizes the business write to run again.
-	Claim(context.Context, ReplayClaim) (ReplayRecord, bool, error)
+	Claim(context.Context, ReplayClaim, SettlementOwner) (ReplayRecord, bool, error)
 	StageSettlement(context.Context, ReplayRecord) error
 	Complete(context.Context, ReplayRecord) (ReplayRecord, error)
 }
@@ -233,7 +243,7 @@ func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admi
 
 func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, write func(context.Context) ([]byte, error)) (payload []byte, replayed bool, err error) {
 	err = r.store.Transact(ctx, func(tx context.Context) error {
-		record, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint})
+		record, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint}, LocalSettlement)
 		if err != nil {
 			return err
 		}

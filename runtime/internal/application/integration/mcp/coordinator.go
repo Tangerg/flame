@@ -64,8 +64,8 @@ type DirectorySettlement struct {
 func (s DirectorySettlement) ServerID() mcpserver.ID { return s.Source.ID(s.Name) }
 
 type directoryStore interface {
-	Save(context.Context, mcpserver.Server, operation.ReplayClaim) (*DirectorySettlement, error)
-	Remove(context.Context, mcpserver.Server, operation.ReplayClaim) (*DirectorySettlement, error)
+	Save(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
+	Remove(context.Context, mcpserver.Server, operation.WorkflowSubmission) (*DirectorySettlement, error)
 	RecoverDirectoryChange(context.Context, operation.ReplayClaim) (*DirectorySettlement, error)
 }
 
@@ -79,7 +79,7 @@ type ExternalWorkflow interface {
 	Affected(context.Context, []mcpserver.ID) (bool, error)
 	List(context.Context) ([]mcpserver.Server, error)
 	AdmitProbe(context.Context) (mcpserver.Source, func() error, error)
-	StartAuthorization(context.Context, mcpserver.Server, AuthorizationAttemptID, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
+	StartAuthorization(context.Context, mcpserver.Server, AuthorizationAttemptID, operation.WorkflowSubmission) (*AuthorizationStartSettlement, error)
 	RecoverAuthorizationStart(context.Context, operation.ReplayClaim) (*AuthorizationStartSettlement, error)
 	RestoreCommands(context.Context) error
 	RunAuthorizationDelivery(context.Context)

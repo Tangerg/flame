@@ -26,7 +26,7 @@ func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.Lifecy
 		if err := validateProvider(tx); err != nil {
 			return err
 		}
-		_, claimed, err := s.receipts.Claim(tx, move.Receipt)
+		_, claimed, err := s.receipts.Claim(tx, move.Receipt, operation.WorkflowSettlement)
 		if err != nil {
 			return err
 		}

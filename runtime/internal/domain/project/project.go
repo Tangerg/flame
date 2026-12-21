@@ -13,6 +13,7 @@ import (
 )
 
 var (
+	ErrArchived             = errors.New("project: archived projects cannot accept new work")
 	ErrNotFound             = errors.New("project: not found")
 	ErrInvalid              = errors.New("project: invalid project")
 	ErrNameRequired         = errors.New("project: name required")
@@ -157,6 +158,13 @@ func (p Project) ID() identity.ProjectID { return p.id }
 func (p Project) Name() string { return p.name }
 
 func (p Project) Instructions() string { return p.instructions }
+
+func (p Project) CheckWork() error {
+	if p.archived {
+		return ErrArchived
+	}
+	return nil
+}
 
 func (p Project) Archived() bool { return p.archived }
 

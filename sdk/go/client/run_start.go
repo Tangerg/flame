@@ -37,15 +37,11 @@ func (c *Client) StartCaptured(ctx context.Context, options protocol.CommandOpti
 			return result, err
 		}
 		sessionID, runID = ack.SessionID, ack.RunID
-	case protocol.LookupAccepted, protocol.LookupRejected, protocol.LookupRetired:
+	default:
 		sessionID, runID, _, err = lookup.RunReferences(options.IdempotencyNamespace, "runs.start", key)
 		if err != nil {
 			return result, err
 		}
-	case "processing":
-		return result, protocol.ErrCommandProcessing
-	default:
-		return result, ErrAcknowledgementUnknown
 	}
 	result.SessionID, err = identity.ParseSession(sessionID)
 	if err != nil {

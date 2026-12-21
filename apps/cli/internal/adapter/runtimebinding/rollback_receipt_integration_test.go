@@ -31,7 +31,8 @@ func (r interruptedRollbackReply) RollbackSession(ctx context.Context, request c
 	return conversation.RollbackRestoration{}, conversation.ErrDisconnected
 }
 
-func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
+func configureRecordingModel(t *testing.T) {
+	t.Helper()
 	configureIntegrationRuntime(t)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
@@ -49,6 +50,10 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", coldTailModel)
 	t.Setenv("FLAME_BASEURL", provider.URL)
+}
+
+func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
+	configureRecordingModel(t)
 	workspace := t.TempDir()
 	connection := openIntegrationRuntime(t, workspace)
 	ctx := t.Context()

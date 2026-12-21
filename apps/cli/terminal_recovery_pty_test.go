@@ -5,12 +5,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -56,7 +58,7 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	namespace := profile.Scope
 	openWorkbench := func() *workbench.Store {
 		t.Helper()
-		store, err := workbenchFactory(filepath.Join(home, "cli"))(
+		store, err := workbenchdb.ForTargets(filepath.Join(home, "cli"))(
 			settings.Runtime{Endpoint: remote.Endpoint}, namespace,
 		)
 		if err != nil {

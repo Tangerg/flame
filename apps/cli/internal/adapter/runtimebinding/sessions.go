@@ -122,7 +122,7 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (c
 		}
 		request.WorkspaceID = resolved.ID
 	}
-	created, err := r.client.CreateSession(ctx, request, r.commandOptions())
+	created, err := r.submit(ctx, "sessions.create", request, r.client.CreateSession)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}
@@ -133,9 +133,9 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (c
 }
 
 func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
-	saved, err := r.client.SetFavorite(ctx, protocol.SetFavoriteRequest{
+	saved, err := r.submit(ctx, "sessions.setFavorite", protocol.SetFavoriteRequest{
 		SessionID: sessionID, Preferences: protocol.Preferences{Version: version, Favorite: favorite},
-	}, r.commandOptions())
+	}, r.client.SetFavorite)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}
@@ -146,7 +146,7 @@ func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string,
 }
 
 func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.Session, error) {
-	saved, err := r.client.SetSessionDefaults(ctx, request, r.commandOptions())
+	saved, err := r.submit(ctx, "sessions.setDefaults", request, r.client.SetSessionDefaults)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}
@@ -191,7 +191,7 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 			request.WorkspaceID = protocol.Set(resolved.ID)
 		}
 	}
-	updated, err := r.client.UpdateSession(ctx, request, r.commandOptions())
+	updated, err := r.submit(ctx, "sessions.update", request, r.client.UpdateSession)
 	return r.projectSessionResult(ctx, "update session", input.SessionID, updated, err)
 }
 
@@ -208,7 +208,7 @@ func (r *Connection) PreviewFork(ctx context.Context, input conversation.ForkSes
 	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
 		SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID},
 		Boundary:   boundary, Kind: protocol.HistoryFork,
-		Destination: &protocol.CreateSessionRequest{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: source.Isolated},
+		Destination: &protocol.CreateSessionRequest{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
 	})
 	if err != nil {
 		return protocol.Preview{}, classifyError(err)

@@ -12,7 +12,7 @@ import {
   type CallPluginRequest,
   type PluginOutput,
 } from "@flame/runtime-client/wire";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import { operationBinding } from "@/features/plugins/adapters/packages";
 import { faultUnaryResponse } from "./transportFaults";
@@ -74,6 +74,10 @@ describe("SDK mutation journal Runtime ownership", () => {
     const key = command.idempotencyKey;
     await expect(command).rejects.toMatchObject({
       name: "MutationLookupError",
+      evidence: {
+        state: "pending",
+        receipt: { key, method: "plugins.call", operation: METHODS.add },
+      },
       cause: { state: "pending", receipt: { key, method: "plugins.call", operation: METHODS.add } },
     });
     const proof = await original.client.commands.get({
@@ -87,7 +91,14 @@ describe("SDK mutation journal Runtime ownership", () => {
       body: { state: "included" },
       decision: { state: "done", value: { output: { item: { content } } } },
     });
-    await expect(command.retry()).resolves.toEqual(proof.decision?.value);
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.now() + original.discovery.limits.receiptMs + 1);
+    try {
+      await expect(command.retry()).resolves.toEqual(proof.decision?.value);
+    } finally {
+      clock.mockRestore();
+    }
     expect(original.client.plugins.commands()).toEqual([]);
   }, 30_000);
 
@@ -263,7 +274,12 @@ describe("SDK mutation journal Runtime ownership", () => {
       expect(cold.plugins.commands()).toMatchObject([
         { idempotencyKey: firstKey, state: "recoverable", binding },
       ]);
-      const pending = new PendingPluginCommands(signal, cold.plugins, (run) => run(signal));
+      const pending = new PendingPluginCommands(
+        signal,
+        cold.plugins,
+        cold.componentCommands,
+        (run) => run(signal),
+      );
       holdLookup = true;
       const checking = pending.observe(firstKey, "recover");
       await within(lookupStarted.promise, "the original plugin receipt lookup");

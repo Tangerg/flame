@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/workbenchdb"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
@@ -39,7 +40,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 
 			workspace := t.TempDir()
 			remote := runtimefixture.StartService(t, workspace, os.Environ())
-			owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token})
+			owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 			connection, err := owner.Connection(t.Context(), settings.Runtime{Endpoint: remote.Endpoint})
 			if err != nil {
 				t.Fatal(err)
@@ -64,7 +65,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			opened, err := connection.StartRun(t.Context(), authoring.StartRun{Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
+			opened, err := connection.StartRun(t.Context(), authoring.StartRun{CommandID: mutation.NewCommandID(), Target: target, Options: authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"},
 				Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: runtimefixture.DelegateApprovalProbe}}})
 			if err != nil {
 				t.Fatal(err)

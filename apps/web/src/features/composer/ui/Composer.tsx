@@ -12,6 +12,7 @@ import {
   ComposerAttachments,
   draftAttachmentNames,
 } from "@/features/composer/ui/ComposerAttachments";
+import { PendingSubmissions } from "./PendingSubmissions";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
@@ -122,6 +123,7 @@ export function Composer({
           }}
         >
           <ComposerPersistenceNotice />
+          {!draftLoading && <PendingSubmissions />}
           <ComposerAttachments parts={before} {...attachmentActions} />
           {draftLoading ? (
             <SkeletonText label={t("common.loading")} />

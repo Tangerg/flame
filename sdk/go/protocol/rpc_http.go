@@ -1,7 +1,6 @@
 package protocol
 
 import (
-	"errors"
 	"maps"
 )
 
@@ -25,18 +24,18 @@ type HTTPProblem struct {
 	SupportedRevision string      `json:"supportedRevision,omitempty"`
 }
 
-var (
-	ErrMethodNotAllowed = errors.New("method_not_allowed")
-	ErrUnsupportedMedia = errors.New("unsupported_media")
-	ErrContentInvalid   = errors.New("content_invalid")
-	ErrDigestMismatch   = errors.New("digest_mismatch")
-	ErrPurposeForbidden = errors.New("purpose_forbidden")
+const (
+	ErrMethodNotAllowed = ProblemKind("method_not_allowed")
+	ErrUnsupportedMedia = ProblemKind("unsupported_media")
+	ErrContentInvalid   = ProblemKind("content_invalid")
+	ErrDigestMismatch   = ProblemKind("digest_mismatch")
+	ErrPurposeForbidden = ProblemKind("purpose_forbidden")
 )
 
 type HTTPFailureSpec struct {
 	Status   int
 	Recovery Recovery
-	sentinel error
+	sentinel ProblemKind
 }
 
 var httpFailures = func() map[string]HTTPFailureSpec {
@@ -48,19 +47,19 @@ var httpFailures = func() map[string]HTTPFailureSpec {
 		{422, RecoverFix, ErrDigestMismatch},
 		{403, RecoverNone, ErrPurposeForbidden},
 	} {
-		specs[entry.sentinel.Error()] = entry
+		specs[entry.sentinel.Code()] = entry
 	}
-	for kind, status := range map[error]int{
+	for kind, status := range map[ProblemKind]int{
 		ErrInvalidRequest: 400, ErrDeliveryMismatch: 406, ErrUnauthenticated: 401, ErrForbidden: 403, ErrNotFound: 404,
 		ErrRevisionMismatch: 409, ErrScopeMismatch: 409, ErrKeyConflict: 409, ErrContentGone: 410,
 		ErrTooLarge: 413, ErrRangeInvalid: 416, ErrQuotaExceeded: 429, ErrRateLimited: 429,
 		ErrInternal: 500, ErrUnavailable: 503,
 	} {
-		recovery, ok := RecoveryFor(kind.Error())
+		recovery, ok := RecoveryFor(kind.Code())
 		if !ok {
-			panic("no recovery for HTTP failure " + kind.Error())
+			panic("no recovery for HTTP failure " + kind.Code())
 		}
-		specs[kind.Error()] = HTTPFailureSpec{status, recovery, kind}
+		specs[kind.Code()] = HTTPFailureSpec{status, recovery, kind}
 	}
 	return specs
 }()
@@ -68,7 +67,7 @@ var httpFailures = func() map[string]HTTPFailureSpec {
 func HTTPFailures() map[string]HTTPFailureSpec { return maps.Clone(httpFailures) }
 
 func NewHTTPProblem(requestID string, kind error, message string) (HTTPProblem, int) {
-	code := kind.Error()
+	code := ProblemType(kind)
 	spec, ok := httpFailures[code]
 	if !ok {
 		panic("unregistered HTTP failure " + code)
@@ -88,6 +87,6 @@ func (p HTTPProblem) Kind() error { return httpFailures[p.Failure.Code].sentinel
 func (p HTTPProblem) Matches(status int, requestID string) bool {
 	spec, ok := httpFailures[p.Failure.Code]
 	return ok && p.RequestID != "" && p.RequestID == requestID && spec.Status == status && spec.Recovery == p.Failure.Recovery &&
-		(p.SupportedRevision != "") == (p.Failure.Code == ErrRevisionMismatch.Error()) &&
+		(p.SupportedRevision != "") == (p.Failure.Code == ErrRevisionMismatch.Code()) &&
 		(p.Failure.RequestID == "" || p.Failure.RequestID == requestID) && p.Failure.Plugin == nil
 }

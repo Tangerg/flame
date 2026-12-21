@@ -8,7 +8,6 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -24,6 +23,10 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	if err := protocol.ValidateIdempotencyKey(upload.Key); err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
+	intent, err := upload.Intent()
+	if err != nil {
+		return nil, err
+	}
 	if err := r.ensureScope(ctx); err != nil {
 		return nil, err
 	}
@@ -35,7 +38,7 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	dispatched := false
 	defer func() {
 		call.finish(body)
-		if dispatched && err != nil && !knownTransportRefusal(err) {
+		if dispatched && err != nil && !RejectedBeforeDispatch(err) {
 			err = errors.Join(ErrAcknowledgementUnknown, err)
 		}
 	}()
@@ -44,11 +47,10 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 		return nil, err
 	}
 	request.GetBody = nil
-	digest := protocol.ContentDigest(upload.Data)
-	request.Header.Set(headerSHA256, digest)
+	request.Header.Set(headerSHA256, intent.SHA256)
 	request.Header.Set(headerPurpose, string(upload.Purpose))
 	request.Header.Set(headerIdempotencyKey, upload.Key)
-	request.Header.Set(headerContentType, upload.MediaType)
+	request.Header.Set(headerContentType, intent.MediaType)
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType)
 	setOptionalHeader(request.Header, headerFilename, url.PathEscape(upload.Name))
 	if err := r.authorize(request, upload.Scope); err != nil {
@@ -79,8 +81,7 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 		return nil, err
 	}
 	if result.State != "done" || result.Receipt.Key != upload.Key || result.Receipt.Method != "content.stage" ||
-		result.Receipt.Scope != upload.Scope || result.Value.Ref == "" || result.Value.SHA256 != digest ||
-		result.Value.Purpose != upload.Purpose || result.Value.Name != upload.Name || result.Value.Bytes != strconv.Itoa(len(upload.Data)) {
+		result.Receipt.Scope != upload.Scope || !result.Value.MatchesUpload(intent) {
 		return nil, invalidRemote("inconsistent content receipt")
 	}
 	return &result, nil
