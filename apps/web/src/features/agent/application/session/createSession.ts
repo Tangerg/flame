@@ -2,7 +2,6 @@ import { isErrorType } from "@flame/runtime-client";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { tupleKey } from "@/lib/tupleKey";
-import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
 import {
   type AgentSessionCreation,
   type AgentRuntimeGateway,
@@ -30,10 +29,8 @@ function observeSessionCreation(
       if (outcome.type === "confirmed") {
         beforeSelect?.(outcome.sessionId);
         agentAccess.state.selectSession(outcome.sessionId);
-        invalidateAgentSessions([outcome.sessionId]);
         return outcome.sessionId;
       }
-      invalidateAgentSessions();
       agentAccess.notifications.show({
         level: "error",
         message: t("agent.command.unknown"),

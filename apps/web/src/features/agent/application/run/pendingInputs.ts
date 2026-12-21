@@ -1,6 +1,6 @@
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { createRuntimeCatalogQuery } from "@/features/connection/public/catalogQuery";
-import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export type PendingRunInput = {
@@ -23,7 +23,7 @@ const usePendingRunInputRead =
   createRuntimeCatalogQuery<PendingRunInputRead>(PENDING_RUN_INPUTS_KEY);
 
 export function usePendingRunInputs() {
-  const generation = useRuntimeGeneration();
+  const generation = useRuntimeCatalogGeneration();
   const { data, error, isError, refetch } = usePendingRunInputRead();
   return {
     data: data?.items,

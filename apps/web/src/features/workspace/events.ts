@@ -1,9 +1,8 @@
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { RUNTIME_WATCH_METHOD, type FlameClient } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { READY_HANDLER } from "@/extensions/lifecycle";
-import { installFolderIndexRefresh } from "@/features/workspace/adapters/folderIndexRefresh";
 import {
   invalidateWorkspaceEvent,
   replaceWorkspaceReadModels,
@@ -42,7 +41,6 @@ export function createWorkspaceEventsPlugin(
           console.warn("[workspace-events] file observation failed:", error),
       });
 
-      ctx.lifetime.defer(installFolderIndexRefresh());
       ctx.lifetime.defer(
         ctx.dependencies.serverScope.subscribeReplacement(
           replaceWorkspaceServerScope.bind(null, agentAccess),
@@ -51,9 +49,7 @@ export function createWorkspaceEventsPlugin(
       ctx.contributions.add(READY_HANDLER, () => {
         ctx.lifetime.defer(
           startWorkspaceEventSubscription({
-            canSubscribe: () => capabilities.supportsStreamingMethod(RUNTIME_WATCH_METHOD),
-            connectionGeneration: ctx.dependencies.runtime.connectionGeneration,
-            subscribeConnection: ctx.dependencies.runtime.subscribeConnection,
+            stream: ctx.dependencies.runtime,
             retireReadModels: retireWorkspaceReadModels.bind(null, agentAccess),
             readTargets: () =>
               capabilities.hasCapability("fileWatch") ? workspaceReadTargets() : [],

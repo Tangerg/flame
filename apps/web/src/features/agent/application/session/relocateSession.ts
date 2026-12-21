@@ -2,7 +2,6 @@ import type { SessionLocation } from "../runtimeGateway";
 
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
-import { editAgentSession } from "@/features/agent/application/session/editSession";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
@@ -20,7 +19,7 @@ export function useRelocateSession(): (
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
-        await editAgentSession(owner, id, () =>
+        await owner.serializeSessionEdit(id, () =>
           runtime.updateSession({ sessionId: id, version, location }),
         );
         owner.assertCurrent();

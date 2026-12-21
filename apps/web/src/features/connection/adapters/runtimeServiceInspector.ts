@@ -1,4 +1,4 @@
-import { type FlameClient, type SidecarClient } from "@flame/runtime-client";
+import { RUNTIME_WATCH_METHOD, type FlameClient, type SidecarClient } from "@flame/runtime-client";
 import {
   type ReadinessStatus,
   type RuntimeInfo,
@@ -37,6 +37,8 @@ export function runtimeServiceInspector(
         throw new Error("Runtime info and discovery identify different builds");
       if (!liveness.live || readiness.ready !== (readiness.state === "ready"))
         throw new Error("Invalid Runtime health response");
+      if (!discovery.methods.includes(RUNTIME_WATCH_METHOD))
+        throw new Error("Runtime does not support catalog observation");
       const processGeneration = discovery.instanceId;
       return {
         processGeneration,

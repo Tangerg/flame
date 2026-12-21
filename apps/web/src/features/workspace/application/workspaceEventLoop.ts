@@ -91,8 +91,9 @@ export function createWorkspaceEventLoop(deps: WorkspaceEventLoopDeps): Workspac
             opening = undefined;
             previous?.abort();
             if (!previous) {
-              generation.invalidatePlugins();
               deps.invalidateAll();
+              if (lifetime.aborted) return;
+              generation.openCatalog();
               if (target.length && !opening && !lifetime.aborted) void observe(target);
             }
             if (reads.length)

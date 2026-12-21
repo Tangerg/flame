@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { useAgentDependencies } from "../agentContext";
 import { type AgentRuntimeGateway } from "../runtimeGateway";
 import { createSessionInWorkspace, type CreateSessionOptions } from "./createSession";
-import { editAgentSession } from "./editSession";
 import { reportSessionError } from "./reportSessionError";
 import { forkSession } from "./forkSession";
 
@@ -20,7 +19,9 @@ export function useSetSessionModel() {
     async (input: Parameters<AgentRuntimeGateway["setSessionModel"]>[0]) => {
       const owner = agent.commands.current();
       try {
-        await editAgentSession(owner, input.sessionId, () => agent.runtime.setSessionModel(input));
+        await owner.serializeSessionEdit(input.sessionId, () =>
+          agent.runtime.setSessionModel(input),
+        );
       } catch (error) {
         if (owner.isCurrent()) reportSessionError(agent.notifications, "model", error);
       }

@@ -24,7 +24,6 @@ export {
   AGENT_SESSION_SUMMARY_KEY,
   fetchAgentSessionSummary,
   invalidateAgentSessions,
-  subscribeAgentSessionProjection,
   useAgentSessions,
   useAgentSessionSummary,
   type AgentSessionSummary,

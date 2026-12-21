@@ -3,14 +3,9 @@ import { AgentScope } from "@/features/agent/application/agentContext";
 import { createAgentAccess } from "@/features/agent/application/agentAccess";
 import { type FlameClient } from "@flame/runtime-client";
 import { type Navigator } from "@/lib/navigation";
-import {
-  type RuntimeStream,
-  type RuntimeServerScope,
-  followRuntimeGeneration,
-} from "@/features/connection/public/services";
+import { type RuntimeStream, type RuntimeServerScope } from "@/features/connection/public/services";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { createAgentSessionUsage } from "@/features/agent/application/session/sessionUsage";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
 import { ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
@@ -50,11 +45,9 @@ export function composeAgent(
   const projection = createAgentStore(sessions);
   const state = createAgentState(navigation, sessions, projection);
   const commands = createAgentCommands();
-  const usage = createAgentSessionUsage();
   const sharedMaterial = createAgentSharedMaterial();
   const gateway = new RuntimeAgentGateway(client, sharedMaterial, commands);
   commands.replace();
-  usage.replace(gateway);
   const runOpenings = gateway.runOpenings;
   const answers = new AnswerDrafts(state.view);
   const approvalActions = new ApprovalActionRegistry();
@@ -79,7 +72,6 @@ export function composeAgent(
     useObserveActiveSession,
     runtime: gateway,
     commands,
-    usage,
     sharedMaterial,
     answers,
     approvalActions,
@@ -116,7 +108,6 @@ export function composeAgent(
           gateway.replaceServerScope();
           commands.replace();
         }),
-        followRuntimeGeneration(stream, () => usage.replace(gateway)),
       );
     },
     dispose() {
@@ -126,7 +117,6 @@ export function composeAgent(
       answers.retire();
       sharedMaterial.dispose();
       commands.dispose();
-      usage.dispose();
       gateway.dispose();
       state.dispose();
       projection.dispose();

@@ -19,7 +19,11 @@ import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/applicati
 import { queryClient } from "@/lib/queryClient";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { nextSingleSessionChange, observeInvalidation, watchCatalog, within } from "./observation";
-import { openWebSession } from "./webSessionFixture";
+import { observeWebCatalog, openWebSession } from "./webSessionFixture";
+import { AGENT_SESSIONS_KEY } from "@/features/agent/public/session";
+import { createSessionInWorkspace } from "@/features/agent/application/session/createSession";
+import { readRuntimeSessionSummaries } from "@/features/agent/adapters/runtimeSessionSummary";
+import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/public/queries";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
   const fixture = useRuntimeFixture("projects", { packages: ["github", "providers"] });
@@ -80,6 +84,48 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     }
   }, 30_000);
 
+  it("refreshes Session and folder catalogs from the same observation for local and remote writes", async () => {
+    const web = openWebSession(fixture.client, "");
+    onTestFinished(() => web.dispose());
+    const advance = await observeWebCatalog(fixture.client, web);
+    const sessionKey = [AGENT_SESSIONS_KEY];
+    const folderKey = [WORKSPACE_FOLDERS_KEY];
+    const path = await mkdtemp(join(fixture.root, "catalog-"));
+    const workspaceId = await fixture.resolveWorkspaceId(path);
+    const sessions = () =>
+      queryClient.fetchQuery({
+        queryKey: sessionKey,
+        queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
+      });
+    const folders = () =>
+      queryClient.fetchQuery({
+        queryKey: folderKey,
+        queryFn: ({ signal }) => fixture.client.workspaces.list({}, signal).autoPagingToArray(),
+      });
+    const remote = fixture.createRuntimeClient();
+    try {
+      await Promise.all([sessions(), folders()]);
+      const local = await createSessionInWorkspace(web.agent.dependencies, {
+        workspaceId,
+        failureTarget: "caller",
+      });
+      expect(local).toBeTruthy();
+      expect(queryClient.getQueryState(sessionKey)?.isInvalidated).toBe(false);
+      await advance("sessions", "workspaces");
+      expect((await sessions()).some((row) => row.id === local)).toBe(true);
+      expect((await folders()).find((row) => row.id === workspaceId)?.sessionCount).toBe(1);
+
+      const other = await remote.sessions.create({ workspaceId });
+      await advance("sessions", "workspaces");
+      expect((await sessions()).some((row) => row.id === other.card.session.id)).toBe(true);
+      expect((await folders()).find((row) => row.id === workspaceId)?.sessionCount).toBe(2);
+    } finally {
+      queryClient.removeQueries({ queryKey: sessionKey });
+      queryClient.removeQueries({ queryKey: folderKey });
+      await remote.close();
+    }
+  });
+
   it("keeps a newer observed Project when an earlier edit acknowledgement arrives", async () => {
     const created = await fixture.client.projects.create({
       name: "Project awaiting its edit reply",
@@ -123,6 +169,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
 
       release.resolve();
       await edit;
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
       expect(queryClient.getQueryData<ProjectSummary[]>(queryKey)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -146,6 +193,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
 
   it("recovers a lost Project creation reply with the original command", async () => {
     const name = "Project with a lost creation reply";
+    const web = openWebSession(fixture.client, "");
+    onTestFinished(() => web.dispose());
+    const advance = await observeWebCatalog(fixture.client, web);
     const keys: string[] = [];
     const lookups: string[] = [];
     const creating = fixture.createRuntimeClient(async (url, init) => {
@@ -168,7 +218,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       queryKey,
       queryFn: ({ signal }) => readRuntimeProjectSummaries(fixture.client, signal),
     });
-    const unsubscribe = observer.subscribe(() => {});
+    const listed = Promise.withResolvers<void>();
+    const unsubscribe = observer.subscribe((state) => {
+      if (state.data?.some((project) => project.name === name)) listed.resolve();
+    });
     try {
       await observer.refetch({ throwOnError: true });
       const commands = createRuntimeProjectCommands(() => creating);
@@ -178,6 +231,8 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
         (await fixture.client.projects.list().autoPagingToArray()).filter(
           (project) => project.name === name,
         );
+      await advance("projects");
+      await within(listed.promise, "listing the Project before receipt recovery");
       const committed = await listMatching();
       expect(committed).toHaveLength(1);
       const saved = committed[0]!;

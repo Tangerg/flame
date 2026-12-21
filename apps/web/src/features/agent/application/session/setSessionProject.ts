@@ -1,6 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
-import { editAgentSession } from "@/features/agent/application/session/editSession";
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 
 // A null Project removes the Session from its Project; Runtime refuses either
@@ -17,7 +16,7 @@ export function useSetSessionProject(): (
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
-        await editAgentSession(owner, id, () =>
+        await owner.serializeSessionEdit(id, () =>
           runtime.updateSession({
             sessionId: id,
             version,

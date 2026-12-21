@@ -10,7 +10,6 @@ import { type FlameClient } from "@flame/runtime-client";
 import { t } from "@/lib/i18n/index";
 import { type RuntimeRunOpenings, type RunStartRecovery } from "./runtimeRunOpenings";
 import { applySessionChange, isErrorType, RpcConnectionError } from "@flame/runtime-client";
-import { queryClient } from "@/lib/queryClient";
 import {
   settleAgentInput,
   type AgentInputSettlement,
@@ -344,9 +343,6 @@ export function bindAgentSession(
         (await refresh()) &&
         store().sessions[sessionId]?.view.runsById.get(runId)?.status === "finished",
       onSettled: async () => {
-        void queryClient.invalidateQueries({
-          queryKey: agentAccess.usage.queryKey(sessionId),
-        });
         await refresh();
       },
       onSynchronizationFailed: reportSynchronizationFailure,
@@ -393,15 +389,10 @@ export function bindAgentSession(
     if (ownership === "replace-live" || ownership === "replace-server") return observe();
     return refresh();
   });
-  const stopSettlements = projection.subscribeRootRunSettlements((settlement) => {
-    if (settlement.sessionId === sessionId)
-      void queryClient.invalidateQueries({ queryKey: agentAccess.usage.queryKey(sessionId) });
-  });
   void observe();
 
   return () => {
     disposed = true;
-    stopSettlements();
     stopObservation();
     projectionSynchronization.dispose();
     store().setSynchronize(sessionId, null);

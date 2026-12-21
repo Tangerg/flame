@@ -166,7 +166,6 @@ export function createRuntimeServiceController<Capabilities>(
 export interface RuntimeCapabilityPort {
   useCapability(capability: WireFeature): boolean;
   hasCapability(capability: WireFeature): boolean;
-  supportsStreamingMethod(method: string): boolean;
 }
 
 export type RuntimeServicePhase =

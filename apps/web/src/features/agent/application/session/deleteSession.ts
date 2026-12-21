@@ -1,6 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
-import { invalidateAgentSessions } from "@/features/agent/application/session/sessionQueries";
 
 import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
 
@@ -21,7 +20,6 @@ export function useDeleteSession(): (
         await owner.run(() => runtime.deleteSession(target));
         owner.assertCurrent();
         state.deleteSession(id);
-        invalidateAgentSessions([id]);
       } catch (err) {
         if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "delete", err);
       }

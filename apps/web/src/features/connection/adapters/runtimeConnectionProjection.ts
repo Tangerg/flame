@@ -43,14 +43,9 @@ export function createRuntimeConnectionProjection() {
     return useRuntimeConnectionStore.getState().capabilities?.features.includes(feature) === true;
   }
 
-  function runtimeSupportsStreamingMethod(method: string): boolean {
-    return useRuntimeConnectionStore.getState().capabilities?.methods.includes(method) ?? false;
-  }
-
   const capabilities = {
     useCapability: useServerFeature,
     hasCapability: serverFeature,
-    supportsStreamingMethod: runtimeSupportsStreamingMethod,
     current: () => useRuntimeConnectionStore.getState().capabilities,
   };
 

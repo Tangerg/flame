@@ -4,7 +4,10 @@ import {
   type RuntimeServiceStatusPort,
 } from "@/features/connection/application/runtimeService";
 import { type RuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
-import { type RuntimeConnectionGeneration, type RuntimeStream } from "@/features/connection/public/services";
+import {
+  type RuntimeConnectionGeneration,
+  type RuntimeStream,
+} from "@/features/connection/public/services";
 export interface RuntimeAccess {
   readonly capabilities: RuntimeCapabilityPort;
   readonly status: RuntimeServiceStatusPort;
@@ -31,4 +34,13 @@ export function useRuntime(): RuntimeAccess {
 export function useRuntimeGeneration(): RuntimeConnectionGeneration | null {
   const { connection } = useRuntime();
   return useSyncExternalStore(connection.subscribeConnection, connection.connectionGeneration);
+}
+
+const disconnected = () => () => {};
+
+export function useRuntimeCatalogGeneration(): RuntimeConnectionGeneration | null {
+  const generation = useRuntimeGeneration();
+  return useSyncExternalStore(generation?.subscribeCatalogReady ?? disconnected, () =>
+    generation?.catalogReady ? generation : null,
+  );
 }
