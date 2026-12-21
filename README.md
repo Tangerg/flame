@@ -43,6 +43,11 @@ Use `make dev-web` or `make dev-desktop` for the shared UI.
 3. Run `make build-cli` for the command-line client or open the server in
    a browser.
 
+After `make build-runtime build-cli package-desktop`, `make run-cli` and
+`make run-desktop` open each client. Either one starts the built Runtime in the
+background when none serves the local endpoint, and both share it.
+`make stop-runtime` stops only that background Runtime.
+
 CLI and Desktop read the local token for `http://127.0.0.1:17171`. In a
 browser, open that URL and enter the token from the Runtime data directory
 in Connection settings. For a remote CLI endpoint, set `FLAME_RUNTIME_TOKEN`.

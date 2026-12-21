@@ -58,6 +58,8 @@ Run from the repository root:
 | `make dev-web` / `make dev-desktop`     | Browser/native development of the same Web product                                                                                    |
 | `make build-runtime` / `make build-cli` | Headless executable and companion plugin distribution                                                                                 |
 | `make package-desktop`                  | Complete Web staging and Wails/native packaging                                                                                       |
+| `make run-cli` / `make run-desktop`     | Open the built client, starting a shared background Runtime when none serves the local endpoint                                       |
+| `make stop-runtime`                     | Stop the background Runtime that `run-cli` or `run-desktop` started                                                                   |
 
 The coordinator discovers Go members from `go.work` and npm members from root
 `workspaces`. Native requirements classify the Desktop member explicitly; a
