@@ -117,13 +117,15 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 		if err := json.Unmarshal(record.Payload, &message, json.RejectUnknownMembers(true)); err != nil {
 			return out, err
 		}
-		if string(message.Role) != record.Role || !equivalentJSON(record.Payload, message) {
-			return out, fmt.Errorf("message %d does not match its model contract", i)
-		}
-		if err := checkModelMessage(message); err != nil {
+		portable, err := portableModelMessage(message)
+		if err != nil {
 			return out, err
 		}
-		out.Messages = append(out.Messages, message)
+		// Incoming payloads must already be portable. Never repair an archive on import.
+		if string(message.Role) != record.Role || !equivalentJSON(record.Payload, portable) {
+			return out, fmt.Errorf("message %d does not match its model contract", i)
+		}
+		out.Messages = append(out.Messages, portable)
 	}
 	return out, out.Validate()
 }

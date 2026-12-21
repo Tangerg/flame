@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -73,8 +74,9 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 	if err != nil {
 		return nil, err
 	}
-	for i, message := range snapshot.Messages {
-		if err := checkModelMessage(message); err != nil {
+	for i, original := range snapshot.Messages {
+		message, err := portableModelMessage(original)
+		if err != nil {
 			return nil, err
 		}
 		encoded, err := json.Marshal(message, json.Deterministic(true))
@@ -189,13 +191,23 @@ func messageOwners(runs []protocol.ArchiveRun, count int) ([]string, error) {
 	return owners, nil
 }
 
-func checkModelMessage(message chat.Message) error {
+// An archive keeps the original message positions and tool exchanges. Plain
+// reasoning can be omitted from a copy. Opaque replay state cannot be split
+// from its provider's record or disclosed to the destination.
+func portableModelMessage(message chat.Message) (chat.Message, error) {
 	for _, part := range message.Parts {
-		if part.Kind == chat.PartReasoning || len(part.ReasoningState) != 0 {
-			return errors.New("cannot transfer private model reasoning")
+		if len(part.ReasoningState) != 0 {
+			return chat.Message{}, errors.New("cannot transfer private model reasoning state")
 		}
 	}
-	return message.Validate()
+	reasoning := func(part chat.Part) bool { return part.Kind == chat.PartReasoning }
+	if slices.ContainsFunc(message.Parts, reasoning) {
+		message.Parts = slices.DeleteFunc(slices.Clone(message.Parts), reasoning)
+		if len(message.Parts) == 0 {
+			return chat.Message{}, errors.New("model message contains only private reasoning")
+		}
+	}
+	return message, message.Validate()
 }
 
 func archiveTool(item protocol.Item, body transcript.ToolCallBody, blobs *archiveBlobs, offloads map[transcript.ToolResultID]transcript.ToolResultBlob) (protocol.ArchiveResult, error) {

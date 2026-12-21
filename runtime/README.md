@@ -374,8 +374,11 @@ automatically. Uncertain file effects block further writes until reconciled.
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`, revision `flame.archive.1`) contains
 the complete continuation graph. It retains item-specific fields, proposals,
-citations and usage evidence needed by the original owners. Run `steps`
-and `activeMs` carry execution measurements. An Item can carry its closed
+citations and usage evidence needed by the original owners. Portable model
+messages omit private reasoning text without changing the local conversation,
+message positions or tool exchanges. Export rejects opaque reasoning state and
+messages with no remaining portable part. Import rejects private reasoning.
+Run `steps` and `activeMs` carry execution measurements. An Item can carry its closed
 question `fields`, Plan `proposal`, block-indexed `citations` or compaction
 `droppedMessages`. Omitted optional evidence adds no new activity or links. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"iter"
 	"slices"
 	"testing"
@@ -34,9 +35,10 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 		return delta
 	}
 	model := citedMediaStream{
-		chat.NewTextDelta("A"), indexed(1, chat.NewTextDelta("B")), chat.NewTextDelta("C"),
-		chat.NewCitationDelta(citations[0]), chat.NewCitationDelta(citations[1]),
-		indexed(2, chat.NewMediaDelta(inline)), indexed(3, chat.NewMediaDelta(referenced)),
+		chat.NewReasoningDelta("private observation", nil),
+		indexed(1, chat.NewTextDelta("A")), indexed(2, chat.NewTextDelta("B")), indexed(1, chat.NewTextDelta("C")),
+		indexed(1, chat.NewCitationDelta(citations[0])), indexed(1, chat.NewCitationDelta(citations[1])),
+		indexed(3, chat.NewMediaDelta(inline)), indexed(4, chat.NewMediaDelta(referenced)),
 	}
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
@@ -78,7 +80,7 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, raw := range archive.Messages {
+	for i, raw := range archive.Messages {
 		var message chat.Message
 		if err := json.Unmarshal(raw.Payload, &message); err != nil {
 			t.Fatal(err)
@@ -87,11 +89,44 @@ func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) 
 			continue
 		}
 		if message.Text() != "ACB" || len(message.Parts) != 4 || !slices.Equal(message.Parts[0].Citations, citations) || message.Parts[3].Media.Source.URI != referenced.Source.URI {
-			t.Fatalf("native assistant message = %+v", message)
+			t.Fatal("archive did not preserve exactly the public assistant parts")
+		}
+		message.Parts = append(message.Parts, chat.NewReasoningPart("private observation", nil))
+		archive.Messages[i].Payload, err = json.Marshal(message)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := previewArchive(ctx, reopened.Endpoint(), *archive, ""); !errors.Is(err, protocol.ErrArchiveInvalid) {
+			t.Fatalf("restore preview accepted a private reasoning part: %v", err)
 		}
 		return
 	}
 	t.Fatal("native assistant message missing")
+}
+
+func TestSessionExportRefusesOpaqueReasoningState(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FLAME_HOME", dir)
+	reply := chat.NewTextDelta("public answer")
+	reply.Index = 1
+	_, api, _ := openProtocolRuntime(t, citedMediaStream{chat.NewReasoningDelta("", []byte("opaque provider state")), reply})
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{WorkspaceID: testWorkspaceID(t, api, dir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "provider replay state")
+	run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("expected a completed response before export: %v", err)
+	}
+	if _, err := api.exportArchive(ctx, session.ID); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("export of an assistant message requiring native replay: %v", err)
+	}
 }
 
 type citedMediaStream []chat.PartDelta
