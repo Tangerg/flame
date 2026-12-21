@@ -3,7 +3,7 @@ import { tupleKey } from "@/lib/tupleKey";
 
 const storagePrefix = "flame.presentation-preferences.by-runtime-store:";
 
-export type PresentationKind = "file" | "tool" | "effect";
+export type PresentationKind = "file" | "tool" | "assistantBlock" | "effect";
 
 function preferenceKey(namespace: string, kind: PresentationKind, target: string): string {
   return storagePrefix + tupleKey(namespace, kind, target);
@@ -60,7 +60,9 @@ export function createPresentationPreferences(useStoreNamespace: () => string | 
     const selections = useSyncExternalStore(subscribe, getSnapshot);
     const read = useCallback(
       (target: string) =>
-        namespace === null ? null : (selections.get(preferenceKey(namespace, kind, target)) ?? null),
+        namespace === null
+          ? null
+          : (selections.get(preferenceKey(namespace, kind, target)) ?? null),
       [namespace, kind, selections],
     );
     function choose(target: string, id: string | null) {

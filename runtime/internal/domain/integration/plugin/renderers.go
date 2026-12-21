@@ -10,7 +10,7 @@ import (
 
 const MaxRendererSelectorNameBytes = 256
 
-var fileExtensionPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_+-]*$`)
+var rendererNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_+-]*$`)
 
 type RendererSelector struct {
 	Kind   extension.RendererSelectorKind
@@ -24,8 +24,8 @@ func (s RendererSelector) exact() bool {
 		return false
 	}
 	switch s.Kind {
-	case extension.RendererFileExtension:
-		return s.Shape == "" && len(s.Name) <= MaxRendererSelectorNameBytes && fileExtensionPattern.MatchString(s.Name)
+	case extension.RendererFileExtension, extension.RendererMarkdownFence:
+		return s.Shape == "" && len(s.Name) <= MaxRendererSelectorNameBytes && rendererNamePattern.MatchString(s.Name)
 	case extension.RendererBuiltInTool:
 		return s.Shape == "" && builtin.Name(s.Name).Valid()
 	case extension.RendererMCPTool:

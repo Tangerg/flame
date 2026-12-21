@@ -55,6 +55,7 @@ Use `locale` with `useTranslator` and formatters for mounted content.
 | An action on a selected Session | `sessionAction` with `context.sessionTarget` and `SessionActionInput` |
 | Session context | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
 | An appearance editor | `customThemeEditor` for the selected installation |
+| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector |
 | A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `mcpTool` with the original server and name |
 | A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
 | A component supplied to another package | `export` through a declared point value |
@@ -66,10 +67,26 @@ A file grant cannot open another workspace, run commands or subscribe to a
 catalog. Nested uses remain bound to the live parent chain. A context change
 creates a distinct command identity even for the same release and component.
 
+## Render an assistant block
+
+Use a selector such as `{"type":"markdownFence","name":"widget"}`. Only an
+assistant text block with a top-level `widget render` fence selects it.
+Ordinary code examples, user messages, reasoning, excerpts and Tool output
+continue through their normal readers. The client shows source when the
+renderer is missing, ambiguous or unavailable.
+
+Receive `PluginComponentProps<AssistantBlockInput>`. The Host supplies the
+full body so far as `input.text`, the language, a stable block ID, a `closed`
+flag and a message status of `running`, `complete` or `incomplete`. A new
+snapshot can replace a previous prefix. Associate local state with the
+captured source and block ID. Never treat a remount or replay as user input.
+Wait for a closed, complete block and a user gesture before submitting
+through `context.interaction`. Use `context.message` for the original message.
+
 ## Keep work with its owner
 
 - Use the captured `project`, `workspace`, `sessionId`, `sessionTarget`,
-  `file` or `toolResult` for this mount. Optional capabilities depend on
+  `file`, `message` or `toolResult` for this mount. Optional capabilities depend on
   placement and Host support. Never retarget an in-flight action from current
   navigation. A locale change alone keeps the capture alive.
 - A Session action calls `input.close()` on cancellation or confirmed success.

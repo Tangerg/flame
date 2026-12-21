@@ -27,7 +27,7 @@ import {
   OpenUrlApi,
   BASIC_FUNCTIONS,
 } from "@a2ui/web_core/catalogs/basic/v1";
-import { OPERATION_RESULTS_PATH } from "./surfaceData";
+import { OPERATION_RESULTS_PATH } from "./surfaceData.ts";
 
 export const CATALOG_ID = "https://flame.app/a2ui/catalog/v1";
 export const A2UI_VERSION = SpecVersion.V1_0;

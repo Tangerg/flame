@@ -38,6 +38,7 @@ const (
 	ComponentPlacementTranscriptSearch       ComponentPlacement = "transcriptSearch"
 	ComponentPlacementSessionAction          ComponentPlacement = "sessionAction"
 	ComponentPlacementFileRenderer           ComponentPlacement = "fileRenderer"
+	ComponentPlacementAssistantBlockRenderer ComponentPlacement = "assistantBlockRenderer"
 	ComponentPlacementToolResultRenderer     ComponentPlacement = "toolResultRenderer"
 )
 
@@ -51,6 +52,7 @@ func (ComponentPlacement) Values() []string {
 		string(ComponentPlacementComposerStatus), string(ComponentPlacementGoalEditor),
 		string(ComponentPlacementTranscriptRail), string(ComponentPlacementTranscriptSearch),
 		string(ComponentPlacementSessionAction), string(ComponentPlacementFileRenderer), string(ComponentPlacementToolResultRenderer),
+		string(ComponentPlacementAssistantBlockRenderer),
 	}
 }
 
@@ -61,10 +63,11 @@ const (
 	RendererMCPTool       RendererSelectorKind = "mcpTool"
 	RendererResultShape   RendererSelectorKind = "resultShape"
 	RendererFileExtension RendererSelectorKind = "fileExtension"
+	RendererMarkdownFence RendererSelectorKind = "markdownFence"
 )
 
 func (RendererSelectorKind) Values() []string {
-	return []string{string(RendererBuiltInTool), string(RendererMCPTool), string(RendererResultShape), string(RendererFileExtension)}
+	return []string{string(RendererBuiltInTool), string(RendererMCPTool), string(RendererResultShape), string(RendererFileExtension), string(RendererMarkdownFence)}
 }
 
 type ResultShape string

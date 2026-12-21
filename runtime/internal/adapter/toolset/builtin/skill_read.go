@@ -20,25 +20,35 @@ type SkillUsageRecorder interface {
 	RecordUse(ctx context.Context, name string, now time.Time) error
 }
 
-func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, packages promptsource.SkillSources, retained []plugin.Dependency) ([]toolcontract.Tool, []plugin.Dependency, error) {
+type SkillReaders struct {
+	Tools        []toolcontract.Tool
+	Dependencies []plugin.Dependency
+	Summaries    []skillspec.Summary
+}
+
+func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, packages promptsource.SkillSources, retained []plugin.Dependency) (SkillReaders, error) {
 	if lo.IsNil(recorder) {
-		return nil, nil, errors.New("skill: usage recorder is required")
+		return SkillReaders{}, errors.New("skill: usage recorder is required")
 	}
 	decorateUser := func(user skillspec.ResourceSource) skillspec.ResourceSource {
 		return recordingSource{ResourceSource: user, recorder: recorder}
 	}
 	source, dependencies, err := promptsource.OverlaySkillSource(ctx, cwd, userDir, packages, decorateUser, retained)
 	if err != nil {
-		return nil, nil, fmt.Errorf("skill: build source: %w", err)
+		return SkillReaders{}, fmt.Errorf("skill: build source: %w", err)
 	}
 	if source == nil {
-		return nil, nil, nil
+		return SkillReaders{}, nil
+	}
+	summaries, err := source.List(ctx)
+	if err != nil {
+		return SkillReaders{}, err
 	}
 	tools, err := skillstool.NewTools(source, skillstool.Config{})
 	if err != nil {
-		return nil, nil, fmt.Errorf("skill: build tools: %w", err)
+		return SkillReaders{}, fmt.Errorf("skill: build tools: %w", err)
 	}
-	return tools, dependencies, nil
+	return SkillReaders{Tools: tools, Dependencies: dependencies, Summaries: summaries}, nil
 }
 
 type recordingSource struct {

@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { isBuiltin } from "node:module";
 import { basename, dirname, extname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
@@ -115,6 +116,13 @@ async function compileComponent(input, filename, compiler) {
       },
       {
         name: "flame-component-import-graph",
+        // Mixed browser and Node packages can re-export server modules.
+        // Let tree shaking remove unused branches. Every surviving import
+        // still has to be supplied by the Host in the emitted graph.
+        resolveId(id, _importer, { kind }) {
+          if (kind === "import-statement" && isBuiltin(id))
+            return { id, external: true };
+        },
         moduleParsed(info) {
           if (
             info.code === null ||
@@ -205,7 +213,7 @@ async function compileComponent(input, filename, compiler) {
     for (const dependency of sharedSpecifiers) {
       if (!HOST_MODULES.includes(dependency))
         throw new Error(
-          `component output contains an unpackaged module: ${dependency}`,
+          `could not resolve ${dependency} for browser component output`,
         );
     }
     const graph = {

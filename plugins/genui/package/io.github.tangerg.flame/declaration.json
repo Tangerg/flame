@@ -5,7 +5,7 @@
   ],
   "components": [
     {
-      "id": "presentation",
+      "id": "express",
       "title": "Generated interface",
       "localizedTitles": {
         "zh": "生成式界面",
@@ -16,12 +16,11 @@
         "ja": "生成インターフェース",
         "ko": "생성형 인터페이스"
       },
-      "scope": "toolResult",
-      "placement": "toolResultRenderer",
-      "inlineResult": true,
-      "selector": { "type": "mcpTool", "server": "genui", "name": "present" },
+      "scope": "session",
+      "placement": "assistantBlockRenderer",
+      "selector": { "type": "markdownFence", "name": "a2ui" },
       "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "GenUIResult"
+      "export": "GenUIBlock"
     }
   ]
 }

@@ -66,7 +66,7 @@ import { openingDraft } from "@/features/agent/adapters/runtimeContent";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { definePlugin } from "@/extensions/definePlugin";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
-import { visualToolResults } from "./visualToolResults";
+import { visualRenderers } from "./visualRenderers";
 import {
   WORKSPACE_FOLDERS_KEY,
   type WorkspaceFolderSummary,
@@ -581,7 +581,7 @@ export async function installVisualAgentFixture(
       ? undefined
       : state === "delegated"
         ? streamedNarrationTimeline()
-        : streamedReplyTimeline();
+        : streamedReplyTimeline(state === "genui-report");
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.requests = [];
@@ -668,7 +668,7 @@ export async function installVisualAgentFixture(
     visualPlanProgress(runtimeClient()),
     subagentsView,
     ...createToolRenderingPlugins(visual.workspace.access, visual.messages),
-    await visualToolResults(runtimeClient, state === "genui-report"),
+    await visualRenderers(runtimeClient, state === "genui-report" && !withoutPlugins.has("genui")),
     fileListProvider(fileListState),
   );
   queryClient.setQueryData([AGENT_SESSIONS_KEY], [...sessions.values()]);

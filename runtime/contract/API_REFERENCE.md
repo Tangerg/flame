@@ -429,6 +429,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `mcpTool` | `serverId`, `name` | — |
 | `resultShape` | `shape` | — |
 | `fileExtension` | `name` | — |
+| `markdownFence` | `name` | — |
 
 ### `PluginInputState`
 

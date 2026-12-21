@@ -24,10 +24,24 @@ function messageBlocks(
   media: AgentHistoryPage["media"],
   itemId: string,
   status: BlockStatus,
+  assistant?: Item,
 ): ContentBlock[] {
-  return blocks.map((block): ContentBlock => {
+  return blocks.map((block, index): ContentBlock => {
     switch (block.kind) {
       case "text":
+        return {
+          kind: "text",
+          text: block.text,
+          status,
+          itemId,
+          assistant: assistant && {
+            sessionId: assistant.sessionId,
+            historyId: assistant.historyId,
+            runId: assistant.runId,
+            itemId,
+            block: index,
+          },
+        };
       case "excerpt":
         return { kind: "text", text: block.text, status, itemId };
       case "link":
@@ -152,7 +166,13 @@ export function projectHistory(
       item.state === "open" ? "running" : item.state === "settled" ? "complete" : "incomplete";
     switch (body.type) {
       case "message": {
-        const blocks = messageBlocks(body.blocks, page.media, itemId, status);
+        const blocks = messageBlocks(
+          body.blocks,
+          page.media,
+          itemId,
+          status,
+          item.kind === "assistant" ? item : undefined,
+        );
         if (item.kind === "user") {
           if (!body.delivery || body.delivery.userItemId !== itemId)
             throw new Error("missing user item delivery");

@@ -6,6 +6,7 @@ export interface SessionPreview {
   readonly id: string;
   readonly runId: string;
   readonly itemId: string;
+  readonly block: number;
   readonly channel: PreviewDelta["channel"];
   readonly text: string;
 }
@@ -29,6 +30,7 @@ export class SessionPreviews {
       runId,
       itemId,
       previewId,
+      block,
       channel,
       bytes: 0n,
       text: "",
@@ -58,10 +60,11 @@ export class SessionPreviews {
   }
 
   snapshot(): SessionPreview[] {
-    return Array.from(this.#drafts.values(), ({ id, itemId, runId, channel, text }) => ({
+    return Array.from(this.#drafts.values(), ({ id, itemId, runId, block, channel, text }) => ({
       id,
       itemId,
       runId,
+      block,
       channel,
       text,
     }));
@@ -84,7 +87,7 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
   let tools: AgentSessionView["toolCalls"] | undefined;
   const messages: Message[] = [];
   for (const draft of previews) {
-    const { id, itemId, runId, channel, text } = draft;
+    const { id, itemId, runId, block, channel, text } = draft;
     const run = view.runsById.get(runId);
     if (!text || run?.status !== "running" || superseded(view, draft)) continue;
     if (channel === "stdout" || channel === "stderr") {
@@ -103,7 +106,15 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
       blocks: [
         channel === "summary"
           ? { kind: "reasoning", itemId, text, status: "running", startedAt: run.createdAt }
-          : { kind: "text", itemId, text, status: "running" },
+          : {
+              kind: "text",
+              itemId,
+              text,
+              status: "running",
+              assistant: view.historyId
+                ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block }
+                : undefined,
+            },
       ],
     });
   }

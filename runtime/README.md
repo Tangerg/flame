@@ -499,6 +499,13 @@ longer query matches across multiple sources, narrow the query or prefix a
 required word with `+`, as in `+journal entry`. Only the returned names
 become callable on the next step.
 
+A Run with available Skills includes a bounded directory of names and
+descriptions alongside the deferred Tools. The model can call `load_skill`
+directly using a listed name. `list_skills` and `read_skill_resource` remain
+discoverable through `search_tools`. All three readers use the same selected
+sources. Only an explicit read puts instructions or resource content in
+the conversation.
+
 ### Files and Git
 
 Directory pages list folders first and sort names case-insensitively, breaking

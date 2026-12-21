@@ -55,6 +55,7 @@ func registerPluginUnions(s *Shapes) {
 		{Tag: string(extension.RendererMCPTool), Required: []string{"serverId", "name"}},
 		{Tag: string(extension.RendererResultShape), Required: []string{"shape"}},
 		{Tag: string(extension.RendererFileExtension), Required: []string{"name"}},
+		{Tag: string(extension.RendererMarkdownFence), Required: []string{"name"}},
 	}})
 	s.union(UnionSpec{Discriminator: "state", GoType: typeOf[protocol.PluginInputState](), Variants: []VariantSpec{
 		{Tag: string(protocol.PluginInputUnset)},

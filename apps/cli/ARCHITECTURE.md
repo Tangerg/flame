@@ -114,6 +114,9 @@ original and cannot authorize a changed request under that key.
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling.
+  The rendered assistant view labels top-level `<language> render` fences
+  as interactive blocks. Markdown source and machine output retain the
+  complete answer.
   It accepts navigation while a scan is pending and keeps a revealed
   match in view on resize until the reader scrolls away. The terminal
   reports the accepted result, selects the corresponding entry on

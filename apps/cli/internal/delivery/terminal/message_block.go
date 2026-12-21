@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -14,6 +15,9 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	goldtext "github.com/yuin/goldmark/text"
 )
 
 type userMessageBlock struct {
@@ -97,6 +101,7 @@ type markdownBlock struct {
 	theme      kit.Theme
 	speaker    string
 	details    entryDisclosure
+	assistant  bool
 	streaming  bool
 	doc        *markdown.Snapshot
 	source     string
@@ -110,7 +115,7 @@ func newMarkdownBlock(theme kit.Theme, glyphs kit.Glyphs, look markdown.Look, sp
 		details = disclosureCollapsed
 		look.Text, look.Strong = theme.Muted, theme.Subtle
 	}
-	return &markdownBlock{theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
+	return &markdownBlock{assistant: kind == conversation.BlockAssistant, theme: theme, glyphs: glyphs, speaker: speaker, render: look.Incremental(), details: details}
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
@@ -118,7 +123,54 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 		return
 	}
 	m.source = source
+	if m.assistant {
+		source = assistantMarkdown(source)
+	}
 	m.doc, m.diagnostic = m.render(ctx, source, m.doc)
+}
+
+var (
+	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
+	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
+)
+
+// Oolong passes only the first word of the info string to RenderCode.
+// Project the display here so the reader and clipboard keep the full source.
+func assistantMarkdown(source string) string {
+	if !strings.Contains(source, "render") {
+		return source
+	}
+	raw := []byte(source)
+	document := assistantBlocks.Parse(goldtext.NewReader(raw))
+	var out strings.Builder
+	from := 0
+	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
+		fence, ok := node.(*ast.FencedCodeBlock)
+		if !ok || fence.Info == nil {
+			continue
+		}
+		match := renderInfo.FindSubmatch(fence.Info.Segment.Value(raw))
+		if match == nil {
+			continue
+		}
+		out.WriteString(source[from:fence.Pos()])
+		fmt.Fprintf(&out, "*Interactive block · %s · open in Web or Desktop*", match[1])
+		// Goldmark counts only body lines. A streaming fence may end before its closer.
+		from = fence.Pos()
+		for range fence.Lines().Len() + 2 {
+			end := strings.IndexByte(source[from:], '\n')
+			if end < 0 {
+				return out.String()
+			}
+			from += end + 1
+		}
+		out.WriteByte('\n')
+	}
+	if out.Len() == 0 {
+		return source
+	}
+	out.WriteString(source[from:])
+	return out.String()
 }
 
 func (m *markdownBlock) heading() text.Line {

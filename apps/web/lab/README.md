@@ -18,6 +18,8 @@ captured link:
 - `/lab/?panel=foundation&story=text-field&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
+- `/lab/a2ui.html?scenario=stream` for incremental rendering and replay in the reading list
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
 Use the Agent or Workspace sidebar to switch scenarios. In the inspector,

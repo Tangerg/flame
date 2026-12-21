@@ -189,6 +189,16 @@ export interface CapturedToolResult {
   readonly approvalDecision?: "allow" | "deny";
 }
 
+export interface AssistantBlockInput {
+  /** Stable within the originating message, including the transition from preview to history. */
+  readonly id: string;
+  readonly language: string;
+  /** Exact fence body received so far, without provisional Markdown delimiters. */
+  readonly text: string;
+  readonly status: "running" | "complete" | "incomplete";
+  readonly closed: boolean;
+}
+
 export interface CapturedMessage {
   readonly historyId: string;
   readonly feedback?: FeedbackTarget;
@@ -208,7 +218,7 @@ export interface SessionActionInput {
   close(): void;
 }
 
-export interface ToolInteractionInput {
+export interface InteractionInput {
   readonly action: string;
   readonly payloadJSON: string;
 }
@@ -232,9 +242,13 @@ export type InteractionSubmission =
       recover(): Promise<InteractionSubmission>;
     };
 
-export interface CapturedToolInteraction {
-  readonly source: Readonly<{ runId: string; itemId: string }>;
-  submit(input: ToolInteractionInput): Promise<InteractionSubmission>;
+export interface CapturedInteraction {
+  readonly source: Readonly<{
+    runId: string;
+    itemId: string;
+    blockId?: string;
+  }>;
+  submit(input: InteractionInput): Promise<InteractionSubmission>;
 }
 
 // The Composer draft current when the context was captured. Appending only
@@ -441,7 +455,7 @@ export interface ComponentContext extends OperationContext {
   readonly file?: Readonly<CapturedFile>;
   readonly toolResult?: Readonly<CapturedToolResult>;
   readonly message?: CapturedMessage;
-  readonly interaction?: CapturedToolInteraction;
+  readonly interaction?: CapturedInteraction;
   readonly composer?: CapturedComposer;
   readonly telemetry: ClientTelemetry;
   readonly workspace?: Readonly<WorkspaceContext>;
@@ -545,14 +559,14 @@ export interface ComponentSource {
   readonly signal: AbortSignal;
 }
 
-export interface ComponentDefinition {
+export interface ComponentDefinition<Input = unknown, Props = unknown> {
   readonly kind: "flame.component.source";
-  create(source: ComponentSource): PluginComponent;
+  create(source: ComponentSource): PluginComponent<Input, Props>;
 }
 
-export function defineComponent(
-  create: ComponentDefinition["create"],
-): ComponentDefinition {
+export function defineComponent<Input = unknown, Props = unknown>(
+  create: ComponentDefinition<Input, Props>["create"],
+): ComponentDefinition<Input, Props> {
   return Object.freeze({ kind: "flame.component.source", create });
 }
 

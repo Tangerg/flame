@@ -8,7 +8,11 @@ import {
 import { type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
-import { InstalledToolResultComponent } from "@/features/plugins/ui/InstalledComponent";
+import { ASSISTANT_BLOCK_RENDERER } from "@/features/chat/public/assistantBlocks";
+import {
+  InstalledAssistantBlock,
+  InstalledToolResultComponent,
+} from "@/features/plugins/ui/InstalledComponent";
 import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolComponent";
 import declaration from "../../../../plugins/tool-results/package/io.github.tangerg.flame/declaration.json";
 import webDeclaration from "../../../../plugins/web/package/io.github.tangerg.flame/declaration.json";
@@ -19,7 +23,7 @@ const released = import.meta.glob<Record<string, PluginComponent | ComponentDefi
   "../../../../plugins/{tool-results,web,genui}/package/**/components/component.js",
 );
 
-export async function visualToolResults(runtimeClient: () => FlameClient, genui = false) {
+export async function visualRenderers(runtimeClient: () => FlameClient, genui = false) {
   type Entry = (
     | typeof declaration.components
     | typeof webDeclaration.components
@@ -45,19 +49,38 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
     }
   }
   return definePlugin({
-    name: "flame.visual.tool-results",
+    name: "flame.visual.renderers",
     setup(ctx) {
       for (const renderer of renderers) {
         const entry = renderer.declaration;
-        if (
-          !entry.selector ||
-          entry.selector.type === "fileExtension" ||
-          entry.placement !== "toolResultRenderer"
-        )
-          continue;
+        if (!entry.selector || entry.selector.type === "fileExtension") continue;
         const lifetime = ctx.contributions.child(renderer.key);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
         const declared = entry.selector;
+        const component = isComponentDefinition(renderer.component)
+          ? renderer.component.create({
+              runtimeIdentity: sources.runtime,
+              component: sources.component,
+              signal: sources.resources,
+            })
+          : renderer.component;
+        if (entry.placement === "assistantBlockRenderer") {
+          if (declared.type !== "markdownFence" || !declared.name)
+            throw new Error("The assistant block fixture requires a fence name");
+          lifetime.add(
+            ASSISTANT_BLOCK_RENDERER,
+            {
+              id: `visual:${renderer.key}`,
+              title: { text: entry.title },
+              language: declared.name,
+              component: (props) =>
+                createElement(InstalledAssistantBlock, { ...sources, ...props, entry: component }),
+            },
+            { key: renderer.key },
+          );
+          continue;
+        }
+        if (entry.placement !== "toolResultRenderer") continue;
         const selector =
           "server" in declared
             ? {
@@ -68,13 +91,6 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
             : "shape" in declared
               ? { kind: "resultShape" as const, shape: declared.shape as ResultShape }
               : { kind: "builtInTool" as const, name: declared.name };
-        const component = isComponentDefinition(renderer.component)
-          ? renderer.component.create({
-              runtimeIdentity: sources.runtime,
-              component: sources.component,
-              signal: sources.resources,
-            })
-          : renderer.component;
         const Result = ({
           toolResult,
           fallback,
@@ -93,7 +109,7 @@ export async function visualToolResults(runtimeClient: () => FlameClient, genui 
           {
             id: `visual:${renderer.key}`,
             title: { text: entry.title },
-            inlineResult: "inlineResult" in entry && entry.inlineResult,
+            inlineResult: "inlineResult" in entry && entry.inlineResult === true,
             installationId: sources.component.installationId,
             selector,
             component: (props) =>

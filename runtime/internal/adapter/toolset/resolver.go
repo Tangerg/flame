@@ -374,7 +374,7 @@ func (m *manifestBuilder) bindDiscovery() error {
 	if len(m.deferred) == 0 {
 		return nil
 	}
-	search, err := newDiscovery(m.deferred)
+	search, err := newDiscovery(m.deferred, m.skillDirectory)
 	if err != nil {
 		return fmt.Errorf("toolset: resolve search_tools: %w", err)
 	}
@@ -393,19 +393,24 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *
 		capture.Command = retained.SkillDiscovery
 	}
 	sources.Capture = capture
-	skillTools, dependencies, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, sources, resources)
+	readers, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, sources, resources)
 	tools.skillDiscovery = *capture
 	if err != nil {
 		return fmt.Errorf("toolset: resolve skill tools: %w", err)
 	}
-	for index, skillTool := range skillTools {
-		skillTools[index], err = describeSkillTool(skillTool)
+	for _, reader := range readers.Tools {
+		described, err := describeSkillTool(reader)
 		if err != nil {
 			return err
 		}
+		if described.Definition().Name == string(builtincontract.LoadSkill) && len(readers.Summaries) > 0 {
+			tools.direct(described)
+		} else {
+			tools.deferTools(described)
+		}
 	}
-	tools.installations = dependencies
-	tools.deferTools(skillTools...)
+	tools.installations = readers.Dependencies
+	tools.skillDirectory = skillDirectory(readers.Summaries)
 
 	return nil
 }

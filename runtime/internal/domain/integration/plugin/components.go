@@ -104,6 +104,11 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 		scopes:  []extension.ComponentScope{extension.ComponentScopeSession},
 		refusal: "session action requires session context",
 	},
+	extension.ComponentPlacementAssistantBlockRenderer: {
+		scopes:    []extension.ComponentScope{extension.ComponentScopeSession},
+		selectors: []extension.RendererSelectorKind{extension.RendererMarkdownFence},
+		refusal:   "assistant block renderer requires session context and an exact Markdown fence selector",
+	},
 	extension.ComponentPlacementFileRenderer: {
 		scopes:    []extension.ComponentScope{extension.ComponentScopeFile},
 		selectors: []extension.RendererSelectorKind{extension.RendererFileExtension},

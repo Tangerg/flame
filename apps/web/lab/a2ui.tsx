@@ -7,12 +7,7 @@ import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
-import { Presentation, PresentationRequest } from "../../../plugins/genui/contracts/document";
-import {
-  dataReviewRequest,
-  interfaceRequest,
-  sourceReviewRequest,
-} from "../../../plugins/genui/contracts/fixture";
+import { review, monthly, sources } from "./scenarios/genuiReport";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
@@ -22,31 +17,40 @@ import "@flame/ui/styles.css";
 import "@/styles/globals.css";
 import "@/styles/markdown.css";
 const definition = Object.values(
-  import.meta.glob<{ GenUIResult: ComponentDefinition }>(
+  import.meta.glob<{ GenUIBlock: ComponentDefinition }>(
     "../../../plugins/genui/package/io.github.tangerg.flame/components/component.js",
     { eager: true },
   ),
-)[0]!.GenUIResult;
+)[0]!.GenUIBlock;
 const lifetime = new AbortController();
 const runtime = createFlameClient(createMemoryTransport());
 const component = {
   installationId: "fixture-genui",
   release: "a".repeat(64),
-  componentId: "report",
+  componentId: "express",
 };
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
-const request =
+const text =
   scenario === "sources"
-    ? sourceReviewRequest()
+    ? sources
     : scenario === "data"
-      ? dataReviewRequest()
-      : interfaceRequest(scenario === "validation" ? "validation" : "default");
-const result = Presentation.accept(PresentationRequest.parse(request), []).json();
+      ? monthly
+      : scenario === "invalid"
+        ? 'root = TextField("Forbidden", $/data/title)'
+        : review(scenario === "validation");
+const blockId = "original-block";
 const appearance = failureSelection(query, "fixture");
 const environment = await createLabEnvironment(appearance);
-function Document() {
+function Document({
+  length,
+  setLength,
+}: {
+  length: number;
+  setLength: React.Dispatch<React.SetStateAction<number>>;
+}) {
+  const complete = length >= text.length;
   const owner = useMemo(() => new AbortController(), []);
   useEffect(() => () => owner.abort(), [owner]);
   const context = useMemo<ComponentContext>(
@@ -56,19 +60,15 @@ function Document() {
       runtimeIdentity: runtime,
       signal: owner.signal,
       telemetry: { read: () => ({ spans: [], metrics: [], logs: [] }), clear() {} },
-      toolResult: {
+      message: {
         sessionId: "original-session",
         historyId: "original-history",
         runId: "original-run",
-        id: "original-item",
-        name: "genui_present",
-        fn: "genui_present",
-        args: "{}",
-        status: "ok",
-        result,
+        itemId: "original-item",
+        role: "assistant",
       },
       interaction: {
-        source: { runId: "original-run", itemId: "original-item" },
+        source: { runId: "original-run", itemId: "original-item", blockId },
         submit: async (input) => {
           document.querySelector("[data-submission]")!.textContent = JSON.stringify(input);
           return {
@@ -98,7 +98,35 @@ function Document() {
     }),
     [owner],
   );
-  return <GenUI context={context} locale={appearance.locale} />;
+  return (
+    <>
+      {scenario === "stream" && (
+        <>
+          <Button
+            onClick={() => setLength((n) => Math.min(n + 50, text.length))}
+            disabled={complete}
+          >
+            Next chunk
+          </Button>
+          <Button onClick={() => setLength(text.length)} disabled={complete}>
+            Finish
+          </Button>
+          <Button onClick={() => setLength(0)}>Replay</Button>
+        </>
+      )}
+      <GenUI
+        context={context}
+        locale={appearance.locale}
+        input={{
+          id: blockId,
+          language: "a2ui",
+          text: text.slice(0, length),
+          status: scenario === "interrupted" ? "incomplete" : complete ? "complete" : "running",
+          closed: complete && scenario !== "interrupted",
+        }}
+      />
+    </>
+  );
 }
 async function highlightsProbe(worker: boolean): Promise<string> {
   try {
@@ -141,6 +169,7 @@ async function highlightsProbe(worker: boolean): Promise<string> {
   }
 }
 function Fixture() {
+  const [length, setLength] = useState(scenario === "stream" ? 0 : text.length);
   const ref = useRef<ReadingListHandle>(null);
   const [growth, setGrowth] = useState(0);
   const [visible, setVisible] = useState(true);
@@ -203,7 +232,7 @@ function Fixture() {
             keyExtractor={(row) => row}
             renderItem={(row) =>
               row === "70" ? (
-                <Document />
+                <Document length={length} setLength={setLength} />
               ) : (
                 <article style={{ padding: 16, minHeight: row === "69" ? 96 + growth * 1200 : 96 }}>
                   <p>{`Captured row ${row}`}</p>

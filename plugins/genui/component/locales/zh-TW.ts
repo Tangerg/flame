@@ -1,4 +1,6 @@
 export const zhTW: Record<string, string> = {
+  "block.invalid": "介面格式有誤，以下是原文。",
+  "block.incomplete": "介面尚未生成完畢，以下是原文。",
   "tabs.label": "檢視",
   "dialog.close": "關閉",
   "interaction.running": "正在等候操作結果…",

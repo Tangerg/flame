@@ -222,26 +222,29 @@ function displayRows(
 }
 
 export const displayCatalog = createReactCatalog(trustedComponentApis, {
-  text: ({ props }) => (
-    <span
-      dir="auto"
-      style={{
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-        flexGrow: props.weight,
-        fontSize: props.variant === "caption" ? token.fontSize.uiXs : undefined,
-      }}
-    >
-      <ReactMarkdown
-        skipHtml
-        unwrapDisallowed
-        allowedElements={inlineElements}
-        components={inlineComponents}
+  // A binding may be waiting for a later statement or the first user action.
+  text: ({ props }) =>
+    props.text === undefined ? null : (
+      <span
+        dir="auto"
+        style={{
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          flexGrow: props.weight,
+          fontSize:
+            props.variant === "caption" ? token.fontSize.uiXs : undefined,
+        }}
       >
-        {text(props.text)}
-      </ReactMarkdown>
-    </span>
-  ),
+        <ReactMarkdown
+          skipHtml
+          unwrapDisallowed
+          allowedElements={inlineElements}
+          components={inlineComponents}
+        >
+          {text(props.text)}
+        </ReactMarkdown>
+      </span>
+    ),
   row: ({ props, buildChild }) => (
     <div
       style={{

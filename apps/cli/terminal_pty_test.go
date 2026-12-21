@@ -636,6 +636,22 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveAnswerKeepsBlockSourceInReader(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "compare the delivery choices\r")
+	screen := waitForVisibleTerminalText(t, session, "complete", "Before the choices", "Interactive block", "After the choices", "ordinary sample", "nested sample")
+	if strings.Contains(strings.Join(screen.Rows(), "\n"), "private-widget-body") {
+		t.Fatal("the terminal expanded an interactive block as source")
+	}
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "Reader", "Rendered", "Interactive block")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Markdown", "```widget render", "private-widget-body", "ordinary sample", "nested sample")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)

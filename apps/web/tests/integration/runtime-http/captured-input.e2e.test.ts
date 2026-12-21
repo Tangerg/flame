@@ -21,7 +21,7 @@ import {
   editAndRerunMessage,
   editMessageInComposer,
 } from "@/features/chat/message-actions/public/messageActions";
-import { captureToolInteraction } from "@/features/plugins/adapters/toolInteraction";
+import { captureInteraction } from "@/features/plugins/adapters/interaction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
@@ -405,6 +405,88 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     30_000,
   );
 
+  it("keeps the assistant block origin and exact payload on a followup", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const seed = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_RUN prepare a review." }],
+    });
+    await awaitRun(fixture.client, seed);
+    const assistant = (
+      await fixture.client.items.list({ ...runKey(seed), kind: ["assistant"] })
+    ).items.find(
+      (item) =>
+        item.state === "settled" && item.body.type === "message" && item.body.blocks.length > 0,
+    );
+    if (!assistant) throw new Error("missing delivered answer");
+    const web = openWebSession(fixture.client, sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => fixture.client,
+      sessionId,
+      () => {},
+    );
+    const scopeReady = Promise.withResolvers<ContributionScope>();
+    const host = await startKernel([
+      definePlugin({
+        name: "flame.test.assistant-interaction",
+        setup(ctx) {
+          scopeReady.resolve(ctx.contributions);
+        },
+      }),
+    ]);
+    try {
+      const scope = await within(scopeReady.promise, "the assistant renderer lifetime");
+      const synchronize = web.agent.dependencies.view.getSession(sessionId)?.synchronize;
+      if (!synchronize) throw new Error("missing session binding");
+      await within(synchronize("after-live"), "the assistant source session");
+      const interaction = captureInteraction(
+        fixture.client,
+        (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
+        {
+          sessionId,
+          historyId: seed.historyId,
+          runId: seed.runId,
+          itemId: assistant.id,
+          blockId: "review-block",
+        },
+        scope.abortSignal,
+        scope.track,
+      );
+      const payloadJSON = '{"id":9007199254740993}';
+      const result = await interaction.submit({ action: "E2E_RUN review", payloadJSON });
+      if (result.status !== "accepted") throw new Error("the followup was not accepted");
+      await awaitRun(fixture.client, {
+        sessionId,
+        historyId: seed.historyId,
+        runId: asRunId(result.runId),
+      });
+      const item = await fixture.client.items.get({
+        sessionId,
+        historyId: seed.historyId,
+        itemId: result.userItemId,
+      });
+      if (item.body.type !== "message") throw new Error("followup input is missing");
+      expect(item.kind).toBe("user");
+      expect(item.body.blocks).toHaveLength(1);
+      const submitted = item.body.blocks[0];
+      if (submitted?.kind !== "text") throw new Error("missing interaction text");
+      expect(submitted.text).toContain("E2E_RUN review");
+      expect(submitted.text).toContain(payloadJSON);
+      expect(submitted.text).toContain(assistant.id);
+      expect(submitted.text).toContain("review-block");
+      expect(submitted.text.indexOf(payloadJSON)).toBeLessThan(
+        submitted.text.indexOf(assistant.id),
+      );
+    } finally {
+      await stopKernel(host);
+      unbind();
+      web.dispose();
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  }, 30000);
+
   it("keeps a new pending tool action when a previously recovered handle is invoked", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -455,10 +537,10 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     ]);
     try {
       const scope = await within(scopeReady.promise, "the actual contribution lifetime");
-      const interaction = captureToolInteraction(
+      const interaction = captureInteraction(
         client,
         (id, input, signal) => submitCapturedAgentInput(web.agent.dependencies, id, input, signal),
-        { sessionId, runId: seed.runId, itemId: tool.id },
+        { sessionId, historyId: seed.historyId, runId: seed.runId, itemId: tool.id },
         scope.abortSignal,
         scope.track,
       );

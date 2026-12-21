@@ -115,6 +115,11 @@ reader outside the Session.
 - Resolve installed views and renderers through the captured release and
   recorded tool source. An unknown tool uses the generic inspector. A matching
   name alone grants no built-in action or installed capability.
+- Markdown dispatches explicitly marked fences from assistant text through
+  the [assistant block extension](src/features/chat/public/assistantBlocks.ts).
+  Preview and history use the same origin and source offsets. Each installed
+  renderer owns its parser, local state and interaction policy. The transcript
+  retains the original text for replay, selection and fallback.
 - Keep [plugin storage](src/extensions/storage.ts) scoped to the encoded
   namespace. A parent plugin cannot read or clear a child's keys.
   Component retirement joins outstanding work and flushes release evidence

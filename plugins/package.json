@@ -7,9 +7,10 @@
     "check:i18n": "node ../tooling/plugins/check-i18n.mjs",
     "test": "node --test deliverables/scripts/*.test.mjs && node ../tooling/plugins/test-sources.mjs",
     "check": "npm run typecheck && npm test && npm run check:i18n",
-    "generate": "node ../tooling/plugins/generate-contracts.mjs"
+    "generate": "node ../tooling/plugins/generate-contracts.mjs && node genui/scripts/generate-skill.mjs"
   },
   "dependencies": {
+    "@a2ui/agent": "0.4.0",
     "@a2ui/react": "0.17.1",
     "@a2ui/web_core": "0.18.0",
     "@flame/backend-sdk": "*",

@@ -1,4 +1,6 @@
 export const ko: Record<string, string> = {
+  "block.invalid": "인터페이스 형식이 잘못되어 원문을 표시합니다.",
+  "block.incomplete": "인터페이스 생성이 중단되어 원문을 표시합니다.",
   "tabs.label": "보기",
   "dialog.close": "닫기",
   "interaction.running": "작업 결과를 기다리는 중…",

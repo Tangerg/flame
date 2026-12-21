@@ -1,3 +1,7 @@
+import {
+  ASSISTANT_BLOCK_RENDERER,
+  type AssistantBlockProps,
+} from "@/features/chat/public/assistantBlocks";
 import type { PluginClientComponent } from "@flame/runtime-client/wire";
 
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
@@ -24,6 +28,7 @@ import {
   RenderingComponent,
   InstalledFileComponent,
   InstalledToolResultComponent,
+  InstalledAssistantBlock,
   InstalledSessionActionComponent,
   ComponentBoundary,
   ComponentLoading,
@@ -70,6 +75,8 @@ export function contributeComponent(target: PackageComponent, workspace: Workspa
   switch (target.entry.placement) {
     case "export":
       return;
+    case "assistantBlockRenderer":
+      return contributeAssistantBlockRenderer(target);
     case "fileRenderer":
       return contributeFileRenderer(target);
     case "toolResultRenderer":
@@ -79,6 +86,47 @@ export function contributeComponent(target: PackageComponent, workspace: Workspa
     default:
       return contributePlacedComponent(target, workspace);
   }
+}
+
+function contributeAssistantBlockRenderer({
+  lifetime,
+  entry,
+  id,
+  failureScope,
+  modules,
+  load,
+}: PackageComponent) {
+  if (entry.selector?.kind !== "markdownFence")
+    throw new Error("Assistant block component requires a Markdown fence selector");
+  const Block = lazy(async () => {
+    const rendering = await load();
+    return {
+      default: (props: AssistantBlockProps) => (
+        <InstalledAssistantBlock {...rendering} {...props} />
+      ),
+    };
+  });
+  lifetime.add(
+    ASSISTANT_BLOCK_RENDERER,
+    {
+      id,
+      title: { text: entry.title },
+      localizedTitles: entry.localizedTitles,
+      language: entry.selector.name,
+      component: (props) => (
+        <ComponentBoundary
+          scope={failureScope}
+          reload={() => modules.reload()}
+          fallback={props.fallback}
+        >
+          <Suspense fallback={<ComponentLoading />}>
+            <Block {...props} />
+          </Suspense>
+        </ComponentBoundary>
+      ),
+    },
+    { key: id },
+  );
 }
 
 function contributeFileRenderer({
@@ -131,7 +179,11 @@ function contributeToolResultRenderer({
   modules,
   load,
 }: PackageComponent) {
-  if (!entry.selector || entry.selector.kind === "fileExtension")
+  if (
+    !entry.selector ||
+    entry.selector.kind === "fileExtension" ||
+    entry.selector.kind === "markdownFence"
+  )
     throw new Error("Tool result component requires a result selector");
   const Result = lazy(async () => {
     const rendering = await load();

@@ -845,7 +845,7 @@ export type ComponentContext =
   | { scope: "session"; historyId: string; sessionId: string }
   | { scope: "toolResult"; historyId: string; itemId: string; sessionId: string };
 
-export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
+export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer" | "assistantBlockRenderer";
 
 export interface ComponentRef {
   componentId: string;
@@ -2324,7 +2324,8 @@ export type PluginRendererSelector =
   | { kind: "builtInTool"; name: string }
   | { kind: "mcpTool"; name: string; serverId: string }
   | { kind: "resultShape"; shape: ResultShape }
-  | { kind: "fileExtension"; name: string };
+  | { kind: "fileExtension"; name: string }
+  | { kind: "markdownFence"; name: string };
 
 export interface PluginReply {
   decision?: CommandDecision;
@@ -2745,7 +2746,7 @@ export interface Removed {
   removedAt: string;
 }
 
-export type RendererSelectorKind = "builtInTool" | "mcpTool" | "resultShape" | "fileExtension";
+export type RendererSelectorKind = "builtInTool" | "mcpTool" | "resultShape" | "fileExtension" | "markdownFence";
 
 export type Request =
   | { kind: "approval"; answer: Action; createdAt: string; expiresAt?: string; historyId: string; id: string; itemId: string; options: { allowed: AnswerDecision[]; editablePaths: string[]; proposal: Proposal; remember: RememberChoice[] }; prompt: string; requiredCount: number; rootRunId: string; runId: string; sessionId: string }
@@ -3901,7 +3902,7 @@ export const WIRE_ENUMS = {
   ComparisonAfter: ["index", "worktree"],
   ComparisonBefore: ["empty", "head", "index", "mergeBase"],
   ComparisonMode: ["all", "staged", "unstaged", "base"],
-  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"],
+  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "asset", "module", "file", "result", "draft", "contract"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
@@ -3972,7 +3973,7 @@ export const WIRE_ENUMS = {
   ReadMode: ["text", "raw"],
   ReadinessState: ["starting", "ready", "draining", "blocked"],
   Recovery: ["fix", "refresh", "lookup", "wait", "reauthorize", "upgrade", "review", "none"],
-  RendererSelectorKind: ["builtInTool", "mcpTool", "resultShape", "fileExtension"],
+  RendererSelectorKind: ["builtInTool", "mcpTool", "resultShape", "fileExtension", "markdownFence"],
   RequestKind: ["approval", "question", "planReview", "unavailable"],
   ResetReason: ["gap", "expired", "restarted", "historyChanged", "accessChanged", "deleted", "tooLarge"],
   ResolvedBy: ["owner", "policy", "timeout", "cancel", "superseded"],

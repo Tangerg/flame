@@ -1,3 +1,11 @@
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import {
+  ASSISTANT_BLOCK_RENDERER,
+  type AssistantBlockProps,
+} from "@/features/chat/public/assistantBlocks";
+import { useRendererChoice } from "@/features/plugins/public/renderers";
+import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
+import type { renderFences } from "./streamMarkdown";
 import { type Components, type ExtraProps } from "react-markdown";
 import { Callout, TaskListItem, taskListContent, visibleText, type CalloutKind } from "@flame/ui";
 import {
@@ -60,9 +68,30 @@ function imagesDeferToTheLink(children: ReactNode): ReactNode {
   });
 }
 
-export const MarkdownStream = createContext<{ view: RevealedText; codeStart?: number } | null>(
-  null,
-);
+export type AssistantMarkdown = ReturnType<typeof renderFences> & {
+  source: AssistantTextSource;
+  status: BlockStatus;
+};
+
+function AssistantFence(props: AssistantBlockProps) {
+  const renderers = useExtensionPoint(ASSISTANT_BLOCK_RENDERER);
+  const { language } = props.input;
+  const candidates = renderers.filter((item) => item.language === language);
+  const { renderer, control } = useRendererChoice("assistantBlock", language, candidates);
+  const Block = renderer?.component;
+  return (
+    <>
+      {control}
+      {Block && renderer ? <Block key={renderer.id} {...props} /> : props.fallback}
+    </>
+  );
+}
+
+export const MarkdownStream = createContext<{
+  view: RevealedText;
+  codeStart?: number;
+  render?: AssistantMarkdown;
+} | null>(null);
 
 function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & ExtraProps) {
   const markdownSource = use(MarkdownStream)?.view.text;
@@ -247,6 +276,22 @@ export const markdownComponents: Components = {
     const lang = match[1]!.toLowerCase();
     const codeStr = String(children ?? "").replace(/\n$/, "");
     const live = codeStream(stream, node);
+    const start = node?.properties.dataFenceStart;
+    const render = stream?.render;
+    const fence = typeof start === "number" ? render?.blocks.get(start) : undefined;
+    if (fence && render && fence.language === lang) {
+      const { source, status } = render;
+      const id = `${source.block}:${start}`;
+      const input = Object.freeze({ id, status, ...fence });
+      return (
+        <AssistantFence
+          key={id}
+          source={source}
+          input={input}
+          fallback={<CodeArtifact lang="text" code={codeStr} stream={live} />}
+        />
+      );
+    }
     if (live) return <CodeArtifact lang={lang} code={codeStr} stream={live} />;
     if (lang === "mermaid") return <MermaidBlock code={codeStr} />;
     if (

@@ -143,7 +143,7 @@ var skillCopies = map[builtincontract.Name]toolCopy{
 		description: "Load a skill's instructions by its exact name.\n\n" +
 			"Read all pages in order before following the instructions. Use read_skill_resource for files referenced by the skill.",
 		parameters: skillParameters(map[string]string{
-			"name": "The exact skill name from list_skills.",
+			"name": "The exact name from the available skills directory or list_skills.",
 		}),
 	},
 	builtincontract.ReadSkillResource: {

@@ -2404,7 +2404,8 @@
         "transcriptSearch",
         "sessionAction",
         "fileRenderer",
-        "toolResultRenderer"
+        "toolResultRenderer",
+        "assistantBlockRenderer"
       ]
     },
     "ComponentRef": {
@@ -10000,6 +10001,19 @@
             "kind",
             "name"
           ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "markdownFence"
+            },
+            "serverId": false,
+            "shape": false
+          },
+          "required": [
+            "kind",
+            "name"
+          ]
         }
       ]
     },
@@ -12069,7 +12083,8 @@
         "builtInTool",
         "mcpTool",
         "resultShape",
-        "fileExtension"
+        "fileExtension",
+        "markdownFence"
       ]
     },
     "Request": {

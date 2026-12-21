@@ -1,3 +1,4 @@
+import type { AssistantBlockProps } from "@/features/chat/public/assistantBlocks";
 import type { Source } from "@flame/runtime-client/wire";
 
 import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
@@ -77,9 +78,9 @@ import {
   useOptionalComposer,
 } from "@/features/composer/public/composer";
 import {
-  captureToolInteraction,
+  captureInteraction,
   type SubmitCapturedAgentInput,
-} from "@/features/plugins/adapters/toolInteraction";
+} from "@/features/plugins/adapters/interaction";
 import {
   createClientCommandRegistration,
   createComposerSlashHintRegistration,
@@ -370,6 +371,23 @@ class ComponentInstance {
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
+    const { toolResult, message, blockId } = this.sources;
+    const origin = toolResult
+      ? {
+          sessionId: toolResult.sessionId,
+          historyId: toolResult.historyId,
+          runId: toolResult.runId,
+          itemId: toolResult.id,
+        }
+      : blockId && message?.runId
+        ? {
+            sessionId: message.sessionId,
+            historyId: message.historyId,
+            runId: message.runId,
+            itemId: message.itemId,
+            blockId,
+          }
+        : undefined;
     const context: ComponentContext = Object.freeze({
       runtime,
       runtimeIdentity: this.sources.generation,
@@ -384,18 +402,8 @@ class ComponentInstance {
       toolResult: this.sources.toolResult,
       composer: this.sources.composer ? captureComposer(this.sources.composer, signal) : undefined,
       interaction:
-        this.sources.toolResult && this.sources.sessionId && this.sources.submitInput
-          ? captureToolInteraction(
-              this.sources.runtime,
-              this.sources.submitInput,
-              {
-                sessionId: this.sources.sessionId,
-                runId: this.sources.toolResult.runId,
-                itemId: this.sources.toolResult.id,
-              },
-              signal,
-              track,
-            )
+        origin && this.sources.submitInput
+          ? captureInteraction(runtime, this.sources.submitInput, origin, signal, track)
           : undefined,
       file: this.sources.file && capturedFile(this.sources.file),
       workspace,
@@ -647,6 +655,7 @@ export function RenderingComponent(
     generation,
     file,
     message,
+    blockId,
     toolResult,
     submitInput,
     composer,
@@ -675,6 +684,7 @@ export function RenderingComponent(
         generation,
         file,
         message,
+        blockId,
         toolResult,
         submitInput,
         composer,
@@ -708,6 +718,7 @@ export function RenderingComponent(
       generation,
       file,
       message,
+      blockId,
       toolResult,
       submitInput,
       composer,
@@ -784,6 +795,7 @@ type ComponentSources = Pick<
   sessionId?: string;
   historyId?: string;
   message?: CapturedMessage;
+  blockId?: string;
   file?: CapturedFile;
   toolResult?: CapturedToolResult;
   submitInput?: SubmitCapturedAgentInput;
@@ -946,7 +958,37 @@ export function InstalledFileComponent({
   return <RenderingComponent {...props} file={file} />;
 }
 
-// Settled historical results are data; no producer code or navigation is captured.
+export function InstalledAssistantBlock({
+  source: { sessionId, historyId, runId, itemId },
+  input,
+  ...props
+}: InstalledComponentProps & AssistantBlockProps) {
+  const submit = useSubmitCapturedAgentInput();
+  const message = useMemo<CapturedMessage>(
+    () =>
+      Object.freeze({
+        sessionId,
+        historyId,
+        runId,
+        itemId,
+        role: "assistant" as const,
+      }),
+    [sessionId, historyId, runId, itemId],
+  );
+  return (
+    <RenderingComponent
+      {...props}
+      sessionId={sessionId}
+      historyId={historyId}
+      message={message}
+      blockId={input.id}
+      input={input}
+      submitInput={input.closed && input.status === "complete" ? submit : undefined}
+    />
+  );
+}
+
+// Settled historical results are data. No producer code or navigation is captured.
 export function InstalledToolResultComponent({
   toolResult,
   ...props

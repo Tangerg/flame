@@ -1,17 +1,20 @@
+import { randomBytes } from "node:crypto";
 import { stringifyJSON } from "@frame/sdk/json";
-import type { RuntimeClient, CallContext } from "@flame/backend-sdk";
+import {
+  Refusal,
+  type RuntimeClient,
+  type CallContext,
+} from "@flame/backend-sdk";
+import { INSTALLATION_SCOPE } from "@flame/runtime-client";
 import type {
   PluginContribution,
   PluginInstallation,
   Page,
   Release,
   ContractDoc,
+  Target,
 } from "@flame/runtime-client/wire";
-import {
-  InvalidPresentation,
-  type CapturedContribution,
-  type OperationRequest,
-} from "../contracts/document";
+import { operationRecord } from "../contracts/operations";
 
 interface Callable {
   name: string;
@@ -60,8 +63,17 @@ export class OperationCatalog {
           options,
         )) as Release;
         for (const contribution of release.contributions) {
-          if (!unavailable.has(contribution.serverId))
-            callables.push({ name: release.summary.name, contribution });
+          if (unavailable.has(contribution.serverId)) continue;
+          // "callable" describes the requesting backend. Only a user action in
+          // the session component can invoke a professional method.
+          const operations = contribution.operations.filter(
+            (op) => op.audience === "professional",
+          );
+          if (operations.length)
+            callables.push({
+              name: release.summary.name,
+              contribution: { ...contribution, operations },
+            });
         }
       }
       cursor = page.next;
@@ -74,18 +86,16 @@ export class OperationCatalog {
       if (contributionId !== undefined && contribution.id !== contributionId)
         return [];
       const { source } = contribution;
-      return contribution.operations
-        .filter((op) => op.callable)
-        .map((op) => ({
-          installation_id: source.installationId,
-          name,
-          contribution: source.contributionId,
-          reference: source.contract,
-          method: op.name,
-          kind: op.kind,
-          target: op.target,
-          streaming: op.delivery === "stream",
-        }));
+      return contribution.operations.map((op) => ({
+        installation_id: source.installationId,
+        name,
+        contribution: source.contributionId,
+        reference: source.contract,
+        method: op.name,
+        kind: op.kind,
+        target: op.target,
+        streaming: op.delivery === "stream",
+      }));
     });
   }
 
@@ -100,18 +110,39 @@ export class OperationCatalog {
         contribution.id === contributionId,
     );
     const contribution = matches[0]?.contribution;
-    const method = contribution?.operations.find(
-      (op) => op.name === name && op.callable,
-    );
+    const method = contribution?.operations.find((op) => op.name === name);
     if (matches.length !== 1 || !contribution || !method)
-      throw new InvalidPresentation(
-        "operation requires one available callable method",
+      throw new Refusal(
+        "operation_unavailable",
+        "Choose one available method from the operation list.",
       );
     return { source: contribution.source, method };
   }
 
-  async method(installationId: string, contributionId: string, name: string) {
-    const { source } = this.resolve(installationId, contributionId, name);
+  async bind(
+    installationId: string,
+    contributionId: string,
+    name: string,
+    target?: Target,
+  ) {
+    const { source, method } = this.resolve(
+      installationId,
+      contributionId,
+      name,
+    );
+    if (method.target === INSTALLATION_SCOPE) {
+      if (target)
+        throw new Refusal(
+          "invalid_target",
+          "Omit target for an installation method.",
+        );
+      target = { scope: INSTALLATION_SCOPE, reference: installationId };
+    }
+    if (!target || target.scope !== method.target)
+      throw new Refusal(
+        "invalid_target",
+        "Provide the listed scope and the exact target reference.",
+      );
     const doc = (await this.runtime["plugins.contract"]!(
       { source },
       { signal: this.context.signal, invocation: this.context.invocation },
@@ -120,38 +151,23 @@ export class OperationCatalog {
       (entry) => entry.operation.name === name,
     );
     if (!signature)
-      throw new InvalidPresentation("method signature unavailable inline");
-    return {
-      installation_id: installationId,
-      contribution: contributionId,
-      reference: source.contract,
-      method_json: stringifyJSON(signature),
-    };
-  }
-
-  capture(requests: readonly OperationRequest[]): CapturedContribution[] {
-    const captured = new Map<string, CapturedContribution>();
-    for (const request of requests) {
-      const { source, method } = this.resolve(
-        request.installationId,
-        request.contribution,
-        request.method,
+      throw new Refusal(
+        "operation_unavailable",
+        "The method signature is unavailable.",
       );
-      const key = JSON.stringify([
-        source.installationId,
-        source.contributionId,
-      ]);
-      const entry = captured.get(key) ?? { source, operations: [] };
-      if (entry.operations.some((op) => op.name === method.name)) continue;
-      const { name, kind, target, delivery } = method;
-      if (
-        (kind !== "query" && kind !== "command") ||
-        (delivery !== "single" && delivery !== "stream")
-      )
-        throw new InvalidPresentation("operation has unsupported delivery");
-      entry.operations.push({ name, kind, target, delivery });
-      captured.set(key, entry);
-    }
-    return [...captured.values()];
+    const operation = operationRecord.parse({
+      id: "op_" + randomBytes(8).toString("hex"),
+      binding: { source, operation: method.name, target },
+      kind: method.kind,
+      delivery: method.delivery,
+    });
+    return {
+      content: {
+        action: operation.id,
+        method_json: stringifyJSON(signature),
+        target,
+      },
+      details: { operation },
+    };
   }
 }

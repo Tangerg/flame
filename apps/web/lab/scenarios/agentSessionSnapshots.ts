@@ -1019,12 +1019,13 @@ function streamedMessage(
   phase: "commentary" | "final",
   createdAt: string,
   finished?: Run,
+  markdown = STREAMED_REPLY_MARKDOWN,
 ) {
   const updates: VisualUpdate[] = [];
   const sizes = [4, 2, 5, 84, 12, 37];
   const encoder = new TextEncoder();
   let bytes = 0;
-  const points = Array.from(STREAMED_REPLY_MARKDOWN);
+  const points = Array.from(markdown);
   for (let offset = 0; offset < points.length;) {
     const length = sizes[updates.length % sizes.length]!;
     const text = points.slice(offset, offset + length).join("");
@@ -1035,7 +1036,7 @@ function streamedMessage(
   updates.push({
     items: [
       {
-        ...message("assistant", id, STREAMED_REPLY_MARKDOWN, runId, phase),
+        ...message("assistant", id, markdown, runId, phase),
         createdAt,
         finishedAt: finished?.finishedAt ?? createdAt,
       },
@@ -1045,7 +1046,7 @@ function streamedMessage(
   return updates;
 }
 
-export function streamedReplyTimeline() {
+export function streamedReplyTimeline(report: boolean) {
   const basis = { id: NEXT_RUN_ID, createdAt: NEXT_CREATED_AT };
   const finished = run("finished", {
     ...basis,
@@ -1059,12 +1060,21 @@ export function streamedReplyTimeline() {
         message(
           "user",
           "item_next_prompt",
-          "Now sketch the restart path, with the code and the order of owners.",
+          report
+            ? "Present the review for a second delivery."
+            : "Now sketch the restart path, with the code and the order of owners.",
           NEXT_RUN_ID,
         ),
       ],
     },
-    updates: streamedMessage("item_next_reply", NEXT_RUN_ID, "final", NEXT_CREATED_AT, finished),
+    updates: streamedMessage(
+      "item_next_reply",
+      NEXT_RUN_ID,
+      "final",
+      NEXT_CREATED_AT,
+      finished,
+      report ? GENUI_REPORT : STREAMED_REPLY_MARKDOWN,
+    ),
   };
 }
 
@@ -2281,17 +2291,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
           result: "Package contents and component activation were verified.",
         }),
       },
-      {
-        ...item("item_genui_report", ROOT_RUN_ID, CREATED_AT),
-        kind: "tool",
-        state: "settled",
-        finishedAt: "2026-07-31T08:00:00.069Z",
-        body: toolBody(installedSource("genui", "present"), {
-          arguments: GENUI_REPORT,
-          result: GENUI_REPORT,
-        }),
-      },
-      message("assistant", "item_genui_answer", "The captured delivery review is ready."),
+      message("assistant", "item_genui_answer", GENUI_REPORT),
     ],
   },
 
