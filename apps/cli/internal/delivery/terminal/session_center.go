@@ -92,9 +92,9 @@ func (s *sessionCenterPane) title() string {
 func (s *sessionCenterPane) replaceCatalogRows(catalog sessionCatalog) bool {
 	s.catalog = catalog
 	rows, _ := s.matches(s.picker.Query().Text())
-	// Replacing the picker's source revokes the presented selection until
-	// the next frame. A change outside the filter only updates the totals.
-	if s.dashboard == nil && slices.EqualFunc(rows, s.picker.Filter().Items(), conversation.Session.Equal) {
+	// A write and its event can deliver the same rows in consecutive reads.
+	// Replacing them would revoke the presented selection until the next frame.
+	if slices.EqualFunc(rows, s.picker.Filter().Items(), conversation.Session.Equal) {
 		s.Element().Invalidate()
 		return false
 	}

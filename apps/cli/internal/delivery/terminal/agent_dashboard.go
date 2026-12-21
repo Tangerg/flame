@@ -161,9 +161,18 @@ func (d *agentDashboard) sortSessions(rows []conversation.Session) {
 	})
 }
 
-func (d *agentDashboard) showOpening(id string, message authoring.Message) {
+func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
 	label := text.Of(statusLineText(promptSummary(message)), grid.Style{}).Truncate(wideDialogWidth, "…")
-	d.openingLabels[id] = strings.Clone(label.String())
+	s.dashboard.openingLabels[id] = strings.Clone(label.String())
+	// The catalog event can arrive before the dispatch receipt supplies the label.
+	if slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool { return session.ID == id }) {
+		s.reindexAgents()
+	}
+}
+
+func (s *sessionCenterPane) reindexAgents() {
+	rows, _ := s.matches(s.picker.Query().Text())
+	s.picker.SetItems(rows)
 }
 
 func (d *agentDashboard) title(session conversation.Session) string {

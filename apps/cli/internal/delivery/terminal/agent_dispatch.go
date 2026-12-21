@@ -182,7 +182,7 @@ func (b *sessionBrowser) deliverAgentTurn(pending workbench.PendingRun) {
 		if command.Opening != nil {
 			label = "agent dispatched"
 			if b.dashboardOpen() {
-				b.pane.dashboard.showOpening(opened.SessionID, command.Message)
+				b.pane.showOpening(opened.SessionID, command.Message)
 			}
 		}
 		b.catalogNotice(label + " · " + shortIdentity(opened.SessionID))

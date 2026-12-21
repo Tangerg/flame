@@ -317,7 +317,7 @@ func (s *sessionCenterPane) handleDashboardKey(key input.Key) bool {
 
 func (s *sessionCenterPane) toggleGrouping() {
 	s.dashboard.byWorkspace = !s.dashboard.byWorkspace
-	s.replaceCatalogRows(s.catalog)
+	s.reindexAgents()
 }
 
 func (s *sessionCenterPane) inputBox() kit.Box {
