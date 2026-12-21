@@ -469,11 +469,16 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       });
       if (item.body.type !== "message") throw new Error("followup input is missing");
       expect(item.kind).toBe("user");
-      expect(item.body.blocks).toMatchObject([
-        { kind: "text", text: expect.stringContaining(assistant.id) },
-      ]);
-      expect(item.body.blocks).toMatchObject([{ text: expect.stringContaining("review-block") }]);
-      expect(item.body.blocks).toMatchObject([{ text: expect.stringContaining(payloadJSON) }]);
+      expect(item.body.blocks).toHaveLength(1);
+      const submitted = item.body.blocks[0];
+      if (submitted?.kind !== "text") throw new Error("missing interaction text");
+      expect(submitted.text).toContain("E2E_RUN review");
+      expect(submitted.text).toContain(payloadJSON);
+      expect(submitted.text).toContain(assistant.id);
+      expect(submitted.text).toContain("review-block");
+      expect(submitted.text.indexOf(payloadJSON)).toBeLessThan(
+        submitted.text.indexOf(assistant.id),
+      );
     } finally {
       await stopKernel(host);
       unbind();

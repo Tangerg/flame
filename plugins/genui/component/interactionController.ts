@@ -288,14 +288,17 @@ export class InteractionController {
   }
 
   async #intent(id: string): Promise<string> {
-    const source = this.#context.interaction?.source;
-    if (!source?.blockId)
+    const { message, interaction } = this.#context;
+    const blockId = interaction?.source.blockId;
+    if (!message?.runId || !blockId)
       throw new Error("genui: an action requires its original block");
     const identity = stringifyJSON([
       "flame.genui",
-      source.runId,
-      source.itemId,
-      source.blockId,
+      message.sessionId,
+      message.historyId,
+      message.runId,
+      message.itemId,
+      blockId,
       id,
     ]);
     const digest = await crypto.subtle.digest(

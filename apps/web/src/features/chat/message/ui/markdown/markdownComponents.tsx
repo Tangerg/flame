@@ -281,13 +281,7 @@ export const markdownComponents: Components = {
     const fence = typeof start === "number" ? render?.blocks.get(start) : undefined;
     if (fence && render && fence.language === lang) {
       const { source, status } = render;
-      const id = JSON.stringify([
-        source.historyId,
-        source.runId,
-        source.itemId,
-        source.block,
-        start,
-      ]);
+      const id = `${source.block}:${start}`;
       const input = Object.freeze({ id, status, ...fence });
       return (
         <AssistantFence

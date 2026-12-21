@@ -88,13 +88,14 @@ export function captureInteraction(
         {
           kind: "text",
           text: [
+            `Action: ${JSON.stringify(input.action)}`,
+            "Form payload (JSON):",
+            input.payloadJSON,
+            "",
             captured.blockId ? "Assistant block interaction" : "Tool result interaction",
             `Source Run: ${JSON.stringify(captured.runId)}`,
             `Source Item: ${JSON.stringify(captured.itemId)}`,
             ...(captured.blockId ? [`Source block: ${JSON.stringify(captured.blockId)}`] : []),
-            `Action: ${JSON.stringify(input.action)}`,
-            "Form payload (JSON):",
-            input.payloadJSON,
           ].join("\n"),
         },
       ];
