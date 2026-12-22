@@ -283,6 +283,35 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	t.Fatal("no shell decision in the session transcript")
 }
 
+func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 30}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once", "e edit arguments")
+	writeTerminalInput(t, session, "e")
+	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
+	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf reviewed\nprintf result","description":"Print the result"}`+"\x13")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "printf reviewed")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Approval preview", "printf reviewed", "Confirm")
+	writeTerminalInput(t, session, "\x1b[B\r")
+	done := waitForVisibleTerminalText(t, session, "reviewedresult", "branch completed", "enter send")
+	clickTerminalLabel(t, session, done, "reviewedresult")
+	log := waitForVisibleTerminalText(t, session, "Reader", "reviewedresult", "r details")
+	if strings.Contains(strings.Join(log.Rows(), "\n"), "Run contract checks") {
+		t.Fatal("the output reader still describes the original command")
+	}
+	writeTerminalInput(t, session, "r")
+	details := waitForVisibleTerminalText(t, session, "Reviewed command", "printf result", "Proposed arguments", "printf original", "includes any approval wait", "r output")
+	rows := strings.Join(details.Rows(), "\n")
+	if strings.Count(rows, "printf original") != 1 || strings.Index(rows, "printf result") > strings.Index(rows, "Proposed arguments") {
+		t.Fatalf("command and proposal are mixed together:\n%s", rows)
+	}
+	writeTerminalInput(t, session, "q")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)

@@ -280,10 +280,12 @@ transcript, including hidden lines. A text selection takes precedence.
 Expand a tool to inspect its command, requested changes,
 search hits with source locations or the requested lines of a file. Adjacent
 reads and searches share a fold. Press `v` for the full reader. A running
-or retained command opens at its output. Press `r` to inspect the recorded
-arguments, result page and execution details. Pressing `F9` just after
-approval follows the output as soon as the command starts. If Runtime moves the command
-to the background, the open reader keeps following the same process.
+or retained command opens at its output. Press `r` to switch between the log
+and tool details. If you edited a shell command before approving it, the
+reader shows the reviewed command above the original proposal. The request
+total includes any time spent waiting for approval. Pressing `F9` just after
+approval follows the output as soon as the command starts. If Runtime moves
+the command to the background, the open reader keeps following the same process.
 
 Click the running shell count in the status bar or use `/shells` to find
 background commands and retained logs in the attached session. Running

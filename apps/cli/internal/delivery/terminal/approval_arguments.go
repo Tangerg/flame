@@ -52,7 +52,8 @@ type approvalPreview struct {
 
 func (p *interruptPrompts) approvalPreview() approvalPreview {
 	call := *p.approval.Tool
-	view := approvalPreview{sections: toolSections(call, fullToolDetail)}
+	proposal := invocationPreview(call.Builtin(), call.ArgumentsJSON)
+	view := approvalPreview{sections: toolSections(call, proposal, fullToolDetail)}
 	if call.Command != "" {
 		view.command = shellCommandLabel(call.Command)
 	}
@@ -63,10 +64,14 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 		view.command = "Original" + format.Separator + view.command
 	}
 	for i := range view.sections {
+		if view.sections[i].Title == argumentsSection {
+			view.sections[i].Title = "Original arguments"
+			continue
+		}
 		view.sections[i].Title = "Original" + format.Separator + view.sections[i].Title
 	}
 	var edited []toolSection
-	if preview, ok := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); ok {
+	if preview := invocationPreview(call.Builtin(), p.approvalOverride.JSON()); preview.Text != "" {
 		if call.Builtin() == builtin.Shell {
 			view.replacement = "Edited" + format.Separator + shellCommandLabel(preview.Text)
 		}

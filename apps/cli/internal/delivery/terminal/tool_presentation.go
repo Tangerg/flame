@@ -37,7 +37,7 @@ func prettyJSON(encoded []byte) string {
 }
 
 const (
-	argumentsSection = "Arguments"
+	argumentsSection = "Proposed arguments"
 	resultSection    = "Result"
 )
 
@@ -116,7 +116,7 @@ func shellCommandLabel(command string) string {
 
 // Previews describe the requested operation, never the current workspace. An
 // unrecognized request is still inspectable as its original arguments.
-func invocationPreview(name builtin.Name, arguments []byte) (toolSection, bool) {
+func invocationPreview(name builtin.Name, arguments []byte) toolSection {
 	switch name {
 	case builtin.Shell:
 		var request builtin.ShellArguments
@@ -125,12 +125,12 @@ func invocationPreview(name builtin.Name, arguments []byte) (toolSection, bool) 
 			if request.Description != "" && request.Description != request.Command {
 				title += format.Separator + statusLineText(request.Description)
 			}
-			return toolSection{Title: title, Language: codeLanguageBash, Text: request.Command}, true
+			return toolSection{Title: title, Language: codeLanguageBash, Text: request.Command}
 		}
 	case builtin.ApplyPatch:
 		var request fs.ApplyPatchRequest
 		if json.Unmarshal(arguments, &request) == nil && request.Patch != "" {
-			return toolSection{Title: "Requested patch", Language: codeLanguageDiff, Text: request.Patch}, true
+			return toolSection{Title: "Requested patch", Language: codeLanguageDiff, Text: request.Patch}
 		}
 	case builtin.Edit:
 		var request fs.EditRequest
@@ -142,10 +142,10 @@ func invocationPreview(name builtin.Name, arguments []byte) (toolSection, bool) 
 			return toolSection{
 				Title: title + format.Separator + text.Printable(request.Path), Language: codeLanguageDiff,
 				Text: replacementText(request.OldString, request.NewString),
-			}, true
+			}
 		}
 	}
-	return toolSection{}, false
+	return toolSection{}
 }
 
 func replacementText(before, after string) string {
@@ -226,16 +226,19 @@ func searchOutput(result builtin.SearchResult) toolSection {
 	return toolSection{Title: title, Text: strings.Join(lines, "\n")}
 }
 
-func executionMetadata(call conversation.ToolCall) []string {
+func requestMetadata(call conversation.ToolCall) []string {
 	var metadata []string
 	if call.Safety != "" {
 		metadata = append(metadata, "safety   "+string(call.Safety))
 	}
 	if !call.StartedAt.IsZero() {
-		metadata = append(metadata, "started  "+call.StartedAt.Format(time.RFC3339))
+		metadata = append(metadata, "created  "+call.StartedAt.Format(time.RFC3339))
 	}
 	if !call.FinishedAt.IsZero() {
 		metadata = append(metadata, "finished "+call.FinishedAt.Format(time.RFC3339))
+	}
+	if call.Duration > 0 {
+		metadata = append(metadata, "total    "+format.Duration(call.Duration)+" (includes any approval wait)")
 	}
 	if page := call.OutputPage; page != nil {
 		metadata = append(metadata, outputPageMetadata(*page)...)
@@ -244,7 +247,7 @@ func executionMetadata(call conversation.ToolCall) []string {
 }
 
 func outputPageMetadata(page builtin.CommandOutputPage) []string {
-	metadata := []string{fmt.Sprintf("output bytes [%d, %d)", page.Offset, page.NextOffset)}
+	metadata := []string{fmt.Sprintf("output   bytes [%d, %d)", page.Offset, page.NextOffset)}
 	if page.ShellID != "" {
 		metadata = append(metadata, "shell    "+page.ShellID)
 	}
@@ -277,10 +280,9 @@ func hasCommandOutput(call conversation.ToolCall) bool {
 	return !toolRejected(call) && call.Builtin().ResultShape() == extension.ResultShapeCommand
 }
 
-func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
+func toolSections(call conversation.ToolCall, preview toolSection, detail toolDetail) []toolSection {
 	var sections []toolSection
-	preview, recognized := invocationPreview(call.Builtin(), call.ArgumentsJSON)
-	if recognized {
+	if preview.Text != "" {
 		sections = append(sections, preview)
 	}
 	rejected := toolRejected(call)
@@ -301,26 +303,22 @@ func toolSections(call conversation.ToolCall, detail toolDetail) []toolSection {
 		}
 		sections = append(sections, jsonSection("Problem", prettyJSON(encoded)))
 	}
-	if detail == fullToolDetail || (!recognized && !hasOutput) {
+	if detail == fullToolDetail || (preview.Text == "" && !hasOutput) {
 		if call.ArgumentsText != "" {
 			sections = append(sections, toolSection{Title: argumentsSection, Style: toolSectionCode, Text: call.ArgumentsText})
 		} else if len(call.ArgumentsJSON) != 0 {
 			sections = append(sections, jsonSection(argumentsSection, prettyJSON(call.ArgumentsJSON)))
 		}
 	}
+	if detail == fullToolDetail {
+		if metadata := requestMetadata(call); len(metadata) > 0 {
+			sections = append(sections, toolSection{Title: "Request", Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
+		}
+	}
 	if len(call.ResultJSON) != 0 && (detail == fullToolDetail || !hasOutput && !rejected) {
 		raw := prettyJSON(call.ResultJSON)
 		if output.Text != raw {
 			sections = append(sections, jsonSection(resultSection, raw))
-		}
-	}
-	if detail == fullToolDetail {
-		if metadata := executionMetadata(call); len(metadata) > 0 {
-			title := "Execution"
-			if rejected {
-				title = "Request"
-			}
-			sections = append(sections, toolSection{Title: title, Style: toolSectionCode, Text: strings.Join(metadata, "\n")})
 		}
 	}
 	return sections

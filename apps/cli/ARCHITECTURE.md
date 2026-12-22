@@ -152,8 +152,10 @@ original and cannot authorize a changed request under that key.
   before opening that entry independently of the transcript cursor.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
   built-in request and result types for inline summaries. Edit previews
-  show requested snippets without reading the workspace. The full reader
-  retains the recorded payload. A `tool_rejected` problem can carry
+  show requested snippets without reading the workspace. The shell preview
+  uses Runtime's reviewed target. The full reader keeps the original
+  arguments separately and reports the request interval from creation to
+  settlement, including any approval wait. A `tool_rejected` problem can carry
   feedback in the output field. It cannot supply a command log or file
   contents. Pending approval indicators come from the attached
   conversation's requests keyed by Run and Item.
