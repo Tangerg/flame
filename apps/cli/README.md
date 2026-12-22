@@ -92,13 +92,14 @@ original cause and risk with the pending decision across restarts.
 
 ## Terminal interaction
 
-The Workbench opens in the composer. The footer shows a few shortcuts for
-the current task. Start typing to see how to insert a newline or stash the
-draft. During a Run, the hints change to queueing, steering and cancellation
-when available. Click **shortcuts** at the right of the footer, press
-`Ctrl+X` or use `/shortcuts` to open the full guide.
-Search the guide by key, action or area. Press `Enter` to show the chosen hint
-in the composer. Choosing a hint leaves the action for you to perform.
+The Workbench opens in the composer. The footer shows shortcuts for the
+current task. While writing a follow-up you can send or stash it. During a
+Run the hints change to queueing, clearing the draft, steering or canceling.
+Click **shortcuts** at the right of the footer, press `Ctrl+X` or use
+`/shortcuts` to open the full guide. It lists the controls for the focused
+area first. Search by key, action or area. Press `Enter` to show a brief hint
+in the composer, including alternative keys. Choosing a hint leaves the
+action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
 Both `/` and the command palette show the configured shortcuts.
 
@@ -119,7 +120,7 @@ Both `/` and the command palette show the configured shortcuts.
 | Browse previous prompts | `Up` on an empty composer, or `Alt+Up` from a draft. Use the arrows, `PageUp` / `PageDown` or click a nearby prompt to preview it. Press `Esc` or `Ctrl+C` to return to the draft. Exiting during a preview also preserves the unsent draft. |
 | Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
-| Add files | `Alt+O` or `/attach` searches local files. Choose one to insert at the caret, or run `/attach <path>`. |
+| Add files | Click **Attach**, press `Alt+O` or run `/attach` to search local files. Choose one to insert at the caret, or run `/attach <path>`. |
 | Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
@@ -229,16 +230,20 @@ On taller terminals the picker previews the question, latest reply and tool
 call count for the highlighted turn, even when the reply is folded.
 When a prompt scrolls out of view, its first line stays in the header,
 even while a reply is arriving. Click it to return to the start of the turn.
-On wide terminals the Workbench centers the conversation and composer in
-up to 160 columns. At 120 columns and 17 rows or more, the sidebar shows
-the plan and recent turns. Click a prompt to read it, or click the heading
-to search. Hide the sidebar with `F6` or `/sidebar` to give code and tables
-more room. In the full reader, rendered Markdown uses a centered column
+By default the conversation uses up to 120 columns. At 156 columns and
+17 rows or more, a sidebar opens beside the conversation without narrowing
+it. Click a recent prompt to read it, or click the heading to search.
+Use `F6` or `/sidebar` to show the sidebar from 120 columns or hide it
+to give code and tables up to 160 columns. Short windows of 16 rows or
+fewer always hide the sidebar.
+
+In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
 Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
-updates from Runtime. When the workspace has Git changes, click a
-file to inspect its diff or the Changes heading for the complete list.
+updates from Runtime. Click the Git change count in the header or run
+`/changes` for the complete list. In the sidebar, click a file to inspect
+its diff or the **Changes** heading for the list.
 The view follows the retained transcript.
 Use `Ctrl+G` or `/timeline` to browse older Runs.
 
@@ -332,10 +337,11 @@ controls below the query.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
 to the previous query and reading position without interrupting a Run.
 
-After closing the bar, `F3` and `Shift+F3` or the controls above the draft
-move between matches and select the matching entry. Reopen search to edit
-the query. In the conversation, `Esc` or the clear control ends the search
-and restores folds you left untouched.
+After closing the bar, use `F3` and `Shift+F3` or click **next** and **prev**
+above the draft to select the matching entry. The arrow keys return to the
+composer or conversation. Reopen search to edit the query. Click **clear**
+to end the search and restore folds you left untouched. `Esc` does the same
+once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
 When you scroll up, the composer border shows how many rows are below the
 window, or **latest** when space is tight. Click it or press `Ctrl+End` to

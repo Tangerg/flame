@@ -14,8 +14,6 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const sidebarMinWidth = 120
-
 type sidebarFrame struct {
 	session *sessionContextLease
 	actions []func()
@@ -61,7 +59,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	hint := func(action keymap.Action, label string) {
 		end--
 		keys := firstKey(a.keys.application, action)
-		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Accent)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
+		kit.Split{Start: text.Of(label, theme.Muted), End: text.Of(keys, theme.Subtle)}.Draw(view.Sub(grid.Area(0, end, w, 1)))
 		rows[end] = func() { a.handleConfiguredAction(action) }
 	}
 	if !a.prompts.parked() && h >= 6 {
@@ -83,7 +81,7 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	}
 	turns := t.turns()
 	heading := fmt.Sprintf("Recent turns  %d", len(turns))
-	kit.Split{Start: text.Of(heading, theme.Heading), End: text.Of(firstKey(a.keys.application, jumpTurn)+" find", theme.Accent)}.Draw(view.Sub(grid.Area(0, y, w, 1)))
+	kit.Split{Start: text.Of(heading, theme.Heading), End: text.Of(firstKey(a.keys.application, jumpTurn)+" find", theme.Muted)}.Draw(view.Sub(grid.Area(0, y, w, 1)))
 	rows[y] = func() { a.handleConfiguredAction(jumpTurn) }
 	y++
 	selected := t.selectedID()
@@ -113,6 +111,12 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	return rows
 }
 
+func (a *app) showWorkspaceChanges() {
+	if !a.prompts.parked() {
+		a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.current.Workspace.Path)
+	}
+}
+
 func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 	w, _ := view.Size()
 	theme, glyphs := a.appearance.theme, a.appearance.glyphs
@@ -120,11 +124,7 @@ func (a *app) drawChangedFiles(view grid.View, rows []func()) {
 	root := a.lifecycle.state.current.Workspace.Path
 	title := fmt.Sprintf("Changes  %d", len(changes))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))
-	rows[0] = func() {
-		if !a.prompts.parked() {
-			a.screens.inspection.ShowWorkspaceChanges(root)
-		}
-	}
+	rows[0] = a.showWorkspaceChanges
 	for i, change := range changes[:len(rows)-1] {
 		stat := change.Stat()
 		if stat == "" {

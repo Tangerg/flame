@@ -255,7 +255,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
-	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForVisibleTerminalText(t, session, "Ask flame", "alt+o attach")
 	writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
 	waitForVisibleTerminalText(t, session, "Tool approval")
 	narrowSize := ptytest.Size{Cols: 70, Rows: 18}

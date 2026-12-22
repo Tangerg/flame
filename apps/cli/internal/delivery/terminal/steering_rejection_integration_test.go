@@ -131,7 +131,8 @@ func TestRefusedSteerRestoresItsAttachmentsWithoutAnIntermediateDraftWrite(t *te
 	if !host.Send(input.Key{Code: input.Character, Rune: '_', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to undo attachment recovery")
 	}
-	host.Shows(t, "alt+o attach")
+	host.Shows(t, " Attach ")
+	host.Hides(t, "alt+x manage")
 	host.Shows(t, draft)
 	if !host.Send(input.Key{Code: input.Character, Rune: 'z', Mods: input.Super | input.Shift}) {
 		t.Fatal("terminal refused to redo attachment recovery")

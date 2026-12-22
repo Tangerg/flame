@@ -371,6 +371,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
+	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions
 	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
@@ -410,7 +411,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.shellPicker = a.newShellPicker()
 	a.stashes = a.newStashPicker()
 	a.palette = a.newCommandPalette("Commands", &a.commands, a.chooseCommand)
-	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.flashPrompt)
+	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.shell, a.flashPrompt)
 	a.search.prompts = a.prompts
 	a.reader.pane.prompts = a.prompts
 	a.reader.pane.find.prompts = a.prompts

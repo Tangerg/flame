@@ -8,7 +8,7 @@ import (
 
 type shortcutRow struct {
 	area        string
-	bindings    string
+	key         string
 	description string
 }
 
@@ -28,13 +28,13 @@ func (a *app) ShowShortcuts() {
 		stack: &a.stack, theme: a.prompt.theme, glyphs: a.transcript.glyphs,
 		title: "Shortcuts", search: "search keys or actions",
 		where:  layout.Placement{Width: standardDialogWidth, Height: tallDialogHeight},
-		label:  func(row shortcutRow) string { return row.bindings + " · " + row.area },
+		label:  func(row shortcutRow) string { return row.key + " · " + row.area },
 		detail: func(row shortcutRow) string { return row.description },
 		choose: func(row shortcutRow) {
-			a.message(row.bindings + " · " + row.description)
+			a.flashPrompt(row.key + " · " + row.description)
 		},
 	})
-	guide.picker.hint = "· up/down move · enter show hint · esc close"
+	guide.picker.hint = "· enter show hint · esc close · up/down move"
 	a.inputDialog = guide.dialog
 	guide.show(a.shortcutRows(guideKeys))
 }
@@ -52,29 +52,29 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: commandCategoryComposer, action: sendPrompt, description: "send prompt or queue follow-up", keys: applicationKeys},
 		{area: commandCategoryComposer, action: insertNewline, description: "insert a newline", keys: applicationKeys},
 		{area: commandCategoryComposer, action: base.SelectAll, description: "select the entire draft", keys: keys.editor},
-		{area: commandCategoryComposer, action: base.ExtendWordLeft, description: "extend selection one word left", keys: keys.editor},
-		{area: commandCategoryComposer, action: base.ExtendWordRight, description: "extend selection one word right", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.ExtendWordLeft, description: "select word to left", keys: keys.editor},
+		{area: commandCategoryComposer, action: base.ExtendWordRight, description: "select word to right", keys: keys.editor},
 		{area: commandCategoryComposer, action: base.Copy, description: "copy selected text", keys: keys.editor},
 		{area: commandCategoryComposer, action: base.Cut, description: "cut selected text", keys: keys.editor},
 		{area: commandCategoryComposer, action: base.Paste, description: "paste clipboard text", keys: keys.editor},
 		{area: commandCategoryComposer, action: base.Undo, description: "undo an edit", keys: keys.editor},
 		{area: commandCategoryComposer, action: base.Redo, description: "redo an edit", keys: keys.editor},
-		{area: commandCategoryComposer, action: toggleMultiline, description: "swap send and newline in the main composer", keys: applicationKeys},
+		{area: commandCategoryComposer, action: toggleMultiline, description: "toggle multiline input", keys: applicationKeys},
 		{area: commandCategoryComposer, action: steerPrompt, description: "steer the current run with this draft", keys: applicationKeys},
 		{area: commandCategoryComposer, action: cancelRun, description: "clear draft or cancel active run", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyPrevious, description: "recall previous prompt", keys: applicationKeys},
 		{area: commandCategoryComposer, action: historyNext, description: "recall next prompt", keys: applicationKeys},
-		{area: commandCategoryComposer, action: promptHistory, description: "search prompts, Esc restores a draft", keys: applicationKeys},
-		{area: commandCategoryComposer, action: attachFile, description: "choose a local file", keys: applicationKeys},
+		{area: commandCategoryComposer, action: promptHistory, description: "search prompt history", keys: applicationKeys},
+		{area: commandCategoryComposer, action: attachFile, description: "attach a local file", keys: applicationKeys},
 		{area: commandCategoryComposer, action: manageAttachments, description: "inspect or remove attachments", keys: applicationKeys},
 		{area: commandCategoryComposer, action: stashPrompt, description: "stash draft or restore newest stash", keys: applicationKeys},
 		{area: commandCategoryComposer, action: editPrompt, description: "edit prompt in external editor", keys: applicationKeys},
-		{area: commandCategoryComposer, action: voiceInput, description: "dictate into draft, Esc to discard", keys: applicationKeys},
+		{area: commandCategoryComposer, action: voiceInput, description: "voice input, Esc to discard", keys: applicationKeys},
 		{area: commandCategoryRuntime, action: approvalMode, description: "change Runtime approvals or switch session Plan mode", keys: applicationKeys},
 		{area: "Tool approval", action: alwaysApprove, description: "switch the Runtime default to YOLO or back to Safe", keys: keys.approval},
 		{area: commandCategoryComposer, action: chooseModel, description: "choose provider and model", keys: applicationKeys},
 		{area: commandCategoryApplication, action: commandPalette, description: "open command palette", keys: applicationKeys},
-		{area: commandCategoryApplication, action: showShortcuts, description: "open this shortcut guide", keys: applicationKeys},
+		{area: commandCategoryApplication, action: showShortcuts, description: "show shortcut keys", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showSessions, description: "search and switch sessions", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showDashboard, description: "monitor agents across sessions", keys: applicationKeys},
 		{area: commandCategoryApplication, action: newSession, description: "press twice for a new session", keys: applicationKeys},
@@ -82,13 +82,20 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: commandCategoryApplication, action: showPlan, description: "read the complete session plan", keys: applicationKeys},
 		{area: commandCategoryApplication, action: showLiveOutput, description: "follow active output or browse session shells", keys: applicationKeys},
 		{area: commandCategoryApplication, action: jumpTurn, description: "find a user turn in the live transcript", keys: applicationKeys},
-		{area: commandCategoryApplication, action: showTimeline, description: "inspect runs and live subagents", keys: applicationKeys},
+		{area: commandCategoryApplication, action: showTimeline, description: "open the run timeline", keys: applicationKeys},
 		{area: commandCategoryApplication, action: searchTranscript, description: "find text in the live transcript", keys: applicationKeys},
 		{area: commandCategoryApplication, action: manageQueue, description: "manage queued follow-ups", keys: applicationKeys},
 		{area: commandCategoryApplication, action: toggleDetails, description: "expand or collapse all tool details", keys: applicationKeys},
 		{area: commandCategoryApplication, action: nextMatch, description: "go to next search match", keys: applicationKeys},
 		{area: commandCategoryApplication, action: previousMatch, description: "go to previous search match", keys: applicationKeys},
 		{area: commandCategoryApplication, action: quitApp, description: "quit after confirmation", keys: applicationKeys},
+		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: openReader, description: "read full entry", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: openSource, description: "read Markdown source", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: base.Copy, description: "copy selection or entry", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: quoteSelection, description: "quote selection or entry in the draft", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: reusePrompt, description: "insert a previous prompt as text without its files", keys: transcriptKeys},
+		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: commandPalette, description: "open command palette", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: scrollPageUp, description: "scroll one page up", keys: applicationKeys},
 		{area: commandCategoryTranscript, action: scrollPageDown, description: "scroll one page down", keys: applicationKeys},
@@ -114,13 +121,6 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: commandCategoryTranscript, action: searchTranscript, description: "find text in transcript", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: nextMatch, description: "next search match", keys: transcriptKeys},
 		{area: commandCategoryTranscript, action: previousMatch, description: "previous search match", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: openReader, description: "read full entry", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: openSource, description: "read reply or reasoning as Markdown", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: base.Copy, description: "copy selection or entry", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: quoteSelection, description: "quote selection or entry in the draft", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: reusePrompt, description: "insert a previous prompt as text without its files", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: copyMetadata, description: "copy command, path or entry IDs", keys: transcriptKeys},
-		{area: commandCategoryTranscript, action: transcriptPrompt, description: "return to draft or pending decision", keys: transcriptKeys},
 		{area: shellPickerTitle, action: toggleRunningShells, description: "toggle running shells only", keys: shellKeys},
 		{area: shellPickerTitle, action: stopShell, description: "review stopping the selected shell", keys: shellKeys},
 		{area: shellPickerTitle, action: releaseShell, description: "review releasing the selected log", keys: shellKeys},
@@ -142,7 +142,11 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		{area: "Reader", action: base.Close, description: "clear selection or close reader", keys: readerKeys},
 	}
 
-	rows := make([]shortcutRow, 0, len(definitions))
+	current := commandCategoryComposer
+	if a.shell.TranscriptFocused() {
+		current = commandCategoryTranscript
+	}
+	var first, rest []shortcutRow
 	for _, definition := range definitions {
 		var earlier *keymap.Map
 		switch definition.keys {
@@ -153,13 +157,20 @@ func (a *app) shortcutRows(guideKeys *keymap.Map) []shortcutRow {
 		case readerKeys, shellKeys:
 			earlier = keys.global
 		}
-		bindings := formatKeyBindings(definition.keys, definition.action, " / ", earlier)
-		if bindings == "" {
+		bindings := definition.keys.KeysAfter(definition.action, earlier)
+		if len(bindings) == 0 {
 			continue
 		}
-		rows = append(rows, shortcutRow{
-			area: definition.area, bindings: bindings, description: definition.description,
-		})
+		row := shortcutRow{area: definition.area, key: bindings[0].String(), description: definition.description}
+		// Keep alternate bindings searchable without pushing the action off screen.
+		if len(bindings) > 1 {
+			row.description += " · " + formatKeySequences(bindings[1:], " / ")
+		}
+		if row.area == current {
+			first = append(first, row)
+		} else {
+			rest = append(rest, row)
+		}
 	}
-	return rows
+	return append(first, rest...)
 }

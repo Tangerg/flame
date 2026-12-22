@@ -75,7 +75,14 @@ func (s *sessionHeader) HeightForWidth(width int) int {
 	return 1
 }
 
-func (s *sessionHeader) draw(view grid.View, turn turnChoice) {
+type headerFrame struct {
+	session *sessionContextLease
+	origin  entryOrigin
+	pin     image.Rectangle
+	changes image.Rectangle
+}
+
+func (s *sessionHeader) draw(view grid.View, turn turnChoice) (shown headerFrame) {
 	width, height := view.Size()
 	if width < headerMinWidth || height <= 0 {
 		return
@@ -83,26 +90,39 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice) {
 	if height > 1 {
 		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)))
 	}
-	right := shortIdentity(s.session.ID)
+	identity := shortIdentity(s.session.ID)
+	var changes string
 	if len(s.changes) > 0 {
-		right = joinStatusLabels(countedNoun(len(s.changes), "change"), right)
+		changes = countedNoun(len(s.changes), "change")
 	}
 	available := width
-	if used := text.Width(right); used > 0 && used+headerMinWidth <= width {
-		view.Text(width-used, 0, right, s.theme.Subtle)
-		available -= used + 2
+	if used := text.Width(joinStatusLabels(changes, identity)); identity != "" && used+headerMinWidth <= width {
+		available -= text.Width(identity)
+		view.Text(available, 0, identity, s.theme.Subtle)
+		available -= 2
+	}
+	if used := text.Width(changes); used > 0 && used+headerMinWidth <= available {
+		available -= used
+		view.Text(available, 0, changes, s.theme.Muted)
+		shown.changes = grid.Area(available, 0, used, 1)
+		available -= 2
 	}
 	if turn.id != 0 {
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.source), "\n")
 		label := text.Of(s.glyphs.Ascending+" You  ", s.theme.Accent)
 		label = append(label, text.Of(statusLineText(first), s.theme.Strong)...)
-		label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		used := label.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+		shown.pin = grid.Area(0, 0, used, 1)
+		shown.origin = turn.origin
 		return
 	}
 	gap := "  " + s.glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
 	if name := statusLineText(s.session.Title); name != "" {
-		title = append(title, text.Of("  "+name, s.theme.Strong)...)
+		// A session title can contain most of the opening prompt. Leave room
+		// for the workspace even before the session has a shorter name.
+		title = append(title, text.Of("  "+name, s.theme.Text)...)
+		title = title.Truncate(min(available, max(headerMinWidth, available/2)), s.glyphs.Ellipsis)
 	}
 	workspace := statusLineText(displayWorkspace(s.session.Workspace))
 	if title.Width()+text.Width(gap)+text.Width(workspace) > available {
@@ -113,11 +133,12 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice) {
 			workspace = statusLineText(displayWorkspace(short))
 		}
 	}
-	used := title.Truncate(available, s.glyphs.Ellipsis).Draw(view, 0, 0)
+	used := title.Draw(view, 0, 0)
 	if remaining := available - used - text.Width(gap); remaining > text.Width(s.glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
 		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.glyphs.Ellipsis).Draw(view, used, 0)
 	}
+	return shown
 }
 
 func (s *sessionHeader) drawGoal(view grid.View) {
@@ -552,11 +573,15 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 	if s.usage.Duration > 0 {
 		elapsed = format.Duration(s.usage.Duration)
 	}
+	// Keep the result legible in narrow panes. The usage reader retains the
+	// exact cost even when the summary no longer has room for it.
+	space := min(width/2, width-text.Width(left)-2)
 	var right string
 	for _, detail := range []string{
-		joinStatusLabels(context, tokens, cost, elapsed), joinStatusLabels(tokens, cost, elapsed), tokens,
+		joinStatusLabels(context, tokens, cost, elapsed), joinStatusLabels(context, tokens, elapsed),
+		joinStatusLabels(tokens, elapsed), tokens,
 	} {
-		if text.Width(left)+2+text.Width(detail) <= width {
+		if text.Width(detail) <= space {
 			right = detail
 			break
 		}

@@ -239,12 +239,14 @@ func (r *readerPane) drawBody(frame scene.Frame) {
 	finding := r.find.bar.Alive()
 	if finding {
 		rows = max(height-readerFindHeight, 0)
+	} else if height > shortShellHeight {
+		rows--
 	}
 	window := r.surface.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
 	footer := readerFooter{content: r.content, query: r.search.Query(), rows: rows}
 	footer.start, footer.end = r.selection.Range()
 	if height > 0 && !finding {
-		r.drawFooter(frame.View.Sub(grid.Area(0, rows, width, 1)), window, &footer)
+		r.drawFooter(frame.View, window, &footer)
 	}
 	r.footer.Stage(frame, footer)
 }
@@ -267,8 +269,9 @@ func (s reviewShortcut) draw(view grid.View, row int, theme kit.Theme, controls 
 }
 
 func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, footer *readerFooter) {
-	width, _ := view.Size()
-	x, y := 0, r.headingRows(width)+footer.rows
+	width, height := view.Size()
+	x, y := 0, r.headingRows(width)+height-1
+	view = view.Sub(grid.Area(0, height-1, width, 1))
 	footer.review = r.prompts.shortcut()
 	width = footer.review.draw(view, y, r.theme, &footer.controls)
 	content := window.Content
@@ -299,9 +302,14 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 	} else if r.live && !r.selection.Active() && last < total {
 		progress += fmt.Sprintf(" · %d below", total-last)
 	}
+	keyStyle := hintKeyStyle(r.theme)
 	add := func(action keymap.Action, label string) {
 		key := firstKey(r.keys, action)
-		line := append(text.Of(key, r.theme.Accent), text.Of(" "+label, r.theme.Muted)...)
+		style := keyStyle
+		if action == base.ScrollBottom {
+			style = r.theme.Accent
+		}
+		line := append(text.Of(key, style), text.Of(" "+label, r.theme.Muted)...)
 		if x+line.Width()+2+text.Width(progress) > width {
 			return
 		}
@@ -320,6 +328,9 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		add(base.ScrollDown, "extend")
 	} else {
 		add(base.Close, "close")
+		if r.live && !r.scroll.FollowingEnd() {
+			add(base.ScrollBottom, "follow")
+		}
 		if footer.query != "" {
 			count := r.content.MatchCount(content)
 			label := matchCount(count)
@@ -329,13 +340,14 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 				label = fmt.Sprintf("match %d/%d", index+1, count)
 			}
 			add(searchTranscript, label)
+			add(clearSearch, "clear")
 			if !pending && count > 1 {
 				add(nextMatch, "next")
 				add(previousMatch, "prev")
 			}
-		}
-		if r.live && !r.scroll.FollowingEnd() {
-			add(base.ScrollBottom, "follow")
+			if width-x >= text.Width(progress)+4 {
+				x += 2
+			}
 		}
 		switch r.shellAction {
 		case stopShell:
@@ -351,8 +363,6 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 		}
 		if footer.query == "" {
 			add(searchTranscript, "find")
-		} else {
-			add(clearSearch, "clear")
 		}
 		add(readerSelect, "select")
 		if footer.query == "" {

@@ -45,6 +45,7 @@ type promptView struct {
 	activate   func(keymap.Action)
 	read       func(keymap.Action) bool
 	multiline  bool
+	mouse      bool
 	actions    func() promptActions
 	queue      *queueView
 	notice     string
@@ -265,6 +266,65 @@ type promptFooter struct {
 	controls []footerControl
 }
 
+func (p *promptView) escapeClearsSearch() bool {
+	if p.transcript.Focused() {
+		return !p.transcript.selection.Active()
+	}
+	_, _, selected := p.composer.Controller().Selection()
+	return !selected && p.composer.recall == nil && !p.completion.popup.Open() && !p.completion.popup.Pending() && p.suggest().suffix == ""
+}
+
+func (p *promptView) drawSearchControls(query string, width int, add func(keymap.Action, string, grid.Style)) {
+	t := p.transcript
+	content := t.content.Layout()
+	position := p.box.Glyphs.Ellipsis
+	matches := 0
+	if !t.search.Pending(content) {
+		matches = t.content.MatchCount(content)
+		position = "No matches"
+		if t.search.problem != nil {
+			position = "Search failed"
+		} else if matches > 0 {
+			position = fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, matches)
+		}
+	}
+	clear := "clear"
+	if p.escapeClearsSearch() {
+		clear = "esc clear"
+	}
+	// Labels have two padding cells and share one intervening border cell.
+	const gap = 3
+	if width < text.Width(position+clear)+2*gap-1 && clear == "esc clear" {
+		clear = "esc"
+	}
+	room := width + 1 - text.Width(clear) - 2*gap
+	label := position
+	const prefix = "Find "
+	suffix := "  " + position
+	if available := room - text.Width(prefix+suffix); available > 0 {
+		line := text.Of(statusLineText(query), p.theme.Text)
+		label = prefix + line.Truncate(min(width/3, available), p.box.Glyphs.Ellipsis).String() + suffix
+	}
+	add(searchTranscript, label, p.theme.Accent)
+	if matches > 1 {
+		// Once a search is kept the arrows belong to the editor or transcript.
+		room -= text.Width(label)
+		prevKey, nextKey := firstKey(p.keys, previousMatch), firstKey(p.keys, nextMatch)
+		prev, next := prevKey+" prev", nextKey+" next"
+		switch {
+		case prevKey != "" && nextKey != "" && text.Width(prev+next)+2*gap <= room:
+			add(previousMatch, prev, p.theme.Muted)
+			add(nextMatch, next, p.theme.Muted)
+		case p.mouse && text.Width("prev")+text.Width("next")+2*gap <= room:
+			add(previousMatch, "prev", p.theme.Muted)
+			add(nextMatch, "next", p.theme.Muted)
+		case nextKey != "" && text.Width(next)+gap <= room:
+			add(nextMatch, next, p.theme.Muted)
+		}
+	}
+	add(clearSearch, clear, p.theme.Muted)
+}
+
 func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, review reviewShortcut) promptFooter {
 	width, height := frame.Size()
 	footer := promptFooter{editor: p.box.InnerRect(image.Pt(width, height)), review: review}
@@ -296,25 +356,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	if showSearch {
 		row = 0
 		footer.query = t.search.Query()
-		content := t.content.Layout()
-		position := p.box.Glyphs.Ellipsis
-		matches := 0
-		if !t.search.Pending(content) {
-			matches = t.content.MatchCount(content)
-			position = "No matches"
-			if t.search.problem != nil {
-				position = "Search failed"
-			} else if matches > 0 {
-				position = fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, matches)
-			}
-		}
-		query := text.Of(statusLineText(footer.query), p.theme.Text).Truncate(max(width/3, 1), p.box.Glyphs.Ellipsis)
-		add(searchTranscript, "Find "+query.String()+"  "+position, p.theme.Accent)
-		if matches > 1 {
-			add(previousMatch, p.box.Glyphs.Ascending+" prev", p.theme.Text)
-			add(nextMatch, p.box.Glyphs.Descending+" next", p.theme.Text)
-		}
-		add(clearSearch, "esc clear", p.theme.Accent)
+		p.drawSearchControls(footer.query, right-left, add)
 	}
 	titleEnd := max(left, inset+text.Width(title)+1)
 	row, left = height-1, inset
@@ -349,19 +391,28 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 			}
 			add(action, label, p.theme.Text)
 		}
-		if !parked {
-			add(quoteSelection, "Quote", p.theme.Muted)
-			if user, ok := t.userTurn(t.selectedID()); ok && user.prompt != "" {
+		selected := t.selection.Active()
+		if !selected {
+			read(openReader, "Read full")
+			if user, ok := t.userTurn(t.selectedID()); !parked && ok && user.prompt != "" {
 				add(reusePrompt, "Reuse text", p.theme.Text)
 			}
+			switch t.selectedBlock().(type) {
+			case *markdownBlock:
+				if !parked && !showSearch {
+					read(openSource, "source")
+				}
+			case *toolBlock:
+				if !parked {
+					add(copyMetadata, "Copy command/path", p.theme.Muted)
+				}
+			}
 		}
-		add(base.Copy, "Copy", p.theme.Muted)
-		read(openReader, "Read full")
-		if _, ok := t.selectedBlock().(*markdownBlock); ok {
-			read(openSource, "source")
+		if !parked && (selected || !showSearch) {
+			add(quoteSelection, "Quote", p.theme.Muted)
 		}
-		if _, ok := t.selectedBlock().(*toolBlock); ok {
-			add(copyMetadata, "Copy command/path", p.theme.Text)
+		if selected || !parked {
+			add(base.Copy, "Copy", p.theme.Muted)
 		}
 	}
 	if !parked && !t.Focused() && p.multiline {
@@ -375,12 +426,22 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	case string(protocol.ApprovalModeYolo):
 		style = p.theme.Warning
 	}
-	add(approvalMode, firstKey(p.keys, approvalMode)+" "+modes.label(), style)
+	mode := modes.label()
+	if !t.Focused() || parked {
+		mode = firstKey(p.keys, approvalMode) + " " + mode
+	}
+	add(approvalMode, mode, style)
 	if !parked && !t.Focused() {
 		if count := len(p.composer.Controller().Elements()); count > 0 {
 			add(manageAttachments, countedNoun(count, attachmentNoun)+" · "+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
-		} else if attach := firstKey(p.keys, attachFile) + " attach"; right-left >= text.Width(p.model)+text.Width(attach)+5 {
-			add(attachFile, attach, p.theme.Muted)
+		} else {
+			attach := "Attach"
+			if !p.mouse {
+				attach = firstKey(p.keys, attachFile) + " attach"
+			}
+			if right-left >= text.Width(p.model)+text.Width(attach)+5 {
+				add(attachFile, attach, p.theme.Muted)
+			}
 		}
 		if right-left >= 8 {
 			model := text.Of(p.model, p.theme.Muted).Truncate(right-left-2, p.box.Glyphs.Ellipsis)
@@ -468,6 +529,10 @@ func firstKey(keys *keymap.Map, action keymap.Action, earlier ...*keymap.Map) st
 	return ""
 }
 
+func hintKeyStyle(theme kit.Theme) grid.Style {
+	return theme.Muted.Merge(grid.Style{Attr: grid.Bold})
+}
+
 func (p *promptView) drawHints(view grid.View) image.Rectangle {
 	w, h := view.Size()
 	if h == 0 {
@@ -478,25 +543,30 @@ func (p *promptView) drawHints(view grid.View) image.Rectangle {
 		inset = 2
 	}
 	theme := p.theme
-	theme.Accent = theme.Muted.Merge(grid.Style{Attr: grid.Bold})
+	theme.Accent = hintKeyStyle(theme)
 	hints := kit.Hints{Theme: theme, Separator: "    "}
-	used := inset
+	first := 0
 	guide := p.contextHints(func(key, label string) {
-		if key != "" {
-			hints.Add(key, label)
-			used += text.Width(key + " " + label + hints.Separator)
+		if first == 0 && key != "" {
+			first = text.Width(key + " " + label + hints.Separator)
 		}
+		hints.Add(key, label)
 	})
-	hints.Draw(view.Sub(grid.Area(inset, 0, w-2*inset, 1)))
-	key := firstKey(p.keys, showShortcuts)
-	width := text.Width(key + " shortcuts")
-	area := grid.Area(w-inset-width, 0, width, 1)
-	if !guide || key == "" || area.Min.X < used {
-		return image.Rectangle{}
+	// Keep the primary action and a way to discover the rest. Let Hints fit
+	// optional pairs into the remaining cells, including with remapped keys.
+	room := w - 2*inset
+	var area image.Rectangle
+	if key := firstKey(p.keys, showShortcuts); guide && key != "" {
+		width := text.Width(key + " shortcuts")
+		if first+width <= room {
+			area = grid.Area(w-inset-width, 0, width, 1)
+			help := kit.Hints{Theme: theme}
+			help.Add(key, "shortcuts")
+			help.Draw(view.Sub(area))
+			room -= width + text.Width(hints.Separator)
+		}
 	}
-	help := kit.Hints{Theme: theme}
-	help.Add(key, "shortcuts")
-	help.Draw(view.Sub(area))
+	hints.Draw(view.Sub(grid.Area(inset, 0, max(0, room), 1)))
 	return area
 }
 
@@ -513,6 +583,9 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 		} else if t.search.Query() == "" && !t.selection.Active() {
 			action(base.Dismiss, "draft")
 		}
+		if t.search.Query() != "" || t.selection.Active() {
+			return true
+		}
 		if t.selectedID() != 0 {
 			details := t.selectedDisclosure()
 			switch details {
@@ -522,7 +595,7 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 				hint(transcriptKey(base.Collapse), "collapse")
 			}
 		}
-		if t.search.Query() == "" {
+		if !p.interrupts.parked() {
 			action(searchTranscript, "find")
 		}
 		return true
@@ -583,7 +656,6 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 			action(base.Dismiss, "read")
 		}
 		if !empty {
-			action(insertNewline, "newline")
 			action(stashPrompt, "stash")
 		}
 		return true
@@ -595,15 +667,16 @@ func (p *promptView) contextHints(hint func(string, string)) (showGuide bool) {
 		action(cancelRun, "cancel")
 	} else if actions.active {
 		if !empty {
+			action(cancelRun, "clear")
 			if actions.canSteer {
 				action(steerPrompt, "steer")
 			}
-			action(cancelRun, "clear")
 		} else {
 			action(cancelRun, "cancel")
 		}
 	} else {
-		if !empty || p.multiline {
+		enter, _ := p.keys.Action(input.Chord{Code: input.Enter})
+		if p.multiline || !empty && (t.content.Len() == 0 || enter != sendPrompt) {
 			action(insertNewline, "newline")
 		}
 		switch {

@@ -93,6 +93,12 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	}
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
+	writeTerminalInput(t, session, "/stage\r")
+	screen = waitForVisibleTerminalText(t, session, "/stage", "stage 01", "end follow", "below")
+	clickTerminalLabel(t, session, screen, "end follow")
+	waitForVisibleTerminalText(t, session, "stage 36", "100%", "/stage")
+	writeTerminalInput(t, session, "x\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
 		t.Fatal(err)
 	}

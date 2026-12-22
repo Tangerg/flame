@@ -278,12 +278,13 @@ func (m *markdownBlock) Draw(view grid.View) {
 func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
 func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) markdown.Look {
+	section := theme.Heading.Merge(theme.Accent)
 	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{theme.Heading, theme.Strong},
+		Text: theme.Text, Headings: []grid.Style{section.Merge(grid.Style{Attr: grid.Underline}), section, theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
 		Struck: theme.Muted, Code: theme.Info, Block: theme.Sunken,
 		Link: theme.Accent, Quote: theme.Muted, Rail: theme.Subtle,
-		Marker: theme.Accent, Rule: theme.Divider,
+		Marker: theme.Muted, Rule: theme.Divider,
 		Glyphs: markdown.GlyphsFor(locale),
 	}
 	look.RenderCode = markdownFences(syntax, kit.GlyphsFor(locale), theme.Divider)

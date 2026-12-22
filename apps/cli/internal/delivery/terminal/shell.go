@@ -15,7 +15,14 @@ const (
 	promptPaneMaxRows   = composerMaxRows + 2
 	compactShellColumns = 96
 	wideShellColumns    = 160
+	spacedHintRows      = 24
 	tallShellRows       = 30
+	shellGutters        = 4
+	sidebarGap          = 2
+	readingColumns      = 120
+	sidebarColumns      = 30
+	sidebarMinWidth     = 120
+	autoSidebarWidth    = shellGutters + readingColumns + sidebarGap + sidebarColumns
 )
 
 const (
@@ -52,11 +59,26 @@ func (d shellDensity) hidesOptionalPanes() bool {
 func (d shellDensity) usesMinimalPrompt() bool { return d == shellDensityMinimal }
 
 type shellView struct {
-	rows        *scene.Group
-	pane        *scene.Group
-	transcript  *transcriptView
-	prompt      *promptView
-	hideSidebar bool
+	rows       *scene.Group
+	pane       *scene.Group
+	transcript *transcriptView
+	prompt     *promptView
+	sidebar    sidebarMode
+}
+
+type sidebarMode uint8
+
+const (
+	sidebarAuto sidebarMode = iota
+	sidebarShown
+	sidebarHidden
+)
+
+func (m sidebarMode) visible(space image.Point) bool {
+	if densityForShell(space.X, space.Y).hidesOptionalPanes() {
+		return false
+	}
+	return m == sidebarShown && space.X >= sidebarMinWidth || m == sidebarAuto && space.X >= autoSidebarWidth
 }
 
 func (a *app) newShellView(version string) *shellView {
@@ -135,21 +157,29 @@ func (a *app) hintPanel() scene.Element {
 }
 
 func (a *app) headerPanel() scene.Element {
-	var shown scene.Snapshot[entryOrigin]
+	var shown scene.Snapshot[headerFrame]
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.header.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			turn := a.transcript.headerTurn
-			shown.Stage(frame, turn.origin)
-			a.header.draw(frame.View, turn)
+			header := a.header.draw(frame.View, a.transcript.headerTurn)
+			header.session = a.lifecycle.state.context
+			shown.Stage(frame, header)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
-			if !ok || !mouse.Presses(input.ButtonLeft) || mouse.Pos.Y != 0 {
+			if !ok || !mouse.Presses(input.ButtonLeft) {
 				return event.Result(false)
 			}
-			if origin, ok := event.Read(&shown); ok && origin.block != "" {
-				a.goToTurn(origin)
+			header, ok := event.Read(&shown)
+			if !ok || !header.session.current(a.lifecycle.state.context) {
+				return event.Result(true)
+			}
+			switch {
+			case mouse.Pos.In(header.changes):
+				a.showWorkspaceChanges()
+				return event.Result(true)
+			case mouse.Pos.In(header.pin) && header.origin.block != "":
+				a.goToTurn(header.origin)
 				return event.Result(true)
 			}
 			return event.Result(false)
@@ -180,9 +210,12 @@ func (a *app) planPanel() scene.Element {
 
 // Constrain the whole workbench so the editor, search and reading column share
 // their margins.
-func shellBounds(space image.Point) image.Rectangle {
-	gutters := min(4, max(0, space.X-compactShellColumns))
+func (s *shellView) bounds(space image.Point) image.Rectangle {
+	gutters := min(shellGutters, max(0, space.X-compactShellColumns))
 	width := min(space.X-gutters, wideShellColumns)
+	if s.sidebar == sidebarAuto && !s.sidebar.visible(space) {
+		width = min(width, readingColumns)
+	}
 	return grid.Area((space.X-width)/2, 0, width, space.Y)
 }
 
@@ -202,8 +235,8 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	)
 	density := densityForShell(space.X, space.Y)
 	empty := s.transcript.content.Len() == 0
-	wide := !empty && !s.hideSidebar && space.X >= sidebarMinWidth && !density.hidesOptionalPanes()
-	bounds := shellBounds(space)
+	wide := !empty && s.sidebar.visible(space)
+	bounds := s.bounds(space)
 	space = bounds.Size()
 	// Reserve the editor and some conversation before allocating optional rows.
 	const conversationMinRows = 3
@@ -221,7 +254,10 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	}
 	hintRows := 0
 	if !finding && !density.usesMinimalPrompt() {
-		hintRows = 1 + gap
+		hintRows = 1
+		if space.Y >= spacedHintRows {
+			hintRows++
+		}
 	}
 	budget := space.Y - headerRows - queueRows - 1 - hintRows - 2*gap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
@@ -247,12 +283,13 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	areas[chat].Min.Y += gap
 	areas[chat].Max.Y -= gap
 	if hintRows > 0 {
-		areas[hints].Min.Y += gap
+		areas[hints].Min.Y = areas[hints].Max.Y - 1
 	}
 	if wide {
 		body := areas[chat]
-		split := body.Max.X - max(30, body.Dx()/4)
-		areas[chat].Max.X = split - 1
+		// Additional columns pay for navigation before the text reflows.
+		split := body.Max.X - max(sidebarColumns, body.Dx()-readingColumns-sidebarGap)
+		areas[chat].Max.X = split - sidebarGap
 		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
 	}
 	if finding {

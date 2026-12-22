@@ -93,7 +93,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			var where layout.Placement
 			if r.pane.mode == readerRendered && r.source != nil {
 				if _, ok := r.source.content.(*markdownBlock); ok {
-					where.Width = wideShellColumns * 3 / 4
+					where.Width = readingColumns
 				}
 			}
 			return []image.Rectangle{where.In(space)}

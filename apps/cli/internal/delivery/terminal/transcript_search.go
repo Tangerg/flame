@@ -133,10 +133,11 @@ type liveSearch struct {
 	tasks      taskRunner
 }
 
-func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, transcript func() *transcriptView, notify func(string)) *liveSearch {
+func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, tasks taskRunner, shell *shellView, notify func(string)) *liveSearch {
+	transcript := func() *transcriptView { return shell.transcript }
 	p := &liveSearch{transcript: transcript, tasks: tasks}
 	p.findBar = newFindBar(stack, theme, glyphs, findConfig{
-		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify,
+		title: "Find in the live transcript", clipboard: transcript().clipboard, notify: notify, bounds: shell.bounds,
 		target: func() (*readingSearch, *base.Transcript) {
 			view := transcript()
 			return &view.search, view.content

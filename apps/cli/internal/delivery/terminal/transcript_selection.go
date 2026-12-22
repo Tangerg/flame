@@ -258,10 +258,10 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 			return readerDocument{
 				Title:    block.speaker + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-				live:     block.streaming, alternate: "source/view",
+				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source/view"}
+		return readerDocument{Title: block.speaker + " · Rendered", body: block.body(), live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: block.speaker, Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -142,11 +143,12 @@ func (t *transcriptView) alignTurn(id base.BlockID) {
 }
 
 func (a *app) toggleSidebar() {
-	a.shell.hideSidebar = !a.shell.hideSidebar
-	a.shell.Element().Invalidate()
-	if a.shell.hideSidebar {
-		a.message("turn sidebar hidden")
+	if a.shell.sidebar == sidebarShown || a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
+		a.shell.sidebar = sidebarHidden
+		a.flashPrompt("turn sidebar hidden")
 	} else {
-		a.message(fmt.Sprintf("turn sidebar enabled from %d columns", sidebarMinWidth))
+		a.shell.sidebar = sidebarShown
+		a.flashPrompt(fmt.Sprintf("turn sidebar enabled from %d columns", sidebarMinWidth))
 	}
+	a.shell.Element().Invalidate()
 }
