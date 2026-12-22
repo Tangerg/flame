@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -185,7 +184,7 @@ func availableForRollback(a *app) extensions.CommandAvailability {
 }
 
 func availableWithSteer(a *app) extensions.CommandAvailability {
-	if a.runs.conversation().Phase() != conversation.Running || a.runs.conversation().RunID() == "" || a.runs.conversation().SteerCondition() == "" {
+	if a.runs.conversation().SteerCondition() == "" {
 		return extensions.CommandUnavailable("no observed run is executing")
 	}
 	return extensions.CommandAvailable()

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -225,7 +226,21 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	case record.Plugin != nil:
 		// A captured provider is the sole owner of its receipt body.
 		lookup.State = "accepted"
-		switch record.Plugin.Snapshot().Phase {
+		phase := record.Plugin.Snapshot().Phase
+		call := receipt.Source != nil && (receipt.Method == PluginsCall.String() || receipt.Method == PluginsStream.String())
+		var reply *plugins.CommandReply
+		if call && (phase == plugin.CommandDispatched || include && phase.Settled()) {
+			observed, err := s.pluginCalls.Receipt(ctx, record.Plugin, receipt.Method == PluginsStream.String())
+			switch {
+			case ctx.Err() != nil:
+				return context.Cause(ctx)
+			case err == nil:
+				phase, reply = observed.Phase, observed.Reply
+			case !errors.Is(err, plugin.ErrUnavailable) && !errors.Is(err, plugin.ErrCommandUnconfirmed) && !errors.Is(err, plugin.ErrReceiptUnavailable):
+				return err
+			}
+		}
+		switch phase {
 		case plugin.CommandRetired:
 			lookup.State = "retired"
 			lookup.Outcome = "retired"
@@ -247,28 +262,23 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		default:
 			return errors.New("command has an unknown plugin phase")
 		}
-		lookup.Body = &protocol.CommandBody{State: "redacted"}
-		if lookup.State != "accepted" || receipt.Source == nil || receipt.Method != PluginsCall.String() && receipt.Method != PluginsStream.String() {
+		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted}
+		if lookup.State != protocol.LookupAccepted || !call {
 			return nil
 		}
 		if !include {
-			lookup.Body.State = "notRequested"
+			lookup.Body.State = protocol.BodyNotRequested
 			return nil
 		}
-		output, err := s.pluginCalls.Receipt(ctx, record.Plugin, receipt.Method == PluginsStream.String())
-		if ctx.Err() != nil {
-			return context.Cause(ctx)
-		}
-		if errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		if reply == nil {
 			return nil
 		}
 		target := protocol.InvocationTarget{Source: *receipt.Source, Operation: receipt.Operation}
-		value, err := pluginResult(target, output, err)
+		value, err := pluginResult(target, reply.Output, reply.Refusal)
 		decision, err := CommandDecision(*receipt, value, err)
 		if err != nil {
 			return err
 		}
-		lookup.Outcome = decision.State
 		lookup.Body.State = "included"
 		lookup.Decision = decision
 		return nil
@@ -298,11 +308,6 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		lookup.Receipt = nil
 		return nil
 	case record.Method == stageMethod.String():
-		decision, err := presentStaging(scope, lookup.Key, record)
-		if err != nil {
-			return err
-		}
-		*receipt = decision.Receipt
 		outcome.Value = record.Payload
 	default:
 		if err := decodeStoredJSON(record.Payload, &outcome); err != nil {
@@ -342,18 +347,8 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted}
 		return nil
 	}
-	refs, err := outcome.disclose(ctx, s.content, Name(receipt.Method))
-	if refs != nil {
-		receipt.Refs = refs
-	}
-	if errors.Is(err, protocol.ErrContentGone) {
-		lookup.Body = &protocol.CommandBody{State: protocol.BodyExpired, Refs: receipt.Refs}
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if receipt.Method == HostAcquire.String() || receipt.Method == HostOpenRealm.String() {
+	switch Name(receipt.Method) {
+	case HostAcquire, HostOpenRealm:
 		var ref protocol.Ref
 		if err := decodeStoredJSON(outcome.Value, &ref); err != nil {
 			return err
@@ -361,13 +356,30 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		receipt.Refs = []protocol.Ref{ref}
 		lookup.Body = &protocol.CommandBody{State: "redacted", Refs: receipt.Refs}
 		return nil
-	}
-	if receipt.Method == MCPAuthorizationAttemptsCreate.String() {
-		var result protocol.MCPAuthorization
-		if err := decodeStoredJSON(outcome.Value, &result); err != nil {
+	case stageMethod:
+		stage, err := presentStaging(scope, lookup.Key, record)
+		if err != nil {
 			return err
 		}
-		receipt.Refs = []protocol.Ref{{Type: "Authorization", ID: result.ID}}
+		receipt.Refs = stage.Receipt.Refs
+	default:
+		method, ok := registry.lookup(Name(receipt.Method))
+		if !ok {
+			return operation.ErrOutcomeConflict
+		}
+		value, err := outcome.result(ctx, s.content, method.Meta, include)
+		if err != nil {
+			return err
+		}
+		if refs := resultReferences(value); refs != nil {
+			receipt.Refs = refs
+		}
+	}
+	if err := checkReceiptContent(ctx, s.content, receipt.Refs); errors.Is(err, protocol.ErrContentGone) {
+		lookup.Body = &protocol.CommandBody{State: protocol.BodyExpired, Refs: receipt.Refs}
+		return nil
+	} else if err != nil {
+		return err
 	}
 	lookup.Body = &protocol.CommandBody{State: "notRequested", Refs: receipt.Refs}
 	if include {

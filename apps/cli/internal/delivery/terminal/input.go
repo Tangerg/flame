@@ -386,7 +386,7 @@ func (a *app) handleEscape() bool {
 		}
 		return true
 	}
-	if a.runs.blocksAdmission() || a.operations.Active(inputPreparationOperation) {
+	if a.runs.conversation().Busy() || a.operations.Active(inputPreparationOperation) {
 		a.confirmation.Reset()
 		cancel := formatKeyBindings(a.keys.application, cancelRun, " or ")
 		label := "use " + cancel + " to cancel"
@@ -460,7 +460,7 @@ func (a *app) handleCancelGesture() {
 			return
 		}
 		label := "draft cleared"
-		if a.runs.blocksAdmission() {
+		if a.runs.conversation().Busy() {
 			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to cancel"
 		}
 		a.flashPrompt(label)

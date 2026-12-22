@@ -79,21 +79,21 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 		}
 		return evidence.Receipt
 	}
-	firstReceipt := observe("unconfirmed")
 	if result := r.Endpoint().Invoke(t.Context(), delivery.CommandsRetire, protocol.RetireCommandRequest{Key: lookup.Key}, protocol.CommandOptions{IdempotencyKey: "retirement-for-" + lookup.Key}); !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("dispatched command became eligible for retirement: %+v", result)
 	}
 	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
 
+	firstReceipt := observe("done")
 	hidden := r.must(delivery.CommandsGet, lookup, "").(*protocol.CommandLookup)
-	if hidden.Decision != nil || hidden.Body == nil || hidden.Body.State != "redacted" || !reflect.DeepEqual(firstReceipt, hidden.Receipt) {
+	if hidden.Outcome != "done" || hidden.Decision != nil || hidden.Body == nil || hidden.Body.State != "redacted" || !reflect.DeepEqual(firstReceipt, hidden.Receipt) {
 		t.Fatalf("disabled provider exposed its body: %+v", hidden)
 	}
 	if _, err := os.Stat(evidence); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("route read dispatched backend work: %v", err)
 	}
-	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
-		t.Fatalf("disabled owner settled an unconfirmed command: %+v", result)
+	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, options); !errors.Is(result.Failure, protocol.ErrPluginUnavailable) || errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
+		t.Fatalf("disabled owner replayed the payload or reopened its terminal decision: %+v", result)
 	}
 	retargeted := reviewRequest(t, replacement, reviewUpdateMethod, resolveReview)
 	if result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, retargeted, options); !errors.Is(result.Failure, protocol.ErrKeyConflict) {

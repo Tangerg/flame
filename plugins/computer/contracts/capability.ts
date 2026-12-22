@@ -174,6 +174,7 @@ const descriptor: CapabilityDescriptor = {
   reference: "flame.computer.v1",
   composition: "collection",
   scope: "installation",
+  snapshotStreams: [METHODS.watch],
   methods: [
     method(
       METHODS.read,

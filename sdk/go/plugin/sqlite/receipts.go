@@ -15,7 +15,8 @@ import (
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, business_input_json TEXT NOT NULL CHECK(json_valid(business_input_json)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))`
+const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, business_input_json TEXT NOT NULL CHECK(json_valid(business_input_json)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)));
+CREATE VIEW IF NOT EXISTS flame_receipts AS SELECT id,method,business_input_json AS input,NULL AS digest,reply FROM commands`
 
 var ErrCommandUnconfirmed = errors.New("managed plugin: command outcome is unconfirmed")
 
@@ -46,7 +47,12 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 		var zero R
 		return zero, errors.New("managed plugin: command preparation is required")
 	}
-	return command(ctx, db, method, id, admitted, classify, func(ctx context.Context) (CommandPlan[R], error) {
+	invocation, err := frame.NewCommandInvocation(id, method, admitted)
+	if err != nil {
+		var zero R
+		return zero, err
+	}
+	return Invoke(ctx, db, invocation, classify, func(ctx context.Context) (CommandPlan[R], error) {
 		var input P
 		if err := admitted.Decode(&input); err != nil {
 			return CommandPlan[R]{}, errors.Join(frame.ErrOutcomeUnknown, err)
@@ -55,14 +61,14 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 	})
 }
 
-func command[R any](ctx context.Context, db framesqlite.Database, method, id string, admitted framevalue.JSON, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
+// Invoke keeps the original Frame input for replay. A typed handler can
+// prepare from its own projection without encoding that projection as intent.
+func Invoke[R any](ctx context.Context, db framesqlite.Database, invocation frame.Invocation, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
 	var zero R
-	if err := validateCommandIdentity(db, method, id); err != nil {
-		return zero, err
+	if !db.Valid() || invocation.Kind() != frame.Command || prepare == nil {
+		return zero, errors.New("managed plugin: database, command invocation and preparation are required")
 	}
-	if err := admitted.Validate(); err != nil {
-		return zero, err
-	}
+	id, method, admitted := invocation.CommandID(), invocation.Member(), invocation.Input()
 	var reply string
 	err := db.RunIndependentTx(ctx, func(ctx context.Context) error {
 		connection := db.Executor(ctx)
@@ -130,7 +136,7 @@ func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig,
 	return pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: method,
 		Execute: func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
-			return command(ctx, db, invocation.Member(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context) (CommandPlan[R], error) {
+			return Invoke(ctx, db, invocation, classify, func(ctx context.Context) (CommandPlan[R], error) {
 				return prepare(ctx, input)
 			})
 		},
@@ -145,7 +151,7 @@ func CommandImplementation[P, R any](db framesqlite.Database, method frame.Typed
 		return frame.Implementation{}, errors.New("managed plugin: database, command method and command preparation are required")
 	}
 	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input P) (R, error) {
-		return command(ctx, db, definition.Name(), invocation.CommandID(), invocation.Input(), classify, func(ctx context.Context) (CommandPlan[R], error) {
+		return Invoke(ctx, db, invocation, classify, func(ctx context.Context) (CommandPlan[R], error) {
 			plan, err := prepare(ctx, input)
 			if err != nil {
 				return CommandPlan[R]{}, err

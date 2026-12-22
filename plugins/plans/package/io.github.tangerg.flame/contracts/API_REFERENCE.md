@@ -7,6 +7,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.plan-workflow/author.v1` | query | installation | Admit a complete checklist and issue its immutable version. |
 | `flame.plan-workflow/review.v1` | query | installation | Prepare the human review of one exact immutable plan. |
 
-Capability `flame.plan-workflow.v1` exposes the declared methods. The published contract digest is `a68f1211e6ab950da87cf1c4af8dd7cfbc81c6b166d958e276b3fad3d9bca471`.
+Capability `flame.plan-workflow.v1` exposes the declared methods. The published contract digest is `f33c5c9e843bf4ab6b4cada9deebafdc78b2e70519ec7c094b5363437113c3df`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

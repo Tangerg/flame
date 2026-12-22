@@ -1,9 +1,10 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "managedBackends": [
     {
       "id": "reviews",
       "runtime": "native",
+      "receiptDatabase": "reviews.db",
       "entry": "bin/reviews"
     }
   ],

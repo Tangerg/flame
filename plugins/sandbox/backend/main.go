@@ -8,17 +8,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, data string) (err error) {
-	db, err := openStore(ctx, filepath.Join(data, "sandbox.db"))
+func run(ctx context.Context, database string) (err error) {
+	db, err := openStore(ctx, database)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	unit, err := newUnit(db, filepath.Join(data, "scratch"))
+	unit, err := newUnit(db, filepath.Join(filepath.Dir(database), "scratch"))
 	if err != nil {
 		return err
 	}
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("sandbox", run) }
+func main() { backend.MainWithReceipts("sandbox", run) }

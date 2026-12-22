@@ -183,5 +183,12 @@ func actionToken(action protocol.Action) string {
 	}
 	return action.Condition.Token
 }
-func (c *Conversation) SteerCondition() string  { return actionToken(c.runs[c.runID].Actions.Steer) }
+
+func (c *Conversation) SteerCondition() string {
+	if c.runID == "" || c.Phase() != Running {
+		return ""
+	}
+	return actionToken(c.runs[c.runID].Actions.Steer)
+}
+
 func (c *Conversation) CancelCondition() string { return actionToken(c.runs[c.runID].Actions.Cancel) }

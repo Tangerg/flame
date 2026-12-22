@@ -27,6 +27,7 @@ import {
 } from "./npm-workspaces.mjs";
 
 const runtimeBindings = "sdk/go/protocol/runtime_capability.generated.go";
+const wireRevision = "sdk/go/protocol/version.generated.go";
 const wireValidator = "sdk/go/protocol/wire_constraints.generated.go";
 const wireEnumVocabulary = "sdk/go/protocol/wire_enums.generated.go";
 
@@ -41,11 +42,14 @@ async function generateRuntimeContract(repository, env) {
     // The previous bindings may reference request and reply types that no
     // longer exist. Only downstream generators consume the method catalog.
     const methods = join(temporary, "methods.go");
+    const revision = join(temporary, "revision.go");
+    await writeFile(revision, 'package protocol\nconst Version = ""\n');
     await writeFile(
       methods,
       'package protocol\nimport frame "github.com/Tangerg/frame/sdk/go"\nvar runtimeMethods []func() (frame.Method, error)\n',
     );
     const inputs = {
+      [join(sourceRoot, wireRevision)]: revision,
       [validator]: "",
       [join(sourceRoot, runtimeBindings)]: methods,
       [join(sourceRoot, "sdk/go/plugin/backend/unit.go")]: "",
@@ -54,6 +58,7 @@ async function generateRuntimeContract(repository, env) {
       overlay,
       JSON.stringify({
         Replace: {
+          [join(sourceRoot, wireRevision)]: revision,
           [validator]: "",
           [enumVocabulary]: "",
           [join(sourceRoot, runtimeBindings)]: "",
@@ -285,6 +290,10 @@ export async function checkGenerated() {
     await linkDependencies(scratch);
     run("git", ["init", "-q"], scratch);
     run("git", ["add", "--all"], scratch);
+    await writeFile(
+      join(scratch, wireRevision),
+      'package protocol\nconst Version = "stale-wire-revision"\n',
+    );
     await writeFile(
       join(scratch, wireValidator),
       "package protocol\n\nfunc (RemovedWireType) validateWire() error { return nil }\n",

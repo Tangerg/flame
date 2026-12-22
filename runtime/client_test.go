@@ -143,9 +143,23 @@ func TestRuntimeClients(t *testing.T) {
 		}
 		changed := upload
 		changed.Data = []byte("different content")
-		if _, err := remote.StageContent(t.Context(), changed); !errors.Is(err, protocol.ErrKeyConflict) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) {
-			t.Fatalf("changing upload bytes under one command key: %v", err)
+		assertRecorded := func(request protocol.Upload, want error) {
+			t.Helper()
+			_, err := remote.StageContent(t.Context(), request)
+			refusal, ok := errors.AsType[protocol.Failure](err)
+			if !errors.Is(err, want) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) ||
+				runtimeclient.RejectedBeforeDispatch(err) || !ok || !refusal.Recorded() {
+				t.Fatalf("expected a recorded upload refusal %v, got %v", want, err)
+			}
 		}
+		assertRecorded(changed, protocol.ErrKeyConflict)
+		retired := upload
+		retired.Key = "retired-before-staging"
+		options := protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fence-an-upload-before-staging"}
+		if _, err := rt.RetireCommand(t.Context(), protocol.RetireCommandRequest{Key: retired.Key}, options); err != nil {
+			t.Fatal(err)
+		}
+		assertRecorded(retired, protocol.ErrCommandRetired)
 		for _, read := range []func(context.Context, string) ([]byte, error){rt.ReadContent, remote.ReadContent} {
 			data, err := read(t.Context(), again.Value.Ref)
 			if err != nil || string(data) != "{}" {

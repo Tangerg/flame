@@ -3,65 +3,33 @@ package main
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"unicode/utf8"
-
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	frame "github.com/Tangerg/frame/sdk/go"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/filesystem"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/runtime/sqlite"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/jsonschema"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type store struct {
-	db          sqlite.Database
-	inputSchema jsonschema.Schema
+	db sqlite.Database
 }
 
-const maximumInvocationIDBytes = 256
-
-func validateInvocationID(id string) error {
-	if id == "" || len(id) > maximumInvocationIDBytes || !utf8.ValidString(id) {
-		return errors.New("reviews: bounded invocation identity is required")
-	}
-	return nil
-}
-
-func openStore(ctx context.Context, directory string) (_ *store, err error) {
-	if !filepath.IsAbs(directory) {
-		return nil, errors.New("reviews: data directory must be absolute")
-	}
-	inputSchema, err := jsonschema.For[reviews.Update]()
-	if err != nil {
-		return nil, fmt.Errorf("reviews: input schema: %w", err)
-	}
-	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
-		return nil, err
-	}
+func openStore(ctx context.Context, path string) (*store, error) {
 	statements := []string{fmt.Sprintf(`CREATE TABLE IF NOT EXISTS reviews (
  id TEXT PRIMARY KEY CHECK (id = '%s'),
  title TEXT NOT NULL CHECK (length(title) > 0),
  status TEXT NOT NULL CHECK (status IN ('%s', '%s')),
  revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND %d)
-)`, reviews.ExampleReviewID, reviews.Open, reviews.Resolved, int64(exactint.Maximum)), `CREATE TABLE IF NOT EXISTS invocations (
- id TEXT PRIMARY KEY,
- input_json TEXT NOT NULL CHECK(json_valid(input_json)),
- result BLOB NOT NULL
-)`, fmt.Sprintf(`INSERT INTO reviews VALUES ('%s', 'Inspect the plugin ownership boundary', '%s', 1)`, reviews.ExampleReviewID, reviews.Open)}
-	db, err := sqlite.OpenSchema(ctx, filepath.Join(directory, "reviews.sqlite"), statements)
+)`, reviews.ExampleReviewID, reviews.Open, reviews.Resolved, int64(exactint.Maximum)), pluginstorage.CommandsSchema, fmt.Sprintf(`INSERT INTO reviews VALUES ('%s', 'Inspect the plugin ownership boundary', '%s', 1)`, reviews.ExampleReviewID, reviews.Open)}
+	db, err := sqlite.OpenSchema(ctx, path, statements)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("reviews: open private database: %w", err), db.Close())
 	}
-	return &store{db: db, inputSchema: inputSchema}, nil
+	return &store{db: db}, nil
 }
 
 func (s *store) Close() error { return s.db.Close() }
@@ -80,108 +48,29 @@ func (s *store) list(ctx context.Context) ([]reviews.Snapshot, error) {
 	return []reviews.Snapshot{review.snapshot()}, nil
 }
 
-func (s *store) receipt(ctx context.Context, request pluginsdk.ReceiptRequest, updateMethod string) (pluginsdk.Receipt, error) {
-	if err := validateInvocationID(string(request.ID)); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	if request.Method != updateMethod {
-		return pluginsdk.Receipt{}, errors.New("reviews: receipt method conflicts")
-	}
-	var arguments, encoded []byte
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT input_json, result FROM invocations WHERE id = ?`, request.ID).Scan(&arguments, &encoded)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return pluginsdk.Receipt{}, nil
-	}
-	if err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	admitted, err := framevalue.ParseJSON(arguments)
-	if err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	if _, err := s.decodeUpdate(admitted); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	if admitted.Digest() != request.InputDigest {
-		return pluginsdk.Receipt{}, errors.New("reviews: receipt input conflicts")
-	}
-	var result reviews.UpdateResult
-	if err := json.Unmarshal(encoded, &result, json.RejectUnknownMembers(true)); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	if err := result.Validate(); err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	reply, err := pluginsdk.EncodeReply(result, nil, nil)
-	if err != nil {
-		return pluginsdk.Receipt{}, err
-	}
-	return pluginsdk.Receipt{Reply: reply.JSON().Bytes()}, nil
-}
-
-func (s *store) decodeUpdate(admitted framevalue.JSON) (reviews.Update, error) {
-	wire, err := pluginsdk.WireInput[reviews.Update](admitted)
-	if err != nil {
-		return reviews.Update{}, err
-	}
-	if err := s.inputSchema.Validate(wire.Bytes()); err != nil {
-		return reviews.Update{}, err
-	}
-	var input reviews.Update
-	err = wire.Decode(&input)
-	return input, err
-}
-
-func (s *store) update(ctx context.Context, invocationID string, admitted framevalue.JSON, input reviews.Update) (_ reviews.UpdateResult, err error) {
-	if err := validateInvocationID(invocationID); err != nil {
-		return reviews.UpdateResult{}, err
-	}
-	arguments := admitted.String()
-	var result reviews.UpdateResult
-	err = s.db.RunIndependentTx(ctx, func(ctx context.Context) error {
-		connection := s.db.Executor(ctx)
-		var previousArguments string
-		var encoded []byte
-		err := connection.QueryRowContext(ctx, `SELECT input_json, result FROM invocations WHERE id = ?`, invocationID).Scan(&previousArguments, &encoded)
-		if err == nil {
-			if previousArguments != arguments {
-				result = reviews.UpdateResult{Type: reviews.IdentityConflict}
-				return nil
-			}
-			if err := json.Unmarshal(encoded, &result, json.RejectUnknownMembers(true)); err != nil {
-				return err
-			}
-			return result.Validate()
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
+func (s *store) update(ctx context.Context, command frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
+	result, err := pluginstorage.Invoke(ctx, s.db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[reviews.UpdateResult], error) {
+		var decision reviews.UpdateResult
 		if err := s.db.Read(ctx, func(reader sqlite.Reader) error {
 			var err error
-			result, err = decideUpdate(ctx, reader, input)
+			decision, err = decideUpdate(ctx, reader, input)
 			return err
 		}); err != nil {
+			return pluginstorage.CommandPlan[reviews.UpdateResult]{}, err
+		}
+		if decision.Type != reviews.Updated {
+			return pluginstorage.NewCommandPlan(decision, nil)
+		}
+		return pluginstorage.NewCommandPlan(decision, func(ctx context.Context) error {
+			snapshot := decision.Review
+			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE reviews SET status = ?, revision = ? WHERE id = ?`, snapshot.Status, snapshot.Revision, snapshot.ID)
 			return err
-		}
-		encoded, err = json.Marshal(result)
-		if err != nil {
-			return err
-		}
-		if result.Type == reviews.Updated {
-			snapshot := result.Review
-			if _, err := connection.ExecContext(ctx, `UPDATE reviews SET status = ?, revision = ? WHERE id = ?`, snapshot.Status, snapshot.Revision, snapshot.ID); err != nil {
-				return err
-			}
-		}
-		_, err = connection.ExecContext(ctx, `INSERT INTO invocations VALUES (?, ?, ?)`, invocationID, arguments, encoded)
-		return err
+		})
 	})
-	if err != nil {
-		return reviews.UpdateResult{}, errors.Join(frame.ErrOutcomeUnknown, err)
+	if refusal, ok := frame.RefusalOf(err); ok && errors.Is(refusal, frame.ErrConflict) {
+		return reviews.UpdateResult{Type: reviews.IdentityConflict}, nil
 	}
-	return result, nil
+	return result, err
 }
 
 func decideUpdate(ctx context.Context, reader sqlite.Reader, input reviews.Update) (reviews.UpdateResult, error) {

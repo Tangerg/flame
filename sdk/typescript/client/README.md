@@ -101,6 +101,9 @@ first checks the original receipt. `client.content.pending()` lists unresolved
 identities. Preserve the original bytes outside the journal. The transport checks the scope, revision
 and digest on the response. Downloading a reference is subject to expiry
 even when its receipt remains readable.
+A verified HTTP refusal with `recorded: true` settles the command. An
+unrecorded refusal only describes the current attempt. A processing timeout
+or a missing acknowledgement keeps the original key pending.
 
 ## Control approvals and Plan mode
 

@@ -88,6 +88,16 @@ confirmed, the owner fences all new statements and transactions before closing
 the original connection. Reopening and reading the original durable evidence
 establishes whether a lost commit succeeded.
 
+A trusted backend declaring `receiptDatabase` opens the path from
+`receiptDatabase(process.env)`. Include `...receiptView("commands")` in
+the schema for command rows with `id`, `method`, `digest` and `reply`.
+For a shared table with a `kind` column use `receiptView("commandsAndTools")`
+to exclude Tool receipts. This view lets the host verify the original
+decision after withdrawal without activation or a second receipt store.
+
+List streaming queries that start each subscription with a full snapshot
+in the descriptor's `snapshotStreams`. This promise participates in identity.
+
 Build with the compiler provided by the Flame authoring project:
 
 ```js

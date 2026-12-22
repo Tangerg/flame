@@ -51,6 +51,7 @@ type openrpcMethod struct {
 	Features     []string        `json:"x-flame-features,omitempty"`
 	Capabilities []capabilityRow `json:"x-flame-capabilityRules,omitempty"`
 	StreamEvent  *wiregen.Schema `json:"x-flame-streamEvent,omitzero"`
+	Topics       []topicEntry    `json:"x-flame-invalidationTopics,omitempty"`
 
 	RequestFrame *wiregen.Schema `json:"x-flame-requestFrame"`
 }
@@ -72,12 +73,11 @@ type openrpcError struct {
 	Recovery protocol.Recovery `json:"x-flame-recovery"`
 }
 
-func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet) openrpcDocument {
+func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet, topics []topicEntry) openrpcDocument {
 	document := openrpcDocument{
 		OpenRPC: openrpcVersion,
 		Info: openrpcInfo{
 			Title:       "Flame Runtime Protocol",
-			Version:     protocol.Version,
 			Description: "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures.",
 		},
 	}
@@ -87,7 +87,11 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 		}
 	}
 	for _, meta := range registry.Metas() {
-		document.Methods = append(document.Methods, openrpcMethodFor(meta, set))
+		method := openrpcMethodFor(meta, set)
+		if meta.Name == delivery.RuntimeWatch {
+			method.Topics = topics
+		}
+		document.Methods = append(document.Methods, method)
 	}
 	for _, notification := range shapes.Notifications() {
 		document.Notifications = append(document.Notifications, openrpcNotification{

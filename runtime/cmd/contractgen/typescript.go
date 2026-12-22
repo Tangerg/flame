@@ -34,10 +34,10 @@ type tsTypes struct {
 	set *schemaSet
 }
 
-func newTypeScript(set *schemaSet, notifications []string) string {
+func newTypeScript(set *schemaSet, notifications []string, revision string) string {
 	emitter := &tsEmitter{tsTypes: tsTypes{set: set, TypeScript: wiregen.NewTypeScript(set.defs)}}
 	emitter.header()
-	emitter.protocolVersion()
+	emitter.protocolVersion(revision)
 	emitter.httpEndpoints()
 	emitter.httpHeaders()
 	emitter.problemCodes()
@@ -205,9 +205,9 @@ func (t *tsEmitter) header() {
 	t.line("")
 }
 
-func (t *tsEmitter) protocolVersion() {
+func (t *tsEmitter) protocolVersion(revision string) {
 	t.line("// The wire version this runtime serves; a client states it in request metadata.")
-	t.line("export const PROTOCOL_VERSION = %s;", wiregen.Literal(protocol.Version))
+	t.line("export const PROTOCOL_VERSION = %s;", wiregen.Literal(revision))
 	t.line("")
 	t.line("export const ARCHIVE_REVISION = %s;", wiregen.Literal(protocol.ArchiveRevision))
 	t.line("export const TRAJECTORY_REVISION = %s;", wiregen.Literal(protocol.TrajectoryRevision))

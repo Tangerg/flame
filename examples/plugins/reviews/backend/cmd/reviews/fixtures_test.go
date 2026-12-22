@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -16,7 +18,10 @@ import (
 
 func openTestStore(t *testing.T, directory string) *store {
 	t.Helper()
-	store, err := openStore(t.Context(), directory)
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	store, err := openStore(t.Context(), filepath.Join(directory, "fixture.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,8 @@ import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersis
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
+import { useAgentInputAvailability } from "@/features/agent/public/input";
+import { describeFailureCode } from "@/lib/rpcErrors";
 import { useCallback, useId, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 export function Composer({
@@ -37,10 +39,11 @@ export function Composer({
   const rejectingModel = model?.rejectsInput("image") ? model : undefined;
   const hasImages = composer.useHasImages();
   const warningId = useId();
-  const imageWarning =
+  const { allowed: agentCanSend, reason } = useAgentInputAvailability();
+  const warning =
     rejectingModel && hasImages
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
-      : undefined;
+      : (describeFailureCode(reason) ?? reason);
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -108,9 +111,10 @@ export function Composer({
           surface: surfaceRef,
           input: inputRef,
           offerStarters: initial && !draftLoading,
+          agentCanSend,
           acceptsImages,
           rejectsImages: Boolean(rejectingModel),
-          warningId: rejectingModel && hasImages ? warningId : undefined,
+          warningId: warning ? warningId : undefined,
         }}
       >
         {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
@@ -139,8 +143,8 @@ export function Composer({
           )}
           <ComposerAttachments parts={after} {...attachmentActions} />
         </div>
-        <div id={warningId} role="status" {...stylex.props(composerStyles.imageNotice)}>
-          {imageWarning}
+        <div id={warningId} role="status" {...stylex.props(composerStyles.warning)}>
+          {warning}
         </div>
         <AgentComposerFooter
           ref={footerRef}

@@ -43,7 +43,7 @@ export const composerStyles = stylex.create({
     marginInlineEnd: space.s2,
     whiteSpace: "nowrap",
   },
-  imageNotice: {
+  warning: {
     flexShrink: 0,
     paddingInlineStart: "var(--composer-editor-start)",
     paddingInlineEnd: "var(--composer-editor-end)",

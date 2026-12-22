@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"time"
 
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -16,8 +15,8 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func run(ctx context.Context, data string) (returned error) {
-	db, err := sqlite.OpenSchema(ctx, filepath.Join(data, "external-servers.db"), []string{entriesSchema, attemptsSchema, pluginstorage.CommandsSchema})
+func run(ctx context.Context, database string) (returned error) {
+	db, err := sqlite.OpenSchema(ctx, database, []string{entriesSchema, attemptsSchema, pluginstorage.CommandsSchema})
 	if err != nil {
 		return err
 	}
@@ -66,4 +65,4 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 	}, nil
 }
 
-func main() { backend.Main("external MCP connector", run) }
+func main() { backend.MainWithReceipts("external MCP connector", run) }

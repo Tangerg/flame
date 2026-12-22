@@ -418,7 +418,7 @@
       "target": "installation"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "flame.usage-reports.v3",
   "scope": "installation"
 }

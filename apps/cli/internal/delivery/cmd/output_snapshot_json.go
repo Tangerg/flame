@@ -27,15 +27,15 @@ type sessionFrame struct {
 	ID                   string         `json:"id"`
 	Title                string         `json:"title"`
 	Status               string         `json:"status"`
-	Provider             string         `json:"provider"`
+	Provider             string         `json:"provider,omitzero"`
 	Model                string         `json:"model,omitzero"`
 	ReasoningEffort      string         `json:"reasoningEffort,omitzero"`
 	Workspace            workspaceFrame `json:"workspace"`
 	CreatedAt            time.Time      `json:"createdAt,omitzero"`
 	UpdatedAt            time.Time      `json:"updatedAt,omitzero"`
-	DefaultsVersion      string         `json:"defaultsVersion"`
+	DefaultsVersion      string         `json:"defaultsVersion,omitzero"`
 	DefaultMaxModelCalls int64          `json:"defaultMaxModelCalls,omitzero"`
-	PreferencesVersion   string         `json:"preferencesVersion"`
+	PreferencesVersion   string         `json:"preferencesVersion,omitzero"`
 	Favorite             bool           `json:"favorite,omitzero"`
 	Version              string         `json:"version"`
 }
@@ -60,9 +60,11 @@ type runJSONFrame struct {
 	CreatedAt        time.Time `json:"createdAt,omitzero"`
 	FinishedAt       time.Time `json:"finishedAt,omitzero"`
 
-	ContextTokens int64        `json:"contextTokens,omitzero"`
-	Outcome       *outcomeJSON `json:"outcome,omitzero"`
-	Usage         usageJSON    `json:"usage"`
+	Stopping      bool                  `json:"stopping"`
+	Recovering    bool                  `json:"recovering"`
+	ContextTokens string                `json:"contextTokens,omitzero"`
+	Outcome       *conversation.Outcome `json:"outcome,omitzero"`
+	Usage         *usageJSON            `json:"usage,omitzero"`
 }
 
 type planSnapshotFrame struct {
@@ -145,12 +147,12 @@ func encodeRun(run conversation.Run) runJSONFrame {
 		SpawnedByBlockID: run.Lineage.SpawnedByBlockID(),
 		ParentRunID:      run.Lineage.ParentRunID(), RootRunID: run.Lineage.RootRunID(),
 		Provider: run.Provider, Model: run.Model, ReasoningEffort: run.ReasoningEffort,
-		Status:    string(run.Status),
+		Status: string(run.Status), Stopping: run.Stopping, Recovering: run.Recovering,
 		CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
-		ContextTokens: run.ContextTokens, Usage: *encodeUsage(run.Usage),
+		ContextTokens: run.ContextTokens, Usage: encodeUsage(run.Usage),
 	}
 	if run.Status == protocol.RunStatusFinished {
-		encoded.Outcome = encodeOutcome(run.Outcome)
+		encoded.Outcome = new(run.Outcome.Clone())
 	}
 	return encoded
 }

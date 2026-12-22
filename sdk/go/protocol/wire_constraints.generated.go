@@ -46,7 +46,7 @@ func (w WatchShellRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (s StopShellRequest) validateWire(object wireObject) []FieldError {
+func (s ShellKey) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", s.SessionID),
@@ -344,6 +344,9 @@ func (u UpdateProjectRequest) validateWire(object wireObject) []FieldError {
 			nonEmptyText("name", *u.Name),
 		)
 	}
+	violations.add(
+		requiredAnyWhen(true, []string{"name", "instructions", "archived"}, object),
+	)
 	return violations
 }
 
@@ -2968,15 +2971,6 @@ func (p PluginReply) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "command"), "value", object),
 		forbiddenWhen(object.equals("kind", "command"), "failure", object),
 		forbiddenWhen(object.present("value"), "failure", object),
-	)
-	return violations
-}
-
-func (s ShellKey) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", s.SessionID),
-		nonEmptyText("shellId", s.ShellID),
 	)
 	return violations
 }

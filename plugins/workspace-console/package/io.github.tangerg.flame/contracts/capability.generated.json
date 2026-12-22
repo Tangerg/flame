@@ -50,7 +50,7 @@
       "target": "installation"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "flame.workspace-console.v1",
   "scope": "installation"
 }

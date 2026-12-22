@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -134,10 +133,10 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
 	installParkCommitGate(t, home)
-	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
+	competing := commandReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
 	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
-		IdempotencyStore: cancellationReservationGate{competing, activeRootCancelKey, reserved, continueCancellation},
+		IdempotencyStore: commandReservationGate{competing, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
 	if err != nil {
@@ -208,7 +207,7 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 
 	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
-		IdempotencyStore: cancellationReservationGate{stores.Idempotency, activeRootCancelKey, reserved, continueCancellation},
+		IdempotencyStore: commandReservationGate{stores.Idempotency, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
 	if err != nil {
@@ -248,22 +247,6 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	if replay := endpoint.Invoke(ctx, delivery.RunsCancel, original, originalKey); !errors.Is(replay.Failure, protocol.ErrRunNotCancellable) {
 		t.Fatalf("the original refusal did not replay: %+v", replay)
 	}
-}
-
-type cancellationReservationGate struct {
-	operation.ReplayStore
-	key      string
-	reserved chan<- struct{}
-	proceed  <-chan struct{}
-}
-
-func (g cancellationReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
-	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner)
-	if err == nil && claimed && claim.Key == g.key {
-		close(g.reserved)
-		<-g.proceed
-	}
-	return record, claimed, err
 }
 
 func registerParkCommitGate(t *testing.T) (<-chan struct{}, func()) {

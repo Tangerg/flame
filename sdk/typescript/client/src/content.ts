@@ -3,6 +3,7 @@ import {
   createMutationPromise,
   MutationLookupError,
   mutationSettlementIsUnknown,
+  refusalRegistration,
 } from "./mutation";
 import type { DispatchPhase } from "./durableMutationJournal";
 import type { MutationJournal } from "./mutationJournal";
@@ -70,7 +71,8 @@ export function contentClient(
             } catch (error) {
               if (
                 (phase === undefined && delivery === "reserved") ||
-                (phase === "initial" && error instanceof RpcTransportError) ||
+                (error instanceof RpcTransportError &&
+                  (phase === "initial" || refusalRegistration(error) === true)) ||
                 mutationSettlementIsUnknown(error)
               )
                 throw error;

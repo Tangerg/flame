@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -13,34 +14,41 @@ import (
 type Resource string
 
 const (
-	Resync        Resource = "resync"
-	Plugins       Resource = "plugins"
-	Sessions      Resource = "sessions"
-	View          Resource = "view"
-	Runs          Resource = "runs"
-	Interrupts    Resource = "interrupts"
-	Goals         Resource = "goals"
-	Plan          Resource = "plan"
-	PluginData    Resource = "pluginData"
-	Hooks         Resource = "hooks"
-	Skills        Resource = "skills"
-	MCP           Resource = "mcp"
-	Models        Resource = "models"
-	Approvals     Resource = "approvals"
-	Projects      Resource = "projects"
-	TaskWorktrees Resource = "taskWorktrees"
-	Settings      Resource = "settings"
-	Usage         Resource = "usage"
-	Feedback      Resource = "feedback"
-	Background    Resource = "background"
-	Components    Resource = "components"
+	Resync         Resource = "resync"
+	Plugins        Resource = "plugins"
+	Sessions       Resource = "sessions"
+	View           Resource = "view"
+	Runs           Resource = "runs"
+	Interrupts     Resource = "interrupts"
+	Goals          Resource = "goals"
+	Plan           Resource = "plan"
+	PluginData     Resource = "pluginData"
+	Hooks          Resource = "hooks"
+	Skills         Resource = "skills"
+	MCP            Resource = "mcp"
+	Models         Resource = "models"
+	Approvals      Resource = "approvals"
+	Projects       Resource = "projects"
+	TaskWorktrees  Resource = "taskWorktrees"
+	Settings       Resource = "settings"
+	Usage          Resource = "usage"
+	Feedback       Resource = "feedback"
+	Background     Resource = "background"
+	Components     Resource = "components"
+	Shells         Resource = "shells"
+	WorkspaceFiles Resource = "workspaceFiles"
 )
 
+// Resources lists data changes. Resync is a gap in observation, independent
+// of which of these resources changed.
+func Resources() []Resource {
+	return []Resource{Plugins, Sessions, View, Runs, Interrupts, Goals, Plan,
+		PluginData, Hooks, Skills, MCP, Models, Approvals, Projects, TaskWorktrees,
+		Settings, Usage, Feedback, Background, Components, Shells, WorkspaceFiles}
+}
+
 func (r Resource) Valid() bool {
-	return r == Plugins || r == Resync || r == Sessions || r == View || r == Runs || r == Interrupts ||
-		r == Goals || r == Plan || r == PluginData ||
-		r == Hooks || r == Skills || r == MCP || r == Models ||
-		r == Approvals || r == Projects || r == TaskWorktrees || r == Settings || r == Usage || r == Feedback || r == Background || r == Components
+	return r == Resync || slices.Contains(Resources(), r)
 }
 
 func (r Resource) String() string {
@@ -50,7 +58,19 @@ func (r Resource) String() string {
 	return string(r)
 }
 
+// Previous membership can invalidate a filtered list after a move or removal.
+// It never authorizes disclosure of the Session at its new location.
+type SessionScope struct {
+	ProjectID   identity.ProjectID
+	WorkspaceID string
+}
+
+func ScopeOf(s session.Session) SessionScope {
+	return SessionScope{ProjectID: s.Project(), WorkspaceID: s.Workspace().ID()}
+}
+
 type Notice struct {
+	Previous   SessionScope
 	ProjectID  identity.ProjectID
 	Resource   Resource
 	SessionIDs []identity.SessionID

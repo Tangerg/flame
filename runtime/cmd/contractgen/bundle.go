@@ -65,9 +65,8 @@ func walkWireTypes(registry *delivery.Registry, shapes *dispatch.Shapes) *schema
 
 func newBundle(set *schemaSet) bundle {
 	return bundle{
-		Schema:  wiregen.SchemaDialect,
-		Title:   "Flame Runtime Protocol wire types",
-		Version: protocol.Version,
-		Defs:    set.Definitions(),
+		Schema: wiregen.SchemaDialect,
+		Title:  "Flame Runtime Protocol wire types",
+		Defs:   set.Definitions(),
 	}
 }

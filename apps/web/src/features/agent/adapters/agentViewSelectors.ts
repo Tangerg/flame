@@ -1,3 +1,4 @@
+import { selectInputTarget } from "../application/input/inputTarget";
 import { withSessionPreviews } from "./sessionPreviews";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -19,7 +20,6 @@ import {
 } from "@/features/agent/application/conversation/transcriptRows";
 import {
   type AgentProjectionMaterial,
-  type SendAgentInputAction,
   type StopCurrentRootRunAction,
 } from "@/features/agent/application/session/sessionAccess";
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
@@ -108,15 +108,14 @@ export function createAgentViewSelectors(
     );
   }
 
-  function useAgentAction(kind: "stop"): StopCurrentRootRunAction | null;
-
-  function useAgentAction(kind: "send"): SendAgentInputAction | null;
-
-  function useAgentAction(
-    kind: "stop" | "send",
-  ): StopCurrentRootRunAction | SendAgentInputAction | null {
+  function useStopAction(): StopCurrentRootRunAction | null {
     const sessionId = navigation.use((location) => location.session);
-    return useAgentStore((state) => state.sessions[sessionId]?.actions?.[kind] ?? null);
+    return useAgentStore((state) => state.sessions[sessionId]?.actions?.stop ?? null);
+  }
+
+  function useInputTarget() {
+    const sessionId = navigation.use((location) => location.session);
+    return useAgentStore(useShallow((state) => selectInputTarget(state.sessions[sessionId])));
   }
 
   function useRootNarrativeMessages(): Message[] {
@@ -193,7 +192,8 @@ export function createAgentViewSelectors(
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
-    useAgentAction,
+    useStopAction,
+    useInputTarget,
     useRootNarrativeMessages,
     useSteerInputs,
     useTranscriptRows,

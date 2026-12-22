@@ -1,7 +1,40 @@
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
+import { promisify } from "node:util";
 import type { Session } from "@flame/runtime-client/wire";
 
 import { asSessionId, type Archive, type FlameClient } from "@flame/runtime-client";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
+
+export async function installTestPackage(client: FlameClient, directory: string) {
+  const archive = directory + ".zip";
+  await promisify(execFile)(
+    "go",
+    [
+      "run",
+      "./cmd/pluginpack",
+      "-source",
+      directory,
+      "-archive",
+      archive,
+      "-os",
+      process.platform,
+      "-arch",
+      process.arch === "x64" ? "amd64" : process.arch,
+    ],
+    { cwd: resolve(import.meta.dirname, "../../../../../runtime") },
+  );
+  const { value } = await client.content.stage({
+    purpose: "package",
+    mediaType: "application/zip",
+    name: basename(archive),
+    data: await readFile(archive),
+  });
+  return client.plugins.install({
+    source: { kind: "upload", ref: value.ref, sha256: value.sha256 },
+  });
+}
 
 export const pixel = {
   mime: "image/png",

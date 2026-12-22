@@ -92,7 +92,7 @@ each assembled in a staging directory before publication.
 Owner checks can be run directly, for example `go test ./runtime/...` or
 `npm run typecheck --workspace @flame/web`. Use `npm ci` only at the root, then
 `make setup`/`make generate` for prerequisites. Do not create package-local
-locks or install graphs. `make check-generated` seeds stale Go wire enums,
+locks or install graphs. `make check-generated` seeds a stale RPC revision, Go wire enums,
 validators, backend method names and a discovery sample version in a disposable copy. It
 reruns generation and checks for added, deleted and changed outputs.
 
@@ -101,8 +101,11 @@ Runtime wire/schema/methods, SDK sample copies and plugin contracts are generate
 projections. Component ESM is a build product: each release build compiles it from
 source, and `npm run lab` compiles the copies the UI lab imports. Runtime owns the raw canonical JSON
 samples in `runtime/contract/samples`.
-Generation refreshes the version in samples that carry it from
-`protocol.Version` before publishing the SDK copies.
+The Runtime contract generator computes the sole accepted RPC revision from
+the unversioned wire schema, method and event catalog, OpenRPC document and
+HTTP contract. A change to a behavioral promise without a schema change must
+be expressed in its system invariant. Regenerate the Go and TypeScript SDKs,
+samples, and discovery metadata together. Never assign a revision by hand.
 SDK generation binds closed wire enums to their typed Go constants first.
 The build runs the compiled Runtime contract generator in a scratch directory
 with Go module lookup disabled. The backend SDK then generates the Node

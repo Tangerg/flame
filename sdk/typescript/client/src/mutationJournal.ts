@@ -25,6 +25,7 @@ import {
   type MutationConfirmation,
 } from "./mutationJournalErrors";
 import {
+  isUnrecordedRefusal,
   MutationLookupError,
   mutationHandle,
   mutationSettlementIsUnknown,
@@ -35,8 +36,8 @@ import {
   isErrorType,
   OperationFailure,
   RpcCancellationError,
-  RpcError,
-  RpcTransportError,
+  type RpcError,
+  type RpcTransportError,
 } from "./errors";
 import type { PluginDeliveryMethod } from "./request";
 import { canonicalJSON, cloneJSON } from "@frame/sdk/json";
@@ -590,10 +591,7 @@ export class MutationJournal {
             finish({ type: "canceled" });
           } else if (mutationSettlementIsUnknown(error) || error instanceof MutationJournalError) {
             finish({ type: "unresolved" });
-          } else if (
-            (error instanceof RpcError && error.data.recorded === false) ||
-            error instanceof RpcTransportError
-          ) {
+          } else if (isUnrecordedRefusal(error)) {
             finish({ type: "unrecordedRefusal", error });
           } else {
             finish({ type: "confirmed", confirmation: { type: "refused", error } });

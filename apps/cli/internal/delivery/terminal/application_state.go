@@ -52,6 +52,22 @@ func (e *executionState) cancelTarget() string {
 	return ""
 }
 
+type promptActions struct {
+	deferred, active, preparing, canSteer bool
+}
+
+// A terminal snapshot can arrive before the watch closes or the session
+// refresh settles. Accept drafts into the queue throughout that interval.
+func (r *runs) promptActions() promptActions {
+	current := r.conversation()
+	return promptActions{
+		deferred:  r.runAdmissionBlocked(),
+		active:    current.Busy(),
+		preparing: r.tasks.operations.Active(inputPreparationOperation),
+		canSteer:  current.SteerCondition() != "",
+	}
+}
+
 func (r *runs) runAdmissionBlocked() bool {
 	return r.blocksAdmission() || r.runtimeChangeBlocksRunAdmission()
 }

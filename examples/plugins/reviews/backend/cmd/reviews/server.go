@@ -11,6 +11,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -63,9 +64,7 @@ func newUnit(store *store) (backend.Unit, error) {
 				Contributions: map[string][]frame.Implementation{contribution: implementations},
 				ToolSummary:   toolSummary,
 				Tools:         tools,
-				Receipts: func(ctx context.Context, request pluginsdk.ReceiptRequest) (pluginsdk.Receipt, error) {
-					return store.receipt(ctx, request, contracts.Update.Method().Name())
-				},
+				Receipts:      pluginstorage.Receipts(store.db),
 			}, nil
 		},
 	}, nil
@@ -136,7 +135,7 @@ func (s reviewService) modelTools() ([]tool.Tool, error) {
 	}, pluginsdk.ToolCommand[reviews.Update, reviews.UpdateResult]{
 		Method: method.Name(),
 		Execute: func(ctx context.Context, command frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
-			return modelUpdate(s.store.update(ctx, command.CommandID(), command.Input(), input))
+			return modelUpdate(s.store.update(ctx, command, input))
 		},
 		DecodeReply: func(reply []byte) (reviews.UpdateResult, error) {
 			return modelUpdate(pluginsdk.DecodeReply[reviews.UpdateResult](reply))
@@ -159,7 +158,7 @@ func (s reviewService) implementations() ([]frame.Implementation, error) {
 		return s.read(ctx)
 	})
 	update, updateErr := s.contracts.Update.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
-		return s.store.update(ctx, invocation.CommandID(), invocation.Input(), input)
+		return s.store.update(ctx, invocation, input)
 	})
 	analyze, analyzeErr := s.contracts.Analyzers.ImplementQuery(func(ctx context.Context, _ struct{}) (reviews.Analysis, error) {
 		return s.analyze(ctx)

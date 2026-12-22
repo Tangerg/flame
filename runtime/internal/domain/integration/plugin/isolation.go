@@ -13,6 +13,9 @@ func (d Declaration) validateIsolation() error {
 		return fmt.Errorf("%w: isolated release requires one native backend and at least one contribution", ErrInvalid)
 	}
 	server := d.Servers[0]
+	if server.ReceiptDatabase != "" {
+		return fmt.Errorf("%w: an isolated backend cannot export a local database", ErrInvalid)
+	}
 	if server.Runtime != Native {
 		return fmt.Errorf("%w: isolated backend requires a packaged executable and a host-owned environment", ErrInvalid)
 	}

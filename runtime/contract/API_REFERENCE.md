@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.4` · 133 methods
+Protocol `flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1` · 133 methods
 
 ## Methods
 
@@ -44,7 +44,7 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `projects.update` | command | unary | ownerRuntime | none | — | — | `not_found`, `version_conflict` |
 | `invocations.attempts` | query | unary | none | cursor | — | — | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `invocations.list` | query | unary | none | cursor | — | — | `not_found`, `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
-| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked` |
+| `runs.start` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `condition_stale`, `capability_unavailable`, `session_busy`, `effect_unresolved`, `workspace_unavailable`, `isolation_unavailable`, `model_unavailable`, `input_invalid`, `binding_invalid`, `budget_exceeded`, `trigger_blocked` |
 | `runs.respond` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `preview_changed`, `preview_expired`, `run_finished`, `run_stopping`, `answers_incomplete`, `answer_invalid`, `request_closed`, `proposal_changed`, `rule_conflict`, `input_invalid`, `condition_stale` |
 | `runs.cancel` | command | unary | ownerRuntime | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_not_cancellable`, `condition_stale` |
 | `runs.steer` | command | unary | ownerRun | none | — | — | `not_found`, `history_changed`, `capability_unavailable`, `run_waiting`, `run_finished`, `run_stopping`, `input_invalid`, `condition_stale` |
@@ -97,13 +97,13 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `host.openRealm` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
 | `host.acquire` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `component_invalid`, `binding_stale`, `capability_unavailable` |
 | `host.seal` | command | unary | ownerRuntime | none | — | `plugins` | `realm_invalid`, `recovery_required`, `capability_unavailable` |
-| `plugins.stream` | extension | stream | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `not_found`, `capability_unavailable` |
+| `plugins.stream` | extension | stream | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `result_unavailable`, `not_found`, `capability_unavailable` |
 | `host.invalidate` | command | unary | ownerRuntime | none | — | `plugins` | `binding_stale`, `capability_unavailable` |
 | `plugins.asset` | query | unary | none | none | — | `plugins` | `release_unavailable`, `asset_forbidden`, `binding_stale`, `capability_unavailable` |
 | `plugins.locale` | query | unary | none | none | — | `plugins` | `locale_missing`, `release_unavailable`, `capability_unavailable` |
 | `bindings.point` | query | unary | none | none | — | `plugins` | `target_invalid`, `source_changed`, `contract_invalid`, `capability_unavailable` |
 | `bindings.resolve` | query | unary | none | none | — | `plugins` | `source_changed`, `contract_invalid`, `capability_unavailable` |
-| `plugins.call` | extension | unary | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `not_found`, `capability_unavailable` |
+| `plugins.call` | extension | unary | ownerPlugin | none | — | `plugins` | `source_changed`, `binding_stale`, `target_invalid`, `operation_unknown`, `contract_invalid`, `plugin_refused`, `plugin_unavailable`, `result_unavailable`, `not_found`, `capability_unavailable` |
 | `bindings.roles` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `bindings.choose` | command | unary | ownerRuntime | none | — | `plugins` | `source_changed`, `role_invalid`, `dependency_missing`, `capability_unavailable`, `version_conflict` |
 | `bindings.compositions` | query | unary | none | cursor | — | `plugins` | `capability_unavailable`, `cursor_invalid`, `cursor_expired`, `access_changed` |
@@ -130,11 +130,11 @@ Durable RPC commands require `params._command.key`. A unary command returns a `C
 | `rules.list` | query | unary | none | cursor | — | — | `not_found`, `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `rules.remove` | command | unary | ownerRuntime | none | — | — | `version_conflict` |
 | `goals.get` | query | unary | none | none | — | `goals` | `not_found`, `history_changed`, `capability_unavailable` |
-| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_exists`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `budget_exceeded`, `session_busy`, `capability_unavailable` |
-| `goals.revise` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `capability_unavailable`, `version_conflict` |
+| `goals.start` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_exists`, `goal_locked`, `budget_exceeded`, `capability_unavailable` |
+| `goals.revise` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `goal_locked`, `capability_unavailable`, `version_conflict` |
 | `goals.clear` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `capability_unavailable`, `version_conflict` |
 | `goals.stop` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `goal_locked`, `workflow_unavailable`, `workflow_refused`, `capability_unavailable`, `version_conflict` |
-| `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `not_resumable`, `workflow_unavailable`, `workflow_refused`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
+| `goals.resume` | command | unary | ownerRuntime | none | — | `goals` | `not_found`, `history_changed`, `goal_stale`, `workflow_unavailable`, `workflow_refused`, `session_busy`, `effect_unresolved`, `binding_invalid`, `not_resumable`, `budget_exceeded`, `capability_unavailable`, `version_conflict` |
 | `providers.list` | query | unary | none | cursor | — | — | `cursor_invalid`, `cursor_expired`, `access_changed` |
 | `providers.update` | command | unary | ownerRuntime | none | — | — | `endpoint_forbidden`, `secret_invalid`, `source_changed`, `version_conflict` |
 | `providers.test` | command | unary | ownerRuntime | none | — | — | `test_forbidden`, `source_changed`, `version_conflict` |
@@ -303,6 +303,38 @@ These methods acknowledge a subscription or invocation and deliver subsequent ev
 - `sessions.watch`
 - `runtime.watch`
 - `plugins.stream`
+## Catalog invalidations
+
+Subscribe with `runtime.watch` before reading the scope. Changes invalidate the resources that actually moved. A replay or unchanged edit need not publish an event. Re-read the matching scope on invalidation and all affected scopes on resync. File watchers and time boundaries can also request a refresh.
+
+| topic | change sources | feature |
+| --- | --- | --- |
+| `sessions` | `projects`, `sessions` |  |
+| `runs` | `runs` |  |
+| `requests` | `interrupts` |  |
+| `settings` | `models`, `settings` |  |
+| `goals` | `goals` |  |
+| `plan` | `plan` |  |
+| `projects` | `projects` |  |
+| `background` | `background`, `projects`, `runs` |  |
+| `workspaces` | `sessions`, `taskWorktrees` |  |
+| `workspace` | `workspaceFiles` | fileWatch |
+| `tasks` | `taskWorktrees` |  |
+| `shells` | `shells` |  |
+| `models` | `models`, `plugins` |  |
+| `usage` | `usage` |  |
+| `trajectory` | `feedback`, `runs`, `usage`, `view` |  |
+| `feedback` | `feedback` |  |
+| `policy` | `approvals`, `mcp`, `plugins` |  |
+| `tools` | `mcp`, `plugins` |  |
+| `hooks` | `hooks` |  |
+| `skills` | `skills` |  |
+| `mcp` | `mcp` |  |
+| `plugins` | `plugins` |  |
+| `components` | `components`, `plugins` |  |
+| `bindings` | `plugins` |  |
+| `contribution` | `pluginData` |  |
+
 
 ## Discriminated unions
 
@@ -1262,6 +1294,16 @@ available. Refusal is `capability_unavailable` — never a silent downgrade.
 Cross-resource facts and the transactions responsible for them. Named, not
 enforced by a validator — a frame-local check cannot see the whole system.
 
+- **`unresolved_history_blocks_every_new_root`** — Manual and automatic openings must check the same history within admission. An optional caller condition can only narrow this permission.
+  - maintained by: `runs.admission`, `goals.lifecycle`
+- **`moves_invalidate_previous_and_current_membership`** — A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.
+  - maintained by: `runtime.watch`, `sessions.update`, `sessions.delete`, `history.restore`
+- **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.
+  - maintained by: `content.stage`, `commands.get`, `commands.retire`
+- **`receipt_verification_is_independent_of_disclosure`** — The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.
+  - maintained by: `commands.get`, `plugins.call`, `plugins.stream`
+- **`local_model_attempts_are_never_imported`** — History can retain steps and elapsed work across stores. Physical dispatches counted by localCallsUsed remain with their originating store.
+  - maintained by: `runs.get`, `history.restore`, `usage.report`
 - **`session_has_at_most_one_open_run`** — Two concurrently-appending Runs would interleave one session's history, and the second would read a transcript the first had not finished writing.
   - maintained by: `runs.admission`, `runsegment.opening`
 - **`terminal_run_explains_how_it_ended`** — A Run row that claims a terminal state without the outcome — and, when that outcome is a failure, the failure itself — cannot answer why the run ended, and no later write will supply it.

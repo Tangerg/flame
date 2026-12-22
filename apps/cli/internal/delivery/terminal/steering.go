@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 )
 
 type steerDesk struct {
@@ -34,7 +33,7 @@ func (s *steerDesk) steerRequest(instruction string) (authoring.SteerDraft, work
 	}
 	observed := s.runs.conversation()
 	runID, condition := observed.RunID(), observed.SteerCondition()
-	if runID == "" || condition == "" || observed.Phase() != conversation.Running {
+	if condition == "" {
 		return authoring.SteerDraft{}, workbench.Draft{}, errors.New("no observed run is available to steer")
 	}
 	draft, err := editorDraft(s.composer.Controller())

@@ -233,7 +233,9 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 	}); err != nil {
 		return err
 	}
-	c.publishSessionMoved(id)
+	moved := invalidation.InSession(invalidation.Sessions, id)
+	moved.Previous = invalidation.ScopeOf(current)
+	c.invalidations.Notify(moved)
 	return nil
 }
 

@@ -27,7 +27,8 @@ export function createAgentState(
   const useAgentStore = projection.store;
   const {
     getCurrentSessionView,
-    useAgentAction,
+    useStopAction,
+    useInputTarget,
     useCurrentRootRun,
     useToolCalls,
     usePlan,
@@ -234,7 +235,8 @@ export function createAgentState(
     useProblem: useAgentProblem,
     useOpeningCommands: useAgentOpeningCommands,
     useSharedMaterial: useAgentSharedMaterial,
-    useAction: useAgentAction,
+    useStopAction,
+    useInputTarget,
     getCurrentView: getCurrentSessionView,
     getSessions: () => useAgentStore.getState().sessions,
     getSession: (sessionId) => useAgentStore.getState().sessions[sessionId],

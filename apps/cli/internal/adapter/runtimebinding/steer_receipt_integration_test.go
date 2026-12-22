@@ -285,7 +285,7 @@ func (d *steerDiagnostics) capture(phase string, inspection context.Context) {
 	d.t.Logf("steer deadline session: snapshot=%+v error=%v", observed, err)
 	for _, run := range observed.Runs {
 		d.t.Logf("steer deadline run: id=%s status=%s outcome=%s explanation=%s",
-			run.ID, run.Status, run.Outcome.Status, run.Outcome.Explanation())
+			run.ID, run.Status, run.Outcome.Kind, run.Outcome.Explanation())
 	}
 }
 

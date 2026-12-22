@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // Separator joins inline metadata wherever the CLI presents it.
@@ -39,7 +40,13 @@ func Elapsed(d time.Duration) (amount int, unit string, recent bool) {
 }
 
 func Thousands(value int64) string {
-	digits := strconv.FormatInt(value, 10)
+	return Digits(strconv.FormatInt(value, 10))
+}
+
+func Digits(digits string) string {
+	if digits == "" {
+		return ""
+	}
 	first := 0
 	if digits[0] == '-' {
 		first = 1
@@ -50,21 +57,31 @@ func Thousands(value int64) string {
 	return digits
 }
 
-func USD(amount float64) string {
-	return "$" + strconv.FormatFloat(amount, 'f', 4, 64)
+func Tokens(tokens protocol.TokenUsage) string {
+	var parts []string
+	if tokens.Input != "" {
+		parts = append(parts, "↑"+Digits(tokens.Input))
+	}
+	if tokens.Output != "" {
+		parts = append(parts, "↓"+Digits(tokens.Output))
+	}
+	if tokens.CacheRead != "" {
+		parts = append(parts, "cached "+Digits(tokens.CacheRead))
+	}
+	if tokens.Completeness != protocol.UsageComplete {
+		parts = append(parts, string(tokens.Completeness))
+	}
+	if cost := tokens.Cost; cost != nil {
+		parts = append(parts, cost.Currency+" "+cost.Amount)
+	}
+	return strings.Join(parts, "  ")
 }
 
 func Usage(usage conversation.Usage) string {
 	if usage.Empty() {
 		return ""
 	}
-	parts := []string{"↑" + Thousands(usage.InputTokens), "↓" + Thousands(usage.OutputTokens)}
-	if usage.CacheReadTokens > 0 {
-		parts = append(parts, "cached "+Thousands(usage.CacheReadTokens))
-	}
-	if usage.CostUSD != nil {
-		parts = append(parts, USD(*usage.CostUSD))
-	}
+	parts := []string{Tokens(usage.Tokens)}
 	if usage.Steps > 0 {
 		parts = append(parts, "steps "+strconv.Itoa(usage.Steps))
 	}

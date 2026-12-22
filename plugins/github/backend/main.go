@@ -6,13 +6,12 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, data string) (err error) {
+func run(ctx context.Context, database string) (err error) {
 	transport := newGitHubTransport()
 	defer transport.CloseIdleConnections()
 	var configured *string
@@ -23,7 +22,7 @@ func run(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	store, err := openStore(ctx, filepath.Join(data, "github.db"))
+	store, err := openStore(ctx, database)
 	if err != nil {
 		return err
 	}
@@ -42,7 +41,7 @@ func run(ctx context.Context, data string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("github", run) }
+func main() { backend.MainWithReceipts("github", run) }
 
 // One small pool serves a single user's GitHub API traffic.
 const (

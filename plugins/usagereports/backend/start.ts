@@ -1,3 +1,4 @@
+import { receiptDatabase } from "@flame/backend-sdk/sqlite";
 import { METHODS } from "../contracts/methods";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -28,7 +29,7 @@ backend.contribute("usage-reports", contract);
 let archive: Archive;
 let runtime: RuntimeClient | undefined;
 backend.onSetup((context) => {
-  archive = new Archive(join(data, "reports.db"), contract);
+  archive = new Archive(receiptDatabase(process.env), contract);
   context.defer(() => archive.close());
   runtime = context.runtime;
 });

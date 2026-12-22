@@ -7,10 +7,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func main() { backend.Main("reviews", run) }
+func main() { backend.MainWithReceipts("reviews", run) }
 
-func run(ctx context.Context, data string) (err error) {
-	store, err := openStore(ctx, data)
+func run(ctx context.Context, database string) (err error) {
+	store, err := openStore(ctx, database)
 	if err != nil {
 		return err
 	}

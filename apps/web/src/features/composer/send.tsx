@@ -21,7 +21,6 @@ import { captureComposerFocus, focusComposer } from "@/features/composer/public/
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useCanSendToAgent } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
 
 function SendButton() {
@@ -37,9 +36,8 @@ function SendButton() {
   const root = useCurrentRootMaterial();
   const stopping = useRunCancellationPending(root.runId);
   const runtimeAvailable = useRuntimeCommandsAvailable();
-  const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
-  const { warningId } = use(ComposerCapabilities);
+  const { agentCanSend, warningId } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const ready = runtimeAvailable && attachmentsReady && !deliveryPending && !warningId;
   const canSend = ready && agentCanSend;

@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -134,6 +135,8 @@ func mapGoalErr(err error) error {
 		return capabilityGap(uncovered.Missing)
 	}
 	switch {
+	case errors.Is(err, sessions.ErrUnresolvedHistory), errors.Is(err, sessions.ErrMaintenancePending), errors.Is(err, project.ErrArchived):
+		return wireRunStartErr(err)
 	case errors.Is(err, goals.ErrNoSession):
 		return protocol.ErrNotFound
 	case errors.Is(err, sessions.ErrHistoryChanged):

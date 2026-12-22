@@ -259,7 +259,7 @@ test("an exported release builder compiles its component from any author directo
     await writeFile(
       join(author, "package/io.github.tangerg.flame/declaration.json"),
       JSON.stringify({
-        protocol: "io.github.tangerg.flame/plugin/1",
+        protocol: "io.github.tangerg.flame/plugin/2",
         components: [
           {
             id: "title",

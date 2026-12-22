@@ -11,7 +11,7 @@ var runtimeMethods = []func() (frame.Method, error){
 	unaryRuntimeMethod[RetireCommandRequest, *Retirement]("commands.retire", frame.Command),
 	unaryRuntimeMethod[ListShellsRequest, *Page[Shell]]("shells.list", frame.Query),
 	streamingRuntimeMethod[WatchShellRequest, *ShellStart, ShellEvent]("shells.watch", frame.Query),
-	unaryRuntimeMethod[StopShellRequest, *Shell]("shells.stop", frame.Command),
+	unaryRuntimeMethod[ShellKey, *Shell]("shells.stop", frame.Command),
 	unaryRuntimeMethod[ReleaseShellRequest, *Removed]("shells.release", frame.Command),
 	unaryRuntimeMethod[ListTrajectoryRequest, *Page[Trace]]("trajectory.list", frame.Query),
 	unaryRuntimeMethod[SetSessionDefaultsRequest, *SessionDefaults]("sessions.setDefaults", frame.Command),

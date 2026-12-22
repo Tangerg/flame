@@ -66,6 +66,11 @@ declaration's contribution ID. `Requirements` declares a requirement slot named
 by `RequirementSlot(contribution, requirement)`; its planned providers arrive in
 `Setup.Requirements`.
 
+For a trusted backend with a `receiptDatabase` declaration, use
+`backend.MainWithReceipts`. Its callback receives the exact database path
+under the leased directory. Use the [SQLite command schema](sqlite/README.md)
+to let a withdrawn backend attest a committed decision without execution.
+
 Every unit imports `host` and one `runtime.<namespace>` per Runtime method
 namespace, and exports `receipts` and `tools` alongside its contributions.
 `Setup.Runtime` exposes all methods through a single client. The imports must

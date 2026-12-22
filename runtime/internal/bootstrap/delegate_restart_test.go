@@ -88,7 +88,7 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bBefore.CallsUsed != 1 || bBefore.Run.Status != protocol.RunStatusFinished || bBefore.Run.Outcome == nil || bBefore.Run.Outcome.Kind != runoutcome.Completed {
+	if bBefore.LocalCallsUsed != 1 || bBefore.Run.Status != protocol.RunStatusFinished || bBefore.Run.Outcome == nil || bBefore.Run.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("sibling B before restart = %+v", bBefore)
 	}
 	if err := first.Close(); err != nil {

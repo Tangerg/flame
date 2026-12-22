@@ -1,6 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
+import { selectInputTarget } from "./inputTarget";
 import { steerRunningTurn } from "./steering";
 import { type AgentInputSettlement } from "./inputSubmission";
 
@@ -10,21 +10,12 @@ export function submitAgentInput(
   input: DraftPart[],
 ): Promise<AgentInputSettlement> | null {
   const session = agentAccess.view.getSession(sessionId);
-  if (!session?.actions || input.length === 0 || session.openingCommands.length) return null;
+  if (!session?.actions || input.length === 0) return null;
   if (agentAccess.commands.current().isEditingSession(sessionId)) return null;
-  const root = selectCurrentRootRun(session.view);
-  if (root?.status === "waiting") return null;
-  if (root?.status === "running") {
-    if (!root.actions.steer.allowed || !root.actions.steer.condition || !session.view.historyId)
-      return null;
-    return steerRunningTurn(agentAccess, {
-      sessionId,
-      runId: root.id,
-      condition: root.actions.steer.condition.token,
-      historyId: session.view.historyId,
-      input,
-    });
-  }
+  const target = selectInputTarget(session);
+  if (target.kind === "blocked") return null;
+  if (target.kind === "steer")
+    return steerRunningTurn(agentAccess, { ...target, sessionId, input });
   return session.actions.send(input);
 }
 

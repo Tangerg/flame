@@ -298,7 +298,7 @@ func (r *runs) finishAuthoringSettlementRecovery() {
 	if r.runAdmissionBlocked() || r.drainQueue() {
 		return
 	}
-	if r.execution.conversation.Outcome().Status != "" {
+	if r.execution.conversation.Outcome().Kind != "" {
 		r.settleCurrentRunStatus()
 		r.syncAnimation()
 	}

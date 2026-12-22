@@ -108,7 +108,7 @@ func TestOneShotQueriesAcceptedStartAndResumeAfterDeliveryExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != firstRoot || root.Status != protocol.RunStatusFinished || root.Outcome.Status != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
+	if !found || root.ID != firstRoot || root.Status != protocol.RunStatusFinished || root.Outcome.Kind != runoutcome.Completed || len(snapshot.Runs) != 2 || len(snapshot.Interrupts) != 0 {
 		t.Fatalf("cold recovery did not complete the original tree: %+v", snapshot)
 	}
 }

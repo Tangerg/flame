@@ -604,7 +604,7 @@
       "target": "installation"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "schedules",
   "scope": "installation"
 }

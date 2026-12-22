@@ -1,6 +1,10 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import { METHODS } from "../contracts/methods";
-import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
+import {
+  openPrivateDatabase,
+  receiptView,
+  type Database,
+} from "@flame/backend-sdk/sqlite";
 import { Temporal } from "@js-temporal/polyfill";
 import {
   Capability,
@@ -56,6 +60,7 @@ const interruptedCapture = {
 };
 
 const schemas = {
+  ...receiptView("commands"),
   commands:
     "CREATE TABLE commands (id TEXT PRIMARY KEY NOT NULL, method TEXT NOT NULL, input TEXT NOT NULL CHECK(json_valid(input)), digest TEXT NOT NULL, reply TEXT CHECK(reply IS NULL OR json_valid(reply)))",
   reports:

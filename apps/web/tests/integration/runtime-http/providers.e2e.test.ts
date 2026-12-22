@@ -406,7 +406,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
           status: "finished",
         },
         options: { maxModelCalls: 3 },
-        callsUsed: 1,
+        localCallsUsed: 1,
       });
     } finally {
       gate.release.resolve();

@@ -1,23 +1,33 @@
-import { mkdir, readFile, rename, stat, watch, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, stat, watch, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { gitIn, holdGitWrite, shellWord, taskOpening, taskKey } from "./gitCrash";
-import { within } from "./observation";
+import { defaultTestDeadlineMilliseconds, within } from "./observation";
 
 describe("task worktree release", () => {
   const fixture = useRuntimeFixture("release-head", { packages: [] });
 
-  it("keeps a commit made after preflight and records the refusal under the original key", async () => {
-    const source = join(fixture.root, "source");
-    const control = join(fixture.root, "release-control");
-    await Promise.all([mkdir(source), mkdir(control)]);
+  async function createWorktree() {
+    const source = await mkdtemp(join(fixture.root, "release-source-"));
     const git = gitIn(source);
     await git("init", "--quiet", "--template=");
     await git("commit", "--quiet", "--allow-empty", "-m", "baseline");
     const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
     const taskPath = await fixture.workspacePath(task.workspaceId);
+    return { git, task, taskPath, checkout: gitIn(taskPath) };
+  }
+
+  let worktree: Awaited<ReturnType<typeof createWorktree>>;
+  beforeEach(async () => {
+    worktree = await createWorktree();
+  }, defaultTestDeadlineMilliseconds);
+
+  it("keeps a commit made after preflight and records the refusal under the original key", async () => {
+    const { task, taskPath, checkout } = worktree;
+    const control = join(fixture.root, "release-control");
+    await mkdir(control);
     const namespace = fixture.discovery.scope;
     const call = () =>
       fixture
@@ -50,7 +60,6 @@ exec ${shellWord(actualWriter)} "$@"
         throw new Error("the admitted release did not enter its writer");
       })();
       const release = call();
-      const checkout = gitIn(taskPath);
       const name = "retained.txt";
       const contents = "committed before the writer started\n";
       let head: string;
@@ -96,14 +105,7 @@ exec ${shellWord(actualWriter)} "$@"
   });
 
   it("keeps HEAD and its attached branch locked through native removal", async () => {
-    const source = join(fixture.root, "attached-source");
-    await mkdir(source);
-    const git = gitIn(source);
-    await git("init", "--quiet", "--template=");
-    await git("commit", "--quiet", "--allow-empty", "-m", "approved base");
-    const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
-    const taskPath = await fixture.workspacePath(task.workspaceId);
-    const checkout = gitIn(taskPath);
+    const { git, task, taskPath, checkout } = worktree;
     const branch = "refs/heads/task-draft";
     await checkout("switch", "-c", "task-draft");
     await git("commit", "--quiet", "--allow-empty", "-m", "later commit in source");

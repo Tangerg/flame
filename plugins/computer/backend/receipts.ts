@@ -1,6 +1,10 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
-import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
+import {
+  openPrivateDatabase,
+  receiptView,
+  type Database,
+} from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
@@ -198,7 +202,7 @@ export class Receipts {
       throw new Error("computer: positive finite receipt budgets are required");
     this.#limits = Object.freeze({ ...limits });
     this.#db = openPrivateDatabase(path, "computer", {
-      objects: { commands: schema },
+      objects: { commands: schema, ...receiptView("commandsAndTools") },
     });
   }
 

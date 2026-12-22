@@ -1,9 +1,8 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 import { useActiveSessionId } from "@/features/agent/application/session/activeSession";
-import { useCurrentRootMaterial } from "@/features/agent/application/run/runReadModel";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { type AgentInputSettlement } from "@/features/agent/application/input/inputSubmission";
 
@@ -21,19 +20,15 @@ export function useSubmitChatInput(): SubmitChatInput {
   );
 }
 
-export function useCanSendToAgent(): boolean {
-  const agentAccess = useAgentDependencies();
-
+export function useAgentInputAvailability() {
+  const { commands, view } = useAgentDependencies();
   const sessionId = useActiveSessionId();
-  const send = agentAccess.view.useAction("send");
-  const root = useCurrentRootMaterial();
-  return canAcceptChatInput(sessionId, Boolean(send), root.status);
-}
-
-function canAcceptChatInput(
-  sessionId: string,
-  mountedSendAvailable: boolean,
-  rootStatus: "idle" | "running" | "waiting" | "finished",
-): boolean {
-  return Boolean(sessionId) && mountedSendAvailable && rootStatus !== "waiting";
+  const target = view.useInputTarget();
+  const editing = useSyncExternalStore(commands.subscribeEdits, () =>
+    commands.isEditing(sessionId),
+  );
+  return {
+    allowed: Boolean(sessionId) && !editing && target.kind !== "blocked",
+    reason: target.kind === "blocked" ? target.reason : undefined,
+  };
 }

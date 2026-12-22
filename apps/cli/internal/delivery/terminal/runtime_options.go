@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -162,9 +161,9 @@ func (o *runOptionScreens) ShowRuntimeStatus(outcome conversation.Outcome) {
 		func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, o.service, sessionID) },
 		func(result approvalModes, err error) {
 			document := readerDocument{Title: "Runtime status"}
-			if outcome.Status == runoutcome.Failed || outcome.Status == runoutcome.Lost {
+			if warning := outcomeWarning(outcome); warning != "" {
 				document.Sections = append(document.Sections, toolSection{
-					Title: "Last run · " + string(outcome.Status), Style: toolSectionParagraph, Text: outcome.Explanation(),
+					Title: "Last run · " + string(outcome.Kind), Style: toolSectionParagraph, Text: warning,
 				})
 			}
 			if err != nil {

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -165,7 +166,12 @@ func (s *Handler) inCatalogSession(ctx context.Context, topic protocol.Topic, se
 	if err != nil {
 		return false, err
 	}
-	return (topic.WorkspaceID == "" || topic.WorkspaceID == info.Session.Workspace().ID()) && (topic.ProjectID == "" || topic.ProjectID == info.Session.Project().String()), nil
+	return matchesSessionScope(topic, invalidation.ScopeOf(info.Session)), nil
+}
+
+func matchesSessionScope(topic protocol.Topic, scope invalidation.SessionScope) bool {
+	return (topic.WorkspaceID == "" || topic.WorkspaceID == scope.WorkspaceID) &&
+		(topic.ProjectID == "" || topic.ProjectID == scope.ProjectID.String())
 }
 
 func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubscription, fail func(error)) ([]io.Closer, error) {
@@ -260,14 +266,14 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 			s.runtimeEvents.drained(subscription)
 			if data := update.event.Invalidate; data != nil && update.session != "" && (data.Topic.ProjectID != "" || data.Topic.WorkspaceID != "") {
 				matched, err := s.inCatalogSession(ctx, data.Topic, update.session)
-				if errors.Is(err, session.ErrNotFound) {
-					// A deleted session can no longer prove membership. Refresh the
-					// original scope without disclosing a possibly unrelated ID.
-					data.Ref = nil
-				} else if err != nil {
+				if err != nil && !errors.Is(err, session.ErrNotFound) {
 					return err
-				} else if !matched {
-					continue
+				}
+				if !matched {
+					if !matchesSessionScope(data.Topic, update.previous) {
+						continue
+					}
+					data.Ref = nil
 				}
 			}
 			if !yield(update.event, nil) {

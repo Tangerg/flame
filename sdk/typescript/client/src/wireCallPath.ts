@@ -6,12 +6,12 @@ import {
 } from "./client";
 import { inspectCommand, decisionValue } from "./commandResult";
 import { cloneJSON } from "@frame/sdk/json";
-import { RpcCancellationError, RpcError, RpcTransportError } from "./errors";
+import { RpcCancellationError } from "./errors";
 import { checkRequest, type PluginDeliveryMethod } from "./request";
 import {
   createMutationPromise,
+  isUnrecordedRefusal,
   MutationLookupError,
-  mutationSettlementIsUnknown,
   type MutationPromise,
 } from "./mutation";
 import type {
@@ -203,11 +203,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
         },
       });
     } catch (error) {
-      if (
-        phase === "replay" &&
-        ((error instanceof RpcError && error.data.recorded === false) ||
-          (error instanceof RpcTransportError && !mutationSettlementIsUnknown(error)))
-      ) {
+      if (phase === "replay" && isUnrecordedRefusal(error)) {
         throw new MutationLookupError(error);
       }
       throw error;

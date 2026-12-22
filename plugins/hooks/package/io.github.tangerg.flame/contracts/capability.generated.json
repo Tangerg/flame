@@ -304,7 +304,7 @@
       "target": "installation"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "flame.hooks.v1",
   "scope": "installation"
 }

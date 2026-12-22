@@ -17,6 +17,7 @@ import {
 import {
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
+  type InputTarget,
 } from "@/features/agent/application/input/inputSubmission";
 import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
 import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
@@ -143,8 +144,8 @@ export interface AgentSessionViewPort {
   useProblem(): DisplayedSessionProblem | null;
   useOpeningCommands(): readonly AgentOpeningCommand[];
   useSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T>;
-  useAction(kind: "stop"): StopCurrentRootRunAction | null;
-  useAction(kind: "send"): SendAgentInputAction | null;
+  useStopAction(): StopCurrentRootRunAction | null;
+  useInputTarget(): InputTarget;
   getCurrentView(): AgentSessionView;
   getSessions(): Record<string, AgentSessionViewEntry>;
   getSession(sessionId: string): AgentSessionViewEntry | undefined;

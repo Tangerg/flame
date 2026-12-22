@@ -96,7 +96,7 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 	child := startCancelableActiveChild(t, ctx, api, entered, home)
 	reserved, proceed := make(chan struct{}), make(chan struct{})
 	defer close(proceed)
-	gate := cancellationReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
+	gate := commandReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
 	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
 		IdempotencyStore: activeChildCancelCrashStore{ReplayStore: gate, path: path},

@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/frame/sdk/go/value"
 )
 
-const Protocol = "io.github.tangerg.flame/plugin/1"
+const Protocol = "io.github.tangerg.flame/plugin/2"
 
 type Composition string
 
@@ -32,24 +32,27 @@ func (c Composition) Validate() error {
 }
 
 type CapabilityConfig struct {
-	Reference   string
-	Composition Composition
-	Scope       string
+	Reference       string
+	Composition     Composition
+	Scope           string
+	SnapshotStreams []string
 }
 
 type CapabilityDescriptor struct {
-	Protocol    string                   `json:"protocol"`
-	Reference   string                   `json:"reference"`
-	Composition Composition              `json:"composition"`
-	Scope       string                   `json:"scope"`
-	Methods     []frame.MethodDescriptor `json:"methods"`
+	Protocol        string                   `json:"protocol"`
+	Reference       string                   `json:"reference"`
+	Composition     Composition              `json:"composition"`
+	Scope           string                   `json:"scope"`
+	SnapshotStreams []string                 `json:"snapshotStreams,omitempty"`
+	Methods         []frame.MethodDescriptor `json:"methods"`
 }
 
 type Capability struct {
-	service     frame.Capability
-	composition Composition
-	scope       string
-	identity    value.JSON
+	service         frame.Capability
+	composition     Composition
+	scope           string
+	snapshotStreams []string
+	identity        value.JSON
 }
 
 func NewCapability(config CapabilityConfig, methods ...frame.Method) (*Capability, error) {
@@ -57,7 +60,7 @@ func NewCapability(config CapabilityConfig, methods ...frame.Method) (*Capabilit
 	if err != nil {
 		return nil, err
 	}
-	return publishCapability(service, config.Composition, config.Scope)
+	return publishCapability(service, config.Composition, config.Scope, config.SnapshotStreams)
 }
 
 func ParseCapability(data []byte) (*Capability, error) {
@@ -81,10 +84,10 @@ func AdmitCapability(descriptor CapabilityDescriptor) (*Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	return publishCapability(service, descriptor.Composition, descriptor.Scope)
+	return publishCapability(service, descriptor.Composition, descriptor.Scope, descriptor.SnapshotStreams)
 }
 
-func publishCapability(service frame.Capability, composition Composition, scope string) (*Capability, error) {
+func publishCapability(service frame.Capability, composition Composition, scope string, snapshots []string) (*Capability, error) {
 	if !frame.ValidName(scope) {
 		return nil, errors.New("plugin contract: target scope is required")
 	}
@@ -96,7 +99,15 @@ func publishCapability(service frame.Capability, composition Composition, scope 
 			return nil, errors.New("plugin contract: each method requires a concrete target scope")
 		}
 	}
-	c := &Capability{service: service, composition: composition, scope: scope}
+	snapshots = slices.Clone(snapshots)
+	slices.Sort(snapshots)
+	for i, name := range snapshots {
+		method, found := service.Method(name)
+		if !found || method.Kind() != frame.Query || !method.Streaming() || (i > 0 && snapshots[i-1] == name) {
+			return nil, fmt.Errorf("plugin contract: snapshot stream %q must name a distinct streaming query", name)
+		}
+	}
+	c := &Capability{service: service, composition: composition, scope: scope, snapshotStreams: snapshots}
 	if err := value.CheckDescriptorValue(c.Descriptor()); err != nil {
 		return nil, err
 	}
@@ -109,6 +120,7 @@ func publishCapability(service frame.Capability, composition Composition, scope 
 }
 
 func (d CapabilityDescriptor) Clone() CapabilityDescriptor {
+	d.SnapshotStreams = slices.Clone(d.SnapshotStreams)
 	d.Methods = slices.Clone(d.Methods)
 	for index, method := range d.Methods {
 		method.Input, method.Output, method.Stream = slices.Clone(method.Input), slices.Clone(method.Output), slices.Clone(method.Stream)
@@ -123,7 +135,7 @@ func (c *Capability) Descriptor() CapabilityDescriptor {
 
 func (c *Capability) descriptor(service frame.Capability) CapabilityDescriptor {
 	d := service.Descriptor()
-	return CapabilityDescriptor{Protocol: Protocol, Reference: d.Reference, Composition: c.composition, Scope: c.scope, Methods: d.Methods}
+	return CapabilityDescriptor{Protocol: Protocol, Reference: d.Reference, Composition: c.composition, Scope: c.scope, SnapshotStreams: slices.Clone(c.snapshotStreams), Methods: d.Methods}
 }
 
 func (c *Capability) WriteDescriptor(w io.Writer) error {
@@ -146,7 +158,13 @@ func Publish(define func() (*Capability, error)) {
 }
 
 func (c *Capability) Config() CapabilityConfig {
-	return CapabilityConfig{Reference: c.service.Reference(), Composition: c.composition, Scope: c.scope}
+	return CapabilityConfig{Reference: c.service.Reference(), Composition: c.composition, Scope: c.scope, SnapshotStreams: slices.Clone(c.snapshotStreams)}
+}
+
+// SnapshotStream promises that a new subscription supplies a complete
+// current snapshot without replaying an earlier invocation.
+func (c *Capability) SnapshotStream(name string) bool {
+	return slices.Contains(c.snapshotStreams, name)
 }
 
 func (c *Capability) Methods() []frame.Method { return c.service.Methods() }

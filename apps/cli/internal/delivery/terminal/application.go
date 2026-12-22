@@ -232,7 +232,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		composerContent: composerContent{ctx: cfg.context, attachments: cfg.attachments, validate: a.validateMessageCapabilities},
 		workbench:       cfg.workbench, session: &a.lifecycle.state,
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory,
-		busy:  func() bool { return a.runs.blocksAdmission() },
+		busy:  a.runs.blocksAdmission,
 		after: a.after, closed: func() bool { return a.closed },
 		notify: a.message, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
 		cleared: a.confirmation.Reset,
@@ -263,7 +263,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.configureCompletion(appearance)
 	a.buildInterface(appearance, cfg.clientVersion)
 	a.prompt.bindEditor()
-	a.runs.prompt, a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompt, a.prompts, a.queueEditor, a.composer
+	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.buildSessionPicker(appearance.theme, appearance.glyphs, cfg.replayPolicy)
 	a.steering = &steerDesk{
 		runtime: a.runtime, workbench: a.workbench, replayPolicy: cfg.replayPolicy,
@@ -362,6 +362,7 @@ func (a *app) interruptForms(run interruptRun, theme kit.Theme, glyphs kit.Glyph
 func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	theme, glyphs := appearance.theme, appearance.glyphs
 	a.prompt = newPromptView(theme, glyphs, &a.keys, a.composer, a.displayOptions())
+	a.prompt.actions = a.runs.promptActions
 	a.prompt.newEditor = a.newPromptEditor
 	a.completion.prompt = a.prompt
 	a.prompt.completion = a.completion
@@ -532,7 +533,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 }
 
 func (a *app) sendNextQueuedIfBusy() {
-	if !a.runs.blocksAdmission() || a.prompts.parked() {
+	if !a.runs.conversation().Busy() || a.prompts.parked() {
 		return
 	}
 	id, ok := a.queue.Snapshot(a.lifecycle.state.current.ID).Next()

@@ -16,7 +16,7 @@
       "target": "session"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "flame.session-title.v1",
   "scope": "session"
 }

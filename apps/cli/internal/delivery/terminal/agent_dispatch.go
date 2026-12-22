@@ -225,16 +225,14 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
 	b := a.sessions
 	request := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: reason}
-	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, a.runs.submitCancellation(ctx, pendingCancellation{request: request})
-	}, func(_ struct{}, err error) {
-		switch {
-		case errors.Is(err, conversation.ErrRunFinished):
-			b.catalogNotice("run already finished")
-		case err != nil:
+	if !b.tasks.application(sessionCenterOperation, func(ctx context.Context) (protocol.Cancellation, error) {
+		return a.runs.submitCancellation(ctx, pendingCancellation{request: request})
+	}, func(receipt protocol.Cancellation, err error) {
+		status, _, err := cancellationStatus(receipt, err)
+		if err != nil {
 			b.catalogNotice("could not stop run · " + err.Error())
-		default:
-			b.catalogNotice("stop acknowledged · " + shortIdentity(runID))
+		} else {
+			b.catalogNotice(status + " · " + shortIdentity(runID))
 		}
 		b.refreshOpenCatalog()
 	}) {

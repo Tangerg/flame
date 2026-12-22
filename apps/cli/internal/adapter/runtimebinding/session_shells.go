@@ -32,7 +32,7 @@ func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([
 }
 
 func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
-	_, err := r.submit(ctx, "shells.stop", protocol.StopShellRequest{ShellKey: ref}, r.client.StopShell)
+	_, err := r.submit(ctx, "shells.stop", ref, r.client.StopShell)
 	return classifyError(err)
 }
 func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.ReleaseShellRequest) error {

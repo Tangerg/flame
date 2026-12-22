@@ -96,7 +96,7 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed || finished.Run.Outcome.Problem == nil {
 		t.Fatalf("root did not stop with a definite failure: %+v", finished.Run.Outcome)
 	}
-	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.CallsUsed != limit || finished.Steps != 1 {
+	if finished.Run.Outcome.Problem.Code != protocol.ProblemModelCallLimit || finished.Options.MaxModelCalls == nil || *finished.Options.MaxModelCalls != limit || finished.LocalCallsUsed != limit || finished.Steps != 1 {
 		t.Fatalf("root options = %+v, steps = %d, failure = %+v", finished.Options, finished.Steps, finished.Run.Outcome.Problem)
 	}
 	childRun, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, question.RunID))

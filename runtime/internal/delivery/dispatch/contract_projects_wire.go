@@ -5,6 +5,9 @@ import (
 )
 
 func registerProjectValues(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.UpdateProjectRequest](), Rules: []ConditionalRule{
+		{RequiredAny: []string{"name", "instructions", "archived"}},
+	}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.Project](),
 		Constraints: append(requiredResourceIdentity("id"),

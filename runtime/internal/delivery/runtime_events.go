@@ -8,7 +8,9 @@ import (
 
 func (s *Handler) observeFileChanges(observe func(func(workspaceapp.FileChangeNotice))) {
 	observe(func(change workspaceapp.FileChangeNotice) {
-		s.runtimeEvents.publish(catalogChange{name: protocol.TopicWorkspace, root: change.CWD, paths: change.Paths})
+		for _, topic := range CatalogTopics(invalidation.WorkspaceFiles) {
+			s.runtimeEvents.publish(catalogChange{name: topic, root: change.CWD, paths: change.Paths})
+		}
 	})
 }
 
@@ -19,14 +21,14 @@ func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) 
 			s.runtimeEvents.resync()
 			return
 		}
-		for _, topic := range catalogTopics(notice.Resource) {
+		for _, topic := range CatalogTopics(notice.Resource) {
 			s.publishCatalogChange(topic, notice)
 		}
 	})
 }
 
 func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
-	change := catalogChange{name: topic, source: n.Source, project: n.ProjectID.String()}
+	change := catalogChange{name: topic, source: n.Source, project: n.ProjectID.String(), previous: n.Previous}
 	if !n.ProjectID.IsZero() {
 		change.ref = protocol.Ref{Type: "Project", ID: n.ProjectID.String()}
 	}
@@ -54,8 +56,14 @@ func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.
 	}
 }
 
-func catalogTopics(resource invalidation.Resource) []protocol.TopicName {
+// CatalogTopics drives both delivery and the published runtime.watch contract.
+// A command can change several resources, or none on replay.
+func CatalogTopics(resource invalidation.Resource) []protocol.TopicName {
 	switch resource {
+	case invalidation.WorkspaceFiles:
+		return []protocol.TopicName{protocol.TopicWorkspace}
+	case invalidation.Shells:
+		return []protocol.TopicName{protocol.TopicShells}
 	case invalidation.Plugins:
 		return []protocol.TopicName{protocol.TopicPlugins, protocol.TopicComponents, protocol.TopicBindings, protocol.TopicTools, protocol.TopicPolicy, protocol.TopicModels}
 	case invalidation.Sessions:

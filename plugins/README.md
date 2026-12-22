@@ -215,6 +215,20 @@ of a refusal message. Runtime accounts for the bounded refusal code, the
 process and RPC envelopes, and the backend's retained reply on lookup. An operation can be described while
 unavailable for dispatch.
 
+Declare `snapshotStreams` on a capability only for streaming queries whose
+new subscription begins with a complete current snapshot. Method names are
+unique and part of the capability identity. Every other stream reports
+`resume: "none"`. Never resubmit a command to reconstruct a stream.
+
+A trusted managed backend may declare `receiptDatabase` as one local
+`.db` filename in the installation data directory. The SDK uses the path
+provided at launch. A disabled backend grants no execution or disclosure.
+The host can verify a lost command outcome against the original database's
+`flame_receipts` view by invocation, method and input. An isolated package
+cannot grant access to a local database. A backend without durable evidence
+must leave an unconfirmed dispatch unresolved. Rebuild plugins and author
+kits with the matching SDK and use a fresh home for this protocol change.
+
 When regenerating the distribution, rebuild filewatch and schedules against
 captured workspace IDs. Paths remain useful for presentation and selection.
 Rebuild guardrails, knowledgebase, modelrouter and providers together when the

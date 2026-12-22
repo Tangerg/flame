@@ -117,6 +117,22 @@ func startTestRuntime(t *testing.T, host *Instance, api *protocolFixture, stores
 	}
 }
 
+type commandReservationGate struct {
+	operation.ReplayStore
+	key      string
+	reserved chan<- struct{}
+	proceed  <-chan struct{}
+}
+
+func (g commandReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner) (operation.ReplayRecord, bool, error) {
+	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner)
+	if err == nil && claimed && claim.Key == g.key {
+		close(g.reserved)
+		<-g.proceed
+	}
+	return record, claimed, err
+}
+
 func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
 	t.Helper()
 	if err := host.bindEndpoint(api.handler, replayStore, stores.ValidateDirectory); err != nil {

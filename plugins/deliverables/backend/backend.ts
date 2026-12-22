@@ -1,3 +1,4 @@
+import { receiptDatabase } from "@flame/backend-sdk/sqlite";
 import { ASSET_MIME } from "../contracts/media";
 import { mkdirSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -89,7 +90,7 @@ export function createBackend(
       throw new Error(
         "deliverables: plugin data must be a canonical private directory",
       );
-    archive = new Archive(join(data, "deliverables.db"));
+    archive = new Archive(receiptDatabase(environment));
     context.defer(() => archive.close());
     const engine = new Engine(environment, data);
     const formats = new Formats(formatEntry);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.4",
+  "protocolVersion": "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -13711,9 +13711,6 @@
         "activeMs": {
           "type": "string"
         },
-        "callsUsed": {
-          "type": "integer"
-        },
         "contextTokens": {
           "type": "string"
         },
@@ -13722,6 +13719,9 @@
           "items": {
             "$ref": "#/$defs/Effect"
           }
+        },
+        "localCallsUsed": {
+          "type": "integer"
         },
         "options": {
           "$ref": "#/$defs/RunSettings"
@@ -13748,8 +13748,8 @@
       "unevaluatedProperties": false,
       "required": [
         "activeMs",
-        "callsUsed",
         "effects",
+        "localCallsUsed",
         "options",
         "requiredCount",
         "requiredFeatures",
@@ -15091,6 +15091,24 @@
         "requested"
       ]
     },
+    "ShellKey": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shellId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "sessionId",
+        "shellId"
+      ]
+    },
     "ShellStart": {
       "type": "object",
       "properties": {
@@ -15835,27 +15853,6 @@
         "input",
         "rootRunId",
         "sessionId"
-      ]
-    },
-    "StopShellRequest": {
-      "type": "object",
-      "properties": {
-        "reason": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "shellId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "sessionId",
-        "shellId"
       ]
     },
     "Store": {
@@ -16737,6 +16734,27 @@
       "required": [
         "projectId",
         "version"
+      ],
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "instructions"
+              ]
+            },
+            {
+              "required": [
+                "archived"
+              ]
+            }
+          ]
+        }
       ]
     },
     "UpdateProviderRequest": {

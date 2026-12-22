@@ -42,7 +42,6 @@ type runs struct {
 
 	transcript  func() *transcriptView
 	status      *statusView
-	prompt      *promptView
 	activity    *activityView
 	prompts     *interruptPrompts
 	steering    *steerDesk
@@ -169,7 +168,7 @@ func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
 		r.showRecoveredRunStatus("reconnecting", active)
 		r.followRecoveredSession()
 	case conversation.Idle:
-		if r.execution.conversation.Outcome().Status != "" {
+		if r.execution.conversation.Outcome().Kind != "" {
 			r.settleCurrentRunStatus()
 		}
 	default:
@@ -179,5 +178,15 @@ func (r *runs) resumeRestored(snapshot conversation.SessionSnapshot) {
 
 func (r *runs) showRecoveredRunStatus(label string, run conversation.Run) {
 	r.status.observeRun(run)
-	r.status.active(label)
+	r.status.active(runActivity(run, label))
+}
+
+func runActivity(run conversation.Run, label string) string {
+	if run.Stopping {
+		return "stopping"
+	}
+	if run.Recovering {
+		return "recovering"
+	}
+	return label
 }

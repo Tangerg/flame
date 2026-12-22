@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -14,13 +15,14 @@ import (
 const runtimeSubscriptionQueueCapacity = 64
 
 type catalogChange struct {
-	name    protocol.TopicName
-	session string
-	project string
-	root    string
-	source  extension.ContributionSource
-	ref     protocol.Ref
-	paths   []string
+	previous invalidation.SessionScope
+	name     protocol.TopicName
+	session  string
+	project  string
+	root     string
+	source   extension.ContributionSource
+	ref      protocol.Ref
+	paths    []string
 }
 
 type catalogInterest struct {
@@ -77,8 +79,9 @@ func newRuntimeEventHub() *runtimeEventHub {
 }
 
 type catalogUpdate struct {
-	event   protocol.CatalogEvent
-	session string
+	event    protocol.CatalogEvent
+	session  string
+	previous invalidation.SessionScope
 }
 
 type runtimeSubscription struct {
@@ -161,7 +164,7 @@ func (s *runtimeSubscription) invalidate(index int, change catalogChange) {
 			data.Ref = &protocol.Ref{Type: "Session", ID: change.session}
 		}
 		select {
-		case s.events <- catalogUpdate{event: protocol.CatalogEvent{Invalidate: data}, session: change.session}:
+		case s.events <- catalogUpdate{event: protocol.CatalogEvent{Invalidate: data}, session: change.session, previous: change.previous}:
 			return
 		default:
 			s.stalled = make([]bool, len(s.interests))

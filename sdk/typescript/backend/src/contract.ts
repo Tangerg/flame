@@ -17,6 +17,7 @@ export interface CapabilityDescriptor {
   readonly reference: string;
   readonly composition: "collection" | "selection" | "decoration";
   readonly scope: string;
+  readonly snapshotStreams?: readonly string[];
   readonly methods: readonly MethodDescriptor[];
 }
 
@@ -29,13 +30,11 @@ export class Capability {
 
   constructor(source: unknown) {
     const descriptor = captureDescriptor(source);
-    exactFields(descriptor, [
-      "protocol",
-      "reference",
-      "composition",
-      "scope",
-      "methods",
-    ]);
+    exactFields(
+      descriptor,
+      ["protocol", "reference", "composition", "scope", "methods"],
+      ["snapshotStreams"],
+    );
     if (
       descriptor.protocol !== PROTOCOL ||
       !validName(descriptor.scope) ||
@@ -52,11 +51,31 @@ export class Capability {
     const methods = this.portable.descriptor.methods;
     if (methods.some((method) => !method.target))
       throw new Error("plugin: each method requires a concrete target scope");
+    const names = descriptor.snapshotStreams ?? [];
+    if (!Array.isArray(names))
+      throw new Error("plugin: invalid snapshot streams");
+    const snapshots = new Set<string>();
+    for (const name of names) {
+      const method = methods.find((method) => method.name === name);
+      if (
+        !method ||
+        method.kind !== "query" ||
+        method.stream === undefined ||
+        snapshots.has(name)
+      )
+        throw new Error(
+          "plugin: snapshot streams must name distinct streaming queries",
+        );
+      snapshots.add(method.name);
+    }
     this.descriptor = Object.freeze({
       protocol: PROTOCOL,
       reference: this.portable.descriptor.reference,
       composition: descriptor.composition,
       scope: descriptor.scope,
+      ...(snapshots.size
+        ? { snapshotStreams: Object.freeze([...snapshots].sort()) }
+        : {}),
       methods,
     });
     this.identity = digestJSON({

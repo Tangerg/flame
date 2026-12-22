@@ -20,7 +20,7 @@ import (
 
 type SessionStore interface {
 	Insert(ctx context.Context, value session.Session) error
-	CheckOpening(context.Context, runs.OpeningBasis) error
+	CheckOpening(context.Context, identity.SessionID, *runs.OpeningBasis) error
 }
 
 type actorAuthority interface {

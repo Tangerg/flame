@@ -1,4 +1,6 @@
 import { installationTarget } from "@/features/plugins/adapters/packages";
+import { mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createCancellation, isCancellationReason } from "dougong";
 import { lifetimeAbortSignal } from "@/extensions/contributionScope";
@@ -141,8 +143,33 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       await fixture.client.commands.get({ key: upload.key, includeResult: false }),
     ).not.toHaveProperty("decision");
     expect(await next.content.read(first.value)).toEqual(upload.data);
-    await expect(next.content.stage({ ...upload, purpose: "attachment" })).rejects.toMatchObject({
+    const conflict = next.content.stage({ ...upload, purpose: "attachment" });
+    await expect(conflict).rejects.toMatchObject({
       status: 409,
+      problem: { failure: { code: "key_conflict", recorded: true } },
+    });
+    await expect(conflict).rejects.not.toSatisfy(mutationSettlementIsUnknown);
+
+    let retiredKey: string | undefined;
+    const late = fixture.createRuntimeClient(async (url, init) => {
+      const key = new Headers(init?.headers).get(HTTP_HEADERS.idempotencyKey);
+      if (key) {
+        retiredKey = key;
+        await fixture.client.commands.retire({ key });
+      }
+      return fetch(url, init);
+    });
+    onTestFinished(() => late.close());
+    const retired = late.content.stage({ purpose: "restore", data, mediaType: upload.mediaType });
+    await expect(retired).rejects.toMatchObject({
+      status: 409,
+      problem: { failure: { code: "command_retired", recorded: true } },
+    });
+    await expect(retired).rejects.not.toSatisfy(mutationSettlementIsUnknown);
+    expect(late.content.pending()).toEqual([]);
+    if (!retiredKey) throw new Error("the upload was never dispatched");
+    expect(await fixture.client.commands.get({ key: retiredKey })).toMatchObject({
+      state: "retired",
     });
   });
 
@@ -737,6 +764,63 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       value: { invalidate: { topic, ref: { type: "Session", id: sessionId } } },
     });
   });
+  it("refreshes the scopes a Session leaves without disclosing its new binding", async () => {
+    const { client } = fixture;
+    const oldProject = await client.projects.create({ name: "Departing" });
+    const newProject = await client.projects.create({ name: "Receiving" });
+    const oldFolder = fixture.workspaceId;
+    const newFolder = await fixture.resolveWorkspaceId(await mkdtemp(join(fixture.root, "move-")));
+    const {
+      card: { session },
+    } = await client.sessions.create({
+      workspaceId: oldFolder,
+      projectId: oldProject.id,
+    });
+    const departed = [
+      { name: "sessions", projectId: oldProject.id },
+      { name: "sessions", workspaceId: oldFolder },
+    ] as const;
+    const receiving = [
+      { name: "sessions", projectId: newProject.id },
+      { name: "sessions", workspaceId: newFolder },
+      { name: "sessions" },
+    ] as const;
+    const { events } = await watchCatalog(client, {
+      topics: [
+        ...departed,
+        ...receiving,
+        { name: "sessions", projectId: oldProject.id, workspaceId: newFolder },
+        { name: "projects", projectId: oldProject.id },
+      ],
+    });
+    await client.sessions.update({
+      sessionId: asSessionId(session.id),
+      version: session.version,
+      projectId: newProject.id,
+      workspaceId: newFolder,
+    });
+    await client.projects.update({
+      projectId: oldProject.id,
+      version: oldProject.version,
+      name: "After the move",
+    });
+    const observed: { topic: unknown; ref: unknown }[] = [];
+    await observeInvalidation(events, "project change after moving a Session", ({ topic, ref }) => {
+      if (topic.name === "projects") return true;
+      if (ref?.type !== "Project") observed.push({ topic, ref });
+    });
+    const expected = [
+      ...departed.map((topic) => ({ topic, ref: undefined })),
+      ...receiving.map((topic) => ({ topic, ref: { type: "Session", id: session.id } })),
+    ];
+    expect(observed).toHaveLength(expected.length);
+    expect(observed).toEqual(expect.arrayContaining(expected));
+    expect((await client.sessions.list({ projectId: oldProject.id })).items).toEqual([]);
+    expect((await client.sessions.list({ projectId: newProject.id })).items).toMatchObject([
+      { session: { id: session.id, workspaceId: newFolder } },
+    ]);
+  });
+
   it.each(["gap", "unrequested"] as const)(
     "handles a %s catalog scope without inventing a sequence",
     async (mode) => {
@@ -1017,6 +1101,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     await expectCreated(accepted, title);
   });
 
+  it("rejects an empty Project patch before admission, but accepts an explicit equal value", async () => {
+    const {
+      id: projectId,
+      version,
+      name,
+    } = await fixture.client.projects.create({ name: "Patch" });
+    const key = crypto.randomUUID();
+    const update = async (patch: object) =>
+      (
+        await fixture.postRPC(
+          "projects.update",
+          { projectId, version, ...patch },
+          { commandKey: key },
+        )
+      ).json();
+    await expect(update({})).resolves.toMatchObject({
+      error: { data: { code: "invalid_params", recorded: false } },
+    });
+    expect(await fixture.client.commands.get({ key })).toEqual({ key, state: "absent" });
+    await expect(update({ name })).resolves.toMatchObject({
+      result: { state: "done", receipt: { key }, value: { id: projectId, name, version } },
+    });
+  });
+
   it("requires explicit history and export format", async () => {
     const {
       card: { session },
@@ -1036,6 +1144,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       });
     }
   });
+  it("retains the same exported Content reference across delivery, replay and status-only lookup", async () => {
+    const {
+      card: { session },
+    } = await fixture.client.sessions.create({ title: "Export receipt" });
+    const key = crypto.randomUUID();
+    const send = async () =>
+      (
+        await fixture.postRPC(
+          "history.export",
+          {
+            sessionId: session.id,
+            historyId: session.historyId,
+            format: "archive",
+          },
+          { commandKey: key },
+        )
+      ).json();
+    const original = await send();
+    const lookup = await fixture.client.commands.get({ key });
+    if (lookup.state !== "accepted" || lookup.decision?.state !== "done" || !lookup.receipt)
+      throw new Error("export was not decided");
+    expect(original).toHaveProperty("result", lookup.decision);
+    expect(lookup.receipt.refs).toEqual([{ type: "Content", id: expect.any(String) }]);
+    expect(original).toHaveProperty("result.value.file.ref", lookup.receipt.refs[0]?.id);
+    await expect(send()).resolves.toEqual(original);
+    const status = await fixture.client.commands.get({ key, includeResult: false });
+    expect(status).toHaveProperty("receipt", lookup.receipt);
+    expect(status).not.toHaveProperty("decision");
+  });
+
   it("enforces the advertised wait budget without changing a command's intent", async () => {
     const key = crypto.randomUUID();
     const title = crypto.randomUUID();

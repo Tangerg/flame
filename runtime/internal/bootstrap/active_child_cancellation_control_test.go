@@ -142,10 +142,10 @@ func TestLiveChildCancellationJoinsAnInFlightPark(t *testing.T) {
 	ctx := t.Context()
 	child := startCancelableActiveChild(t, ctx, api, modelStarted, home)
 	installParkCommitGate(t, home)
-	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
+	competing := commandReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
 	endpoint, err := delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
 		Lifetime:         t.Context(),
-		IdempotencyStore: cancellationReservationGate{competing, activeChildCancelKey, reserved, proceed},
+		IdempotencyStore: commandReservationGate{competing, activeChildCancelKey, reserved, proceed},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
 	if err != nil {

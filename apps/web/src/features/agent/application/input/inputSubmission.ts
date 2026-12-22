@@ -1,3 +1,8 @@
+export type InputTarget =
+  | { kind: "blocked"; reason?: string }
+  | { kind: "start"; historyId: string; condition: string }
+  | { kind: "steer"; historyId: string; condition: string; runId: string };
+
 export interface AgentOpeningAcceptance {
   readonly status: "accepted" | "retired";
   readonly sessionId: string;

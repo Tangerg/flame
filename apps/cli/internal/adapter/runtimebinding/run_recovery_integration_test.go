@@ -128,7 +128,7 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 		}
 
 	}
-	if !childFinished || projection.Phase() != conversation.Idle || projection.Outcome().Status != runoutcome.Completed {
+	if !childFinished || projection.Phase() != conversation.Idle || projection.Outcome().Kind != runoutcome.Completed {
 		t.Fatalf("recovered tree: childFinished=%t phase=%s outcome=%+v", childFinished, projection.Phase(), projection.Outcome())
 	}
 }
@@ -177,7 +177,7 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, ok := snapshot.LatestRun()
-	if !ok || root.Status != protocol.RunStatusFinished || root.Outcome.Status != runoutcome.Completed || len(snapshot.Interrupts) != 0 {
+	if !ok || root.Status != protocol.RunStatusFinished || root.Outcome.Kind != runoutcome.Completed || len(snapshot.Interrupts) != 0 {
 		t.Fatalf("root after recovery = %+v, interrupts = %+v", root, snapshot.Interrupts)
 	}
 	if len(snapshot.Runs) != 2 {

@@ -163,7 +163,7 @@ import type {
   Probe,
   ReadFileRequest,
   WatchShellRequest,
-  StopShellRequest,
+  ShellKey,
   ReleaseShellRequest,
   ListShellsRequest,
   Run,
@@ -291,7 +291,7 @@ export interface Methods {
       request: WatchShellRequest,
       signal?: AbortSignal,
     ) => Promise<StreamingResult<ShellStart, ShellEvent>>;
-    stop: (request: StopShellRequest, signal?: AbortSignal) => MutationPromise<Shell>;
+    stop: (request: ShellKey, signal?: AbortSignal) => MutationPromise<Shell>;
     release: (request: ReleaseShellRequest, signal?: AbortSignal) => MutationPromise<Removed>;
   };
   sessions: {

@@ -55,6 +55,8 @@ func wirePluginError(err error) error {
 		return protocol.NewFailure(protocol.ErrCommandRetired, err.Error(), err)
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
 		return protocol.NewFailure(protocol.ErrDispatchUnconfirmed, "the original provider has not confirmed its result", err)
+	case errors.Is(err, plugin.ErrReceiptUnavailable):
+		return protocol.NewFailure(protocol.ErrResultUnavailable, plugin.ErrReceiptUnavailable.Error(), err)
 	case errors.Is(err, plugin.ErrInvalid):
 		return protocol.InvalidParameters(err)
 	case errors.Is(err, plugin.ErrUnavailable), errors.Is(err, plugin.ErrDisabled), errors.Is(err, plugin.ErrInUse):

@@ -64,12 +64,12 @@ type nativeCreation struct {
 	handle *acp.ClientSession
 }
 
-func openConnector(ctx context.Context, data string, profiles map[string]agentProfile) (*connector, error) {
+func openConnector(ctx context.Context, database string, profiles map[string]agentProfile) (*connector, error) {
 	machine, err := os.Hostname()
 	if err != nil || machine == "" {
 		return nil, errors.New("acp: could not identify the execution machine")
 	}
-	db, err := framesqlite.OpenSchema(ctx, filepath.Join(data, "acp.db"), []string{pluginstorage.CommandsSchema, sessionSchema})
+	db, err := framesqlite.OpenSchema(ctx, database, []string{pluginstorage.CommandsSchema, sessionSchema})
 	if err != nil {
 		return nil, err
 	}

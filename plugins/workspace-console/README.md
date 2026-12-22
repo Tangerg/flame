@@ -29,13 +29,20 @@ the standard Google Chrome app location. On Linux it looks for a browser on
 PATH. Set the optional `chrome` installation input to an absolute executable
 path to select a different Chrome or Chromium install.
 
+A WebSocket handshake claims the ticket. The first message must be `ready` or
+an error. The component's opening deadline covers starting the process and
+preparing the surface. Only a ready terminal supplies a resume token.
+
 The Dock retains hidden views. Terminals can be named, split and searched.
 Each has its own PTY. A terminal can detach and reconnect for one minute
 while the view is retained. The process survives a broken socket for the same
 interval. Reconnection uses a private in-memory token plus a new ticket and
 checks the original Session, origin, Project and physical directory. It does not
 restore a closed window. A detached terminal loses its live share immediately.
-Explicit stop and normal closure release connected processes. A detached
+Explicit stop and normal closure release connected processes. After an
+explicit stop or detach, the backend releases the surface or publishes the
+detached PTY before completing a normal WebSocket close. A terminal that
+exits on its own sends `exit` before the closing handshake. A detached
 process left without a client expires. Eight active or detached surfaces fit
 in one backend.
 

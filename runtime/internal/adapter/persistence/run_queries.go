@@ -114,7 +114,7 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 			WHERE r.run_id=?`, id)
 		var detail sessions.RunDetail
 		var err error
-		detail.RunRecord, err = scanRunRecord(row, &detail.CallsUsed, &detail.CallLimit)
+		detail.RunRecord, err = scanRunRecord(row, &detail.LocalCallsUsed, &detail.CallLimit)
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessions.RunDetail{}, runs.ErrRunNotFound
 		}

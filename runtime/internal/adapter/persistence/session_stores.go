@@ -70,19 +70,27 @@ var (
 	_ sessions.WriteSets      = (*SessionStores)(nil)
 )
 
-func (s *SessionStore) CheckOpening(ctx context.Context, expected runsapp.OpeningBasis) error {
+func (s *SessionStore) CheckExecution(ctx context.Context, id identity.SessionID) error {
 	var info sessions.Info
-	if err := s.readOpening(ctx, expected.SessionID, &info); err != nil {
+	if err := s.readOpening(ctx, id, &info); err != nil {
 		return err
 	}
-	if info.HistoryID != expected.HistoryID {
+	return info.CheckExecution()
+}
+
+func (s *SessionStore) CheckOpening(ctx context.Context, id identity.SessionID, expected *runsapp.OpeningBasis) error {
+	var info sessions.Info
+	if err := s.readOpening(ctx, id, &info); err != nil {
+		return err
+	}
+	if expected != nil && info.HistoryID != expected.HistoryID {
 		return sessions.ErrHistoryChanged
 	}
 	current, err := info.OpeningBasis()
 	if err != nil {
 		return err
 	}
-	if current != expected {
+	if expected != nil && current != *expected {
 		return runsapp.ErrOpeningChanged
 	}
 	return nil

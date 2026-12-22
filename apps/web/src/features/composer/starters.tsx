@@ -2,7 +2,8 @@ import { Dropdown, Header } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useSlashCommandStarters } from "@/features/composer/public/extensionPoints";
-import { useCanSendToAgent } from "@/features/agent/public/input";
+import { use } from "react";
+import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
@@ -17,10 +18,10 @@ export function StarterItems({
 }) {
   const t = useT();
   const starters = useSlashCommandStarters();
-  const canSend = useCanSendToAgent();
+  const { agentCanSend } = use(ComposerCapabilities);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const { data: providers } = useProviders();
-  const available = canSend && runtimeAvailable && !needsProviderSetup(providers);
+  const available = agentCanSend && runtimeAvailable && !needsProviderSetup(providers);
   const workspaceId = resolvedWorkspaceId(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(
     available && workspaceId ? { workspaceId, limit: 32 } : undefined,

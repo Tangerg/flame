@@ -15,6 +15,26 @@ const (
 
 func systemInvariants() []invariantEntry {
 	return []invariantEntry{{
+		Key:        "unresolved_history_blocks_every_new_root",
+		Why:        "Manual and automatic openings must check the same history within admission. An optional caller condition can only narrow this permission.",
+		Boundaries: []string{boundaryRunsAdmission, boundaryGoalsLifecycle},
+	}, {
+		Key:        "moves_invalidate_previous_and_current_membership",
+		Why:        "A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.",
+		Boundaries: []string{"runtime.watch", "sessions.update", boundarySessionsDelete, boundarySessionsImport},
+	}, {
+		Key:        "command_registration_and_delivery_are_distinct",
+		Why:        "A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.",
+		Boundaries: []string{"content.stage", "commands.get", "commands.retire"},
+	}, {
+		Key:        "receipt_verification_is_independent_of_disclosure",
+		Why:        "The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.",
+		Boundaries: []string{"commands.get", "plugins.call", "plugins.stream"},
+	}, {
+		Key:        "local_model_attempts_are_never_imported",
+		Why:        "History can retain steps and elapsed work across stores. Physical dispatches counted by localCallsUsed remain with their originating store.",
+		Boundaries: []string{"runs.get", boundarySessionsImport, "usage.report"},
+	}, {
 		Key: "session_has_at_most_one_open_run",
 		Why: "Two concurrently-appending Runs would interleave one session's history, " +
 			"and the second would read a transcript the first had not finished writing.",

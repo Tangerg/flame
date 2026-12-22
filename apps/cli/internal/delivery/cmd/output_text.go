@@ -299,8 +299,8 @@ func (t *textRenderer) interrupted(interrupt conversation.Interrupt) {
 
 func (t *textRenderer) finished(run conversation.Run) {
 	t.blank()
-	if run.Outcome.Status != runoutcome.Completed {
-		msg := string(run.Outcome.Status)
+	if run.Outcome.Kind != runoutcome.Completed || len(run.Outcome.Unresolved) != 0 {
+		msg := string(run.Outcome.Kind)
 		if detail := run.Outcome.Explanation(); detail != "" {
 			msg += ": " + detail
 		}

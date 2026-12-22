@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -273,13 +272,13 @@ func agentPreview(snapshot conversation.SessionSnapshot, theme kit.Theme) []text
 			}
 		}
 	}
-	stats := joinStatusLabels(string(latest.Outcome.Status), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage))
+	stats := joinStatusLabels(string(latest.Outcome.Kind), countedNoun(latest.Usage.Steps, "step"), compactUsageLabel(latest.Usage))
 	if children > 0 {
 		stats += fmt.Sprintf(" · %d/%d subagents active", active, children)
 	}
 	add(stats, theme.Muted)
-	if latest.Outcome.Status == runoutcome.Lost || latest.Outcome.Status == runoutcome.Failed {
-		add(latest.Outcome.Explanation(), theme.Warning)
+	if warning := outcomeWarning(latest.Outcome); warning != "" {
+		add(warning, theme.Warning)
 	}
 	var prompt, activity string
 	for _, block := range slices.Backward(snapshot.Transcript) {

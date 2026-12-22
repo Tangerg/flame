@@ -520,7 +520,6 @@ export type WireTypeName =
   | "StartTargetKind"
   | "Started"
   | "SteerRunRequest"
-  | "StopShellRequest"
   | "Store"
   | "StreamError"
   | "Target"
@@ -4601,16 +4600,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["cancel", "respond", "steer"]),
   RunDetail: object({
     activeMs: text(),
-    callsUsed: integer(),
     contextTokens: text(),
     effects: array(ref(() => CHECKS.Effect)),
+    localCallsUsed: integer(),
     options: ref(() => CHECKS.RunSettings),
     requiredCount: integer(),
     requiredFeatures: array(text()),
     run: ref(() => CHECKS.Run),
     steps: integer(),
     usage: ref(() => CHECKS.TokenUsage),
-  }, ["activeMs", "callsUsed", "effects", "options", "requiredCount", "requiredFeatures", "run", "steps", "usage"]),
+  }, ["activeMs", "effects", "localCallsUsed", "options", "requiredCount", "requiredFeatures", "run", "steps", "usage"]),
   RunOptions: object({
     maxModelCalls: allOf([integer(), minimum("1")]),
     maxOutputTokens: allOf([integer(), minimum("1")]),
@@ -5155,11 +5154,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: text(),
   }, ["condition", "historyId", "input", "rootRunId", "sessionId"]),
-  StopShellRequest: object({
-    reason: text(),
-    sessionId: allOf([text(), minLength(1)]),
-    shellId: allOf([text(), minLength(1)]),
-  }, ["sessionId", "shellId"]),
   Store: object({
     generation: allOf([text(), minLength(1)]),
     id: allOf([text(), minLength(1)]),
@@ -5348,13 +5342,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     }, ["serverId", "version"]),
     anyOf([fields({}, ["description"]), fields({}, ["enabled"]), fields({}, ["connection"]), fields({}, ["handshakeMs"])]),
   ]),
-  UpdateProjectRequest: object({
-    archived: flag(),
-    instructions: text(),
-    name: allOf([text(), minLength(1)]),
-    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    version: allOf([text(), minLength(1)]),
-  }, ["projectId", "version"]),
+  UpdateProjectRequest: allOf([
+    object({
+      archived: flag(),
+      instructions: text(),
+      name: allOf([text(), minLength(1)]),
+      projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      version: allOf([text(), minLength(1)]),
+    }, ["projectId", "version"]),
+    anyOf([fields({}, ["name"]), fields({}, ["instructions"]), fields({}, ["archived"])]),
+  ]),
   UpdateProviderRequest: object({
     baseUrl: anyOf([text(), literal(null)]),
     credential: ref(() => CHECKS.SecretEdit),
@@ -5517,7 +5514,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "commands.retire": ref(() => CHECKS.RetireCommandRequest),
   "shells.list": ref(() => CHECKS.ListShellsRequest),
   "shells.watch": ref(() => CHECKS.WatchShellRequest),
-  "shells.stop": ref(() => CHECKS.StopShellRequest),
+  "shells.stop": ref(() => CHECKS.ShellKey),
   "shells.release": ref(() => CHECKS.ReleaseShellRequest),
   "trajectory.list": ref(() => CHECKS.ListTrajectoryRequest),
   "sessions.setDefaults": ref(() => CHECKS.SetSessionDefaultsRequest),

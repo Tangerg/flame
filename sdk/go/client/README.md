@@ -19,6 +19,11 @@ Authenticated calls carry that compiled revision in `Flame-Revision`. The client
 binds to the scope confirmed by `runtime.describe` for its lifetime, even if
 the caller already supplied an intended command scope.
 
+`StageContent` preserves a verified, recorded HTTP refusal as a
+`protocol.Failure`. An admission refusal applies only to this delivery.
+When `errors.Is(err, client.ErrAcknowledgementUnknown)` holds, look up the
+original key. A processing timeout does not decide the upload.
+
 Use `WatchShell` with a `protocol.WatchShellRequest`. The acknowledgement
 identifies the original shell and starting byte position. Read the first
 `Data` page for a snapshot, or follow the stream until `Exit` or `Gap`.
