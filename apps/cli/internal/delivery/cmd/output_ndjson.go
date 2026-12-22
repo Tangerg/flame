@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -48,6 +48,8 @@ const (
 type eventRecord struct {
 	Type        recordType             `json:"type"`
 	Status      string                 `json:"status,omitzero"`
+	Stopping    bool                   `json:"stopping,omitzero"`
+	Recovering  bool                   `json:"recovering,omitzero"`
 	PlanVersion string                 `json:"planVersion,omitzero"`
 	RunID       string                 `json:"runId,omitzero"`
 	SessionID   string                 `json:"sessionId,omitzero"`
@@ -55,7 +57,7 @@ type eventRecord struct {
 	Runs        []runJSONFrame         `json:"runs,omitzero"`
 	Plan        []planFrame            `json:"plan,omitzero"`
 	Interrupts  []interruptJSON        `json:"requests,omitzero"`
-	Outcome     *outcomeJSON           `json:"outcome,omitzero"`
+	Outcome     *conversation.Outcome  `json:"outcome,omitzero"`
 	Usage       *usageJSON             `json:"usage,omitzero"`
 	Preview     *protocol.PreviewDelta `json:"preview,omitzero"`
 	End         *protocol.PreviewEnd   `json:"previewEnd,omitzero"`
@@ -162,22 +164,10 @@ type questionOptionJSON struct {
 	ID          string `json:"id"`
 }
 
-type outcomeJSON struct {
-	Status  string                `json:"status"`
-	Error   string                `json:"error,omitzero"`
-	Problem *protocol.FailureData `json:"problem,omitzero"`
-	Detail  string                `json:"detail,omitzero"`
-}
-
 type usageJSON struct {
-	InputTokens      int64    `json:"inputTokens"`
-	OutputTokens     int64    `json:"outputTokens"`
-	CacheReadTokens  int64    `json:"cacheReadTokens,omitzero"`
-	CacheWriteTokens int64    `json:"cacheWriteTokens,omitzero"`
-	ReasoningTokens  int64    `json:"reasoningTokens,omitzero"`
-	CostUSD          *float64 `json:"costUsd,omitzero"`
-	Steps            int      `json:"steps,omitzero"`
-	DurationMS       float64  `json:"durationMs,omitzero"`
+	protocol.TokenUsage
+	Steps    int    `json:"steps"`
+	ActiveMS string `json:"activeMs"`
 }
 
 func (n *ndjsonRenderer) restoreScope(snapshot conversation.SessionSnapshot) (conversation.Run, error) {
@@ -215,6 +205,7 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	}
 	frame := eventRecord{
 		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Session.ID, Status: string(target.Status),
+		Stopping: target.Stopping, Recovering: target.Recovering, Usage: encodeUsage(target.Usage),
 		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
 		Runs:       make([]runJSONFrame, 0, len(snapshot.Runs)),
 	}
@@ -237,42 +228,17 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 		frame.Interrupts = encodeInterrupts(snapshot.Interrupts)
 	}
 	if target.Status == protocol.RunStatusFinished {
-		frame.Outcome, frame.Usage = encodeOutcome(target.Outcome), encodeUsage(target.Usage)
+		frame.Outcome = new(target.Outcome.Clone())
 	}
 	n.err = writeJSONLine(n.out, frame)
 	return n.err
 }
 
-func encodeOutcome(outcome conversation.Outcome) *outcomeJSON {
-	errorText := ""
-	if outcome.Problem != nil {
-		errorText = failure.Message(outcome.Problem, "")
-	}
-	return &outcomeJSON{
-		Status: string(outcome.Status), Error: errorText,
-		Problem: outcome.Problem.Clone(), Detail: outcome.Detail,
-	}
-}
-
 func encodeUsage(usage conversation.Usage) *usageJSON {
-	encoded := &usageJSON{
-		InputTokens:      usage.InputTokens,
-		OutputTokens:     usage.OutputTokens,
-		CacheReadTokens:  usage.CacheReadTokens,
-		CacheWriteTokens: usage.CacheWriteTokens,
-		ReasoningTokens:  usage.ReasoningTokens,
-		CostUSD:          cloneFloat64(usage.CostUSD),
-		Steps:            usage.Steps,
-		DurationMS:       float64(usage.Duration.Milliseconds()),
-	}
-	return encoded
-}
-
-func cloneFloat64(value *float64) *float64 {
-	if value == nil {
+	if usage.Empty() {
 		return nil
 	}
-	return new(*value)
+	return &usageJSON{TokenUsage: usage.Clone().Tokens, Steps: usage.Steps, ActiveMS: strconv.FormatInt(usage.Duration.Milliseconds(), 10)}
 }
 
 func encodeRunOptions(options authoring.RunOptions) *runOptionsJSON {

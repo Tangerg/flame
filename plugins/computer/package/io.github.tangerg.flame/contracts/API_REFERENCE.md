@@ -15,6 +15,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.computer/stop.v2` | command | installation | Human-only: interrupt the exact current operation and retire its engine before any later operation can run. A missing original result remains unknown. |
 | `flame.computer/watch.v2` | query | installation | Observe bounded complete snapshots of the computer-control owner. Disconnecting this observation does not close the session. Stream chunks: schema.json#/$defs/WatchV2Chunk; final result: schema.json#/$defs/WatchV2Output. |
 
-Capability `flame.computer.v1` exposes the declared methods. The published contract digest is `10dca47fda1c1864a631e7f1ef086ea0eb371197e5dfeeb166daa20ce049ef57`.
+Capability `flame.computer.v1` exposes the declared methods. The published contract digest is `4169efad88a8a9d994e5de310d3783dfc7cf4ce185834aac6fe6e7e694aa7300`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

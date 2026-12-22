@@ -200,6 +200,15 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	}
 }
 
+// The exit stream may enable release before the stop receipt arrives.
+// Only another control of the same kind on the same Shell competes.
+func shellControlSlot(ref protocol.ShellKey, action keymap.Action) operationSlot {
+	if action == releaseShell {
+		return shellReleaseOperation.forTarget(ref.ShellID)
+	}
+	return shellStopOperation.forTarget(ref.ShellID)
+}
+
 func (a *app) confirmShell(action keymap.Action) {
 	r, d := a.reader, a.shellPicker
 	var ref protocol.ShellKey
@@ -244,7 +253,8 @@ func (a *app) confirmShell(action keymap.Action) {
 		}
 		return protocol.Shell{}, errors.New("shell state changed · reopen /shells")
 	}
-	if !a.tasks.session(shellControlOperation, check, func(sh protocol.Shell, err error) {
+	slot := shellControlSlot(ref, action)
+	if !a.tasks.session(slot, check, func(sh protocol.Shell, err error) {
 		if !current() || !dialog.Foreground() {
 			return
 		}
@@ -261,7 +271,7 @@ func (a *app) confirmShell(action keymap.Action) {
 			a.controlShell(ref, sh.Version, action)
 		})
 	}) {
-		problem(shellControlOperation.busy().Error())
+		problem(slot.busy().Error())
 	}
 }
 
@@ -285,7 +295,8 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 		}
 		a.message(message)
 	}
-	if !a.tasks.session(shellControlOperation, run, func(_ struct{}, err error) {
+	slot := shellControlSlot(ref, action)
+	if !a.tasks.session(slot, run, func(_ struct{}, err error) {
 		if err != nil {
 			problem(string(action) + ": " + statusLineText(err.Error()))
 			return
@@ -297,6 +308,6 @@ func (a *app) controlShell(ref protocol.ShellKey, version string, action keymap.
 			a.message("released shell log")
 		}
 	}) {
-		problem(shellControlOperation.busy().Error())
+		problem(slot.busy().Error())
 	}
 }

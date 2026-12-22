@@ -126,7 +126,7 @@ func outcomeAttention(outcome conversation.Outcome) attentionSignal {
 		return attentionSignal{}
 	}
 	priority, marker := attentionInformational, "run complete"
-	switch outcome.Status {
+	switch outcome.Kind {
 	case runoutcome.Failed, runoutcome.Lost:
 		priority, marker = attentionFailure, "run failed"
 	case runoutcome.Completed:

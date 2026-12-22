@@ -37,11 +37,12 @@ const (
 )
 
 type Server struct {
-	Name     mcpserver.ServerName
-	Runtime  BackendRuntime
-	Entry    string
-	Args     []string
-	OnDemand bool
+	Name            mcpserver.ServerName
+	Runtime         BackendRuntime
+	Entry           string
+	ReceiptDatabase string
+	Args            []string
+	OnDemand        bool
 }
 
 type Input struct {
@@ -386,7 +387,7 @@ func (i Input) binding(server Server) (inputSlot, error) {
 	}
 	key := strings.ToUpper(i.Key)
 	switch key {
-	case process.RootVariable, process.DataVariable:
+	case process.RootVariable, process.DataVariable, process.ReceiptDatabaseVariable:
 		return inputSlot{}, refuse(DiagnosticInvalidDeclaration, "input %q replaces the plugin directory", i.ID)
 	case "NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE":
 		if server.Runtime == Node {
@@ -402,6 +403,9 @@ func (s Server) validate() error {
 	}
 	if !ValidResourcePath(s.Entry) {
 		return fmt.Errorf("%w: backend entry must be a package resource", ErrInvalid)
+	}
+	if file := s.ReceiptDatabase; file != "" && (!ValidResourcePath(file) || strings.Contains(file, "/") || !strings.HasSuffix(file, ".db")) {
+		return fmt.Errorf("%w: receipt database must be a local .db file name", ErrInvalid)
 	}
 	switch s.Runtime {
 	case Native:

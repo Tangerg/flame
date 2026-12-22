@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/rand"
 	"iter"
 	"sync/atomic"
 	"testing"
@@ -12,6 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
@@ -174,8 +177,27 @@ func TestUnconfirmedModelFailureFencesTheNextOpening(t *testing.T) {
 		t.Fatal(err)
 	}
 	current := awaitBoundary(t, changes, "unconfirmed exchange").Info.Current
-	if current.Start.Allowed || current.Start.Reason != protocol.ErrSessionBusy.Error() || current.Latest.Outcome == nil || len(current.Latest.Outcome.Unresolved) == 0 || model.calls.Load() != 1 {
+	if current.Start.Allowed || current.Start.Reason != protocol.ErrEffectUnresolved.Code() || current.Active != nil ||
+		current.Latest == nil || current.Latest.Outcome == nil || len(current.Latest.Outcome.Unresolved) == 0 || model.calls.Load() != 1 {
 		t.Fatalf("unconfirmed exchange was not fenced: %+v", current)
+	}
+	input, err := framevalue.EncodeJSON(protocol.StartRunRequest{
+		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "try a second opening"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command, err := frame.NewCommandInvocation(rand.Text(), "runs.start", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = api.host.Endpoint().InvokeFrame(ctx, command, nil)
+	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != protocol.ErrEffectUnresolved.Code() || model.calls.Load() != 1 {
+		t.Fatalf("Frame confused a rejected opening with an unknown dispatch: %v", err)
+	}
+	lookup, err := api.query[*protocol.CommandLookup](ctx, "commands.get", protocol.GetCommandRequest{Key: command.CommandID()})
+	if err != nil || lookup.State != protocol.LookupAbsent {
+		t.Fatalf("the history barrier consumed the new command: %+v, %v", lookup, err)
 	}
 }
 

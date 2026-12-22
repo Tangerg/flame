@@ -64,6 +64,37 @@ const channelEvent = z.discriminatedUnion("type", [
 ]);
 type ConsoleEvent = z.infer<typeof channelEvent>;
 
+// Starting the surface includes launching its process. Only the first packet
+// can establish readiness, and terminal resumption requires its own token.
+export function consoleEvents(surface: Surface, onStartupTimeout: () => void) {
+  let ready = false;
+  const startup = setTimeout(onStartupTimeout, 15_000);
+  return {
+    get ready() {
+      return ready;
+    },
+    read(data: unknown): ConsoleEvent {
+      if (typeof data !== "string")
+        throw new Error("expected a text event from the workspace console");
+      const value = channelEvent.parse(JSON.parse(data));
+      if (value.type === "ready") {
+        if (ready || Boolean(value.resume) !== (surface === "terminal"))
+          throw new Error("unexpected workspace console readiness");
+        ready = true;
+        clearTimeout(startup);
+      } else if (!ready) {
+        if (value.type !== "error")
+          throw new Error("workspace console has not opened");
+        clearTimeout(startup);
+      }
+      return value;
+    },
+    close() {
+      clearTimeout(startup);
+    },
+  };
+}
+
 export type Input =
   | ({ type: "resize" } & Size)
   | { type: "ack"; seq: number }
@@ -218,14 +249,13 @@ export function useConsoleChannel(
         if (signal.aborted) return;
         const socket = new WebSocket(localChannel(address.url));
         await new Promise<void>((resolve) => {
-          let ready = false;
           let sharedDocument: number | undefined;
           let displayedDocument: number | undefined;
-          const timer = setTimeout(() => {
+          const events = consoleEvents(surface, () => {
             if (!signal.aborted)
               setState({ phase: "closed", error: labels.unavailable });
             attempt.abort();
-          }, 15_000);
+          });
           const closer = () => {
             if (socket.readyState === WebSocket.OPEN)
               socket.send(JSON.stringify({ type: "stop" }));
@@ -245,24 +275,11 @@ export function useConsoleChannel(
           socket.onmessage = (e) => {
             if (signal.aborted) return;
             try {
-              if (typeof e.data !== "string")
-                throw new Error(
-                  "expected a text event from the workspace console",
-                );
-              const value = channelEvent.parse(JSON.parse(e.data));
-              if (!ready && value.type !== "ready" && value.type !== "error")
-                throw new Error("workspace console has not opened");
+              const value = events.read(e.data);
               switch (value.type) {
                 case "ready":
-                  if (
-                    ready ||
-                    Boolean(value.resume) !== (surface === "terminal")
-                  )
-                    throw new Error("unexpected workspace console readiness");
-                  ready = true;
                   connection.current = socket;
                   token.current = value.resume;
-                  clearTimeout(timer);
                   setState({ phase: "ready" });
                   break;
                 case "snapshot":
@@ -323,10 +340,10 @@ export function useConsoleChannel(
                   }));
                   break;
                 case "error":
-                  if (!ready) token.current = undefined;
+                  if (!events.ready) token.current = undefined;
                   setState((previous) => ({
                     ...previous,
-                    phase: ready ? "ready" : "closed",
+                    phase: events.ready ? "ready" : "closed",
                     error: value.message,
                   }));
                   break;
@@ -345,7 +362,7 @@ export function useConsoleChannel(
             }
           };
           socket.onclose = (e) => {
-            clearTimeout(timer);
+            events.close();
             signal.removeEventListener("abort", closer);
             if (connection.current === socket) connection.current = null;
             if (!signal.aborted) {
@@ -356,7 +373,8 @@ export function useConsoleChannel(
                       phase: "closed",
                       error:
                         previous?.error ??
-                        (previous?.phase === "closed" || (e.wasClean && ready)
+                        (previous?.phase === "closed" ||
+                        (e.wasClean && events.ready)
                           ? undefined
                           : labels.unavailable),
                     },

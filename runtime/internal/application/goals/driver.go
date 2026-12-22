@@ -46,7 +46,8 @@ type RunCancellations interface {
 	Cancel(ctx context.Context, cmd runs.CancelCommand) (runs.CancelResult, error)
 }
 
-type SessionExistence interface {
+type SessionAccess interface {
+	CheckExecution(context.Context, identity.SessionID) error
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }
 
@@ -56,7 +57,7 @@ type Driver struct {
 	goals          Store
 	runs           AutonomousRuns
 	cancellations  RunCancellations
-	sessions       SessionExistence
+	sessions       SessionAccess
 	invalidations  invalidation.Publish
 	tasks          *taskgroup.Group
 	now            func() time.Time
@@ -70,7 +71,7 @@ func NewDriver(
 	store Store,
 	autonomousRuns AutonomousRuns,
 	cancellations RunCancellations,
-	sessions SessionExistence,
+	sessions SessionAccess,
 	mutations *SessionMutations,
 	invalidations invalidation.Publish,
 	workflow Workflow, settle func(context.Context, identity.SessionID) error,
@@ -295,6 +296,11 @@ func (d *Driver) commitReplacement(ctx context.Context, expected goal.Version, r
 		return err
 	}
 	if err := complete(ctx, func(tx context.Context) (goal.Goal, error) {
+		if replacement.Status() == goal.StatusActive {
+			if err := d.sessions.CheckExecution(tx, replacement.SessionID()); err != nil {
+				return goal.Goal{}, err
+			}
+		}
 		if err := d.saveReplacement(tx, change); err != nil {
 			return goal.Goal{}, err
 		}

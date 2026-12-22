@@ -9,6 +9,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.usage-reports/get.v2` | query | installation | Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros. |
 | `flame.usage-reports/list.v2` | query | installation | List saved accounting report headers in capture order, newest first. |
 
-Capability `flame.usage-reports.v3` exposes the declared methods. The published contract digest is `8d89870c2f064a4e93358cf371458d404830ca893d07866d5a36ae54f5084a8a`.
+Capability `flame.usage-reports.v3` exposes the declared methods. The published contract digest is `c343f36a21cfab014c479e072714d716e197a6d2418113d5c8924a088fc46a95`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

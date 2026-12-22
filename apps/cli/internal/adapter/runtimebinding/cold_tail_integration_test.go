@@ -134,7 +134,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	if observedPrefix != coldTailFirstText+coldTailSecondText {
 		t.Fatalf("recovered preview lost its prefix or continuation: %q", observedPrefix)
 	}
-	if !nestedStarted || projection.Outcome().Status != runoutcome.Completed {
+	if !nestedStarted || projection.Outcome().Kind != runoutcome.Completed {
 		t.Fatalf("nestedStarted=%t, root=%+v", nestedStarted, projection.Outcome())
 	}
 	for {

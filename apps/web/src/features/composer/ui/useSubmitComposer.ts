@@ -20,7 +20,7 @@ export function useSubmitComposer(): () => void {
   const reader = useTranscriptReader();
   const list = reader?.list;
   const sessionId = reader?.sessionId;
-  const { rejectsImages } = use(ComposerCapabilities);
+  const { rejectsImages, agentCanSend } = use(ComposerCapabilities);
 
   return useCallback(() => {
     const submission = composer.captureSubmission();
@@ -36,7 +36,7 @@ export function useSubmitComposer(): () => void {
         prepare: (input) => agent.captureFirstInput(input, submission.model),
         choose: (submit) => directory.open({ kind: "send", submit }),
       },
-      canSend: () => runtimeCommandsAvailable(runtime),
+      canSend: () => (!submission.sessionId || agentCanSend) && runtimeCommandsAvailable(runtime),
       onAccepted: (acceptedSessionId) => {
         if (
           acceptedSessionId !== sessionId ||
@@ -49,5 +49,16 @@ export function useSubmitComposer(): () => void {
         void list?.scrollToEnd({ animated: false });
       },
     });
-  }, [agent, composer, runtime, sendInput, directory, visible, list, sessionId, rejectsImages]);
+  }, [
+    agent,
+    composer,
+    runtime,
+    sendInput,
+    directory,
+    visible,
+    list,
+    sessionId,
+    rejectsImages,
+    agentCanSend,
+  ]);
 }

@@ -3,7 +3,7 @@
 This plugin exposes one review through a React board, the `list_reviews`,
 `update_review` and `analyze_review` model Tools, a `review` Skill and typed installed calls.
 They all read or update the [same backend](backend/cmd/reviews). It stores
-the review and command receipts in `PLUGIN_DATA/reviews.sqlite`. Runtime
+the review and command receipts in the installation's declared `receiptDatabase`. Runtime
 owns approval, Run history and dispatch. Read the backend for current status.
 
 ## Build and install
@@ -70,10 +70,14 @@ new instance before calling it.
 | Malformed wire input | Correct the request. Structural rejection happens before command admission. |
 | `invalidUpdate` or `revisionConflict` | The decision has a receipt. Inspect current state before submitting new intent with a fresh key. |
 | `key_conflict` or `invocationConflict` | Runtime or the backend detected changed input under the original identity. Recover with the original arguments. |
+| `result_unavailable` | The provider cannot supply the body for an observed decision. Check `commands.get` and refresh the review before authoring another edit. |
 | Missing reply or uncertain commit | Keep the original command, binding and revision. Check for its receipt before allowing another edit. |
 
-The backend commits a change and its receipt together. Replaying the same
-command returns its original decision even after restart or a later edit.
+The backend uses the SDK's SQLite command transaction for both typed
+updates and model Tools. The declared database exposes a read-only receipt
+view so the host can verify a decision after disablement without launching
+the package or returning its private reply. Replaying a command with a
+matching receipt returns the original decision even after restart or a later edit.
 `commands.get` returns the captured source and operation on the receipt.
 The caller keeps the original input.
 The backend's [receipt query](../../../sdk/go/plugin/receipt.go) reads the

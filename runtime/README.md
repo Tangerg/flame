@@ -193,7 +193,16 @@ It remains bound to this source across upgrades. A confirmed command
 refusal has `state: "failed"` with `failure.code: "plugin_refused"`. The
 provider's own code and message are carried by `failure.plugin`. A different
 installed server cannot look up or retire that delegated key.
-Runtime asks the original provider for the final reply when requested.
+Even a status-only lookup checks unresolved dispatches against the original
+provider. A disabled backend that declared a receipt database can attest
+the final state through its read-only view. Runtime never starts it for this
+read. The host can recover a departed component's decision without its
+result, diagnostics or private references. Until a decision is observed,
+missing evidence leaves the dispatch unconfirmed and protects the
+installation against replacement. Once observed, a terminal outcome stays
+final. An exact replay can report `result_unavailable` when the original
+provider cannot supply a matching body. Read the retained receipt and
+outcome through `commands.get`.
 Check `body.state` before consuming `decision`. A redacted or expired body
 can leave only the receipt and outcome available. The command replay deadline
 limits dispatch. A caller can still query the original store afterwards.
@@ -207,6 +216,11 @@ occurred. A request blocked before admission has no accepted receipt.
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is
 a percent-encoded file name. The upload and receipt share a commit.
+The same key binds RPC and content commands. A contended upload can return
+HTTP 503 with `command_processing` and no claim about registration. Look up
+the original key. A conflicting intent and a retired key both return 409
+with distinct codes. A successful delivery, replay and same-principal lookup
+identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
 single byte range. Staging expires independently of receipt retention.
 Replaying an expired upload returns `content_gone`. Use
@@ -217,7 +231,7 @@ This development revision changes both the wire and the database schema.
 Stop the old process and preserve its directory. Start with a fresh isolated
 Runtime home and matching clients and plugin builds. Resolve unconfirmed work
 against its original store before switching. Never copy its journal into a
-new store. The [SDK revision](../sdk/go/protocol/version.go) is the only
+new store. The [SDK revision](../sdk/go/protocol/version.generated.go) is the only
 accepted RPC revision. Build all generated contracts and the distribution
 together. The archive, trajectory and installed contribution descriptors have
 independent identities. Never reinterpret an old artifact as a new format.
@@ -308,6 +322,18 @@ Explicit null clears it. A per-Run choice stays with that execution tree.
 `options` holds the remaining execution settings. A client must not reconstruct
 the selected model from current defaults or use a result as a start request.
 
+Read `current.start` and the active root's `actions` with their conditions.
+A Goal may wait for an existing manual root. Both Goal activation and root
+commit check maintenance, unresolved effects and project availability.
+An idle Session can reject work with `effect_unresolved`. Never infer permission
+from the absence of an active Run. An empty `projects.update` is invalid
+before admission, while an explicit unchanged field is a valid intent.
+
+`runs.get.localCallsUsed` counts the physical model attempts admitted in this
+store for the Run. Archive restore keeps historical steps, active time and
+token evidence. It imports no provider charges. Read `usage.report` for the
+local accounting ledger.
+
 `sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
 and the desired `favorite` boolean. The preference and command receipt
 commit together. A stale version fails with `version_conflict`. The choice
@@ -350,6 +376,11 @@ cursor keeps the original evidence snapshot for its history.
 `runtime.watch` invalidates catalog topics separately. Subscribe before
 reading the corresponding projection. Refetch affected topics after
 invalidation, resync or reconnect. A topic never advances Session history.
+Moving a Session invalidates both previous and current project or workspace
+membership. An observer that only matched the old binding receives no object
+reference. OpenRPC's `x-flame-invalidationTopics` on `runtime.watch` lists the
+same committed change sources used by delivery. Replaying a receipt alone
+does not imply another change.
 A contribution watch requires the exact selected, enabled source. Retaining
 a release for a previous receipt does not grant a live subscription.
 Session, shell and catalog observers also lose access when their use ends.
@@ -560,6 +591,7 @@ consumed `data.next`. Exit or a gap ends observation. Leaving a stream
 has no effect on the process or other readers.
 
 Use independent command keys for `shells.stop` and `shells.release`.
+Stopping takes only the Shell key. The process owner records the actual exit.
 Release requires the shell version observed after exit and successful
 cleanup. Handles end with the serving Runtime. Recorded Tool Items
 remain in history.

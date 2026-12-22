@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -13,11 +14,13 @@ import (
 
 func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, complete operation.Reply[Removal]) error {
 	id := target.SessionID
+	var previous invalidation.SessionScope
 	verify := func(ctx context.Context) error {
 		entry, err := c.Info(ctx, id)
 		if err != nil {
 			return err
 		}
+		previous = invalidation.ScopeOf(entry.Session)
 		return target.check(entry)
 	}
 	if err := verify(ctx); err != nil {
@@ -51,7 +54,7 @@ func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, co
 			})
 		},
 		func(ctx context.Context) error {
-			c.publishAggregateMoved([]identity.SessionID{id}, nil)
+			c.publishAggregateMoved(id, previous, nil)
 			c.transientState.ForgetSessionContext(id)
 			return c.retirer.retireCommitted(ctx, deletion.Retirement())
 		})
@@ -104,7 +107,8 @@ func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, exp
 		},
 		func(ctx context.Context) error {
 			c.transientState.ForgetSessionContext(sessionID)
-			c.publishAggregateMoved([]identity.SessionID{sessionID}, nil)
+			prior, _ := restore.SessionReplacement().Expected()
+			c.publishAggregateMoved(sessionID, invalidation.ScopeOf(prior), nil)
 			if retirement, replaced := restore.Retirement(); replaced {
 				return c.retirer.retireCommitted(ctx, retirement)
 			}

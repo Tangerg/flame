@@ -10,23 +10,34 @@ import (
 	"github.com/Tangerg/oolong/ui/core/program"
 )
 
-// Superseding a slot keeps its key. Each concurrent plugin invocation gets its own.
+// Superseding a slot keeps its key. An operation can also exclude concurrent
+// submissions only for a particular target within the current session.
 type operationSlot struct {
-	key            *operationKey
+	key            operationKey
 	replaceRunning bool
 }
 
 type operationKey struct {
+	*operationKind
+	target string
+}
+
+type operationKind struct {
 	subject  string
 	pluginID string
 }
 
 func exclusiveSlot(subject string) operationSlot {
-	return operationSlot{key: &operationKey{subject: subject}}
+	return operationSlot{key: operationKey{operationKind: &operationKind{subject: subject}}}
 }
 
 func pluginCommandSlot(pluginID string) operationSlot {
-	return operationSlot{key: &operationKey{pluginID: pluginID}}
+	return operationSlot{key: operationKey{operationKind: &operationKind{pluginID: pluginID}}}
+}
+
+func (s operationSlot) forTarget(target string) operationSlot {
+	s.key.target = target
+	return s
 }
 
 func (s operationSlot) busy() error {
@@ -51,7 +62,8 @@ var (
 	searchOperation               = latestSlot()
 	shellCatalogOperation         = latestSlot()
 	defaultModelOperation         = latestSlot()
-	shellControlOperation         = exclusiveSlot("shell control")
+	shellStopOperation            = exclusiveSlot("shell stop")
+	shellReleaseOperation         = exclusiveSlot("shell release")
 	pickerCatalogOperation        = latestSlot()
 	sessionCatalogOperation       = exclusiveSlot("session catalog read")
 	sessionPreviewOperation       = latestSlot()
@@ -102,7 +114,7 @@ type operationPolicy struct {
 }
 
 type operationLease struct {
-	key    *operationKey
+	key    operationKey
 	policy operationPolicy
 	cancel context.CancelFunc
 }
@@ -112,7 +124,7 @@ type operationOwner struct {
 	cancel context.CancelFunc
 
 	mu        sync.Mutex
-	active    map[*operationKey]*operationLease
+	active    map[operationKey]*operationLease
 	closed    bool
 	failure   error
 	onFailure func()
@@ -128,7 +140,7 @@ func post(ctx context.Context, dispatcher program.Dispatcher, fn func()) error {
 
 func newOperationOwner(parent context.Context) *operationOwner {
 	ctx, cancel := context.WithCancel(parent)
-	return &operationOwner{ctx: ctx, cancel: cancel, active: make(map[*operationKey]*operationLease)}
+	return &operationOwner{ctx: ctx, cancel: cancel, active: make(map[operationKey]*operationLease)}
 }
 
 func (o *operationOwner) Go(slot operationSlot, work func(context.Context, *operationLease)) bool {

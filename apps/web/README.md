@@ -35,6 +35,11 @@ executions against their authority. If it returns `cleanupOnly`, the window
 keeps the transcript and offers **Reload window** to open a new Realm.
 The old Realm can finish cleanup but cannot originate new component work.
 
+The composer and submission path select a single input action from the observed
+Session. They use the current root's steer condition or the Session's start
+condition. Waiting roots accept answers through the request set. A blocked
+action preserves the draft and can display Runtime's reason even while idle.
+
 A controlled reload waits for the original document to seal access and
 deliver Frame exit proofs. On an external reload or tab close the client
 starts retirement at page exit, but the browser can terminate the document

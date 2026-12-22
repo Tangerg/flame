@@ -48,10 +48,10 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	work := s.presentWork(ctx, detail.RunRecord, s.runStreams.ControlState(detail.Run))
 	metrics := detail.Metrics()
 	out := &protocol.RunDetail{
-		Run:       work,
-		Options:   protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
-		Usage:     presentRunUsage(metrics),
-		CallsUsed: detail.CallsUsed, Steps: metrics.Steps(), ActiveMS: strconv.FormatInt(metrics.ActiveDuration().Milliseconds(), 10),
+		Run:            work,
+		Options:        protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
+		Usage:          presentRunUsage(metrics),
+		LocalCallsUsed: detail.LocalCallsUsed, Steps: metrics.Steps(), ActiveMS: strconv.FormatInt(metrics.ActiveDuration().Milliseconds(), 10),
 		Effects:          presentEffects(detail.Run),
 		RequiredFeatures: requiredRunFeatures(detail.Capabilities()), RequiredCount: detail.RequiredCount,
 	}

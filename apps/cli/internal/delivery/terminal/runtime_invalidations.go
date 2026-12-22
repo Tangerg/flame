@@ -164,6 +164,9 @@ func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
 }
 
 func (l *sessionLifecycle) installRefreshedSnapshot(snapshot conversation.SessionSnapshot) error {
+	if l.runs.conversation().Phase() == conversation.Running && !l.runs.following() {
+		return l.installSnapshot(snapshot)
+	}
 	if l.state.current.Workspace == snapshot.Session.Workspace && l.runs.conversation().MatchesSnapshot(snapshot) {
 		l.header.SetGoal(snapshot.Goal)
 		if !l.state.current.Equal(snapshot.Session) {

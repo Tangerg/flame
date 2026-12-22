@@ -1,12 +1,13 @@
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { INSTALLATION_SCOPE } from "@flame/runtime-client";
 import { RPC_HTTP } from "@flame/runtime-client/wire";
 import { useRuntimeFixture } from "./fixture";
+import { installTestPackage } from "./transfer";
 import { waitUntilReady, within } from "./observation";
 
 const exec = promisify(execFile);
@@ -25,7 +26,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
     const { stdout } = await exec(executable, ["describe"]);
     const contract = stdout.trim();
     const declaration = {
-      protocol: "io.github.tangerg.flame/plugin/1",
+      protocol: "io.github.tangerg.flame/plugin/2",
       managedBackends: [{ id: "contributor", runtime: "native", entry: "stream" }],
       terminalViews: [
         {
@@ -57,31 +58,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       writeFile(join(packagePath, extension, "declaration.json"), JSON.stringify(declaration)),
       writeFile(join(packagePath, extension, "stream.json"), contract),
     ]);
-    await exec(
-      "go",
-      [
-        "run",
-        "./cmd/pluginpack",
-        "-source",
-        packagePath,
-        "-archive",
-        join(fixture.suiteRoot, "stream.zip"),
-        "-os",
-        process.platform,
-        "-arch",
-        process.arch === "x64" ? "amd64" : process.arch,
-      ],
-      { cwd: runtime },
-    );
-    const { value: archive } = await fixture.client.content.stage({
-      purpose: "package",
-      mediaType: "application/zip",
-      name: "stream.zip",
-      data: await readFile(join(fixture.suiteRoot, "stream.zip")),
-    });
-    const installation = await fixture.client.plugins.install({
-      source: { kind: "upload", ref: archive.ref, sha256: archive.sha256 },
-    });
+    const installation = await installTestPackage(fixture.client, packagePath);
     const reader = fixture.createRuntimeClient();
     try {
       await fixture.client.plugins.setEnabled({
@@ -103,6 +80,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
         },
       ]);
       const source = released.contributions.find((row) => row.id === "contributor")!.source;
+      const doc = await fixture.client.plugins.contract({ source });
+      expect(doc.signatures?.map((signature) => signature.operation)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: "example.records/read.v1", resume: "snapshot" }),
+          expect.objectContaining({ name: "example.records/rows.v1", resume: "none" }),
+        ]),
+      );
       const request = {
         source,
         operation: "example.records/read.v1",

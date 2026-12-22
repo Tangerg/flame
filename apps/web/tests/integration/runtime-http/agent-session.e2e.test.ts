@@ -9,6 +9,8 @@ import {
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
+import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import {
   buildTranscriptRows,
   EMPTY_TRANSCRIPT_ROW_CACHE,
@@ -16,7 +18,7 @@ import {
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
-import { createProviderGate } from "./fakeProvider";
+import { createProviderGate, unavailableProviderStatus } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
@@ -33,8 +35,114 @@ import { openWebSession } from "./webSessionFixture";
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
-    packages: ["providers", "trajectory"],
+    packages: ["providers", "trajectory", "goals"],
   });
+
+  it("keeps a provider's unresolved effects across restart, Web, CLI and automatic roots", async () => {
+    const {
+      card: { session },
+    } = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+    });
+    const sessionId = asSessionId(session.id);
+    const key = { sessionId, historyId: session.historyId };
+    const gate = createProviderGate("E2E_UNCONFIRMED_DISPATCH", {
+      failureStatus: unavailableProviderStatus,
+    });
+    fixture.providerGate = gate;
+    const target = await fixture.startTarget(sessionId);
+    const input = [{ kind: "text" as const, text: gate.marker }];
+    const started = await fixture.client.runs.start({ target, input });
+    try {
+      await within(gate.arrived.promise, "the provider receiving the model call");
+      gate.release.resolve();
+      const terminal = await awaitRun(fixture.client, started);
+      expect(terminal.outcome).toMatchObject({
+        kind: "failed",
+        unresolved: [expect.objectContaining({ state: "unknown" })],
+      });
+      await fixture.killRuntimeProcess();
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+    }
+    await fixture.startRuntimeProcess();
+    const client = fixture.client;
+    const detail = await client.runs.get(runKey(started));
+    const { run } = detail;
+    expect(run.outcome).toMatchObject({
+      kind: "failed",
+      unresolved: [expect.objectContaining({ state: "unknown" })],
+    });
+    expect(detail.usage).toEqual({ completeness: "unknown" });
+    const { current } = await client.sessions.get(sessionId);
+    expect(current.active).toBeUndefined();
+    expect(current.start).toEqual({ allowed: false, reason: "effect_unresolved" });
+    await expect(client.runs.start({ target, input })).rejects.toMatchObject({
+      data: { code: "effect_unresolved", recorded: false },
+    });
+    const slot = await client.goals.get(key);
+    await expect(
+      client.goals.start({
+        ...key,
+        slotVersion: slot.version,
+        objective: "Continue with a new root",
+      }),
+    ).rejects.toMatchObject({ data: { code: "effect_unresolved", recorded: false } });
+    await expect(client.goals.get(key)).resolves.toEqual(slot);
+
+    const web = openWebSession(client, sessionId);
+    const unbind = bindAgentSession(
+      web.agent.sessionDependencies(),
+      () => client,
+      sessionId,
+      () => {},
+    );
+    try {
+      const { view } = web.agent.dependencies;
+      const synchronize = view.getSession(sessionId)?.synchronize;
+      if (!synchronize) throw new Error("Session is not bound");
+      expect(await within(synchronize("after-live"), "the recovered Web Session")).toBe(true);
+      const entry = view.getSession(sessionId);
+      if (!entry?.actions) throw new Error("Session observation did not start");
+      expect(selectInputTarget(entry)).toEqual({ kind: "blocked", reason: "effect_unresolved" });
+      expect(submitAgentInput(web.agent.dependencies, sessionId, input)).toBeNull();
+      expect(entry.actions.send(input)).toBeNull();
+      expect((await client.runs.list({ sessionId })).items.map(({ id }) => id)).toEqual([run.id]);
+    } finally {
+      unbind();
+      web.dispose();
+    }
+
+    const readCLI = async (args: string[]): Promise<unknown> => {
+      const command = fixture.startCLI([...args, "--json"]);
+      try {
+        const result = await within(command.done, "reading the interrupted Run from the CLI");
+        expect(result.code, result.stderr).toBe(0);
+        return JSON.parse(result.stdout);
+      } finally {
+        if (command.child.exitCode === null) command.child.kill("SIGKILL");
+        await command.done;
+      }
+    };
+    const expected = {
+      id: run.id,
+      status: run.status,
+      outcome: run.outcome,
+      stopping: run.stopping,
+      recovering: run.recovering,
+    };
+    const summary = await readCLI(["runs", "ls", "--session", sessionId]);
+    expect(summary).toMatchObject({ items: [expected] });
+    expect(summary).not.toHaveProperty("items.0.usage");
+    const snapshot = await readCLI(["sessions", "show", sessionId]);
+    expect(snapshot).toMatchObject({ runs: [expected] });
+    expect(snapshot).toHaveProperty("runs.0.usage", {
+      ...detail.usage,
+      steps: detail.steps,
+      activeMs: detail.activeMs,
+    });
+  }, 30_000);
 
   it("stops a remote stream without a paint and preserves the interrupted reply across clients", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
@@ -857,6 +965,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await expect(within(synchronize("after-live"), "waiting Session material")).resolves.toBe(
         true,
       );
+      expect(selectInputTarget(view.getSession(sessionId))).toEqual({
+        kind: "blocked",
+        reason: "run_waiting",
+      });
+      expect(
+        submitAgentInput(web.agent.dependencies, sessionId, [{ kind: "text", text: "Steer" }]),
+      ).toBeNull();
       const respond = (text: string) => answers.stage(question, answerText(set, text).answers[0]!);
       expect(respond("Original answer")).toBe(true);
       await within(dispatching.promise, "the original answer dispatch");

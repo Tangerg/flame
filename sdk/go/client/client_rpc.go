@@ -33,7 +33,7 @@ func (e *TransportError) Unwrap() error {
 	if e.Problem == nil {
 		return nil
 	}
-	return e.Problem.Kind()
+	return e.Problem.Cause()
 }
 
 func (r *Client) ensureScope(ctx context.Context) error {
@@ -86,8 +86,8 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 		if result.Events == nil {
 			call.finish(body)
 		}
-		if dispatched && operation == commandOperation && result.Receipt == nil && err != nil && !RejectedBeforeDispatch(err) && !errors.Is(err, ErrAcknowledgementUnknown) {
-			err = errors.Join(ErrAcknowledgementUnknown, err)
+		if dispatched && operation == commandOperation && result.Receipt == nil {
+			err = commandDeliveryError(err)
 		}
 	}()
 	if name == "runtime.describe" && r.scope.Load() == nil {
@@ -387,14 +387,25 @@ func decodeTransportError(response *http.Response, mediaType string, limit int) 
 	return failure
 }
 
+func httpRegistration(err error) *bool {
+	problem, ok := errors.AsType[*TransportError](err)
+	if !ok || problem.Problem == nil {
+		return nil
+	}
+	return problem.Problem.Failure.Recorded
+}
+
 // RejectedBeforeDispatch reports a verified HTTP admission refusal for this attempt only.
 func RejectedBeforeDispatch(err error) bool {
-	problem, ok := errors.AsType[*TransportError](err)
-	if !ok {
-		return false
+	recorded := httpRegistration(err)
+	return recorded != nil && !*recorded
+}
+
+func commandDeliveryError(err error) error {
+	if err == nil || httpRegistration(err) != nil || errors.Is(err, ErrAcknowledgementUnknown) {
+		return err
 	}
-	return problem.Problem != nil && problem.StatusCode < 500 &&
-		problem.Problem.Failure.Recorded != nil && !*problem.Problem.Failure.Recorded
+	return errors.Join(ErrAcknowledgementUnknown, err)
 }
 
 func invalidRemote(detail string) error {

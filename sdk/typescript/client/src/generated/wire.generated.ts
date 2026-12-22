@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.4";
+export const PROTOCOL_VERSION = "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1";
 
 export const ARCHIVE_REVISION = "flame.archive.1";
 export const TRAJECTORY_REVISION = "flame.trajectory.2";
@@ -48,6 +48,8 @@ export const RPC_HTTP = {
 } as const;
 
 export const HTTP_FAILURES = {
+  "command_processing": { status: 503, recovery: "lookup" },
+  "command_retired": { status: 409, recovery: "none" },
   "content_gone": { status: 410, recovery: "refresh" },
   "content_invalid": { status: 422, recovery: "fix" },
   "delivery_mismatch": { status: 406, recovery: "fix" },
@@ -3029,9 +3031,9 @@ export interface RunActions {
 
 export interface RunDetail {
   activeMs: string;
-  callsUsed: number;
   contextTokens?: string;
   effects: Effect[];
+  localCallsUsed: number;
   options: RunSettings;
   requiredCount: number;
   requiredFeatures: string[];
@@ -3524,12 +3526,6 @@ export interface SteerRunRequest {
   input: InputBlock[];
   rootRunId: string;
   sessionId: string;
-}
-
-export interface StopShellRequest {
-  reason?: string;
-  sessionId: string;
-  shellId: string;
 }
 
 export interface Store {

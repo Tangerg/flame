@@ -34,6 +34,13 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	if len(page.Rows) != 0 {
 		t.Fatalf("receipt lookup executed the original mutation: %+v", page.Rows)
 	}
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), "disable-without-receipt")
+	r = reopenPluginRuntime(t, r, &cfg)
+	query := protocol.GetCommandRequest{Key: fixtureCommandKey("uncertain"), IncludeResult: new(false)}
+	lookup := r.must(delivery.CommandsGet, query, "").(*protocol.CommandLookup)
+	if lookup.Outcome != protocol.DecisionUnconfirmed || lookup.Decision != nil {
+		t.Fatalf("absence after withdrawal became an outcome: %+v", lookup)
+	}
 	assertUnresolvedInstallationIsHeld(t, r, installed, protocol.ErrEffectUnresolved)
 }
 

@@ -51,12 +51,21 @@ export class MutationLookupError extends Error {
   }
 }
 
+export function refusalRegistration(error: RpcError | RpcTransportError): boolean | undefined {
+  if (error instanceof RpcError) return error.data.recorded;
+  if (error.status !== undefined && error.status < 500) return error.problem?.failure.recorded;
+}
+
+export function isUnrecordedRefusal(error: unknown): error is RpcError | RpcTransportError {
+  return (
+    (error instanceof RpcError || error instanceof RpcTransportError) &&
+    refusalRegistration(error) === false
+  );
+}
+
 export function mutationSettlementIsUnknown(error: unknown): boolean {
-  if (error instanceof RpcError) return error.data.recorded === undefined;
-  if (error instanceof RpcTransportError) {
-    const refusal = error.problem?.failure;
-    return error.status === undefined || error.status >= 500 || refusal?.recorded !== false;
-  }
+  if (error instanceof RpcError || error instanceof RpcTransportError)
+    return refusalRegistration(error) === undefined;
   return error instanceof MutationLookupError || error instanceof RpcProtocolError;
 }
 

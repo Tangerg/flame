@@ -153,7 +153,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 				t.Fatalf("dispatched root/member review = %+v", pending)
 			}
 			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run conversation.Run) bool {
-				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Status == runoutcome.Completed
+				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Kind == runoutcome.Completed
 			}) {
 				t.Fatalf("resumed tree = %+v", finished.Runs)
 			}

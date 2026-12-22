@@ -3,17 +3,82 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestContendedUploadTimesOutWithoutDecidingTheOriginalCommand(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	host := assembleTestRuntime(t, cfg)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	api, err := protocolHandler(host, cfg.stores.DataDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := fixtureCommandKey("slow-upload")
+	claimed, proceed := make(chan struct{}), make(chan struct{})
+	gate := commandReservationGate{cfg.stores.Idempotency, key, claimed, proceed}
+	if err := startTestRuntimeWithReplayStore(t, host, api, cfg.stores, gate); err != nil {
+		t.Fatal(err)
+	}
+	client := connectRuntimeHTTP(t, host, api, 1<<20)
+	release := sync.OnceFunc(func() { close(proceed) })
+	defer release()
+	budget := protocol.CommandOptions{}.WaitBudget()
+	ctx, cancel := context.WithTimeout(t.Context(), budget+lifecycleWaitBudget(t))
+	defer cancel()
+	upload := protocol.Upload{Scope: host.Endpoint().Scope(ctx), Key: key, Purpose: protocol.ContentAttachment, MediaType: "text/plain", Data: []byte("once")}
+	type response struct {
+		decision *protocol.ContentDecision
+		err      error
+	}
+	submitted := make(chan response, 1)
+	go func() {
+		decision, err := client.StageContent(ctx, upload)
+		submitted <- response{decision, err}
+	}()
+	select {
+	case <-claimed:
+	case result := <-submitted:
+		t.Fatalf("upload ended before reservation: %+v", result)
+	case <-ctx.Done():
+		t.Fatal("original upload did not reserve the key")
+	}
+	started := time.Now()
+	duplicate, err := client.StageContent(ctx, upload)
+	elapsed := time.Since(started)
+	release()
+	problem, ok := errors.AsType[*runtimeclient.TransportError](err)
+	if elapsed < budget || duplicate != nil || !errors.Is(err, protocol.ErrCommandProcessing) ||
+		!errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !ok || problem.StatusCode != http.StatusServiceUnavailable ||
+		problem.Problem == nil || problem.Problem.Failure.Recorded != nil || problem.Problem.Failure.Recovery != protocol.RecoverLookup {
+		t.Fatalf("duplicate after %s = %+v, %v, problem %+v", elapsed, duplicate, err, problem)
+	}
+	original := <-submitted
+	if original.err != nil || original.decision == nil {
+		t.Fatalf("first upload did not commit: %v", original.err)
+	}
+	proof, err := client.GetCommand(ctx, protocol.GetCommandRequest{Key: key})
+	if err != nil || proof.Outcome != protocol.DecisionDone || !reflect.DeepEqual(proof.Receipt, &original.decision.Receipt) {
+		t.Fatalf("lost original upload receipt: %+v, %v", proof, err)
+	}
+}
 
 func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	home := t.TempDir()

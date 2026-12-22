@@ -130,7 +130,7 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 		t.Fatal(err)
 	}
 	root, found := snapshot.LatestRun()
-	if !found || root.ID != accepted || root.Outcome.Status != runoutcome.Completed {
+	if !found || root.ID != accepted || root.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("accepted root Run = %+v, receipt = %+v", root, accepted)
 	}
 }

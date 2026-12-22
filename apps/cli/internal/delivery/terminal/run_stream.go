@@ -92,14 +92,12 @@ func (r *runs) startQueuedRun(pending workbench.PendingRun, status string) bool 
 			}
 			r.queue.ReleasePreparation(pending.Command.SessionID)
 			r.syncQueue()
-			r.prompt.SetBusy(r.runAdmissionBlocked())
 			if err != nil {
 				r.link.message("run start blocked: prepare input: " + err.Error())
 			}
 		},
 	)
 	if started {
-		r.prompt.SetBusy(true)
 		r.status.note("preparing input")
 	}
 	return started
@@ -157,7 +155,6 @@ func (r *runs) startPreparedRun(pending workbench.PendingRun, prepared preparedS
 func (r *runs) presentRunStart(status string) {
 	r.transcript().Follow()
 	r.activity.Reset()
-	r.prompt.SetBusy(true)
 	r.status.beginRun(status)
 	r.execution.clock.start(0, time.Now())
 }
@@ -220,6 +217,9 @@ func (r *runs) noteBlockStarted(runID string, block conversation.Block) {
 	if r.cancelPending() || r.queuedDispatchCanceling() {
 		return
 	}
+	if active, ok := r.conversation().CurrentRun(); ok && (active.Stopping || active.Recovering) {
+		return
+	}
 	var label string
 	switch block.Kind {
 	case conversation.BlockReasoning:
@@ -249,11 +249,12 @@ func (r *runs) settleObservedRun() {
 		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
 		return
 	}
-	if r.execution.conversation.Phase() != conversation.Idle || r.execution.conversation.Outcome().Status == "" {
+	if r.execution.conversation.Phase() != conversation.Idle || r.execution.conversation.Outcome().Kind == "" {
 		return
 	}
-	r.settleCurrentRunStatus()
-	r.prompt.SetBusy(false)
+	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.conversation().RunID() {
+		r.releaseCancellation(pending)
+	}
 	_, dispatching := r.queue.Dispatching(r.session.current.ID)
 	if !dispatching {
 		r.execution.opening = nil
@@ -272,13 +273,13 @@ func (r *runs) settleObservedRun() {
 }
 
 func outcomeNotification(outcome conversation.Outcome) string {
-	switch outcome.Status {
+	switch outcome.Kind {
 	case runoutcome.Completed:
 		return "flame run completed"
 	case runoutcome.Canceled:
 		return "flame run canceled"
 	case runoutcome.TimedOut:
-		return "flame run stopped: " + string(outcome.Status)
+		return "flame run stopped: " + string(outcome.Kind)
 	case runoutcome.Failed, runoutcome.Lost:
 		return "flame run failed"
 	default:
@@ -298,7 +299,6 @@ func (r *runs) fail(err error) {
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
 	blocked := r.runAdmissionBlocked()
-	r.prompt.SetBusy(blocked)
 	r.status.fail(err.Error(), blocked)
 	r.syncAnimation()
 	r.link.raiseAttention(failureAttention())

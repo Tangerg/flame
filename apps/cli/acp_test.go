@@ -124,11 +124,11 @@ func TestProductionACPAgent(t *testing.T) {
 			Items []struct {
 				Status  protocol.RunStatus `json:"status"`
 				Outcome struct {
-					Status runoutcome.Kind `json:"status"`
+					Kind runoutcome.Kind `json:"kind"`
 				} `json:"outcome"`
 			} `json:"items"`
 		}](t, runTestBinary(t, binary, environment, "runs", "ls", "--session", string(session.ID()), "--json"), "ACP run")
-		if len(runs.Items) != 1 || runs.Items[0].Status != status || runs.Items[0].Outcome.Status != outcome {
+		if len(runs.Items) != 1 || runs.Items[0].Status != status || runs.Items[0].Outcome.Kind != outcome {
 			t.Fatalf("durable run for session %s = %+v, want %s with outcome %q", session.ID(), runs.Items, status, outcome)
 		}
 	}

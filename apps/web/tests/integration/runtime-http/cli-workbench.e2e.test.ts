@@ -7,11 +7,50 @@ import { asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
-import { within } from "./observation";
+import { awaitRun, runKey, within } from "./observation";
 
 describe("CLI Workbench Runtime ownership", () => {
   const original = useRuntimeFixture("cli-workbench-original", { packages: ["providers"] });
   const replacement = useRuntimeFixture("cli-workbench-replacement", { packages: ["providers"] });
+
+  it("carries historical steps and usage without charging provider attempts to the receiving store", async () => {
+    const {
+      card: { session },
+    } = await original.client.sessions.create({
+      workspaceId: original.workspaceId,
+      title: "Move a completed Run",
+    });
+    const sessionId = asSessionId(session.id);
+    const started = await original.client.runs.start({
+      target: await original.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_RUN finish this Run" }],
+    });
+    expect((await awaitRun(original.client, started)).outcome?.kind).toBe("completed");
+    const key = runKey(started);
+    const detail = await original.client.runs.get(key);
+    expect(detail.localCallsUsed).toBeGreaterThan(0);
+    const archive = await readArchive(original.client, sessionId);
+    const charges = async () =>
+      (await replacement.client.usage.report({ groupBy: ["session"] })).totals;
+    const before = await charges();
+    const imported = await restoreArchive(
+      replacement.client,
+      replacement.workspaceId,
+      archive,
+      "create",
+    );
+    const restored = await replacement.client.runs.get({
+      ...key,
+      historyId: imported.session.historyId,
+    });
+    expect(restored).toMatchObject({
+      localCallsUsed: 0,
+      steps: detail.steps,
+      activeMs: detail.activeMs,
+      usage: detail.usage,
+    });
+    expect(await charges()).toEqual(before);
+  }, 30_000);
 
   it("keeps an unconfirmed fork with its original Runtime store", async () => {
     const firstNamespace = original.discovery?.scope;

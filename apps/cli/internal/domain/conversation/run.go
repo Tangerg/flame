@@ -16,10 +16,12 @@ type Run struct {
 	Model           string
 	ReasoningEffort string
 	Status          protocol.RunStatus
+	Stopping        bool
+	Recovering      bool
 	Actions         protocol.RunActions
 	CreatedAt       time.Time
 	FinishedAt      time.Time
-	ContextTokens   int64
+	ContextTokens   string
 	Outcome         Outcome
 	Usage           Usage
 }
@@ -70,7 +72,7 @@ func (r Run) Clone() Run {
 func (r Run) Equal(other Run) bool {
 	return r.ID == other.ID && r.SessionID == other.SessionID && r.HistoryID == other.HistoryID && r.Lineage == other.Lineage && r.Provider == other.Provider &&
 		r.Model == other.Model && r.ReasoningEffort == other.ReasoningEffort &&
-		r.Status == other.Status && equalAction(r.Actions.Steer, other.Actions.Steer) && equalAction(r.Actions.Cancel, other.Actions.Cancel) && equalAction(r.Actions.Respond, other.Actions.Respond) &&
+		r.Status == other.Status && r.Stopping == other.Stopping && r.Recovering == other.Recovering && equalAction(r.Actions.Steer, other.Actions.Steer) && equalAction(r.Actions.Cancel, other.Actions.Cancel) && equalAction(r.Actions.Respond, other.Actions.Respond) &&
 		r.CreatedAt.Equal(other.CreatedAt) && r.FinishedAt.Equal(other.FinishedAt) &&
 		r.ContextTokens == other.ContextTokens &&
 		r.Outcome.Equal(other.Outcome) && r.Usage.Equal(other.Usage)
@@ -155,41 +157,27 @@ func (ApprovalAnswer) isAnswer() {}
 
 func (QuestionAnswer) isAnswer() {}
 
+// A summary has no metering projection. A detail with unknown counts still
+// carries the Runtime's explicit completeness and active duration.
 type Usage struct {
-	InputTokens      int64
-	OutputTokens     int64
-	CacheReadTokens  int64
-	CacheWriteTokens int64
-	ReasoningTokens  int64
-	// Nil means the runtime cannot price the usage; a present zero is known, priced
-	// usage.
-	CostUSD  *float64
+	Tokens   protocol.TokenUsage
 	Steps    int
 	Duration time.Duration
 }
 
 func (u Usage) Clone() Usage {
-	if u.CostUSD != nil {
-		u.CostUSD = new(*u.CostUSD)
+	if u.Tokens.Cost != nil {
+		u.Tokens.Cost = new(*u.Tokens.Cost)
 	}
 	return u
 }
 
 func (u Usage) Equal(other Usage) bool {
-	if u.InputTokens != other.InputTokens || u.OutputTokens != other.OutputTokens ||
-		u.CacheReadTokens != other.CacheReadTokens || u.CacheWriteTokens != other.CacheWriteTokens ||
-		u.ReasoningTokens != other.ReasoningTokens || u.Steps != other.Steps || u.Duration != other.Duration ||
-		(u.CostUSD == nil) != (other.CostUSD == nil) {
+	if !equalOptional(u.Tokens.Cost, other.Tokens.Cost) {
 		return false
 	}
-	if u.CostUSD != nil && *u.CostUSD != *other.CostUSD {
-		return false
-	}
-	return true
+	u.Tokens.Cost, other.Tokens.Cost = nil, nil
+	return u == other
 }
 
-func (u Usage) Empty() bool {
-	return u.InputTokens == 0 && u.OutputTokens == 0 && u.CacheReadTokens == 0 &&
-		u.CacheWriteTokens == 0 && u.ReasoningTokens == 0 && u.CostUSD == nil &&
-		u.Steps == 0 && u.Duration == 0
-}
+func (u Usage) Empty() bool { return u.Tokens.Completeness == "" }

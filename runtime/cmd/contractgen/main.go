@@ -30,17 +30,16 @@ func main() {
 	sampleSource := flag.String("samples", "", "directory of canonical Runtime JSON samples to refresh and copy; required with -ts")
 	flag.Parse()
 
-	err := writeGoBindings(*localBinding, *remoteBinding, *protocolBinding)
-	if err == nil {
-		err = run(*out, *validator, *ts, *sampleSource, *clientValues, *manifestFile)
-	}
+	err := run(*out, *validator, *ts, *sampleSource, *clientValues, *manifestFile, func(revision string) error {
+		return writeGoBindings(*localBinding, *remoteBinding, *protocolBinding, revision)
+	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "contractgen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string) error {
+func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string, goBindings func(string) error) error {
 	if tsDir != "" && sampleDir == "" {
 		return fmt.Errorf("canonical sample directory is required with TypeScript output")
 	}
@@ -50,13 +49,23 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string
 	if err != nil {
 		return err
 	}
+	wire := newBundle(walked)
+	rpc := newOpenRPC(registry, shapes, walked, built.RuntimeTopics)
+	revision, err := wireRevision(built, wire, rpc)
+	if err != nil {
+		return err
+	}
+	built.ProtocolVersion, wire.Version, rpc.Info.Version = revision, revision, revision
+	if err := goBindings(revision); err != nil {
+		return err
+	}
 	if validator != "" {
 		if err := os.WriteFile(validator, []byte(newValidators(registry, shapes, walked)), filesystem.SharedFileMode); err != nil {
 			return fmt.Errorf("write %s: %w", validator, err)
 		}
 	}
 	if dir != "" {
-		if err := writeContractArtifacts(dir, registry, shapes, walked, built); err != nil {
+		if err := writeContractArtifacts(dir, wire, rpc, built); err != nil {
 			return err
 		}
 	}
@@ -76,7 +85,7 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string
 	return writeTypeScriptBinding(tsDir, sampleDir, registry, shapes, walked, built)
 }
 
-func writeContractArtifacts(dir string, registry *delivery.Registry, shapes *dispatch.Shapes, walked *schemaSet, built manifest) error {
+func writeContractArtifacts(dir string, wire bundle, rpc openrpcDocument, built manifest) error {
 	if err := os.MkdirAll(dir, filesystem.SharedDirectoryMode); err != nil {
 		return fmt.Errorf("create %s: %w", dir, err)
 	}
@@ -84,8 +93,8 @@ func writeContractArtifacts(dir string, registry *delivery.Registry, shapes *dis
 		name    string
 		content any
 	}{
-		{schemaBundleFile, newBundle(walked)},
-		{"openrpc.json", newOpenRPC(registry, shapes, walked)},
+		{schemaBundleFile, wire},
+		{"openrpc.json", rpc},
 	} {
 		if err := writeJSON(filepath.Join(dir, artifact.name), artifact.content); err != nil {
 			return err
@@ -121,7 +130,7 @@ func writeTypeScriptBinding(tsDir, sampleDir string, registry *delivery.Registry
 		}
 	}
 	for _, artifact := range []struct{ name, content string }{
-		{tsFileName, newTypeScript(walked, built.Notifications)},
+		{tsFileName, newTypeScript(walked, built.Notifications, built.ProtocolVersion)},
 		{tsValidatorFileName, newWireChecks(registry, shapes, walked)},
 		{tsMethodsFileName, newWireMethods(registry, walked)},
 		{tsSamplesFileName, newWireSamples()},
@@ -135,7 +144,7 @@ func writeTypeScriptBinding(tsDir, sampleDir string, registry *delivery.Registry
 			return fmt.Errorf("write %s: %w", path, err)
 		}
 	}
-	return writeSamples(sampleDir, filepath.Join(testing, samplesDirectory))
+	return writeSamples(sampleDir, filepath.Join(testing, samplesDirectory), built.ProtocolVersion)
 }
 
 func writeJSON(path string, content any) error {

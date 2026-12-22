@@ -5,14 +5,13 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
 const maxAgentsConfigBytes = 1 << 20
 
-func run(ctx context.Context, data string) (err error) {
+func run(ctx context.Context, database string) (err error) {
 	var specs []agentSpec
 	if raw, configured := os.LookupEnv("A2A_AGENTS"); configured {
 		if len(raw) > maxAgentsConfigBytes {
@@ -22,7 +21,7 @@ func run(ctx context.Context, data string) (err error) {
 			return errors.New("a2a: A2A_AGENTS must be a valid agent configuration array")
 		}
 	}
-	connector, err := openConnector(ctx, filepath.Join(data, "a2a.db"), specs)
+	connector, err := openConnector(ctx, database, specs)
 	if err != nil {
 		return err
 	}
@@ -34,4 +33,4 @@ func run(ctx context.Context, data string) (err error) {
 	return backend.Serve(ctx, unit)
 }
 
-func main() { backend.Main("a2a", run) }
+func main() { backend.MainWithReceipts("a2a", run) }

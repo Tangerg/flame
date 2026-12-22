@@ -27,7 +27,7 @@ type page struct {
 func main() {
 	method, err := frame.NewTypedStreamingMethod[struct{}, string, bool](frame.MethodConfig{
 		Name: "example.records/read.v1", Kind: frame.Query, Target: extension.ScopeInstallation,
-		Description: "Read ordered test records.",
+		Description: "Observe complete snapshots of the test record.",
 	})
 	if err != nil {
 		fail(err)
@@ -40,9 +40,10 @@ func main() {
 		fail(err)
 	}
 	capability, err := contract.NewCapability(contract.CapabilityConfig{
-		Reference:   "example.records/streaming.v1",
-		Composition: contract.Selection,
-		Scope:       extension.ScopeInstallation,
+		Reference:       "example.records/streaming.v1",
+		SnapshotStreams: []string{method.Method().Name()},
+		Composition:     contract.Selection,
+		Scope:           extension.ScopeInstallation,
 	}, method.Method(), list.Method())
 	if err != nil {
 		fail(err)

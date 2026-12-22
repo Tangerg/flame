@@ -184,13 +184,24 @@ func displayWorkspace(value workspace.Workspace) string {
 }
 
 func compactUsageLabel(usage conversation.Usage) string {
-	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
-		return ""
+	var parts []string
+	if usage.Tokens.Input != "" {
+		parts = append(parts, "↑"+compactTokens(usage.Tokens.Input))
 	}
-	return "↑" + compactTokens(usage.InputTokens) + "  ↓" + compactTokens(usage.OutputTokens)
+	if usage.Tokens.Output != "" {
+		parts = append(parts, "↓"+compactTokens(usage.Tokens.Output))
+	}
+	if !usage.Empty() && usage.Tokens.Completeness != protocol.UsageComplete {
+		parts = append(parts, string(usage.Tokens.Completeness))
+	}
+	return strings.Join(parts, "  ")
 }
 
-func compactTokens(tokens int64) string {
+func compactTokens(value string) string {
+	tokens, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return value
+	}
 	magnitude := float64(tokens)
 	if magnitude < 0 {
 		magnitude = -magnitude
@@ -344,7 +355,7 @@ type statusView struct {
 	problem            string
 	elapsed            string
 	usage              conversation.Usage
-	contextTokens      int64
+	contextTokens      string
 	outcome            conversation.Outcome
 	status             kit.Status
 	phase              statusPhase
@@ -359,10 +370,7 @@ const (
 	statusFailed
 )
 
-const (
-	idleActivity     = "ready"
-	canceledActivity = "canceled"
-)
+const idleActivity = "ready"
 
 func newStatusView(theme kit.Theme, glyphs kit.Glyphs) *statusView {
 	return &statusView{theme: theme, glyphs: glyphs, doing: idleActivity}
@@ -484,12 +492,12 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 		}
 		return grid.Area(start, 0, max(0, width-start), 1)
 	}
-	style := outcomeStyle(s.theme, s.outcome.Status)
+	style := outcomeStyle(s.theme, s.outcome.Kind)
 	if s.phase == statusFailed {
 		style = s.theme.Danger
 	}
 	left := statusLineText(s.doing)
-	switch s.outcome.Status {
+	switch s.outcome.Kind {
 	case runoutcome.Completed:
 		left = s.glyphs.Taken + " " + left
 	case runoutcome.Canceled, runoutcome.TimedOut:
@@ -561,11 +569,11 @@ func statusLineText(value string) string {
 	return text.Printable(strings.Join(strings.Fields(value), " "))
 }
 
-func contextLabel(contextTokens int64) string {
-	if contextTokens <= 0 {
+func contextLabel(contextTokens string) string {
+	if contextTokens == "" {
 		return ""
 	}
-	return "ctx " + format.Thousands(contextTokens)
+	return "ctx " + format.Digits(contextTokens)
 }
 
 func modelLabel(options authoring.RunOptions) string {
@@ -593,29 +601,39 @@ func (s *statusView) settled(run conversation.Run) {
 	s.outcome, s.elapsed = run.Outcome.Clone(), ""
 	s.phase = statusIdle
 	s.runningDescendants = 0
-	switch run.Outcome.Status {
+	s.doing = outcomeActivity(run.Outcome)
+}
+
+func outcomeWarning(outcome conversation.Outcome) string {
+	if outcome.Kind == runoutcome.Failed || outcome.Kind == runoutcome.Lost || len(outcome.Unresolved) != 0 {
+		return outcome.Explanation()
+	}
+	return ""
+}
+
+func outcomeActivity(outcome conversation.Outcome) string {
+	switch outcome.Kind {
 	case runoutcome.Completed:
-		s.doing = "complete"
+		return "completed"
 	case runoutcome.Canceled:
-		s.doing = canceledActivity
+		return "canceled"
 	case runoutcome.TimedOut:
-		s.doing = "timed out"
+		return "timed out"
 	case runoutcome.Failed:
-		if problem := run.Outcome.Problem; problem != nil && problem.Code == protocol.ProblemProviderRejected {
-			s.doing = "model call failed · see /status"
-		} else {
-			s.doing = "failed: " + run.Outcome.Explanation()
+		if problem := outcome.Problem; problem != nil && problem.Code == protocol.ProblemProviderRejected {
+			return "model call failed · see /status"
 		}
+		return "failed: " + outcome.Explanation()
 	case runoutcome.Lost:
-		s.doing = "lost: " + run.Outcome.Explanation()
+		return "lost: " + outcome.Explanation()
 	default:
-		s.doing = idleActivity
+		return idleActivity
 	}
 }
 
 func (s *statusView) beginRun(label string) {
 	s.usage = conversation.Usage{}
-	s.contextTokens = 0
+	s.contextTokens = ""
 	s.elapsed = ""
 	s.active(label)
 }

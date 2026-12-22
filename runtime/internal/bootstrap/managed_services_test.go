@@ -198,6 +198,20 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	if !errors.Is(pending.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("disabled original command became a definite result: %v", pending.Failure)
 	}
+	for _, include := range []bool{false, true} {
+		query := protocol.GetCommandRequest{Key: fixtureCommandKey("lost"), IncludeResult: &include}
+		proof := r.must(delivery.CommandsGet, query, "").(*protocol.CommandLookup)
+		if proof.Outcome != protocol.DecisionDone || proof.Receipt == nil || proof.Receipt.Source == nil || proof.Receipt.Source.Release != installed.Selected.Digest ||
+			proof.Decision != nil || proof.Body == nil || (include && proof.Body.State != protocol.BodyRedacted) || (!include && proof.Body.State != protocol.BodyNotRequested) {
+			t.Fatalf("withdrawn owner did not attest its decision without disclosure: %+v", proof)
+		}
+	}
+	if r.installation(installed.ID).Enabled {
+		t.Fatal("receipt verification reactivated the withdrawn server")
+	}
+	if call := r.invoke(delivery.PluginsCall, request, fixtureCommandKey("new-after-disable")); call.Failure == nil {
+		t.Fatal("withdrawn installation acquired dispatch authority")
+	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable-memory"))
 	r.poMCPTools(&server, memoryToolsReady)
 	replay := mustMemoryAdd(r, request, fixtureCommandKey("lost"))

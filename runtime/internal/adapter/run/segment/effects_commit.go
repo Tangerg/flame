@@ -173,8 +173,8 @@ func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) 
 		if err := e.sessions.Insert(ctx, initial); err != nil {
 			return fmt.Errorf("segment: persist opening initial Session: %w", err)
 		}
-	} else if basis, ok := opening.Basis(); ok {
-		if err := e.sessions.CheckOpening(ctx, basis); err != nil {
+	} else if admission.Lineage().IsRoot() {
+		if err := e.sessions.CheckOpening(ctx, admission.SessionID, opening.Basis()); err != nil {
 			return err
 		}
 	}

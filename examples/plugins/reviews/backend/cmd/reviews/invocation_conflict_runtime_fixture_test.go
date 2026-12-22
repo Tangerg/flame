@@ -12,7 +12,8 @@ import (
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -31,10 +32,18 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	contracts, err := reviews.NewContracts()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var mu sync.Mutex
 	var priorIDs []string
 	claim := func(ctx context.Context, id string) error {
-		result, err := store.update(ctx, id, admitted, prior)
+		invocation, err := frame.NewCommandInvocation(id, contracts.Update.Method().Name(), admitted)
+		if err != nil {
+			return err
+		}
+		result, err := store.update(ctx, invocation, prior)
 		if err != nil {
 			return fmt.Errorf("prepare prior private binding: %w", err)
 		}
@@ -47,10 +56,6 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		return nil
 	}
 	unit, err := newUnit(store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	contracts, err := reviews.NewContracts()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +90,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		t.Fatalf("conflict recovery or fresh command changed private state: %+v, %v", current, err)
 	}
 	var receipts int
-	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM invocations`, nil, &receipts); err != nil || receipts != 3 {
+	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM commands`, nil, &receipts); err != nil || receipts != 3 {
 		t.Fatalf("conflicts replaced or invented private receipts: %d, %v", receipts, err)
 	}
 	mu.Lock()
@@ -94,7 +99,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		t.Fatalf("expected distinct prior Tool and typed identities: %v", priorIDs)
 	}
 	for _, id := range priorIDs {
-		retained, err := store.receipt(t.Context(), pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()}, contracts.Update.Method().Name())
+		retained, err := pluginstorage.ReadReceipt(t.Context(), store.db, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()})
 		if err != nil || !retained.HasReply() {
 			t.Fatalf("original private receipt lost: %+v, %v", retained, err)
 		}
@@ -103,7 +108,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 			t.Fatalf("conflict overwrote original private outcome: %+v, %v", result, err)
 		}
 	}
-	if updates.Load() != 2 || toolUpdates.Load() != 1 || receiptReads.Load() != 2 {
+	if updates.Load() != 2 || toolUpdates.Load() != 1 || receiptReads.Load() != 3 {
 		t.Fatalf("conflict recovery changed dispatch: typed=%d tool=%d receipt=%d", updates.Load(), toolUpdates.Load(), receiptReads.Load())
 	}
 }

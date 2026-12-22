@@ -4,6 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,6 +66,149 @@ func TestTerminalCancelsAnInFlightModelCallBeforeItsFirstEvent(t *testing.T) {
 		t.Fatal("model provider did not receive the Run request")
 	}
 	cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
+}
+
+func delayTerminalCancellation(t *testing.T, provider string, readSnapshot <-chan struct{}) (*runtimebinding.Connection, conversation.Session, <-chan struct{}, func()) {
+	t.Helper()
+	cancelSent, forward := make(chan struct{}), make(chan struct{})
+	connection, session := openTerminalThrough(t, provider, func(endpoint string) string {
+		target, err := url.Parse(endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		proxy := httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
+		sent := sync.OnceFunc(func() { close(cancelSent) })
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			var wait <-chan struct{}
+			switch req.Header.Get("X-Method") {
+			case "runs.cancel":
+				sent()
+				wait = forward
+			case "sessions.snapshot":
+				select {
+				case <-cancelSent:
+					wait = readSnapshot
+				default:
+				}
+			}
+			if wait != nil {
+				select {
+				case <-wait:
+				case <-req.Context().Done():
+					return
+				}
+			}
+			proxy.ServeHTTP(w, req)
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	})
+	release := sync.OnceFunc(func() { close(forward) })
+	t.Cleanup(release)
+	return connection, session, cancelSent, release
+}
+
+func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) {
+	provider, finish := runtimefixture.PausedInteractiveModel(t)
+	readSnapshot := make(chan struct{})
+	connection, session, cancelSent, forward := delayTerminalCancellation(t, provider, readSnapshot)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicRuns, SessionID: session.ID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, runID := startUnobservedTerminalRun(t, connection, session, "finish this turn")
+	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused the cancel key")
+	}
+	select {
+	case <-cancelSent:
+	case <-ctx.Done():
+		t.Fatal("cancellation did not leave the terminal")
+	}
+	finish()
+	for _, err := range changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		detail, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: session.Key(), RunID: runID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.Run.Outcome == nil {
+			continue
+		}
+		if detail.Run.Outcome.Kind != runoutcome.Completed {
+			t.Fatalf("expected natural completion before forwarding cancellation, got %+v", detail.Run.Outcome)
+		}
+		forward()
+		host.Shows(t, "completed")
+		host.Hides(t, "canceled")
+		close(readSnapshot)
+		host.Shows(t, "input received")
+		host.Shows(t, "enter send")
+		return
+	}
+	t.Fatal("missing completion before cancellation")
+}
+
+func TestTerminalAcceptsTheNextTurnWhenTheWatchFinishesBeforeTheStopReply(t *testing.T) {
+	resume := make(chan struct{})
+	provider := httptest.NewServer(runtimefixture.StreamReply(t, resume))
+	t.Cleanup(provider.Close)
+	connection, session, cancelSent, forward := delayTerminalCancellation(t, provider.URL, nil)
+	release := make(chan struct{})
+	finish := sync.OnceFunc(func() { close(release) })
+	defer finish()
+	host := openSessionNavigationTerminal(t, &deferredWatchClose{connection, release}, session)
+	if !host.Type("describe the changes") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the first turn")
+	}
+	host.Shows(t, "Inspecting")
+	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused the cancel key")
+	}
+	select {
+	case <-cancelSent:
+	case <-time.After(10 * time.Second):
+		t.Fatal("cancellation did not leave the terminal")
+	}
+	close(resume)
+	host.Shows(t, "All clear")
+	// The terminal frame owns completion even while closing the watch is
+	// blocked. No cleanup callback should need to announce that outcome.
+	host.Shows(t, "completed")
+	host.Shows(t, "enter queue")
+	host.Hides(t, "enter send")
+	host.Hides(t, "ctrl+c cancel")
+	finish()
+	host.Shows(t, "enter send")
+	if !host.Type("trace a long investigation") || !host.Press(input.Enter) {
+		t.Fatal("the stop blocked the next turn after completion")
+	}
+	host.Shows(t, "Reviewing the previous result")
+	forward()
+	host.Shows(t, "enter send")
+	host.Hides(t, "canceled")
+}
+
+type deferredWatchClose struct {
+	*runtimebinding.Connection
+	release <-chan struct{}
+}
+
+func (r *deferredWatchClose) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	watch, err := r.Connection.ObserveSession(ctx, id)
+	if err != nil {
+		return conversation.Observation{}, err
+	}
+	updates := watch.Updates
+	watch.Updates = func(yield func(conversation.SessionUpdate, error) bool) {
+		updates(yield)
+		<-r.release
+	}
+	return watch, nil
 }
 
 func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {

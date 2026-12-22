@@ -105,18 +105,22 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 	l.header.SetGoal(snapshot.Goal)
 	l.activity.Set(projection.conversation.PlanItems())
 	l.status.setRunningDescendants(projection.conversation.RunningDescendants())
-	l.prompt.SetBusy(projection.conversation.Busy())
 	previousTranscript.Close()
 
 	r := l.runs
-	r.observeCurrentRunStatus()
 	switch projection.conversation.Phase() {
+	case conversation.Idle:
+		// Publish the outcome with the snapshot. Teardown and later catalog
+		// refreshes can finish after the user has already issued a command.
+		r.settleCurrentRunStatus()
 	case conversation.Running:
+		r.observeCurrentRunStatus()
 		r.execution.clock.start(projection.conversation.Usage().Duration, time.Now())
 		if r.cancelPending() || r.queuedDispatchCanceling() {
 			r.status.active(statusCanceling)
 		} else {
-			r.status.active(statusWorking)
+			active, _ := projection.conversation.CurrentRun()
+			r.status.active(runActivity(active, statusWorking))
 			if n := len(snapshot.Transcript); n > 0 {
 				block := snapshot.Transcript[n-1]
 				if block.Status == conversation.BlockStatusRunning {
@@ -125,6 +129,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 			}
 		}
 	case conversation.Waiting:
+		r.observeCurrentRunStatus()
 		if r.prompts.review == nil {
 			r.openInterrupts(snapshot.Interrupts)
 		}
@@ -140,7 +145,6 @@ func (l *sessionLifecycle) restoreActivity(snapshot conversation.SessionSnapshot
 	current := l.runs.conversation()
 	l.activity.Set(current.PlanItems())
 	l.header.SetGoal(snapshot.Goal)
-	l.prompt.SetBusy(current.Busy())
 	// The same settled Run can gain usage details without superseding command feedback.
 	if previous != nil && !previous.Busy() && !current.Busy() &&
 		previous.RunID() == current.RunID() && previous.Outcome().Equal(current.Outcome()) {

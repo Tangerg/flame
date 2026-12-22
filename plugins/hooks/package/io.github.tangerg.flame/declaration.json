@@ -1,9 +1,10 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "managedBackends": [
     {
       "id": "hooks",
       "runtime": "native",
+      "receiptDatabase": "commands.db",
       "entry": "bin/hooks"
     }
   ],

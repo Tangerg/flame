@@ -79,7 +79,14 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 			}
 		}()
 		r.mustPluginCall(list, "")
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey(key+"-disable"))
 		r = reopenPluginRuntime(t, r, &cfg)
+		evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key, IncludeResult: new(false)}, "").(*protocol.CommandLookup)
+		if evidence.Outcome != protocol.DecisionDone || evidence.Decision != nil || evidence.Body == nil ||
+			evidence.Body.State != protocol.BodyNotRequested || r.installation(installed.ID).Enabled {
+			t.Fatalf("withdrawn usage reports did not confirm %s without returning its private reply: %+v", request.Operation, evidence)
+		}
+		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey(key+"-enable"))
 		waitCallContributorState(t, r, installed.ID, protocol.MCPServerReady)
 	}
 

@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.4",
+    "version": "flame.rpc.838b0bb2faf57139975a2a8836f03ff5a0cb215372b34d07739f91d53881abe1",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures."
   },
   "methods": [
@@ -365,12 +365,6 @@
           }
         },
         {
-          "name": "reason",
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
           "name": "_command",
           "required": true,
           "schema": {
@@ -414,9 +408,6 @@
         "properties": {
           "_command": {
             "$ref": "schema.json#/$defs/CommandIn"
-          },
-          "reason": {
-            "type": "string"
           },
           "sessionId": {
             "type": "string",
@@ -3195,6 +3186,27 @@
           "projectId",
           "version",
           "_command"
+        ],
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "name"
+                ]
+              },
+              {
+                "required": [
+                  "instructions"
+                ]
+              },
+              {
+                "required": [
+                  "archived"
+                ]
+              }
+            ]
+          }
         ]
       }
     },
@@ -3481,6 +3493,11 @@
           "code": -32010,
           "message": "session_busy",
           "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "effect_unresolved",
+          "x-flame-recovery": "lookup"
         },
         {
           "code": -32010,
@@ -7038,6 +7055,172 @@
       "x-flame-streamEvent": {
         "$ref": "schema.json#/$defs/CatalogEvent"
       },
+      "x-flame-invalidationTopics": [
+        {
+          "type": "sessions",
+          "sources": [
+            "projects",
+            "sessions"
+          ]
+        },
+        {
+          "type": "runs",
+          "sources": [
+            "runs"
+          ]
+        },
+        {
+          "type": "requests",
+          "sources": [
+            "interrupts"
+          ]
+        },
+        {
+          "type": "settings",
+          "sources": [
+            "models",
+            "settings"
+          ]
+        },
+        {
+          "type": "goals",
+          "sources": [
+            "goals"
+          ]
+        },
+        {
+          "type": "plan",
+          "sources": [
+            "plan"
+          ]
+        },
+        {
+          "type": "projects",
+          "sources": [
+            "projects"
+          ]
+        },
+        {
+          "type": "background",
+          "sources": [
+            "background",
+            "projects",
+            "runs"
+          ]
+        },
+        {
+          "type": "workspaces",
+          "sources": [
+            "sessions",
+            "taskWorktrees"
+          ]
+        },
+        {
+          "type": "workspace",
+          "feature": "fileWatch",
+          "sources": [
+            "workspaceFiles"
+          ]
+        },
+        {
+          "type": "tasks",
+          "sources": [
+            "taskWorktrees"
+          ]
+        },
+        {
+          "type": "shells",
+          "sources": [
+            "shells"
+          ]
+        },
+        {
+          "type": "models",
+          "sources": [
+            "models",
+            "plugins"
+          ]
+        },
+        {
+          "type": "usage",
+          "sources": [
+            "usage"
+          ]
+        },
+        {
+          "type": "trajectory",
+          "sources": [
+            "feedback",
+            "runs",
+            "usage",
+            "view"
+          ]
+        },
+        {
+          "type": "feedback",
+          "sources": [
+            "feedback"
+          ]
+        },
+        {
+          "type": "policy",
+          "sources": [
+            "approvals",
+            "mcp",
+            "plugins"
+          ]
+        },
+        {
+          "type": "tools",
+          "sources": [
+            "mcp",
+            "plugins"
+          ]
+        },
+        {
+          "type": "hooks",
+          "sources": [
+            "hooks"
+          ]
+        },
+        {
+          "type": "skills",
+          "sources": [
+            "skills"
+          ]
+        },
+        {
+          "type": "mcp",
+          "sources": [
+            "mcp"
+          ]
+        },
+        {
+          "type": "plugins",
+          "sources": [
+            "plugins"
+          ]
+        },
+        {
+          "type": "components",
+          "sources": [
+            "components",
+            "plugins"
+          ]
+        },
+        {
+          "type": "bindings",
+          "sources": [
+            "plugins"
+          ]
+        },
+        {
+          "type": "contribution",
+          "sources": [
+            "pluginData"
+          ]
+        }
+      ],
       "x-flame-requestFrame": {
         "type": "object",
         "properties": {
@@ -9644,6 +9827,11 @@
           "x-flame-recovery": "wait"
         },
         {
+          "code": -32010,
+          "message": "result_unavailable",
+          "x-flame-recovery": "review"
+        },
+        {
           "code": -32001,
           "message": "not_found",
           "x-flame-recovery": "refresh"
@@ -10367,6 +10555,11 @@
           "code": -32010,
           "message": "plugin_unavailable",
           "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "result_unavailable",
+          "x-flame-recovery": "review"
         },
         {
           "code": -32001,
@@ -13129,18 +13322,8 @@
         },
         {
           "code": -32010,
-          "message": "goal_exists",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32010,
           "message": "goal_stale",
           "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32010,
-          "message": "goal_locked",
-          "x-flame-recovery": "review"
         },
         {
           "code": -32010,
@@ -13154,13 +13337,33 @@
         },
         {
           "code": -32010,
-          "message": "budget_exceeded",
+          "message": "session_busy",
+          "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "effect_unresolved",
+          "x-flame-recovery": "lookup"
+        },
+        {
+          "code": -32010,
+          "message": "binding_invalid",
+          "x-flame-recovery": "fix"
+        },
+        {
+          "code": -32010,
+          "message": "goal_exists",
+          "x-flame-recovery": "refresh"
+        },
+        {
+          "code": -32010,
+          "message": "goal_locked",
           "x-flame-recovery": "review"
         },
         {
           "code": -32010,
-          "message": "session_busy",
-          "x-flame-recovery": "wait"
+          "message": "budget_exceeded",
+          "x-flame-recovery": "review"
         },
         {
           "code": -32002,
@@ -13309,17 +13512,32 @@
         },
         {
           "code": -32010,
-          "message": "goal_locked",
-          "x-flame-recovery": "review"
-        },
-        {
-          "code": -32010,
           "message": "workflow_unavailable",
           "x-flame-recovery": "wait"
         },
         {
           "code": -32010,
           "message": "workflow_refused",
+          "x-flame-recovery": "review"
+        },
+        {
+          "code": -32010,
+          "message": "session_busy",
+          "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "effect_unresolved",
+          "x-flame-recovery": "lookup"
+        },
+        {
+          "code": -32010,
+          "message": "binding_invalid",
+          "x-flame-recovery": "fix"
+        },
+        {
+          "code": -32010,
+          "message": "goal_locked",
           "x-flame-recovery": "review"
         },
         {
@@ -13748,11 +13966,6 @@
         },
         {
           "code": -32010,
-          "message": "not_resumable",
-          "x-flame-recovery": "refresh"
-        },
-        {
-          "code": -32010,
           "message": "workflow_unavailable",
           "x-flame-recovery": "wait"
         },
@@ -13760,6 +13973,26 @@
           "code": -32010,
           "message": "workflow_refused",
           "x-flame-recovery": "review"
+        },
+        {
+          "code": -32010,
+          "message": "session_busy",
+          "x-flame-recovery": "wait"
+        },
+        {
+          "code": -32010,
+          "message": "effect_unresolved",
+          "x-flame-recovery": "lookup"
+        },
+        {
+          "code": -32010,
+          "message": "binding_invalid",
+          "x-flame-recovery": "fix"
+        },
+        {
+          "code": -32010,
+          "message": "not_resumable",
+          "x-flame-recovery": "refresh"
         },
         {
           "code": -32010,

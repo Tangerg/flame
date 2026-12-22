@@ -233,25 +233,15 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 			return result
 		}
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
-		if ref, ok := realmReference(result.Value); ok {
-			result.Receipt.Refs = []protocol.Ref{ref}
+		if refs := resultReferences(result.Value); refs != nil {
+			result.Receipt.Refs = refs
 		}
 		if result.Receipt.Method != name.String() || result.Receipt.RequestID == "" {
 			return failed(projectError(operation.ErrOutcomeConflict))
 		}
 	}
-	if failure := result.Failure; failure != nil && publicKey != "" && !accepted && !failure.Recorded() {
-		// A failed attempt can still have an outstanding owner. An absent
-		// record only establishes non-admission for a definite refusal.
-		if failure.Problem().Recovery != protocol.RecoverLookup {
-			record, found, readErr := e.store.InspectCommand(ctx, options.IdempotencyKey)
-			switch {
-			case readErr == nil && !found:
-				result.Failure = protocol.WithRegistration(failure, false)
-			case readErr == nil && record.Retired() && errors.Is(failure, protocol.ErrKeyConflict):
-				result.Failure = protocol.WithRegistration(projectError(protocol.ErrCommandRetired), true)
-			}
-		}
+	if result.Failure != nil && publicKey != "" && !accepted {
+		result.Failure = e.commandFailure(ctx, options.IdempotencyKey, result.Failure)
 	}
 	if result.Events == nil {
 		return result
@@ -259,6 +249,31 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	result.Events = ownStream(ctx, method.Meta.Operation, result.Events, release)
 	release = nil
 	return result
+}
+
+// An absent record only establishes non-admission for a definite refusal.
+// Content and RPC commands share the same durable reservation.
+func (e *Endpoint) commandFailure(ctx context.Context, key string, failure protocol.Failure) protocol.Failure {
+	problem := failure.Problem()
+	if problem.Recorded != nil || problem.Recovery == protocol.RecoverLookup {
+		return failure
+	}
+	record, found, err := e.store.InspectCommand(ctx, key)
+	switch {
+	case err != nil:
+		return failure
+	case !found:
+		return protocol.WithRegistration(failure, false)
+	case errors.Is(failure, protocol.ErrKeyConflict):
+		if record.Retired() {
+			return protocol.WithRegistration(projectError(protocol.ErrCommandRetired), true)
+		}
+		return protocol.WithRegistration(failure, true)
+	case record.Plugin != nil && record.Plugin.Snapshot().Phase.Settled():
+		return protocol.WithRegistration(failure, true)
+	default:
+		return failure
+	}
 }
 
 // A key created only in the response cannot survive a lost acknowledgement.

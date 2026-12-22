@@ -165,7 +165,7 @@ func writeRunDetails(cmd *cobra.Command, detail protocol.RunDetail) error {
 	rows := [][2]string{
 		{"id", run.ID}, {"session", run.SessionID}, {"history", run.HistoryID}, {"root", run.RootRunID},
 		{"status", string(run.Status)}, {"model", run.Model.Provider + "/" + run.Model.Model},
-		{"calls", fmt.Sprint(detail.CallsUsed)}, {"steps", fmt.Sprint(detail.Steps)}, {"active ms", detail.ActiveMS},
+		{"local calls", fmt.Sprint(detail.LocalCallsUsed)}, {"steps", fmt.Sprint(detail.Steps)}, {"active ms", detail.ActiveMS},
 	}
 	if run.ParentRunID != "" {
 		rows = append(rows, [2]string{"parent", run.ParentRunID})
@@ -183,11 +183,10 @@ func writeRunDetails(cmd *cobra.Command, detail protocol.RunDetail) error {
 		}
 		rows = append(rows, [2]string{"outcome", outcome})
 	}
-	tokens := string(detail.Usage.Completeness)
-	if detail.Usage.Completeness != protocol.UsageUnknown {
-		tokens = fmt.Sprintf("%s in · %s out · %s cached (%s)", detail.Usage.Input, detail.Usage.Output, detail.Usage.CacheRead, tokens)
+	if len(detail.Effects) > 0 {
+		rows = append(rows, [2]string{"effects", fmt.Sprint(len(detail.Effects))})
 	}
-	rows = append(rows, [2]string{"tokens", tokens})
+	rows = append(rows, [2]string{"tokens", format.Tokens(detail.Usage)})
 	for _, row := range rows {
 		if _, err := fmt.Fprintf(writer, "%s\t%s\n", row[0], row[1]); err != nil {
 			return err

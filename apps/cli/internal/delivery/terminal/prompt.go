@@ -45,7 +45,7 @@ type promptView struct {
 	activate   func(keymap.Action)
 	read       func(keymap.Action) bool
 	multiline  bool
-	busy       bool
+	actions    func() promptActions
 	queue      *queueView
 	notice     string
 	stopNotice func()
@@ -143,7 +143,6 @@ func (p *promptView) HeightForWidth(width int) int {
 }
 
 func (p *promptView) SetOptions(options authoring.RunOptions) { p.model = modelLabel(options) }
-func (p *promptView) SetBusy(busy bool)                       { p.busy = busy }
 
 func (p *promptView) flash(label string, duration time.Duration) {
 	p.clearNotice()
@@ -203,7 +202,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
 	case queued > 0:
 		box.Title = fmt.Sprintf("%d queued", queued)
-	case p.busy:
+	case p.actions().active:
 		box.Title = "Follow-up"
 	case p.completion.popup.Pending():
 		box.Title = "Finding files"
@@ -521,8 +520,9 @@ func (p *promptView) drawHints(view grid.View) {
 	empty := p.composer.Controller().Empty()
 	queued := len(p.queue.snapshot.Waiting())
 	parked := p.interrupts.parked()
-	if p.busy {
-		if _, ok := p.queue.snapshot.Next(); !parked && empty && ok {
+	actions := p.actions()
+	if actions.deferred {
+		if _, ok := p.queue.snapshot.Next(); actions.active && !parked && empty && ok {
 			action(sendPrompt, "send next")
 		} else if !parked || !empty {
 			action(sendPrompt, "queue")
@@ -562,9 +562,13 @@ func (p *promptView) drawHints(view grid.View) {
 		action(showShortcuts, "keys")
 		return
 	}
-	if p.busy {
+	if actions.preparing {
+		action(cancelRun, "cancel")
+	} else if actions.active {
 		if !empty {
-			action(steerPrompt, "steer")
+			if actions.canSteer {
+				action(steerPrompt, "steer")
+			}
 			action(cancelRun, "clear")
 		} else {
 			action(cancelRun, "cancel")
@@ -589,14 +593,14 @@ func (p *promptView) drawHints(view grid.View) {
 	if queued > 0 {
 		action(manageQueue, "queue")
 	}
-	if p.busy {
+	if actions.active {
 		action(showDashboard, "agents")
 	}
 	action(commandPalette, "commands")
 	action(showShortcuts, "keys")
 	action(voiceInput, "voice")
 	action(showSessions, "sessions")
-	if !p.busy {
+	if !actions.active {
 		action(showDashboard, "agents")
 	}
 	action(chooseModel, "model")

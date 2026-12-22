@@ -200,7 +200,7 @@ func (s *Handler) presentContribution(ctx context.Context, id protocol.ReleaseID
 	}
 	config := contract.Config()
 	source := protocol.Source{InstallationID: id.InstallationID, Release: id.Release, ContributionID: value.ID.String(), Contract: config.Reference, ContractDigest: value.Contract.Digest().String()}
-	operations, err := s.describePluginOperations(ctx, source, contract.Methods())
+	operations, err := s.describePluginOperations(ctx, source, contract)
 	if err != nil {
 		return protocol.PluginContribution{}, err
 	}

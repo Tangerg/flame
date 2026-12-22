@@ -239,13 +239,13 @@ type OutcomeError struct{ Outcome conversation.Outcome }
 
 func (o *OutcomeError) Error() string {
 	if detail := o.Outcome.Explanation(); detail != "" {
-		return "run " + string(o.Outcome.Status) + ": " + detail
+		return "run " + string(o.Outcome.Kind) + ": " + detail
 	}
-	return "run " + string(o.Outcome.Status)
+	return "run " + string(o.Outcome.Kind)
 }
 
 func errorForOutcome(outcome conversation.Outcome) error {
-	if outcome.Status == runoutcome.Completed {
+	if outcome.Kind == runoutcome.Completed {
 		return nil
 	}
 	return &OutcomeError{Outcome: outcome}

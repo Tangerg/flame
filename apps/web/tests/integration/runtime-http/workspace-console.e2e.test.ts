@@ -5,6 +5,10 @@ import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { bindOperations } from "@flame/component-sdk";
 import { asSessionId } from "@flame/runtime-client";
 import {
+  consoleEvents,
+  type Surface,
+} from "../../../../../plugins/workspace-console/component/channel";
+import {
   CAPABILITY_JSON,
   type MethodInputs,
   type MethodOutputs,
@@ -29,20 +33,30 @@ type Packet = {
   url?: string;
 };
 
-function connect(url: string, origin: string) {
+function connect(url: string, origin: string, surface: Surface) {
   // Node's WebSocket constructor accepts an options object with headers.
   const socket = new WebSocket(url, { headers: { Origin: origin } } as unknown as string[]);
   const opened = Promise.withResolvers<void>();
-  const closed = Promise.withResolvers<void>();
+  const closed = Promise.withResolvers<CloseEvent>();
   const messages = new ReadableStream<Packet>({
     start(controller) {
+      const fail = (error: unknown) => {
+        controller.error(error);
+        socket.close();
+      };
+      const events = consoleEvents(surface, () => fail(new Error(surface + " startup timed out")));
       socket.addEventListener("open", () => opened.resolve());
-      socket.addEventListener("message", (event) =>
-        controller.enqueue(JSON.parse(String(event.data)) as Packet),
-      );
-      socket.addEventListener("close", () => {
-        controller.close();
-        closed.resolve();
+      socket.addEventListener("message", (event) => {
+        try {
+          controller.enqueue(events.read(event.data));
+        } catch (error) {
+          fail(error);
+        }
+      });
+      socket.addEventListener("close", (event) => {
+        events.close();
+        if (controller.desiredSize !== null) controller.close();
+        closed.resolve(event);
       });
       socket.addEventListener("error", () =>
         opened.reject(new Error("workspace channel handshake refused")),
@@ -50,26 +64,39 @@ function connect(url: string, origin: string) {
     },
   });
   const reader = messages.getReader();
-  onTestFinished(() => {
+  async function read(description: string) {
+    const result = await reader.read();
+    if (result.done) throw new Error("channel closed before " + description);
+    if (result.value.type === "error")
+      throw Object.assign(new Error(result.value.message), { code: result.value.code });
+    return result.value;
+  }
+  onTestFinished(async () => {
     socket.close();
-    return within(closed.promise, "workspace channel close");
+    await within(closed.promise, "workspace channel close");
   });
   return {
     opened: opened.promise,
     send: (value: Record<string, unknown>) => socket.send(JSON.stringify(value)),
     closed: closed.promise,
-    close: () => {
-      socket.close();
+    stop: () => {
+      socket.send(JSON.stringify({ type: "stop" }));
+      socket.close(1000);
       return within(closed.promise, "workspace channel close");
     },
-    async next(predicate: (packet: Packet) => boolean, description: string) {
-      for (;;) {
-        const result = await within(reader.read(), description);
-        if (result.done) throw new Error("channel closed before " + description);
-        if (result.value.type === "error")
-          throw Object.assign(new Error(result.value.message), { code: result.value.code });
-        if (predicate(result.value)) return result.value;
+    async ready() {
+      const first = await read(surface + " ready");
+      expect(first.type).toBe("ready");
+      return first;
+    },
+    next(predicate: (packet: Packet) => boolean, description: string) {
+      async function match() {
+        for (;;) {
+          const packet = await read(description);
+          if (predicate(packet)) return packet;
+        }
       }
+      return within(match(), description);
     },
   };
 }
@@ -108,7 +135,7 @@ describe("Workspace Console through the installed package", () => {
     }
   });
 
-  async function ticket(surface: "terminal" | "browser", sessionId?: string) {
+  async function ticket(surface: Surface, sessionId?: string) {
     const installation = await fixture.getInstallation(installedID);
     const component = installation.release.components.find(({ id }) => id === surface)!;
     expect(component).toMatchObject({ placement: "workspaceView", material: surface });
@@ -150,9 +177,9 @@ describe("Workspace Console through the installed package", () => {
       code: "workspace_console_unavailable",
     });
     const { url } = await issue(input);
-    const altered = connect(url + "?unexpected=1", origin);
+    const altered = connect(url + "?unexpected=1", origin, "terminal");
     await expect(within(altered.opened, "altered ticket")).rejects.toThrow("refused");
-    const socket = connect(url, origin);
+    const socket = connect(url, origin, "terminal");
     await within(socket.opened, "terminal handshake");
     socket.send({ type: "open", width: 80 });
     await expect(socket.next(() => false, "missing height")).rejects.toMatchObject({
@@ -161,15 +188,15 @@ describe("Workspace Console through the installed package", () => {
     await within(socket.closed, "invalid opening closed");
   });
 
-  async function open(surface: "terminal" | "browser", sessionId?: string, resume?: string) {
+  async function open(surface: Surface, sessionId?: string, resume?: string) {
     const grant = await ticket(surface, sessionId);
     const { origin } = grant;
     const { url } = await grant.issue(grant.input);
-    const wrongOrigin = connect(url, "http://localhost:1");
+    const wrongOrigin = connect(url, "http://localhost:1", surface);
     await expect(within(wrongOrigin.opened, "cross-origin handshake")).rejects.toThrow("refused");
-    const channel = connect(url, origin);
+    const channel = connect(url, origin, surface);
     await within(channel.opened, "workspace channel handshake");
-    const duplicate = connect(url, origin);
+    const duplicate = connect(url, origin, surface);
     await expect(within(duplicate.opened, "ticket reuse")).rejects.toThrow("refused");
     channel.send({
       type: "open",
@@ -177,7 +204,7 @@ describe("Workspace Console through the installed package", () => {
       width: surface === "terminal" ? 77 : 640,
       height: surface === "terminal" ? 39 : 480,
     });
-    const ready = await channel.next((packet) => packet.type === "ready", surface + " ready");
+    const ready = await channel.ready();
     return { channel, sessionId: grant.sessionId, resume: ready.resume };
   }
 
@@ -231,7 +258,10 @@ describe("Workspace Console through the installed package", () => {
     run(first.channel, "export FLAME_CHECK=" + marker + "; printf '\\n%s%s\\n' SET TLED");
     const original = await until(first.channel, "first terminal command", "SETTLED");
     first.channel.send({ type: "detach" });
-    await within(first.channel.closed, "terminal detached");
+    await expect(within(first.channel.closed, "terminal detached")).resolves.toMatchObject({
+      code: 1000,
+      wasClean: true,
+    });
     await expect(open("terminal", undefined, first.resume)).rejects.toMatchObject({
       code: "resume_denied",
       message: expect.stringContaining("cannot be reconnected"),
@@ -251,11 +281,28 @@ describe("Workspace Console through the installed package", () => {
     expect(continued.output.includes(" ".repeat(299999) + "x")).toBe(true);
     second.channel.send({ type: "stop" });
     resumed.channel.send({ type: "stop" });
-    await within(
+    const stopped = await within(
       Promise.all([second.channel.closed, resumed.channel.closed]),
       "stopped both terminals",
     );
+    for (const close of stopped) expect(close).toMatchObject({ code: 1000, wasClean: true });
+    await expect(open("terminal", first.sessionId, first.resume)).rejects.toMatchObject({
+      code: "resume_denied",
+    });
   }, 30000);
+
+  it("delivers terminal exit before a clean close and retires the reconnect token", async () => {
+    const { channel, sessionId, resume } = await open("terminal");
+    channel.send({ type: "input", data: "exit 0\r" });
+    await channel.next((packet) => packet.type === "exit", "terminal process exit");
+    await expect(within(channel.closed, "terminal exit close")).resolves.toMatchObject({
+      code: 1000,
+      wasClean: true,
+    });
+    await expect(open("terminal", sessionId, resume)).rejects.toMatchObject({
+      code: "resume_denied",
+    });
+  });
 
   it("runs a real terminal in the session workspace and revokes its live Agent share", async () => {
     const { channel, sessionId } = await open("terminal");
@@ -303,7 +350,7 @@ describe("Workspace Console through the installed package", () => {
     expect(revoked.problem?.code).toBe("tool_rejected");
     expect(JSON.stringify(revoked)).toContain("live share is unavailable");
     expect(JSON.stringify(revoked)).not.toContain(expected);
-    await channel.close();
+    await expect(channel.stop()).resolves.toMatchObject({ code: 1000, wasClean: true });
   }, 30_000);
 
   it.runIf(Boolean(process.env.FLAME_WORKSPACE_CONSOLE_TEST_CHROME))(
@@ -454,7 +501,7 @@ describe("Workspace Console through the installed package", () => {
       const revoked = await readWithAgent(sessionId, "browser", fresh.reference);
       expect(revoked.problem?.code).toBe("tool_rejected");
       expect(JSON.stringify(revoked)).toContain("live share is unavailable");
-      await channel.close();
+      await expect(channel.stop()).resolves.toMatchObject({ code: 1000, wasClean: true });
     },
     35_000,
   );

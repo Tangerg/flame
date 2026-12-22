@@ -28,16 +28,18 @@ type resultJSONRenderer struct {
 }
 
 type resultFrame struct {
-	Type       recordType      `json:"type"`
-	Status     string          `json:"status"`
-	RunID      string          `json:"runId"`
-	SessionID  string          `json:"sessionId"`
-	Text       string          `json:"text,omitzero"`
-	Images     []imageFrame    `json:"images,omitzero"`
-	Options    *runOptionsJSON `json:"options,omitzero"`
-	Interrupts []interruptJSON `json:"requests,omitzero"`
-	Outcome    *outcomeJSON    `json:"outcome,omitzero"`
-	Usage      *usageJSON      `json:"usage,omitzero"`
+	Type       recordType            `json:"type"`
+	Status     string                `json:"status"`
+	Stopping   bool                  `json:"stopping"`
+	Recovering bool                  `json:"recovering"`
+	RunID      string                `json:"runId"`
+	SessionID  string                `json:"sessionId"`
+	Text       string                `json:"text,omitzero"`
+	Images     []imageFrame          `json:"images,omitzero"`
+	Options    *runOptionsJSON       `json:"options,omitzero"`
+	Interrupts []interruptJSON       `json:"requests,omitzero"`
+	Outcome    *conversation.Outcome `json:"outcome,omitzero"`
+	Usage      *usageJSON            `json:"usage,omitzero"`
 }
 
 func newResultJSONRenderer(w io.Writer) *resultJSONRenderer {
@@ -62,7 +64,7 @@ func (r *resultJSONRenderer) Begin(run conversation.Run, options authoring.RunOp
 	}
 	r.phase = resultStarted
 	r.frame = resultFrame{
-		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: run.ID,
+		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: run.ID, Stopping: run.Stopping, Recovering: run.Recovering,
 		SessionID: run.SessionID, Options: encodeRunOptions(options),
 	}
 	return nil
@@ -108,19 +110,16 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 	r.frame.Text = strings.Join(text, "\n\n")
 	r.frame.RunID = targetRunID
 	r.frame.SessionID = snapshot.Session.ID
-	r.frame.Status = string(protocol.RunStatusRunning)
+	r.frame.Status = string(target.Status)
+	r.frame.Stopping, r.frame.Recovering = target.Stopping, target.Recovering
 	r.frame.Interrupts = nil
 	r.frame.Outcome = nil
-	r.frame.Usage = nil
+	r.frame.Usage = encodeUsage(target.Usage)
 	switch target.Status {
 	case protocol.RunStatusWaiting:
-		r.frame.Status = string(protocol.RunStatusWaiting)
 		r.frame.Interrupts = encodeInterrupts(snapshot.Interrupts)
-		r.frame.Usage = encodeUsage(target.Usage)
 	case protocol.RunStatusFinished:
-		r.frame.Status = string(protocol.RunStatusFinished)
-		r.frame.Outcome, r.frame.Usage = encodeOutcome(target.Outcome), encodeUsage(target.Usage)
-	case protocol.RunStatusRunning:
+		r.frame.Outcome = new(target.Outcome.Clone())
 	}
 	return nil
 }

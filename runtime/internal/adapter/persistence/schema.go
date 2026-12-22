@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 // Canonical postorder places the owning Run last in every parked or accepted tree.
@@ -849,10 +850,12 @@ func serverNameCheck() string {
 }
 
 func pluginReleasesSchema() string {
+	// Restored declarations bypass package parsing. Bind the stored projection
+	// to the same admission contract before Frame opens an existing store.
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_releases (
             digest TEXT PRIMARY KEY CHECK (%s),
-            declaration TEXT NOT NULL CHECK(json_valid(declaration) AND json_type(declaration)='object')
-        )`, digestCheck("digest"))
+            declaration TEXT NOT NULL CHECK(json_valid(declaration) AND json_extract(declaration,'$.protocol') IS '%s')
+        )`, digestCheck("digest"), plugincontract.Protocol)
 }
 
 func pluginReleaseServersSchema() string {

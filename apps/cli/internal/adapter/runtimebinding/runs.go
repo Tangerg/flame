@@ -108,6 +108,9 @@ func (r *Connection) sendCancellation(ctx context.Context, input conversation.Ca
 		if detail.Run.Status == protocol.RunStatusFinished {
 			return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, conversation.ErrRunFinished)
 		}
+		if detail.Run.Stopping {
+			return nil, fmt.Errorf("%w: %w", authoring.ErrCommandNotDispatched, protocol.ErrRunStopping)
+		}
 		return nil, fmt.Errorf("%w: run cannot be canceled: %s", authoring.ErrCommandNotDispatched, action.Reason)
 	}
 	request := protocol.CancelRunRequest{SessionKey: input.SessionKey, RunID: input.RunID, Reason: input.Reason, Condition: action.Condition.Token}

@@ -6,13 +6,13 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -283,12 +283,15 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.Tokens.Cost == nil {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
 	}
-	cost := fmt.Sprintf("$%.4f", *snapshot.Runs[0].Usage.CostUSD)
-	waitForVisibleTerminalText(t, session, cost)
-	estimate := "estimated USD " + strconv.FormatFloat(*snapshot.Runs[0].Usage.CostUSD, 'f', -1, 64)
+	cost := snapshot.Runs[0].Usage.Tokens.Cost
+	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
+		t.Fatalf("expected positive USD cost, got %+v", cost)
+	}
+	waitForVisibleTerminalText(t, session, "USD "+cost.Amount)
+	estimate := "estimated USD " + cost.Amount
 	for _, test := range []struct{ command, window string }{
 		{"/usage 7", "last 7 days"}, {"/usage all", "all time"}, {"/usage", "all time"},
 	} {
@@ -363,7 +366,7 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 func requireSingleCanceledRun(t *testing.T, runs []conversation.Run) {
 	t.Helper()
 	if len(runs) != 1 || runs[0].Status != protocol.RunStatusFinished ||
-		runs[0].Outcome.Status != runoutcome.Canceled || runs[0].Outcome.Loss != nil {
+		runs[0].Outcome.Kind != runoutcome.Canceled || runs[0].Outcome.LossReason != "" {
 		t.Fatalf("expected only the canceled run, got %+v", runs)
 	}
 }
@@ -1514,6 +1517,11 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 		if err != nil || len(snapshot.Runs) != count {
 			t.Fatalf("runs for %s = %v, %v", id, snapshot.Runs, err)
 		}
+		for _, run := range snapshot.Runs {
+			if run.Status != protocol.RunStatusFinished || run.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("prompt advertised readiness before follow-up settled: %+v", run)
+			}
+		}
 	}
 	quitInteractiveSession(t, session)
 }
@@ -1701,7 +1709,7 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 		t.Fatal("the status report leaked into the conversation")
 	}
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
-	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Status != runoutcome.Failed {
+	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("reading the error changed the run: %+v", snapshot.Runs)
 	}
 	quitInteractiveSession(t, session)
@@ -1815,7 +1823,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	waitForVisibleTerminalText(t, session, "review completed", "enter send")
 	snapshot := readPTYSession(t, connection)
 	root, ok := snapshot.LatestRun()
-	if !ok || root.Outcome.Status != runoutcome.Completed {
+	if !ok || root.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("reviewed root = %+v", root)
 	}
 	edited, answered := false, false
@@ -1897,7 +1905,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	var outcomes []runoutcome.Kind
 	for _, run := range runs {
 		if run.Lineage.IsRoot() {
-			outcomes = append(outcomes, run.Outcome.Status)
+			outcomes = append(outcomes, run.Outcome.Kind)
 		}
 	}
 	slices.Sort(outcomes)

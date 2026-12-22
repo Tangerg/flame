@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/frame/runtime/distribution"
+	"github.com/Tangerg/frame/sdk/go"
 )
 
 const MaxRPCBodyBytes = 4 << 20
@@ -104,7 +105,12 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 			return json.Marshal(value)
 		})
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, frame.ErrConflict):
+		return decision, false, e.commandFailure(ctx, key, projectError(err))
+	case errors.Is(err, operation.ErrInProgress):
+		return decision, false, protocol.ErrCommandProcessing
+	case err != nil:
 		return decision, false, err
 	}
 	if created {
@@ -114,13 +120,12 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	if err != nil {
 		return decision, false, err
 	}
-	if !created {
-		outcome := storedOutcome{Value: record.Payload}
-		if _, err := outcome.disclose(ctx, e.store, stageMethod); err != nil {
-			return decision, false, err
+	decision, err = presentStaging(e.Scope(ctx), upload.Key, record)
+	if err == nil && !created {
+		if err := checkReceiptContent(ctx, e.store, decision.Receipt.Refs); err != nil {
+			return decision, false, protocol.WithRegistration(projectError(err), true)
 		}
 	}
-	decision, err = presentStaging(e.Scope(ctx), upload.Key, record)
 	return decision, created, err
 }
 
@@ -130,7 +135,7 @@ func presentStaging(scope, key string, record operation.CommandEvidence) (protoc
 		return protocol.ContentDecision{}, err
 	}
 	receipt := commandReceipt(scope, key, record)
-	receipt.Refs = []protocol.Ref{{Type: "Content", ID: value.Ref}}
+	receipt.Refs = resultReferences(&value)
 	return protocol.ContentDecision{State: "done", Value: value, Receipt: *receipt}, nil
 }
 

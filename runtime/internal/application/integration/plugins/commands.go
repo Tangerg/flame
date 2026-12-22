@@ -18,6 +18,18 @@ import (
 	"github.com/samber/lo"
 )
 
+// The provider can attest the original decision after authority to read the
+// body has ended. A nil reply carries no output or refusal diagnostics.
+type CommandReceipt struct {
+	Phase plugin.CommandPhase
+	Reply *CommandReply
+}
+
+type CommandReply struct {
+	Output  framevalue.JSON
+	Refusal error
+}
+
 type CommandStore interface {
 	SuccessfulIDs(context.Context, string) ([]string, error)
 	Get(context.Context, string) (*plugin.Command, bool, error)
@@ -172,7 +184,23 @@ func (c *Commands) Bind(ctx context.Context, id, method string, input framevalue
 }
 
 func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.Context, plugin.CommandBinding) error) (plugin.CommandBinding, error) {
-	var dispatched *plugin.Command
+	return c.transition(ctx, id, func(ctx context.Context, command *plugin.Command) error {
+		record := command.Snapshot()
+		if err := command.Dispatch(); err != nil {
+			return err
+		}
+		return admit(ctx, record)
+	})
+}
+
+func (c *Commands) Observe(ctx context.Context, id string, outcome plugin.CommandPhase) (plugin.CommandBinding, error) {
+	return c.transition(ctx, id, func(_ context.Context, command *plugin.Command) error {
+		return command.Observe(outcome)
+	})
+}
+
+func (c *Commands) transition(ctx context.Context, id string, apply func(context.Context, *plugin.Command) error) (plugin.CommandBinding, error) {
+	var updated *plugin.Command
 	err := c.admission.Admit(ctx, func(ctx context.Context) error {
 		command, found, err := c.store.Get(ctx, id)
 		if err != nil {
@@ -181,36 +209,16 @@ func (c *Commands) Dispatch(ctx context.Context, id string, admit func(context.C
 		if !found {
 			return plugin.ErrNotFound
 		}
-		record := command.Snapshot()
-		if err := command.Dispatch(); err != nil {
+		if err := apply(ctx, command); err != nil {
 			return err
 		}
-		if err := admit(ctx, record); err != nil {
-			return err
-		}
-		dispatched = command
+		updated = command
 		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
 	})
 	if err != nil {
 		return plugin.CommandBinding{}, err
 	}
-	return dispatched.Snapshot(), nil
-}
-
-func (c *Commands) Observe(ctx context.Context, id string, outcome plugin.CommandPhase) error {
-	return c.admission.Admit(ctx, func(ctx context.Context) error {
-		command, found, err := c.store.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return plugin.ErrNotFound
-		}
-		if err := command.Observe(outcome); err != nil {
-			return err
-		}
-		return c.store.Save(ctx, command, operation.DirectReply(new(struct{})))
-	})
+	return updated.Snapshot(), nil
 }
 
 func (c *Commands) Succeeded(ctx context.Context, method string) ([]plugin.CommandBinding, error) {

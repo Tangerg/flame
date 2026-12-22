@@ -247,12 +247,20 @@ func openSessionNavigationRuntime(t *testing.T, executables ...string) (*runtime
 
 func openTerminalIntegrationRuntime(t *testing.T, providerURL string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
 	t.Helper()
+	return openTerminalThrough(t, providerURL, nil, executables...)
+}
+
+func openTerminalThrough(t *testing.T, providerURL string, route func(string) string, executables ...string) (*runtimebinding.Connection, conversation.Session) {
+	t.Helper()
 	t.Setenv("FLAME_PROVIDER", "deepseek")
 	t.Setenv("FLAME_MODEL", "deepseek-chat")
 	t.Setenv("FLAME_APIKEY", "integration-key")
 	t.Setenv("FLAME_BASEURL", providerURL)
 	workspace := t.TempDir()
 	remote := runtimefixture.StartService(t, workspace, os.Environ(), executables...)
+	if route != nil {
+		remote.Endpoint = route(remote.Endpoint)
+	}
 	owner := runtimebinding.NewOwner(runtimebinding.Config{RemoteToken: remote.Token, OpenWorkbench: workbenchdb.ForTargets(t.TempDir())})
 	t.Cleanup(func() {
 		if err := owner.Close(); err != nil {

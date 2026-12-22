@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -130,7 +131,7 @@ func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.Sess
 		},
 		func(ctx context.Context) error {
 			c.transientState.ForgetSessionContext(sessionID)
-			c.publishAggregateMoved([]identity.SessionID{sessionID}, dropRunIDs)
+			c.publishAggregateMoved(sessionID, invalidation.SessionScope{}, dropRunIDs)
 			var cleanupErrs []error
 			for _, r := range parked {
 				if err := c.releaseExecution(ctx, r); err != nil {

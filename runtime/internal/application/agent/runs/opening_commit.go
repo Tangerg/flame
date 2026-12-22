@@ -275,12 +275,12 @@ func (o OpeningCommit) InitialSession() (session.Session, bool) {
 	return *admission.initial, true
 }
 
-func (o OpeningCommit) Basis() (OpeningBasis, bool) {
+func (o OpeningCommit) Basis() *OpeningBasis {
 	admission, _ := o.action.(admissionOpening)
 	if admission.basis == nil {
-		return OpeningBasis{}, false
+		return nil
 	}
-	return *admission.basis, true
+	return new(*admission.basis)
 }
 
 func (o OpeningCommit) Actor() (operation.Actor, bool) {

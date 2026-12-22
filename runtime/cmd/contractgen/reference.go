@@ -14,6 +14,7 @@ func reference(m manifest) string {
 	writeErrorReference(&b, m.Errors.Types)
 	writeHTTPReference(&b, m.HTTPEndpoints)
 	writeStreamingReference(&b, m.StreamingMethods)
+	writeTopicReference(&b, m.RuntimeTopics)
 	writeUnionReference(&b, m.Unions)
 	writeValueConstraintReference(&b, m.ValueConstraints)
 	writeCapabilityReference(&b, m.CapabilityPolicy)
@@ -76,6 +77,16 @@ func writeStreamingReference(b *strings.Builder, methods []string) {
 	for _, name := range methods {
 		fmt.Fprintf(b, "- `%s`\n", name)
 	}
+}
+
+func writeTopicReference(b *strings.Builder, topics []topicEntry) {
+	b.WriteString("## Catalog invalidations\n\n")
+	b.WriteString("Subscribe with `runtime.watch` before reading the scope. Changes invalidate the resources that actually moved. A replay or unchanged edit need not publish an event. Re-read the matching scope on invalidation and all affected scopes on resync. File watchers and time boundaries can also request a refresh.\n\n")
+	b.WriteString("| topic | change sources | feature |\n| --- | --- | --- |\n")
+	for _, topic := range topics {
+		fmt.Fprintf(b, "| `%s` | %s | %s |\n", topic.Type, code(topic.Sources), topic.Feature)
+	}
+	b.WriteByte('\n')
 }
 
 func writeUnionReference(b *strings.Builder, unions []unionEntry) {

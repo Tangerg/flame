@@ -24,15 +24,16 @@ func (c *Coordinator) publishPlanMoved(sessionIDs ...identity.SessionID) {
 	c.invalidations.Notify(invalidation.InSessions(invalidation.Plan, sessionIDs...))
 }
 
-func (c *Coordinator) publishAggregateMoved(sessionIDs []identity.SessionID, runIDs []identity.RunID) {
-	c.invalidations.Notify(
-		invalidation.InSessions(invalidation.Sessions, sessionIDs...),
-		invalidation.Notice{Resource: invalidation.Runs, SessionIDs: sessionIDs, RunIDs: runIDs},
-		invalidation.InSessions(invalidation.Interrupts, sessionIDs...),
-		invalidation.InSessions(invalidation.Goals, sessionIDs...),
-		invalidation.InSessions(invalidation.Plan, sessionIDs...),
-		invalidation.InSessions(invalidation.Settings, sessionIDs...),
-		invalidation.InSessions(invalidation.Usage, sessionIDs...),
-		invalidation.InSessions(invalidation.Feedback, sessionIDs...),
-	)
+func (c *Coordinator) publishAggregateMoved(id identity.SessionID, previous invalidation.SessionScope, runIDs []identity.RunID) {
+	for _, resource := range []invalidation.Resource{
+		invalidation.Sessions, invalidation.Runs, invalidation.Interrupts, invalidation.Goals,
+		invalidation.Plan, invalidation.Settings, invalidation.Usage, invalidation.Feedback,
+	} {
+		notice := invalidation.InSession(resource, id)
+		notice.Previous = previous
+		if resource == invalidation.Runs {
+			notice.RunIDs = runIDs
+		}
+		c.invalidations.Notify(notice)
+	}
 }

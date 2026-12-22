@@ -15,6 +15,11 @@ interface AgentCommandEffect {
 }
 
 export function createAgentCommands() {
+  const editObservers = new Set<() => void>();
+  function notifyEdits() {
+    for (const observe of editObservers) observe();
+  }
+
   class AgentCommandOwner {
     readonly #creates = new Map<string, Promise<unknown>>();
     readonly #forks = new Map<string, Promise<unknown>>();
@@ -79,7 +84,9 @@ export function createAgentCommands() {
 
     serializeSessionEdit<T>(sessionId: string, execute: () => Promise<T>): Promise<T> {
       this.assertCurrent();
-      return this.#cohort.runSerial(tupleKey("session-edit", sessionId), execute);
+      const edit = this.#cohort.runSerial(tupleKey("session-edit", sessionId), execute);
+      notifyEdits();
+      return edit.finally(notifyEdits);
     }
 
     isEditingSession(sessionId: string): boolean {
@@ -154,6 +161,7 @@ export function createAgentCommands() {
     #retire(): void {
       if (this.#cohort.retired) return;
       this.#cohort.retire();
+      notifyEdits();
       this.#creates.clear();
       this.#forks.clear();
       this.#rollbackSessions.clear();
@@ -171,6 +179,13 @@ export function createAgentCommands() {
   return {
     replace: AgentCommandOwner.install,
     current: agentCommandOwner,
+    isEditing(sessionId: string) {
+      return agentCommandPublication.current()?.isEditingSession(sessionId) ?? false;
+    },
+    subscribeEdits(observe: () => void) {
+      editObservers.add(observe);
+      return () => editObservers.delete(observe);
+    },
     dispose() {
       agentCommandPublication.current()?.dispose();
     },

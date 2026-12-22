@@ -38,8 +38,8 @@ func (r *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	dispatched := false
 	defer func() {
 		call.finish(body)
-		if dispatched && err != nil && !RejectedBeforeDispatch(err) {
-			err = errors.Join(ErrAcknowledgementUnknown, err)
+		if dispatched {
+			err = commandDeliveryError(err)
 		}
 	}()
 	request, err := http.NewRequestWithContext(call.ctx, http.MethodPost, r.endpoint+stageContentPath, bytes.NewReader(upload.Data))

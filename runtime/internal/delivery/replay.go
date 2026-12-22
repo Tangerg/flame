@@ -165,56 +165,67 @@ func encodeAtomicResult(method *Method, value any) ([]byte, error) {
 	return encodeStoredOutcome(protocol.OperationResult{Value: value})
 }
 
-// Resolve revocable material on every disclosure, including direct replay.
-func (stored *storedOutcome) disclose(ctx context.Context, store operation.ContentStore, name Name) ([]protocol.Ref, error) {
-	var ref string
-	var refs []protocol.Ref
-	switch name {
-	case sessionsRollback:
-		var result protocol.RollbackResult
-		if err := decodeStoredJSON(stored.Value, &result); err != nil {
+// The same typed result identifies the public references for direct delivery,
+// replay and lookup. Availability governs the body, never the original identity.
+func resultReferences(value any) []protocol.Ref {
+	switch v := value.(type) {
+	case *protocol.RollbackResult:
+		return []protocol.Ref{{Type: "Maintenance", ID: v.Maintenance.ID}}
+	case *protocol.Exported:
+		return []protocol.Ref{{Type: "Content", ID: v.File.Ref}}
+	case *protocol.Forked:
+		return []protocol.Ref{{Type: "Session", ID: v.Session.ID}, {Type: "Content", ID: v.Remap.Ref}}
+	case *protocol.Content:
+		return []protocol.Ref{{Type: "Content", ID: v.Ref}}
+	case *protocol.MCPAuthorization:
+		return []protocol.Ref{{Type: "Authorization", ID: v.ID}}
+	}
+	if ref, ok := realmReference(value); ok {
+		return []protocol.Ref{ref}
+	}
+	return nil
+}
+
+func (stored *storedOutcome) result(ctx context.Context, store operation.ContentStore, meta MethodMeta, include bool) (any, error) {
+	if meta.Name != sessionsRollback {
+		return meta.DecodeResult(stored.Value)
+	}
+	// Private draft blocks are never part of the command record. A status
+	// lookup only needs the maintenance identity and cannot request them.
+	var rollback protocol.RollbackResult
+	if err := decodeStoredJSON(stored.Value, &rollback); err != nil {
+		return nil, err
+	}
+	if include {
+		if err := discloseDraft(ctx, store, &rollback); err != nil {
 			return nil, err
 		}
-		if err := discloseDraft(ctx, store, &result); err != nil {
+		if err := meta.ValidateResult(&rollback); err != nil {
 			return nil, err
 		}
-		data, err := json.Marshal(result)
+		data, err := json.Marshal(rollback)
 		if err != nil {
 			return nil, err
 		}
 		stored.Value = data
-		return []protocol.Ref{{Type: "Maintenance", ID: result.Maintenance.ID}}, nil
-	case historyExport:
-		var exported protocol.Exported
-		if err := decodeStoredJSON(stored.Value, &exported); err != nil {
-			return nil, err
-		}
-		ref = exported.File.Ref
-	case sessionsFork:
-		var forked protocol.Forked
-		if err := decodeStoredJSON(stored.Value, &forked); err != nil {
-			return nil, err
-		}
-		refs = []protocol.Ref{{Type: "Session", ID: forked.Session.ID}}
-		ref = forked.Remap.Ref
-	case stageMethod:
-		var staged protocol.Content
-		if err := decodeStoredJSON(stored.Value, &staged); err != nil {
-			return nil, err
-		}
-		ref = staged.Ref
-	default:
-		return nil, nil
 	}
-	refs = append(refs, protocol.Ref{Type: "Content", ID: ref})
-	available, err := store.ContentAvailable(ctx, ref, time.Now())
-	if err != nil {
-		return nil, err
+	return &rollback, nil
+}
+
+func checkReceiptContent(ctx context.Context, store operation.ContentStore, refs []protocol.Ref) error {
+	for _, ref := range refs {
+		if ref.Type != "Content" {
+			continue
+		}
+		available, err := store.ContentAvailable(ctx, ref.ID, time.Now())
+		if err != nil {
+			return err
+		}
+		if !available {
+			return protocol.ErrContentGone
+		}
 	}
-	if !available {
-		return refs, protocol.ErrContentGone
-	}
-	return refs, nil
+	return nil
 }
 
 func replayOutcome(ctx context.Context, store operation.ContentStore, method *Method, payload []byte) protocol.OperationResult {
@@ -232,12 +243,12 @@ func replayOutcome(ctx context.Context, store operation.ContentStore, method *Me
 		}
 		return failed(failure)
 	}
-	if _, err := stored.disclose(ctx, store, method.Meta.Name); err != nil {
-		return failed(protocol.WithRegistration(projectError(err), true))
-	}
-	value, err := method.Meta.DecodeResult(stored.Value)
+	value, err := stored.result(ctx, store, method.Meta, true)
 	if err != nil {
 		return failed(projectError(fmt.Errorf("idempotency: decode stored result: %w", err)))
+	}
+	if err := checkReceiptContent(ctx, store, resultReferences(value)); err != nil {
+		return failed(protocol.WithRegistration(projectError(err), true))
 	}
 	return protocol.OperationResult{Value: value}
 }

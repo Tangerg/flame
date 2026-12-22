@@ -246,6 +246,15 @@ func (l *Lease) Receipt(ctx context.Context, method frame.Method, input frameval
 		receipt, err = read.Query(ctx, receipts, request)
 		return err
 	})
+	return decodeReceipt(method, receipt, err)
+}
+
+func (b *Backends) RetainedReceipt(ctx context.Context, snapshot plugin.Snapshot, record plugin.CommandBinding, method frame.Method) (framevalue.JSON, bool, error) {
+	receipt, err := b.config.Packages.RetainedReceipt(ctx, snapshot, record)
+	return decodeReceipt(method, receipt, err)
+}
+
+func decodeReceipt(method frame.Method, receipt pluginsdk.Receipt, err error) (framevalue.JSON, bool, error) {
 	if err != nil || !receipt.HasReply() {
 		return framevalue.JSON{}, false, err
 	}

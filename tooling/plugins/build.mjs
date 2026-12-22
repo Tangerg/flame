@@ -104,7 +104,7 @@ export async function readBuildPlan(source) {
   if (!Array.isArray(backends))
     throw new Error("managed backends must be an array");
   const ids = new Set();
-  for (const { id, runtime, entry, args, ...extra } of backends) {
+  for (const { id, runtime, entry, args, receiptDatabase, ...extra } of backends) {
     const node =
       runtime === "node" &&
       args === undefined &&
@@ -118,6 +118,7 @@ export async function readBuildPlan(source) {
       typeof id !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id) ||
       ids.has(id) ||
+      (receiptDatabase !== undefined && typeof receiptDatabase !== "string") ||
       Object.keys(extra).length !== 0 ||
       !(node || native)
     )

@@ -4,7 +4,7 @@ import { useAgentDependencies } from "@/features/agent/application/agentContext"
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
 
 export {
-  useCanSendToAgent,
+  useAgentInputAvailability,
   useSubmitChatInput,
   type SubmitChatInput,
 } from "@/features/agent/application/input/chatSend";

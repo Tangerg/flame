@@ -30,10 +30,6 @@ type WatchShellRequest struct {
 	ShellKey
 	Offset string `json:"offset,omitempty"`
 }
-type StopShellRequest struct {
-	ShellKey
-	Reason string `json:"reason,omitempty"`
-}
 type ReleaseShellRequest struct {
 	ShellKey
 	Version string `json:"version"`

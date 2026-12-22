@@ -5,6 +5,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -17,6 +18,7 @@ type storedAsset struct {
 }
 
 type storedDeclaration struct {
+	Protocol      string               `json:"protocol"`
 	Assets        []storedAsset        `json:"assets"`
 	Isolated      bool                 `json:"isolated,omitzero"`
 	Name          string               `json:"name"`
@@ -36,11 +38,12 @@ type storedDeclaration struct {
 }
 
 type storedServer struct {
-	Name     mcpserver.ServerName  `json:"name"`
-	Runtime  plugin.BackendRuntime `json:"runtime"`
-	Entry    string                `json:"entry"`
-	Args     []string              `json:"args,omitzero"`
-	OnDemand bool                  `json:"onDemand,omitzero"`
+	Name            mcpserver.ServerName  `json:"name"`
+	Runtime         plugin.BackendRuntime `json:"runtime"`
+	Entry           string                `json:"entry"`
+	ReceiptDatabase string                `json:"receiptDatabase,omitzero"`
+	Args            []string              `json:"args,omitzero"`
+	OnDemand        bool                  `json:"onDemand,omitzero"`
 }
 
 type storedContribution struct {
@@ -214,6 +217,7 @@ func convertEach[T, U any](values []T, convert func(T) U) []U {
 
 func storeDeclaration(declaration plugin.Declaration) storedDeclaration {
 	return storedDeclaration{
+		Protocol:    plugincontract.Protocol,
 		Assets:      convertEach(declaration.Assets, func(v plugin.Asset) storedAsset { return storedAsset(v) }),
 		Isolated:    declaration.Isolated,
 		Name:        declaration.Name,

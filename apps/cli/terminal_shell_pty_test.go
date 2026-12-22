@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -502,6 +503,32 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 func TestInteractiveControlRetainedShell(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)
+	// Hold just the acknowledgement. The independent output stream still
+	// delivers the real exit and makes the retained log releasable.
+	target, err := url.Parse(hosted.remote.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped, reply := make(chan struct{}), make(chan struct{})
+	forward := sync.OnceFunc(func() { close(reply) })
+	defer forward()
+	server := httptest.NewServer(&httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) },
+		ModifyResponse: func(res *http.Response) error {
+			if res.Request.Header.Get("X-Method") != "shells.stop" {
+				return nil
+			}
+			close(stopped)
+			select {
+			case <-reply:
+				return nil
+			case <-res.Request.Context().Done():
+				return res.Request.Context().Err()
+			}
+		},
+	})
+	t.Cleanup(server.Close)
+	hosted.remote.Endpoint = server.URL
 	shellGate(t, hosted.workspace, "release")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
@@ -546,6 +573,11 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	if current := list(); len(current) != 1 || current[0].ID != id || current[0].State != protocol.ShellExited || current[0].Signal == "" {
 		t.Fatalf("stop did not retain the original log: %+v", current)
 	}
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("missing stop receipt after the watcher exited")
+	}
 	clickTerminalLabel(t, session, screen, "d release")
 	waitForVisibleTerminalText(t, session, "Release shell log", id, "Cancel")
 	writeTerminalInput(t, session, "\x03r")
@@ -563,6 +595,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	if current := list(); len(current) != 0 {
 		t.Fatalf("released watcher is still listed: %+v", current)
 	}
+	forward()
 	clickTerminalLabel(t, session, screen, "watcher ready")
 	waitForVisibleTerminalText(t, session, "Reader", "watcher ready", "recorded page", "r details")
 	writeTerminalInput(t, session, "q")

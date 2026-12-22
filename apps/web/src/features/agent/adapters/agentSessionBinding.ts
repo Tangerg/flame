@@ -17,6 +17,7 @@ import {
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
+import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
 import { createOptimisticUserMessage } from "@/features/agent/adapters/optimisticUserMessage";
 import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
@@ -235,19 +236,14 @@ export function bindAgentSession(
     };
 
     const send = (input: DraftPart[]): Promise<AgentInputSettlement> | null => {
-      if (
-        signal.aborted ||
-        runOpening.isStarting() ||
-        store().sessions[sessionId]?.openingCommands.length
-      )
-        return null;
-      const view = store().sessions[sessionId]?.view;
-      if (!view?.historyId || !view.start?.allowed || !view.start.condition) return null;
+      if (signal.aborted || runOpening.isStarting()) return null;
+      const selected = selectInputTarget(store().sessions[sessionId]);
+      if (selected.kind !== "start") return null;
       const target = {
         kind: "existing" as const,
         sessionId,
-        historyId: view.historyId,
-        condition: view.start.condition.token,
+        historyId: selected.historyId,
+        condition: selected.condition,
       };
       const optimistic = createOptimisticUserMessage(input);
       store().appendLocalMessage(sessionId, optimistic.message);

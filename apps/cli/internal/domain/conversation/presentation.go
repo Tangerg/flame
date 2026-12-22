@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 var (
@@ -295,49 +294,44 @@ func (t ToolCall) validatePayloads() error {
 	return errors.Join(problems...)
 }
 
-type Loss struct {
-	Reason protocol.LossReason
-	Detail string
-}
-
-type Outcome struct {
-	Status  runoutcome.Kind
-	Problem *protocol.FailureData
-	Detail  string
-	Loss    *Loss
-}
+type Outcome protocol.Outcome
 
 func (o Outcome) Clone() Outcome {
 	o.Problem = o.Problem.Clone()
-	if o.Loss != nil {
-		o.Loss = new(*o.Loss)
+	o.Unresolved = slices.Clone(o.Unresolved)
+	for i := range o.Unresolved {
+		effect := &o.Unresolved[i]
+		if effect.Source != nil {
+			effect.Source = new(*effect.Source)
+		}
+		if effect.Subject != nil {
+			effect.Subject = new(*effect.Subject)
+		}
+		effect.Problem = effect.Problem.Clone()
 	}
 	return o
 }
 
 func (o Outcome) Equal(other Outcome) bool {
-	return o.Status == other.Status && o.Detail == other.Detail && reflect.DeepEqual(o.Problem, other.Problem) &&
-		(o.Loss == nil) == (other.Loss == nil) && (o.Loss == nil || *o.Loss == *other.Loss)
-}
-
-func (o Outcome) Description() string {
-	if o.Problem != nil {
-		return failure.Message(o.Problem, "")
-	}
-	if o.Loss != nil {
-		return lossExplanation(o.Loss.Reason)
-	}
-	return strings.TrimSpace(o.Detail)
+	return reflect.DeepEqual(o, other)
 }
 
 func (o Outcome) Explanation() string {
-	if o.Problem != nil {
-		return failure.String(o.Problem)
+	detail := strings.TrimSpace(o.Detail)
+	switch {
+	case o.Problem != nil:
+		detail = failure.String(o.Problem)
+	case o.LossReason != "":
+		detail = lossExplanation(o.LossReason)
 	}
-	if o.Loss != nil {
-		return lossExplanation(o.Loss.Reason)
+	if len(o.Unresolved) == 0 {
+		return detail
 	}
-	return strings.TrimSpace(o.Detail)
+	warning := fmt.Sprintf("unresolved effects: %d", len(o.Unresolved))
+	if detail == "" {
+		return warning
+	}
+	return detail + " · " + warning
 }
 
 func lossExplanation(reason protocol.LossReason) string {

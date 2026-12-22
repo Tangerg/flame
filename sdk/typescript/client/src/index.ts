@@ -88,7 +88,6 @@ export type {
   ListShellsRequest,
   WatchShellRequest,
   ReleaseShellRequest,
-  StopShellRequest,
   SessionCard,
   SessionInfo,
   DeleteSessionRequest,

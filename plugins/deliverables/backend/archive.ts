@@ -1,6 +1,10 @@
 import { CONFLICT_CODE } from "@frame/sdk/node";
 import type { SQLOutputValue } from "node:sqlite";
-import { openPrivateDatabase, type Database } from "@flame/backend-sdk/sqlite";
+import {
+  openPrivateDatabase,
+  receiptView,
+  type Database,
+} from "@flame/backend-sdk/sqlite";
 import { isAbsolute } from "node:path";
 import {
   Refusal,
@@ -60,6 +64,7 @@ function annotationTable(
 }
 
 const tables = Object.freeze({
+  ...receiptView("commandsAndTools"),
   commands:
     "CREATE TABLE commands (sequence INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('command','tool')), method TEXT NOT NULL, digest TEXT NOT NULL CHECK(length(digest)=64), invocation TEXT NOT NULL CHECK(json_valid(invocation)), reply TEXT CHECK(reply IS NULL OR json_valid(reply)))",
   documents:

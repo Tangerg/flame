@@ -1,30 +1,35 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { JSONRPC_VERSION } from "@flame/runtime-client";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { describe, expect, it } from "vitest";
+import { HTTP_HEADERS, type TaskTree } from "@flame/runtime-client/wire";
+import { beforeAll, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
 import { crashAfterGit, gitIn, taskOpening, taskKey } from "./gitCrash";
+import { defaultTestDeadlineMilliseconds } from "./observation";
 
 const operations = ["apply", "release"] as const;
 
 describe.each(operations)("Git worktree %s receipt after Runtime exit", (operation) => {
   const fixture = useRuntimeFixture(`git-crash-${operation}`, { packages: [] });
+  const source = join(fixture.root, operation);
+  const git = gitIn(source);
+  const file = "tracked.txt";
+  const proposed = "handed off\n";
+  let task: TaskTree;
+  let taskPath: string;
 
-  it("retains the original receipt", async () => {
-    const source = join(fixture.root, operation);
+  beforeAll(async () => {
     await mkdir(source);
-    const git = gitIn(source);
-    const file = "tracked.txt";
-    const baseline = "original\n";
-    const proposed = "handed off\n";
     await git("init", "--quiet", "--template=");
-    await writeFile(join(source, file), baseline);
+    await writeFile(join(source, file), "original\n");
     await git("add", "--", file);
     await git("commit", "--quiet", "-m", "baseline");
-    const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
-    const taskPath = await fixture.workspacePath(task.workspaceId);
+    task = await fixture.client.tasks.create(await taskOpening(fixture, source));
+    taskPath = await fixture.workspacePath(task.workspaceId);
     if (operation === "apply") await writeFile(join(taskPath, file), proposed);
+  }, defaultTestDeadlineMilliseconds);
+
+  it("retains the original receipt", async () => {
     const preview =
       operation === "apply" ? await fixture.client.tasks.previewHandoff(taskKey(task)) : null;
     const method = preview ? "tasks.handoff" : "tasks.release";

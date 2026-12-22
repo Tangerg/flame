@@ -23,10 +23,11 @@ type wireContribution struct {
 // A backend starts from a packaged executable and its arguments, or from a
 // Node entry.
 type wireManagedBackend struct {
-	ID      mcpserver.ServerName  `json:"id"`
-	Runtime plugin.BackendRuntime `json:"runtime"`
-	Entry   string                `json:"entry"`
-	Args    []string              `json:"args,omitzero"`
+	ID              mcpserver.ServerName  `json:"id"`
+	Runtime         plugin.BackendRuntime `json:"runtime"`
+	Entry           string                `json:"entry"`
+	ReceiptDatabase string                `json:"receiptDatabase,omitzero"`
+	Args            []string              `json:"args,omitzero"`
 }
 
 type wireRequirement struct {

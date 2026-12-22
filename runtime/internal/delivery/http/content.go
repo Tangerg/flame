@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/sdk/go"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -63,13 +62,15 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, delivery.ErrInvalidContent):
 		writeProblem(w, protocol.ErrContentInvalid, "invalid content metadata")
 	case errors.Is(err, protocol.ErrContentGone):
-		writeProblem(w, protocol.ErrContentGone, "original upload is unavailable")
+		writeProblem(w, err, "original upload is unavailable")
 	case errors.Is(err, protocol.ErrCommandProcessing):
 		writeProblem(w, protocol.ErrCommandProcessing, "original upload is processing")
 	case errors.Is(err, operation.ErrStagingFull):
 		writeProblem(w, protocol.ErrQuotaExceeded, "staging capacity exhausted")
-	case errors.Is(err, frame.ErrConflict):
-		writeProblem(w, protocol.ErrKeyConflict, "key already used for another command")
+	case errors.Is(err, protocol.ErrCommandRetired):
+		writeProblem(w, err, "the command key has been retired")
+	case errors.Is(err, protocol.ErrKeyConflict):
+		writeProblem(w, err, "key already used for another command")
 	case err != nil:
 		recordError(r.Context(), "content.stage", err)
 		writeProblem(w, protocol.ErrInternal, "upload could not be confirmed")

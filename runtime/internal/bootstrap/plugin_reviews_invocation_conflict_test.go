@@ -27,17 +27,22 @@ func TestReviewPrivateInvocationConflictMatchesModelToolAndExecutableCLI(t *test
 		t.Fatalf("conflicting Tool or CLI mutated the review: %+v, want %+v", after, before)
 	}
 	output, stderr, err = invoke(arguments...)
-	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrDispatchUnconfirmed.Error()) || strings.Contains(string(stderr), runtimeclient.ErrAcknowledgementUnknown.Error()) || strings.Contains(string(stderr), protocol.ErrKeyConflict.Error()) {
-		t.Fatalf("conflicting private receipt became a definite recovery: stdout=%s stderr=%s error=%v", output, stderr, err)
+	if err == nil || len(output) != 0 || !strings.Contains(string(stderr), protocol.ErrResultUnavailable.Code()) ||
+		strings.Contains(string(stderr), runtimeclient.ErrAcknowledgementUnknown.Error()) || strings.Contains(string(stderr), protocol.ErrDispatchUnconfirmed.Code()) || strings.Contains(string(stderr), protocol.ErrKeyConflict.Code()) {
+		t.Fatalf("conflicting private receipt reopened the decision: stdout=%s stderr=%s error=%v", output, stderr, err)
 	}
-	recovered := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{
-		IdempotencyKey: arguments[len(arguments)-1]})
-	if recovered.Value != nil || recovered.Receipt == nil || recovered.Receipt.Key != arguments[len(arguments)-1] || !errors.Is(recovered.Failure, protocol.ErrDispatchUnconfirmed) || recovered.Failure.Problem().Code != protocol.ErrDispatchUnconfirmed.Error() {
-		t.Fatalf("Go accepted another input's private receipt: %+v", recovered)
+	key := arguments[len(arguments)-1]
+	recovered := runtime.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: key})
+	if recovered.Value != nil || !errors.Is(recovered.Failure, protocol.ErrResultUnavailable) || !recovered.Failure.Recorded() {
+		t.Fatalf("Go accepted another input's private receipt or lost the registration: %+v", recovered)
 	}
-	if _, err := recovered.Response[*protocol.PluginOutput]("plugins.call"); err == nil {
-		t.Fatal("missing unconfirmed plugin error")
-	} else if evidence, ok := errors.AsType[*protocol.CommandError](err); !ok || evidence.Evidence.Receipt == nil || evidence.Evidence.Receipt.Key != arguments[len(arguments)-1] || evidence.Evidence.Outcome != protocol.DecisionUnconfirmed {
+	lookup := runtime.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
+	if lookup.State != protocol.LookupAccepted || lookup.Outcome != protocol.DecisionDone || lookup.Receipt == nil ||
+		lookup.Decision != nil || lookup.Body == nil || lookup.Body.State != protocol.BodyRedacted {
+		t.Fatalf("unavailable private proof changed the observed command: %+v", lookup)
+	}
+	_, err = lookup.PluginOutput(runtime.Endpoint().Scope(t.Context()), delivery.PluginsCall.String(), key, request.InvocationTarget)
+	if evidence, ok := errors.AsType[*protocol.CommandError](err); !ok || !errors.Is(err, protocol.ErrResultUnavailable) || evidence.Evidence.Receipt.Key != key {
 		t.Fatalf("in-process result lost its command evidence: %v", err)
 	}
 	if after := readReview(runtime, installed); after != before {

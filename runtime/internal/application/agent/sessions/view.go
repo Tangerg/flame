@@ -25,14 +25,23 @@ type Info struct {
 	HasUnresolvedEffects bool
 }
 
-func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
+// A Goal may queue behind the current root, but it cannot cross a history
+// barrier. Check the same evidence again when the driver opens each root.
+func (i Info) CheckExecution() error {
 	if i.Maintenance != nil {
-		return runs.OpeningBasis{}, ErrMaintenancePending
+		return ErrMaintenancePending
 	}
-	if i.ActiveRoot != nil || i.HasUnresolvedEffects {
+	if i.HasUnresolvedEffects {
+		return ErrUnresolvedHistory
+	}
+	return i.Project.CheckWork()
+}
+
+func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
+	if i.ActiveRoot != nil {
 		return runs.OpeningBasis{}, run.ErrSessionBusy
 	}
-	if err := i.Project.CheckWork(); err != nil {
+	if err := i.CheckExecution(); err != nil {
 		return runs.OpeningBasis{}, err
 	}
 	value := i.Session

@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/managed"
@@ -18,6 +19,7 @@ import (
 )
 
 type installedPackages interface {
+	RetainedReceipt(context.Context, plugin.Snapshot, plugin.CommandBinding) (pluginsdk.Receipt, error)
 	Program(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName) (managed.Program, error)
 	Server(context.Context, plugin.Installation, plugin.Release, mcpserver.ServerName, plugins.Reach) (mcpserver.Server, bool, error)
 }

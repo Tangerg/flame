@@ -16,14 +16,19 @@ const (
 )
 
 func registerGoals(registry *Registry) {
+	activationErrors := []protocol.ProblemKind{
+		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale,
+		protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused,
+		protocol.ErrSessionBusy, protocol.ErrEffectUnresolved, protocol.ErrBindingInvalid,
+	}
 	registry.query(MethodMeta{Name: goalsGet, GoName: "GetGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
 		CapabilityRules: requires(protocol.FeatureGoals)}, (*Handler).GetGoal)
 
-	registry.command(MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalExists, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused, protocol.ErrBudgetExceeded, protocol.ErrSessionBusy},
+	registry.command(MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: append(activationErrors, protocol.ErrGoalExists, protocol.ErrGoalLocked, protocol.ErrBudgetExceeded),
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitStartGoal))
 
-	registry.command(MethodMeta{Name: goalsRevise, GoName: "ReviseGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused},
+	registry.command(MethodMeta{Name: goalsRevise, GoName: "ReviseGoal", Errors: append(activationErrors, protocol.ErrGoalLocked),
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitReviseGoal))
 
@@ -35,7 +40,7 @@ func registerGoals(registry *Registry) {
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitStopGoal))
 
-	registry.command(MethodMeta{Name: goalsResume, GoName: "ResumeGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrNotResumable, protocol.ErrWorkflowUnavailable, protocol.ErrWorkflowRefused, protocol.ErrBudgetExceeded},
+	registry.command(MethodMeta{Name: goalsResume, GoName: "ResumeGoal", Errors: append(activationErrors, protocol.ErrNotResumable, protocol.ErrBudgetExceeded),
 		CapabilityRules: requires(protocol.FeatureGoals), Result: reflect.TypeFor[*protocol.Goal](),
 	}, atomicReplay((*Handler).commitResumeGoal))
 

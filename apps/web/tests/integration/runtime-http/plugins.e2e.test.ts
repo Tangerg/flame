@@ -1,4 +1,5 @@
 import { MemoryMutationStorage } from "./mutationStorage";
+import { installTestPackage } from "./transfer";
 import {
   watchCatalog,
   nextInvalidation,
@@ -9,8 +10,10 @@ import {
 } from "./observation";
 
 import { readComponentModule, openComponentRealm } from "./componentRealm";
+import { execFile } from "node:child_process";
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
@@ -30,6 +33,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { trackComponentWork } from "@/features/plugins/adapters/componentLifetime";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
+import { METHODS as REPORTS } from "../../../../../plugins/usagereports/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
 import type { Revision } from "../../../../../plugins/deliverables/component/types";
 import { faultUnaryResponse } from "./transportFaults";
@@ -42,6 +46,13 @@ import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
   const fixture = useRuntimeFixture("plugins", { packages: "all" });
+
+  function reopenHost(storage: MemoryMutationStorage) {
+    return createFlameClient(
+      createHttpTransport({ baseUrl: fixture.baseUrl, localToken: fixture.localToken }),
+      { capabilities: () => fixture.discovery, mutationStorage: storage },
+    );
+  }
 
   it("revalidates catalog membership, projection and operations when a package is disabled", async () => {
     const { plugins } = fixture.client;
@@ -559,10 +570,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       ...installationTarget(installed),
       enabled: false,
     });
-    const host = createFlameClient(
-      createHttpTransport({ baseUrl: fixture.baseUrl, localToken: fixture.localToken }),
-      { capabilities: () => fixture.discovery, mutationStorage: storage },
-    );
+    const host = reopenHost(storage);
     try {
       const pending = host.componentCommands.pending();
       expect(pending).toHaveLength(1);
@@ -592,6 +600,80 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       await client.plugins.setEnabled({ ...installationTarget(disabled), enabled: true });
     }
   }, 30000);
+
+  it("settles a vanished component's command from its disabled backend after it exited before replying", async () => {
+    const packageRoot = join(fixture.root, "withdrawn-reports");
+    const original = join(fixture.shippedPluginsDirectory, "usagereports");
+    await cp(original, packageRoot, {
+      recursive: true,
+      filter: (path) => path !== join(original, "backend"),
+    });
+    const repository = join(import.meta.dirname, "../../../../..");
+    await promisify(execFile)(process.execPath, [
+      join(repository, "sdk/typescript/backend/testing/build.mjs"),
+      join(packageRoot, "backend"),
+      join(repository, "runtime/internal/testsupport/testdata/usage-reply-loss.ts"),
+    ]);
+    const { plugins } = fixture.client;
+    const installed = await installTestPackage(fixture.client, packageRoot);
+    await plugins.setEnabled({ ...installationTarget(installed), enabled: true });
+    const owner = await fixture.getInstallation(installed.id);
+    const component = owner.release.components.find(({ id }) => id === "usage-reports")!;
+    const storage = new MemoryMutationStorage();
+    let response: unknown;
+    const author = await openComponentRealm(
+      fixture,
+      { ...releaseID(owner), componentId: component.id, path: component.entry },
+      { scope: "client", clientId: crypto.randomUUID() },
+      {
+        mutationStorage: storage,
+        fetch: async (url, init) => {
+          const reply = await fetch(url, init);
+          if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.call")
+            response = await reply.clone().json();
+          return reply;
+        },
+      },
+    );
+    const command = author.client.plugins.invoke({
+      source: operationBinding(owner, component)!,
+      target: { scope: "installation", reference: owner.id },
+      operation: REPORTS.capture,
+      input: { period: "daily" },
+    });
+    try {
+      await expect(command).rejects.toSatisfy(mutationSettlementIsUnknown);
+      expect(response).toMatchObject({ result: { state: "unconfirmed" } });
+    } finally {
+      await author.close();
+    }
+    const disabled = await plugins.setEnabled({ ...installationTarget(owner), enabled: false });
+    const host = reopenHost(storage);
+    try {
+      const [entry] = host.componentCommands.pending();
+      expect(entry).toMatchObject({
+        idempotencyKey: command.idempotencyKey,
+        namespace: author.delegated.scope,
+        operation: REPORTS.capture,
+      });
+      await expect(host.commands.get({ key: entry!.idempotencyKey })).resolves.toMatchObject({
+        state: "absent",
+      });
+      const { evidence, acknowledge } = await entry!.check();
+      expect(evidence).toMatchObject({
+        state: "accepted",
+        outcome: "done",
+        body: { state: "redacted", refs: [] },
+        receipt: { scope: author.delegated.scope, refs: [], source: { installationId: owner.id } },
+      });
+      expect(evidence).not.toHaveProperty("decision");
+      acknowledge!();
+      expect(host.componentCommands.pending()).toEqual([]);
+      await plugins.uninstall({ installationId: disabled.id, version: disabled.version });
+    } finally {
+      await host.close();
+    }
+  }, 30_000);
 
   it("reattaches the accepted component Use when its first grant response is lost", async () => {
     const panel = await fixture.packageNamed("flame.schedules");

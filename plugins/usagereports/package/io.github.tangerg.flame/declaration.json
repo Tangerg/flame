@@ -1,9 +1,10 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "managedBackends": [
     {
       "id": "usagereports",
       "runtime": "node",
+      "receiptDatabase": "reports.db",
       "entry": "backend/start.mjs"
     }
   ],

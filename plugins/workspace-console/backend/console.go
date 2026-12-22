@@ -301,22 +301,42 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		c.retire(v, false)
 		return
 	}
-	keep := false
-	defer conn.CloseNow()
-	defer func() { c.retire(v, keep) }()
+	finish := func() {
+		if err := conn.Close(websocket.StatusNormalClosure, ""); err != nil && !errors.Is(err, net.ErrClosed) {
+			fmt.Fprintln(os.Stderr, "workspace console: close channel:", err)
+		}
+	}
+	var keep, orderly bool
+	defer func() {
+		// A closed socket is the client's signal to resume. Publish the
+		// detached PTY or release the surface before sending the close frame.
+		c.retire(v, keep)
+		if orderly {
+			finish()
+		} else {
+			_ = conn.CloseNow()
+		}
+	}()
 	conn.SetReadLimit(64 << 10)
 	ctx, cancel := context.WithCancel(c.ctx)
 	v.lifetime = ctx
 	defer cancel()
-	interrupt := context.AfterFunc(ctx, func() { _ = conn.CloseNow() })
-	defer interrupt()
 	var writeFailed atomic.Bool
 	emit := func(e event) error {
-		writing, cancel := context.WithTimeout(ctx, 3*time.Second)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Canceling an in-flight WebSocket write tears down the transport.
+		// Let the last frame finish within its deadline when a view retires.
+		writing, cancel := context.WithTimeout(c.ctx, 3*time.Second)
 		defer cancel()
 		err := wsjson.Write(writing, conn, e)
 		if err != nil && ctx.Err() == nil {
 			writeFailed.Store(true)
+		}
+		if err == nil && e.Type == "exit" {
+			// End a completed PTY by handshake before canceling its blocked reader.
+			finish()
 		}
 		return err
 	}
@@ -363,10 +383,9 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	// Closing the surface ends its stream, so it precedes the join.
 	var streaming sync.WaitGroup
-	var stopped bool
 	defer func() {
 		cancel()
-		if v.kind == "terminal" && c.ctx.Err() == nil && !stopped && writeFailed.Load() {
+		if v.kind == "terminal" && c.ctx.Err() == nil && !orderly && writeFailed.Load() {
 			keep = true
 		}
 		if !keep {
@@ -396,19 +415,14 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if err != nil {
-			stopped = websocket.CloseStatus(err) == websocket.StatusNormalClosure
-			keep = v.kind == "terminal" && c.ctx.Err() == nil && !stopped && ctx.Err() == nil
+			status := websocket.CloseStatus(err)
+			orderly = status == websocket.StatusNormalClosure || status == websocket.StatusNoStatusRcvd
+			keep = v.kind == "terminal" && !orderly && ctx.Err() == nil
 			return
 		}
-		if message.Type == "stop" {
-			stopped = true
-			return
-		}
-		if message.Type == "detach" && v.kind == "terminal" {
-			// On explicit detach the socket close is the client's signal to
-			// resume. Publish the detached view before exposing that signal.
-			interrupt()
-			keep = true
+		if message.Type == "stop" || message.Type == "detach" && v.kind == "terminal" {
+			orderly = true
+			keep = message.Type == "detach"
 			return
 		}
 		if message.Type == "share" {

@@ -22,8 +22,8 @@ func (r *Client) ListShells(ctx context.Context, request protocol.ListShellsRequ
 func (r *Client) WatchShell(ctx context.Context, request protocol.WatchShellRequest) (*protocol.ShellStart, iter.Seq2[protocol.ShellEvent, error], error) {
 	return r.invokeStream[protocol.WatchShellRequest, *protocol.ShellStart, protocol.ShellEvent](ctx, "shells.watch", request, protocol.CommandOptions{})
 }
-func (r *Client) StopShell(ctx context.Context, request protocol.StopShellRequest, options protocol.CommandOptions) (*protocol.Shell, error) {
-	return r.invoke[protocol.StopShellRequest, *protocol.Shell](ctx, "shells.stop", request, options)
+func (r *Client) StopShell(ctx context.Context, request protocol.ShellKey, options protocol.CommandOptions) (*protocol.Shell, error) {
+	return r.invoke[protocol.ShellKey, *protocol.Shell](ctx, "shells.stop", request, options)
 }
 func (r *Client) ReleaseShell(ctx context.Context, request protocol.ReleaseShellRequest, options protocol.CommandOptions) (*protocol.Removed, error) {
 	return r.invoke[protocol.ReleaseShellRequest, *protocol.Removed](ctx, "shells.release", request, options)

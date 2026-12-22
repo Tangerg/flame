@@ -76,6 +76,15 @@ Accepted execution continues in Runtime.
 When a streamed reply is interrupted, the CLI preserves any committed text
 and marks its transcript block `incomplete` in session JSON and NDJSON.
 Read the Run outcome to distinguish cancellation from failure.
+The Workbench keeps observing after a stop request until Runtime reports the
+outcome. A Run that finished before cancellation can still show as completed.
+
+In JSON and NDJSON, `outcome.kind` describes the ending and `outcome.unresolved`
+retains uncertain effects. Run summaries include `stopping` and `recovering`.
+`runs ls --json` omits usage. When detailed usage is present, check
+`usage.completeness` and read token counts and `activeMs` as decimal strings.
+An absent measurement carries no numerical value. Cost retains the original
+amount and currency. `runs show --json` returns Runtime's detailed record.
 
 An approval in NDJSON carries `cause` and `risk`. Text, Workbench and ACP
 display the explanation for that cause. A saved Workbench review keeps the

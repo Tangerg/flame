@@ -1,3 +1,4 @@
+import { selectInputTarget } from "./inputTarget";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
@@ -41,10 +42,13 @@ export function steerRunningTurn(
     .then(
       (open) => {
         owner.assertCurrent();
-        const latest = agentAccess.view.getSession(sessionId)?.view;
+        const latest = selectInputTarget(agentAccess.view.getSession(sessionId));
         if (
-          latest?.historyId !== historyId ||
-          latest.runsById.get(runId)?.actions.steer.condition?.token !== condition
+          latest.kind !== "steer" ||
+          latest.historyId !== historyId ||
+          latest.runId !== runId ||
+          latest.condition !== condition ||
+          owner.isEditingSession(sessionId)
         )
           throw new Error("the running turn changed during preparation");
         const submission = open();

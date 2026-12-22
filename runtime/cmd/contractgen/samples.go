@@ -18,9 +18,9 @@ import (
 
 const protocolVersionMember = "revision"
 
-func writeSamples(source, destination string) error {
+func writeSamples(source, destination, revision string) error {
 	revisions := map[reflect.Type]string{
-		reflect.TypeFor[protocol.DiscoverResponse](): protocol.Version,
+		reflect.TypeFor[protocol.DiscoverResponse](): revision,
 		reflect.TypeFor[protocol.Archive]():          protocol.ArchiveRevision,
 		reflect.TypeFor[protocol.Trajectory]():       protocol.TrajectoryRevision,
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
@@ -86,8 +87,9 @@ type conditionRow struct {
 }
 
 type topicEntry struct {
-	Type    string `json:"type"`
-	Feature string `json:"feature,omitempty"`
+	Type    string   `json:"type"`
+	Feature string   `json:"feature,omitempty"`
+	Sources []string `json:"sources"`
 }
 
 type carriedEntry struct {
@@ -156,8 +158,11 @@ func build(walked *schemaSet) (manifest, error) {
 	if err != nil {
 		return manifest{}, err
 	}
+	routes, err := topics()
+	if err != nil {
+		return manifest{}, err
+	}
 	return manifest{
-		ProtocolVersion:     protocol.Version,
 		Features:            protocol.FeatureKeys(),
 		Methods:             projectedMethods,
 		Notifications:       notificationNames(shapes),
@@ -165,7 +170,7 @@ func build(walked *schemaSet) (manifest, error) {
 		HTTPEndpoints:       httpEndpoints(walked),
 		Errors:              manifestErrors(registry),
 		CapabilityPolicy:    capabilities(registry),
-		RuntimeTopics:       topics(),
+		RuntimeTopics:       routes,
 		CarriedShapes:       carriedShapes(shapes, walked),
 		ResultPresentations: presentations,
 		Unions:              unions(shapes),
@@ -278,13 +283,30 @@ func conditions(in []delivery.FieldCondition) []conditionRow {
 	return out
 }
 
-func topics() []topicEntry {
+func topics() ([]topicEntry, error) {
 	names := protocol.TopicNames()
+	sources := make(map[protocol.TopicName][]string)
+	for _, change := range invalidation.Resources() {
+		topics := delivery.CatalogTopics(change)
+		if len(topics) == 0 {
+			return nil, fmt.Errorf("catalog change %s has no topic", change)
+		}
+		for _, topic := range topics {
+			if !slices.Contains(names, topic) || slices.Contains(sources[topic], change.String()) {
+				return nil, fmt.Errorf("invalid or repeated catalog route from %s to %s", change, topic)
+			}
+			sources[topic] = append(sources[topic], change.String())
+		}
+	}
 	out := make([]topicEntry, 0, len(names))
 	for _, name := range names {
-		out = append(out, topicEntry{Type: string(name), Feature: topicFeature(string(name))})
+		if len(sources[name]) == 0 {
+			return nil, fmt.Errorf("catalog topic %s has no change source", name)
+		}
+		slices.Sort(sources[name])
+		out = append(out, topicEntry{Type: string(name), Feature: topicFeature(string(name)), Sources: sources[name]})
 	}
-	return out
+	return out, nil
 }
 
 func topicFeature(topic string) string {

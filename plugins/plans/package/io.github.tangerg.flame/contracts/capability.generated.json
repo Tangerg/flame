@@ -157,7 +157,7 @@
       "target": "installation"
     }
   ],
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "reference": "flame.plan-workflow.v1",
   "scope": "installation"
 }

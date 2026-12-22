@@ -937,7 +937,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         historyId: source.card.session.historyId,
         runId: started.runId,
       }),
-    ).resolves.toMatchObject({ steps: 1, callsUsed: 1 });
+    ).resolves.toMatchObject({ steps: 1, localCallsUsed: 1 });
     expect(sourceItems).toHaveLength(2);
 
     const { events: runtimeEvents } = await watchCatalog(fixture.client, {

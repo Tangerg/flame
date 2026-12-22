@@ -226,7 +226,9 @@ func newHandler(cfg HandlerConfig) *Handler {
 
 func (s *Handler) observeNotificationSources(cfg HandlerConfig) {
 	cfg.ShellChanges(func(sessionID string) {
-		s.runtimeEvents.publish(catalogChange{name: protocol.TopicShells, session: sessionID})
+		for _, topic := range CatalogTopics(invalidation.Shells) {
+			s.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
+		}
 	})
 	s.observeFileChanges(cfg.FileChanges)
 	s.observeInvalidations(cfg.Invalidations)

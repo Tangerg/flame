@@ -11,6 +11,7 @@ import (
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -32,7 +33,15 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 	// Cross the former lifetime quota with one real receipt and independent
 	// historical IDs. Only the new commands need separate durable commits.
 	const history = 4096
-	result, err := store.update(t.Context(), "history-1", admitted, input)
+	contracts, err := reviews.NewContracts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed, err := frame.NewCommandInvocation("history-1", contracts.Update.Method().Name(), admitted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := store.update(t.Context(), seed, input)
 	if err != nil || result.Type != reviews.NotFound {
 		t.Fatalf("seed receipt: %+v, %v", result, err)
 	}
@@ -40,18 +49,14 @@ func TestReceiptHistoryRuntimeFixture(t *testing.T) {
 		_, err := store.db.Executor(ctx).ExecContext(ctx, `WITH RECURSIVE ids(n) AS (
     SELECT 2 UNION ALL SELECT n+1 FROM ids WHERE n < ?
 )
-INSERT INTO invocations (id,input_json,result)
-SELECT 'history-' || n, input_json, result FROM ids, invocations WHERE id='history-1'`, history)
+INSERT INTO commands (id,method,business_input_json,reply)
+SELECT 'history-' || n, method, business_input_json, reply FROM ids, commands WHERE id='history-1'`, history)
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	unit, err := newUnit(store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	contracts, err := reviews.NewContracts()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +85,7 @@ SELECT 'history-' || n, input_json, result FROM ids, invocations WHERE id='histo
 		t.Fatalf("history refusal changed private review: %+v, %v", current, err)
 	}
 	var receipts int
-	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM invocations`, nil, &receipts); err != nil || receipts != history+4 {
+	if err := scanDatabase(t.Context(), store.db, `SELECT count(*) FROM commands`, nil, &receipts); err != nil || receipts != history+4 {
 		t.Fatalf("new refusals were lost or recovery wrote receipts: %d, %v", receipts, err)
 	}
 	if updates.Load() != 2 || toolUpdates.Load() != 2 || receiptReads.Load() != 4 {

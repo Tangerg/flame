@@ -205,6 +205,7 @@ import type {
   SetSessionDefaultsRequest,
   SetSkillStateRequest,
   Shell,
+  ShellKey,
   ShellStart,
   SkillDetail,
   SkillDetailRequest,
@@ -213,7 +214,6 @@ import type {
   StartRunRequest,
   Started,
   SteerRunRequest,
-  StopShellRequest,
   TaskKey,
   TaskTree,
   TestMCPServerRequest,
@@ -1827,7 +1827,7 @@ export interface WireShapes {
   "commands.retire": { params: RetireCommandRequest; result: Retirement };
   "shells.list": { params: ListShellsRequest; result: PageOfShell };
   "shells.watch": { params: WatchShellRequest; result: ShellStart };
-  "shells.stop": { params: StopShellRequest; result: Shell };
+  "shells.stop": { params: ShellKey; result: Shell };
   "shells.release": { params: ReleaseShellRequest; result: Removed };
   "trajectory.list": { params: ListTrajectoryRequest; result: PageOfTrace };
   "sessions.setDefaults": { params: SetSessionDefaultsRequest; result: SessionDefaults };

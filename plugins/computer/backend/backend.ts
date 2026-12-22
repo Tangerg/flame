@@ -1,6 +1,7 @@
+import { receiptDatabase } from "@flame/backend-sdk/sqlite";
 import { METHODS } from "../contracts/methods";
 import { mkdirSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute } from "node:path";
 import { Backend, Capability, canonicalJSON } from "@flame/backend-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import { z } from "zod";
@@ -32,7 +33,7 @@ export function createBackend(
   let receipts: Receipts;
   backend.onSetup((context) => {
     mkdirSync(data, { recursive: true, mode: 0o700 });
-    receipts = new Receipts(join(data, "computer.db"), LIMITS);
+    receipts = new Receipts(receiptDatabase(environment), LIMITS);
     context.defer(() => receipts.close());
     control = new Control(config, receipts, context.signal, connect);
     context.defer(() => control.close());

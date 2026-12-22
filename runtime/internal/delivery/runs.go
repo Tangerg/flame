@@ -25,7 +25,7 @@ func registerRuns(registry *Registry) {
 		Name: RunsStart, GoName: "StartRun",
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrConditionStale,
-			protocol.ErrCapabilityUnavailable, protocol.ErrSessionBusy,
+			protocol.ErrCapabilityUnavailable, protocol.ErrSessionBusy, protocol.ErrEffectUnresolved,
 			protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrModelUnavailable,
 			protocol.ErrInputInvalid, protocol.ErrBindingInvalid, protocol.ErrBudgetExceeded,
 			protocol.ErrTriggerBlocked,

@@ -101,7 +101,7 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 		return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
 	}
 	if outcome, ok := errors.AsType[*runworkflow.OutcomeError](err); ok {
-		switch outcome.Outcome.Status {
+		switch outcome.Outcome.Kind {
 		case runoutcome.Canceled:
 			return &acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
 		case runoutcome.Lost:
@@ -161,7 +161,7 @@ func runtimeError(err error) error {
 		return &acp.Error{Code: acp.ErrorCodeRequestCancelled, Message: "request cancelled"}
 	default:
 		if outcome, ok := errors.AsType[*runworkflow.OutcomeError](err); ok {
-			return &acp.Error{Code: acp.ErrorCodeInternalError, Message: "run " + string(outcome.Outcome.Status)}
+			return &acp.Error{Code: acp.ErrorCodeInternalError, Message: "run " + string(outcome.Outcome.Kind)}
 		}
 		return &acp.Error{Code: acp.ErrorCodeInternalError, Message: "runtime operation failed"}
 	}

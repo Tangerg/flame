@@ -146,7 +146,7 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 	}, nil
 }
 
-func (s *Handler) stopShell(ctx context.Context, in protocol.StopShellRequest) (*protocol.Shell, error) {
+func (s *Handler) stopShell(ctx context.Context, in protocol.ShellKey) (*protocol.Shell, error) {
 	sessionID, err := s.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, err

@@ -29,6 +29,7 @@ function readProblem(text: string, response: Response): HTTPProblem | undefined 
   const { failure, requestId, supportedRevision } = problem;
   if (
     !requestId ||
+    (response.status >= 500 && failure.recorded !== undefined) ||
     response.headers.get(HTTP_HEADERS.requestId) !== requestId ||
     (failure.requestId !== undefined && failure.requestId !== requestId) ||
     failure.plugin !== undefined ||

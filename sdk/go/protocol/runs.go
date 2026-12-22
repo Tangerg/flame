@@ -131,16 +131,18 @@ type RunSettings struct {
 }
 
 type RunDetail struct {
-	Run              Run         `json:"run"`
-	Options          RunSettings `json:"options"`
-	Usage            TokenUsage  `json:"usage"`
-	CallsUsed        int64       `json:"callsUsed"`
-	Steps            int         `json:"steps"`
-	ActiveMS         string      `json:"activeMs"`
-	ContextTokens    string      `json:"contextTokens,omitempty"`
-	Effects          []Effect    `json:"effects"`
-	RequiredFeatures []string    `json:"requiredFeatures"`
-	RequiredCount    int         `json:"requiredCount"`
+	Run     Run         `json:"run"`
+	Options RunSettings `json:"options"`
+	Usage   TokenUsage  `json:"usage"`
+	// LocalCallsUsed counts physical attempts visible to this store, including
+	// descendants for a root. History import never creates billing evidence.
+	LocalCallsUsed   int64    `json:"localCallsUsed"`
+	Steps            int      `json:"steps"`
+	ActiveMS         string   `json:"activeMs"`
+	ContextTokens    string   `json:"contextTokens,omitempty"`
+	Effects          []Effect `json:"effects"`
+	RequiredFeatures []string `json:"requiredFeatures"`
+	RequiredCount    int      `json:"requiredCount"`
 }
 
 type GetRunRequest struct {

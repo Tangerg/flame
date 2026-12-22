@@ -40,7 +40,9 @@ can establish the outcome after reopening.
 `CommandImplementation` consumes the typed input supplied by Frame.
 `CommandTool` consumes the Tool's typed projection of its model arguments.
 Both store the invocation's exact input, including numeric lexemes and original
-field names. Use `Command` for an admitted wire document that has no typed
+field names. For custom typed handlers, `Invoke` takes the original Frame
+invocation and a preparation closure over the typed arguments. Use
+`Command` for an admitted wire document that has no typed
 handler. It decodes the document after the replay check. A completed
 same-key redelivery returns the original reply without preparing or applying
 again. Reusing an identity with a changed method or original input is
@@ -105,9 +107,17 @@ A release change may grant a new command scope within the same store.
 Only reconcile a pending request under its original scope.
 
 Private schemas include `CommandsSchema` and use Frame's `OpenSchema` for admission.
-The package does not own a raw SQL pool, transaction or savepoint. Incompatible
+Frame owns all backend write connections and transactions. Incompatible
 private formats are refused without conversion; development builds use a fresh
 data directory.
+
+`CommandsSchema` also declares the read-only `flame_receipts` view over
+settled and pending rows. It stores no second copy. For trusted installations
+that opt in, the host can read the original file after withdrawal, without
+creating a database, running schema admission or loading backend code.
+The view exposes `id`, `method`, exactly one of canonical `input` or its
+`digest`, and the encoded `reply`. Only a matching, non-null, validated reply
+proves a decision. The host discloses no withdrawn reply body.
 
 ## Single-value state
 

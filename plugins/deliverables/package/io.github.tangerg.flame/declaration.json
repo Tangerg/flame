@@ -1,9 +1,10 @@
 {
-  "protocol": "io.github.tangerg.flame/plugin/1",
+  "protocol": "io.github.tangerg.flame/plugin/2",
   "managedBackends": [
     {
       "id": "deliverables",
       "runtime": "node",
+      "receiptDatabase": "deliverables.db",
       "entry": "backend/start.mjs"
     }
   ],

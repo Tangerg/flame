@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -21,7 +22,7 @@ import (
 
 type pluginCallUseCases interface {
 	RenderSessionMarkdown(context.Context, identity.SessionID, []byte) (string, error)
-	Receipt(context.Context, *plugin.Command, bool) (framevalue.JSON, error)
+	Receipt(context.Context, *plugin.Command, bool) (plugins.CommandReceipt, error)
 	RetireCommand(context.Context, string, operation.Reply[struct{}]) error
 	Invalidate(context.Context, plugin.ContributionSource, operation.Reply[struct{}]) error
 	Prepare(context.Context, plugins.CallRequest, plugins.Delivery) (plugins.Call, error)
@@ -38,7 +39,7 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	}
 	doc := &protocol.ContractDoc{Source: in.Source}
 	methods := contract.Methods()
-	operations, err := s.describePluginOperations(ctx, in.Source, methods)
+	operations, err := s.describePluginOperations(ctx, in.Source, contract)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	return doc, nil
 }
 
-func (s *Handler) describePluginOperations(ctx context.Context, source protocol.Source, methods []frame.Method) ([]protocol.PluginOperation, error) {
+func (s *Handler) describePluginOperations(ctx context.Context, source protocol.Source, contract *plugincontract.Capability) ([]protocol.PluginOperation, error) {
 	parsed, err := parseContributionSource(source)
 	if err != nil {
 		return nil, err
@@ -81,12 +82,12 @@ func (s *Handler) describePluginOperations(ctx context.Context, source protocol.
 			return nil, err
 		}
 	}
-	return presentAllOrError(methods, func(method frame.Method) (protocol.PluginOperation, error) {
-		return describePluginOperation(source, method, reason)
+	return presentAllOrError(contract.Methods(), func(method frame.Method) (protocol.PluginOperation, error) {
+		return describePluginOperation(source, contract, method, reason)
 	})
 }
 
-func describePluginOperation(source protocol.Source, method frame.Method, reason string) (protocol.PluginOperation, error) {
+func describePluginOperation(source protocol.Source, contract *plugincontract.Capability, method frame.Method, reason string) (protocol.PluginOperation, error) {
 	op := protocol.PluginOperation{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none"}
 	if method.Streaming() {
 		op.Delivery = "stream"
@@ -96,7 +97,7 @@ func describePluginOperation(source protocol.Source, method frame.Method, reason
 		op.Audience = "host"
 		reason = protocol.ErrAudienceForbidden.Code()
 	}
-	if method.Streaming() && source.Contract == "flame.computer.v1" && method.Name() == "flame.computer/watch.v2" {
+	if contract.SnapshotStream(method.Name()) {
 		op.Resume = "snapshot"
 	}
 	if reason != "" {
