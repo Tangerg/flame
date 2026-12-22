@@ -67,3 +67,17 @@ Remove this entry when Oolong supports punctuation-aware wrapping in Markdown
 paragraphs. Resize a mixed Chinese and Latin reply across the break and check
 that the punctuation stays with the preceding text, the search match stays
 selected and copying restores the original paragraph.
+
+## Oolong selection after a form resize
+
+In Oolong UI v0.41.4, select item five in a three-row `base.Select` showing
+items three through five. Reduce the field to one row. The value is still
+item five, but only the unselected third item is visible. The field does
+not expose a way to reveal the selection again. `List.FollowSelection`
+also lets the mouse wheel change the selection.
+
+Flame uses a `base.List` as the approval field and reveals its selection
+when the available rows change. Return to `base.Select` when it can keep
+the selected row visible on resize while allowing independent wheel
+scrolling. Verify shrinking a pending denial, browsing other options and
+submitting the original feedback.

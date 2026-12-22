@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/base"
 )
 
 func (review *interruptReview) pending(source *conversation.Conversation, runID string, policy mutation.ReplayPolicy) (workbench.PendingResume, error) {
@@ -148,36 +149,64 @@ func (r *runs) openInterrupts(interrupts []conversation.Interrupt) {
 	}
 }
 
-func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.ApprovalAnswer, accept func(*protocol.ApprovalPreview)) {
-	approval := prompts.approval
-	form := prompts.approvalPane.form
-	if !a.tasks.sessionFence(approvalPreviewOperation, func(ctx context.Context) (*protocol.ApprovalPreview, error) {
+func (a *app) previewApproval(prompts *interruptPrompts, answer conversation.ApprovalAnswer, id base.SubmissionID) bool {
+	approval, review, form := prompts.approval, prompts.review, prompts.approvalPane.form
+	shown := prompts.approvalDialog.Presentation()
+	current := func() bool {
+		if prompts.approval != approval || prompts.review != review || prompts.approvalPane.form != form {
+			return false
+		}
+		attempt := form.Controller().Submission()
+		return attempt.ID == id && attempt.Current
+	}
+	return a.tasks.sessionFence(approvalPreviewOperation, func(ctx context.Context) (*protocol.ApprovalPreview, error) {
 		return a.runtime.PreviewApproval(ctx, *approval, answer)
 	}, func(preview *protocol.ApprovalPreview, err error) {
-		if err != nil {
-			prompts.run.message("approval preview: " + err.Error())
+		if !current() {
+			form.Controller().Settle(id, base.SubmissionOutcome{Cancelled: true})
 			return
 		}
-		if prompts.approval != approval || prompts.approvalPane.form != form {
+		content, problem := approvalPreviewContent(preview, err)
+		if !form.Controller().Settle(id, base.SubmissionOutcome{Err: problem}) || problem != nil {
 			return
 		}
-		if len(preview.Conflicts) > 0 {
-			prompts.run.message("conflicting approval rules: " + strings.Join(preview.Conflicts, ", "))
+		if !shown.Valid() || !prompts.approvalDialog.Foreground() {
 			return
 		}
-		proposal := preview.Proposal
-		content := fmt.Sprintf("%s · %s\nTarget: %s\nRisk: %s · %s\nArguments:\n%s",
-			preview.Decision, proposal.Tool.Name, proposal.TargetLabel, proposal.Risk.Level, approvalReasons(proposal.Risk.Reasons), proposal.Arguments)
-		if preview.Rule != nil {
-			rule, err := json.Marshal(preview.Rule, json.Deterministic(true))
-			if err != nil {
-				prompts.run.message(err.Error())
-				return
-			}
-			content += "\nRemembered rule:\n" + string(rule)
-		}
-		a.confirm.ask("Approval preview", "Apply this decision and its effects?", "Confirm", content, func() { accept(preview) })
-	}) {
-		prompts.run.message(approvalPreviewOperation.busy().Error())
+		a.confirm.askWhile("Approval preview", "Apply this decision and its effects?", "Confirm", content, current, func() {
+			answer.Preview = &preview.Preview
+			prompts.acceptAnswer(answer)
+		})
+	})
+}
+
+type approvalPreviewError struct{ cause error }
+
+func (e approvalPreviewError) Unwrap() error { return e.cause }
+
+func (e approvalPreviewError) Error() string {
+	if errors.Is(e.cause, protocol.ErrEditForbidden) {
+		return "edit rejected · change only values in editable fields"
 	}
+	return "approval preview failed · " + statusLineText(e.cause.Error())
+}
+
+func approvalPreviewContent(preview *protocol.ApprovalPreview, err error) (string, error) {
+	switch {
+	case err != nil:
+		return "", approvalPreviewError{err}
+	case len(preview.Conflicts) > 0:
+		return "", fmt.Errorf("conflicting approval rules · %s", statusLineText(strings.Join(preview.Conflicts, ", ")))
+	}
+	proposal := preview.Proposal
+	content := fmt.Sprintf("%s · %s\nTarget: %s\nRisk: %s · %s\nArguments:\n%s",
+		preview.Decision, proposal.Tool.Name, proposal.TargetLabel, proposal.Risk.Level, approvalReasons(proposal.Risk.Reasons), proposal.Arguments)
+	if preview.Rule != nil {
+		rule, err := json.Marshal(preview.Rule, json.Deterministic(true))
+		if err != nil {
+			return "", err
+		}
+		content += "\nRemembered rule:\n" + string(rule)
+	}
+	return content, nil
 }

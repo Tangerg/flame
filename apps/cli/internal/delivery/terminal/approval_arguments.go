@@ -12,7 +12,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	}
 	p.approvalEditor = p.editContext(contextEditorRequest{
 		Title:       "Edit tool arguments",
-		Description: "Review the edited request and choose its scope after saving. Use {} to clear the arguments.",
+		Description: "Change values in existing editable fields. Save to review the changes before deciding.",
 		Content:     p.editableApprovalArguments(),
 		Placeholder: "{\n  \"argument\": \"replacement\"\n}",
 		Save: func(value string, complete func(error) bool) error {

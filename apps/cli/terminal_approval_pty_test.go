@@ -247,9 +247,21 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once")
 	writeTerminalInput(t, session, "5\x1b[D")
 	waitForVisibleTerminalText(t, session, "5. Deny once")
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 9}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "● 5. Deny once", "Risk · high", "$ printf original")
+	writeTerminalInput(t, session, strings.Repeat("\x1b[<64;12;5M", 4))
+	waitForVisibleTerminalText(t, session, "Deny once", "○ 1. Allow once")
+	writeTerminalInput(t, session, "5")
+	waitForVisibleTerminalText(t, session, "● 5. Deny once", "$ printf original")
 	const feedback = "preserve draft 123jke"
 	writeTerminalInput(t, session, feedback)
-	waitForVisibleTerminalText(t, session, feedback)
+	waitForVisibleTerminalText(t, session, feedback, "5. Deny once", "$ printf original")
+	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 27}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Command · Run contract checks", feedback)
 	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
 		t.Fatalf("review already answered: %+v", got)
 	}
@@ -285,10 +297,37 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 
 func TestInteractiveReviewedCommandInToolDetails(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 104, Rows: 30}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the shell branch\r")
 	waitForVisibleTerminalText(t, session, "Tool approval", "1. Allow once", "e edit arguments")
+	writeTerminalInput(t, session, "e")
+	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
+	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf rejected","description":"Preview","auto_background_after_seconds":120}`+"\x13")
+	waitForVisibleTerminalText(t, session, "Allow edited once", "printf rejected")
+	writeTerminalInput(t, session, "\r")
+	const editProblem = "edit rejected · change only values in editable fields"
+	waitForVisibleTerminalText(t, session, "Tool approval", "printf rejected", "ctrl+r restore original", editProblem)
+	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
+		t.Fatalf("a rejected preview resolved the approval: %+v", got)
+	}
+	if err := session.Resize(ptytest.Size{Cols: 60, Rows: 11}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Risk · high", "Edited · $ printf rejected", "e edit arguments", "Explain what should change", editProblem)
+	writeTerminalInput(t, session, "\x06")
+	waitForVisibleTerminalText(t, session, "Reader", "Pending · Allow edited once", editProblem, "Editable values · /command, /description")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "ctrl+r restore original", editProblem)
+	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 30}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\x12")
+	original := waitForVisibleTerminalText(t, session, "[5 deny once]", "printf original", "e edit arguments")
+	if rows := strings.Join(original.Rows(), "\n"); strings.Contains(rows, "edit rejected") || strings.Contains(rows, "printf rejected") {
+		t.Fatalf("restoring the proposal kept the rejected edit:\n%s", rows)
+	}
 	writeTerminalInput(t, session, "e")
 	waitForVisibleTerminalText(t, session, "Edit tool arguments", "printf original")
 	writeTerminalInput(t, session, "\x1ba"+`{"command":"printf reviewed\nprintf result","description":"Print the result"}`+"\x13")

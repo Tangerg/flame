@@ -28,7 +28,7 @@ type interruptPrompts struct {
 	run         interruptRun
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
-	preview     func(*interruptPrompts, conversation.ApprovalAnswer, func(*protocol.ApprovalPreview))
+	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 
 	stack     *workspaceScene
 	theme     kit.Theme
@@ -57,7 +57,7 @@ type interruptPromptsConfig struct {
 	run         interruptRun
 	editContext func(contextEditorRequest) *contextEditorSession
 	remember    func() settings.RememberPreference
-	preview     func(*interruptPrompts, conversation.ApprovalAnswer, func(*protocol.ApprovalPreview))
+	preview     func(*interruptPrompts, conversation.ApprovalAnswer, base.SubmissionID) bool
 	stack       *workspaceScene
 	theme       kit.Theme
 	glyphs      kit.Glyphs
@@ -209,7 +209,8 @@ func (p *interruptPrompts) restoreDraftFocus() {
 func (p *interruptPrompts) decline() bool {
 	switch {
 	case p.approval != nil:
-		p.answerApproval(approvalAction{decision: protocol.DecisionDeny})
+		deny := approvalAction{decision: protocol.DecisionDeny}
+		p.acceptAnswer(deny.answer(p.approvalPane.reason.Text(), nil))
 	case p.questionnaire != nil:
 		p.cancelQuestionnaire()
 	default:

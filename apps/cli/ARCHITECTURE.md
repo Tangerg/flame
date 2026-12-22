@@ -177,9 +177,13 @@ original and cannot authorize a changed request under that key.
   approval form holds the choice, feedback and argument override until
   submission. The heading shortcut selects a one-time answer through the
   displayed form after checking the field identity and revision.
-  Preview scrolling and restoring the original arguments leave
-  the request open. A remembered decision or argument edit requires a
-  Runtime preview. A rule deletion uses the version seen during review.
+  The [decision field](internal/delivery/terminal/approval_choices.go)
+  reveals the selection on resize. The wheel scrolls without selecting.
+  Preview scrolling and restoring the original arguments leave the request
+  open. A remembered decision or argument edit requires a Runtime preview.
+  Preview errors return to the submitting form. Only its current submission
+  can open or accept a confirmation. A rule deletion uses the version seen
+  during review.
 - [Interrupt forms](internal/delivery/terminal/interrupt_prompts.go) open
   automatically at an empty prompt following the latest output. Drafts,
   transcript navigation and dialogs keep keyboard focus when a request

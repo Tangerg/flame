@@ -288,7 +288,16 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.runs.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
-	return a, a.runtimeErr
+	return a, errors.Join(a.runtimeErr, loop.SetFramePreparation(a.prepareFrame))
+}
+
+func (a *app) prepareFrame(width, height int) (bool, error) {
+	for _, prompts := range []*interruptPrompts{a.prompts, a.sessions.review} {
+		if prompts != nil && prompts.approvalDialog.Open() {
+			prompts.fitApproval(width, height)
+		}
+	}
+	return true, nil
 }
 
 func (a *app) stopWithError(err error) {

@@ -462,9 +462,11 @@ the selected decision. `e` opens the tool arguments. Save with `Ctrl+S` to
 compare the replacement with the original. The heading identifies which
 request the decision covers. Allowing uses the edited arguments and any
 remembered rule applies to that request. Denying applies to the original
-request and discards the edits. Press `Ctrl+R` on a choice to
-restore the original arguments and default choice. Neither action submits
-the decision. `Tab` focuses denial feedback.
+request and discards the edits. If the preview fails, the form keeps the
+edit and shows the reason. Press `Ctrl+F` for details, including the list of
+editable fields if Runtime rejected a field change. On a choice, press `e`
+to revise the edit or `Ctrl+R` to restore the original arguments and default choice.
+Neither action submits the decision. `Tab` focuses denial feedback.
 Typing ordinary text on a Deny row also starts feedback. Use `Tab` first
 for a leading shortcut character. `Ctrl+C` on the approval form denies once
 with the current feedback. In the argument editor or a mode confirmation,
