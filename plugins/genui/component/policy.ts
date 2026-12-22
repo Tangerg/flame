@@ -1,13 +1,10 @@
 import type { SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { canonicalJSON, isJSONObject, projectNumbers } from "@frame/sdk/json";
-import {
-  CATALOG_ID,
-  trustedComponentApis,
-  catalog,
-} from "../contracts/catalog";
+import { CATALOG_ID, fieldNames, catalog } from "../contracts/catalog";
 import { actionPattern } from "../contracts/operations";
-import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
+import { localActions } from "../contracts/functions";
+import { isDraftPath, OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
 
 export class InvalidInterface extends Error {
   constructor(message: string, cause?: unknown) {
@@ -48,69 +45,102 @@ export function validateContentCapacity(value: unknown): void {
     throw new InvalidInterface("interface exceeds content capacity");
 }
 
-// Editable controls write only below /draft, the surface's own state.
-function assertDraftBinding(value: unknown): void {
-  const path =
-    isJSONObject(value) && "@path" in value ? value["@path"] : undefined;
-  if (typeof path !== "string" || !/^\/draft\/[^/]/.test(path))
-    throw new InvalidInterface("editable values must bind below /draft");
+const writes = new Set(localActions.map((action) => action.name));
+
+export function buttonAction(action: unknown) {
+  if (isJSONObject(action)) {
+    if ("functionCall" in action) return "write";
+    if (
+      isJSONObject(action.event) &&
+      action.event.name === BUILTIN_ACTIONS.resetDraft
+    )
+      return "reset";
+  }
+  return "external";
 }
 
-function admitRendererFunction(name: string, catalogId: unknown): void {
-  if (!catalog.rendererFunctions.has(name))
-    throw new InvalidInterface(`renderer function is not admitted: ${name}`);
-  if (catalogId !== undefined && catalogId !== CATALOG_ID)
-    throw new InvalidInterface("catalog is not admitted");
-}
-
-function admitExpressions(value: unknown): void {
+function admitExpressions(
+  value: unknown,
+  surface: SurfaceModel,
+  write: unknown,
+  closed: boolean,
+  groupAllowed = true,
+): void {
   if (Array.isArray(value)) {
-    value.forEach(admitExpressions);
+    for (const item of value)
+      admitExpressions(item, surface, write, closed, groupAllowed);
     return;
   }
   if (!isJSONObject(value)) return;
-  const call = value["@call"];
-  if (typeof call === "string") admitRendererFunction(call, value.catalogId);
-  Object.values(value).forEach(admitExpressions);
-}
-
-function admitComponent(
-  type: string,
-  component: Record<string, unknown>,
-  operations: Set<string>,
-): void {
-  if (
-    type === trustedComponentApis.textField.name ||
-    type === trustedComponentApis.checkbox.name ||
-    type === trustedComponentApis.slider.name
-  )
-    assertDraftBinding(component.value);
-  if (component.action !== undefined) {
-    const action = ActionSchema.safeParse(component.action);
-    if (!action.success)
-      throw new InvalidInterface("invalid component action", action.error);
-    if (
-      "event" in action.data &&
-      !builtinActionNames.has(action.data.event.name)
-    ) {
-      const id = action.data.event.name;
-      if (!actionPattern.test(id))
-        throw new InvalidInterface("unknown interface action");
-      operations.add(id);
-    }
-    if ("functionCall" in action.data) {
-      // A2UI evaluates the unprefixed name within an explicit function action.
-      const { "@call": expression, call, catalogId } = action.data.functionCall;
-      if (expression === undefined && call !== undefined)
-        admitRendererFunction(call, catalogId);
+  const call = value["@call"] ?? (value === write ? value.call : undefined);
+  if (typeof call === "string") {
+    if (!catalog.rendererFunctions.has(call))
+      throw new InvalidInterface(`renderer function is not admitted: ${call}`);
+    if (value.catalogId !== undefined && value.catalogId !== CATALOG_ID)
+      throw new InvalidInterface("catalog is not admitted");
+    if (writes.has(call) !== (value === write))
+      throw new InvalidInterface(
+        "draft actions require a direct button action",
+      );
+    if (call === "areComponentsValid") {
+      const ids = isJSONObject(value.args) && value.args.componentIds;
+      if (
+        !groupAllowed ||
+        !Array.isArray(ids) ||
+        ids.some((id) => {
+          const target =
+            typeof id === "string" && surface.componentsModel.get(id);
+          return target ? !fieldNames.has(target.type) : closed;
+        })
+      )
+        throw new InvalidInterface("validation must reference input fields");
     }
   }
-  admitExpressions(component);
+  for (const item of Object.values(value))
+    admitExpressions(item, surface, write, closed, groupAllowed);
+}
+
+// Templates can be shared by read-only and editable lists. Verify each reachable
+// scope independently, even when the list is empty at admission.
+function admitBindings(surface: SurfaceModel) {
+  const graph = surface.componentsModel;
+  const visited = new Set<string>();
+  function visit(id: string, insideDraft: boolean) {
+    const component = graph.get(id);
+    if (!component) return;
+    const key = JSON.stringify([id, insideDraft]);
+    if (visited.has(key)) return;
+    visited.add(key);
+    const props = component.properties;
+    const writable = (path: string) =>
+      path.startsWith("/") ? isDraftPath(path) : insideDraft;
+    function check(path: unknown) {
+      if (typeof path !== "string" || !path || !writable(path))
+        throw new InvalidInterface("editable values must bind below /draft");
+    }
+    if (fieldNames.has(component.type)) check(props.value?.["@path"]);
+    if (props.keyField !== undefined || props.selected !== undefined) {
+      if (!props.keyField)
+        throw new InvalidInterface("selection requires a row key");
+      check(props.selected?.["@path"]);
+    }
+    if (props.action?.functionCall) check(props.action.functionCall.args?.path);
+    const template = props.children;
+    const scope =
+      isJSONObject(template) && typeof template.path === "string"
+        ? writable(template.path)
+        : insideDraft;
+    for (const child of graph.getChildIds(id)) visit(child, scope);
+  }
+  visit(surface.rootId, false);
 }
 
 // Check the processor's current graph. Provisional Express updates can replace
 // a component many times, so limits and actions must not depend on chunking.
-export function admitSurface(surface: SurfaceModel): ReadonlySet<string> {
+export function admitSurface(
+  surface: SurfaceModel,
+  closed: boolean,
+): ReadonlySet<string> {
   if (surface.defaultCatalog?.id !== CATALOG_ID || surface.sendDataModel)
     throw new InvalidInterface("invalid surface admission");
   const model: unknown = surface.dataModel.get("/");
@@ -131,8 +161,33 @@ export function admitSurface(surface: SurfaceModel): ReadonlySet<string> {
     ...components.map((component) => component.properties),
   ]);
   const operations = new Set<string>();
-  for (const component of components)
-    admitComponent(component.type, component.properties, operations);
+  for (const { type, properties } of components) {
+    if (properties.action !== undefined) {
+      const action = ActionSchema.safeParse(properties.action);
+      if (!action.success)
+        throw new InvalidInterface("invalid component action", action.error);
+      if (
+        "event" in action.data &&
+        !builtinActionNames.has(action.data.event.name)
+      ) {
+        const id = action.data.event.name;
+        if (!actionPattern.test(id))
+          throw new InvalidInterface("unknown interface action");
+        operations.add(id);
+      }
+    }
+    // A field cannot validate a group containing itself.
+    for (const [key, value] of Object.entries(properties)) {
+      admitExpressions(
+        value,
+        surface,
+        properties.action?.functionCall,
+        closed,
+        key !== "@checks" || !fieldNames.has(type),
+      );
+    }
+  }
+  admitBindings(surface);
   if (operations.size > limits.operations)
     throw new InvalidInterface("too many operations");
   return operations;

@@ -7,7 +7,7 @@ import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
-import { review, monthly, sources } from "./scenarios/genuiReport";
+import { review, monthly, sources, local, forms } from "./scenarios/genuiReport";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
@@ -32,25 +32,36 @@ const component = {
 const GenUI = definition.create({ runtimeIdentity: runtime, component, signal: lifetime.signal });
 const query = new URLSearchParams(window.location.search);
 const scenario = query.get("scenario");
+const examples: Record<string, string> = {
+  sources,
+  data: monthly,
+  local,
+  forms,
+  stream: local,
+  invalid: 'root = TextField("Forbidden", $/data/title)',
+  "invalid-action":
+    'root = Button(label, _, setValue("/data/operations", "forbidden"))\nlabel = Text("Invalid action")',
+  "invalid-template":
+    'root = List(_template($/data/items, item))\n$/data/items = [{label:"Locked", value:true}]\nitem = CheckBox($label,$value)',
+};
 const text =
-  scenario === "sources"
-    ? sources
-    : scenario === "data"
-      ? monthly
-      : scenario === "invalid"
-        ? 'root = TextField("Forbidden", $/data/title)'
-        : review(scenario === "validation");
+  scenario && Object.hasOwn(examples, scenario)
+    ? examples[scenario]!
+    : review(scenario === "validation");
 const blockId = "original-block";
 const appearance = failureSelection(query, "fixture");
 const environment = await createLabEnvironment(appearance);
+type Arrival = number | "complete";
 function Document({
-  length,
-  setLength,
+  arrival,
+  setArrival,
 }: {
-  length: number;
-  setLength: React.Dispatch<React.SetStateAction<number>>;
+  arrival: Arrival;
+  setArrival: (next: Arrival) => void;
 }) {
-  const complete = length >= text.length;
+  const complete = arrival === "complete";
+  const length = complete ? text.length : arrival;
+  const closed = length === text.length;
   const owner = useMemo(() => new AbortController(), []);
   useEffect(() => () => owner.abort(), [owner]);
   const context = useMemo<ComponentContext>(
@@ -102,16 +113,16 @@ function Document({
     <>
       {scenario === "stream" && (
         <>
-          <Button
-            onClick={() => setLength((n) => Math.min(n + 50, text.length))}
-            disabled={complete}
-          >
+          <Button onClick={() => setArrival(Math.min(length + 100, text.length))} disabled={closed}>
             Next chunk
           </Button>
-          <Button onClick={() => setLength(text.length)} disabled={complete}>
+          <Button onClick={() => setArrival(text.length)} disabled={closed}>
+            Close block
+          </Button>
+          <Button onClick={() => setArrival("complete")} disabled={complete}>
             Finish
           </Button>
-          <Button onClick={() => setLength(0)}>Replay</Button>
+          <Button onClick={() => setArrival(0)}>Replay</Button>
         </>
       )}
       <GenUI
@@ -122,7 +133,7 @@ function Document({
           language: "a2ui",
           text: text.slice(0, length),
           status: scenario === "interrupted" ? "incomplete" : complete ? "complete" : "running",
-          closed: complete && scenario !== "interrupted",
+          closed: closed && scenario !== "interrupted",
         }}
       />
     </>
@@ -169,7 +180,7 @@ async function highlightsProbe(worker: boolean): Promise<string> {
   }
 }
 function Fixture() {
-  const [length, setLength] = useState(scenario === "stream" ? 0 : text.length);
+  const [arrival, setArrival] = useState<Arrival>(scenario === "stream" ? 0 : "complete");
   const ref = useRef<ReadingListHandle>(null);
   const [growth, setGrowth] = useState(0);
   const [visible, setVisible] = useState(true);
@@ -232,7 +243,7 @@ function Fixture() {
             keyExtractor={(row) => row}
             renderItem={(row) =>
               row === "70" ? (
-                <Document length={length} setLength={setLength} />
+                <Document arrival={arrival} setArrival={setArrival} />
               ) : (
                 <article style={{ padding: 16, minHeight: row === "69" ? 96 + growth * 1200 : 96 }}>
                   <p>{`Captured row ${row}`}</p>

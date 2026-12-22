@@ -1,19 +1,18 @@
 import { z } from "zod3";
 import {
+  ChildListSchema,
+  DynamicBooleanSchema,
+  DynamicNumberSchema,
   DynamicStringSchema,
   DynamicValueSchema,
   componentId,
 } from "@a2ui/web_core/v1_0";
-import {
-  A2uiDataError,
-  Catalog,
-  DataModel,
-  RELAXED_PATH_PATTERN,
-  SpecVersion,
-  type ComponentApi,
-} from "@a2ui/web_core";
+import { Catalog, SpecVersion, type ComponentApi } from "@a2ui/web_core";
 import {
   TextApi,
+  ImageApi,
+  ChoicePickerApi,
+  DateTimeInputApi,
   RowApi,
   ColumnApi,
   ListApi,
@@ -27,9 +26,10 @@ import {
   OpenUrlApi,
   BASIC_FUNCTIONS,
 } from "@a2ui/web_core/catalogs/basic/v1";
-import { OPERATION_RESULTS_PATH } from "./surfaceData.ts";
+import { expressions, localActions } from "./functions.ts";
+import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v1";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v2";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -37,22 +37,22 @@ const DialogApi = {
     .object({ label: DynamicStringSchema, child: componentId() })
     .strict(),
 };
-const emptyRow = new DataModel();
-const rowField = z
-  .string()
-  .min(1)
-  .max(128)
-  .regex(RELAXED_PATH_PATTERN)
-  .refine((field) => {
-    try {
-      emptyRow.get(field);
-      return true;
-    } catch (error) {
-      if (error instanceof A2uiDataError) return false;
-      throw error;
-    }
-  }, "The field must be a valid A2UI data path.")
-  .describe("A JSON Pointer within each row, such as measurement/value.");
+const rowField = fieldPath.describe(
+  "A JSON Pointer within each row, such as measurement/value.",
+);
+const linkedRows = {
+  keyField: rowField
+    .optional()
+    .describe(
+      "Unique, stable string field for selection. Required with selected.",
+    ),
+  selected: DynamicStringSchema.optional().describe(
+    "Selected row key bound below /draft. Requires keyField.",
+  ),
+  filter: DynamicStringSchema.optional().describe(
+    "Case-insensitive text filter for these rows.",
+  ),
+};
 const tableColumnKind = z.enum(["rowHeader", "quantity"]);
 export type TableColumnKind = z.infer<typeof tableColumnKind>;
 
@@ -80,22 +80,24 @@ const DataTableApi = {
       rows: DynamicValueSchema.describe(
         "An array of records or a binding to rows in the data model.",
       ),
+      ...linkedRows,
     })
     .strict(),
 };
-const BarChartApi = {
-  name: "BarChart",
-  schema: z
-    .object({
-      label: DynamicStringSchema,
-      categoryField: rowField,
-      valueField: rowField,
-      rows: DynamicValueSchema.describe(
-        "An ordered array of records, or a binding to the result rows of a query or command.",
-      ),
-    })
-    .strict(),
-};
+const chart = z
+  .object({
+    label: DynamicStringSchema,
+    categoryField: rowField,
+    valueField: rowField,
+    rows: DynamicValueSchema.describe(
+      "Ordered records. Missing values leave gaps.",
+    ),
+    ...linkedRows,
+    threshold: DynamicNumberSchema.optional().describe(
+      "Highlight values at or above this number.",
+    ),
+  })
+  .strict();
 
 const EvidenceApi = {
   name: "Evidence",
@@ -112,35 +114,155 @@ const EvidenceApi = {
     })
     .strict(),
 };
+const visibility = { visible: DynamicBooleanSchema.optional() };
+const interaction = {
+  disabled: DynamicBooleanSchema.optional(),
+  ...visibility,
+};
+
+function view<Shape extends z.ZodRawShape>(api: {
+  name: string;
+  schema: z.ZodObject<Shape, "strict">;
+}) {
+  return { name: api.name, schema: api.schema.extend(visibility) };
+}
+function control<Shape extends z.ZodRawShape>(api: {
+  name: string;
+  schema: z.ZodObject<Shape, "strict">;
+}) {
+  return { name: api.name, schema: api.schema.extend(interaction) };
+}
+
+const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
+const label = DynamicStringSchema;
+const message = z
+  .object({ text: DynamicStringSchema, tone: tone.optional() })
+  .strict();
+const iconNames = z.enum([
+  "add",
+  "arrowBack",
+  "arrowForward",
+  "calendarToday",
+  "check",
+  "close",
+  "delete",
+  "edit",
+  "favorite",
+  "home",
+  "refresh",
+  "search",
+  "star",
+]);
+const inputs = {
+  textField: control(TextFieldApi),
+  checkbox: control(CheckBoxApi),
+  slider: control(SliderApi),
+  switch: control({ name: "Switch", schema: CheckBoxApi.schema }),
+  choicePicker: control(ChoicePickerApi),
+  dateTimeInput: control(DateTimeInputApi),
+  search: control({
+    name: "Search",
+    schema: TextFieldApi.schema.pick({
+      label: true,
+      value: true,
+      placeholder: true,
+      weight: true,
+      "@checks": true,
+    }),
+  }),
+};
+export const fieldNames: ReadonlySet<string> = new Set(
+  Object.values(inputs).map((field) => field.name),
+);
+
 export const trustedComponentApis = {
-  text: TextApi,
-  row: RowApi,
-  column: ColumnApi,
-  list: ListApi,
-  card: CardApi,
-  divider: DividerApi,
-  button: ButtonApi,
-  textField: TextFieldApi,
-  checkbox: CheckBoxApi,
-  tabs: TabsApi,
-  dialog: DialogApi,
-  slider: SliderApi,
-  dataTable: DataTableApi,
-  barChart: BarChartApi,
-  evidence: EvidenceApi,
+  ...inputs,
+  text: view(TextApi),
+  row: view(RowApi),
+  column: view(ColumnApi),
+  list: view(ListApi),
+  card: view(CardApi),
+  divider: view(DividerApi),
+  button: control(ButtonApi),
+  tabs: view(TabsApi),
+  dialog: view(DialogApi),
+  dataTable: view(DataTableApi),
+  barChart: view({ name: "BarChart", schema: chart }),
+  lineChart: view({ name: "LineChart", schema: chart }),
+  sparkline: view({ name: "Sparkline", schema: chart }),
+  evidence: view(EvidenceApi),
+  grid: view({
+    name: "Grid",
+    schema: z
+      .object({
+        children: ChildListSchema,
+        columns: z.number().int().min(1).max(6).optional(),
+      })
+      .strict(),
+  }),
+  disclosure: view({
+    name: "Disclosure",
+    schema: DialogApi.schema.extend({ expanded: z.boolean().optional() }),
+  }),
+  icon: view({
+    name: "Icon",
+    schema: z.object({ name: iconNames, label: label.optional() }).strict(),
+  }),
+  image: view({
+    name: ImageApi.name,
+    schema: ImageApi.schema
+      .pick({ url: true, description: true })
+      .required({ description: true })
+      .extend({
+        url: DynamicStringSchema.describe(
+          "Inline base64 PNG, JPEG or WebP data URL. No external URLs.",
+        ),
+      }),
+  }),
+  badge: view({ name: "Badge", schema: message }),
+  banner: view({
+    name: "Banner",
+    schema: message.extend({ title: label.optional() }),
+  }),
+  buttonGroup: view({
+    name: "ButtonGroup",
+    schema: z.object({ children: ChildListSchema, label }).strict(),
+  }),
+  metric: view({
+    name: "Metric",
+    schema: z
+      .object({ label, value: DynamicValueSchema, unit: label.optional() })
+      .strict(),
+  }),
+  progressIndicator: view({
+    name: "ProgressIndicator",
+    schema: z
+      .object({
+        label,
+        value: DynamicNumberSchema,
+        max: z.number().positive().optional(),
+      })
+      .strict(),
+  }),
 } as const;
-// External navigation is a host action, never an agent-invoked renderer function.
-const functions = BASIC_FUNCTIONS.filter((fn) => fn.name !== OpenUrlApi.name);
+
+// Navigation is a host action, never an agent-invoked renderer function.
+export const functions = [
+  ...BASIC_FUNCTIONS.filter((fn) => fn.name !== OpenUrlApi.name).map((fn) =>
+    fn.name === "formatString"
+      ? {
+          ...fn,
+          description: "Interpolate paths such as ${/draft/name} in a string.",
+        }
+      : fn,
+  ),
+  ...expressions,
+  ...localActions,
+];
 export function createCatalog<T extends ComponentApi>(
   components: readonly T[],
+  includedFunctions = functions,
 ) {
-  return new Catalog(CATALOG_ID, A2UI_VERSION, components, functions, {
-    instructions:
-      "Flame trusted controls. Bind editable values only below /draft. " +
-      `Read operation results below ${OPERATION_RESULTS_PATH}. Use explicit event context for actions. ` +
-      "Pass {message, payload} to followup. Use resetDraft to restore the initial draft. " +
-      "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to the result rows of a query or command. " +
-      "Select nested values with row-relative paths such as measurement/value.",
-  });
+  return new Catalog(CATALOG_ID, A2UI_VERSION, components, includedFunctions);
 }
 export const catalog = createCatalog(Object.values(trustedComponentApis));

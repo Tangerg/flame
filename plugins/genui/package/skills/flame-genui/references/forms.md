@@ -1,0 +1,80 @@
+# Forms
+
+Bind ChoicePicker to an array of stable strings even for a single choice.
+Labels may be localized. Enable filtering for long lists. Use local ISO
+date, time or combined values for DateTimeInput. Supply a label and enable
+at least one of date and time. Use calendar comparisons on dates only.
+Reference the input IDs in a button check. `disabled` prevents editing and
+`visible` controls presentation. Both can be dynamic booleans. See
+`references/calculations.md` for conditional expressions.
+
+```a2ui render
+root = Column([regions, reminders, deadline, send])
+$/draft/regions = ["north"]
+$/draft/reminders = true
+$/draft/date = "2026-08-14"
+regions = ChoicePicker("Regions", "multipleSelection", [{label:"North", value:"north"}, {label:"South", value:"south"}], $/draft/regions, "chips", true)
+reminders = Switch("Send reminders", $/draft/reminders)
+deadline = DateTimeInput($/draft/date, true, false, label="Deadline", disabled=not($/draft/reminders))
+send = Button(caption, "primary", Event("followup", {message:"Plan this review", payload:{regions:$/draft/regions, reminders:$/draft/reminders, date:$/draft/date}}))
+caption = Text("Plan review")
+```
+
+## Common Component Properties
+
+Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
+  - checks: A list of validation check rules to perform on the component.
+  - disabled: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
+  - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
+  - weight: The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column.
+
+## Positional Component Signatures
+
+Use these exact positional signatures to instantiate components. Do not output property keys:
+• ButtonGroup(children, label, visible?)
+  - label: Represents a string
+• ChoicePicker(label?, variant? (static), options (static), value, displayStyle? (static), filterable? (static), weight? (static), disabled?, visible?, checks? (static))
+  - label: The label for the group of options.
+  - variant: A hint for how the choice picker should be displayed and behave. Must be one of: 'multipleSelection', 'mutuallyExclusive'
+  - options: The list of available options to choose from.
+    List of maps keys:
+    * label - The text to display for this option.
+    * value - The stable value associated with this option.
+  - value: The list of currently selected values. This should be bound to a string array in the data model.
+  - displayStyle: The display style of the component. Must be one of: 'checkbox', 'chips'
+  - filterable: If true, displays a search input to filter the options.
+• DateTimeInput(value, enableDate? (static), enableTime? (static), min?, max?, label?, weight? (static), disabled?, visible?, checks? (static))
+  - value: The selected date and/or time value in ISO 8601 format. If not yet set, initialize with an empty string.
+  - enableDate: If true, allows the user to select a date.
+  - enableTime: If true, allows the user to select a time.
+  - min: The minimum allowed date/time in ISO 8601 format.
+  - max: The maximum allowed date/time in ISO 8601 format.
+  - label: The text label for the input field.
+• Search(label, value, placeholder?, weight? (static), disabled?, visible?, checks? (static))
+  - label: The text label for the input field.
+  - value: The value of the text field.
+  - placeholder: The placeholder text for the input field.
+• Switch(label, value, weight? (static), disabled?, visible?, checks? (static))
+  - label: The text to display next to the checkbox.
+  - value: The current state of the checkbox (true for checked, false for unchecked).
+
+## Positional Function Signatures
+
+Use these exact positional signatures to instantiate check rules or logic functions:
+• dateEquals(a, b)
+  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - a: Represents a string
+  - b: Represents a string
+• dateIsBefore(a, b)
+  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - a: Represents a string
+  - b: Represents a string
+• dateIsBeforeOrEqual(a, b)
+  - Description: Compare valid ISO calendar dates (YYYY-MM-DD).
+  - a: Represents a string
+  - b: Represents a string
+• email(value)
+  - Description: Checks that the value is a valid email address.
+• regex(value, pattern)
+  - Description: Checks that the value matches a regular expression string.
+  - pattern: The regular expression to search for in the value. Uses the A2UI regex dialect: a portable subset of ECMAScript pattern syntax in Unicode mode with no flags. Matching is case-sensitive, '.' excludes line terminators, and '^' and '$' match only at the ends of the value. Backreferences, lookbehind, named groups and '\p{...}' are not allowed. Patterns longer than 256 code points or that could backtrack catastrophically are rejected.

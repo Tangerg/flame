@@ -12,7 +12,7 @@ import { CodeBlock, DocumentBody, RecordGroup } from "@flame/ui";
 import { ExpressSurface } from "./expressSurface";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
-import { CatalogDisplay } from "./renderingCatalog";
+import { CatalogDisplay } from "./display";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -85,6 +85,7 @@ export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
         entry={visible}
         context={context}
         t={t}
+        closed={view.input.closed}
         settled={view.input.closed && view.input.status === "complete"}
       />
     );
@@ -94,15 +95,19 @@ export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
 function DisplaySurface({
   entry,
   context,
+  closed,
   settled,
   t,
 }: {
   entry: ExpressSurface;
   context: ComponentContext;
+  closed: boolean;
   settled: boolean;
   t: Translate;
 }) {
-  const [exactInputs] = useState(() => new Set<HTMLInputElement>());
+  const [inputs] = useState(
+    () => new Map<HTMLInputElement, (() => void) | undefined>(),
+  );
   const controller = useMemo(
     () => new InteractionController(context, entry),
     [context, entry],
@@ -122,9 +127,13 @@ function DisplaySurface({
     <DocumentBody>
       <RecordGroup>
         {settled && <InteractionFeedback controller={controller} t={t} />}
-        <div inert={!settled} aria-busy={!settled}>
-          <CatalogDisplay value={{ controller, t, exactInputs }}>
-            <A2uiSurface surface={surface} />
+        <div inert={!closed} aria-busy={!closed}>
+          <CatalogDisplay value={{ controller, t, inputs }}>
+            {/* Resolve forward references in checks once the graph is complete. */}
+            <A2uiSurface
+              key={closed ? "closed" : "preview"}
+              surface={surface}
+            />
           </CatalogDisplay>
         </div>
       </RecordGroup>

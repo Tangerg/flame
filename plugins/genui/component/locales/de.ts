@@ -2,6 +2,17 @@ export const de: Record<string, string> = {
   "block.invalid": "Diese Ansicht ist ungültig. Der Quelltext folgt unten.",
   "block.incomplete":
     "Diese Ansicht ist unvollständig. Der Quelltext folgt unten.",
+  "search.clear": "Suche löschen",
+  "choice.label": "Optionen",
+  "choice.filter": "Optionen filtern",
+  "date.label": "Datum oder Uhrzeit",
+  "data.invalidKeys":
+    "Jede Zeile benötigt für die Auswahl einen eindeutigen, nicht leeren Textschlüssel.",
+  "image.view": "Bild anzeigen",
+  "image.zoomIn": "Vergrößern",
+  "image.zoomOut": "Verkleinern",
+  "image.fit": "Bild einpassen",
+  "image.unavailable": "Bild nicht verfügbar",
   "tabs.label": "Ansichten",
   "dialog.close": "Schließen",
   "interaction.running": "Warten auf das Ergebnis…",

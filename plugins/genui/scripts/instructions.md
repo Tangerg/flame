@@ -30,14 +30,23 @@ caption = Text("Compare")
   Supply static fields literally. Bind live values with `$/path/to/field`.
 - Initialize values before their controls. Keep display values under `$/data/`
   and edits under `$/draft/`. Use strings for identifiers and exact quantities.
-  For comparisons and source excerpts read `references/data.md` with
-  `read_skill_resource`.
-- A check starts with `?` and ends with its error message. For example,
-  `?length($/draft/note, 6, _, "Enter at least six characters.")` requires
-  six characters. Include the check on the input and in the submit button's
-  checks so both show the same requirement.
+  Use relative paths only in a list template.
+- To validate an input, append a check such as
+  `?length($/draft/note, 6, _, "Enter at least six characters.")`. On its
+  submit button use `?areComponentsValid(["note"], "Check the note.")`
+  with the input component ID. An error on a hidden field still counts.
 - Use `Event("followup", {message: "...", payload: {...}})` for a new user
   message and `Event("resetDraft")` for a local reset. Include only intended
-  fields. For a real installed plugin action read `references/actions.md` first.
-  Never invent an event, simulate a successful action or include secrets.
-  Controls become interactive after the answer settles.
+  fields. Never invent an event, simulate a successful action or include secrets.
+  Local edits start when the fence closes. Actions leaving the surface wait
+  for the complete answer and a click.
+- Read only the needed pages with `read_skill_resource` before using
+  constructors outside the signatures below.
+
+| Task | Resource |
+| --- | --- |
+| Choices, switches, dates, search and button groups | `references/forms.md` |
+| Arithmetic, conditions, metrics, progress and local actions | `references/calculations.md` |
+| Tables, linked charts, formatting and evidence | `references/data.md` |
+| Lists, grids, disclosure, tabs, dialogs, status and media | `references/layout.md` |
+| Invoke an installed plugin method | `references/actions.md` |

@@ -1,6 +1,17 @@
 export const fr: Record<string, string> = {
   "block.invalid": "Cette interface est invalide. Voici son code source.",
   "block.incomplete": "Cette interface est incomplète. Voici son code source.",
+  "search.clear": "Effacer la recherche",
+  "choice.label": "Options",
+  "choice.filter": "Filtrer les options",
+  "date.label": "Date ou heure",
+  "data.invalidKeys":
+    "Chaque ligne doit avoir une clé de texte unique et non vide pour la sélection.",
+  "image.view": "Afficher l’image",
+  "image.zoomIn": "Agrandir",
+  "image.zoomOut": "Réduire",
+  "image.fit": "Ajuster l’image",
+  "image.unavailable": "Image indisponible",
   "tabs.label": "Vues",
   "dialog.close": "Fermer",
   "interaction.running": "En attente du résultat…",

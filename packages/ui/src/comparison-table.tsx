@@ -76,12 +76,14 @@ export function ComparisonCell({
   scope,
   numeric,
   leading,
+  sort,
   style,
   children,
 }: {
   scope?: "col" | "row";
   numeric?: boolean;
   leading?: boolean;
+  sort?: "ascending" | "descending";
   style?: CSSProperties;
   children: ReactNode;
 }) {
@@ -98,7 +100,7 @@ export function ComparisonCell({
     ],
   );
   return (
-    <Cell scope={scope} {...presentation} style={style}>
+    <Cell scope={scope} aria-sort={sort} {...presentation} style={style}>
       {children}
     </Cell>
   );

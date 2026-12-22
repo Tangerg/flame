@@ -85,15 +85,32 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			return nil, errors.New("load_skill is missing from the initial request")
 		}
 		body, _ := skill.Output.Text()
-		if skill.IsError || !strings.Contains(body, "a2ui render") || !strings.Contains(body, "DataTable(") {
+		if skill.IsError || !strings.Contains(body, "a2ui render") || !strings.Contains(body, "references/data.md") || strings.Contains(body, "DataTable(") {
 			return nil, fmt.Errorf("missing Express instructions or catalog: %s", body)
 		}
-		resource := toolResultNamed(request, "read_skill_resource")
-		if resource == nil {
-			return toolCallResponse(deferredToolCall(request, "find-resource", chat.ToolCall{ID: "actions", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/actions.md"}`})), nil
+		var data, actions bool
+		for _, result := range clonedToolResults(request.Messages) {
+			if result.Name != "read_skill_resource" {
+				continue
+			}
+			text, _ := result.Output.Text()
+			if result.IsError {
+				return nil, fmt.Errorf("read GenUI resource: %s", text)
+			}
+			switch {
+			case strings.Contains(text, "DataTable(") && strings.Contains(text, "LineChart("):
+				data = true
+			case strings.Contains(text, operations):
+				actions = true
+			default:
+				return nil, fmt.Errorf("missing chart or action instructions: %s", text)
+			}
 		}
-		if text, _ := resource.Output.Text(); resource.IsError || !strings.Contains(text, operations) {
-			return nil, fmt.Errorf("missing action reference: %s", text)
+		if !data {
+			return toolCallResponse(deferredToolCall(request, "find-resource", chat.ToolCall{ID: "data", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/data.md"}`})), nil
+		}
+		if !actions {
+			return toolCallResponse(chat.ToolCall{ID: "actions", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/actions.md"}`}), nil
 		}
 		var installation string
 		for _, result := range clonedToolResults(request.Messages) {
@@ -147,7 +164,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	server := installedServerKey(installed.ID, "genui")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
-	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Show a button for resolving this review."}}, nil)
+	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported chart options and show a button for resolving this review."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

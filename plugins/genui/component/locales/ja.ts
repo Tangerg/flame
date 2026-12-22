@@ -1,6 +1,17 @@
 export const ja: Record<string, string> = {
   "block.invalid": "画面の形式が正しくありません。元の内容を表示します。",
   "block.incomplete": "画面の生成が中断されました。元の内容を表示します。",
+  "search.clear": "検索をクリア",
+  "choice.label": "選択肢",
+  "choice.filter": "選択肢を絞り込む",
+  "date.label": "日付または時刻",
+  "data.invalidKeys":
+    "選択するには各行に空でない一意のテキストキーが必要です。",
+  "image.view": "画像を表示",
+  "image.zoomIn": "拡大",
+  "image.zoomOut": "縮小",
+  "image.fit": "ウィンドウに合わせる",
+  "image.unavailable": "画像を表示できません",
   "tabs.label": "表示",
   "dialog.close": "閉じる",
   "interaction.running": "操作の結果を待っています…",

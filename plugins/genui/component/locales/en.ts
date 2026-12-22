@@ -2,6 +2,17 @@ export const en: Record<string, string> = {
   "block.invalid": "This interface is invalid. Its source is shown below.",
   "block.incomplete":
     "This interface was interrupted. Its source is shown below.",
+  "search.clear": "Clear search",
+  "choice.label": "Options",
+  "choice.filter": "Filter options",
+  "date.label": "Date or time",
+  "data.invalidKeys":
+    "Selection needs a unique, nonempty text key for each row.",
+  "image.view": "View image",
+  "image.zoomIn": "Zoom in",
+  "image.zoomOut": "Zoom out",
+  "image.fit": "Fit image",
+  "image.unavailable": "Image unavailable",
   "tabs.label": "Views",
   "dialog.close": "Close",
   "interaction.running": "Waiting for the operation…",

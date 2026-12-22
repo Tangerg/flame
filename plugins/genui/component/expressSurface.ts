@@ -19,7 +19,12 @@ import type {
   OperationObservation,
 } from "./interactionController";
 import { displayCatalog } from "./renderingCatalog";
-import { admitSurface, InvalidInterface, limits } from "./policy";
+import {
+  BUILTIN_ACTIONS,
+  admitSurface,
+  InvalidInterface,
+  limits,
+} from "./policy";
 
 const parser = new ExpressParser(displayCatalog);
 
@@ -29,6 +34,14 @@ export class ExpressSurface implements InteractionState {
   readonly #processor = new MessageProcessor<ReactCatalogComponent>(
     [displayCatalog],
     (action) => {
+      if (
+        action.name === BUILTIN_ACTIONS.resetDraft &&
+        !this.#stream &&
+        this.surface?.id === action.surfaceId
+      ) {
+        this.surface.dataModel.set("/draft", structuredClone(this.#draft));
+        return;
+      }
       if (!this.#action) throw new Error("genui: interface is not interactive");
       return this.#action(action);
     },
@@ -87,7 +100,7 @@ export class ExpressSurface implements InteractionState {
       if (this.#processor.model.surfacesMap.size > 1 || (closed && !surface))
         throw new InvalidInterface("expected one surface per block");
       if (!surface) return;
-      this.#ids = admitSurface(surface);
+      this.#ids = admitSurface(surface, closed);
       if (closed)
         this.#draft = structuredClone(surface.dataModel.get("/draft") ?? {});
     } catch (error) {
@@ -130,10 +143,6 @@ export class ExpressSurface implements InteractionState {
   #writeOperation(id: string, value: unknown) {
     const path = operationResultPath(id);
     this.surface?.dataModel.set(path, value);
-  }
-
-  resetDraft() {
-    this.surface?.dataModel.set("/draft", structuredClone(this.#draft));
   }
 
   dispose() {

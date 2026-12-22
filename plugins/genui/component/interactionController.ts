@@ -15,7 +15,6 @@ export interface InteractionState {
   beginOperation(id: string, signal: AbortSignal): OperationObservation;
   readonly operationIds: ReadonlySet<string>;
   readonly surfaceId: string;
-  resetDraft(): void;
 }
 
 type OperationResult =
@@ -188,9 +187,7 @@ export class InteractionController {
       if (captured.surfaceId !== this.#state.surfaceId)
         throw new Error("genui: action belongs to another surface");
       validateContentCapacity(captured.context);
-      if (captured.name === BUILTIN_ACTIONS.resetDraft) {
-        this.#state.resetDraft();
-      } else if (captured.name === BUILTIN_ACTIONS.followup) {
+      if (captured.name === BUILTIN_ACTIONS.followup) {
         if (!this.#context.interaction?.source.blockId)
           throw new Error(
             "genui: original conversation interaction is unavailable",

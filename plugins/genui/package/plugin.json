@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.genui",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "Stream A2UI Express interfaces in assistant answers with optional Flame actions.",
   "extensions": {
     "io.github.tangerg.flame": {

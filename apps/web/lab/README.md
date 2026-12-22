@@ -19,7 +19,18 @@ captured link:
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
-- `/lab/a2ui.html?scenario=stream` for incremental rendering and replay in the reading list
+- `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
+  Choose **Show interface** and **Next chunk**. Before **Close block**, the
+  preview must stay inert. Close it, change seats and check a task. Only
+  **Finish** enables submission. Values must survive completion, scrolling,
+  and reflow. **Replay** restores the original source.
+- Use `scenario=local` for billing, visibility, relative edits and reset,
+  `forms` for filters, choices and calendar checks, and `validation` for a
+  submit button gated by multiple fields. In `data`, select a month and
+  compare table, bars and trend. Sort, filter and inspect original indices.
+  Move the threshold and look for a gap in April. In `sources` check exact
+  decimals. The `invalid`, `invalid-action`, `invalid-template` and
+  `interrupted` scenarios should show the source.
 - `/lab/fixture.html?fixture=agent&state=long-content&stream-arrival&motion=full&stream-reveal=smooth&sidebar=open`
 
 Use the Agent or Workspace sidebar to switch scenarios. In the inspector,

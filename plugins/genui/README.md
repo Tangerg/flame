@@ -23,7 +23,11 @@ The plugin ships [flame-genui](package/skills/flame-genui/SKILL.md).
 The selected Skills provider contributes its description to the Run's
 directory. The model loads instructions with `load_skill` and optional
 [examples](package/skills/flame-genui/references) with `read_skill_resource`.
-Edit [instructions](scripts/instructions.md) and the [trusted catalog](contracts/catalog.ts).
+Edit the [instructions](scripts/instructions.md), the forms, data, layout
+and calculation examples in [scripts](scripts), and the [catalog](contracts/catalog.ts).
+The main Skill carries the common signatures. Each task page adds its own
+signatures with the SDK's Express prompt generator. The action guide is
+maintained directly in [references](package/skills/flame-genui/references/actions.md).
 Run `make generate` to refresh the Skill from the same component and function
 schemas used by the renderer. In an exported author kit, run
 `node scripts/generate-skill.mjs` after changing the catalog.
@@ -39,10 +43,18 @@ view from the answer. Incomplete or invalid blocks expose their source.
 
 The [policy](component/policy.ts) admits a single catalog and one root.
 Controls write under `/draft`. Data, including exact quantities represented
-as strings, lives under `/data`. Only completed blocks in settled assistant
-messages can accept input. Rendering and replay never invoke an action.
+as strings, lives under `/data`. While a fence is open its preview is inert. Closing it captures the initial
+draft and enables local interaction. The same surface stays mounted as the
+rest of the message arrives. The action controller connects only after the
+answer completes. Rendering and replay never invoke an action.
 
-- `resetDraft` restores the initial draft.
+- `resetDraft` restores the initial draft. `setValue`, `adjustValue` and
+  `toggleValue` are renderer-only button actions with SDK user activation.
+  Template-relative edits require a list in the draft. All editable paths
+  are checked against the component graph, including empty templates.
+- Validation uses A2UI checks. `areComponentsValid` observes the checks on
+  named fields in the same data scope. Groups cannot recursively validate
+  themselves. Hidden fields still participate in explicit group checks.
 - `followup` sends only the specified message and payload as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
   submission through its original receipt.
@@ -56,16 +68,37 @@ messages can accept input. Rendering and replay never invoke an action.
   Runtime authorization. Commands retain their intent through recovery.
   Only operation observations can populate `/data/operations/<id>`.
 
+## Catalog ownership
+
+A2UI owns Express parsing, schemas, binding, templates, function dispatch,
+reactivity and validation results. The plugin uses Basic v1 controls and
+functions, excluding navigation, with the SDK's built-in `@index`. The
+[local functions](contracts/functions.ts) cover arithmetic, selection,
+calendar comparison, group checks and draft actions following the
+[Foundation catalog](https://github.com/a2ui-project/a2ui/tree/e5b34f59902b75d491eb3a9221aefa97351d8ab4/typescript/catalogs/foundation).
+These are Flame catalog entries on the published SDK. A future official
+replacement must retain draft isolation and user activation.
+
+The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
+The Image component accepts inline raster data only. Data views share
+row-relative pointers, filtering and selection by a unique string field.
+Sorting never reorders source data. Inspecting a view shows original indices
+and captured operation provenance. Numeric sorting uses Frame exact numbers.
+Chart geometry and calculations use finite floating point estimates.
+Only the chart renderer emits geometry. Generated text cannot run script.
+
 ## Migration and verification
 
-Version 4 replaces the Tool-based presentation format. Rebuild the client,
-Runtime and package together and select the new release. Historical Tool
-records remain available through the generic transcript inspector. They
-are never converted into interactive blocks. No storage rewrite is required.
+Version 5 publishes catalog v2. Rebuild the plugin and refresh its Skill
+together. New signatures and write constraints apply to newly rendered
+blocks. Historical text stays unchanged. Blocks rejected by the current
+catalog show source. No previous catalog, action aliases or storage
+migration are included.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
 [UI lab](../../apps/web/lab/README.md). The latter accepts `scenario=stream`,
-`validation`, `data`, `sources`, `interrupted` or `invalid`. Check native
+`local`, `forms`, `validation`, `data`, `sources`, `interrupted`, `invalid`,
+`invalid-action` or `invalid-template`. Check native
 selection, IME and focus in the actual Host under production CSP.

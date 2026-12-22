@@ -1,15 +1,6 @@
 import * as token from "@flame/ui/tokens.stylex";
 import ReactMarkdown from "react-markdown";
-import {
-  Fragment,
-  createContext,
-  useCallback,
-  useContext,
-  useId,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { createElement, Fragment, useMemo, useState } from "react";
 import {
   createComponentImplementation,
   useSignalValue,
@@ -21,48 +12,62 @@ import {
   type ResolvedChildRef,
 } from "@a2ui/web_core";
 import { DataBindingSchema } from "@a2ui/web_core/v1_0";
-import { type Translate } from "@flame/component-sdk";
 import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  Heart,
+  Home,
+  Pencil,
+  Plus,
+  Refresh,
+  Search,
+  Star,
+  Trash,
+  X,
+} from "@flame/icons/react";
+import {
+  Alert,
   Button,
-  Checkbox,
-  FormField,
-  FormGroup,
-  isImeKey,
+  ButtonGroup,
+  Chip,
+  Disclosure,
+  EvidenceImage,
+  Icon,
+  imageSizeFromBase64,
+  Label,
   Metadata,
+  MetricValue,
+  Modal,
+  ProgressBar,
   RecordBody,
   RecordGroup,
   RecordHeading,
   Tabs,
   ToggleButton,
-  TextArea,
-  Input,
-  Modal,
-  Label,
 } from "@flame/ui";
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
-import { type InteractionController } from "./interactionController";
-import { BarChart, DataTable, dataRecords } from "./dataViews";
+import { text, useDisplay, type Renderers } from "./display";
+import { controls } from "./controls";
+import { Chart, DataTable, dataRecords, type ChartKind } from "./dataViews";
 
-export const CatalogDisplay = createContext<{
-  controller: InteractionController;
-  exactInputs: Set<HTMLInputElement>;
-  t: Translate;
-} | null>(null);
-function useDisplay() {
-  const value = useContext(CatalogDisplay);
-  if (!value) throw new Error("genui: missing captured interface");
-  useSyncExternalStore(
-    value.controller.subscribe,
-    value.controller.snapshot,
-    value.controller.snapshot,
-  );
-  return value;
-}
-function text(value: unknown): string {
-  if (typeof value !== "string")
-    throw new Error("genui: expected a resolved string");
-  return value;
-}
+const icons = {
+  add: Plus,
+  arrowBack: ArrowLeft,
+  arrowForward: ArrowRight,
+  calendarToday: Calendar,
+  check: Check,
+  close: X,
+  delete: Trash,
+  edit: Pencil,
+  favorite: Heart,
+  home: Home,
+  refresh: Refresh,
+  search: Search,
+  star: Star,
+};
+
 function children(
   refs: readonly (string | ResolvedChildRef)[],
   build: (id: string, basePath?: string) => React.ReactNode,
@@ -92,49 +97,23 @@ const justification = {
   stretch: "stretch",
 } as const;
 
-const fieldLayout = {
-  display: "grid",
-  gap: token.layout.labelGap,
-  minWidth: 0,
-};
-
-function FieldErrors({
-  id,
-  errors,
-}: {
-  id: string;
-  errors?: readonly string[];
-}) {
-  if (!errors?.length) return null;
-  return (
-    <span
-      id={id}
-      role="alert"
-      style={{
-        color: token.color.dangerSoftForeground,
-        fontSize: token.fontSize.uiSm,
-        overflowWrap: "anywhere",
-      }}
-    >
-      {errors.join(" ")}
-    </span>
-  );
-}
-
-type ReactRenderers<Components extends Record<string, ComponentApi>> = {
-  [Name in keyof Components]: Parameters<
-    typeof createComponentImplementation<Components[Name]>
-  >[1];
-};
-
 function createReactCatalog<Components extends Record<string, ComponentApi>>(
   components: Components,
-  renderers: ReactRenderers<Components>,
+  renderers: Renderers<Components>,
 ) {
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
+    const Render = renderers[name];
     implementations.push(
-      createComponentImplementation(components[name], renderers[name]),
+      createComponentImplementation(components[name], (options) => {
+        const { props, context } = options;
+        if (
+          context.componentModel.properties.visible !== undefined &&
+          (!("visible" in props) || props.visible !== true)
+        )
+          return null;
+        return createElement(Render, options);
+      }),
     );
   }
   return createCatalog(implementations);
@@ -221,7 +200,141 @@ function displayRows(
   return render(dataRecords(resolved));
 }
 
+function chartRenderer(kind: ChartKind): Renderers["barChart"] {
+  return function ChartView({ props, context }) {
+    const { t } = useDisplay();
+    return displayRows(context, props.rows, (rows, indexLabel) => (
+      <Chart
+        kind={kind}
+        label={text(props.label)}
+        categoryField={props.categoryField}
+        valueField={props.valueField}
+        rows={rows}
+        indexLabel={indexLabel}
+        selected={props.selected}
+        keyField={props.keyField}
+        filter={props.filter}
+        threshold={props.threshold}
+        onSelect={props.setSelected}
+        empty={t("data.empty")}
+        missing={t("data.missing")}
+      />
+    ));
+  };
+}
+
 export const displayCatalog = createReactCatalog(trustedComponentApis, {
+  ...controls,
+  grid: ({ props, buildChild }) => (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(auto-fit,minmax(min(100%,max(10rem,calc((100% - ${(props.columns ?? 2) - 1} * ${token.space.s3}) / ${props.columns ?? 2}))),1fr))`,
+        gap: token.space.s3,
+      }}
+    >
+      {children(props.children, buildChild)}
+    </div>
+  ),
+  disclosure: ({ props, buildChild }) => (
+    <Disclosure defaultOpen={props.expanded}>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {text(props.label)}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>{buildChild(props.child)}</Disclosure.Body>
+      </Disclosure.Content>
+    </Disclosure>
+  ),
+  icon: ({ props }) => (
+    <span
+      role={props.label ? "img" : undefined}
+      aria-label={props.label}
+      aria-hidden={!props.label}
+    >
+      <Icon glyph={icons[props.name]} />
+    </span>
+  ),
+  image: ({ props }) => {
+    const { t } = useDisplay();
+    const data =
+      /^data:image\/(?:png|jpeg|webp);base64,([a-zA-Z0-9+/]+=*)$/.exec(
+        props.url ?? "",
+      );
+    const size = data?.[1] && imageSizeFromBase64(data[1]);
+    const alt = text(props.description ?? "");
+    if (!size)
+      return (
+        <Metadata>
+          {alt} · {t("image.unavailable")}
+        </Metadata>
+      );
+    return (
+      <EvidenceImage
+        {...size}
+        src={props.url}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        labels={{
+          view: t("image.view"),
+          description: alt,
+          close: t("dialog.close"),
+          zoomIn: t("image.zoomIn"),
+          zoomOut: t("image.zoomOut"),
+          fit: t("image.fit"),
+        }}
+      />
+    );
+  },
+  badge: ({ props }) => (
+    <span>
+      <Chip size="sm" variant="soft" color={props.tone}>
+        {text(props.text)}
+      </Chip>
+    </span>
+  ),
+  banner: ({ props }) => (
+    <Alert status={props.tone}>
+      <Alert.Indicator />
+      <Alert.Content>
+        {props.title && <Alert.Title>{text(props.title)}</Alert.Title>}
+        <Alert.Description>{text(props.text)}</Alert.Description>
+      </Alert.Content>
+    </Alert>
+  ),
+  buttonGroup: ({ props, buildChild }) => (
+    <ButtonGroup
+      role="group"
+      aria-label={text(props.label)}
+      style={{ flexWrap: "wrap" }}
+    >
+      {children(props.children, buildChild)}
+    </ButtonGroup>
+  ),
+  metric: ({ props }) => (
+    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+      <Metadata>{text(props.label)}</Metadata>
+      <MetricValue>
+        {typeof props.value === "string" || typeof props.value === "number"
+          ? String(props.value)
+          : "—"}
+        {props.unit && " " + text(props.unit)}
+      </MetricValue>
+    </div>
+  ),
+  progressIndicator: ({ props }) => (
+    <ProgressBar value={props.value ?? null} max={props.max ?? 100}>
+      <Label>{text(props.label)}</Label>
+      <ProgressBar.Output />
+      <ProgressBar.Track>
+        <ProgressBar.Fill />
+      </ProgressBar.Track>
+    </ProgressBar>
+  ),
   // A binding may be waiting for a later statement or the first user action.
   text: ({ props }) =>
     props.text === undefined ? null : (
@@ -315,94 +428,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       }
     />
   ),
-  button: ({ props, buildChild }) => {
-    const { controller, exactInputs } = useDisplay();
-    return (
-      <Button
-        disabled={controller.blocked || props.isValid === false}
-        style={{ flexGrow: props.weight }}
-        onClick={() => {
-          for (const input of exactInputs) {
-            if (
-              !input.validity.valid &&
-              input.getClientRects().length &&
-              !input.closest("[inert], [aria-hidden=true]")
-            ) {
-              input.reportValidity();
-              return;
-            }
-          }
-          void props.action();
-        }}
-        variant={
-          props.variant === "primary"
-            ? "primary"
-            : props.variant === "borderless"
-              ? "ghost"
-              : "tertiary"
-        }
-      >
-        {buildChild(props.child)}
-      </Button>
-    );
-  },
-  textField: ({ props }) => {
-    const id = useId();
-    const field = {
-      value: text(props.value ?? ""),
-      placeholder:
-        props.placeholder === undefined ? undefined : text(props.placeholder),
-      invalid: props.isValid === false,
-      "aria-describedby": props.validationErrors?.length ? id : undefined,
-    };
-    return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <FormField label={text(props.label)}>
-          {props.variant === "longText" ? (
-            <TextArea
-              {...field}
-              onChange={(event) => props.setValue(event.target.value)}
-            />
-          ) : (
-            <Input
-              {...field}
-              type={
-                props.variant === "obscured"
-                  ? "password"
-                  : props.variant === "number"
-                    ? "number"
-                    : "text"
-              }
-              onChange={(event) => props.setValue(event.target.value)}
-            />
-          )}
-        </FormField>
-        <FieldErrors id={id} errors={props.validationErrors} />
-      </div>
-    );
-  },
-  checkbox: ({ props }) => {
-    const id = useId();
-    const errors = props.validationErrors ?? [];
-    return (
-      <div style={{ ...fieldLayout, flexGrow: props.weight }}>
-        <FormField>
-          <Checkbox
-            checked={props.value === true}
-            onCheckedChange={props.setValue}
-          >
-            <Checkbox.Content aria-describedby={errors.length ? id : undefined}>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <Label>{text(props.label)}</Label>
-            </Checkbox.Content>
-          </Checkbox>
-        </FormField>
-        <FieldErrors id={id} errors={errors} />
-      </div>
-    );
-  },
+
   tabs: ({ props, buildChild }) => {
     const [value, setValue] = useState(0);
     const { t } = useDisplay();
@@ -451,124 +477,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       </>
     );
   },
-  slider: ({ props }) => {
-    const { exactInputs, t } = useDisplay();
-    const id = useId();
-    const min = props.min ?? 0;
-    const value = props.value ?? min;
-    const step = props.steps ? (props.max - min) / props.steps : "any";
-    const label =
-      props.label === undefined ? t("slider.label") : text(props.label);
-    const [edit, setEdit] = useState<{
-      text: string;
-      error?: "range" | "step";
-    }>();
-    const register = useCallback(
-      (input: HTMLInputElement | null) => {
-        if (!input) return;
-        exactInputs.add(input);
-        return () => {
-          exactInputs.delete(input);
-        };
-      },
-      [exactInputs],
-    );
-    const apply = (input: HTMLInputElement) => {
-      if (!input.validity.valid || !Number.isFinite(input.valueAsNumber))
-        return false;
-      props.setValue(input.valueAsNumber);
-      setEdit(undefined);
-      return true;
-    };
-    const issue = (input: HTMLInputElement) =>
-      input.validity.stepMismatch ? "step" : "range";
-    const revealError = (input: HTMLInputElement) => {
-      if (!input.validity.valid)
-        setEdit({ text: input.value, error: issue(input) });
-    };
-    const invalid = props.isValid === false;
-    const errors = props.validationErrors ?? [];
-    const describedBy =
-      [errors.length ? id : undefined, edit?.error ? `${id}-exact` : undefined]
-        .filter(Boolean)
-        .join(" ") || undefined;
-    return (
-      <div style={{ ...fieldLayout, maxWidth: "24rem" }}>
-        <FormGroup label={label}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "minmax(0, 1fr) minmax(0, min(40%, 8em))",
-              gap: token.space.s2,
-              alignItems: "center",
-            }}
-          >
-            <input
-              type="range"
-              aria-label={label}
-              min={min}
-              max={props.max}
-              step={step}
-              value={value}
-              aria-invalid={invalid || undefined}
-              aria-describedby={errors.length ? id : undefined}
-              style={{
-                width: "100%",
-                margin: 0,
-                accentColor: token.color.accent,
-              }}
-              onChange={(event) => apply(event.currentTarget)}
-            />
-            <Input
-              ref={register}
-              type="number"
-              aria-label={t("slider.exact", { label })}
-              aria-describedby={describedBy}
-              min={min}
-              max={props.max}
-              step={step}
-              required
-              value={edit?.text ?? value}
-              style={{ width: "100%", textAlign: "end" }}
-              onChange={(event) => {
-                const input = event.currentTarget;
-                if (apply(input)) return;
-                const text = input.value;
-                const error = issue(input);
-                setEdit((previous) => ({
-                  text,
-                  error: previous?.error && error,
-                }));
-              }}
-              onBlur={(event) => revealError(event.currentTarget)}
-              onInvalid={(event) => revealError(event.currentTarget)}
-              onKeyDown={(event) => {
-                if (
-                  !edit ||
-                  event.key !== "Escape" ||
-                  isImeKey(event.nativeEvent)
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                setEdit(undefined);
-              }}
-              aria-invalid={invalid || edit?.error !== undefined || undefined}
-            />
-          </div>
-        </FormGroup>
-        <FieldErrors id={id} errors={errors} />
-        {edit?.error && (
-          <FieldErrors
-            id={`${id}-exact`}
-            errors={[
-              t(`slider.invalid.${edit.error}`, { min, max: props.max }),
-            ]}
-          />
-        )}
-      </div>
-    );
-  },
+
   dataTable: ({ props, context }) => {
     const { t } = useDisplay();
     return displayRows(context, props.rows, (rows, indexLabel) => (
@@ -580,25 +489,20 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
           kind,
         }))}
         rows={rows}
+        keyField={props.keyField}
+        selected={props.selected}
+        onSelect={props.setSelected}
+        filter={props.filter}
         indexLabel={indexLabel}
         empty={t("data.empty")}
         missing={t("data.missing")}
       />
     ));
   },
-  barChart: ({ props, context }) => {
-    const { t } = useDisplay();
-    return displayRows(context, props.rows, (rows, indexLabel) => (
-      <BarChart
-        label={text(props.label)}
-        categoryField={props.categoryField}
-        valueField={props.valueField}
-        rows={rows}
-        indexLabel={indexLabel}
-        empty={t("data.empty")}
-      />
-    ));
-  },
+
+  barChart: chartRenderer("bar"),
+  lineChart: chartRenderer("line"),
+  sparkline: chartRenderer("sparkline"),
   evidence: ({ props, buildChild }) => {
     const location =
       props.location === undefined ? undefined : text(props.location);

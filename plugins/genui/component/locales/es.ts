@@ -2,6 +2,17 @@ export const es: Record<string, string> = {
   "block.invalid": "Esta interfaz no es válida. Se muestra su código fuente.",
   "block.incomplete":
     "Esta interfaz está incompleta. Se muestra su código fuente.",
+  "search.clear": "Borrar búsqueda",
+  "choice.label": "Opciones",
+  "choice.filter": "Filtrar opciones",
+  "date.label": "Fecha u hora",
+  "data.invalidKeys":
+    "Cada fila requiere una clave de texto única y no vacía para la selección.",
+  "image.view": "Ver imagen",
+  "image.zoomIn": "Acercar",
+  "image.zoomOut": "Alejar",
+  "image.fit": "Ajustar imagen",
+  "image.unavailable": "Imagen no disponible",
   "tabs.label": "Vistas",
   "dialog.close": "Cerrar",
   "interaction.running": "Esperando el resultado…",

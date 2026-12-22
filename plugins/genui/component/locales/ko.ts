@@ -1,6 +1,17 @@
 export const ko: Record<string, string> = {
   "block.invalid": "인터페이스 형식이 잘못되어 원문을 표시합니다.",
   "block.incomplete": "인터페이스 생성이 중단되어 원문을 표시합니다.",
+  "search.clear": "검색 지우기",
+  "choice.label": "선택 항목",
+  "choice.filter": "선택 항목 필터링",
+  "date.label": "날짜 또는 시간",
+  "data.invalidKeys":
+    "선택하려면 각 행에 비어 있지 않은 고유한 텍스트 키가 필요합니다.",
+  "image.view": "이미지 보기",
+  "image.zoomIn": "확대",
+  "image.zoomOut": "축소",
+  "image.fit": "창에 맞추기",
+  "image.unavailable": "이미지를 표시할 수 없습니다",
   "tabs.label": "보기",
   "dialog.close": "닫기",
   "interaction.running": "작업 결과를 기다리는 중…",
