@@ -103,6 +103,9 @@ original and cannot authorize a changed request under that key.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project
   the editor's committed replacement range. The draft, clipboard and
   undo history always use the underlying content.
+  Reading a conversation projects a multiline draft into one row without
+  scrolling the editor. Clicking the preview checks the displayed edit
+  target before restoring focus.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.
@@ -114,13 +117,19 @@ original and cannot authorize a changed request under that key.
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling.
+  The transcript paints before the header and composer so the pinned
+  prompt and remaining row count come from the same visible window.
+  Opening the reader preserves the selected entry without scrolling the
+  conversation. If a different entry arrives during reading, Oolong keeps
+  the current page across appends and snapshot replacements.
+  Centered readers keep search and pointer targets in that column.
   The rendered assistant view labels top-level `<language> render` fences
   as interactive blocks. Markdown source and machine output retain the
   complete answer.
-  It accepts navigation while a scan is pending and keeps a revealed
-  match in view on resize until the reader scrolls away. The terminal
-  reports the accepted result, selects the corresponding entry on
-  navigation and releases temporary folds when search ends.
+  Oolong accepts navigation while a scan is pending and keeps a revealed
+  match in view on resize until the reader scrolls away. The composer
+  border shows the current occurrence without replacing the Run status.
+  Navigation selects the matching entry. Ending search releases temporary folds.
   The [search bar](internal/delivery/terminal/find_bar.go)
   shares a layer with its opener so typed input and bracketed pastes
   reach the same editor even before the first paint. An Oolong focus
@@ -134,8 +143,11 @@ original and cannot authorize a changed request under that key.
   hidden view can receive new output without keeping a second transcript.
   While output is visible, new log deliveries replace the body of the same
   Oolong block. This preserves its scroll position even when multiple
-  deliveries arrive before the next frame. The streaming preview clips
-  rendered rows. It leaves the source available for search and the reader.
+  deliveries arrive before the next frame. Only streaming reasoning and
+  tool output default to a short tail. Replies start expanded.
+  The active status and live link use the same transcript entry. Runtime
+  snapshots supply the active duration and take precedence during recovery
+  and cancellation.
   The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses

@@ -2,6 +2,8 @@ package terminal
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
@@ -106,19 +108,44 @@ func (t *transcriptView) showPendingApprovals(interrupts []conversation.Interrup
 
 func (t *transcriptView) SealToolGroups() { t.sealToolGroup() }
 
-func (t *transcriptView) liveEntry() (*transcriptEntry, string) {
+func (t *transcriptView) liveEntry() *transcriptEntry {
 	var latest base.BlockID
-	label := "[live]"
 	for _, stream := range t.textStreams {
 		latest = max(latest, stream.id)
 	}
 	for _, tool := range t.tools {
-		if tool.id > latest {
-			latest = tool.id
-			label = "[" + countedNoun(len(t.tools), "tool") + "]"
+		latest = max(latest, tool.id)
+	}
+	return t.entries[latest]
+}
+
+func (t *transcriptView) liveActivity() string {
+	entry := t.liveEntry()
+	if entry == nil {
+		return statusWorking
+	}
+	label := statusWorking
+	switch block := entry.content.(type) {
+	case *markdownBlock:
+		label = "thinking"
+		if block.assistant {
+			label = "writing"
+		}
+	case *toolBlock:
+		for _, row := range slices.Backward(block.rows) {
+			if row.call.Status == conversation.ToolRunning {
+				label = strings.TrimSpace(row.call.Summary)
+				if label == "" {
+					label = "using " + row.label
+				}
+				break
+			}
 		}
 	}
-	return t.entries[latest], label
+	if !t.history.root(entry.origin.run) {
+		return "subagent · " + label
+	}
+	return label
 }
 
 func (t *transcriptView) present(block conversation.Block) ([]grid.Drawable, error) {

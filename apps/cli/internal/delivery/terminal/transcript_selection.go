@@ -19,7 +19,7 @@ const (
 	disclosureFixed entryDisclosure = iota
 	disclosureCollapsed
 	disclosureExpanded
-	// A streaming message follows the tail. A search temporarily requires all rows.
+	// Only reasoning follows a short tail. Search temporarily requires all rows.
 	disclosureStreaming
 	disclosureStreamingSearch
 	// Search releases only folds that it opened itself.

@@ -78,13 +78,15 @@ func (a *app) newShellView(version string) *shellView {
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
-			{Key: "header", Element: a.headerPanel()},
 			{Key: transcriptPaneKey, Element: s.pane.Element()},
 			{Key: "activity", Element: a.planPanel()},
 			{Key: "queue", Element: a.queuePanel()},
 			{Key: "status", Element: a.statusPanel()},
 			{Key: promptPaneKey, Element: a.prompt.Element()},
-			{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { a.prompt.drawHints(frame.View) }})},
+			{Element: a.hintPanel()},
+			// Paint after the transcript so the pinned question reflects this
+			// frame's wraps and scroll position, even on the first frame of a refresh.
+			{Key: "header", Element: a.headerPanel()},
 			{Element: a.turnSidebar()},
 			{Element: banner.element(a)},
 			{Element: a.prompt.historyPanel()},
@@ -103,7 +105,7 @@ func (a *app) newShellView(version string) *shellView {
 						return event.Result(event.FocusNext())
 					}
 				}
-				return scene.EventResult{}
+				return scrollFromMargin(event, s.transcript.content)
 			},
 		},
 		Layout: func(space image.Point, items []scene.Item) []image.Rectangle {
@@ -113,12 +115,31 @@ func (a *app) newShellView(version string) *shellView {
 	return s
 }
 
+func (a *app) hintPanel() scene.Element {
+	var guide scene.Snapshot[image.Rectangle]
+	return scene.NewElement(scene.ElementConfig{
+		Paint: func(frame scene.Frame) {
+			guide.Stage(frame, a.prompt.drawHints(frame.View))
+		},
+		Handle: func(event scene.Event) scene.EventResult {
+			mouse, ok := event.Input().(input.Mouse)
+			if ok && mouse.Presses(input.ButtonLeft) {
+				if area, shown := event.Read(&guide); shown && mouse.Pos.In(area) {
+					a.ShowShortcuts()
+					return event.Result(true)
+				}
+			}
+			return event.Result(false)
+		},
+	})
+}
+
 func (a *app) headerPanel() scene.Element {
 	var shown scene.Snapshot[entryOrigin]
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.header.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			turn := a.transcript.pinnedTurn()
+			turn := a.transcript.headerTurn
 			shown.Stage(frame, turn.origin)
 			a.header.draw(frame.View, turn)
 		},
@@ -158,7 +179,7 @@ func (a *app) planPanel() scene.Element {
 }
 
 // Constrain the whole workbench so the editor, search and reading column share
-// their margins. The full reader can still use the entire terminal.
+// their margins.
 func shellBounds(space image.Point) image.Rectangle {
 	gutters := min(4, max(0, space.X-compactShellColumns))
 	width := min(space.X-gutters, wideShellColumns)
@@ -167,13 +188,13 @@ func shellBounds(space image.Point) image.Rectangle {
 
 func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
 	const (
-		header = iota
-		chat
+		chat = iota
 		plan
 		queue
 		status
 		prompt
 		hints
+		header
 		sidebar
 		welcome
 		history
@@ -202,7 +223,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	if !finding && !density.usesMinimalPrompt() {
 		hintRows = 1 + gap
 	}
-	budget := space.Y - headerRows - queueRows - 1 - hintRows - gap - conversationMinRows
+	budget := space.Y - headerRows - queueRows - 1 - hintRows - 2*gap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
@@ -211,24 +232,27 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
 	}
 	slots := []layout.Slot{
-		header: {Size: layout.Fixed(headerRows)}, chat: {Size: layout.Flex(1)},
+		chat: {Size: layout.Flex(1)},
 		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
 		status: {Size: layout.Fixed(1)}, prompt: {Size: editor, Of: items[prompt].Element},
 		hints: {Size: layout.Fixed(hintRows)},
 	}
 	areas := make([]image.Rectangle, len(items))
-	copy(areas, (layout.Flow{Axis: layout.Down}).Rects(space, slots))
-	for i, area := range areas {
-		areas[i] = area.Add(bounds.Min)
+	areas[header] = grid.Area(bounds.Min.X, 0, space.X, headerRows)
+	body := bounds
+	body.Min.Y += headerRows
+	for i, area := range (layout.Flow{Axis: layout.Down}).Rects(body.Size(), slots) {
+		areas[i] = area.Add(body.Min)
 	}
 	areas[chat].Min.Y += gap
+	areas[chat].Max.Y -= gap
 	if hintRows > 0 {
 		areas[hints].Min.Y += gap
 	}
 	if wide {
 		body := areas[chat]
 		split := body.Max.X - max(30, body.Dx()/4)
-		areas[chat].Max.X = split - 2
+		areas[chat].Max.X = split - 1
 		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
 	}
 	if finding {

@@ -183,15 +183,18 @@ func displayWorkspace(value workspace.Workspace) string {
 	return path
 }
 
-func compactUsageLabel(usage conversation.Usage) string {
+func compactUsageLabel(usage conversation.Usage, glyphs kit.Glyphs) string {
 	var parts []string
 	if usage.Tokens.Input != "" {
-		parts = append(parts, "↑"+compactTokens(usage.Tokens.Input))
+		parts = append(parts, glyphs.Ascending+compactTokens(usage.Tokens.Input))
 	}
 	if usage.Tokens.Output != "" {
-		parts = append(parts, "↓"+compactTokens(usage.Tokens.Output))
+		parts = append(parts, glyphs.Descending+compactTokens(usage.Tokens.Output))
 	}
 	if !usage.Empty() && usage.Tokens.Completeness != protocol.UsageComplete {
+		if len(parts) == 0 {
+			return "usage " + string(usage.Tokens.Completeness)
+		}
 		parts = append(parts, string(usage.Tokens.Completeness))
 	}
 	return strings.Join(parts, "  ")
@@ -380,6 +383,27 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, glyphs: s.glyphs, doing: idleActivity, problem: s.problem}
 }
 
+func (a *app) liveOutputLabel(entry *transcriptEntry, room int) string {
+	key := firstKey(a.keys.application, showLiveOutput)
+	if !a.settings.UI.Mouse {
+		if key == "" {
+			return ""
+		}
+		return key + " live"
+	}
+	link := "[live]"
+	if _, tool := entry.content.(*toolBlock); tool {
+		link = "[" + countedNoun(len(a.transcript.tools), "tool") + "]"
+		if key != "" {
+			key += " live"
+		}
+	}
+	if key != "" && text.Width(key+" "+link) <= room {
+		return key + " " + link
+	}
+	return link
+}
+
 func (a *app) statusPanel() scene.Element {
 	type statusFrame struct {
 		session           *sessionContextLease
@@ -398,17 +422,23 @@ func (a *app) statusPanel() scene.Element {
 		Paint: func(frame scene.Frame) {
 			w, _ := frame.Size()
 			panel := statusFrame{session: a.lifecycle.state.context}
-			if a.settings.UI.Mouse && w >= 24 && canStop() {
-				const label = "[stop]"
-				panel.run, panel.condition = a.runs.conversation().RunID(), a.runs.conversation().CancelCondition()
-				panel.stop = grid.Area(w-len(label), 0, len(label), 1)
-				frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
-				w = panel.stop.Min.X - 2
-				if entry, link := a.transcript.liveEntry(); entry != nil && w >= len(link)+24 {
-					panel.entry = entry
-					panel.live = grid.Area(w-len(link), 0, len(link), 1)
-					frame.Text(panel.live.Min.X, 0, link, a.status.theme.Accent)
-					w = panel.live.Min.X - 2
+			current := a.runs.conversation()
+			if w >= 24 && current.Busy() && !a.prompts.parked() {
+				panel.run, panel.condition = current.RunID(), current.CancelCondition()
+				if a.settings.UI.Mouse && canStop() {
+					const label = "[stop]"
+					panel.stop = grid.Area(w-len(label), 0, len(label), 1)
+					frame.Text(panel.stop.Min.X, 0, label, a.status.theme.Danger)
+					w = panel.stop.Min.X - 2
+				}
+				if entry := a.transcript.liveEntry(); entry != nil {
+					link := a.liveOutputLabel(entry, w-24)
+					if size := text.Width(link); size > 0 && w >= size+24 {
+						panel.entry = entry
+						panel.live = grid.Area(w-size, 0, size, 1)
+						frame.Text(panel.live.Min.X, 0, link, a.status.theme.Accent)
+						w = panel.live.Min.X - 2
+					}
 				}
 			}
 			if running := a.shellPicker.running(); running > 0 {
@@ -441,12 +471,12 @@ func (a *app) statusPanel() scene.Element {
 			}
 			// A queued turn may have started since these buttons were drawn.
 			current := a.runs.conversation()
-			if canStop() && panel.run == current.RunID() && panel.condition == current.CancelCondition() {
+			if panel.run == current.RunID() && panel.condition == current.CancelCondition() {
 				switch {
-				case mouse.Pos.In(panel.stop):
+				case mouse.Pos.In(panel.stop) && canStop():
 					a.runs.cancel()
 				case mouse.Pos.In(panel.live):
-					if entry, _ := a.transcript.liveEntry(); entry == panel.entry {
+					if entry := a.transcript.liveEntry(); entry == panel.entry {
 						a.readEntry(entry, readerOutput)
 					}
 				}
@@ -472,7 +502,11 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 		space := width - status.Width() - 2
 		descendants := runningDescendantsLabel(s.glyphs, s.runningDescendants)
 		context := contextLabel(s.contextTokens)
-		right := joinStatusLabels(descendants, context, compactUsageLabel(s.usage))
+		var tokens string
+		if s.usage.Tokens.Input != "" || s.usage.Tokens.Output != "" {
+			tokens = compactUsageLabel(s.usage, s.glyphs)
+		}
+		right := joinStatusLabels(descendants, context, tokens)
 		if text.Width(right) > space {
 			right = joinStatusLabels(descendants, context)
 		}
@@ -510,7 +544,7 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 			left = ""
 		}
 	}
-	tokens, context := compactUsageLabel(s.usage), contextLabel(s.contextTokens)
+	tokens, context := compactUsageLabel(s.usage, s.glyphs), contextLabel(s.contextTokens)
 	var cost, elapsed string
 	if amount := s.usage.Tokens.Cost; amount != nil {
 		cost = amount.Currency + " " + amount.Amount
@@ -596,7 +630,9 @@ func modelLabel(options authoring.RunOptions) string {
 
 func (s *statusView) tick(elapsed time.Duration) {
 	s.status.Tick()
-	if elapsed >= time.Minute {
+	if elapsed == 0 {
+		s.elapsed = ""
+	} else if elapsed >= time.Minute {
 		s.elapsed = elapsed.Truncate(time.Second).String()
 	} else {
 		s.elapsed = fmt.Sprintf("%.1fs", elapsed.Seconds())

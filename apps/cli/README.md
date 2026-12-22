@@ -95,7 +95,8 @@ original cause and risk with the pending decision across restarts.
 The Workbench opens in the composer. The footer shows a few shortcuts for
 the current task. Start typing to see how to insert a newline or stash the
 draft. During a Run, the hints change to queueing, steering and cancellation
-when available. Open the full guide with `Ctrl+X` or `/shortcuts`.
+when available. Click **shortcuts** at the right of the footer, press
+`Ctrl+X` or use `/shortcuts` to open the full guide.
 Search the guide by key, action or area. Press `Enter` to show the chosen hint
 in the composer. Choosing a hint leaves the action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
@@ -135,8 +136,8 @@ With `NO_COLOR` set to a nonempty value, reverse video marks the selection.
 Older terminals can show only part of a compound emoji. Editing, copying
 from the composer and sending use the original text.
 
-Click the approval mode, model, attachment control, Multiline label or latest hint on
-the bottom edge of the composer to use that action.
+Click the approval mode, model, attachment control or Multiline label on
+the lower edge of the composer to use that action.
 Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
 `Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+Z` and `Cmd+Shift+Z` for select all, copy,
 cut, paste, undo and redo. `Cmd+Left` and `Cmd+Right` move to the start
@@ -157,7 +158,10 @@ Switching Sessions or quitting saves the main draft with its caret, selection
 and inline files. Reopen the same Session to continue editing. Within one
 terminal session, switching back to an unchanged draft also restores its
 undo and redo history. Restarting the CLI starts a new undo history.
-Pressing `Tab` to read the conversation keeps the draft selection in place.
+Press `Tab` to read the conversation. A multiline draft shrinks to a
+one-line preview with the start and end of the draft when space allows.
+Click the preview or press `Tab` again to resume with the caret and
+selection in place.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
@@ -223,13 +227,14 @@ An automatically discovered workspace file cannot bind voice input.
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the question, latest reply and tool
 call count for the highlighted turn, even when the reply is folded.
-When you scroll past a prompt, the header shows its first line. Click that
-line to return to the start of the turn.
+When a prompt scrolls out of view, its first line stays in the header,
+even while a reply is arriving. Click it to return to the start of the turn.
 On wide terminals the Workbench centers the conversation and composer in
 up to 160 columns. At 120 columns and 17 rows or more, the sidebar shows
 the plan and recent turns. Click a prompt to read it, or click the heading
 to search. Hide the sidebar with `F6` or `/sidebar` to give code and tables
-more room. The full reader uses the entire terminal.
+more room. In the full reader, rendered Markdown uses a centered column
+up to 120 cells wide. Markdown source, diffs and logs use the full width.
 Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. When the workspace has Git changes, click a
@@ -253,8 +258,14 @@ Undo either edit with `Ctrl+_`. The lower edge of the composer also offers
 actions for the selected entry. Quoting and reusing text are unavailable
 while a decision is parked.
 
-Sent prompts over six lines start folded. Streaming reasoning shows the
-latest five rows after wrapping. Expand the entry to read from the start.
+While you read the latest entry, it can keep growing on screen. If a
+different entry starts, the conversation holds your place. Press
+`Ctrl+End` to follow the new output.
+
+Sent prompts over six lines start folded. Replies start expanded so you
+can read earlier paragraphs as they arrive. Folding a reply keeps it
+folded when the Run ends. Streaming reasoning shows the latest five
+rows after wrapping. Expand the entry to read from the start.
 Reasoning folds on completion unless you are reading, searching or have
 chosen the fold state. The full reader and copy action include the entire entry.
 
@@ -314,7 +325,8 @@ arrives. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
-previous or next match. You can also click the controls below the query.
+previous or next match. With multiple results you can also click the
+controls below the query.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
 to the previous query and reading position without interrupting a Run.
 
@@ -323,15 +335,19 @@ move between matches and select the matching entry. Reopen search to edit
 the query. In the conversation, `Esc` or the clear control ends the search
 and restores folds you left untouched.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
-`Ctrl+End` resumes following the latest output. `Tab` returns to the composer.
+When you scroll up, the composer border shows how many rows are below the
+window, or **latest** when space is tight. Click it or press `Ctrl+End` to
+resume following the latest output. `Tab` returns to the composer.
 
 #### Full reader
 
 Open the matching entry with `v` to continue a search in the reader.
 Press `F9` (configurable as `keys.live-output`) or click `[live]` or the tool
 count beside `[stop]` to open the latest active entry without leaving your
-draft or moving the transcript selection. A running shell opens at the tail
-of its output. Use `r` to review its command and execution details.
+draft or moving the transcript selection. The status line shows the
+configured key beside the live entry when space allows. A running shell
+opens at the tail of its output. Use `r` to review its command and
+execution details.
 The reader follows incoming text and tool output. Scroll up to read earlier
 lines and see how many rows are below the window. Press `End` or click
 **follow** to resume. While text is selected,

@@ -71,8 +71,13 @@ func (s *streamFollower) follow() {
 				applyErr = s.runs.sessions.reconcileRunSnapshot(*committed, previews, "")
 			case update.Preview != nil && committed != nil:
 				delta := update.Preview
-				if delta.Channel == "stdout" || delta.Channel == "stderr" || acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
-					applyErr = s.runs.transcript().preview(*delta)
+				if delta.Channel != "stdout" && delta.Channel != "stderr" && !acceptsTextPreview(*committed, delta.RunID, delta.ItemID) {
+					return
+				}
+				applyErr = s.runs.transcript().preview(*delta)
+				if applyErr == nil && delta.Offset == "0" && s.runs.conversation().Phase() == conversation.Running {
+					active, _ := s.runs.conversation().CurrentRun()
+					s.runs.showRunProgress(active)
 				}
 			case update.PreviewEnd != nil && committed != nil:
 				if s.runs.transcript().hasPreview(update.PreviewEnd.PreviewID) {

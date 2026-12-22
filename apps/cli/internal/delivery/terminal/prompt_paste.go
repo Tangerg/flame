@@ -106,14 +106,21 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 		frame.PlaceCursor(x, 0, editor.CursorStyle())
 	}
 	if len(right) == 0 {
-		block := strings.TrimSpace(source[start:end])
-		first, _, _ := strings.Cut(block, "\n")
-		if last := strings.LastIndexByte(block, '\n'); last > len(first) {
-			first += " " + ellipsis + " " + block[last+1:]
-		}
-		right = text.Of(first, p.theme.Muted)
+		right = p.excerpt(source[start:end])
 	}
 	right.Truncate(max(width-x-2, 0), ellipsis).Draw(frame.View, x+2, 0)
+}
+
+func (p *promptView) excerpt(source string) text.Line {
+	first, rest, multi := strings.Cut(strings.TrimSpace(source), "\n")
+	if multi {
+		separator := p.box.Glyphs.Bullet
+		if last := strings.LastIndexByte(rest, '\n'); last >= 0 {
+			separator, rest = p.box.Glyphs.Ellipsis, rest[last+1:]
+		}
+		first += "  " + separator + "  " + rest
+	}
+	return text.Of(text.Printable(first), p.theme.Muted)
 }
 
 func (p *promptView) expandPaste() {

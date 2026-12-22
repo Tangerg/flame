@@ -51,6 +51,11 @@ func newUserMessageBlock(theme kit.Theme, glyphs kit.Glyphs, speaker string, blo
 		}
 		m.source += strings.Join(files, "\n")
 	}
+	if speaker == selfSpeaker {
+		m.accent.BG = m.surface.BG
+		theme.Text.BG = m.surface.BG
+		theme.Muted.BG = m.surface.BG
+	}
 	paragraph := kit.NewParagraph(m.source, theme.Text)
 	if speaker != selfSpeaker {
 		m.full = kit.Stack{

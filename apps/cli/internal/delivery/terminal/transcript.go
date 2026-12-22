@@ -29,6 +29,9 @@ type transcriptView struct {
 	scroll           *base.Scroll
 	selection        *base.Selection
 	pane             *scene.Group
+	reader           *readerSurface
+	headerTurn       turnChoice
+	rowsBelow        int
 	search           readingSearch
 	retain           int
 	details          bool
@@ -160,15 +163,31 @@ func (t *transcriptView) mount(pane *scene.Group) {
 	}
 }
 
+// The centered column leaves part of the terminal outside its pointer
+// targets. Let the same transcript consume wheel reports from that space.
+func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventResult {
+	mouse, ok := event.Input().(input.Mouse)
+	if ok && (mouse.Action == input.WheelUp || mouse.Action == input.WheelDown) {
+		return event.Result(content.Handle(mouse))
+	}
+	return event.Result(false)
+}
+
 func (t *transcriptView) Draw(frame scene.Frame) {
-	window := t.surface.Draw(frame)
+	width, height := frame.Size()
+	// Reserve the thumb's column even while following so paging never rewraps text.
+	if width > transcriptEntryInset {
+		width--
+	}
+	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, width, height)))
+	t.headerTurn = t.pinnedTurn(window)
+	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
-		_, height := frame.Size()
 		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
 			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme, Glyphs: t.glyphs}
-		if bar.Needed() {
-			bar.Draw(frame.View.Sub(grid.Area(0, 0, 1, height)))
-		}
+		bar.Glyphs.ScrollTrack = kit.CellGlyph{}
+		bar.Theme.Muted = t.theme.Subtle
+		bar.Draw(frame.View.Sub(grid.Area(width, 0, 1, height)))
 	}
 	t.paintSelectionMarker(window)
 }
@@ -190,7 +209,7 @@ func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {
 		style = t.theme.Accent
 	}
 	for row := visible.Min.Y; row < visible.Max.Y; row++ {
-		window.Body.Text(1, row, t.glyphs.Vertical.String(), style)
+		window.Body.Text(0, row, t.glyphs.Vertical.String(), style)
 	}
 }
 
@@ -205,7 +224,23 @@ func (t *transcriptView) Focus(has bool) {
 
 func (t *transcriptView) Focused() bool { return t.pane != nil && t.pane.Element().Focused() }
 
-func (t *transcriptView) keepsSelection() bool { return t.Focused() || !t.scroll.FollowingEnd() }
+func (t *transcriptView) keepsSelection() bool {
+	if t.Focused() || !t.scroll.FollowingEnd() {
+		return true
+	}
+	// The reader temporarily takes focus. Keep its selected entry across
+	// updates without changing whether the underlying viewport follows.
+	return t.reader != nil && t.reader.source != nil && t.reader.source == t.entries[t.selectedID()]
+}
+
+// Follow growth within the selected entry. Once another entry starts,
+// keep the current page so quote and copy still target visible content.
+func (t *transcriptView) holdPageForAppend() {
+	if t.scroll.FollowingEnd() && t.selectedID() != 0 {
+		top := t.scroll.Offset()
+		t.scroll.Reveal(top, top)
+	}
+}
 
 func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
@@ -374,7 +409,9 @@ func (t *transcriptView) place(entry *transcriptEntry, state transcriptEntryStat
 	if t.search.Query() != "" {
 		entry.searchFolds(true)
 	}
-	if !t.keepsSelection() {
+	if t.keepsSelection() {
+		t.holdPageForAppend()
+	} else {
 		t.content.ClearCurrent()
 	}
 	image, isImage := entry.content.(*inlineImage)

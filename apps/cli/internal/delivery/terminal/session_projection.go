@@ -123,17 +123,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 			r.execution.clock.carried != active.Usage.Duration {
 			r.execution.clock.start(active.Usage.Duration, time.Now())
 		}
-		if r.cancelPending() || r.queuedDispatchCanceling() {
-			r.status.active(statusCanceling)
-		} else {
-			r.status.active(runActivity(active, statusWorking))
-			if n := len(snapshot.Transcript); n > 0 {
-				block := snapshot.Transcript[n-1]
-				if block.Status == conversation.BlockStatusRunning {
-					r.noteBlockStarted(block.RunID, block)
-				}
-			}
-		}
+		r.showRunProgress(active)
 	case conversation.Waiting:
 		r.observeCurrentRunStatus()
 		if r.prompts.review == nil {

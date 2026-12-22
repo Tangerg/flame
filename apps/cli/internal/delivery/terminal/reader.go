@@ -329,8 +329,10 @@ func (r *readerPane) drawFooter(view grid.View, window base.TranscriptView, foot
 				label = fmt.Sprintf("match %d/%d", index+1, count)
 			}
 			add(searchTranscript, label)
-			add(nextMatch, "next")
-			add(previousMatch, "prev")
+			if !pending && count > 1 {
+				add(nextMatch, "next")
+				add(previousMatch, "prev")
+			}
 		}
 		if r.live && !r.scroll.FollowingEnd() {
 			add(base.ScrollBottom, "follow")

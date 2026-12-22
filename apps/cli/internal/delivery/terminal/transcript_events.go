@@ -135,9 +135,11 @@ func (t *transcriptView) begin(block conversation.Block) error {
 		return err
 	}
 	live := &liveText{document: document, block: newMarkdownBlock(t.theme, t.glyphs, t.look, speaker, block.Kind)}
-	live.block.details = disclosureStreaming
-	if t.search.Query() != "" {
-		live.block.details = disclosureStreamingSearch
+	if block.Kind == conversation.BlockReasoning {
+		live.block.details = disclosureStreaming
+		if t.search.Query() != "" {
+			live.block.details = disclosureStreamingSearch
+		}
 	}
 	if err := document.Append([]byte(block.Text)); err != nil {
 		return err

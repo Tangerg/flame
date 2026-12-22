@@ -24,18 +24,18 @@ func (t *transcriptView) userTurn(id base.BlockID) (*userMessageBlock, bool) {
 	return block, ok && t.history.root(entry.origin.run)
 }
 
-func (t *transcriptView) pinnedTurn() turnChoice {
-	if !t.scroll.FollowingEnd() {
-		first, _ := t.content.Visible()
-		for i := t.content.BlockIndex(first); i >= 0; i-- {
-			id := t.content.ItemAt(i).ID()
-			if user, ok := t.userTurn(id); ok {
-				top, _, found := t.content.Layout().Extent(id)
-				if found && top < t.content.Layout().StartRow()+t.scroll.Offset() {
-					return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
-				}
-				break
+func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
+	first, row, ok := window.Content.At(window.BodyFrom)
+	if !ok {
+		return turnChoice{}
+	}
+	for i := t.content.BlockIndex(first); i >= 0; i-- {
+		id := t.content.ItemAt(i).ID()
+		if user, ok := t.userTurn(id); ok {
+			if id != first || row > 0 {
+				return turnChoice{id: id, origin: t.entries[id].origin, source: user.source}
 			}
+			break
 		}
 	}
 	return turnChoice{}

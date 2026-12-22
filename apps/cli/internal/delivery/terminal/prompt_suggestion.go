@@ -57,6 +57,14 @@ func (p *promptView) drawEditor(frame scene.Frame) {
 		p.drawPaste(frame)
 		return
 	}
+	// A one-row editor would scroll the draft itself. Project a preview so
+	// returning from a reader restores the same viewport, selection and caret.
+	width, _ := frame.Size()
+	if p.transcript.Focused() && editor.HeightForWidth(width) > 1 {
+		p.draftPreview.Stage(frame, editor.Target())
+		p.excerpt(editor.Text()).Truncate(width, p.box.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+		return
+	}
 	editor.DrawWith(frame, p.theme.Look(p.box.Glyphs))
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {

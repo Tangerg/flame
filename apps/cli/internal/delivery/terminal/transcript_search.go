@@ -14,21 +14,13 @@ const clearSearch keymap.Action = "clear-search"
 
 type readingSearch struct {
 	base.TranscriptSearch
-	preview  *searchBookmark
-	folds    func(bool)
-	problem  error
-	feedback searchFeedback
+	preview *searchBookmark
+	folds   func(bool)
+	problem error
+	// Navigation can arrive before the scan. A rescan alone must not
+	// change the selected entry.
+	selectAfterScan bool
 }
-
-// Only an explicit navigation command should change the active entry.
-// A restored search reports its count without taking the reader's selection.
-type searchFeedback uint8
-
-const (
-	searchQuiet searchFeedback = iota
-	searchSummary
-	searchNavigate
-)
 
 // The editor previews results in the real transcript. Only the return point
 // survives cancellation, mapped by the same identities as the visible search.
@@ -63,7 +55,7 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 		return
 	}
 	s.preview = nil
-	s.problem, s.feedback = nil, searchSummary
+	s.problem, s.selectAfterScan = nil, false
 	s.Restore(content, before.state, before.targets)
 	if s.folds != nil {
 		s.folds(s.Query() != "")
@@ -75,7 +67,7 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 	if s.folds != nil && (s.Query() == "") != (query == "") {
 		s.folds(query != "")
 	}
-	s.problem, s.feedback = nil, searchQuiet
+	s.problem, s.selectAfterScan = nil, false
 	s.Find(content, query)
 }
 
@@ -156,10 +148,8 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 				notify("search cleared")
 			case view.search.problem != nil:
 				notify(fmt.Sprintf("search failed: %v", view.search.problem))
-			case view.search.Pending(view.content.Layout()):
-				view.search.feedback = searchNavigate
 			default:
-				p.reportMatches(view, true)
+				view.selectSearchMatch()
 			}
 		},
 	})
@@ -169,7 +159,6 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, ta
 func (p *liveSearch) find(query string) {
 	view := p.transcript()
 	view.search.begin(view.content, query)
-	p.config.notify("searching for " + query)
 }
 
 func (p *liveSearch) clear() {
@@ -184,40 +173,32 @@ func (p *liveSearch) step(delta int) {
 		p.config.notify("no active search matches")
 		return
 	}
-	if view.search.Pending(view.content.Layout()) {
-		view.search.feedback = searchNavigate
-		return
-	}
-	p.reportMatches(view, true)
+	view.selectSearchMatch()
 }
 
-func (p *liveSearch) reportMatches(view *transcriptView, navigate bool) {
-	projection := view.content.Layout()
-	total := view.content.MatchCount(projection)
-	label := fmt.Sprintf("%s for %q", matchCount(total), view.search.Query())
-	if index := view.content.CurrentMatch(projection); index >= 0 {
-		label += fmt.Sprintf(" · match %d/%d", index+1, total)
-		if navigate {
-			id, _ := view.currentMatchBlock()
-			view.content.SetCurrent(id)
-			view.selection.Clear()
-		}
+func (t *transcriptView) selectSearchMatch() {
+	if t.search.Pending(t.content.Layout()) {
+		t.search.selectAfterScan = true
+		return
 	}
-	p.config.notify(label)
+	if id, _ := t.currentMatchBlock(); id != 0 {
+		t.content.SetCurrent(id)
+		t.selection.Clear()
+	}
 }
 
 func (p *liveSearch) listen() {
 	view := p.transcript()
 	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
-		feedback := view.search.feedback
-		view.search.feedback = searchQuiet
+		navigate := update.Initial || view.search.selectAfterScan
+		view.search.selectAfterScan = false
 		if view.search.preview != nil {
 			return
 		}
 		if update.Err != nil {
 			p.config.notify(fmt.Sprintf("search failed: %v", update.Err))
-		} else if update.Initial || feedback != searchQuiet {
-			p.reportMatches(view, update.Initial || feedback == searchNavigate)
+		} else if navigate {
+			view.selectSearchMatch()
 		}
 	})
 }

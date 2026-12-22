@@ -424,9 +424,9 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	writeTerminalInput(t, session, "\x1fANCHOR")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "1/2", "ANCHOR first")
 	writeTerminalInput(t, session, "\r")
-	search := waitForVisibleTerminalText(t, session, "2 matches for", "ANCHOR first", "↓ next")
+	search := waitForVisibleTerminalText(t, session, "Find ANCHOR  1/2", "ANCHOR first", "↓ next", "completed")
 	clickTerminalLabel(t, session, search, "↓ next")
-	waitForVisibleTerminalText(t, session, "match 2/2", "ANCHOR second")
+	waitForVisibleTerminalText(t, session, "Find ANCHOR  2/2", "ANCHOR second", "completed")
 	writeTerminalInput(t, session, "\tv")
 	waitForVisibleTerminalText(t, session, "Reader", "match 2/2", "ANCHOR second")
 	writeTerminalInput(t, session, "q")
@@ -441,8 +441,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "Find in the live transcript", "1/3", "ANCHOR first")
 	writeTerminalInput(t, session, "\x1b[27u")
-	// The other client's run can settle over the transient command notice.
-	// The find bar reports the current occurrence from the displayed transcript.
+	// Cancel returns to the occurrence in the refreshed transcript.
 	waitForVisibleTerminalText(t, session, "Find ANCHOR  2/3", "ANCHOR second", "esc clear")
 	writeTerminalInput(t, session, "\x1bOR")
 	pinned := waitForVisibleTerminalText(t, session, "Find ANCHOR  3/3", "esc clear", "ANCHOR third", "↑ You  ANCHOR first", "ANCHOR second")
@@ -457,7 +456,7 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the live transcript")
 	// The next-match key can arrive before the initial scan has finished.
 	writeTerminalInput(t, session, "padding row\r\x1bOR")
-	search = waitForVisibleTerminalText(t, session, "match 2/44", "esc clear")
+	search = waitForVisibleTerminalText(t, session, "Find padding row  2/44", "esc clear")
 	clickTerminalLabel(t, session, search, "esc clear")
 	restored := waitForVisibleTerminalText(t, session, "search cleared", "46 lines", "ANCHOR third")
 	if strings.Contains(strings.Join(restored.Rows(), "\n"), "ANCHOR second") {

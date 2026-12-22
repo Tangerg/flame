@@ -2,12 +2,14 @@ package terminal
 
 import (
 	"context"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
@@ -72,10 +74,35 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
 	r.pane.confirmShell = cfg.confirmShell
 	layers := base.NewLayers(base.LayersConfig{Content: r.pane.Element()})
+	// Keep rendered prose, search and pointer targets in one reading column.
+	// Source, diffs and logs can use the full width of the terminal.
+	column := scene.NewGroup(scene.GroupConfig{
+		Element: scene.ElementConfig{
+			Paint: func(frame scene.Frame) {
+				frame.Fill(frame.Bounds(), grid.Style{})
+			},
+			Handle: func(event scene.Event) scene.EventResult {
+				if r.pane.find.bar.Alive() {
+					return event.Result(false)
+				}
+				return scrollFromMargin(event, r.pane.content)
+			},
+		},
+		Items: []scene.Item{{Element: layers.Element()}},
+		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+			var where layout.Placement
+			if r.pane.mode == readerRendered && r.source != nil {
+				if _, ok := r.source.content.(*markdownBlock); ok {
+					where.Width = wideShellColumns * 3 / 4
+				}
+			}
+			return []image.Rectangle{where.In(space)}
+		},
+	})
 	r.dialog = cfg.stack.dialog(kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",
-			Content: layers.Element(), Dismissed: r.releaseDocument,
+			Content: column.Element(), Dismissed: r.releaseDocument,
 			CloseRequest: r.pane.leave,
 		},
 		Scope:  cfg.theme.Scope(),
@@ -316,9 +343,6 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 		return
 	}
 	selected := a.transcript.entries[a.transcript.selectedID()] == entry
-	if selected && a.transcript.Focused() && a.transcript.scroll.FollowingEnd() {
-		a.transcript.revealSelected()
-	}
 	r := a.reader
 	r.open(nil, target.readerDocument())
 	r.pane.mode = mode

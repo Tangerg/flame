@@ -189,14 +189,16 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	width := shown.review.draw(frame.View, 0, theme, &shown.controls)
 	status, style := "", theme.Accent
 	view := content.Layout()
+	matches := 0
 	switch {
 	case search.Pending(view):
 		status = "Searching" + glyphs.Ellipsis
 	case search.problem != nil:
 		status, style = "Search failed · "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
-		if count := content.MatchCount(view); count > 0 {
-			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, count)
+		matches = content.MatchCount(view)
+		if matches > 0 {
+			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, matches)
 		} else {
 			status, style = "No matches", theme.Warning
 		}
@@ -216,8 +218,10 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme, glyphs kit.Glyp
 	}
 	add(base.Submit, "enter keep")
 	add(base.Cancel, "esc cancel")
-	add(previousMatch, glyphs.Ascending+" prev")
-	add(nextMatch, glyphs.Descending+" next")
+	if matches > 1 {
+		add(previousMatch, glyphs.Ascending+" prev")
+		add(nextMatch, glyphs.Descending+" next")
+	}
 	p.footer.Stage(frame, shown)
 }
 

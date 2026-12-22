@@ -41,10 +41,8 @@ func (c *promptComposer) stashPrompt() error {
 		return errors.New("the composer has no prompt to stash")
 	}
 	sessionID := c.session.current.ID
-	var stash workbench.Stash
 	err = c.commitAuthoring(func() error {
-		var err error
-		stash, err = c.workbench.StashDraft(sessionID, draft)
+		_, err := c.workbench.StashDraft(sessionID, draft)
 		return err
 	})
 	c.report(workbenchDraft, err)
@@ -52,7 +50,7 @@ func (c *promptComposer) stashPrompt() error {
 		return fmt.Errorf("stash session draft: %w", err)
 	}
 	c.replaceDraft(authoring.Message{})
-	c.flash(countedNoun(c.workbench.StashCount(), "stashed prompt") + " · " + stash.ID)
+	c.flash(countedNoun(c.workbench.StashCount(), "stashed prompt"))
 	return nil
 }
 
