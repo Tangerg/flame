@@ -26,6 +26,7 @@ const styles = stylex.create({
   },
   fieldBody: {
     display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
     alignContent: "start",
     gap: layout.labelGap,
     minWidth: 0,

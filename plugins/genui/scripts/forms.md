@@ -8,14 +8,21 @@ Reference the input IDs in a button check. `disabled` prevents editing and
 `visible` controls presentation. Both can be dynamic booleans. See
 `references/calculations.md` for conditional expressions.
 
+Use NumberField for a whole-number count such as seats or months. Supply a
+number and static nonnegative integer bounds. Use Slider for exploring a
+range and a number TextField bound to a string for exact decimal entry.
+ChoicePicker with mutually exclusive chips provides a segmented choice.
+
 ```a2ui render
-root = Column([regions, reminders, deadline, send])
+root = Column([regions, copies, reminders, deadline, send])
 $/draft/regions = ["north"]
+$/draft/copies = 1
 $/draft/reminders = true
 $/draft/date = "2026-08-14"
 regions = ChoicePicker("Regions", "multipleSelection", [{label:"North", value:"north"}, {label:"South", value:"south"}], $/draft/regions, "chips", true)
+copies = NumberField("Copies", $/draft/copies, 1, 10)
 reminders = Switch("Send reminders", $/draft/reminders)
 deadline = DateTimeInput($/draft/date, true, false, _, _, "Deadline", _, not($/draft/reminders))
-send = Button(caption, "primary", Event("followup", {message:"Plan this review", payload:{regions:$/draft/regions, reminders:$/draft/reminders, date:$/draft/date}}), ?areComponentsValid(["regions", "reminders", "deadline"], "Check review settings."))
+send = Button(caption, "primary", Event("followup", {message:"Plan this review", payload:{regions:$/draft/regions, copies:$/draft/copies, reminders:$/draft/reminders, date:$/draft/date}}), ?areComponentsValid(["regions", "copies", "reminders", "deadline"], "Check review settings."))
 caption = Text("Plan review")
 ```

@@ -30,7 +30,7 @@ a release covered by the fix for [GHSA-mrhx-c7xc-m3w5](https://github.com/adviso
 
 Retest the installed GenUI catalog and bounded Express admission when that
 dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/component/expressSurface.ts)
-and bounds the [surface graph and action context](../../plugins/genui/contracts/policy.ts)
+and bounds the [surface graph and action context](../../plugins/genui/contracts/capacity.ts)
 by size, node count and depth. Graph checks run after compilation.
 
 The Express stream in `@a2ui/agent@0.4.0` spends increasing time on long

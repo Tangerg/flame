@@ -47,6 +47,7 @@ export {
   type TextAreaProps,
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { NumberField, type NumberFieldProps } from "./number-field";
 export {
   Label,
   Description,

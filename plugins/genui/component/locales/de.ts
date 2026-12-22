@@ -2,6 +2,11 @@ export const de: Record<string, string> = {
   "block.invalid": "Diese Ansicht ist ungültig. Der Quelltext folgt unten.",
   "block.incomplete":
     "Diese Ansicht ist unvollständig. Der Quelltext folgt unten.",
+  "list.unfinished":
+    "Schließen Sie die Eingabe in dieser Liste ab, bevor Sie einen Eintrag verschieben oder löschen.",
+  "number.range": "Geben Sie eine ganze Zahl zwischen {{min}} und {{max}} ein.",
+  "number.decrease": "{{label}} verringern",
+  "number.increase": "{{label}} erhöhen",
   "search.clear": "Suche löschen",
   "choice.label": "Optionen",
   "choice.filter": "Optionen filtern",

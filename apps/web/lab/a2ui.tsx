@@ -7,7 +7,17 @@ import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { type ComponentContext, type ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
-import { review, monthly, sources, local, forms, numbers, scopes } from "./scenarios/genuiReport";
+import {
+  review,
+  monthly,
+  sources,
+  budget,
+  tasks,
+  local,
+  forms,
+  numbers,
+  scopes,
+} from "./scenarios/genuiReport";
 import { createLabEnvironment } from "./environment";
 import { failureSelection } from "./selection";
 import { unavailableComponentNotifications } from "@/test/unavailableNotifications";
@@ -35,6 +45,12 @@ const scenario = query.get("scenario");
 const examples: Record<string, string> = {
   sources,
   data: monthly,
+  budget,
+  tasks,
+  "invalid-list":
+    'root = Column([items, addRow])\n$/draft/items = []\nitems = List(_template($/draft/items, item))\nitem = TextField("Reserved key", $id)\naddRow = Button(name, _, append("/draft/items", {label:"Test"}))\nname = Text("Add")',
+  "invalid-keys":
+    'root = Button(name, _, remove("/draft/items", "a"))\n$/draft/items = [{id:"a"}, {id:"a"}]\nname = Text("Delete")',
   local,
   forms,
   numbers,

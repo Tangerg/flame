@@ -40,7 +40,7 @@ function createValidation() {
   return {
     root,
     nodes: computed(() => indexNodes(getValue(root))),
-    invalidEdits: signal<readonly { field: string }[]>([]),
+    invalidEdits: signal<readonly { field: string; scope: string }[]>([]),
   };
 }
 
@@ -68,13 +68,22 @@ export function bindFields(model: DataModel, node: ComponentNode) {
 // accepted value. Each editor owns just its own pending rejection.
 export function rejectEdit({ dataContext, componentModel }: ComponentContext) {
   const { invalidEdits } = form(dataContext.dataModel);
-  const edit = { field: fieldKey(componentModel.id, dataContext.path) };
+  const edit = {
+    field: fieldKey(componentModel.id, dataContext.path),
+    scope: dataContext.path,
+  };
   setValue(invalidEdits, [...peekValue(invalidEdits), edit]);
   return () =>
     setValue(
       invalidEdits,
       peekValue(invalidEdits).filter((item) => item !== edit),
     );
+}
+
+export function hasUnfinishedEdit(model: DataModel, list: string) {
+  return peekValue(form(model).invalidEdits).some(({ scope }) =>
+    scope.startsWith(list + "/"),
+  );
 }
 
 export const groupValidation = createFunctionImplementation(

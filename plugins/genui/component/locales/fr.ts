@@ -1,6 +1,11 @@
 export const fr: Record<string, string> = {
   "block.invalid": "Cette interface est invalide. Voici son code source.",
   "block.incomplete": "Cette interface est incomplète. Voici son code source.",
+  "list.unfinished":
+    "Terminez la saisie dans cette liste avant de déplacer ou de supprimer un élément.",
+  "number.range": "Saisissez un nombre entier entre {{min}} et {{max}}.",
+  "number.decrease": "Diminuer {{label}}",
+  "number.increase": "Augmenter {{label}}",
   "search.clear": "Effacer la recherche",
   "choice.label": "Options",
   "choice.filter": "Filtrer les options",

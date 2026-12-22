@@ -1,9 +1,32 @@
 import {
+  compareJSONNumbers,
   ExactNumber,
   isJSONNumber,
   projectNumber,
   type JSONNumber,
 } from "@frame/sdk/json";
+import { z } from "zod3";
+
+export const numericOperator = z.enum(["gt", "gte", "lt", "lte", "eq", "neq"]);
+
+export function compareQuantities(
+  a: unknown,
+  b: unknown,
+  op: z.infer<typeof numericOperator>,
+) {
+  const x = quantity(a);
+  const y = quantity(b);
+  if (x === undefined || y === undefined) return false;
+  const order = compareJSONNumbers(x, y);
+  return {
+    gt: order > 0,
+    gte: order >= 0,
+    lt: order < 0,
+    lte: order <= 0,
+    eq: order === 0,
+    neq: order !== 0,
+  }[op];
+}
 
 // TextField keeps its spelling while editing. Normalize only the comparison
 // operand, including forms such as .5 which are valid input but not JSON.

@@ -1,6 +1,11 @@
 export const ja: Record<string, string> = {
   "block.invalid": "画面の形式が正しくありません。元の内容を表示します。",
   "block.incomplete": "画面の生成が中断されました。元の内容を表示します。",
+  "list.unfinished":
+    "項目を移動または削除する前に、リストの入力を完了してください。",
+  "number.range": "{{min}} から {{max}} までの整数を入力してください。",
+  "number.decrease": "{{label}}を減らす",
+  "number.increase": "{{label}}を増やす",
   "search.clear": "検索をクリア",
   "choice.label": "選択肢",
   "choice.filter": "選択肢を絞り込む",

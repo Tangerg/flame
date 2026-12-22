@@ -1,6 +1,6 @@
 import type { SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
-import { isJSONObject, stringifyJSON } from "@frame/sdk/json";
+import { isJSONObject } from "@frame/sdk/json";
 import {
   CATALOG_ID,
   fieldNames,
@@ -8,94 +8,23 @@ import {
   trustedComponentApis,
 } from "./catalog.ts";
 import { actionPattern } from "./operations.ts";
-import { localActions } from "./functions.ts";
+import { draftListPath, listActions, localActions } from "./functions.ts";
+import { recordKeys } from "./records.ts";
 import { isDraftPath, OPERATION_RESULTS_PATH } from "./surfaceData.ts";
-
-export class InvalidInterface extends Error {
-  constructor(message: string, cause?: unknown) {
-    super(message, { cause });
-  }
-}
+import {
+  InvalidInterface,
+  limits,
+  validateStructure,
+  validateContentCapacity,
+} from "./capacity.ts";
 
 export const BUILTIN_ACTIONS = {
   followup: "followup",
   resetDraft: "resetDraft",
 } as const;
 
-export const limits = {
-  bytes: 512 * 1024,
-  horizontalSpace: 1024,
-  operations: 32,
-  jsonNodes: 20_000,
-  jsonDepth: 48,
-  followupBytes: 16 * 1024,
-};
-
-const encoder = new TextEncoder();
-
-export class ExpressSource {
-  #text = "";
-  #bytes = 0;
-  #spacing = 0;
-
-  get text() {
-    return this.#text;
-  }
-
-  extend(text: string) {
-    const previous = this.#text;
-    this.#text = text;
-    if (text.length > limits.bytes)
-      throw new InvalidInterface("interface exceeds content capacity");
-    const suffix = text.slice(previous.length);
-    this.#bytes += encoder.encode(suffix).byteLength;
-    // UTF-8 uses four bytes for a pair but three for each isolated half.
-    if (/^[\uDC00-\uDFFF]/.test(suffix) && /[\uD800-\uDBFF]$/.test(previous))
-      this.#bytes -= 2;
-    if (this.#bytes > limits.bytes)
-      throw new InvalidInterface("interface exceeds content capacity");
-
-    // The SDK scans horizontal gaps even in unwrapped input. Bound the work
-    // before each feed without rewriting whitespace in literal strings.
-    for (let i = 0; i < suffix.length; i++) {
-      this.#spacing =
-        suffix[i] === " " || suffix[i] === "\t" ? this.#spacing + 1 : 0;
-      if (this.#spacing > limits.horizontalSpace)
-        throw new InvalidInterface(
-          "interface exceeds horizontal spacing limit",
-        );
-    }
-    return suffix;
-  }
-}
-
-function validateStructure(value: unknown): void {
-  let nodes = 0;
-  function visit(item: unknown, depth: number) {
-    if (++nodes > limits.jsonNodes || depth > limits.jsonDepth)
-      throw new InvalidInterface("interface exceeds structural capacity");
-    if (Array.isArray(item)) item.forEach((child) => visit(child, depth + 1));
-    else if (isJSONObject(item))
-      Object.values(item).forEach((child) => visit(child, depth + 1));
-  }
-  visit(value, 0);
-}
-
-export function validateContentCapacity(value: unknown): void {
-  validateStructure(value);
-  let content: string;
-  try {
-    content = stringifyJSON(value);
-  } catch (cause) {
-    if (cause instanceof TypeError || cause instanceof SyntaxError)
-      throw new InvalidInterface("interface requires exact JSON values", cause);
-    throw cause;
-  }
-  if (encoder.encode(content).byteLength > limits.bytes)
-    throw new InvalidInterface("interface exceeds content capacity");
-}
-
 const writes = new Set(localActions.map((action) => action.name));
+const listWrites = new Set(listActions.map((action) => action.name));
 
 export function externalAction(action: unknown) {
   if (!isJSONObject(action) || !isJSONObject(action.event)) return;
@@ -144,39 +73,87 @@ function admitExpressions(
     admitExpressions(item, surface, write, groupAllowed);
 }
 
-// Templates can be shared by read-only and editable lists. Verify each reachable
-// scope independently, even when the list is empty at admission.
+function listTargets(surface: SurfaceModel) {
+  const targets = new Set<string>();
+  for (const { properties } of surface.componentsModel.values) {
+    const fn = properties.action?.functionCall;
+    if (!fn || !listWrites.has(fn["@call"] ?? fn.call)) continue;
+    const path = draftListPath.safeParse(fn.args?.path);
+    if (!path.success)
+      throw new InvalidInterface(
+        "list operations require a top-level draft list",
+      );
+    if (targets.has(path.data)) continue;
+    const items = surface.dataModel.get<unknown>(path.data);
+    if (!Array.isArray(items) || !recordKeys(items, "id"))
+      throw new InvalidInterface("editable lists require unique string ids");
+    targets.add(path.data);
+  }
+  return targets;
+}
+
+// A reused template can be reached from different scopes, even through
+// an empty list. A keyed list owns its structure and its immutable ids.
 function admitBindings(surface: SurfaceModel) {
   const graph = surface.componentsModel;
+  const targets = listTargets(surface);
+  type Scope = "readonly" | "draft" | "keyed";
   const visited = new Set<string>();
-  function visit(id: string, insideDraft: boolean) {
+  function visit(id: string, scope: Scope) {
     const component = graph.get(id);
     if (!component) return;
-    const key = JSON.stringify([id, insideDraft]);
+    const key = JSON.stringify([id, scope]);
     if (visited.has(key)) return;
     visited.add(key);
     const props = component.properties;
-    const writable = (path: string) =>
-      path.startsWith("/") ? isDraftPath(path) : insideDraft;
     function check(path: unknown) {
-      if (typeof path !== "string" || !path || !writable(path))
-        throw new InvalidInterface("editable values must bind below /draft");
+      if (typeof path !== "string" || !path || path === ".")
+        throw new InvalidInterface("expected an editable field");
+      if (path.startsWith("/")) {
+        if (!isDraftPath(path))
+          throw new InvalidInterface("editable values must bind below /draft");
+        if (targets.has(path.split("/", 3).join("/")))
+          throw new InvalidInterface(
+            "edit keyed items through a list template",
+          );
+      } else if (
+        scope === "readonly" ||
+        (scope === "keyed" && path.split("/")[0] === "id")
+      ) {
+        throw new InvalidInterface("expected an editable draft field");
+      }
     }
     if (fieldNames.has(component.type)) check(props.value?.["@path"]);
-    if (props.keyField !== undefined || props.selected !== undefined) {
-      if (!props.keyField)
-        throw new InvalidInterface("selection requires a row key");
-      check(props.selected?.["@path"]);
-    }
-    if (props.action?.functionCall) check(props.action.functionCall.args?.path);
+    if (props.selection !== undefined) check(props.selection.value?.["@path"]);
+    const fn = props.action?.functionCall;
+    if (fn && !listWrites.has(fn["@call"] ?? fn.call)) check(fn.args?.path);
     const template = props.children;
-    const scope =
-      isJSONObject(template) && typeof template.path === "string"
-        ? writable(template.path)
-        : insideDraft;
+    if (isJSONObject(template) && typeof template.path === "string") {
+      const path = template.path;
+      if (path.includes("//") || path.endsWith("/"))
+        throw new InvalidInterface("expected a canonical template path");
+      if (path.startsWith("/")) {
+        const list = path.split("/", 3).join("/");
+        if (targets.has(list) && path !== list)
+          throw new InvalidInterface(
+            "bind nested lists relative to a keyed item",
+          );
+        scope = targets.has(path)
+          ? "keyed"
+          : isDraftPath(path)
+            ? "draft"
+            : "readonly";
+      } else if (path !== "." && scope === "keyed") scope = "draft";
+    }
     for (const child of graph.getChildIds(id)) visit(child, scope);
   }
-  visit(surface.rootId, false);
+  visit(surface.rootId, "readonly");
+  return targets;
+}
+
+export interface SurfaceBindings {
+  keyedLists: ReadonlySet<string>;
+  operations?: ReadonlySet<string>;
 }
 
 // Only a sealed graph can authorize edits and actions. Previews have the
@@ -184,7 +161,7 @@ function admitBindings(surface: SurfaceModel) {
 export function admitSurface(
   surfaces: ReadonlyMap<string, SurfaceModel>,
   closed: boolean,
-) {
+): SurfaceBindings | undefined {
   const surface = surfaces.values().next().value;
   if (surfaces.size > 1 || (closed && !surface))
     throw new InvalidInterface("expected one surface per block");
@@ -217,6 +194,11 @@ export function admitSurface(
   let followup = false;
   for (const { type, properties } of components) {
     if (
+      type === trustedComponentApis.numberField.name &&
+      properties.min > properties.max
+    )
+      throw new InvalidInterface("minimum count must not exceed maximum");
+    if (
       type === trustedComponentApis.dateTimeInput.name &&
       !properties.enableDate &&
       !properties.enableTime
@@ -244,8 +226,10 @@ export function admitSurface(
       );
     }
   }
-  admitBindings(surface);
   if (operations.size > limits.operations)
     throw new InvalidInterface("too many operations");
-  return followup || operations.size ? operations : undefined;
+  return {
+    keyedLists: admitBindings(surface),
+    operations: followup || operations.size ? operations : undefined,
+  };
 }

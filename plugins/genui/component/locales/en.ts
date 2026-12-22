@@ -2,6 +2,11 @@ export const en: Record<string, string> = {
   "block.invalid": "This interface is invalid. Its source is shown below.",
   "block.incomplete":
     "This interface was interrupted. Its source is shown below.",
+  "list.unfinished":
+    "Finish editing this list before moving or removing an item.",
+  "number.range": "Enter a whole number from {{min}} to {{max}}.",
+  "number.decrease": "Decrease {{label}}",
+  "number.increase": "Increase {{label}}",
   "search.clear": "Clear search",
   "choice.label": "Options",
   "choice.filter": "Filter options",

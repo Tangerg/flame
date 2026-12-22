@@ -28,21 +28,82 @@ resetCaption = Text("Reset review")
 `;
 }
 
-export const monthly = `root = Column([search, parameter, table, chart, line, summary, source, submit])
-$/data/excerpt = "January: 6,731 more records."
-$/data/months = [{month: "2026-01", change: "6731"}, {month: "2026-02", change: "-4970"}, {month:"2026-03",change:"8260"}, {month:"2026-04",change:""}, {month:"2026-05",change:"10120"}]
+export const monthly = `root = Column([parameter, query, metrics, table, chart, detail, submit, line])
+$/data/months = [{month:"2026-01",change:"6731"}, {month:"2026-02",change:"-4970"}, {month:"2026-03",change:"8260"}, {month:"2026-04",change:""}, {month:"2026-05",change:"10120"}]
 $/draft/threshold = 7500
 $/draft/search = ""
 $/draft/month = ""
-search = Search("Filter months", $/draft/search)
-table = DataTable("Changes by month", [{field: "month", label: "Month", kind: "rowHeader"}, {field: "change", label: "Change (records)", kind: "quantity"}], $/data/months, "month", $/draft/month, $/draft/search)
-chart = BarChart("Monthly change (records)", "month", "change", $/data/months, "month", $/draft/month, $/draft/search, $/draft/threshold)
-line = LineChart("Monthly trend", "month", "change", $/data/months, "month", $/draft/month, $/draft/search, $/draft/threshold)
-summary = Sparkline("Full period", "month", "change", $/data/months)
-source = Evidence("January activity log", "Revision 1 · page 2 · line 4", $/data/excerpt)
 parameter = Slider("Alert threshold (records)", 0, 20000, $/draft/threshold, 20000)
-submit = Button(caption, _, Event("followup", {message: "Review this threshold", payload: {threshold: $/draft/threshold, month: $/draft/month}}), ?areComponentsValid(["parameter"], "Check the alert threshold."))
-caption = Text("Review threshold")
+query = Search("Filter months", $/draft/search)
+hits = filter(search($/data/months, $/draft/search), "change", "gte", $/draft/threshold)
+choice = {field:"month", value:$/draft/month}
+current = lookup(hits, choice)
+metrics = Grid([count, total, average], 3)
+count = Metric("Matching months", aggregate(hits, "count"))
+total = Metric("Total change", aggregate(hits, "sum", "change"), "records")
+average = Metric("Average change", round(aggregate(hits, "avg", "change"), 1), "records")
+table = DataTable("Matching changes", [{field:"month", label:"Month", kind:"rowHeader"}, {field:"change", label:"Change (records)", kind:"quantity"}], hits, choice)
+chart = BarChart("Largest changes first", "month", "change", sort(hits, "change", "desc", "quantity"), choice)
+detail = Facts([{label:"Selected month", value:get(current, "month")}, {label:"Change (records)", value:get(current, "change")}], required(current))
+submit = Button(caption, _, Event("followup", {message:"Review this month", payload:{threshold:$/draft/threshold, month:get(current,"month")}}), _, not(areComponentsValid(["parameter"])), _, ?required(current, "Select a matching month."))
+caption = Text("Review selected month")
+line = LineChart("Full period, including months below the threshold", "month", "change", $/data/months, _, $/draft/threshold)
+`;
+
+export const tasks = `root = Column([status, items, controls, statusFilter, remaining, finished])
+$/draft/tasks = [{id:"usage",label:"Check usage",done:true},{id:"budget",label:"Confirm budget",done:false}]
+$/draft/display = ["pending","done"]
+doneCount = aggregate($/draft/tasks, "count", "done")
+status = Metric("Completed", doneCount)
+items = List(_template($/draft/tasks, task))
+task = Column([editor, commands])
+editor = Row([done, name])
+name = TextField("Task", $label)
+done = CheckBox("Completed", $done)
+commands = ButtonGroup([up, down, removeTask], "Reorder tasks")
+up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), _, equals(@index(), 0))
+upLabel = Text("Move up")
+down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), _, compare(@index(), subtract(aggregate($/draft/tasks,"count"), 1), "gte"))
+downLabel = Text("Move down")
+removeTask = Button(delLabel, "borderless", remove("/draft/tasks", $id))
+delLabel = Text("Delete")
+controls = ButtonGroup([addTask, reset], "Edit tasks")
+addTask = Button(addLabel, _, append("/draft/tasks", {label:"New task", done:false}))
+addLabel = Text("Add task")
+reset = Button(resetLabel, "borderless", Event("resetDraft"))
+resetLabel = Text("Reset tasks")
+statusFilter = ChoicePicker("Show task summaries", "multipleSelection", [{label:"Pending",value:"pending"},{label:"Completed",value:"done"}], $/draft/display, "chips")
+columns = [{field:"label",label:"Task",kind:"rowHeader"}]
+remaining = DataTable("Pending", columns, filter($/draft/tasks, "done", "is", false), _, contains($/draft/display, "pending"))
+finished = DataTable("Completed", columns, filter($/draft/tasks, "done", "is", true), _, contains($/draft/display, "done"))
+`;
+
+export const budget = `root = Column([total, items, commands, largest])
+$/draft/costs = [{id:"hosting",label:"Hosting",amount:"80",months:3}, {id:"storage",label:"Storage",amount:"20",months:6}]
+projection = aggregate($/draft/costs, "sum", "amount", "months")
+total = Metric("Projected cost", projection, "USD")
+items = List(_template($/draft/costs, cost))
+cost = Card(fields)
+fields = Column([title, inputs, breakdown, actions])
+inputs = Grid([amount, months], 2)
+title = TextField("Item", $label)
+amount = TextField("Monthly cost (USD)", $amount, _, "number", ?numeric($amount, 0, _, "Enter a nonnegative amount."))
+months = NumberField("Months", $months, 1, 12)
+itemCost = multiply($amount, $months)
+breakdown = Grid([subtotal, share], 2)
+subtotal = Metric("Subtotal", itemCost, "USD")
+share = Metric("Share of budget", round(multiply(divide(itemCost, projection), 100), 1), "%")
+actions = ButtonGroup([up, drop], "Edit item")
+up = Button(upLabel, "borderless", move("/draft/costs", $id, "up"), _, equals(@index(), 0))
+upLabel = Text("Move up")
+drop = Button(dropLabel, "borderless", remove("/draft/costs", $id))
+dropLabel = Text("Remove item")
+commands = ButtonGroup([addItem, reset], "Edit budget")
+addItem = Button(addLabel, _, append("/draft/costs", {label:"New item", amount:"0", months:1}))
+addLabel = Text("Add item")
+reset = Button(resetLabel, "borderless", Event("resetDraft"))
+resetLabel = Text("Reset budget")
+largest = DataTable("Top two monthly costs", [{field:"label",label:"Item",kind:"rowHeader"},{field:"amount",label:"Monthly cost (USD)",kind:"quantity"}], slice(sort($/draft/costs, "amount", "desc", "quantity"), 0, 2))
 `;
 
 export const sources = `root = Column([table, chart])

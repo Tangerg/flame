@@ -7,6 +7,7 @@ import type { InteractionController } from "./interactionController";
 
 export const CatalogDisplay = createContext<{
   controller?: InteractionController;
+  keyedLists?: ReadonlySet<string>;
   t: Translate;
 } | null>(null);
 export function useDisplay() {

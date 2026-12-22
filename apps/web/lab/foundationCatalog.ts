@@ -164,6 +164,23 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "number-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Number field", "zh-CN": "数字输入 NumberField" },
+    summary: {
+      en: "Type a count or step through the range with buttons and arrow keys.",
+      "zh-CN": "直接输入数量，或用按钮、方向键在范围内增减。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/number-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled, views.invalid],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({ default: module.NumberFieldExample })),
+  },
+  {
     id: "slider",
     kind: "component",
     panel: "foundation",

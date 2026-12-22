@@ -14,9 +14,9 @@ import { displayCatalog } from "./renderingCatalog";
 import {
   BUILTIN_ACTIONS,
   admitSurface,
-  ExpressSource,
-  InvalidInterface,
+  type SurfaceBindings,
 } from "../contracts/policy";
+import { ExpressSource, InvalidInterface } from "../contracts/capacity";
 
 const parser = new ExpressParser(displayCatalog);
 
@@ -45,13 +45,13 @@ export class ExpressSurface {
   #initial: unknown;
   readonly #source = new ExpressSource();
   #invalid = false;
-  #operations?: ReadonlySet<string>;
+  #bindings?: SurfaceBindings;
 
   get surface() {
     return this.#processor.model.surfacesMap.values().next().value;
   }
-  get operationIds() {
-    return this.#operations;
+  get bindings() {
+    return this.#bindings;
   }
   get invalid() {
     return this.#invalid;
@@ -72,10 +72,7 @@ export class ExpressSurface {
         this.#stream.close();
         this.#stream = undefined;
       }
-      this.#operations = admitSurface(
-        this.#processor.model.surfacesMap,
-        closed,
-      );
+      this.#bindings = admitSurface(this.#processor.model.surfacesMap, closed);
       const surface = this.surface;
       if (!closed || !surface) return;
       this.#initial = captureJSONInput(surface.dataModel.get("/draft") ?? {});

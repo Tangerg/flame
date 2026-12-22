@@ -1,55 +1,70 @@
-# Comparisons and evidence
+# Explore records
 
-Bind a table and chart to the same rows. Give quantities a unit, preserve
-exact decimals as strings and keep missing observations distinct from zero.
-Use row-relative field paths such as `measurement/value`. Give each view a
-useful label. Search is covered in `references/forms.md`. For two known
-observations in metres the linked views can share a single filter.
+Keep source records in `$/data` and user choices in `$/draft`. Give a shared
+expression or selection a name and reference it from all linked components in
+one block. Express expands these names into bindings. Never initialize a data
+path with a function or copy a result back into the draft.
+
+Use a threshold for highlighting. Use `filter` when a condition determines
+which rows are included. Derive changing conclusions and metrics from that
+same set. Search is in `references/forms.md`, metrics and arithmetic are in
+`references/calculations.md`.
 
 ```a2ui render
-root = Column([search, table, chart, trend])
-$/draft/search = ""
-$/draft/selected = ""
-search = Search("Find a site", $/draft/search)
-$/data/sites = [{site: "North", distance: "421.50"}, {site: "South", distance: "310.00"}]
-table = DataTable("Routes", [{field: "site", label: "Site", kind: "rowHeader"}, {field: "distance", label: "Distance (m)", kind: "quantity"}], $/data/sites, "site", $/draft/selected, $/draft/search)
-chart = BarChart("Distance (m)", "site", "distance", $/data/sites, "site", $/draft/selected, $/draft/search)
-trend = LineChart("Distance by stop (m)", "site", "distance", $/data/sites, "site", $/draft/selected, $/draft/search)
+root = Column([query, minimum, count, table, chart, detail, send])
+$/data/sites = [{site:"North", distance:"421.50"}, {site:"South", distance:"310.00"}]
+$/draft/query = ""
+$/draft/min = 300
+$/draft/site = ""
+query = Search("Find a site", $/draft/query)
+minimum = Slider("Minimum distance (m)", 0, 500, $/draft/min, 500)
+matches = filter(search($/data/sites, $/draft/query), "distance", "gte", $/draft/min)
+selection = {field:"site", value:$/draft/site}
+current = lookup(matches, selection)
+count = Metric("Matching sites", aggregate(matches, "count"))
+table = DataTable("Routes", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection)
+chart = BarChart("Distance (m)", "site", "distance", matches, selection)
+detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",value:get(current,"distance")}], required(current))
+send = Button(caption, _, Event("followup", {message:"Compare this route", payload:{site:get(current,"site")}}), ?required(current, "Select a matching site."))
+caption = Text("Compare selected route")
 ```
 
-Use `Evidence` for a verified quotation with a real source title and a
-location the reader can find. Cite the original source in surrounding
-Markdown. Separate interpretation from quoted text. Never invent figures,
-quotes or locations. Only values actually returned by a user-triggered
-action can populate `$/data/operations`.
-
-Give each row a unique nonempty string key. Use the same key field,
-selection binding and filter for all linked views. Selection is optional.
-Table sort leaves source order and original row indices intact. The filter
-matches any text or scalar value in a row. Filtering preserves selection.
-A hidden selection remains in the draft until the user changes or clears it.
-Include the selection in an action only if the user expects to send it. Chart thresholds highlight
-values at or above the supplied number. Use LineChart for ordered points,
-Sparkline for a compact trend, and BarChart for signed comparisons.
+- Use a unique nonempty string field for selection. Omit selection entirely
+  on a read-only view. Filtering preserves the key until changed or cleared.
+  For actions on visible records, use `lookup` against those rows, gate the
+  button with `?required` and send only the intended fields of that record.
+  A missing or ambiguous record stops an action that uses the lookup.
+- Use row-relative fields such as `measurement/value`. Keep identifiers and
+  exact decimals as strings. Give quantities a unit. Missing values differ
+  from zero. Use `is` for exact equality, `in` with selected choices, and
+  `gt`, `gte`, `lt`, `lte`, `eq`, `neq` for numeric comparisons.
+- For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
+  Compute totals before slicing unless the question concerns only the subset.
+  Sorting a table header changes only its presentation. Keep time series in
+  chronological order. Use LineChart for ordered points, Sparkline for a
+  compact trend and BarChart for signed comparisons.
+- Use Evidence for a verified quotation with a real source title and location.
+  Cite it in Markdown. Never invent figures, quotes or locations. Only results
+  of user-triggered operations can populate `$/data/operations`.
 
 ## Common Component Properties
 
 Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - categoryField: A JSON Pointer within each row, such as measurement/value.
-  - filter: Case-insensitive text filter for these rows.
-  - keyField: Unique, stable string field for selection. Required with selected.
   - label: Represents a string
-  - rows: Ordered records. Missing values leave gaps.
-  - selected: Selected row key bound below /draft. Requires keyField.
-  - threshold: Highlight values at or above this number or exact decimal string.
-  - valueField: A JSON Pointer within each row, such as measurement/value.
+  - selection: Map with keys:
+    * field - Unique, nonempty string key within each record.
+    * value - The selected key. Bind below /draft in a view.
   - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
 
 ## Positional Component Signatures
 
 Use these exact positional signatures to instantiate components. Do not output property keys:
-• BarChart(label, categoryField (static), valueField (static), rows, keyField? (static), selected?, filter?, threshold?, visible?)
-• DataTable(label, columns (static), rows, keyField? (static), selected?, filter?, visible?)
+• BarChart(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
+  - categoryField: A JSON Pointer within each row, such as measurement/value.
+  - valueField: A JSON Pointer within each row, such as measurement/value.
+  - rows: Ordered records. Missing values leave gaps.
+  - threshold: Highlight values at or above this number or exact decimal string.
+• DataTable(label, columns (static), rows, selection? (static), visible?)
   - columns: List of maps with keys:
     * field - A JSON Pointer within each row, such as measurement/value.
     * label - Represents a string
@@ -60,12 +75,33 @@ Use these exact positional signatures to instantiate components. Do not output p
   - location: Where to find the excerpt in the cited source, including its revision when available.
   - excerpt: Text quoted from the source.
   - child: An optional child, such as a button for a declared query.
-• LineChart(label, categoryField (static), valueField (static), rows, keyField? (static), selected?, filter?, threshold?, visible?)
-• Sparkline(label, categoryField (static), valueField (static), rows, keyField? (static), selected?, filter?, threshold?, visible?)
+• Facts(entries (static), visible?)
+  - entries: Labeled scalar values for a record detail.
+    List of maps keys:
+    * label - Represents a string
+    * value - A value that can be a literal, a path, or a function call returning any type.
+• LineChart(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
+  - categoryField: A JSON Pointer within each row, such as measurement/value.
+  - valueField: A JSON Pointer within each row, such as measurement/value.
+  - rows: Ordered records. Missing values leave gaps.
+  - threshold: Highlight values at or above this number or exact decimal string.
+• Sparkline(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
+  - categoryField: A JSON Pointer within each row, such as measurement/value.
+  - valueField: A JSON Pointer within each row, such as measurement/value.
+  - rows: Ordered records. Missing values leave gaps.
+  - threshold: Highlight values at or above this number or exact decimal string.
 
 ## Positional Function Signatures
 
 Use these exact positional signatures to instantiate check rules or logic functions:
+• contains(items, value)
+  - Description: Check whether the array contains the exact value.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+  - value: A value that can be a literal, a path, or a function call returning any type.
+• filter(items, field, op, value)
+  - Description: Match a field by exact value (is), choice membership (in), or numeric comparison.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+  - value: A value that can be a literal, a path, or a function call returning any type.
 • formatCurrency(value, currency, decimals?, grouping?)
   - Description: Formats a number as a currency string.
   - value: The monetary amount.
@@ -92,3 +128,20 @@ Examples:
 - 'HH:mm' -> '14:30' (Military)
 - 'h:mm a' -> '2:30 PM'
 - 'EEEE, d MMMM' -> 'Friday, 16 January'
+• get(record, field)
+  - Description: Read a row-relative field, or null if the record or field is missing.
+• lookup(items, selection)
+  - Description: Resolve the unique selected record within these rows. Missing selections block actions using them.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+• search(items, query)
+  - Description: Match text in any field, ignoring case. An empty query keeps every row.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+  - query: Represents a string
+• slice(items, start, end?)
+  - Description: Zero-based nonnegative start, exclusive end. Slice after sorting for top results.
+  - items: A value that can be a literal, a path, or a function call returning any type.
+  - start: Represents a value that can be either a literal number, a path to a number in the data model, or a function call returning a number.
+  - end: Represents a value that can be either a literal number, a path to a number in the data model, or a function call returning a number.
+• sort(items, field, direction, kind)
+  - Description: Stable order. Use quantity for numbers or exact decimals. Missing values sort last.
+  - items: A value that can be a literal, a path, or a function call returning any type.

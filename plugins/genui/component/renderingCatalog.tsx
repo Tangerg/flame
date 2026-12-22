@@ -12,7 +12,8 @@ import {
   type ComponentContext as A2uiContext,
   type ResolvedChildRef,
 } from "@a2ui/web_core";
-import { DataBindingSchema } from "@a2ui/web_core/v1_0";
+import { sourcePath, valueText } from "../contracts/records";
+import { isDraftPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
   ArrowRight,
@@ -35,6 +36,7 @@ import {
   Chip,
   Disclosure,
   EvidenceImage,
+  Facts,
   Icon,
   imageSizeFromBase64,
   Label,
@@ -77,19 +79,44 @@ const icons = {
   star: Star,
 };
 
-function children(
+// A2UI binds templates by position. When another record takes that
+// position it must not inherit the old control's browser state or focus.
+function DraftItem({
+  path,
+  children,
+}: {
+  path: string;
+  children: React.ReactNode;
+}) {
+  const surface = useA2uiSurface();
+  if (!surface) throw new Error("genui: missing list surface");
+  const id = useSignalValue(surface.dataModel.getSignal(path + "/id"));
+  return (
+    <Fragment key={typeof id === "string" ? id : undefined}>
+      {children}
+    </Fragment>
+  );
+}
+
+function useChildren(
   refs: readonly (string | ResolvedChildRef)[],
   build: (id: string, basePath?: string) => React.ReactNode,
 ) {
-  return refs.map((ref) => (
-    <Fragment
-      key={
-        typeof ref === "string" ? ref : JSON.stringify([ref.id, ref.basePath])
-      }
-    >
-      {typeof ref === "string" ? build(ref) : build(ref.id, ref.basePath)}
-    </Fragment>
-  ));
+  const { keyedLists } = useDisplay();
+  return refs.map((ref) => {
+    if (typeof ref === "string")
+      return <Fragment key={ref}>{build(ref)}</Fragment>;
+    const key = JSON.stringify([ref.id, ref.basePath]);
+    const child = build(ref.id, ref.basePath);
+    const path = ref.basePath;
+    return path && keyedLists?.has(path.slice(0, path.lastIndexOf("/"))) ? (
+      <DraftItem key={key} path={path}>
+        {child}
+      </DraftItem>
+    ) : (
+      <Fragment key={key}>{child}</Fragment>
+    );
+  });
 }
 const inlineElements = ["p", "strong", "em", "code", "del", "br"];
 function InlineParagraph({ children }: { children?: React.ReactNode }) {
@@ -142,32 +169,42 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
 
 type RenderRows = (view: RowView) => React.ReactNode;
 
-function DirectRows({
-  data,
-  path,
-  options,
-  render,
+function SourcedRows({
+  context,
+  resolved,
+  rows,
+  children,
 }: {
-  data: A2uiContext["dataContext"];
-  path: string;
-  options: LinkedRows;
-  render: RenderRows;
+  context: A2uiContext;
+  resolved: string;
+  rows: unknown;
+  children: (
+    records: unknown,
+    original?: ReadonlyMap<unknown, number>,
+    indexLabel?: string,
+  ) => React.ReactNode;
 }) {
-  // A nested draft write may mutate a record shared by two binding snapshots.
-  // Read the collection signal so that nested writes still refresh every view.
-  const resolved = data.resolvePath(path);
-  const rows = useSignalValue(data.dataModel.getSignal(resolved));
+  const { dataContext, componentModel } = context;
+  const source = useSignalValue(dataContext.dataModel.getSignal(resolved));
   const [inspecting, inspect] = useState(false);
   const { t } = useDisplay();
   const binding = useInteractions(inspecting)?.sourceOf(resolved);
+  const expression = componentModel.properties.rows;
+  const derived = expression?.["@call"] !== undefined;
+  // React props contain copies. Resolve against the SDK's current records
+  // for source identity and for in-place edits of nested draft fields.
+  const records = !derived
+    ? source
+    : inspecting || isDraftPath(resolved)
+      ? dataContext.resolveDynamicValue(expression)
+      : rows;
+  const original =
+    inspecting && derived && Array.isArray(source)
+      ? new Map(source.map((record, index) => [record, index]))
+      : undefined;
   return (
     <>
-      <RowResults
-        data={rows}
-        options={options}
-        render={render}
-        indexLabel={inspecting ? t("data.index") : undefined}
-      />
+      {children(records, original, inspecting ? t("data.index") : undefined)}
       <ToggleButton
         size="sm"
         variant="ghost"
@@ -200,33 +237,45 @@ function DirectRows({
 }
 
 function displayRows(
-  { componentModel, dataContext }: A2uiContext,
-  props: LinkedRows,
+  context: A2uiContext,
+  { rows, selection }: LinkedRows,
   render: RenderRows,
 ) {
-  const selection = componentModel.properties.selected?.["@path"];
-  const options = {
-    ...props,
-    selection:
-      typeof selection === "string"
-        ? dataContext.dataModel.getSignal(dataContext.resolvePath(selection))
-        : undefined,
-  };
-  const binding = DataBindingSchema.safeParse(componentModel.properties.rows);
-  if (binding.success) {
-    const path = binding.data["@path"] ?? binding.data.path;
-    if (path !== undefined) {
-      return (
-        <DirectRows
-          data={dataContext}
-          path={path}
-          options={options}
-          render={render}
-        />
-      );
-    }
+  const { dataContext, componentModel } = context;
+  const { properties } = componentModel;
+  const selected = properties.selection?.value?.["@path"];
+  const signal =
+    typeof selected === "string"
+      ? dataContext.dataModel.getSignal(dataContext.resolvePath(selected))
+      : undefined;
+  const path = sourcePath(properties.rows);
+  function show(
+    data: unknown,
+    original?: ReadonlyMap<unknown, number>,
+    indexLabel?: string,
+  ) {
+    return (
+      <RowResults
+        data={data}
+        selection={selection}
+        signal={signal}
+        original={original}
+        indexLabel={indexLabel}
+        render={render}
+      />
+    );
   }
-  return <RowResults data={options.rows} options={options} render={render} />;
+  return path === undefined ? (
+    show(rows)
+  ) : (
+    <SourcedRows
+      context={context}
+      resolved={dataContext.resolvePath(path)}
+      rows={rows}
+    >
+      {show}
+    </SourcedRows>
+  );
 }
 
 function chartRenderer(kind: ChartKind): Renderers["barChart"] {
@@ -254,7 +303,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         gap: token.space.s3,
       }}
     >
-      {children(props.children, buildChild)}
+      {useChildren(props.children, buildChild)}
     </div>
   ),
   disclosure: ({ props, buildChild }) => (
@@ -333,16 +382,14 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       aria-label={text(props.label)}
       style={{ flexWrap: "wrap" }}
     >
-      {children(props.children, buildChild)}
+      {useChildren(props.children, buildChild)}
     </ButtonGroup>
   ),
   metric: ({ props }) => (
     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
       <Metadata>{text(props.label)}</Metadata>
       <MetricValue>
-        {typeof props.value === "string" || typeof props.value === "number"
-          ? String(props.value)
-          : "—"}
+        {valueText(props.value) ?? "—"}
         {props.unit && " " + text(props.unit)}
       </MetricValue>
     </div>
@@ -391,7 +438,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         minWidth: 0,
       }}
     >
-      {children(props.children, buildChild)}
+      {useChildren(props.children, buildChild)}
     </div>
   ),
   column: ({ props, buildChild }) => (
@@ -406,7 +453,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         minWidth: 0,
       }}
     >
-      {children(props.children, buildChild)}
+      {useChildren(props.children, buildChild)}
     </div>
   ),
   list: ({ props, buildChild }) => (
@@ -420,7 +467,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         minWidth: 0,
       }}
     >
-      {children(props.children, buildChild)}
+      {useChildren(props.children, buildChild)}
     </div>
   ),
   card: ({ props, buildChild }) => (
@@ -520,6 +567,14 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
   barChart: chartRenderer("bar"),
   lineChart: chartRenderer("line"),
   sparkline: chartRenderer("sparkline"),
+  facts: ({ props }) => (
+    <Facts
+      values={props.entries.map(({ label, value }) => [
+        text(label),
+        valueText(value) ?? "—",
+      ])}
+    />
+  ),
   evidence: ({ props, buildChild }) => {
     const location =
       props.location === undefined ? undefined : text(props.location);
