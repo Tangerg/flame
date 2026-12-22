@@ -11,7 +11,7 @@ same set. Search is in `references/forms.md`, metrics and arithmetic are in
 `references/calculations.md`.
 
 ```a2ui render
-root = Column([query, minimum, count, table, chart, detail, send])
+root = Column([query, minimum, count, table, detail, send])
 $/data/sites = [{site:"North", distance:"421.50"}, {site:"South", distance:"310.00"}]
 $/draft/query = ""
 $/draft/min = 300
@@ -23,7 +23,6 @@ selection = {field:"site", value:$/draft/site}
 current = lookup(matches, selection)
 count = Metric("Matching sites", aggregate(matches, "count"))
 table = DataTable("Routes", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection)
-chart = BarChart("Distance (m)", "site", "distance", matches, selection)
 detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",value:get(current,"distance")}], required(current))
 send = Button(caption, _, Event("followup", {message:"Compare this route", payload:{site:get(current,"site")}}), ?required(current, "Select a matching site."))
 caption = Text("Compare selected route")
@@ -41,8 +40,8 @@ caption = Text("Compare selected route")
 - For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
   Compute totals before slicing unless the question concerns only the subset.
   Sorting a table header changes only its presentation. Keep time series in
-  chronological order. Use LineChart for ordered points, Sparkline for a
-  compact trend and BarChart for signed comparisons.
+  chronological order. See `references/visualization.md` to plot the same
+  rows and share a selection.
 - Use Evidence for a verified quotation with a real source title and location.
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.
@@ -50,26 +49,21 @@ caption = Text("Compare selected route")
 ## Common Component Properties
 
 Properties shared across components (listed in component signatures below when supported; component-specific notes override these):
-  - label: Represents a string
-  - selection: Map with keys:
-    * field - Unique, nonempty string key within each record.
-    * value - The selected key. Bind below /draft in a view.
   - visible: A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).
 
 ## Positional Component Signatures
 
 Use these exact positional signatures to instantiate components. Do not output property keys:
-• BarChart(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
-  - categoryField: A JSON Pointer within each row, such as measurement/value.
-  - valueField: A JSON Pointer within each row, such as measurement/value.
-  - rows: Ordered records. Missing values leave gaps.
-  - threshold: Highlight values at or above this number or exact decimal string.
 • DataTable(label, columns (static), rows, selection? (static), visible?)
+  - label: Represents a string
   - columns: List of maps with keys:
     * field - A JSON Pointer within each row, such as measurement/value.
     * label - Represents a string
     * kind - Use rowHeader for the row identity, or quantity for numbers and exact decimal strings. Name the quantity's unit in the label.
   - rows: An array of records or a binding to rows in the data model.
+  - selection: Map with keys:
+    * field - Unique, nonempty string key within each record.
+    * value - The selected key. Bind below /draft in a view.
 • Evidence(title, location, excerpt, child? (static), visible?)
   - title: Represents a string
   - location: Where to find the excerpt in the cited source, including its revision when available.
@@ -80,16 +74,6 @@ Use these exact positional signatures to instantiate components. Do not output p
     List of maps keys:
     * label - Represents a string
     * value - A value that can be a literal, a path, or a function call returning any type.
-• LineChart(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
-  - categoryField: A JSON Pointer within each row, such as measurement/value.
-  - valueField: A JSON Pointer within each row, such as measurement/value.
-  - rows: Ordered records. Missing values leave gaps.
-  - threshold: Highlight values at or above this number or exact decimal string.
-• Sparkline(label, categoryField (static), valueField (static), rows, selection? (static), threshold?, visible?)
-  - categoryField: A JSON Pointer within each row, such as measurement/value.
-  - valueField: A JSON Pointer within each row, such as measurement/value.
-  - rows: Ordered records. Missing values leave gaps.
-  - threshold: Highlight values at or above this number or exact decimal string.
 
 ## Positional Function Signatures
 

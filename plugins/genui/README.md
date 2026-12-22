@@ -23,8 +23,7 @@ The plugin ships [flame-genui](package/skills/flame-genui/SKILL.md).
 The selected Skills provider contributes its description to the Run's
 directory. The model loads instructions with `load_skill` and optional
 [examples](package/skills/flame-genui/references) with `read_skill_resource`.
-Edit the [instructions](scripts/instructions.md), the forms, data, layout
-and calculation examples in [scripts](scripts), and the [catalog](contracts/catalog.ts).
+Edit the [instructions](scripts/instructions.md), the topic examples in [scripts](scripts), and the [catalog](contracts/catalog.ts).
 The main Skill carries the common signatures. Each task page adds its own
 signatures with the SDK's Express prompt generator. The action guide is
 maintained directly in [references](package/skills/flame-genui/references/actions.md).
@@ -57,8 +56,9 @@ the 512 KiB source limit and allows up to 1,024 consecutive spaces or tabs
 across chunks, including in string literals. Exceeding either limit shows
 the unmodified source. On close, the plugin checks the complete
 graph, records the initial draft and enables local interactions. Controls
-write under `/draft`. Source data lives under `/data`. Display-only and
-local blocks never connect to the Runtime. External actions connect only
+write under `/draft`. Source data lives under `/data`. Local calculations,
+plots, diagrams and revisions never read Runtime state.
+Recorded images resolve only after completion. External actions connect only
 after the answer completes. Only recorded command references require a
 command subscription. Rendering and replay never invoke actions.
 
@@ -105,8 +105,8 @@ These are Flame catalog entries on the published SDK. A future official
 replacement must retain draft isolation and user activation.
 
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
-The Image component accepts inline raster data only.
-Only the chart renderer emits geometry. Generated text cannot run script.
+Only the shared Plot and Diagram renderers draw geometry. Generated text
+cannot run scripts or supply HTML, CSS, SVG paths or resource URLs.
 
 ## Exploring data
 
@@ -133,13 +133,36 @@ Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
 Counting an empty list yields zero.
 
+## Visual explanations
+
+- [Visualization](scripts/visualization.md) describes Plot and Sparkline.
+  Series share a unit, rows, an axis and an optional key. Numeric and time
+  axes sort by position in the plot only. Calendar dates are UTC. Instants
+  require a time zone. The table preserves the original values and exposes
+  the same choice as the plot. Source inspection exposes original indices.
+- [Diagram](scripts/diagram.md) binds logical coordinates, emphasis and labels
+  with the SDK. A selectable shape needs a unique key and a description.
+  Only the selection can write, through its draft binding.
+- [Comparison](scripts/comparison.md) covers Diff and Image. Diff calculates
+  changes locally. Selecting a version or copying it never edits a file.
+- Image resolves the requested one-based image from the latest preceding
+  user input with images (`input:1`), assistant output with images
+  (`output:1`), or successful named tool (`tool:capture:1`). Only applied
+  input and settled items in the originating Session, history and Run are
+  eligible. For tools the recorded portable content must include inline
+  media bytes. The component reads recorded evidence through the captured
+  client, including deferred bodies. Replaying an answer may reread evidence
+  but never calls a tool. Accepted raster types are PNG, JPEG and WebP.
+  Both the encoded image bytes and decoded RGBA size are limited to 64 MiB.
+  Invalid or unavailable images leave the description in the answer.
+
 ## Migration and verification
 
-Version 7 publishes catalog v4. A selection object replaces separate key
-and selected arguments. Move text filters into `search` on the rows.
-Rebuild the Host with the shared NumberField, plugin and Skill together.
-New signatures and write constraints apply to rendered blocks. Historical text stays
-unchanged. Blocks rejected by the current catalog show source. No previous
+Version 8 publishes catalog v5. Replace the old single-series bar and line
+constructors with Plot and supply a series array. Use recorded image
+references instead of inline data URLs. Rebuild the Host, plugin and Skill
+together. Updated signatures and write constraints apply to rendered
+blocks. Historical text stays unchanged. Blocks rejected by the current catalog show source. No previous
 catalog, action aliases or storage migration are included.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
@@ -148,6 +171,7 @@ the `genui-report` conversation and `/lab/a2ui.html` in the
 [UI lab](../../apps/web/lab/README.md). The latter accepts `scenario=stream`,
 `local`, `forms`, `validation`, `numbers`, `scopes`, `data`, `sources`,
 `tasks`, `budget`, `invalid-list`, `invalid-keys`, `interrupted`,
-`invalid`, `invalid-action`, `invalid-template`, `invalid-date`
-or `invalid-secret`. Check native
+`invalid`, `invalid-action`, `invalid-template`, `invalid-date`,
+`invalid-secret`, `plot`, `intervals`, `precision`, `diagram`, `comparison`, `images`,
+`invalid-diagram` or `invalid-axis`. Check native
 selection, IME and focus in the actual Host under production CSP.

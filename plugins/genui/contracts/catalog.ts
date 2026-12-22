@@ -30,7 +30,7 @@ import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v4";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v5";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -73,21 +73,44 @@ const DataTableApi = {
     })
     .strict(),
 };
-const chart = z
+const axis = z.enum(["category", "number", "time"]);
+const level = z.union([DynamicNumberSchema, z.string()]);
+const series = z
   .object({
     label: DynamicStringSchema,
-    categoryField: rowField,
-    valueField: rowField,
+    field: rowField,
+  })
+  .strict();
+const plot = z
+  .object({
+    label: DynamicStringSchema,
+    xField: rowField,
+    series: z
+      .array(
+        z.union([
+          series.extend({ kind: z.enum(["line", "area", "bar", "point"]) }),
+          series.extend({ kind: z.literal("range"), endField: rowField }),
+        ]),
+      )
+      .min(1)
+      .max(5)
+      .describe("Shared units. A range spans field to endField."),
     rows: DynamicValueSchema.describe(
-      "Ordered records. Missing values leave gaps.",
+      "Records with gaps for missing quantities.",
     ),
-    selection,
-    threshold: z
-      .union([DynamicNumberSchema, z.string()])
+    axis: axis
       .optional()
       .describe(
-        "Highlight values at or above this number or exact decimal string.",
+        "Category order, proportional number, or ISO dates and instants.",
       ),
+    selection,
+    threshold: level
+      .optional()
+      .describe("Reference rule. Highlight values at or above this level."),
+    band: z
+      .object({ from: level, to: level, label: DynamicStringSchema })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -127,6 +150,59 @@ function control<Shape extends z.ZodRawShape>(api: {
 
 const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
 const label = DynamicStringSchema;
+const point = z
+  .object({ x: DynamicNumberSchema, y: DynamicNumberSchema })
+  .strict();
+const mark = point.extend({
+  tone: tone.optional(),
+  emphasis: DynamicBooleanSchema.optional(),
+  key: z.string().trim().min(1).optional(),
+  label: label.optional(),
+});
+const diagram = z
+  .object({
+    label,
+    width: z.number().positive().finite(),
+    height: z.number().positive().finite(),
+    shapes: z
+      .array(
+        z.union([
+          mark.extend({ kind: z.literal("point") }),
+          mark.extend({
+            kind: z.enum(["line", "arrow"]),
+            x2: DynamicNumberSchema,
+            y2: DynamicNumberSchema,
+          }),
+          mark.extend({
+            kind: z.literal("rect"),
+            width: DynamicNumberSchema,
+            height: DynamicNumberSchema,
+          }),
+          mark.extend({ kind: z.literal("circle"), r: DynamicNumberSchema }),
+          mark.extend({
+            kind: z.literal("arc"),
+            r: DynamicNumberSchema,
+            start: DynamicNumberSchema,
+            end: DynamicNumberSchema,
+          }),
+          mark.omit({ x: true, y: true }).extend({
+            kind: z.literal("polyline"),
+            points: z.array(point).min(2),
+          }),
+          mark.extend({
+            kind: z.literal("label"),
+            text: label,
+            align: z.enum(["start", "middle", "end"]).optional(),
+          }),
+        ]),
+      )
+      .min(1)
+      .describe(
+        "Logical coordinates, y increases down. Use clockwise degrees for arcs.",
+      ),
+    selection: selectionSchema.pick({ value: true }).optional(),
+  })
+  .strict();
 const message = z
   .object({ text: DynamicStringSchema, tone: tone.optional() })
   .strict();
@@ -217,9 +293,36 @@ export const trustedComponentApis = {
   tabs: view(TabsApi),
   dialog: view(DialogApi),
   dataTable: view(DataTableApi),
-  barChart: view({ name: "BarChart", schema: chart }),
-  lineChart: view({ name: "LineChart", schema: chart }),
-  sparkline: view({ name: "Sparkline", schema: chart }),
+  plot: view({ name: "Plot", schema: plot }),
+  sparkline: view({
+    name: "Sparkline",
+    schema: z
+      .object({
+        label,
+        xField: rowField,
+        valueField: rowField,
+        rows: plot.shape.rows,
+        selection,
+        threshold: plot.shape.threshold,
+      })
+      .strict(),
+  }),
+  diff: view({
+    name: "Diff",
+    schema: z
+      .object({
+        label,
+        original: DynamicStringSchema,
+        revised: DynamicStringSchema,
+        language: z
+          .string()
+          .regex(/^[a-zA-Z0-9_+-]+$/)
+          .optional()
+          .describe("File extension for code. Omit for prose."),
+      })
+      .strict(),
+  }),
+  diagram: view({ name: "Diagram", schema: diagram }),
   facts: view({
     name: "Facts",
     schema: z
@@ -251,14 +354,14 @@ export const trustedComponentApis = {
   }),
   image: view({
     name: ImageApi.name,
-    schema: ImageApi.schema
-      .pick({ url: true, description: true })
-      .required({ description: true })
-      .extend({
-        url: DynamicStringSchema.describe(
-          "Inline base64 PNG, JPEG or WebP data URL. No external URLs.",
+    schema: z
+      .object({
+        source: DynamicStringSchema.describe(
+          "Recorded image in this run: input:1, output:1 or tool:name:1.",
         ),
-      }),
+        description: ImageApi.schema.shape.description.unwrap(),
+      })
+      .strict(),
   }),
   badge: view({ name: "Badge", schema: message }),
   banner: view({

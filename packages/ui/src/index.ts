@@ -177,6 +177,10 @@ export {
   trackHorizontalScroll,
 } from "./scroll-region";
 export { ScrollFrame } from "./scroll-frame";
+export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
+export { TextDiff, type TextDiffProps } from "./text-diff";
+export { Plot, type PlotProps } from "./plot";
+export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
 export { ComparisonCell, ComparisonTable } from "./comparison-table";
 export { useFieldVisibility } from "./field-visibility";
 export {

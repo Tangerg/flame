@@ -32,9 +32,7 @@ Read `references/calculations.md` for comparisons, totals and other draft
 actions. Use the same binding for a value everywhere it appears. Use
 `Event("resetDraft")` to restore the entire initial draft.
 
-Keep icon names literal and give icon-only controls a label. Use Image
-only with existing inline raster data and a meaningful description.
-External images, scripts, arbitrary SVG and links as actions are unavailable.
+Keep icon names literal and give icon-only controls a label. See `references/comparison.md` for recorded images.
 
 ## Common Component Properties
 
@@ -64,9 +62,6 @@ Use these exact positional signatures to instantiate components. Do not output p
 • Icon(name (static), label?, visible?)
   - name: Must be one of: 'add', 'arrowBack', 'arrowForward', 'calendarToday', 'check', 'close', 'delete', 'edit', 'favorite', 'home', 'refresh', 'search', 'star'
   - label: Represents a string
-• Image(url, description, visible?)
-  - url: Inline base64 PNG, JPEG or WebP data URL. No external URLs.
-  - description: Accessibility text for the image.
 • List(children, direction? (static), align? (static), weight? (static), visible?)
   - children: Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list.
   - direction: The direction in which the list items are laid out. Must be one of: 'vertical', 'horizontal'

@@ -41,7 +41,7 @@ function generate(catalog) {
   return new SkillGenerator(new ExpressFormat([catalog])).generateCatalogSkill({
     name: "flame-genui",
     description:
-      "Use A2UI Express for interactive forms, adjustable estimates, editable lists, data exploration, comparisons and evidence in an answer.",
+      "Use A2UI Express for interactive forms, adjustable estimates, editable lists, plots, diagrams, revisions and image comparisons in an answer.",
     includeExamples: false,
   });
 }
@@ -109,7 +109,7 @@ const pages = {
     ["dateEquals", "dateIsBefore", "dateIsBeforeOrEqual", "email", "regex"],
   ),
   data: section(
-    ["dataTable", "barChart", "lineChart", "sparkline", "facts", "evidence"],
+    ["dataTable", "facts", "evidence"],
     [
       "search",
       "filter",
@@ -122,6 +122,9 @@ const pages = {
       "formatDate",
     ],
   ),
+  visualization: section(["plot", "sparkline"], []),
+  diagram: section(["diagram"], []),
+  comparison: section(["diff", "image"], []),
   layout: section(
     [
       "grid",
@@ -131,7 +134,6 @@ const pages = {
       "divider",
       "disclosure",
       "icon",
-      "image",
       "banner",
       "badge",
     ],

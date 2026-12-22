@@ -88,12 +88,23 @@ function webpSize(b: Uint8Array): PixelSize | null {
   return null;
 }
 
-export function imageSizeFromBytes(bytes: Uint8Array): PixelSize | null {
-  const header = bytes.subarray(0, (HEADER_CHARS / 4) * 3);
-  const size =
-    pngSize(header) ?? jpegSize(header) ?? gifSize(header) ?? webpSize(header);
-  if (!size || size.width <= 0 || size.height <= 0) return null;
-  return size;
+const decoders = new Map([
+  ["image/png", pngSize],
+  ["image/jpeg", jpegSize],
+  ["image/gif", gifSize],
+  ["image/webp", webpSize],
+]);
+
+export function imageSizeFromBytes(
+  bytes: Uint8Array,
+  mediaType?: string,
+): PixelSize | null {
+  for (const [mime, decode] of decoders) {
+    if (mediaType !== undefined && mime !== mediaType) continue;
+    const size = decode(bytes);
+    if (size && size.width > 0 && size.height > 0) return size;
+  }
+  return null;
 }
 
 export function imageSizeFromBase64(base64: string): PixelSize | null {

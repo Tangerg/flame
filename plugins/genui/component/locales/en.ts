@@ -15,6 +15,21 @@ export const en: Record<string, string> = {
   "data.clearSelection": "Clear selection",
   "data.invalidKeys":
     "Selection needs a unique, nonempty text key for each row.",
+  "plot.data": "View data",
+  "plot.invalid":
+    "The coordinates or interval limits are invalid. Check the values below.",
+  "plot.capacity": "Too many values to plot. Filter the records first.",
+  "diagram.unavailable": "The diagram needs valid dimensions and coordinates.",
+  "diff.changes": "Changes",
+  "diff.original": "Original",
+  "diff.revised": "Revised",
+  "diff.copyOriginal": "Copy original",
+  "diff.copyRevised": "Copy revision",
+  "diff.copied": "Copied",
+  "diff.unchanged": "The versions are identical.",
+  "diff.tooLarge":
+    "The changes are too extensive to highlight. Open either version to read it.",
+  "image.loading": "Loading image…",
   "image.view": "View image",
   "image.zoomIn": "Zoom in",
   "image.zoomOut": "Zoom out",

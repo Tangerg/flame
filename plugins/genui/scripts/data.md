@@ -11,7 +11,7 @@ same set. Search is in `references/forms.md`, metrics and arithmetic are in
 `references/calculations.md`.
 
 ```a2ui render
-root = Column([query, minimum, count, table, chart, detail, send])
+root = Column([query, minimum, count, table, detail, send])
 $/data/sites = [{site:"North", distance:"421.50"}, {site:"South", distance:"310.00"}]
 $/draft/query = ""
 $/draft/min = 300
@@ -23,7 +23,6 @@ selection = {field:"site", value:$/draft/site}
 current = lookup(matches, selection)
 count = Metric("Matching sites", aggregate(matches, "count"))
 table = DataTable("Routes", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection)
-chart = BarChart("Distance (m)", "site", "distance", matches, selection)
 detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",value:get(current,"distance")}], required(current))
 send = Button(caption, _, Event("followup", {message:"Compare this route", payload:{site:get(current,"site")}}), ?required(current, "Select a matching site."))
 caption = Text("Compare selected route")
@@ -41,8 +40,8 @@ caption = Text("Compare selected route")
 - For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
   Compute totals before slicing unless the question concerns only the subset.
   Sorting a table header changes only its presentation. Keep time series in
-  chronological order. Use LineChart for ordered points, Sparkline for a
-  compact trend and BarChart for signed comparisons.
+  chronological order. See `references/visualization.md` to plot the same
+  rows and share a selection.
 - Use Evidence for a verified quotation with a real source title and location.
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.

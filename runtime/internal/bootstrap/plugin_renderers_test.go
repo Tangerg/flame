@@ -74,7 +74,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") {
+			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") || strings.Contains(directory, "Plot(") {
 				return nil, fmt.Errorf("expected only the skill summary in the initial directory: %s", directory)
 			}
 			for _, tool := range request.Tools {
@@ -85,10 +85,10 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			return nil, errors.New("load_skill is missing from the initial request")
 		}
 		body, _ := skill.Output.Text()
-		if skill.IsError || !strings.Contains(body, "a2ui render") || !strings.Contains(body, "references/data.md") || strings.Contains(body, "DataTable(") {
+		if skill.IsError || !strings.Contains(body, "a2ui render") || !strings.Contains(body, "references/data.md") || !strings.Contains(body, "references/visualization.md") || strings.Contains(body, "DataTable(") || strings.Contains(body, "Plot(") {
 			return nil, fmt.Errorf("missing Express instructions or catalog: %s", body)
 		}
-		var data, actions bool
+		var data, charts, diagrams, comparison, actions bool
 		for _, result := range clonedToolResults(request.Messages) {
 			if result.Name != "read_skill_resource" {
 				continue
@@ -98,19 +98,35 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 				return nil, fmt.Errorf("read GenUI resource: %s", text)
 			}
 			switch {
-			case strings.Contains(text, "DataTable(") && strings.Contains(text, "LineChart("):
+			case strings.Contains(text, "DataTable(") && strings.Contains(text, "lookup("):
 				data = true
+			case strings.Contains(text, "Plot(") && strings.Contains(text, "Sparkline("):
+				charts = true
+			case strings.Contains(text, "Diagram("):
+				diagrams = true
+			case strings.Contains(text, "Diff(") && strings.Contains(text, "Image("):
+				comparison = true
 			case strings.Contains(text, operations):
 				actions = true
 			default:
-				return nil, fmt.Errorf("missing chart or action instructions: %s", text)
+				return nil, fmt.Errorf("unrecognized GenUI instructions: %s", text)
 			}
 		}
 		if !data {
 			return toolCallResponse(deferredToolCall(request, "find-resource", chat.ToolCall{ID: "data", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/data.md"}`})), nil
 		}
-		if !actions {
-			return toolCallResponse(chat.ToolCall{ID: "actions", Name: "read_skill_resource", Arguments: `{"name":"flame-genui","path":"references/actions.md"}`}), nil
+		for _, page := range []struct {
+			name string
+			read bool
+		}{
+			{"visualization", charts},
+			{"diagram", diagrams},
+			{"comparison", comparison},
+			{"actions", actions},
+		} {
+			if !page.read {
+				return toolCallResponse(chat.ToolCall{ID: page.name, Name: "read_skill_resource", Arguments: fmt.Sprintf(`{"name":"flame-genui","path":"references/%s.md"}`, page.name)}), nil
+			}
 		}
 		var installation string
 		for _, result := range clonedToolResults(request.Messages) {
@@ -164,7 +180,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	server := installedServerKey(installed.ID, "genui")
 	r.poMCPTools(&server, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Delivery review"}}, fixtureCommandKey("review")).(*protocol.SessionInfo)
-	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported chart options and show a button for resolving this review."}}, nil)
+	observed, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the supported chart, diagram and comparison options and show a button for resolving this review."}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

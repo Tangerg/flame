@@ -134,6 +134,9 @@
     "@stylexjs/stylex": "^0.19.2",
     "@types/mdast": "^4.0.4",
     "clsx": "^2.1.1",
+    "d3-scale": "4.0.2",
+    "d3-shape": "3.2.0",
+    "diff": "9.0.0",
     "react-aria-components": "1.23.0",
     "react-zoom-pan-pinch": "4.4.0",
     "unist-util-visit": "^5.2.0"
@@ -144,6 +147,8 @@
     "@babel/preset-typescript": "^8.1.5",
     "@flame/icons": "*",
     "@stylexjs/babel-plugin": "^0.19.2",
+    "@types/d3-scale": "4.0.9",
+    "@types/d3-shape": "3.2.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

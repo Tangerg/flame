@@ -32,6 +32,4 @@ Read `references/calculations.md` for comparisons, totals and other draft
 actions. Use the same binding for a value everywhere it appears. Use
 `Event("resetDraft")` to restore the entire initial draft.
 
-Keep icon names literal and give icon-only controls a label. Use Image
-only with existing inline raster data and a meaningful description.
-External images, scripts, arbitrary SVG and links as actions are unavailable.
+Keep icon names literal and give icon-only controls a label. See `references/comparison.md` for recorded images.

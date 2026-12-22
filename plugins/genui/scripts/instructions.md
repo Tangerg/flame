@@ -1,6 +1,8 @@
 # Interactive answers
 
-Use Markdown for the answer and include a focused interactive view where it helps.
+Start with a useful conclusion in Markdown. Prefer a short table for exact
+static comparisons and Mermaid for static flows. Add one focused view when
+a choice, a trend or a change is easier to understand by exploring it.
 Explain the key finding or decision in prose so readers without a renderer can still act.
 Use the user's language for all labels and state what each action will send.
 Keep static facts and the interpretation of the initial settings in Markdown.
@@ -57,6 +59,9 @@ caption = Text("Compare")
 | --- | --- |
 | Whole-number counts, choices, switches, dates, search and button groups | `references/forms.md` |
 | Arithmetic, conditions, metrics, progress and local actions | `references/calculations.md` |
-| Filtering, ranking, selection, record details, tables, charts and evidence | `references/data.md` |
-| Editable lists, grids, disclosure, tabs, dialogs, status and media | `references/layout.md` |
+| Filtering, ranking, selection, record details, tables and evidence | `references/data.md` |
+| Editable lists, grids, disclosure, tabs, dialogs and status | `references/layout.md` |
+| Trends, signed bars, time series, intervals and linked plots | `references/visualization.md` |
+| Geometry, adjustable illustrations and step-by-step explanations | `references/diagram.md` |
+| Text revisions, code changes and recorded images | `references/comparison.md` |
 | Invoke an installed plugin method | `references/actions.md` |
