@@ -51,7 +51,10 @@ their original source.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 The preview is inert and has source and structural limits even when forward
-references remain unresolved. On close, the plugin checks the complete
+references remain unresolved. Before each parser update, the plugin checks
+the 512 KiB source limit and allows up to 1,024 consecutive spaces or tabs
+across chunks, including in string literals. Exceeding either limit shows
+the unmodified source. On close, the plugin checks the complete
 graph, records the initial draft and enables local interactions. Controls
 write under `/draft`. Source data lives under `/data`. Display-only and
 local blocks never connect to the Runtime. External actions connect only

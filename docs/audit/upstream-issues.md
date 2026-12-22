@@ -30,8 +30,18 @@ a release covered by the fix for [GHSA-mrhx-c7xc-m3w5](https://github.com/adviso
 
 Retest the installed GenUI catalog and bounded Express admission when that
 dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/component/expressSurface.ts)
-and bounds the [surface graph and action context](../../plugins/genui/component/policy.ts)
+and bounds the [surface graph and action context](../../plugins/genui/contracts/policy.ts)
 by size, node count and depth. Graph checks run after compilation.
+
+The Express stream in `@a2ui/agent@0.4.0` spends increasing time on long
+runs of spaces and tabs even with `wrapped: false`. Padding the same short
+form with 1,024, 2,048 and 4,096 spaces raised median parsing and admission
+CPU time from 2.3 ms without padding to 4.7, 11.0 and 32.8 ms locally.
+
+GenUI bounds consecutive horizontal whitespace before feeding the SDK.
+This also limits literal strings because rewriting them would change the
+answer. Revisit the bound when an SDK release processes padded blocks in
+linear time. Check streamed and complete input against the same examples.
 
 ## TanStack Hotkeys recording guard
 

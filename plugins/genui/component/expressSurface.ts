@@ -14,12 +14,11 @@ import { displayCatalog } from "./renderingCatalog";
 import {
   BUILTIN_ACTIONS,
   admitSurface,
+  ExpressSource,
   InvalidInterface,
-  limits,
 } from "../contracts/policy";
 
 const parser = new ExpressParser(displayCatalog);
-const encoder = new TextEncoder();
 
 export type BlockEdits = {
   text: string;
@@ -44,8 +43,7 @@ export class ExpressSurface {
     state: RendererState.of(this.#processor),
   });
   #initial: unknown;
-  #text = "";
-  #bytes = 0;
+  readonly #source = new ExpressSource();
   #invalid = false;
   #operations?: ReadonlySet<string>;
 
@@ -61,24 +59,14 @@ export class ExpressSurface {
 
   accepts(input: AssistantBlockInput): boolean {
     if (this.#stream || (this.#invalid && !input.closed))
-      return input.text.startsWith(this.#text);
-    return input.closed && input.text === this.#text;
+      return input.text.startsWith(this.#source.text);
+    return input.closed && input.text === this.#source.text;
   }
 
   update({ text, closed }: AssistantBlockInput, saved?: BlockEdits) {
-    if (!this.#stream || (!closed && this.#text === text)) return;
-    const previous = this.#text;
-    const suffix = text.slice(previous.length);
-    this.#text = text;
+    if (!this.#stream || (!closed && this.#source.text === text)) return;
     try {
-      if (text.length > limits.bytes)
-        throw new InvalidInterface("interface exceeds content capacity");
-      this.#bytes += encoder.encode(suffix).byteLength;
-      // UTF-8 uses four bytes for a pair but three for each isolated half.
-      if (/^[\uDC00-\uDFFF]/.test(suffix) && /[\uD800-\uDBFF]$/.test(previous))
-        this.#bytes -= 2;
-      if (this.#bytes > limits.bytes)
-        throw new InvalidInterface("interface exceeds content capacity");
+      const suffix = this.#source.extend(text);
       if (suffix && !this.#stream.feed(suffix).length && !closed) return;
       if (closed) {
         this.#stream.close();
@@ -121,7 +109,7 @@ export class ExpressSurface {
       ),
     );
     if (!Object.keys(results).length && equalJSON(draft, this.#initial)) return;
-    return { text: this.#text, draft, results };
+    return { text: this.#source.text, draft, results };
   }
 
   dispose() {

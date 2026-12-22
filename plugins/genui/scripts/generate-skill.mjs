@@ -6,7 +6,7 @@ import {
   SkillGenerator,
 } from "@a2ui/agent";
 import { MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core";
-import { admitSurface } from "../contracts/policy.ts";
+import { admitSurface, ExpressSource } from "../contracts/policy.ts";
 import {
   A2UI_VERSION,
   catalog,
@@ -57,6 +57,7 @@ async function instructions(name) {
       validationConfig: STRICT_VALIDATION,
     });
     try {
+      new ExpressSource().extend(source);
       parser.parseResponse(source, {
         wrapped: false,
         state: RendererState.of(processor),
