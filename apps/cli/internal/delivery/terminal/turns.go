@@ -87,7 +87,7 @@ func (t *transcriptView) previewTurn(origin entryOrigin, width int) []text.Line 
 		}
 		switch block := entry.content.(type) {
 		case *markdownBlock:
-			if block.details == disclosureFixed {
+			if block.assistant {
 				reply = block.source
 			}
 		case *toolBlock:

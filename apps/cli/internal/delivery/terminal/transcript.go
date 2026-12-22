@@ -86,14 +86,21 @@ type toolEntry struct {
 	block *toolBlock
 }
 
-func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
+func (t *transcriptView) toggleAll(action keymap.Action) entryDisclosure {
 	next := disclosureCollapsed
 	var entries []base.BlockID
 	for index := range t.content.Len() {
 		id := t.content.ItemAt(index).ID()
 		entry := t.entries[id]
-		if _, ok := entry.content.(T); !ok {
-			continue
+		switch action {
+		case toggleReasoning:
+			if block, ok := entry.content.(*markdownBlock); !ok || block.assistant {
+				continue
+			}
+		case toggleDetails:
+			if _, ok := entry.content.(*toolBlock); !ok {
+				continue
+			}
 		}
 		switch entry.disclosure(t.content.Layout().Width()) {
 		case disclosureFixed:
@@ -118,7 +125,7 @@ func toggleAll[T grid.Drawable](t *transcriptView) entryDisclosure {
 }
 
 func (t *transcriptView) ToggleDetails() string {
-	if next := toggleAll[*toolBlock](t); next == disclosureFixed {
+	if next := t.toggleAll(toggleDetails); next == disclosureFixed {
 		t.details = !t.details
 	} else {
 		t.details = next == disclosureExpanded
@@ -234,11 +241,8 @@ func (t *transcriptView) Do(action keymap.Action) bool {
 		return t.setSelectedExpanded(true)
 	case toggleDetails:
 		return t.toggleSelected()
-	case toggleReasoning:
-		toggleAll[*markdownBlock](t)
-		return true
-	case toggleFolds:
-		toggleAll[grid.Drawable](t)
+	case toggleReasoning, toggleFolds:
+		t.toggleAll(action)
 		return true
 	case copyMetadata:
 		t.copy(t.entries[t.selectedID()].metadata())

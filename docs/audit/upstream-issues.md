@@ -54,3 +54,16 @@ non-repeating keydown and preserves the guard for repeats.
 Remove the transform when the selected release handles that press itself.
 Verify in the packaged macOS app by recording Command+K, canceling its
 reassignment, and immediately pressing Command+K to open session search.
+
+## Oolong line breaks in Chinese prose
+
+Oolong UI v0.41.4 prefers spaces when wrapping a line, then falls back to
+grapheme boundaries. In a narrow transcript this can leave closing punctuation
+alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
+`甲乙` and `。`. Inserting breaks in the Markdown source would change the text
+used for search, selection and copying.
+
+Remove this entry when Oolong supports punctuation-aware wrapping in Markdown
+paragraphs. Resize a mixed Chinese and Latin reply across the break and check
+that the punctuation stays with the preceding text, the search match stays
+selected and copying restores the original paragraph.

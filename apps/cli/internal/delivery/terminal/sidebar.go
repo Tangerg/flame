@@ -67,9 +67,6 @@ func (a *app) drawSidebar(view grid.View) []func() {
 	if !a.prompts.parked() && h >= 6 {
 		hint(showTimeline, "Full timeline")
 	}
-	if !t.scroll.FollowingEnd() && h >= 7 {
-		hint(scrollBottom, "Jump to latest")
-	}
 	y := 0
 	if n := min(a.activity.HeightForWidth(w), end-3); n >= 2 {
 		a.activity.Draw(view.Sub(grid.Area(0, 0, w, n)))

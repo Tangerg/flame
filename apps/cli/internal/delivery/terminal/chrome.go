@@ -391,7 +391,7 @@ func (a *app) statusPanel() scene.Element {
 	var shown scene.Snapshot[statusFrame]
 	canStop := func() bool {
 		current := a.runs.conversation()
-		return current.Phase() == conversation.Running && current.RunID() != "" &&
+		return current.Phase() == conversation.Running && current.CancelCondition() != "" && a.runs.following() &&
 			!a.runs.cancelPending() && !a.prompts.answering() && !a.operations.Active(inputPreparationOperation)
 	}
 	return scene.NewElement(scene.ElementConfig{
@@ -510,10 +510,17 @@ func (s *statusView) draw(view grid.View, finding bool) image.Rectangle {
 			left = ""
 		}
 	}
-	usage, compact, context := format.Usage(s.usage), compactUsageLabel(s.usage), contextLabel(s.contextTokens)
+	tokens, context := compactUsageLabel(s.usage), contextLabel(s.contextTokens)
+	var cost, elapsed string
+	if amount := s.usage.Tokens.Cost; amount != nil {
+		cost = amount.Currency + " " + amount.Amount
+	}
+	if s.usage.Duration > 0 {
+		elapsed = format.Duration(s.usage.Duration)
+	}
 	var right string
 	for _, detail := range []string{
-		joinStatusLabels(context, usage), usage, joinStatusLabels(context, compact), compact,
+		joinStatusLabels(context, tokens, cost, elapsed), joinStatusLabels(tokens, cost, elapsed), tokens,
 	} {
 		if text.Width(left)+2+text.Width(detail) <= width {
 			right = detail
@@ -573,7 +580,7 @@ func contextLabel(contextTokens string) string {
 	if contextTokens == "" {
 		return ""
 	}
-	return "ctx " + format.Digits(contextTokens)
+	return "ctx " + compactTokens(contextTokens)
 }
 
 func modelLabel(options authoring.RunOptions) string {

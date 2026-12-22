@@ -11,8 +11,11 @@ import (
 )
 
 const (
-	promptPaneMinRows = 4
-	promptPaneMaxRows = 9
+	promptPaneMinRows   = 3
+	promptPaneMaxRows   = composerMaxRows + 2
+	compactShellColumns = 96
+	wideShellColumns    = 160
+	tallShellRows       = 30
 )
 
 const (
@@ -81,6 +84,7 @@ func (a *app) newShellView(version string) *shellView {
 			{Key: "queue", Element: a.queuePanel()},
 			{Key: "status", Element: a.statusPanel()},
 			{Key: promptPaneKey, Element: a.prompt.Element()},
+			{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { a.prompt.drawHints(frame.View) }})},
 			{Element: a.turnSidebar()},
 			{Element: banner.element(a)},
 			{Element: a.prompt.historyPanel()},
@@ -153,6 +157,14 @@ func (a *app) planPanel() scene.Element {
 	})
 }
 
+// Constrain the whole workbench so the editor, search and reading column share
+// their margins. The full reader can still use the entire terminal.
+func shellBounds(space image.Point) image.Rectangle {
+	gutters := min(4, max(0, space.X-compactShellColumns))
+	width := min(space.X-gutters, wideShellColumns)
+	return grid.Area((space.X-width)/2, 0, width, space.Y)
+}
+
 func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
 	const (
 		header = iota
@@ -161,6 +173,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		queue
 		status
 		prompt
+		hints
 		sidebar
 		welcome
 		history
@@ -169,6 +182,8 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	density := densityForShell(space.X, space.Y)
 	empty := s.transcript.content.Len() == 0
 	wide := !empty && !s.hideSidebar && space.X >= sidebarMinWidth && !density.hidesOptionalPanes()
+	bounds := shellBounds(space)
+	space = bounds.Size()
 	// Reserve the editor and some conversation before allocating optional rows.
 	const conversationMinRows = 3
 	headerRows, queueRows, planRows := 0, 0, 0
@@ -179,7 +194,15 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 			planRows = items[plan].Element.Measure(layout.Down, space.X)
 		}
 	}
-	budget := space.Y - headerRows - queueRows - 1 - conversationMinRows
+	gap := 0
+	if space.Y >= tallShellRows && !density.hidesOptionalPanes() {
+		gap = 1
+	}
+	hintRows := 0
+	if !finding && !density.usesMinimalPrompt() {
+		hintRows = 1 + gap
+	}
+	budget := space.Y - headerRows - queueRows - 1 - hintRows - gap - conversationMinRows
 	planRows = max(0, min(planRows, budget-promptPaneMinRows))
 	editor := layout.Fixed(1)
 	if finding {
@@ -191,25 +214,33 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		header: {Size: layout.Fixed(headerRows)}, chat: {Size: layout.Flex(1)},
 		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
 		status: {Size: layout.Fixed(1)}, prompt: {Size: editor, Of: items[prompt].Element},
+		hints: {Size: layout.Fixed(hintRows)},
 	}
 	areas := make([]image.Rectangle, len(items))
 	copy(areas, (layout.Flow{Axis: layout.Down}).Rects(space, slots))
+	for i, area := range areas {
+		areas[i] = area.Add(bounds.Min)
+	}
+	areas[chat].Min.Y += gap
+	if hintRows > 0 {
+		areas[hints].Min.Y += gap
+	}
 	if wide {
 		body := areas[chat]
-		split := space.X - min(42, space.X/4)
-		areas[chat].Max.X = split
-		areas[sidebar] = grid.Area(split, body.Min.Y, space.X-split, body.Dy())
+		split := body.Max.X - max(30, body.Dx()/4)
+		areas[chat].Max.X = split - 2
+		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
 	}
 	if finding {
 		return areas
 	}
-	available := image.Rect(0, 0, space.X, areas[prompt].Min.Y)
+	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
 	areas[completion] = s.prompt.completion.area(available)
 	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
 		_, total := s.prompt.composer.recall.Position()
 		rows := min(available.Dy(), historyPanelRows+2, total+2)
 		if rows >= 3 {
-			areas[history] = grid.Area(0, available.Max.Y-rows, space.X, rows)
+			areas[history] = grid.Area(available.Min.X, available.Max.Y-rows, space.X, rows)
 		}
 	}
 	if empty && areas[completion].Empty() && areas[history].Empty() {

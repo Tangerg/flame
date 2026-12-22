@@ -92,8 +92,10 @@ original cause and risk with the pending decision across restarts.
 
 ## Terminal interaction
 
-The Workbench opens in the composer. The footer shows actions for the current
-focus and the configured keys. Open the full guide with `Ctrl+X` or `/shortcuts`.
+The Workbench opens in the composer. The footer shows a few shortcuts for
+the current task. Start typing to see how to insert a newline or stash the
+draft. During a Run, the hints change to queueing, steering and cancellation
+when available. Open the full guide with `Ctrl+X` or `/shortcuts`.
 Search the guide by key, action or area. Press `Enter` to show the chosen hint
 in the composer. Choosing a hint leaves the action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
@@ -170,8 +172,9 @@ picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys.
 
 While a Run is active, click `[stop]` to request cancellation and keep your
 draft. The final status comes from Runtime. Click the Queue heading to manage
-waiting prompts or a row to edit that prompt. Click token counts or cost to
-inspect Runtime usage.
+waiting prompts or a row to edit that prompt. The status line abbreviates
+large token counts. Click the counts or cost, or run `/usage`, for exact
+session and Runtime totals, including cache usage.
 
 Open `/status` to read the model, approval policy and Runtime information.
 If the latest run failed or was lost, its diagnostic appears first.
@@ -219,12 +222,15 @@ An automatically discovered workspace file cannot bind voice input.
 
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the question, latest reply and tool
-call count for the highlighted turn.
+call count for the highlighted turn, even when the reply is folded.
 When you scroll past a prompt, the header shows its first line. Click that
 line to return to the start of the turn.
-At 120 columns and 17 rows or more, the sidebar shows the plan and recent
-turns. Click a prompt to read it, or click the heading to search. Toggle
-the sidebar with `F6` or `/sidebar`. Click the plan in either layout, press
+On wide terminals the Workbench centers the conversation and composer in
+up to 160 columns. At 120 columns and 17 rows or more, the sidebar shows
+the plan and recent turns. Click a prompt to read it, or click the heading
+to search. Hide the sidebar with `F6` or `/sidebar` to give code and tables
+more room. The full reader uses the entire terminal.
+Click the plan in either layout, press
 `F7` or run `/view-plan` to read and search all steps. The reader follows plan
 updates from Runtime. When the workspace has Git changes, click a
 file to inspect its diff or the Changes heading for the complete list.
@@ -235,8 +241,9 @@ Press `Tab` to read the conversation. Use `Up` and `Down` for entries,
 `Shift+Left` and `Shift+Right` for user turns, `Alt+Left` and `Alt+Right` to
 align the previous or next turn at the top, and `Ctrl+K` and `Ctrl+J` for
 individual lines without changing the selection. `Left` and `Right` fold and
-unfold long prompts, tools and reasoning. While reading, `Ctrl+E` toggles all reasoning
-blocks. `Ctrl+O` toggles tool details independently.
+unfold long prompts, replies, tools and reasoning. While reading, `Ctrl+E`
+toggles reasoning blocks and leaves replies as you set them. `Ctrl+O` toggles
+tool details independently.
 `Enter` toggles a foldable entry or opens a message. Use `v` for the full reader,
 `Alt+M` for Markdown source and `Alt+C` to copy selected text or the current
 entry. `Alt+Y` copies a command, path or entry IDs. `Alt+Q` inserts a Markdown

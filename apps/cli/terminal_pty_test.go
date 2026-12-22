@@ -357,6 +357,10 @@ func TestInteractiveQueueClickAndStopKeepTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "x")
 	screen = waitForVisibleTerminalText(t, session, "[stop]", "❯ unfinished text", "enter queue")
 	clickTerminalLabel(t, session, screen, "[stop]")
+	canceled := waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text")
+	if strings.Contains(strings.Join(canceled.Rows(), "\n"), "[stop]") {
+		t.Fatal("canceled run still offered a stop button")
+	}
 	waitForVisibleTerminalText(t, session, "canceled", "❯ unfinished text", "enter send")
 	snapshot := readPTYSession(t, connection)
 	requireSingleCanceledRun(t, snapshot.Runs)
@@ -636,6 +640,25 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "再试 !", "enter send")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReplySurvivesReasoningFoldsAndTurnNavigation(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 32}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "review my changes\r")
+	waitForVisibleTerminalText(t, session, "complete", "input received")
+	writeTerminalInput(t, session, "draft\t")
+	waitForVisibleTerminalText(t, session, "tab prompt", "input received")
+	writeTerminalInput(t, session, "\x05\t")
+	waitForVisibleTerminalText(t, session, "enter send", "input received", "draft")
+	writeTerminalInput(t, session, "\t\x1b[D")
+	waitForVisibleTerminalText(t, session, "flame · collapsed")
+	writeTerminalInput(t, session, "\x14")
+	waitForVisibleTerminalText(t, session, "Jump to turn", "input received")
+	writeTerminalInput(t, session, "\x1b[27u\t!")
+	waitForVisibleTerminalText(t, session, "draft!", "flame · collapsed")
 	quitInteractiveSession(t, session)
 }
 

@@ -594,7 +594,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	writeTerminalInput(t, session, "toggle details")
 	waitForVisibleTerminalText(t, session, "enter · Transcript", "toggle details or read message")
 	writeTerminalInput(t, session, "\x03")
-	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send")
+	waitForVisibleTerminalText(t, session, "❯ see ", "f4 send", "enter newline", "f5 stash", "ctrl+x shortcuts")
 	writeTerminalInput(t, session, "@bri")
 	screen := waitForVisibleTerminalText(t, session, "@brief.md", "f4 attach")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "tab attach") {

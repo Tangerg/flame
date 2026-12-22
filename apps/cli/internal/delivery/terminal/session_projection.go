@@ -98,6 +98,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 			return fmt.Errorf("reconcile previews: %w", err)
 		}
 	}
+	previous := l.runs.conversation()
 	l.prepareSessionProjectionReplacement(snapshot.Session, projection)
 	l.setActiveSession(snapshot.Session)
 	l.runs.adoptProjection(projection.conversation)
@@ -114,12 +115,17 @@ func (l *sessionLifecycle) reconcileRunSnapshot(snapshot conversation.SessionSna
 		// refreshes can finish after the user has already issued a command.
 		r.settleCurrentRunStatus()
 	case conversation.Running:
-		r.observeCurrentRunStatus()
-		r.execution.clock.start(projection.conversation.Usage().Duration, time.Now())
+		active, _ := projection.conversation.CurrentRun()
+		r.status.observeRun(active)
+		// Runtime accrues active time at segment boundaries. Snapshots and
+		// preview retirement within the same segment must not restart its clock.
+		if previous.Phase() != conversation.Running || previous.RunID() != active.ID ||
+			r.execution.clock.carried != active.Usage.Duration {
+			r.execution.clock.start(active.Usage.Duration, time.Now())
+		}
 		if r.cancelPending() || r.queuedDispatchCanceling() {
 			r.status.active(statusCanceling)
 		} else {
-			active, _ := projection.conversation.CurrentRun()
 			r.status.active(runActivity(active, statusWorking))
 			if n := len(snapshot.Transcript); n > 0 {
 				block := snapshot.Transcript[n-1]

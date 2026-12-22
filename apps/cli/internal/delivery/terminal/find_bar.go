@@ -88,6 +88,10 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, confi
 		Overlay: true, Element: overlay,
 		Items: []scene.Item{{Element: panel}},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
+			if config.reader == nil {
+				bounds := shellBounds(space)
+				return []image.Rectangle{where.In(bounds.Size()).Add(bounds.Min)}
+			}
 			return []image.Rectangle{where.In(space)}
 		},
 	}).Element()
