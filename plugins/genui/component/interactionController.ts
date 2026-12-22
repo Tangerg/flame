@@ -7,11 +7,8 @@ import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
-import {
-  BUILTIN_ACTIONS,
-  limits,
-  validateContentCapacity,
-} from "../contracts/policy";
+import { BUILTIN_ACTIONS } from "../contracts/policy";
+import { limits, validateContentCapacity } from "../contracts/capacity";
 import type { Operation } from "../contracts/operations";
 import { recordedOperations } from "./recordedOperations";
 

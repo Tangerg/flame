@@ -1,5 +1,6 @@
 import {
   A2uiExpressionError,
+  MAX_DYNAMIC_CHILD_LIST_SIZE,
   createFunctionImplementation,
   type DataContext,
 } from "@a2ui/web_core";
@@ -9,11 +10,13 @@ import {
   DynamicStringSchema,
   DynamicValueSchema,
 } from "@a2ui/web_core/v1_0";
-import { compareJSONNumbers, equalJSON } from "@frame/sdk/json";
+import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { z } from "zod3";
 import { fieldPath, isDraftPath, rowFields } from "./surfaceData.ts";
-import { groupValidation } from "./validation.ts";
-import { numeric, quantity } from "./quantities.ts";
+import { groupValidation, hasUnfinishedEdit } from "./validation.ts";
+import { validateContentCapacity } from "./capacity.ts";
+import { recordKeys } from "./records.ts";
+import { compareQuantities, numeric, numericOperator } from "./quantities.ts";
 
 const operand = z.union([DynamicNumberSchema, z.string(), z.null()]);
 const pair = z.object({ a: operand, b: operand }).strict();
@@ -129,7 +132,99 @@ function target(context: DataContext, path: string) {
   return resolved;
 }
 
+export const draftListPath = fieldPath.refine(
+  (path) => /^\/draft\/[^/~]+$/.test(path),
+  "Use a named list immediately below /draft.",
+);
+
+function list(context: DataContext, path: string) {
+  const items = context.dataModel.get<unknown>(target(context, path));
+  const keys = Array.isArray(items) && recordKeys(items, "id");
+  if (!Array.isArray(items) || !keys)
+    throw new A2uiExpressionError(
+      "expected a draft list with unique string ids",
+    );
+  return { items, keys };
+}
+
+function editPosition(
+  context: DataContext,
+  path: string,
+  id: unknown,
+  direction?: "up" | "down",
+) {
+  const { items, keys } = list(context, path);
+  const index = typeof id === "string" ? keys.get(id) : undefined;
+  if (index === undefined)
+    throw new A2uiExpressionError("the selected list item is unavailable");
+  if (hasUnfinishedEdit(context.dataModel, path))
+    throw new A2uiExpressionError("finish the pending list edit", undefined, {
+      unfinished: true,
+    });
+  const next = items.slice();
+  const [item] = next.splice(index, 1);
+  if (direction) {
+    const to = index + (direction === "up" ? -1 : 1);
+    if (to < 0 || to >= items.length) return;
+    next.splice(to, 0, item);
+  }
+  context.set(path, next);
+}
+
+const keyedItem = z
+  .object({ path: draftListPath, id: DynamicStringSchema })
+  .strict();
+export const listActions = [
+  createFunctionImplementation(
+    {
+      ...action,
+      name: "append",
+      description:
+        "Append a record to a draft list. The renderer supplies its stable id.",
+      schema: z
+        .object({ path: draftListPath, item: z.record(z.unknown()) })
+        .strict(),
+    },
+    ({ path, item }, context) => {
+      const { items } = list(context, path);
+      if (
+        Object.hasOwn(item, "id") ||
+        items.length >= MAX_DYNAMIC_CHILD_LIST_SIZE
+      )
+        throw new A2uiExpressionError("cannot append this list item", "append");
+      const next = [...items, { ...item, id: crypto.randomUUID() }];
+      const draft = context.dataModel.get<unknown>("/draft");
+      if (!isJSONObject(draft)) throw new A2uiExpressionError("missing draft");
+      validateContentCapacity({
+        ...draft,
+        [path.slice("/draft/".length)]: next,
+      });
+      context.set(path, next);
+    },
+  ),
+  createFunctionImplementation(
+    {
+      ...action,
+      name: "remove",
+      description: "Remove the draft item with the given id.",
+      schema: keyedItem,
+    },
+    ({ path, id }, context) => editPosition(context, path, id),
+  ),
+  createFunctionImplementation(
+    {
+      ...action,
+      name: "move",
+      description: "Move a draft item one position by id.",
+      schema: keyedItem.extend({ direction: z.enum(["up", "down"]) }),
+    },
+    ({ path, id, direction }, context) =>
+      editPosition(context, path, id, direction),
+  ),
+];
+
 export const localActions = [
+  ...listActions,
   createFunctionImplementation(
     {
       ...action,
@@ -223,24 +318,9 @@ export const expressions = [
     {
       name: "compare",
       returnType: "boolean",
-      schema: pair.extend({
-        op: z.enum(["gt", "gte", "lt", "lte", "eq", "neq"]),
-      }),
+      schema: pair.extend({ op: numericOperator }),
     },
-    ({ a, b, op }) => {
-      const x = quantity(a);
-      const y = quantity(b);
-      if (x === undefined || y === undefined) return false;
-      const order = compareJSONNumbers(x, y);
-      return {
-        gt: order > 0,
-        gte: order >= 0,
-        lt: order < 0,
-        lte: order <= 0,
-        eq: order === 0,
-        neq: order !== 0,
-      }[op];
-    },
+    ({ a, b, op }) => compareQuantities(a, b, op),
   ),
   createFunctionImplementation(
     {

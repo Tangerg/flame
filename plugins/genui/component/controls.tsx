@@ -16,6 +16,7 @@ import {
   Input,
   isImeKey,
   Label,
+  NumberField,
   SearchField,
   Slider,
   Switch,
@@ -30,6 +31,7 @@ import { BUILTIN_ACTIONS, externalAction } from "../contracts/policy";
 
 const fieldLayout = {
   display: "grid",
+  gridTemplateColumns: "minmax(0,1fr)",
   gap: token.layout.labelGap,
   minWidth: 0,
 };
@@ -98,7 +100,8 @@ function Filter({
 
 function useInputValidity(
   context: ComponentContext,
-  describe = (input: HTMLInputElement) => input.validationMessage,
+  validate: (input: HTMLInputElement) => string | undefined = (input) =>
+    input.validity.valid ? undefined : input.validationMessage,
   discard?: () => void,
 ) {
   const ref = useRef<HTMLInputElement>(null);
@@ -111,9 +114,9 @@ function useInputValidity(
     setIssue(undefined);
   });
   function check(input: HTMLInputElement) {
-    const valid = input.validity.valid;
-    setIssue(valid ? undefined : describe(input));
-    return valid;
+    const message = validate(input);
+    setIssue(message);
+    return message === undefined;
   }
   // Bounds and disabled state can change through bindings without an input event.
   useLayoutEffect(() => {
@@ -140,25 +143,62 @@ export const controls = {
     const external =
       externalAction(context.componentModel.properties.action) !== undefined;
     const controller = useInteractions(external);
+    const { t } = useDisplay();
+    const [failure, setFailure] = useState<string>();
+    const id = useId();
+    const model = context.dataContext.dataModel;
+    useLayoutEffect(() => {
+      if (!failure) return;
+      const subscription = model.subscribe("/", () => setFailure(undefined));
+      return () => subscription.unsubscribe();
+    }, [failure, model]);
+    function activate() {
+      setFailure(undefined);
+      const errors = context.dataContext.surface?.onError.subscribe((error) => {
+        if (
+          error.code !== "EXPRESSION_ERROR" &&
+          error.code !== "EXECUTION_ERROR"
+        )
+          return;
+        setFailure(
+          t(
+            error.details?.unfinished
+              ? "list.unfinished"
+              : "interaction.failed",
+          ),
+        );
+      });
+      // Only argument evaluation and local writes report errors here.
+      // The interaction controller owns asynchronous operation failures.
+      try {
+        void props.action();
+      } finally {
+        errors?.unsubscribe();
+      }
+    }
     return (
-      <Button
-        disabled={
-          props.disabled ||
-          (external && (!controller || controller.blocked)) ||
-          props.isValid === false
-        }
-        style={{ flexGrow: props.weight }}
-        onClick={() => void props.action()}
-        variant={
-          props.variant === "primary"
-            ? "primary"
-            : props.variant === "borderless"
-              ? "ghost"
-              : "tertiary"
-        }
-      >
-        {buildChild(props.child)}
-      </Button>
+      <>
+        <Button
+          disabled={
+            props.disabled ||
+            (external && (!controller || controller.blocked)) ||
+            props.isValid === false
+          }
+          style={{ flexGrow: props.weight }}
+          aria-describedby={failure ? id : undefined}
+          onClick={activate}
+          variant={
+            props.variant === "primary"
+              ? "primary"
+              : props.variant === "borderless"
+                ? "ghost"
+                : "tertiary"
+          }
+        >
+          {buildChild(props.child)}
+        </Button>
+        {failure && <FieldErrors id={id} errors={[failure]} />}
+      </>
     );
   },
   textField: ({ props, context }) => {
@@ -366,6 +406,72 @@ export const controls = {
       </div>
     );
   },
+  numberField: ({ props, context }) => {
+    const { t } = useDisplay();
+    const id = useId();
+    const label = text(props.label);
+    const { min, max } = props;
+    const [rejected, setRejected] = useState<number | null>();
+    useLayoutEffect(() => setRejected(undefined), [props.value]);
+    const allowed = (value: number) =>
+      Number.isSafeInteger(value) && value >= min && value <= max;
+    const { ref, issue, check } = useInputValidity(
+      context,
+      (input) =>
+        input.disabled ||
+        (/^[0-9]+$/.test(input.value) && allowed(Number(input.value)))
+          ? undefined
+          : t("number.range", { min, max }),
+      () => setRejected(undefined),
+    );
+    const errors = issue ? [issue] : props.validationErrors;
+    return (
+      <div
+        style={{ ...fieldLayout, flexGrow: props.weight, maxWidth: "16rem" }}
+      >
+        <NumberField
+          min={min}
+          max={max}
+          step={1}
+          smallStep={1}
+          snapOnStep
+          format={{ useGrouping: false, numberingSystem: "latn" }}
+          allowOutOfRange
+          required
+          value={rejected === undefined ? (props.value ?? null) : rejected}
+          disabled={props.disabled}
+          invalid={!!issue || props.isValid === false}
+          onValueChange={(value) => {
+            if (value === null || !allowed(value)) {
+              setRejected(value);
+              return;
+            }
+            setRejected(undefined);
+            props.setValue(value);
+          }}
+        >
+          <Label>{label}</Label>
+          <NumberField.Group>
+            <NumberField.DecrementButton
+              aria-label={t("number.decrease", { label })}
+            />
+            <NumberField.Input
+              ref={ref}
+              aria-describedby={errors?.length ? id : undefined}
+              onChange={(event) => {
+                if (!check(event.currentTarget)) setRejected(null);
+              }}
+              onPaste={(event) => event.preventBaseUIHandler()}
+            />
+            <NumberField.IncrementButton
+              aria-label={t("number.increase", { label })}
+            />
+          </NumberField.Group>
+        </NumberField>
+        <FieldErrors id={id} errors={errors} />
+      </div>
+    );
+  },
   slider: ({ props, context }) => {
     const { t } = useDisplay();
     const id = useId();
@@ -379,12 +485,14 @@ export const controls = {
     const { ref, issue, check } = useInputValidity(
       context,
       (input) =>
-        t(
-          input.validity.stepMismatch
-            ? "slider.invalid.step"
-            : "slider.invalid.range",
-          { min, max: props.max },
-        ),
+        input.validity.valid
+          ? undefined
+          : t(
+              input.validity.stepMismatch
+                ? "slider.invalid.step"
+                : "slider.invalid.range",
+              { min, max: props.max },
+            ),
       () => setEdit(undefined),
     );
     const invalid = props.isValid === false || !!issue;

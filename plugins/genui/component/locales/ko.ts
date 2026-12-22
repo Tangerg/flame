@@ -1,6 +1,10 @@
 export const ko: Record<string, string> = {
   "block.invalid": "인터페이스 형식이 잘못되어 원문을 표시합니다.",
   "block.incomplete": "인터페이스 생성이 중단되어 원문을 표시합니다.",
+  "list.unfinished": "항목을 이동하거나 삭제하기 전에 목록 편집을 완료하세요.",
+  "number.range": "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
+  "number.decrease": "{{label}} 줄이기",
+  "number.increase": "{{label}} 늘리기",
   "search.clear": "검색 지우기",
   "choice.label": "선택 항목",
   "choice.filter": "선택 항목 필터링",

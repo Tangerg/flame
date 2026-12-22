@@ -2,6 +2,11 @@ export const es: Record<string, string> = {
   "block.invalid": "Esta interfaz no es válida. Se muestra su código fuente.",
   "block.incomplete":
     "Esta interfaz está incompleta. Se muestra su código fuente.",
+  "list.unfinished":
+    "Termina de editar esta lista antes de mover o eliminar un elemento.",
+  "number.range": "Introduce un número entero entre {{min}} y {{max}}.",
+  "number.decrease": "Disminuir {{label}}",
+  "number.increase": "Aumentar {{label}}",
   "search.clear": "Borrar búsqueda",
   "choice.label": "Opciones",
   "choice.filter": "Filtrar opciones",

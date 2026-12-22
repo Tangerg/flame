@@ -1,6 +1,10 @@
 export const zhTW: Record<string, string> = {
   "block.invalid": "介面格式有誤，以下是原文。",
   "block.incomplete": "介面尚未生成完畢，以下是原文。",
+  "list.unfinished": "請先修正清單中的輸入，再移動或刪除項目。",
+  "number.range": "請輸入 {{min}} 到 {{max}} 之間的整數。",
+  "number.decrease": "減少{{label}}",
+  "number.increase": "增加{{label}}",
   "search.clear": "清除搜尋",
   "choice.label": "選項",
   "choice.filter": "篩選選項",

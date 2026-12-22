@@ -1,33 +1,48 @@
-# Comparisons and evidence
+# Explore records
 
-Bind a table and chart to the same rows. Give quantities a unit, preserve
-exact decimals as strings and keep missing observations distinct from zero.
-Use row-relative field paths such as `measurement/value`. Give each view a
-useful label. Search is covered in `references/forms.md`. For two known
-observations in metres the linked views can share a single filter.
+Keep source records in `$/data` and user choices in `$/draft`. Give a shared
+expression or selection a name and reference it from all linked components in
+one block. Express expands these names into bindings. Never initialize a data
+path with a function or copy a result back into the draft.
+
+Use a threshold for highlighting. Use `filter` when a condition determines
+which rows are included. Derive changing conclusions and metrics from that
+same set. Search is in `references/forms.md`, metrics and arithmetic are in
+`references/calculations.md`.
 
 ```a2ui render
-root = Column([search, table, chart, trend])
-$/draft/search = ""
-$/draft/selected = ""
-search = Search("Find a site", $/draft/search)
-$/data/sites = [{site: "North", distance: "421.50"}, {site: "South", distance: "310.00"}]
-table = DataTable("Routes", [{field: "site", label: "Site", kind: "rowHeader"}, {field: "distance", label: "Distance (m)", kind: "quantity"}], $/data/sites, "site", $/draft/selected, $/draft/search)
-chart = BarChart("Distance (m)", "site", "distance", $/data/sites, "site", $/draft/selected, $/draft/search)
-trend = LineChart("Distance by stop (m)", "site", "distance", $/data/sites, "site", $/draft/selected, $/draft/search)
+root = Column([query, minimum, count, table, chart, detail, send])
+$/data/sites = [{site:"North", distance:"421.50"}, {site:"South", distance:"310.00"}]
+$/draft/query = ""
+$/draft/min = 300
+$/draft/site = ""
+query = Search("Find a site", $/draft/query)
+minimum = Slider("Minimum distance (m)", 0, 500, $/draft/min, 500)
+matches = filter(search($/data/sites, $/draft/query), "distance", "gte", $/draft/min)
+selection = {field:"site", value:$/draft/site}
+current = lookup(matches, selection)
+count = Metric("Matching sites", aggregate(matches, "count"))
+table = DataTable("Routes", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection)
+chart = BarChart("Distance (m)", "site", "distance", matches, selection)
+detail = Facts([{label:"Site",value:get(current,"site")}, {label:"Distance (m)",value:get(current,"distance")}], required(current))
+send = Button(caption, _, Event("followup", {message:"Compare this route", payload:{site:get(current,"site")}}), ?required(current, "Select a matching site."))
+caption = Text("Compare selected route")
 ```
 
-Use `Evidence` for a verified quotation with a real source title and a
-location the reader can find. Cite the original source in surrounding
-Markdown. Separate interpretation from quoted text. Never invent figures,
-quotes or locations. Only values actually returned by a user-triggered
-action can populate `$/data/operations`.
-
-Give each row a unique nonempty string key. Use the same key field,
-selection binding and filter for all linked views. Selection is optional.
-Table sort leaves source order and original row indices intact. The filter
-matches any text or scalar value in a row. Filtering preserves selection.
-A hidden selection remains in the draft until the user changes or clears it.
-Include the selection in an action only if the user expects to send it. Chart thresholds highlight
-values at or above the supplied number. Use LineChart for ordered points,
-Sparkline for a compact trend, and BarChart for signed comparisons.
+- Use a unique nonempty string field for selection. Omit selection entirely
+  on a read-only view. Filtering preserves the key until changed or cleared.
+  For actions on visible records, use `lookup` against those rows, gate the
+  button with `?required` and send only the intended fields of that record.
+  A missing or ambiguous record stops an action that uses the lookup.
+- Use row-relative fields such as `measurement/value`. Keep identifiers and
+  exact decimals as strings. Give quantities a unit. Missing values differ
+  from zero. Use `is` for exact equality, `in` with selected choices, and
+  `gt`, `gte`, `lt`, `lte`, `eq`, `neq` for numeric comparisons.
+- For a ranked subset use `slice(sort(matches, "distance", "desc", "quantity"), 0, 3)`.
+  Compute totals before slicing unless the question concerns only the subset.
+  Sorting a table header changes only its presentation. Keep time series in
+  chronological order. Use LineChart for ordered points, Sparkline for a
+  compact trend and BarChart for signed comparisons.
+- Use Evidence for a verified quotation with a real source title and location.
+  Cite it in Markdown. Never invent figures, quotes or locations. Only results
+  of user-triggered operations can populate `$/data/operations`.

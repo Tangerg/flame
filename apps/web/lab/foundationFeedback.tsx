@@ -4,6 +4,7 @@ import { Bell } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
+  NumberField,
   ProgressBar,
   Slider,
   Chip,
@@ -48,6 +49,32 @@ export function ToggleButtonGroupExample({ variant, locale, observe }: LabExampl
         </ToggleButton>
       ))}
     </ToggleButtonGroup>
+  );
+}
+
+export function NumberFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [value, setValue] = useState<number | null>(3);
+  return (
+    <NumberField
+      value={value}
+      min={1}
+      max={12}
+      locale={locale}
+      invalid={variant === views.invalid.id}
+      disabled={variant === views.disabled.id}
+      onValueChange={(next) => {
+        setValue(next);
+        observe("valueChange", next);
+      }}
+    >
+      <Label>{copy.value}</Label>
+      <NumberField.Group>
+        <NumberField.DecrementButton aria-label={copy.decrease} />
+        <NumberField.Input />
+        <NumberField.IncrementButton aria-label={copy.increase} />
+      </NumberField.Group>
+    </NumberField>
   );
 }
 

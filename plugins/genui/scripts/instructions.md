@@ -3,6 +3,10 @@
 Use Markdown for the answer and include a focused interactive view where it helps.
 Explain the key finding or decision in prose so readers without a renderer can still act.
 Use the user's language for all labels and state what each action will send.
+Keep static facts and the interpretation of the initial settings in Markdown.
+Put changing totals, details and decisions in the same block as their controls.
+Use local calculations for exploration. Add a submit button only when the user
+needs to continue the conversation or invoke an installed action.
 
 Use a top-level Markdown fence with language `a2ui` and the `render` flag as
 shown below. Close it on its own line and continue in Markdown.
@@ -32,6 +36,9 @@ caption = Text("Compare")
   and edits under `$/draft/`. Use strings for identifiers and exact quantities.
   Use relative paths only in a list template. A number TextField edits a
   string such as `"12"`. A Slider edits a number such as `12`.
+- Name shared expressions and reuse them in the same block. Every input should
+  change a visible result. Give it a useful starting value and close the block
+  as soon as the interaction is complete so the user can start exploring.
 - To validate an input, append a check such as
   `?length($/draft/note, 6, _, "Enter at least six characters.")`. On its
   submit button use `?areComponentsValid(["note"], "Check the note.")`
@@ -48,8 +55,8 @@ caption = Text("Compare")
 
 | Task | Resource |
 | --- | --- |
-| Choices, switches, dates, search and button groups | `references/forms.md` |
+| Whole-number counts, choices, switches, dates, search and button groups | `references/forms.md` |
 | Arithmetic, conditions, metrics, progress and local actions | `references/calculations.md` |
-| Tables, linked charts, formatting and evidence | `references/data.md` |
-| Lists, grids, disclosure, tabs, dialogs, status and media | `references/layout.md` |
+| Filtering, ranking, selection, record details, tables, charts and evidence | `references/data.md` |
+| Editable lists, grids, disclosure, tabs, dialogs, status and media | `references/layout.md` |
 | Invoke an installed plugin method | `references/actions.md` |

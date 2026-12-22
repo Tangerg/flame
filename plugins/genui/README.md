@@ -45,9 +45,10 @@ The message-local ID still identifies actions on the wire.
 
 Unmounting releases the processor, event subscriptions and captured Runtime
 access. A weakly keyed snapshot retains edited draft values and completed
-operation results for an unchanged block while scrolling. A new transcript
-or a replacement source starts fresh. Incomplete or invalid blocks show
-their original source.
+operation results for an unchanged block while scrolling or resizing.
+Switching Sessions or histories creates a new transcript. A new transcript
+or a replacement source starts fresh. The Runtime never persists these
+local edits. Incomplete or invalid blocks show their original source.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 The preview is inert and has source and structural limits even when forward
@@ -65,12 +66,19 @@ command subscription. Rendering and replay never invoke actions.
   `toggleValue` are renderer-only button actions with SDK user activation.
   Template-relative edits require a list in the draft. All editable paths
   are checked against the component graph, including empty templates.
+- `append`, `remove` and `move` act on a named list immediately below
+  `/draft`. Each record has a unique nonempty string `id`. Append assigns
+  the ID on activation. Bind edits to fields relative to a template row.
+  Only structural actions can change list membership and order. Moving
+  or removing an item waits for unfinished native input in that list.
+  A record taking over a template position gets fresh editor state.
 - [Group checks](contracts/validation.ts) use A2UI's resolved field validity
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
   Groups cannot recursively validate themselves. Reset clears unfinished edits.
-- A number TextField holds a string. A Slider holds a number. `adjustValue`
-  preserves this distinction. For DateTimeInput specify both flags and enable
+- A number TextField holds a string. A Slider holds a number. NumberField
+  edits a bounded whole-number count through the shared Base UI control.
+  `adjustValue` preserves the field type. For DateTimeInput specify both flags and enable
   at least one. Generated controls cannot request passwords.
 - `followup` sends only the specified message and payload as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
@@ -97,22 +105,40 @@ These are Flame catalog entries on the published SDK. A future official
 replacement must retain draft isolation and user activation.
 
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
-The Image component accepts inline raster data only. Data views share
-row-relative pointers, filtering and selection by a unique string field.
-Sorting never reorders source data. Filtering preserves the selection and
-offers a way to clear a hidden key. Inspecting a view shows original indices
-and captured operation provenance. Comparisons, thresholds and numeric
+The Image component accepts inline raster data only.
+Only the chart renderer emits geometry. Generated text cannot run script.
+
+## Exploring data
+
+The [record functions](contracts/records.ts) accept ordinary arrays.
+`search`, `filter`, `sort` and `slice` select or reorder records without
+writing them back. Express inlines named expressions in their consumers.
+The SDK supplies reactive bindings. Keep metrics, tables, charts and
+changing explanations in one block and reference the same expression.
+Keep the full time series in chronological order when ranking a subset.
+Sorting a table header changes only that table. Inspecting a projection
+shows its original array indices and captured operation provenance.
+
+An optional selection pairs a unique string field with a key bound under
+`/draft`. Filtering preserves the key and offers a way to clear it.
+`lookup` resolves the selected record against the supplied rows. `get`
+reads row-relative fields and Facts displays labeled values. Guard
+record-dependent actions with `?required` on the lookup and use its
+result for the payload. The SDK resolves the lookup again at activation.
+An unavailable record aborts that action before dispatch.
+
+Comparisons, thresholds and numeric
 sorting use Frame exact numbers. Chart geometry uses finite estimates.
 Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
 Counting an empty list yields zero.
-Only the chart renderer emits geometry. Generated text cannot run script.
 
 ## Migration and verification
 
-Version 6 publishes catalog v3 and requires the Host's new assistant
-block identity. Update the Host, plugin and Skill together. New signatures
-and write constraints apply to newly rendered blocks. Historical text stays
+Version 7 publishes catalog v4. A selection object replaces separate key
+and selected arguments. Move text filters into `search` on the rows.
+Rebuild the Host with the shared NumberField, plugin and Skill together.
+New signatures and write constraints apply to rendered blocks. Historical text stays
 unchanged. Blocks rejected by the current catalog show source. No previous
 catalog, action aliases or storage migration are included.
 
@@ -121,6 +147,7 @@ covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
 [UI lab](../../apps/web/lab/README.md). The latter accepts `scenario=stream`,
 `local`, `forms`, `validation`, `numbers`, `scopes`, `data`, `sources`,
-`interrupted`, `invalid`, `invalid-action`, `invalid-template`, `invalid-date`
+`tasks`, `budget`, `invalid-list`, `invalid-keys`, `interrupted`,
+`invalid`, `invalid-action`, `invalid-template`, `invalid-date`
 or `invalid-secret`. Check native
 selection, IME and focus in the actual Host under production CSP.

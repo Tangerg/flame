@@ -27,9 +27,10 @@ import {
   BASIC_FUNCTIONS,
 } from "@a2ui/web_core/catalogs/basic/v1";
 import { expressions, localActions } from "./functions.ts";
+import { recordFunctions, selectionSchema } from "./records.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v3";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v4";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -40,19 +41,7 @@ const DialogApi = {
 const rowField = fieldPath.describe(
   "A JSON Pointer within each row, such as measurement/value.",
 );
-const linkedRows = {
-  keyField: rowField
-    .optional()
-    .describe(
-      "Unique, stable string field for selection. Required with selected.",
-    ),
-  selected: DynamicStringSchema.optional().describe(
-    "Selected row key bound below /draft. Requires keyField.",
-  ),
-  filter: DynamicStringSchema.optional().describe(
-    "Case-insensitive text filter for these rows.",
-  ),
-};
+const selection = selectionSchema.optional();
 const tableColumnKind = z.enum(["rowHeader", "quantity"]);
 export type TableColumnKind = z.infer<typeof tableColumnKind>;
 
@@ -80,7 +69,7 @@ const DataTableApi = {
       rows: DynamicValueSchema.describe(
         "An array of records or a binding to rows in the data model.",
       ),
-      ...linkedRows,
+      selection,
     })
     .strict(),
 };
@@ -92,7 +81,7 @@ const chart = z
     rows: DynamicValueSchema.describe(
       "Ordered records. Missing values leave gaps.",
     ),
-    ...linkedRows,
+    selection,
     threshold: z
       .union([DynamicNumberSchema, z.string()])
       .optional()
@@ -157,6 +146,20 @@ const iconNames = z.enum([
   "star",
 ]);
 const inputs = {
+  numberField: control({
+    name: "NumberField",
+    schema: z
+      .object({
+        label,
+        value: DynamicNumberSchema.describe(
+          "A bounded whole-number count below /draft.",
+        ),
+        min: z.number().int().nonnegative().safe(),
+        max: z.number().int().nonnegative().safe(),
+        ...TextFieldApi.schema.pick({ weight: true, "@checks": true }).shape,
+      })
+      .strict(),
+  }),
   textField: control({
     name: TextFieldApi.name,
     schema: TextFieldApi.schema.extend({
@@ -217,6 +220,17 @@ export const trustedComponentApis = {
   barChart: view({ name: "BarChart", schema: chart }),
   lineChart: view({ name: "LineChart", schema: chart }),
   sparkline: view({ name: "Sparkline", schema: chart }),
+  facts: view({
+    name: "Facts",
+    schema: z
+      .object({
+        entries: z
+          .array(z.object({ label, value: DynamicValueSchema }).strict())
+          .min(1)
+          .describe("Labeled scalar values for a record detail."),
+      })
+      .strict(),
+  }),
   evidence: view(EvidenceApi),
   grid: view({
     name: "Grid",
@@ -284,6 +298,7 @@ export const functions = [
       : fn,
   ),
   ...expressions,
+  ...recordFunctions,
   ...localActions,
 ];
 export function createCatalog<T extends ComponentApi>(

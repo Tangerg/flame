@@ -22,5 +22,11 @@ For a form that continues the conversation use `followup`.
    Bind a table or chart to a known array in the result. Never initialize
    or edit this subtree.
 
+For a command on a selected result, read `references/data.md`. Derive the
+current record with `lookup` on the same filtered rows, gate the command
+with `?required` on that record and bind its fields into the method input.
+Include any expected revision from that record. Show the target and effect
+of the command before confirmation. A hidden key alone is insufficient.
+
 If a method is unavailable or cannot be identified, omit its button and
 explain how to proceed. Never represent a selection as an executed action.

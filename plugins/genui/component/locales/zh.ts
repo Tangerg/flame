@@ -1,6 +1,10 @@
 export const zh: Record<string, string> = {
   "block.invalid": "界面格式有误，以下是原文。",
   "block.incomplete": "界面生成未完成，以下是原文。",
+  "list.unfinished": "请先修正列表中的输入，再移动或删除项目。",
+  "number.range": "请输入 {{min}} 到 {{max}} 之间的整数。",
+  "number.decrease": "减少{{label}}",
+  "number.increase": "增加{{label}}",
   "search.clear": "清空搜索",
   "choice.label": "选项",
   "choice.filter": "筛选选项",

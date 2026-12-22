@@ -99,10 +99,8 @@ export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
         surface={surface}
         context={context}
         t={t}
-        closed={view.input.closed}
-        operations={
-          view.input.status === "complete" ? visible.operationIds : undefined
-        }
+        bindings={visible.bindings}
+        complete={view.input.status === "complete"}
       />
     );
   };
@@ -111,16 +109,18 @@ export const GenUIBlock = defineComponent<AssistantBlockInput>((source) => {
 const DisplaySurface = memo(function DisplaySurface({
   surface,
   context,
-  closed,
-  operations,
+  bindings,
+  complete,
   t,
 }: {
   surface: NonNullable<ExpressSurface["surface"]>;
   context: ComponentContext;
-  closed: boolean;
-  operations?: ReadonlySet<string>;
+  bindings: ExpressSurface["bindings"];
+  complete: boolean;
   t: Translate;
 }) {
+  const closed = bindings !== undefined;
+  const operations = complete ? bindings?.operations : undefined;
   const [controller, setController] = useState<InteractionController>();
   useLayoutEffect(() => {
     if (!operations || surface.disposed || context.signal.aborted) {
@@ -140,7 +140,9 @@ const DisplaySurface = memo(function DisplaySurface({
       <RecordGroup>
         {controller && <InteractionFeedback controller={controller} t={t} />}
         <div inert={!closed} aria-busy={!closed}>
-          <CatalogDisplay value={{ controller, t }}>
+          <CatalogDisplay
+            value={{ controller, keyedLists: bindings?.keyedLists, t }}
+          >
             {/* Resolve forward references in checks once the graph is complete. */}
             <A2uiSurface
               key={closed ? "closed" : "preview"}

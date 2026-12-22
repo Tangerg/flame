@@ -6,7 +6,8 @@ import {
   SkillGenerator,
 } from "@a2ui/agent";
 import { MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core";
-import { admitSurface, ExpressSource } from "../contracts/policy.ts";
+import { admitSurface } from "../contracts/policy.ts";
+import { ExpressSource } from "../contracts/capacity.ts";
 import {
   A2UI_VERSION,
   catalog,
@@ -40,7 +41,7 @@ function generate(catalog) {
   return new SkillGenerator(new ExpressFormat([catalog])).generateCatalogSkill({
     name: "flame-genui",
     description:
-      "Use A2UI Express in an answer when an interactive form, adjustable comparison, chart or evidence view helps the user decide or act.",
+      "Use A2UI Express for interactive forms, adjustable estimates, editable lists, data exploration, comparisons and evidence in an answer.",
     includeExamples: false,
   });
 }
@@ -97,12 +98,29 @@ const core = generate(
 
 const pages = {
   forms: section(
-    ["choicePicker", "dateTimeInput", "search", "switch", "buttonGroup"],
+    [
+      "choicePicker",
+      "dateTimeInput",
+      "search",
+      "switch",
+      "buttonGroup",
+      "numberField",
+    ],
     ["dateEquals", "dateIsBefore", "dateIsBeforeOrEqual", "email", "regex"],
   ),
   data: section(
-    ["dataTable", "barChart", "lineChart", "sparkline", "evidence"],
-    ["formatCurrency", "formatDate"],
+    ["dataTable", "barChart", "lineChart", "sparkline", "facts", "evidence"],
+    [
+      "search",
+      "filter",
+      "sort",
+      "slice",
+      "lookup",
+      "get",
+      "contains",
+      "formatCurrency",
+      "formatDate",
+    ],
   ),
   layout: section(
     [
@@ -117,7 +135,7 @@ const pages = {
       "banner",
       "badge",
     ],
-    ["@index", "pluralize"],
+    ["@index", "pluralize", "append", "remove", "move"],
   ),
   calculations: section(
     ["metric", "progressIndicator"],

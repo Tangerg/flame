@@ -29,6 +29,8 @@ export const fieldPath = z
 
 export function rowFields(items: readonly unknown[]) {
   const rows = new DataModel({ items });
-  return (index: number, field: string) =>
-    rows.get<unknown>(`/items/${index}/${field}`);
+  return (index: number, field?: string) =>
+    rows.get<unknown>(
+      field === undefined ? `/items/${index}` : `/items/${index}/${field}`,
+    );
 }

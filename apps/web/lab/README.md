@@ -33,11 +33,19 @@ captured link:
 - In `numbers`, add one and check that submission captures a string.
   Empty input and division by zero must show a dash. Zero and the empty
   count remain visible. Check the larger of two adjacent exact integers.
-- In `data`, select a month and
-  compare table, bars and trend. Sort, filter and inspect original indices.
-  Move the threshold and look for a gap in April. In `sources` check exact
-  decimals. When filtering hides a selected month, clear it and check the
-  submitted month. The `invalid`, `invalid-action`, `invalid-template`,
+- In `data` check two matching months and a total of 18,380 at 7,500.
+  Select March, sort the table, and inspect the source indices in the bars.
+  At 9,000 only May qualifies. The detail and submit action should become
+  unavailable until March is visible again or May is selected. Clear the
+  hidden selection. Check an empty search result, a gap in April on the
+  full trend, and exact decimals in `sources`.
+- In `budget` edit monthly costs and durations, add an item and compare
+  each share with the weighted total. Set all costs to zero and check for
+  missing percentages. Check the top two monthly costs. Try moving a row during an
+  unfinished number edit. In `tasks` edit two labels to match, tick one,
+  reorder, remove it, add another, filter the summaries and reset.
+  Keep the edited record and focus distinct across changes in both themes.
+  The `invalid`, `invalid-list`, `invalid-keys`, `invalid-action`, `invalid-template`,
   `invalid-secret`, `invalid-date` and `interrupted` scenarios show source.
 - In `genui-report&stream-arrival`, edit the first note before starting a
   second reply. Reset and submit one report. The other report must retain

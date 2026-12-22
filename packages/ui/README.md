@@ -44,6 +44,7 @@ components use its variable groups in inline styles.
 | Perform an action | `Button` or `Dropdown` | Command, accessible name, pending state and outcome |
 | Choose a value | `Select`, `ChoiceList` or `ToggleButtonGroup` | Selection and validation |
 | Find an item | `SearchField` with a catalog or list | Controlled query, filtering and empty state |
+| Adjust a quantity | `NumberField` with `Label`, `Group`, `DecrementButton`, `Input` and `IncrementButton` | Numeric bounds, precision and accessible button names |
 | Edit a record | `RecordForm`, `FormField`, `FormGroup` and `FormActions` | Values, submission and translated feedback |
 | Navigate to a record | `RecordSummary` inside the navigation control | Destination, history and sibling actions |
 | Read a record in place | `ListRow` and `Disclosure` | Expanded content and any retained editor state |
