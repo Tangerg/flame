@@ -219,6 +219,16 @@ func (s *shellView) bounds(space image.Point) image.Rectangle {
 	return grid.Area((space.X-width)/2, 0, width, space.Y)
 }
 
+func (s *shellView) reflowDraft(width, height int) {
+	size := s.bounds(image.Pt(width, height)).Size()
+	if !s.TranscriptFocused() && size != s.prompt.viewport.Value().shell {
+		if densityForShell(width, height).usesMinimalPrompt() {
+			size.Y = 1
+		}
+		s.prompt.reflowDraft(size)
+	}
+}
+
 func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
 	const (
 		chat = iota

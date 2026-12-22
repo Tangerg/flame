@@ -3,6 +3,7 @@ package terminal
 import (
 	"fmt"
 	"image"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -24,6 +25,11 @@ func (n promptLineNumbers) Width(lines int) int {
 		return 0
 	}
 	return n.LineNumbers.Width(lines)
+}
+
+type draftViewport struct {
+	shell image.Point
+	field image.Point
 }
 
 type promptView struct {
@@ -53,13 +59,15 @@ type promptView struct {
 
 	suggestion       scene.Snapshot[shownSuggestion]
 	draftPreview     scene.Snapshot[base.EditTarget]
+	viewport         *scene.Snapshot[draftViewport]
 	hiddenSuggestion base.EditTarget
 	paste            *pastePreview
 }
 
 func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
 	p := &promptView{
-		theme: theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
+		viewport: new(scene.Snapshot[draftViewport]),
+		theme:    theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
 		box: kit.Box{Theme: theme, Glyphs: glyphs, Padding: layout.Symmetric(0, 1)},
 	}
 	p.rows = scene.NewGroup(scene.GroupConfig{
@@ -72,11 +80,8 @@ func newPromptView(theme kit.Theme, glyphs kit.Glyphs, router *keyRouter, compos
 			Handle:    p.handleFooter,
 		},
 		Layout: func(space image.Point, _ []scene.Item) []image.Rectangle {
-			if space.Y <= 1 {
-				editor, _ := p.compactEditor(space, p.interrupts.shortcut())
-				return []image.Rectangle{editor}
-			}
-			return []image.Rectangle{p.box.InnerRect(space)}
+			editor, _ := p.editorArea(space, p.interrupts.shortcut())
+			return []image.Rectangle{editor}
 		},
 	})
 	p.SetOptions(options)
@@ -114,7 +119,13 @@ func (p *promptView) showEditor(draft promptDraft) {
 	// files to the suspended editor while history was visible.
 	p.paste = nil
 	p.hiddenSuggestion = base.EditTarget{}
-	if draft.revision == c.Controller().Revision() {
+	unchanged := draft.revision == c.Controller().Revision()
+	if unchanged && draft.viewport != nil {
+		p.viewport = draft.viewport
+	} else {
+		p.viewport = new(scene.Snapshot[draftViewport])
+	}
+	if unchanged {
 		if draft.foldedPaste != "" {
 			p.paste = &pastePreview{target: c.Controller().Target(), label: draft.foldedPaste}
 		}
@@ -132,6 +143,52 @@ func (p *promptView) showEditor(draft promptDraft) {
 }
 
 func (p *promptView) Element() scene.Element { return p.rows.Element() }
+
+// Reflow around the visible insertion point, or the first visible text
+// after a manual scroll. Moving the caret itself splits the undo group.
+func (p *promptView) reflowDraft(space image.Point) {
+	previous := p.viewport.Value().field
+	editor := p.composer.Controller()
+	if previous.X <= 0 || previous.Y <= 0 || editor.Empty() || p.pasteCollapsed() {
+		return
+	}
+	value := editor.Text()
+	end := draftEnd(value)
+	gutter := editor.Gutter().Width(end.Line + 1)
+	first, ok := editor.At(gutter, 0, previous.X)
+	if !ok {
+		return
+	}
+	last, ok := editor.At(previous.X-1, previous.Y-1, previous.X)
+	if !ok {
+		return
+	}
+	anchor, rows := editor.Cursor(), 1
+	if anchor.Compare(first) < 0 || anchor.Compare(last) > 0 {
+		anchor, rows = first, editor.MaxRows()
+	}
+	// A paste normally ends here. Let the editor reveal its own last row
+	// without wrapping the entire paste a second time.
+	if anchor.Compare(end) == 0 {
+		editor.Scroll().ToBottom()
+		return
+	}
+	field, _ := p.editorArea(space, p.interrupts.shortcut())
+	width := field.Dx() - text.Width(p.composer.Prompt()) - gutter
+	if width <= 0 {
+		return
+	}
+	lines := make([]text.Line, 0, anchor.Line+1)
+	for line := range strings.SplitSeq(value, "\n") {
+		lines = append(lines, text.Line{{Text: line}})
+		if len(lines) > anchor.Line {
+			break
+		}
+	}
+	projection := text.NewLayout(text.LayoutConfig{Lines: lines, Width: width, ReserveCaret: true})
+	row := projection.Caret(anchor).Y
+	editor.Scroll().Reveal(row, row+rows-1)
+}
 
 func (p *promptView) HeightForWidth(width int) int {
 	if p.pasteCollapsed() || p.transcript.Focused() {
@@ -168,7 +225,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	staged := p.footer.Stage(frame, promptFooter{review: review})
 	if height <= 1 {
 		footer := promptFooter{review: review}
-		editor, label := p.compactEditor(image.Pt(width, height), footer.review)
+		editor, label := p.editorArea(image.Pt(width, height), footer.review)
 		footer.editor = editor
 		if label != "" {
 			area := grid.Area(editor.Max.X, 0, width-editor.Max.X, 1)
@@ -243,7 +300,10 @@ func (p *promptView) reviewLabel(review reviewShortcut) string {
 	return review.label
 }
 
-func (p *promptView) compactEditor(space image.Point, review reviewShortcut) (image.Rectangle, string) {
+func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image.Rectangle, string) {
+	if space.Y > 1 {
+		return p.box.InnerRect(space), ""
+	}
 	if review.dialog == nil {
 		return image.Rectangle{Max: space}, ""
 	}

@@ -373,6 +373,83 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	line := strings.Repeat("核对", 23)
+	batch := strings.Repeat("步骤 "+line+"\n", 8)
+	draft := batch + "南桥 " + line + "\n" + batch + "稿尾"
+	writeTerminalInput(t, s, "\x1b[200~"+draft+"\x1b[201~")
+	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "right expand")
+	writeTerminalInput(t, s, "\x1b[C")
+	waitForVisibleTerminalText(t, s, "稿尾", "enter send")
+	writeTerminalInput(t, s, strings.Repeat("\x1b[<64;16;30M", 4))
+	waitForVisibleTerminalText(t, s, "南桥 "+line)
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "南桥", "enter send")
+	writeTerminalInput(t, s, "继续")
+	waitForVisibleTerminalText(t, s, "稿尾继续")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveDraftResizeKeepsCaretAcrossReadingAndHistory(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "previous message\r")
+	waitForVisibleTerminalText(t, s, "input received", "complete", "Ask flame")
+	line := strings.Repeat("核对", 23)
+	draft := "first " + line + strings.Repeat("\n"+line, 4) + " last!"
+	writeTerminalInput(t, s, "\x1b[200~"+draft+"\x1b[201~\x1b[1;2D")
+	waitForVisibleTerminalText(t, s, "first "+line, line+" last!", "esc deselect")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "last!", "esc deselect")
+	writeTerminalInput(t, s, "改")
+	waitForVisibleTerminalText(t, s, "last改", "enter send")
+	if err := s.Resize(ptytest.Size{Cols: 94, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "last改", "enter send")
+	writeTerminalInput(t, s, "好")
+	waitForVisibleTerminalText(t, s, "last改好")
+	writeTerminalInput(t, s, "\x1f")
+	waitForVisibleTerminalText(t, s, "last!", "esc deselect")
+
+	writeTerminalInput(t, s, "新")
+	waitForVisibleTerminalText(t, s, "last新", "enter send")
+
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "tab prompt", "first")
+	if err := s.Resize(ptytest.Size{Cols: 120, Rows: 36}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "tab prompt", "first "+line)
+	if err := s.Resize(ptytest.Size{Cols: 60, Rows: 14}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "tab prompt", "first")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "last新", "enter send")
+	if err := s.Resize(ptytest.Size{Cols: 120, Rows: 36}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "first "+line, line+" last新")
+	writeTerminalInput(t, s, "\x1b[1;3A")
+	waitForVisibleTerminalText(t, s, "History 1/1", "previous message")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "History 1/1", "esc restore")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "last新", "enter send")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveSelectionKeepsTheWrappedRowAcrossCommandsAndStash(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	env := map[string]string{"TERM": "xterm-256color", "LANG": "en_US.UTF-8", "NO_COLOR": "1"}

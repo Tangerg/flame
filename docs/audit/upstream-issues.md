@@ -81,3 +81,16 @@ when the available rows change. Return to `base.Select` when it can keep
 the selected row visible on resize while allowing independent wheel
 scrolling. Verify shrinking a pending denial, browsing other options and
 submitting the original feedback.
+
+## Oolong editor reflow
+
+In Oolong UI v0.41.4, place the caret near the end of a wrapped draft in
+a height-limited editor, then narrow the window. The caret can leave the
+viewport as earlier lines wrap. Setting the cursor again splits the undo
+group even if the position is unchanged.
+
+Flame uses the last editor frame and Oolong's layout and scroll APIs to
+reveal the caret or preserve the first visible text after manual scrolling.
+Remove this adjustment when the editor handles both cases across a resize.
+Check selection replacement, a single undo across widths and a draft
+restored after a history preview.

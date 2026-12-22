@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/attachment"
@@ -292,6 +293,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 }
 
 func (a *app) prepareFrame(width, height int) (bool, error) {
+	a.shell.reflowDraft(width, height)
 	for _, prompts := range []*interruptPrompts{a.prompts, a.sessions.review} {
 		if prompts != nil && prompts.approvalDialog.Open() {
 			prompts.fitApproval(width, height)
@@ -347,7 +349,9 @@ func (a *app) newPromptEditor() *kit.Editor {
 		Glyphs: appearance.glyphs,
 		Prompt: appearance.glyphs.Marker + " ",
 	})
-	editor.Controller().Element().SetPaint(func(frame scene.Frame) { a.prompt.drawEditor(frame) })
+	editor.Controller().Element().SetPaint(func(frame scene.Frame) {
+		a.prompt.drawEditor(frame, a.shell.bounds(image.Pt(a.loop.Size())).Size())
+	})
 	return editor
 }
 

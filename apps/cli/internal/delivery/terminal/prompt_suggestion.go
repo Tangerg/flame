@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -51,7 +52,7 @@ func (p *promptView) suggest() promptSuggestion {
 	return promptSuggestion{}
 }
 
-func (p *promptView) drawEditor(frame scene.Frame) {
+func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	editor := p.composer.Controller()
 	if p.pasteCollapsed() {
 		p.drawPaste(frame)
@@ -65,6 +66,7 @@ func (p *promptView) drawEditor(frame scene.Frame) {
 		p.excerpt(editor.Text()).Truncate(width, p.box.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
 		return
 	}
+	p.viewport.Stage(frame, draftViewport{shell: shell, field: frame.Bounds().Size()})
 	editor.DrawWith(frame, p.theme.Look(p.box.Glyphs))
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {

@@ -103,6 +103,10 @@ action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
 Both `/` and the command palette show the configured shortcuts.
 
+When you resize the terminal, the composer keeps the insertion point in view.
+If you scroll away from it to read another part of the draft, the composer
+waits for your next edit or cursor movement before following it again.
+
 | While writing | Default keys |
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |

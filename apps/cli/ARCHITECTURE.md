@@ -105,7 +105,10 @@ original and cannot authorize a changed request under that key.
   undo history always use the underlying content.
   Reading a conversation projects a multiline draft into one row without
   scrolling the editor. Clicking the preview checks the displayed edit
-  target before restoring focus.
+  target before restoring focus. Each draft keeps the dimensions of its
+  last full editor frame. On resize, the shell uses Oolong's caret layout
+  and scroll controller to keep a previously visible caret in view without
+  starting a new undo group or overriding a manual scroll.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.
