@@ -4,11 +4,20 @@ import { refreshAgentSessionProjection } from "@/features/agent/application/sess
 export async function synchronizeRewrittenSessionView(
   agentAccess: AgentDependencies,
   sessionId: string,
+  restoredHistoryId?: string,
 ): Promise<boolean> {
   const entry = agentAccess.view.getSession(sessionId);
   if (!entry) return false;
+  // A rollback receipt can precede the old watch's historyChanged reset.
+  // That watch cannot own the read which admits the replacement Run.
+  const replace =
+    entry.synchronize &&
+    restoredHistoryId &&
+    entry.view.historyId &&
+    entry.view.historyId !== restoredHistoryId;
+  if (replace) agentAccess.view.replaceServerScope([sessionId]);
   const committed = entry.synchronize
-    ? await entry.synchronize("after-live")
+    ? await entry.synchronize(replace ? "replace-live" : "after-live")
     : Boolean(
         await refreshAgentSessionProjection(agentAccess, sessionId, { history: "invalidate" }),
       );

@@ -26,6 +26,8 @@ const styles = stylex.create({
     paddingBlockStart: layout.controlGap,
     paddingBlockEnd: "var(--transcript-jump-gap)",
   },
+  controls: { position: "relative", display: "flex", alignItems: "center" },
+  besideRequest: { position: "absolute", insetInlineStart: `calc(100% + ${space.s2})` },
   reveal: {
     display: "flex",
     transitionProperty: "translate, opacity",
@@ -43,16 +45,26 @@ const styles = stylex.create({
     },
   },
   shown: { pointerEvents: "auto" },
+  request: { gap: space.s1_5, paddingBlock: 0, paddingInline: space.s3 },
+  requestOrigin: {
+    position: "absolute",
+    visibility: "hidden",
+    pointerEvents: "none",
+  },
 });
 
 export function AgentJumpToBottom({
   reader,
   placement,
   dockRef,
+  pending,
+  inspectingRequest = false,
 }: {
   reader: Pick<TranscriptReader, "list" | "atEnd"> | null;
   placement: JumpDockPlacement;
   dockRef?: Ref<HTMLDivElement>;
+  pending?: { label: string; childRunId: string | null; open: (origin: HTMLElement) => void };
+  inspectingRequest?: boolean;
 }) {
   const t = useT();
   const motionScale = useMotionScale();
@@ -63,41 +75,74 @@ export function AgentJumpToBottom({
       handoffFocus(button.current, reader.list.getScrollableNode());
   }, [reader]);
 
-  const label = t("chat.jumpToBottom");
   const aboveComposer = placement === "above-composer";
+  const child = aboveComposer && pending?.childRunId ? pending : undefined;
+  const request = child ? undefined : pending;
+  const label = request?.label ?? t("chat.jumpToBottom");
+  const floating = aboveComposer && (!child || inspectingRequest);
   return (
     <div
       ref={dockRef}
       data-slot={aboveComposer ? "composer-jump" : undefined}
-      {...stylex.props(styles.dock, aboveComposer ? styles.aboveComposer : styles.readerFooter)}
+      {...stylex.props(styles.dock, floating ? styles.aboveComposer : styles.readerFooter)}
     >
-      <div {...stylex.props(styles.reveal, !visible && styles.hidden)}>
-        <Tooltip>
+      <div {...stylex.props(styles.controls)}>
+        {/* Keep the inspection origin mounted for keyboard return. */}
+        {child && (
           <Button
-            ref={button}
+            variant="tertiary"
+            size="md"
             type="button"
-            aria-label={label}
-            aria-hidden={!visible}
-            onClick={() => {
-              if (!visible) return;
-              reader.list.getScrollableNode()?.focus({ preventScroll: true });
-              void reader.list.scrollToEnd({ animated: motionScale > 0 });
-            }}
-            tabIndex={visible ? 0 : -1}
+            onClick={({ currentTarget }) => child.open(currentTarget)}
             {...stylex.props(
               corner.pill,
               styles.button,
-              aboveComposer && styles.floatingButton,
-              visible && styles.shown,
+              styles.request,
+              inspectingRequest ? styles.requestOrigin : styles.shown,
             )}
-            variant="tertiary"
-            isIconOnly
-            size="md"
           >
-            <Icon name="arrow-down" size="lg" full />
+            <Icon name="users" size="md" full />
+            {child.label}
           </Button>
-          <Tooltip.Content>{label}</Tooltip.Content>
-        </Tooltip>
+        )}
+        <div
+          {...stylex.props(
+            styles.reveal,
+            child && !inspectingRequest && styles.besideRequest,
+            !visible && styles.hidden,
+          )}
+        >
+          <Tooltip disabled={!!request}>
+            <Button
+              ref={button}
+              type="button"
+              aria-label={label}
+              aria-hidden={!visible}
+              onClick={({ currentTarget }) => {
+                if (!visible) return;
+                if (request) return request.open(currentTarget);
+                if (!reader) return;
+                reader.list.getScrollableNode()?.focus({ preventScroll: true });
+                void reader.list.scrollToEnd({ animated: motionScale > 0 });
+              }}
+              tabIndex={visible ? 0 : -1}
+              {...stylex.props(
+                corner.pill,
+                styles.button,
+                floating && styles.floatingButton,
+                visible && styles.shown,
+                request && styles.request,
+              )}
+              variant="tertiary"
+              isIconOnly={!request}
+              size="md"
+            >
+              <Icon name="arrow-down" size={request ? "md" : "lg"} full />
+              {request?.label}
+            </Button>
+            <Tooltip.Content>{label}</Tooltip.Content>
+          </Tooltip>
+        </div>
       </div>
     </div>
   );

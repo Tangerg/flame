@@ -3,8 +3,6 @@ import type {
   SessionView,
   SessionModel,
   SetApprovalModeRequest,
-  SetPlanModeRequest,
-  EffectiveMode,
   Policy,
   HistoryPreview,
   InputBlock,
@@ -79,6 +77,7 @@ export type AgentSessionCreation =
 export type SessionLocation =
   { cwd: string; workspaceId?: never } | { workspaceId: string; cwd?: never };
 export interface RecoveredOpening {
+  restoredHistoryId?: string;
   draftId?: string;
   userInput?: DraftPart[];
   acknowledge?: () => void;
@@ -173,6 +172,5 @@ export interface AgentRuntimeGateway {
   isInputReceiptUnknown(error: unknown): boolean;
   previewAnswer(request: PreviewRequest, signal?: AbortSignal): Promise<ApprovalPreview>;
   setApprovalMode(request: SetApprovalModeRequest): Promise<Policy>;
-  setPlanMode(request: SetPlanModeRequest): Promise<EffectiveMode>;
   forgetApprovalRule(id: string, version: string): Promise<void>;
 }

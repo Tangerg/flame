@@ -4,22 +4,25 @@ import type { ApprovalDecision, ApprovalRequest } from "@/features/agent/domain/
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useAnswer } from "./useAnswer";
 import type { ApprovalActions } from "./approvalActions";
-import { describeRpcError } from "@/lib/rpcErrors";
-import { useT } from "@/lib/i18n/index";
 
 export interface ApprovalSubmitOptions {
   editedArgs?: Record<string, unknown>;
   rememberId?: string;
 }
 
+type PreviewState =
+  | { status: "pending"; controller: AbortController; source: "edit" | "rule" }
+  | { status: "ready"; review: ApprovalPreview }
+  | { status: "failed"; error: unknown };
+
 export function useApprovalSubmit(request: ApprovalRequest) {
-  const { runtime, approvalActions, notifications } = useAgentDependencies();
-  const t = useT();
+  const { runtime, approvalActions } = useAgentDependencies();
   const { state, available, submit } = useAnswer(request);
-  const [review, setReview] = useState<ApprovalPreview>();
-  const [pending, setPending] = useState<AbortController>();
+  const [preview, setPreview] = useState<PreviewState>();
+  const review = preview?.status === "ready" ? preview.review : undefined;
+  const pending = preview?.status === "pending" ? preview : undefined;
   const condition = request.answer.condition?.token;
-  useEffect(() => () => pending?.abort(), [pending]);
+  useEffect(() => () => pending?.controller.abort(), [pending]);
   const send = useCallback(
     (decision: ApprovalDecision, options?: ApprovalSubmitOptions) => {
       if (
@@ -33,11 +36,12 @@ export function useApprovalSubmit(request: ApprovalRequest) {
       const requestId = request.id;
       const { editedArgs, rememberId } = options ?? {};
       if (editedArgs === undefined && rememberId === undefined) {
+        setPreview(undefined);
         submit({ requestId, decision });
         return;
       }
       const controller = new AbortController();
-      setPending(controller);
+      setPreview({ status: "pending", controller, source: rememberId ? "rule" : "edit" });
       void runtime
         .previewAnswer(
           {
@@ -53,22 +57,14 @@ export function useApprovalSubmit(request: ApprovalRequest) {
         )
         .then(
           (value) => {
-            if (!controller.signal.aborted) setReview(value);
+            if (!controller.signal.aborted) setPreview({ status: "ready", review: value });
           },
           (error: unknown) => {
-            if (!controller.signal.aborted)
-              notifications.notify(
-                "error",
-                describeRpcError(error) ?? t("agent.synchronizationIncomplete"),
-                { source: "session" },
-              );
+            if (!controller.signal.aborted) setPreview({ status: "failed", error });
           },
-        )
-        .finally(() => {
-          if (!controller.signal.aborted) setPending(undefined);
-        });
+        );
     },
-    [available, pending, review, condition, request, submit, runtime, notifications, t],
+    [available, pending, review, condition, request, submit, runtime],
   );
   const confirm = () => {
     if (
@@ -78,8 +74,7 @@ export function useApprovalSubmit(request: ApprovalRequest) {
       !request.options.allowed.includes(review.decision)
     )
       return;
-    if (submit({ decision: review.decision, requestId: request.id, preview: review.preview }))
-      setReview(undefined);
+    submit({ decision: review.decision, requestId: request.id, preview: review.preview });
   };
   const registerActions = useCallback(
     (actions: ApprovalActions) => approvalActions.register(request.id, actions),
@@ -90,9 +85,13 @@ export function useApprovalSubmit(request: ApprovalRequest) {
     available: available && !pending,
     responseStaged: state !== "unsubmitted",
     registerActions,
-    pending: !!pending,
+    pending: pending?.source,
+    failure: preview?.status === "failed" ? preview : undefined,
     review,
     confirm,
-    back: () => setReview(undefined),
+    back: () => {
+      pending?.controller.abort();
+      setPreview(undefined);
+    },
   };
 }

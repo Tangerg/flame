@@ -73,7 +73,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "style-shape-md": "8px",
   "style-shape-lg": "10px",
   "style-shape-xl": "12px",
-  "style-shape-composer": "20px",
+  "style-shape-composer": "22px",
   "style-shape-bubble": "12px",
   "layout-page-width": "56rem",
   "layout-page-gutter": "calc(var(--spacing) * 6)",
@@ -113,7 +113,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-dock-surface": "var(--color-dock)",
   "app-dock-tabstrip-surface":
     "color-mix(in oklab, var(--foreground) calc(var(--depth-step) * 0.75), var(--app-dock-surface))",
-  "dock-tab-active-surface": "var(--app-dock-surface)",
+  "dock-tab-active-surface": "var(--wash-nav-current)",
   "app-card-surface": "var(--overlay)",
   "surface-emphasis":
     "linear-gradient(145deg, color-mix(in oklab, var(--accent) 18%, var(--app-card-surface)), color-mix(in oklab, var(--accent) 5%, var(--app-card-surface)))",

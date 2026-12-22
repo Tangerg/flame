@@ -137,6 +137,9 @@ function SearchFieldInput({
     <BaseInput
       type="search"
       data-slot="search-field-input"
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
       {...props}
       ref={(node: HTMLInputElement | null) => {
         input.current = node;

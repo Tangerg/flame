@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   optionPopupStyles,
-  overlayArrowPlacement,
+  overlayPlacement,
   overlayMotion,
   type OverlayState,
 } from "./overlay.styles";
@@ -273,8 +273,8 @@ export function selectVariants({
       stylex.props(
         optionPopupStyles.surface,
         styles.popover,
-        overlayArrowPlacement(state?.side),
-        overlayMotion(state, 95, true),
+        overlayPlacement(state?.side),
+        overlayMotion(state),
       ).className,
     trigger: (
       state: {

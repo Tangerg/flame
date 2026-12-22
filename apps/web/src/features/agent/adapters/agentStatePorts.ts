@@ -32,6 +32,7 @@ export function createAgentState(
     useCurrentRootRun,
     useToolCalls,
     usePlan,
+    useOpenSet,
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
@@ -222,6 +223,7 @@ export function createAgentState(
       return !!run && run.status !== "finished" && (run.stopping || pending);
     },
     usePlan,
+    useOpenSet,
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,

@@ -311,11 +311,14 @@
   --backdrop: rgba(0, 0, 0, 0.6);
 
   /* Shadows */
-  --surface-shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 1px 2px rgb(0 0 0 / 40%);
+  --surface-shadow:
+    0 0 0 1px rgb(255 255 255 / 14%), 0 1px 2px rgb(0 0 0 / 40%);
   --field-shadow: var(--surface-shadow);
   --fill: color-mix(in oklab, var(--foreground) 9%, transparent);
   --fill-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --overlay-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+  --overlay-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 9%), 0 2px 6px rgb(0 0 0 / 24%),
+    0 12px 28px -4px rgb(0 0 0 / 38%);
 
   /* Calculated Colors */
   --surface-hover: color-mix(

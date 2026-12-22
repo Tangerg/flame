@@ -58,8 +58,7 @@ export function ToolCard({
   const model = toolCardModel(t, tool, useToolPathRoot());
   const summaryId = useId();
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
-  const decision = tool.approvalDecision;
-  const approvalLabel = decision && approvalDecisionLabel(t, decision);
+  const approvalLabel = approvalDecisionLabel(t, tool);
   const groupLabel = approvalLabel
     ? `${approvalLabel} · ${tool.fn}`
     : children
@@ -78,6 +77,7 @@ export function ToolCard({
       aria-label={groupLabel}
       tabIndex={approvalLabel ? -1 : undefined}
       data-slot={approvalLabel ? SETTLED_APPROVAL_SLOT : undefined}
+      data-reading-focus={approvalLabel ? "follow" : undefined}
       data-chrome-focus={approvalLabel ? "" : undefined}
     >
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
@@ -108,7 +108,7 @@ export function ToolCard({
           <>
             {approvalLabel && <span {...stylex.props(tc.approval)}>{approvalLabel}</span>}
             <ToolMeta items={model.metaItems} />
-            {(model.status !== "denied" || decision !== "deny") && (
+            {(model.status !== "denied" || tool.approvalDecision !== "deny") && (
               <ToolStatusMarks status={model.status} />
             )}
           </>

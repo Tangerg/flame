@@ -4,7 +4,7 @@ import { ComposerCapabilities } from "./composerCapabilities";
 
 export function useComposerChoicePopup() {
   const composer = useComposer();
-  const { surface, input } = use(ComposerCapabilities);
+  const { input } = use(ComposerCapabilities);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const restoreDraftFocus = useRef<(() => boolean) | null>(null);
@@ -27,7 +27,6 @@ export function useComposerChoicePopup() {
   }
 
   return {
-    anchor: surface,
     trigger: {
       ref: triggerRef,
       // A pointer press can move focus to the trigger before the popup opens.

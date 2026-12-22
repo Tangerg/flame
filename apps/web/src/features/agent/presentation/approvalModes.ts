@@ -29,26 +29,21 @@ const GATE_KEY: Record<GateVerdict, MessageKey> = {
   deny: "approvals.gate.deny",
 };
 
-export function describeApprovalModeGates(gates: readonly Gate[], t: Translate): string[] {
-  return gates.map(({ operation, verdict }) =>
-    t("approvals.gate.entry", {
-      toolClass: t(TOOL_CLASS_KEY[operation]),
-      gate: t(GATE_KEY[verdict]),
-    }),
+export function describeApprovalModeGates(gates: readonly Gate[], t: Translate, locale: string) {
+  const groups = Map.groupBy(gates, ({ verdict }) => verdict);
+  const list = new Intl.ListFormat(locale);
+  return Array.from(
+    groups,
+    ([verdict, entries]) =>
+      [
+        t(GATE_KEY[verdict]),
+        list.format(entries.map(({ operation }) => t(TOOL_CLASS_KEY[operation]))),
+      ] as const,
   );
 }
 
-export function describeApprovalMode(gates: readonly Gate[], t: Translate, locale: string): string {
-  const groups = new Map<GateVerdict, string[]>();
-  for (const { operation, verdict } of gates) {
-    const classes = groups.get(verdict) ?? [];
-    classes.push(t(TOOL_CLASS_KEY[operation]));
-    groups.set(verdict, classes);
-  }
-  const list = new Intl.ListFormat(locale);
-  return Array.from(groups, ([gate, classes]) =>
-    t("approvals.gate.entry", { toolClass: list.format(classes), gate: t(GATE_KEY[gate]) }),
-  ).join(" · ");
+export function describeApprovalMode(mode: ApprovalMode, t: Translate): string {
+  return t(`approvals.mode.${mode}.detail`);
 }
 
 // A rule over all arguments and a built-in tool are the defaults, so only a narrower subject

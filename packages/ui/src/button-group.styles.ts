@@ -84,24 +84,32 @@ export function buttonGroupVariants({
   };
 }
 
+// Menu triggers insert focus guards among the buttons while open.
+const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";
+const last = ":nth-last-child(1 of :not([data-base-ui-focus-guard]))";
+const radius = "var(--button-radius, var(--radius-3xl))";
+
 export const joinedButtonStyles = stylex.create({
   horizontal: {
     "@layer components": {
+      alignSelf: "stretch",
+      height: "auto",
+      minHeight: "var(--button-size)",
       borderStartStartRadius: {
         default: 0,
-        ":first-child": "var(--radius-3xl)",
+        [first]: radius,
       },
       borderEndStartRadius: {
         default: 0,
-        ":first-child": "var(--radius-3xl)",
+        [first]: radius,
       },
       borderStartEndRadius: {
         default: 0,
-        ":last-child": "var(--radius-3xl)",
+        [last]: radius,
       },
       borderEndEndRadius: {
         default: 0,
-        ":last-child": "var(--radius-3xl)",
+        [last]: radius,
       },
     },
   },
@@ -109,19 +117,19 @@ export const joinedButtonStyles = stylex.create({
     "@layer components": {
       borderStartStartRadius: {
         default: 0,
-        ":first-child": "var(--radius-3xl)",
+        [first]: radius,
       },
       borderStartEndRadius: {
         default: 0,
-        ":first-child": "var(--radius-3xl)",
+        [first]: radius,
       },
       borderEndStartRadius: {
         default: 0,
-        ":last-child": "var(--radius-3xl)",
+        [last]: radius,
       },
       borderEndEndRadius: {
         default: 0,
-        ":last-child": "var(--radius-3xl)",
+        [last]: radius,
       },
     },
   },

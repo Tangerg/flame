@@ -75,7 +75,7 @@ function renderToolBlock(
             <DelegatedRunLink
               key={narrative.run.id}
               run={narrative.run}
-              toolCalls={facts.toolCalls}
+              facts={facts}
               taskLabel={tool.fn}
               taskLabelInParent
               ordinal={index + 1}

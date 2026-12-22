@@ -97,10 +97,14 @@ export function AgentComposerFooter({
       data-slot="composer-footer"
       className={clsx("agent-composer-footer", stylex.props(styles.footer).className)}
     >
-      <Tooltip.ButtonGroup placement="start" {...stylex.props(styles.controls)}>
+      <Tooltip.ButtonGroup
+        data-slot="composer-controls"
+        placement="top start"
+        {...stylex.props(styles.controls)}
+      >
         {controls}
       </Tooltip.ButtonGroup>
-      <Tooltip.ButtonGroup placement="end" {...stylex.props(styles.actions)}>
+      <Tooltip.ButtonGroup placement="top end" {...stylex.props(styles.actions)}>
         {actions}
       </Tooltip.ButtonGroup>
     </div>

@@ -379,7 +379,10 @@ export function createWorkspaceNavigation(
       (source !== undefined && source !== location.source) ||
       (subagent !== undefined && subagent !== location.subagent);
     const reopeningFromOutside =
-      origin && shown === "dock" && target !== undefined && markedDockViewId(origin) !== id;
+      origin &&
+      shown === "dock" &&
+      (target !== undefined || subagent != null) &&
+      markedDockViewId(origin) !== id;
     const opener = shown === undefined || newTarget || reopeningFromOutside ? origin : undefined;
     const docked = useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id);
     if (requested === "dock" && (dock || docked || id === WORKSPACE_DOCK_CATALOG)) {

@@ -53,7 +53,7 @@
   --style-shape-md: 8px;
   --style-shape-lg: 10px;
   --style-shape-xl: 12px;
-  --style-shape-composer: 20px;
+  --style-shape-composer: 22px;
   --style-shape-bubble: 12px;
   --layout-page-width: 56rem;
   --layout-page-gutter: calc(var(--spacing) * 6);
@@ -94,7 +94,7 @@
     var(--foreground) calc(var(--depth-step) * 0.75),
     var(--app-dock-surface)
   );
-  --dock-tab-active-surface: var(--app-dock-surface);
+  --dock-tab-active-surface: var(--wash-nav-current);
   --app-card-surface: var(--overlay);
   --surface-emphasis: linear-gradient(
     145deg,
@@ -149,11 +149,11 @@
     1
   );
   --press-scale: 0.96;
-  --density-row-height: 34px;
+  --density-row-height: 32px;
   --density-row-gap: 8px;
-  --density-navigation-gutter: 12px;
-  --density-navigation-section-gap: 10px;
-  --density-navigation-group-gap: 4px;
+  --density-navigation-gutter: 10px;
+  --density-navigation-section-gap: 14px;
+  --density-navigation-group-gap: 2px;
   --fs-ui-2xs: 10px;
   --fs-ui-xs: 12px;
   --fs-ui-sm: 13px;

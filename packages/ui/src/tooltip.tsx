@@ -5,7 +5,6 @@ import {
   isValidElement,
   use,
   useLayoutEffect,
-  useRef,
   useState,
   type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
@@ -132,7 +131,6 @@ export interface TooltipContentProps extends Omit<
   "children"
 > {
   children: ReactNode;
-  anchor?: BaseTooltip.Positioner.Props["anchor"];
   placement?: Placement;
   offset?: number;
   showArrow?: boolean;
@@ -140,7 +138,6 @@ export interface TooltipContentProps extends Omit<
 
 function TooltipContent({
   children,
-  anchor,
   className,
   placement = "top",
   offset,
@@ -152,7 +149,6 @@ function TooltipContent({
   return (
     <BaseTooltip.Portal ref={portalRef}>
       <BaseTooltip.Positioner
-        anchor={anchor}
         side={side}
         align={align}
         sideOffset={offset ?? (showArrow ? 8 : 6)}
@@ -198,25 +194,18 @@ export function OverlayArrow() {
   );
 }
 
-const ButtonGroupContext = createContext<{
-  anchor: RefObject<HTMLDivElement | null>;
-  placement: Placement;
-} | null>(null);
+const ButtonGroupPlacement = createContext<Placement | undefined>(undefined);
 
-// Anchor hints to the cluster so flipping stays local and clears adjacent buttons.
 function TooltipButtonGroup({
   placement,
   children,
   ...props
 }: ComponentPropsWithoutRef<"div"> & { placement: Placement }) {
-  const anchor = useRef<HTMLDivElement>(null);
   return (
     <BaseTooltip.Provider>
-      <ButtonGroupContext value={{ anchor, placement }}>
-        <div ref={anchor} {...props}>
-          {children}
-        </div>
-      </ButtonGroupContext>
+      <ButtonGroupPlacement value={placement}>
+        <div {...props}>{children}</div>
+      </ButtonGroupPlacement>
     </BaseTooltip.Provider>
   );
 }
@@ -233,7 +222,7 @@ function TooltipButton({
   shortcut?: string;
   placement?: Placement;
 }) {
-  const group = use(ButtonGroupContext);
+  const groupPlacement = use(ButtonGroupPlacement);
   const expanded = props["aria-expanded"];
   const popupOpen =
     !!props["aria-haspopup"] && (expanded === true || expanded === "true");
@@ -242,10 +231,7 @@ function TooltipButton({
   return (
     <TooltipRoot disabled={popupOpen} disableHoverablePopup>
       <Button {...props} />
-      <TooltipContent
-        placement={placement ?? group?.placement}
-        anchor={placement ? undefined : group?.anchor}
-      >
+      <TooltipContent placement={placement ?? groupPlacement}>
         {shortcut ? (
           <span className={styles.command()}>
             {label}

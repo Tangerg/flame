@@ -132,6 +132,7 @@ export interface AgentSessionViewPort {
   useActiveRun(runId: string | null): AgentRunView | null;
   useRunCancellationPending(runId: string | null): boolean;
   usePlan(): AgentSessionView["plan"];
+  useOpenSet(): AgentSessionView["openSet"];
   useCurrentRootRunning(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;

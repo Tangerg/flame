@@ -22,11 +22,9 @@ import {
   type ApprovalMode,
 } from "@/features/agent/public/approvalPolicy";
 import { useActiveSessionId } from "@/features/agent/public/session";
-import { useCurrentRootMaterial } from "@/features/agent/public/run";
-import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { useLocale, useT } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
@@ -133,7 +131,6 @@ function AddToMessageMenu() {
         </Tooltip.Button>
         <Dropdown.Popover
           ref={popup.popupRef}
-          anchor={popup.anchor}
           placement="top start"
           {...stylex.props(addMenu.popup)}
           finalFocus={() => {
@@ -224,7 +221,6 @@ function ApprovalMenu() {
   const generation = useRuntimeCatalogGeneration();
 
   const t = useT();
-  const locale = useLocale();
   const [applying, setApplying] = useState(false);
   const [receipt, setReceipt] = useState("");
   useEffect(() => {
@@ -233,9 +229,6 @@ function ApprovalMenu() {
     return () => window.clearTimeout(timer);
   }, [receipt]);
   const titleId = useId();
-  const sessionModeId = useId();
-  const supportsPlan = useRuntimeCapability("plan");
-  const root = useCurrentRootMaterial();
   const sessionId = useActiveSessionId();
   const { data: approval, isError } = useApprovalMode(generation ?? undefined);
   const sessionApproval = useSessionApprovalMode(
@@ -245,44 +238,29 @@ function ApprovalMenu() {
   const { mode, allowed, version } = approval;
   const scope = t("approvals.mode.scope");
   const effectiveMode = sessionApproval.isSuccess ? sessionApproval.data : undefined;
-  const sessionMode = effectiveMode?.planOnly ? "plan" : effectiveMode?.base;
-  const sessionModeLabel =
-    sessionMode === undefined
-      ? t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading")
-      : t(sessionMode === "plan" ? "approvals.mode.plan" : APPROVAL_MODE_LABEL_KEY[sessionMode]);
-  const planning = sessionMode === "plan";
-  const busy = root.running || root.status === "waiting";
-  const planAction = t(planning ? "approvals.plan.leave" : "approvals.plan.enter");
-  const modeLabel = t(APPROVAL_MODE_LABEL_KEY[mode]);
-  const effective = sessionId ? sessionMode : mode;
-  const label = sessionId ? sessionModeLabel : modeLabel;
-  const tooltip = sessionId
-    ? t("approvals.mode.currentSession", { mode: label })
-    : t("composer.approvalDefault", { mode: label });
-  const icon = effective === "plan" ? "list-checks" : effective ? MODE_ICON[effective] : "shield";
+  const effective = sessionId ? effectiveMode?.base : mode;
+  const readOnly = !!effectiveMode?.planOnly;
+  const label = readOnly
+    ? t("approvals.mode.readOnly")
+    : effective
+      ? t(APPROVAL_MODE_LABEL_KEY[effective])
+      : t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading");
+  const tooltip = t(sessionId ? "approvals.mode.currentSession" : "composer.approvalDefault", {
+    mode: label,
+  });
+  const icon = readOnly ? "shield-lock" : effective ? MODE_ICON[effective] : "shield";
   const confirm = (message: string, description?: string) => {
     // The button confirms the change. A toast here could cover the next approval.
     messages.record({ plugin: "approvals", level: "info", message, description, read: true });
     setReceipt(message);
   };
-  const onSelect = async (next: ApprovalMode | "plan") => {
+  const onSelect = async (next: ApprovalMode) => {
     if (applying || runtime.connection.connectionGeneration() !== generation) return;
-    if (next === "plan" && (!sessionMode || busy || agentAccess.getActiveSessionId() !== sessionId))
-      return;
     const resumeDraft = popup.captureDraftResume();
     setReceipt("");
     setApplying(true);
     try {
-      if (next === "plan") {
-        if (!effectiveMode) return;
-        await agentAccess.setPlanMode({
-          sessionId,
-          version: effectiveMode.version,
-          enabled: !planning,
-        });
-        if (agentAccess.getActiveSessionId() !== sessionId) return;
-        confirm(t(planning ? "approvals.plan.left" : "approvals.plan.entered"));
-      } else if (next !== mode) {
+      if (next !== mode) {
         const result = await agentAccess.setApprovalMode({ mode: next, version });
         confirm(
           t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
@@ -299,45 +277,13 @@ function ApprovalMenu() {
   const choices = (
     <Dropdown.Popover
       placement="top start"
-      anchor={popup.anchor}
       ref={popup.popupRef}
       finalFocus={popup.finalFocus}
-      aria-labelledby={sessionId ? `${sessionModeId} ${titleId}` : titleId}
+      aria-labelledby={titleId}
     >
       <Dropdown.Menu>
-        {sessionId && (
-          <div
-            id={sessionModeId}
-            role="status"
-            {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}
-          >
-            {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
-          </div>
-        )}
-        {sessionId && supportsPlan && (
-          <Dropdown.Item
-            {...stylex.props(toolbarStyles.describedRow)}
-            textValue={planAction}
-            disabled={applying || !sessionMode || busy}
-            onClick={() => void onSelect("plan")}
-          >
-            <span {...stylex.props(toolbarStyles.optionGlyphBox, typeStep.uiMd)}>
-              <Icon name="list-checks" size="md" />
-            </span>
-            <span {...stylex.props(vocab.min, styles.optionText)}>
-              <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{planAction}</span>
-              <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                {busy
-                  ? t("approvals.plan.busy")
-                  : planning
-                    ? t("approvals.plan.leave.detail", { mode: modeLabel })
-                    : t("approvals.plan.enter.detail")}
-              </span>
-            </span>
-          </Dropdown.Item>
-        )}
         <div id={titleId} {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          {t("approvals.mode")}
+          {t("approvals.mode.allSessions")}
         </div>
         <Dropdown.Section
           selectionMode="single"
@@ -366,11 +312,9 @@ function ApprovalMenu() {
                 </span>
                 <span {...stylex.props(vocab.min, styles.optionText)}>
                   <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
-                  {option === mode && (
-                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                      {describeApprovalMode(approval.gates, t, locale)}
-                    </span>
-                  )}
+                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                    {describeApprovalMode(option, t)}
+                  </span>
                 </span>
                 <Dropdown.ItemIndicator {...stylex.props(toolbarStyles.check, typeStep.uiMd)} />
               </Dropdown.Item>
@@ -382,47 +326,52 @@ function ApprovalMenu() {
   );
   const loading = effective === undefined && !sessionApproval.isError;
   return (
-    <Dropdown onOpenChange={popup.onOpenChange}>
-      <Tooltip.Button
-        {...popup.trigger}
-        type="button"
-        aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
-        hint={receipt || tooltip}
-        aria-busy={applying || loading}
-        variant="ghost"
-        size="md"
-        isIconOnly={loading}
-        {...stylex.props(styles.permission, effective === "yolo" && styles.fullAccess)}
-      >
-        <span {...stylex.props(styles.modeGlyph)}>
-          <span
-            {...stylex.props(
-              styles.glyph,
-              (loading || applying || !!receipt) && styles.hiddenGlyph,
+    <>
+      <Dropdown onOpenChange={popup.onOpenChange}>
+        <Tooltip.Button
+          {...popup.trigger}
+          type="button"
+          aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
+          hint={receipt || tooltip}
+          aria-busy={applying || loading}
+          variant="ghost"
+          size="md"
+          isIconOnly={loading}
+          {...stylex.props(
+            styles.permission,
+            !readOnly && effective === "yolo" && styles.fullAccess,
+          )}
+        >
+          <span {...stylex.props(styles.modeGlyph)}>
+            <span
+              {...stylex.props(
+                styles.glyph,
+                (loading || applying || !!receipt) && styles.hiddenGlyph,
+              )}
+            >
+              <Icon name={icon} size="composer" full />
+            </span>
+            <span {...stylex.props(styles.glyph, !receipt && styles.hiddenGlyph)}>
+              <Icon name="check" size="composer" full />
+            </span>
+            {(loading || applying) && (
+              <span {...stylex.props(styles.glyph)}>
+                <Spinner color="current" size="sm" />
+              </span>
             )}
-          >
-            <Icon name={icon} size="composer" full />
           </span>
-          <span {...stylex.props(styles.glyph, !receipt && styles.hiddenGlyph)}>
-            <Icon name="check" size="composer" full />
-          </span>
-          {(loading || applying) && (
-            <span {...stylex.props(styles.glyph)}>
-              <Spinner color="current" size="sm" />
+          {!loading && (
+            <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
+              {label}
             </span>
           )}
-        </span>
-        {!loading && (
-          <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
-            {label}
-          </span>
-        )}
-      </Tooltip.Button>
+        </Tooltip.Button>
+        {choices}
+      </Dropdown>
       <span role="status" className="sr-only">
         {receipt}
       </span>
-      {choices}
-    </Dropdown>
+    </>
   );
 }
 

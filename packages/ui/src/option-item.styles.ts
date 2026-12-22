@@ -17,11 +17,11 @@ const styles = stylex.create({
         "max(0px, calc(var(--option-popup-radius, var(--radius-2xl)) - var(--option-popup-inset, 0px)))",
       paddingInline: "0.5rem",
       paddingBlock: "0.375rem",
-      outline: "none",
+      outline: { default: "none", ":focus-visible": "var(--focus-ring)" },
+      outlineOffset: "var(--focus-inset-offset)",
       WebkitTapHighlightColor: "transparent",
       cursor: "var(--cursor-interactive)",
-      transition:
-        "transform 250ms var(--ease-out-quart), box-shadow 150ms var(--ease-out)",
+      transition: "transform var(--dur-fast, 150ms) var(--ease-out-quart)",
       pointerEvents: {
         ':where(*) [data-slot="label"]': "none",
         ':where(*) [data-slot="description"]': "none",
@@ -45,10 +45,6 @@ const styles = stylex.create({
       },
       flexShrink: {
         ":where(*) > svg": 0,
-      },
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transform: {
         ':where(:not(:disabled, [data-disabled], [aria-disabled="true"])):active':

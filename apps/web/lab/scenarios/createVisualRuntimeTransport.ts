@@ -23,7 +23,6 @@ import {
   type ListInvocationsRequest,
   type ServerCapabilities,
   type SetApprovalModeRequest,
-  type SetPlanModeRequest,
   type SkillDetail,
   type SkillDetailRequest,
   type ReviewSkillRequest,
@@ -112,7 +111,6 @@ interface VisualRuntimeFacts {
   comparisons: Map<string, Diff>;
   capabilities: ServerCapabilities;
   approval: Policy;
-  planning: Set<string>;
   models: VisualModelFacts;
   mcpServers: MCPServer[];
   skillDocuments: SkillDetail[];
@@ -138,14 +136,14 @@ type RecordedResponse = (
   signal?: AbortSignal,
 ) => unknown;
 
-function visualMode(approval: Policy, planOnly: boolean) {
+function visualMode(approval: Policy) {
   return {
     base: approval.mode,
-    version: "plan-" + String(planOnly),
-    planOnly,
+    version: "visual-session-mode",
+    planOnly: false,
     rulesVersion: approval.rulesVersion,
     gates: approval.gates,
-    restrictions: planOnly ? ["planOnly"] : [],
+    restrictions: [],
   };
 }
 
@@ -206,7 +204,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     };
   },
   "sessions.list": (_, { sessionCatalog }) => ({ items: sessionCatalog }),
-  "sessions.get": (params, { sessionCatalog, snapshot, approval, planning }) => {
+  "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
     const id = (params as GetSessionRequest).sessionId;
     const root = snapshot.runs.find((run) => run.sessionId === id && run.rootRunId === run.id);
     const session =
@@ -239,7 +237,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
         ),
       ),
       current: {
-        policy: visualMode(approval, planning.has(id)),
+        policy: visualMode(approval),
         start: { allowed: session.activity === "idle" },
       },
       preferences: { version: "visual-preference-" + id, favorite: session.favorite },
@@ -319,14 +317,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "bindings.roles": () => ({ items: VISUAL_PLUGIN_PROVIDERS }),
   "rules.list": () => structuredClone(VISUAL_APPROVAL_RULES),
   "policy.get": (_, { approval }) => ({ ...approval }),
-  "policy.effective": (params, { approval, planning }) =>
-    visualMode(approval, planning.has((params as GetSessionRequest).sessionId)),
-  "policy.setPlanMode": (params, { approval, planning }) => {
-    const { sessionId, enabled } = params as SetPlanModeRequest;
-    if (enabled) planning.add(sessionId);
-    else planning.delete(sessionId);
-    return visualMode(approval, enabled);
-  },
+  "policy.effective": (_, { approval }) => visualMode(approval),
   "policy.setMode": (params, { approval }) => {
     approval.mode = (params as SetApprovalModeRequest).mode;
     approval.version = crypto.randomUUID();
@@ -409,7 +400,6 @@ export function createVisualRuntimeTransport(
       }
     }
   };
-  const planning = new Set<string>();
   const approval = structuredClone(approvalSample) as Policy;
   return {
     content: transport.content,
@@ -492,7 +482,6 @@ export function createVisualRuntimeTransport(
             comparisons,
             capabilities,
             approval,
-            planning,
             models,
             mcpServers,
             skillDocuments,

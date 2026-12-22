@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import {
-  overlayArrowPlacement,
+  overlayPlacement,
   overlayMotion,
   type OverlayState,
 } from "./overlay.styles";
@@ -100,8 +100,8 @@ export function popoverVariants() {
     base: (state?: OverlayState) =>
       stylex.props(
         styles.base,
-        overlayArrowPlacement(state?.side),
-        overlayMotion(state, 90, false),
+        overlayPlacement(state?.side),
+        overlayMotion(state),
       ).className,
     dialog: () => stylex.props(styles.dialog).className,
     heading: () => stylex.props(styles.heading).className,

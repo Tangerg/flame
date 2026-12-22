@@ -125,6 +125,10 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     pointerEvents: "none",
     color: color.muted,
+    opacity: "var(--composer-placeholder-opacity, 1)",
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
   },
   editor: {
     flexShrink: 0,
@@ -818,8 +822,14 @@ export function ComposerEditor({
   const access = useComposer();
   const t = useT();
   const running = useIsCurrentRootRunning();
-  const { warningId } = use(ComposerCapabilities);
-  const placeholder = t(running ? "composer.placeholder.steer" : "composer.placeholder");
+  const { warningId, waiting } = use(ComposerCapabilities);
+  const placeholder = t(
+    waiting
+      ? "composer.placeholder.waiting"
+      : running
+        ? "composer.placeholder.steer"
+        : "composer.placeholder",
+  );
   const [initial] = useState(() => access.initialContent());
   const frame = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();

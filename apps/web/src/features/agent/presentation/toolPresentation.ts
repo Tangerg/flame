@@ -21,11 +21,15 @@ export interface ToolMetaItem {
   tone: ToolMetaTone;
 }
 
-export function approvalDecisionLabel(
-  t: Translate,
-  decision: NonNullable<ToolCall["approvalDecision"]>,
-) {
-  return t(decision === "allow" ? "approval.settled.approved" : "approval.settled.declined");
+export function approvalDecisionLabel(t: Translate, tool: ToolCall) {
+  if (!tool.approvalDecision) return;
+  if (tool.approvalDecision === "deny") return t("approval.settled.declined");
+  if (tool.command !== undefined) {
+    const original = parseToolArgs(tool.args)?.command;
+    if (typeof original === "string" && original !== tool.command)
+      return t("approval.settled.edited");
+  }
+  return t("approval.settled.approved");
 }
 
 function appliedPatchChanges(tool: ToolCall) {
@@ -71,7 +75,7 @@ export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string)
     };
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
   const command = text(tool.command);
-  const described = command !== undefined && tool.fn !== command.value;
+  const described = command !== undefined && tool.fnKind === "prose" && tool.fn !== command.value;
   const argument: ToolDetail | undefined =
     tool.fn === tool.name
       ? undefined

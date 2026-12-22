@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
 import {
   optionPopupStyles,
-  overlayArrowPlacement,
+  overlayPlacement,
   overlayMotion,
   type OverlayState,
 } from "./overlay.styles";
@@ -64,8 +64,10 @@ const styles = stylex.create({
       transition:
         "transform 250ms var(--ease-out-quart), background-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-out)",
       transform: {
-        default: "var(--dropdown-trigger-transform, translateZ(0))",
-        ':where(:not(:disabled, [aria-disabled="true"])):active': "scale(0.97)",
+        default:
+          "var(--button-active-transform, var(--dropdown-trigger-transform, translateZ(0)))",
+        ':where(:not(:disabled, [aria-disabled="true"])):active':
+          "var(--button-active-transform, scale(0.97))",
       },
       cursor: {
         default: "var(--cursor-interactive)",
@@ -98,8 +100,8 @@ export function dropdownVariants() {
       stylex.props(
         optionPopupStyles.surface,
         styles.popover,
-        overlayArrowPlacement(state?.side),
-        overlayMotion(state, 90, true),
+        overlayPlacement(state?.side),
+        overlayMotion(state),
       ).className,
     root: () => stylex.props(styles.root).className,
     trigger: (pressed: boolean) =>

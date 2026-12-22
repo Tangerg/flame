@@ -10,10 +10,13 @@ import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/publ
 import { tupleKey } from "@/lib/tupleKey";
 import { useActiveHistoryId, useSessionEmpty } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
+import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
 import { Slot } from "@/extensions/host/Slot";
 import {
   useExpandedWorkspaceToolIds,
   useSetWorkspaceToolExpanded,
+  useWorkspaceInspection,
+  useWorkspaceSubagentRunId,
 } from "@/features/workspace/public/navigation";
 import { ChatErrorBoundary } from "@/features/shell/workbench/panel/ChatErrorBoundary";
 import {
@@ -39,6 +42,7 @@ import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
+import { useMotionScale } from "@/lib/appearance";
 import { color, layout, motion, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
@@ -142,6 +146,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const setToolExpanded = useSetWorkspaceToolExpanded();
 
   const pendingQuestion = useMemo(() => pendingQuestionRequest(rows), [rows]);
+  const motionScale = useMotionScale();
 
   const beforeItems = useEarlierHistoryCursor();
   const history = useHistoryLoading();
@@ -185,6 +190,14 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const root = useCurrentRootMaterial();
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
+  const pendingJump = usePendingRequestJump();
+  const inspection = useWorkspaceInspection();
+  const selectedChild = useWorkspaceSubagentRunId();
+  const inspectingRequest =
+    inspection?.viewId === "subagents" &&
+    !!selectedChild &&
+    selectedChild === pendingJump?.childRunId;
+  const inlineRequest = !!pendingJump?.childRunId && !inspectingRequest;
   const composerQuestionId = pendingQuestion?.itemId;
   const requestMessageId =
     reveal?.kind === "request" && reveal.childRunId === null
@@ -278,7 +291,13 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     }
     const shown =
       reveal.kind === "request" && list && requestMessageId
-        ? revealTranscriptInterrupt(list, requestMessageId, reveal.itemId, attempt.signal)
+        ? revealTranscriptInterrupt(
+            list,
+            requestMessageId,
+            reveal.itemId,
+            attempt.signal,
+            motionScale > 0,
+          )
         : reveal.kind === "runOutcome" && list && outcomeMessageId
           ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
           : Promise.resolve(false);
@@ -291,6 +310,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     list,
     composerQuestionId,
     requestMessageId,
+    motionScale,
     outcomeMessageId,
     messages,
     t,
@@ -305,7 +325,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     const transcript = transcriptRef.current;
     const overlay = composerOverlayRef.current;
     if (!layout || !overlay) return;
-    const jump = reader?.atEnd === false ? jumpRef.current : null;
+    const jump = reader?.atEnd === false && !inlineRequest ? jumpRef.current : null;
     const edges = reader?.list.getScrollableNode();
 
     const publish = () => {
@@ -369,7 +389,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       notificationLayer?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       notificationLayer?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [welcome, visible, notificationLayer, composerFooter, reader?.atEnd]);
+  }, [welcome, visible, notificationLayer, composerFooter, reader?.atEnd, inlineRequest]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
@@ -425,7 +445,13 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
           <FloatingComposer
             overlayRef={composerOverlayRef}
             jump={
-              <AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />
+              <AgentJumpToBottom
+                reader={reader}
+                placement="above-composer"
+                dockRef={jumpRef}
+                pending={pendingJump}
+                inspectingRequest={inspectingRequest}
+              />
             }
             floating={!welcome}
             waitingForInput={root.status === "waiting"}

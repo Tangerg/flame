@@ -1,309 +1,332 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
-import { prettyJSON, isJSONObject } from "@frame/sdk/json";
-import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
-import { toolIconFor } from "@/features/agent/public/toolIcon";
+import { useId, useLayoutEffect, useRef } from "react";
+import { motion } from "motion/react";
+import type { ApprovalPreview } from "@flame/runtime-client/wire";
+import { describeApprovalSubject } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalRequest } from "@/features/agent/public/hitl";
-import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n/index";
-import { Icon, Surface, Well } from "@/ui/index";
+import { useMotion } from "@/lib/motion";
+import { Icon, Surface } from "@/ui/index";
 import { retainDraftFocus } from "@/ui/agent/index";
-import { Button, Disclosure, Dropdown, toneInk, vocab } from "@flame/ui";
-import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
-import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
-import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
-import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellApprovalPreview";
-import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
-const ac = stylex.create({
-  title: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    columnGap: space.s3,
-    rowGap: space.s1,
-  },
-  target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
-  reason: { overflowWrap: "anywhere" },
-  separate: { flexBasis: "100%" },
-  shellTiming: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
-  editPreview: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    margin: 0,
-    alignItems: "baseline",
-    columnGap: space.s3,
-    rowGap: space.s1_5,
-  },
-  editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+import { Button, ButtonGroup, Dropdown, isImeKey, vocab } from "@flame/ui";
+import { describeRpcError, runtimeFailure } from "@/lib/rpcErrors";
+import { useApprovalCardActions } from "../../application/approvalCardActions";
+import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
+import { ApprovalProposal } from "./ApprovalProposal";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { messageStyles as ms } from "../messageStyles";
+
+const styles = stylex.create({
+  start: { marginInlineEnd: "auto" },
+  summary: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
+  conflict: { paddingInline: space.s4, paddingBottom: space.s2 },
 });
 
-export function ApprovalCard({ request }: { request: ApprovalRequest }) {
-  const { proposal, allowed, editablePaths, remember } = request.options;
-  const source = proposal.tool;
-  const tool = {
-    name: source.name,
-    source,
-    ...(source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : {}),
-  };
-  const risk = proposal.risk;
+const scopes = {
+  session: { label: "approval.action.allowSession", icon: "chat" },
+  workspace: { label: "approval.action.allowWorkspace", icon: "folder" },
+  global: { label: "approval.action.allowGlobal", icon: "globe" },
+} as const;
+
+const edits = {
+  command: "approval.args.editCommand",
+  patch: "approval.args.editPatch",
+  new_string: "approval.args.editReplacement",
+  json: "approval.args.edit",
+} as const;
+
+function ApprovalScope({ review, id }: { review: ApprovalPreview; id: string }) {
   const t = useT();
-  const promptId = useId();
-  const runtimeAvailable = useRuntimeCommandsAvailable();
+  const { disclosureTransition } = useMotion();
+  const { rule, proposal } = review;
+  const subject = rule?.subject;
+  const scope = rule && scopes[rule.scope];
+  const details: string[] = [];
+  if (subject) {
+    if (subject.kind === "all") details.push(t("approval.preview.all"));
+    else {
+      const match = describeApprovalSubject(subject, t);
+      details.push(
+        subject.kind === "glob"
+          ? t("approvals.subject.glob")
+          : t(`approval.preview.${subject.field}`),
+      );
+      if (
+        match &&
+        subject.field !== "arguments" &&
+        (subject.kind === "glob" || match.value !== proposal.targetLabel)
+      )
+        details.push(match.value);
+      if (rule.scope === "global" && subject.workspaceId)
+        details.push(t("approval.preview.folderOnly"));
+    }
+  }
+  if (rule?.expiresAt) details.push(rule.expiresAt);
+  return (
+    <motion.div
+      id={id}
+      role="status"
+      initial={{ opacity: 0, x: -4 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={disclosureTransition}
+      {...stylex.props(vocab.line, vocab.fill, styles.summary, typeStep.uiSm)}
+    >
+      <span {...stylex.props(vocab.lineTight, vocab.strong)}>
+        <Icon name={scope?.icon ?? "shield-check"} size="sm" />
+        {t(scope?.label ?? "approval.action.allowOnce")}
+      </span>
+      {details.length > 0 && (
+        <span {...stylex.props(vocab.muted, vocab.wrapText)}>{details.join(" · ")}</span>
+      )}
+    </motion.div>
+  );
+}
+
+export function ApprovalCard({ request }: { request: ApprovalRequest }) {
+  const { proposal, allowed, remember } = request.options;
+  const t = useT();
+  const titleId = useId();
   const descriptionId = useId();
-  const builtin = builtinToolName(tool);
-  const args = isJSONObject(proposal.arguments) ? proposal.arguments : {};
-  const keys = Object.keys(args);
-  const path =
-    (tool.category === "edit" || tool.category === "read") &&
-    typeof args.path === "string" &&
-    args.path
-      ? args.path
-      : undefined;
-  const command =
-    builtin === "shell" && typeof args.command === "string" && args.command.trim()
-      ? args.command
-      : undefined;
-  const shellPreview = command ? shellApprovalPreview(t, args) : undefined;
-  const patch =
-    builtin === "apply_patch" && typeof args.patch === "string" && args.patch
-      ? args.patch
-      : undefined;
-  const replacement =
-    builtin === "edit" &&
-    path &&
-    typeof args.old_string === "string" &&
-    args.old_string &&
-    typeof args.new_string === "string" &&
-    (args.replace_all === undefined || typeof args.replace_all === "boolean")
-      ? { before: args.old_string, after: args.new_string, all: args.replace_all === true }
-      : undefined;
-  const previewedKeys = replacement
-    ? ["path", "old_string", "new_string", "replace_all"]
-    : [path && "path", command && "command", patch && "patch"];
-  const canEditArgs =
-    editablePaths.length > 0 && allowed.includes("allow") && isJSONObject(proposal.arguments);
-  const showRecordedArgs =
-    !canEditArgs &&
-    (shellPreview
-      ? Object.keys(shellPreview.remaining).length > 0
-      : keys.some((key) => !previewedKeys.includes(key)));
-  const argsText = canEditArgs || keys.length > 0 ? prettyJSON(args) : "";
-  const argsEditor = useApprovalArgsEditor({ originalArgs: canEditArgs ? argsText : "" });
-  const { disabled, argsReadOnly, approve, decline, pending, review, confirm, back } =
-    useApprovalCardActions(request, runtimeAvailable, canEditArgs ? argsEditor : undefined);
-  const reason = [request.prompt, proposal.targetLabel, ...risk.reasons, ...proposal.effects]
-    .filter(Boolean)
-    .join(" · ");
-  const headline = approvalHeadline(t, tool);
-  const pathId = useId();
-  const describedBy = [descriptionId, path && pathId].filter(Boolean).join(" ");
+  const scopeId = useId();
+  const runtimeAvailable = useRuntimeCommandsAvailable();
+  const {
+    disabled,
+    allowDisabled,
+    editor,
+    failure,
+    argsReadOnly,
+    approve,
+    decline,
+    pending,
+    review,
+    confirm,
+    back,
+    staged,
+  } = useApprovalCardActions(request, runtimeAvailable);
+  const surface = useRef<HTMLDivElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const optionsMenu = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const reviewing = !!review;
+  const editing = !!editor.draft;
+  const conflict = !!review?.conflicts.length;
+  const failureCode = failure && runtimeFailure(failure.error)?.code;
+  const failureText = failure && (describeRpcError(failure.error) ?? t("approval.preview.failed"));
+  const argumentError =
+    editing && (failureCode === "edit_forbidden" || failureCode === "invalid_params");
+  const returning = useRef(false);
+
+  useLayoutEffect(() => {
+    if (returning.current) {
+      returning.current = false;
+      if (!editing) optionsButton.current?.focus({ preventScroll: true });
+      return;
+    }
+    const card = surface.current;
+    if (!reviewing || !card) return;
+    const doc = card.ownerDocument;
+    if (doc.activeElement === doc.body || card.contains(doc.activeElement)) {
+      backButton.current?.focus({ preventScroll: true });
+    }
+  }, [reviewing, editing]);
+
+  function goBack() {
+    returning.current = true;
+    back();
+  }
+
+  function cancelPreview() {
+    back();
+    (editing ? input : optionsButton).current?.focus({ preventScroll: true });
+  }
+
+  function cancelEdit() {
+    editor.cancel();
+    editButton.current?.focus({ preventScroll: true });
+  }
+
+  function restoreOptionsFocus() {
+    // A fast preview replaces the trigger before the menu finishes closing.
+    // Let the review take focus instead of falling back to the composer.
+    const trigger = optionsButton.current;
+    if (!trigger) return false;
+    const doc = trigger.ownerDocument;
+    return doc.activeElement === doc.body || optionsMenu.current?.contains(doc.activeElement)
+      ? trigger
+      : false;
+  }
+
+  const allow = (
+    <Button
+      variant="primary"
+      size="sm"
+      disabled={allowDisabled}
+      isPending={pending === "edit"}
+      focusableWhenDisabled
+      onMouseDown={editing ? undefined : retainDraftFocus}
+      onClick={() => approve()}
+    >
+      {t(editing ? "approval.args.review" : "approval.action.allowOnce")}
+    </Button>
+  );
 
   return (
     <Surface
+      ref={surface}
       inset="none"
       role="group"
-      aria-labelledby={promptId}
-      aria-describedby={describedBy || undefined}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      aria-busy={!!pending || undefined}
       tabIndex={-1}
       data-slot="approval-surface"
+      data-reading-focus="group"
       data-chrome-focus=""
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          isImeKey(event.nativeEvent) ||
+          staged ||
+          (!pending && !review && !editing) ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (pending) cancelPreview();
+        else if (review) goBack();
+        else cancelEdit();
+      }}
       className={stylex.props(ms.cardClip).className}
     >
-      <div {...stylex.props(ms.cardHead)}>
-        <div {...stylex.props(ac.title)}>
-          <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
-            <Icon
-              name={toolIconFor(tool, path)}
-              size="md"
-              {...stylex.props(vocab.hold, vocab.muted)}
-            />
-            <span {...stylex.props(vocab.wrapText)}>{headline}</span>
-          </div>
-          {reason && (
-            <div
-              id={descriptionId}
-              {...stylex.props(
-                ac.reason,
-                typeStep.uiSm,
-                ac.separate,
-                risk.level === "critical" || risk.level === "high" ? toneInk.danger : vocab.muted,
-              )}
-            >
-              {reason}
-            </div>
-          )}
-        </div>
-        {path && (
-          <bdi
-            id={pathId}
-            data-copyable=""
-            dir="ltr"
-            {...stylex.props(ac.target, typeStep.uiSm, face.mono)}
-          >
-            {path}
-          </bdi>
+      <ApprovalProposal
+        original={proposal}
+        preview={review?.proposal}
+        editing={editor.draft?.kind}
+        prompt={request.prompt}
+        titleId={titleId}
+        descriptionId={descriptionId}
+      >
+        {editing && (
+          <ApprovalArgsEditor
+            field={input}
+            editor={editor}
+            disabled={argsReadOnly}
+            error={argumentError ? failureText : undefined}
+          />
         )}
-      </div>
-
-      {(command || patch || replacement || canEditArgs || showRecordedArgs) && (
-        <div {...stylex.props(ms.cardBody)}>
-          {shellPreview?.purpose && (
-            <p data-copyable="" {...stylex.props(vocab.wrapText, typeStep.uiMd)}>
-              {shellPreview.purpose}
-            </p>
-          )}
-          {command && (
-            <Well as="code" ink="strong" cap="lg">
-              {command}
-            </Well>
-          )}
-          {shellPreview && shellPreview.timing.length > 0 && (
-            <div {...stylex.props(ac.shellTiming, vocab.muted, typeStep.uiSm)}>
-              {shellPreview.timing.map((detail) => (
-                <span key={detail}>{detail}</span>
-              ))}
-            </div>
-          )}
-          {patch && (
-            <Well as="code" wrap="pre" cap="md">
-              {patch}
-            </Well>
-          )}
-          {replacement && (
-            <Well as="div" cap="md">
-              <dl {...stylex.props(ac.editPreview)}>
-                <dt {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.before")}</dt>
-                <dd {...stylex.props(ac.editText, vocab.ink)}>{replacement.before}</dd>
-                <dt {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.after")}</dt>
-                <dd {...stylex.props(ac.editText, vocab.ink)}>
-                  {replacement.after === "" ? (
-                    <span {...stylex.props(typeStep.uiSm, vocab.muted)}>
-                      {t("approval.edit.empty")}
-                    </span>
-                  ) : (
-                    replacement.after
-                  )}
-                </dd>
-              </dl>
-            </Well>
-          )}
-          {replacement?.all && (
-            <div {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.all")}</div>
-          )}
-          {canEditArgs && (
-            <ApprovalArgsEditor
-              editing={argsEditor.editing}
-              argsText={argsEditor.argsText}
-              invalid={argsEditor.invalid}
-              disabled={argsReadOnly}
-              onEdit={argsEditor.startEditing}
-              onCancel={argsEditor.cancelEditing}
-              onTextChange={argsEditor.setArgsText}
-            />
-          )}
-          {showRecordedArgs && (
-            <Disclosure defaultOpen={!command && !patch && !replacement}>
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {t(shellPreview ? "approval.args.additional" : "approval.args.label")}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>
-                  <Well cap="md">
-                    {shellPreview ? prettyJSON(shellPreview.remaining) : argsText}
-                  </Well>
-                </Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
-          )}
-        </div>
+      </ApprovalProposal>
+      {(conflict || (failureText && !argumentError)) && (
+        <p role="alert" {...stylex.props(styles.conflict, vocab.danger, typeStep.uiSm)}>
+          {conflict ? t("rpcError.rule_conflict") : failureText}
+        </p>
       )}
-
-      {pending && <p role="status">{t("common.loading")}</p>}
-      {review ? (
-        <>
-          <div {...stylex.props(ms.cardBody)}>
-            <strong>{t("approval.preview.title")}</strong>
-            <Well cap="lg">
-              {prettyJSON({
-                target: review.proposal.targetLabel,
-                arguments: review.proposal.arguments,
-                risk: review.proposal.risk,
-                effects: review.proposal.effects,
-                rule: review.rule ?? null,
-              })}
-            </Well>
-            {review.conflicts.length > 0 && <p role="alert">{t("rpcError.rule_conflict")}</p>}
-          </div>
-          <div {...stylex.props(ms.cardActions)}>
-            <Button variant="outline" size="sm" onClick={back}>
-              {t("common.cancel")}
+      <div {...stylex.props(ms.cardActions)}>
+        {review ? (
+          <>
+            <ApprovalScope id={scopeId} review={review} />
+            <Button
+              ref={backButton}
+              variant="outline"
+              size="sm"
+              disabled={staged}
+              onClick={goBack}
+              aria-describedby={scopeId}
+            >
+              {t("approval.preview.back")}
             </Button>
             <Button
               variant="primary"
               size="sm"
-              disabled={disabled || review.conflicts.length > 0}
+              disabled={disabled || conflict}
               onClick={confirm}
+              aria-describedby={scopeId}
             >
               {t("approval.preview.confirm")}
             </Button>
-          </div>
-        </>
-      ) : (
-        <div {...stylex.props(ms.cardActions)}>
-          {allowed.includes("deny") && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              focusableWhenDisabled
-              onMouseDown={retainDraftFocus}
-              onClick={decline}
-            >
-              {t("approval.action.deny")}
-            </Button>
-          )}
-          {allowed.includes("allow") && (
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={disabled}
-              focusableWhenDisabled
-              onMouseDown={retainDraftFocus}
-              onClick={() => approve()}
-            >
-              {t("approval.action.allowOnce")}
-            </Button>
-          )}
-          {allowed.includes("allow") && remember.length > 0 && (
-            <Dropdown>
+          </>
+        ) : (
+          <>
+            {(editor.editable || pending) && (
               <Button
-                focusableWhenDisabled
-                aria-label={t("approval.action.allowOptions")}
+                ref={editButton}
                 variant="ghost"
                 size="sm"
-                isIconOnly
-                disabled={disabled}
+                disabled={staged}
+                onClick={pending ? cancelPreview : editing ? cancelEdit : editor.edit}
+                {...stylex.props(styles.start, vocab.muted)}
               >
-                <Icon name="chevron-down" size="xs" />
+                <Icon name={editing || pending ? "x" : "edit"} size="sm" />
+                {t(
+                  pending
+                    ? "common.cancel"
+                    : editing
+                      ? "approval.args.cancel"
+                      : edits[editor.primary],
+                )}
               </Button>
-              <Dropdown.Popover placement="bottom end">
-                <Dropdown.Menu>
-                  {remember.map((choice) => (
-                    <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
-                      <span {...stylex.props(vocab.truncate)}>{choice.label}</span>
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
-          )}
-        </div>
-      )}
+            )}
+            {allowed.includes("deny") && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                focusableWhenDisabled
+                onMouseDown={retainDraftFocus}
+                onClick={decline}
+              >
+                {t("approval.action.deny")}
+              </Button>
+            )}
+            {allowed.includes("allow") &&
+              (remember.length === 0 ? (
+                allow
+              ) : (
+                <Dropdown>
+                  {() => (
+                    <>
+                      <ButtonGroup aria-label={t("approval.action.allowOptions")}>
+                        {allow}
+                        <Button
+                          ref={optionsButton}
+                          render={<Dropdown.Trigger />}
+                          focusableWhenDisabled
+                          aria-label={t("approval.action.allowOptions")}
+                          variant="primary"
+                          size="sm"
+                          isIconOnly
+                          disabled={allowDisabled}
+                          isPending={pending === "rule"}
+                        >
+                          <ButtonGroup.Separator />
+                          <Icon name="chevron-down" size="xs" />
+                        </Button>
+                      </ButtonGroup>
+                      <Dropdown.Popover
+                        ref={optionsMenu}
+                        placement="bottom end"
+                        finalFocus={restoreOptionsFocus}
+                      >
+                        <Dropdown.Menu>
+                          {remember.map((choice) => (
+                            <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
+                              <Icon name={scopes[choice.scope].icon} size="sm" />
+                              {t(scopes[choice.scope].label)}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.Menu>
+                      </Dropdown.Popover>
+                    </>
+                  )}
+                </Dropdown>
+              ))}
+          </>
+        )}
+      </div>
     </Surface>
   );
 }

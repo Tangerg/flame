@@ -73,6 +73,13 @@ the list retain selected rows and rows with focus, composition or open portals.
 User scrolling releases automatic reveal. A focused invalid field should stay
 visible with its feedback when both fit. `maintainScrollAtEndThreshold` is a
 fraction of viewport height. Zero follows only at the edge.
+Use `data-reading-focus="group"` for an inline form whose controls need to
+stay together while editing. When the form exceeds the available height,
+the list follows the focused control and its validation feedback.
+Use `data-reading-focus="follow"` on the status that replaces the form.
+Focus on the status preserves automatic scrolling until it leaves the
+viewport, when focus returns to the reader. Focusing a control inside
+the status pauses following as usual.
 
 [Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
@@ -102,10 +109,11 @@ trigger disappears on activation.
 - Use `Tooltip.Button` for a short action hint. It shares the button's
   accessible name by default. Pass the current shortcut when available.
   Scope `Tooltip.Provider` to neighboring controls so moving between them
-  skips the initial wait. Use `Tooltip.ButtonGroup` when those hints should
-  open beside the whole group to keep the controls clear.
-- Preserve focus while a button is pending. Use the control's disabled
-  semantics to block repeat activation. Keep keyboard focus, selected value,
+  skips the initial wait. `Tooltip.ButtonGroup` shares that timing and a
+  placement across a row. Each hint stays anchored to its own button.
+- Preserve focus while a button is pending. `Button` centers its spinner over
+  a plain text label while retaining the label's width and accessible name.
+  Use the control's disabled semantics to block repeat activation. Keep keyboard focus, selected value,
   current destination and disclosure state distinct.
 - Use [theme variables](src/theme.css) and [tokens](src/tokens.stylex.ts)
   for fills, boundaries, spacing and typography. Hosts set `data-theme` and

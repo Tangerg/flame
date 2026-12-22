@@ -72,9 +72,9 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
   const attentionLabel = sessionAttention(t, session);
   const running = sessionIsRunning(session);
   const title = sessionDisplayTitle(t, session.title);
-  const project =
-    session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
-  const time = `${formatDay(locale, session.time)} ${formatClock(locale, session.time)}`.trim();
+  const project = session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
+  const clock = formatClock(locale, session.time, qualifier ? "second" : "minute");
+  const time = `${formatDay(locale, session.time)} ${clock}`.trim();
 
   return (
     <SessionActionsMenu
@@ -141,7 +141,9 @@ export function SessionRow({ session, qualifier, active, indented = false, onSel
                   <bdi dir="auto">{qualifier}</bdi>
                 </span>
               </span>
-            ) : title}
+            ) : (
+              title
+            )}
           </AgentRow>
           <span id={description} hidden>
             {[project, session.workspacePath, time].filter(Boolean).join(" — ")}

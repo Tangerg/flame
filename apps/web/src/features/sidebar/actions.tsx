@@ -96,7 +96,7 @@ function SidebarActions() {
         }}
         aria-haspopup="dialog"
         aria-keyshortcuts={shortcut && !("code" in shortcut) ? formatHotkey(shortcut) : undefined}
-        look="search"
+        revealOverflow
         trailing={
           combo ? <Kbd variant="inline">{formatForDisplay(normalizeHotkey(combo))}</Kbd> : undefined
         }

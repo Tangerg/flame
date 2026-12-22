@@ -370,6 +370,7 @@ function visualAgentRuntimeGateway(
       if (opening?.body.type !== "message" || (openingItemId && openingItemId !== opening.id))
         return null;
       return {
+        restoredHistoryId: VISUAL_HISTORY_ID,
         draftId: "visual_" + opening.id,
         userInput: await openingDraft(runtimeClient(), opening.body.blocks),
       };
@@ -421,7 +422,6 @@ function visualAgentRuntimeGateway(
       };
     },
     setApprovalMode: (request) => runtimeClient().approval.setMode(request),
-    setPlanMode: (request) => runtimeClient().approval.setPlanMode(request),
     forgetApprovalRule: async () => undefined,
   };
 }

@@ -215,6 +215,8 @@ export function projectToolCall(item: Item, body: Extract<ItemBody, { type: "too
           .map((part) => part.text)
           .join("");
   const args = asRecord(body.arguments) ?? {};
+  // The transcript retains the submitted arguments. Its description can refer
+  // to a different command after the owner edits the approval.
   const tool: ToolPresentation = {
     name: source.name,
     source,
@@ -223,7 +225,10 @@ export function projectToolCall(item: Item, body: Extract<ItemBody, { type: "too
       source.origin !== "builtin"
         ? args
         : source.name === "shell"
-          ? { ...args, command: body.target }
+          ? {
+              command: body.target,
+              description: body.target === args.command ? args.description : undefined,
+            }
           : source.name === "read" || source.name === "edit"
             ? { ...args, path: body.target }
             : args,
@@ -232,9 +237,11 @@ export function projectToolCall(item: Item, body: Extract<ItemBody, { type: "too
   const resolution = decisions.findLast((value) => value.resolvedBy === "owner");
   const decision = resolution?.decision;
   const approvalDecision = decision === "allow" || decision === "deny" ? decision : undefined;
-  const duration = item.finishedAt
-    ? Date.parse(item.finishedAt) - Date.parse(item.createdAt)
-    : undefined;
+  // An item exists while approval is pending. That wait is not execution time.
+  const duration =
+    item.finishedAt && approvalDecision !== "deny"
+      ? Date.parse(item.finishedAt) - Date.parse(resolution?.at ?? item.createdAt)
+      : undefined;
   return {
     id: item.id,
     sessionId: item.sessionId,

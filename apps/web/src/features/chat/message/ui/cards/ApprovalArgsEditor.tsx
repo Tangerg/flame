@@ -1,113 +1,120 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, type RefObject } from "react";
+import { type useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useT } from "@/lib/i18n/index";
-import { SectionLabel } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { Well } from "@/ui/index";
-import { isImeKey, TextArea, vocab } from "@flame/ui";
-import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
-const ae = stylex.create({
-  head: { marginBottom: space.s1, display: "flex", alignItems: "center", gap: space.s2 },
-  label: { paddingInline: 0, paddingBlock: 0 },
-  error: { marginTop: space.s1 },
+import { TextArea, vocab } from "@flame/ui";
+import { leading, radius, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+
+const styles = stylex.create({
+  field: {
+    display: "block",
+    minHeight: "1lh",
+    maxHeight: "12lh",
+    lineHeight: leading.relaxed,
+    paddingBlock: space.s2_5,
+    borderRadius: radius.sm,
+  },
+  command: { fontWeight: weight.medium },
+  head: { justifyContent: "space-between", marginBlockEnd: space.s2 },
 });
 
+const fieldLabels = {
+  command: "approval.args.command",
+  patch: "approval.args.patch",
+  new_string: "approval.edit.after",
+  json: "approval.args.label",
+} as const;
+
 export function ApprovalArgsEditor({
-  editing,
-  argsText,
-  invalid,
+  field,
+  editor,
   disabled,
-  onEdit,
-  onCancel,
-  onTextChange,
+  error,
 }: {
-  editing: boolean;
-  argsText: string;
-  invalid: boolean;
+  field: RefObject<HTMLTextAreaElement | null>;
+  editor: ReturnType<typeof useApprovalArgsEditor>;
   disabled: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onTextChange: (text: string) => void;
+  error?: string;
 }) {
   const t = useT();
+  const fieldId = useId();
   const errorId = useId();
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const editButton = useRef<HTMLButtonElement>(null);
-  const cancelEdit = () => {
-    onCancel();
-    editButton.current?.focus({ preventScroll: true });
-  };
+  const { draft, invalid, editAll, setText } = editor;
+  const feedback = invalid
+    ? t(
+        draft?.kind === "command"
+          ? "approval.args.emptyCommand"
+          : draft?.kind === "patch"
+            ? "approval.args.emptyPatch"
+            : "approval.args.invalid",
+      )
+    : error;
   useLayoutEffect(() => {
-    if (editing) editor.current?.focus();
-  }, [editing]);
+    const input = field.current;
+    if (!input) return;
+    const doc = input.ownerDocument;
+    if (
+      feedback &&
+      doc.activeElement !== doc.body &&
+      !input.closest('[data-slot="approval-surface"]')?.contains(doc.activeElement)
+    )
+      return;
+    input.focus({ preventScroll: true });
+  }, [draft?.kind, feedback, field]);
+  if (!draft) return null;
+
+  const inline = !editAll && (draft.kind === "command" || draft.kind === "patch");
   return (
-    <div
-      onKeyDown={(event) => {
-        if (
-          !editing ||
-          disabled ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          !event.currentTarget.contains(event.target as Node)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        cancelEdit();
-      }}
-    >
-      <div {...stylex.props(ae.head)}>
-        <SectionLabel className={stylex.props(ae.label).className}>
-          {t("approval.args.label")}
-        </SectionLabel>
-        <TextButton
-          ref={editButton}
-          type="button"
-          shape="link"
-          tone="accent"
-          size="xs"
-          disabled={disabled}
-          focusableWhenDisabled
-          onClick={editing ? cancelEdit : onEdit}
-          className={stylex.props(vocab.strong).className}
-        >
-          {t(editing ? "common.cancel" : "approval.args.edit")}
-        </TextButton>
+    <div>
+      <div
+        {...(inline
+          ? { className: "sr-only" }
+          : stylex.props(vocab.line, styles.head, typeStep.uiMd, vocab.muted))}
+      >
+        <label htmlFor={fieldId}>{t(fieldLabels[draft.kind])}</label>
+        {editAll && (
+          <TextButton
+            type="button"
+            shape="link"
+            tone="accent"
+            size="xs"
+            disabled={disabled}
+            onClick={editAll}
+          >
+            {t("approval.args.editAll")}
+          </TextButton>
+        )}
       </div>
-      {editing ? (
-        <>
-          <TextArea
-            ref={editor}
-            value={argsText}
-            aria-disabled={disabled || undefined}
-            aria-label={t("approval.args.label")}
-            aria-describedby={invalid ? errorId : undefined}
-            rows={Math.min(10, argsText.split("\n").length + 1)}
-            onChange={(e) => {
-              onTextChange(e.target.value);
-            }}
-            aria-invalid={invalid || undefined}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
-            readOnly={disabled}
-          />
-          {invalid && (
-            <div
-              id={errorId}
-              role="alert"
-              {...stylex.props(ae.error, vocab.danger, typeStep.uiXs, face.mono)}
-            >
-              {t("approval.args.invalid")}
-            </div>
-          )}
-        </>
-      ) : (
-        <Well cap="sm" ink="strong">
-          {argsText}
-        </Well>
+      <TextArea
+        fullWidth
+        ref={field}
+        id={fieldId}
+        value={draft.text}
+        aria-describedby={feedback ? errorId : undefined}
+        rows={Math.min(12, draft.text.split("\n").length)}
+        onChange={(event) => setText(event.target.value)}
+        aria-invalid={feedback ? true : undefined}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="none"
+        {...stylex.props(
+          vocab.mono,
+          vocab.autosize,
+          typeStep.code,
+          styles.field,
+          draft.kind === "command" && styles.command,
+        )}
+        readOnly={disabled}
+      />
+      {feedback && (
+        <div
+          id={errorId}
+          role="alert"
+          {...stylex.props(vocab.afterLine, vocab.danger, typeStep.uiSm)}
+        >
+          {feedback}
+        </div>
       )}
     </div>
   );

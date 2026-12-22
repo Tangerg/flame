@@ -1,7 +1,8 @@
 import { type Tone } from "@flame/ui";
 import { type DotTone } from "@/lib/tone";
 import { type Translate, type MessageKey } from "@/lib/i18n/index";
-import { type AgentRunView, type ToolCall } from "@/features/agent/public/sessionView";
+import { type AgentRunView } from "@/features/agent/public/sessionView";
+import { type TurnFacts } from "@/features/agent/public/conversation";
 import {
   agentRunDetail,
   agentRunIsFinished,
@@ -63,10 +64,16 @@ export function delegatedRunSummary(
   ordinal: number,
   siblingCount: number,
   taskLabel?: string,
-  tools: Readonly<Record<string, ToolCall>> = {},
+  facts?: TurnFacts,
 ): DelegatedRunSummary {
   const status = agentRunPresentationState(run);
   const statusView = STATUS_VIEW[status];
+  const needsApproval =
+    status === "waiting" &&
+    facts &&
+    [...facts.awaiting.values()].some(
+      (request) => request.runId === run.id && request.kind === "approval",
+    );
   const identity =
     siblingCount === 1
       ? t("agent.runTree.delegated.one")
@@ -76,10 +83,10 @@ export function delegatedRunSummary(
     title: taskLabel ?? identity,
     identity,
     sibling: taskLabel && siblingCount > 1 ? identity : null,
-    statusLabel: t(statusView.labelKey),
+    statusLabel: t(needsApproval ? "agent.runTree.status.approval" : statusView.labelKey),
     dotTone: statusView.dotTone,
     ink: statusView.ink,
-    detail: agentRunDetail(t, run, tools),
+    detail: agentRunDetail(t, run, facts?.toolCalls ?? {}),
     cancelable: !agentRunIsFinished(run),
   };
 }

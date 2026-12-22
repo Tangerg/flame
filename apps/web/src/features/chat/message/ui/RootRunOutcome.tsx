@@ -8,9 +8,17 @@ import {
   isAgentRunFailure,
   runFailureProblem,
 } from "@/features/agent/public/run";
-import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
+import { type AgentRunOutcome, type Message } from "@/features/agent/public/sessionView";
+import { useActiveSession, useCreateSession } from "@/features/agent/public/session";
+import { newSessionForMessage } from "@/features/chat/message-actions/public/messageActions";
+import { useCommandAction } from "@/features/command/public/commandAction";
+import { useComposer } from "@/features/composer/public/composer";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
+import {
+  EffectDetails,
+  UnresolvedRunEffects,
+} from "@/features/chat/message/ui/UnresolvedRunEffects";
 const ro = stylex.create({
   frame: { marginTop: space.s4, display: "flex", flexDirection: "column", gap: space.s3 },
   // The activity line's mark box and gap, so the outcome shares the text edge of the rows above it.
@@ -29,11 +37,10 @@ const ro = stylex.create({
   },
   failure: {
     gap: space.s2,
+    backgroundColor: surface.surfaceSecondary,
     boxShadow: "none",
     outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
   },
-  danger: { backgroundColor: surface.dangerSoft },
-  warning: { backgroundColor: surface.warningSoft },
   summary: {
     display: "flex",
     alignItems: "flex-start",
@@ -41,18 +48,43 @@ const ro = stylex.create({
     minWidth: 0,
     gap: space.s2,
   },
-  details: { width: "100%", minWidth: 0, color: color.muted },
+  details: { width: "100%", minWidth: 0, color: color.muted, paddingInlineStart: space.s8 },
+  heading: { width: "fit-content", maxWidth: "100%" },
+  detailBody: { paddingBlock: space.s1 },
 });
+
+function EditInNewSession({ message, reasonId }: { message: Message; reasonId: string }) {
+  const t = useT();
+  const composer = useComposer();
+  const session = useActiveSession();
+  const createSession = useCreateSession();
+  const available = useRuntimeCommandsAvailable();
+  const action = useCommandAction({ fallback: t("session.error.create"), source: "session" });
+  const destination = newSessionForMessage(composer, message, session);
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-describedby={reasonId}
+      disabled={!available || !destination}
+      isPending={action.busy}
+      onClick={() => destination && action.run(() => createSession(destination))}
+    >
+      {t("agent.runOutcome.editInNewSession")}
+    </Button>
+  );
+}
 
 export function RootRunOutcome({
   runId,
   outcome,
-  onRestore,
+  recovery,
   ref,
 }: {
   runId: string;
   outcome: AgentRunOutcome;
-  onRestore?: (origin: HTMLElement) => void;
+  recovery?: { message: Message; restore(origin: HTMLElement): void };
   ref?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -60,9 +92,16 @@ export function RootRunOutcome({
   const unconfirmed = outcome.type === "lost";
   const status = unconfirmed ? "warning" : "danger";
   const canceled = outcome.type === "canceled";
+  const unresolved = outcome.unresolvedEffects?.length ? outcome.unresolvedEffects : undefined;
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome))
     : null;
+  const description = [
+    failure?.headline !== t("runError.unknown") && failure?.headline,
+    unresolved && t("agent.runOutcome.checkBeforeRetry"),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div
@@ -77,41 +116,52 @@ export function RootRunOutcome({
     >
       {failure && (
         // The transcript announces live changes. Loading history must stay silent.
-        <Alert status={status} role="presentation" {...stylex.props(ro.failure, ro[status])}>
+        <Alert status={status} role="presentation" {...stylex.props(ro.failure)}>
           <div {...stylex.props(ro.summary)}>
             <Alert.Indicator />
             <Alert.Content id={reasonId} {...stylex.props(vocab.min)}>
               <Alert.Title>
                 {t(unconfirmed ? "agent.runOutcome.ended" : "agent.runOutcome.failed")}
               </Alert.Title>
-              {failure.headline !== t("runError.unknown") && (
-                <Alert.Description>{failure.headline}</Alert.Description>
-              )}
+              {description && <Alert.Description>{description}</Alert.Description>}
             </Alert.Content>
           </div>
-          {onRestore && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-describedby={reasonId}
-              onClick={(event) => onRestore(event.currentTarget)}
-            >
-              <Icon glyph={Undo} size="sm" />
-              {t("agent.runOutcome.restoreMessage")}
-            </Button>
-          )}
-          {failure.detail && (
+          {recovery &&
+            (unresolved ? (
+              <EditInNewSession message={recovery.message} reasonId={reasonId} />
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-describedby={reasonId}
+                onClick={(event) => recovery.restore(event.currentTarget)}
+              >
+                <Icon glyph={Undo} size="sm" />
+                {t("agent.runOutcome.restoreMessage")}
+              </Button>
+            ))}
+          {(failure.detail || unresolved) && (
             <Disclosure {...stylex.props(ro.details, typeStep.uiSm)}>
-              <Disclosure.Heading>
+              <Disclosure.Heading {...stylex.props(ro.heading)}>
                 <Disclosure.Trigger>
                   {t("agent.runOutcome.details")}
                   <Disclosure.Indicator />
                 </Disclosure.Trigger>
               </Disclosure.Heading>
               <Disclosure.Content>
-                <Disclosure.Body>
-                  <RecordBody>{failure.detail}</RecordBody>
-                </Disclosure.Body>
+                <div {...stylex.props(ro.detailBody)}>
+                  {failure.detail &&
+                    !unresolved?.some((effect) => effect.problem?.message === failure.detail) && (
+                      <RecordBody>{failure.detail}</RecordBody>
+                    )}
+                  {unresolved?.map((effect, index) => (
+                    <EffectDetails
+                      key={effect.id}
+                      effect={effect}
+                      index={unresolved.length > 1 ? index : undefined}
+                    />
+                  ))}
+                </div>
               </Disclosure.Content>
             </Disclosure>
           )}
@@ -128,7 +178,7 @@ export function RootRunOutcome({
           </span>
         </div>
       )}
-      <UnresolvedRunEffects outcome={outcome} />
+      {!failure && <UnresolvedRunEffects outcome={outcome} />}
     </div>
   );
 }

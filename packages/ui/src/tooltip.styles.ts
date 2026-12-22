@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
-import { overlayArrowPlacement, type OverlayState } from "./overlay.styles";
+import { overlayPlacement, type OverlayState } from "./overlay.styles";
 const styles = stylex.create({
   base: {
     "@layer components": {
@@ -120,7 +120,7 @@ export function tooltipVariants() {
     base: (state?: OverlayState) =>
       stylex.props(
         styles.base,
-        overlayArrowPlacement(state?.side),
+        overlayPlacement(state?.side),
         !!state?.instant && styles.instant,
         !state?.instant &&
           state?.transitionStatus === "starting" &&

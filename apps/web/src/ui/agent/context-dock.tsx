@@ -88,17 +88,13 @@ function SortableTabRow({
       </Tooltip>
       <Tooltip>
         <Button
-          data-reveal={tab.active ? undefined : "hover"}
+          data-reveal="hover"
           aria-label={tab.closeLabel}
           tabIndex={-1}
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
           isIconOnly
-          {...stylex.props(
-            styles.tabAction,
-            styles.tabClose,
-            tab.active ? styles.activeClose : reveal.pointerAffordance,
-          )}
+          {...stylex.props(styles.tabAction, styles.tabClose, reveal.pointerAffordance)}
           size="sm"
         >
           <Icon glyph={iconGlyph("x")} size={"xs"} />
@@ -189,7 +185,6 @@ const styles = stylex.create({
     height: "100%",
     borderRadius: "inherit",
     backgroundColor: "var(--dock-tab-active-surface)",
-    boxShadow: "var(--dock-tab-shadow, var(--surface-shadow))",
     zIndex: -1,
     pointerEvents: "none",
     transitionProperty: "translate, width",
@@ -207,10 +202,11 @@ const styles = stylex.create({
     borderWidth: 0,
     backgroundColor: "transparent",
     paddingBlock: 0,
+    paddingInlineStart: "var(--dock-tab-inset)",
+    paddingInlineEnd: { default: 0, "@media (hover: hover)": "var(--dock-tab-inset)" },
     fontWeight: weight.medium,
     color: "inherit",
   },
-  labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: 0 },
   qualifiedFile: { maxWidth: "var(--dock-label-limit, calc(var(--spacing) * 48))" },
   fileName: { flexShrink: 0, maxWidth: "60%" },
   fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
@@ -224,22 +220,21 @@ const styles = stylex.create({
   sortHandle: {
     position: "absolute",
     insetBlockStart: "var(--dock-tab-action-inset)",
-    insetInlineEnd: "var(--dock-tab-action-inset)",
+    insetInlineStart: { default: "auto", "@media (hover: hover)": "var(--dock-tab-action-inset)" },
+    insetInlineEnd: { default: "var(--dock-tab-action-inset)", "@media (hover: hover)": "auto" },
     cursor: "grab",
+    boxShadow: { ":focus-visible": "none" },
+    outline: { ":focus-visible": "var(--focus-ring)" },
+    outlineOffset: "var(--focus-inset-offset)",
     opacity: { default: 0, ":focus": 1 },
     pointerEvents: { default: "none", ":focus": "auto" },
   },
   hiddenSortHandle: { display: "none" },
   tabClose: {
-    marginInlineEnd: "var(--dock-tab-action-inset)",
+    position: { default: null, "@media (hover: hover)": "absolute" },
+    insetInlineStart: { default: null, "@media (hover: hover)": "var(--dock-tab-action-inset)" },
+    marginInlineEnd: { default: "var(--dock-tab-action-inset)", "@media (hover: hover)": 0 },
     color: color.muted,
-  },
-  activeClose: {
-    visibility: {
-      // Inherit so a hidden workspace (behind Settings) keeps the close hidden too.
-      default: "inherit",
-      ":is([data-dock-sort-handle]:focus ~ *)": "hidden",
-    },
   },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
   list: {
@@ -331,15 +326,10 @@ function DockTab({
               event.preventDefault();
               onClose(event.currentTarget);
             }}
-            {...stylex.props(
-              styles.label,
-              type.uiSm,
-              styles.labelClosable,
-              qualified && styles.qualifiedFile,
-            )}
+            {...stylex.props(styles.label, type.uiSm, qualified && styles.qualifiedFile)}
           >
             <Tabs.Indicator {...stylex.props(styles.indicator)} />
-            <Icon glyph={iconGlyph(tab.icon ?? "panel-r")} size="sm" />
+            <Icon data-dock-tab-icon="" glyph={iconGlyph(tab.icon ?? "panel-r")} size="sm" />
             <span ref={label} {...stylex.props(vocab.truncate, qualified && styles.fileName)}>
               {fileLabel?.name ?? tab.title}
             </span>

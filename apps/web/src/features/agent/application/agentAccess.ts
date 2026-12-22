@@ -5,6 +5,7 @@ import { invalidateAgentSessions } from "./session/sessionQueries";
 import { createSession } from "./session/createSession";
 import {
   activeAgentConversation,
+  refreshAfterRollback,
   rollbackSessionFromMessage,
   regenerateSessionRun,
 } from "./session/historyActions";
@@ -14,7 +15,7 @@ import { synchronizeMountedAgentSessions } from "./session/refreshSessionProject
 import { stepActiveAgentSession } from "./session/stepSession";
 import { cancelSessionRun, stopCurrentRootRun } from "./run/runCommands";
 import { retrySteerInput } from "./input/steering";
-import { forgetRules, setApprovalMode, setPlanMode } from "./approvalPolicy";
+import { forgetRules, setApprovalMode } from "./approvalPolicy";
 import { submitPendingApproval } from "./hitl/submitPendingApproval";
 import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
@@ -67,18 +68,13 @@ export function createAgentAccess(dependencies: AgentDependencies) {
         ...original,
         recover: async () => {
           owner.assertCurrent();
-          const result = await owner.run(original.recover);
+          const { restoredHistoryId, ...result } = await owner.run(original.recover);
           owner.assertCurrent();
           if (result.forkedId) {
             if (dependencies.state.getActiveSessionId() === sessionId)
               dependencies.state.selectSession(result.forkedId);
           } else {
-            void synchronizeRewrittenSessionView(dependencies, sessionId).catch(
-              (error: unknown) => {
-                if (owner.isCurrent())
-                  console.error("Unable to refresh the recovered session", error);
-              },
-            );
+            void refreshAfterRollback(dependencies, owner, sessionId, restoredHistoryId);
           }
           return result;
         },
@@ -123,7 +119,6 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     retrySteerInput: retrySteerInput.bind(undefined, dependencies),
     forgetRules: forgetRules.bind(undefined, dependencies),
     setApprovalMode: setApprovalMode.bind(undefined, dependencies),
-    setPlanMode: setPlanMode.bind(undefined, dependencies),
     submitPendingApproval: submitPendingApproval.bind(undefined, dependencies),
     registerAgentSessionSharedMaterial: dependencies.sharedMaterial.register,
     getAgentSessionSharedMaterial<T>(sessionId: string, path: string): T | undefined {

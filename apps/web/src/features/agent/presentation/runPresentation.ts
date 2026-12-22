@@ -66,7 +66,8 @@ export function agentRunDetail(
   run: AgentRunView,
   tools: Readonly<Record<string, ToolCall>>,
 ): string | null {
-  if (!agentRunIsFinished(run)) {
+  if (run.status === "waiting") return null;
+  if (agentRunIsRunning(run)) {
     const tool = Object.values(tools).find((t) => t.runId === run.id && t.status === "running");
     return tool ? toolActionLabel(t, tool, "doing").value : null;
   }

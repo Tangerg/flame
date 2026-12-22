@@ -5,7 +5,7 @@ import { HTTP_HEADERS, type Policy } from "@flame/runtime-client/wire";
 import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
 import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { setApprovalMode, setPlanMode } from "@/features/agent/application/approvalPolicy";
+import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
 import {
   buildTranscriptRows,
   EMPTY_TRANSCRIPT_ROW_CACHE,
@@ -406,11 +406,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         : [],
     );
     expect(receipts).toMatchObject([
-      { id: approval.itemId, approvalDecision: "allow", command: "printf approval-edited" },
+      {
+        id: approval.itemId,
+        approvalDecision: "allow",
+        command: "printf approval-edited",
+        fn: "printf approval-edited",
+      },
       {
         id: siblingApproval.itemId,
         approvalDecision: "allow",
         command: "printf approval-sibling",
+        fn: "Print the sibling approval marker",
       },
     ]);
     expect(units.some((unit) => unit.kind === "block" && unit.approval)).toBe(false);
@@ -453,7 +459,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     await expect(fixture.client.approval.getMode()).resolves.toEqual(restored);
   }, 30_000);
 
-  it("shares Auto-review across clients and limits manual Plan to the selected session", async () => {
+  it("changes the shared default without lifting another client's read-only Plan", async () => {
     const original = await fixture.client.approval.getMode();
     const session = await fixture.client.sessions.create({
       workspaceId: fixture.workspaceId,
@@ -463,24 +469,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const client = fixture.createRuntimeClient();
     const commands = createAgentCommands();
     commands.replace();
-    const runtime = new RuntimeAgentGateway(() => client, createAgentSharedMaterial(), commands);
+    const runtime = new RuntimeAgentGateway(
+      () => fixture.client,
+      createAgentSharedMaterial(),
+      commands,
+    );
     try {
       const initial = await client.approval.getSessionMode(sessionId);
       const { events } = await watchCatalog(fixture.client, {
         topics: [{ name: "plan", sessionId }],
       });
-      const entered = await setPlanMode(
-        { commands, runtime },
-        { sessionId, version: initial.version, enabled: true },
-      );
+      const entered = await client.approval.setPlanMode({
+        sessionId,
+        version: initial.version,
+        enabled: true,
+      });
       expect(entered.planOnly).toBe(true);
       await nextSingleSessionChange(events, "plan", sessionId);
       expect(entered.version).not.toBe(initial.version);
       await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual(entered);
-      const next = await fixture.client.approval.setMode({
-        mode: "auto",
-        version: original.version,
-      });
+      const next = await setApprovalMode(
+        { commands, runtime },
+        {
+          mode: "auto",
+          version: original.version,
+        },
+      );
       expect(next.mode).toBe("auto");
       expect(next.gates.map(({ operation, verdict }) => [operation, verdict])).toEqual([
         ["read", "allow"],
@@ -493,10 +507,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         ...entered,
         base: "auto",
       });
-      const exited = await setPlanMode(
-        { commands, runtime },
-        { sessionId, version: entered.version, enabled: false },
-      );
+      const exited = await client.approval.setPlanMode({
+        sessionId,
+        version: entered.version,
+        enabled: false,
+      });
       expect(exited).toMatchObject({ planOnly: false, base: "auto", gates: next.gates });
       await nextSingleSessionChange(events, "plan", sessionId);
       await expect(fixture.client.approval.getSessionMode(sessionId)).resolves.toEqual(exited);

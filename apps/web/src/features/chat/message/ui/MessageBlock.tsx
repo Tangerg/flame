@@ -309,12 +309,15 @@ function MessageBlockInner({
         <RootRunOutcome
           runId={msg.runId}
           outcome={terminalRun.outcome}
-          onRestore={
+          recovery={
             submittedMessage && canEditMessage(submittedMessage)
-              ? (origin) =>
-                  editMessageInComposer(composer, submittedMessage, (apply) =>
-                    confirmDraftReplacement("draft", apply, origin),
-                  )
+              ? {
+                  message: submittedMessage,
+                  restore: (origin) =>
+                    editMessageInComposer(composer, submittedMessage, (apply) =>
+                      confirmDraftReplacement("draft", apply, origin),
+                    ),
+                }
               : undefined
           }
         />

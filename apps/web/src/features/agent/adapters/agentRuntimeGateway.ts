@@ -439,9 +439,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       result.maintenance.state !== "committed"
     )
       throw new Error("Unexpected history operation");
+    const restoredHistoryId = result.maintenance.historyId;
     if (!acknowledge || !result.draft) {
       acknowledge?.();
-      return {};
+      return { restoredHistoryId };
     }
     const draft = result.draft;
     if (
@@ -449,7 +450,12 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       (openingItemId !== undefined && draft.openingItemId !== openingItemId)
     )
       throw new Error("Rollback returned an unrelated opening");
-    return { draftId: draft.id, userInput: await openingDraft(client, draft.blocks), acknowledge };
+    return {
+      restoredHistoryId,
+      draftId: draft.id,
+      userInput: await openingDraft(client, draft.blocks),
+      acknowledge,
+    };
   }
 
   async prepareSteer(
@@ -478,10 +484,6 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
 
   async setApprovalMode(request: Parameters<AgentRuntimeGateway["setApprovalMode"]>[0]) {
     return this.runtimeClient().approval.setMode(request);
-  }
-
-  async setPlanMode(request: Parameters<AgentRuntimeGateway["setPlanMode"]>[0]) {
-    return this.runtimeClient().approval.setPlanMode(request);
   }
 
   async forgetApprovalRule(id: string, version: string) {

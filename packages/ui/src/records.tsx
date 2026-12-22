@@ -181,11 +181,22 @@ const styles = stylex.create({
     gap: layout.fieldGap,
     paddingBlock: space.s2,
   },
+  rows: {
+    gridTemplateColumns: "fit-content(32%) minmax(0, 1fr)",
+    gap: space.s1,
+    columnGap: space.s4,
+  },
   fact: {
     display: "grid",
     gap: space.s1,
     alignContent: "start",
     minWidth: 0,
+  },
+  factRow: {
+    gridColumn: "1 / -1",
+    gridTemplateColumns: "subgrid",
+    columnGap: "inherit",
+    alignItems: "baseline",
   },
   label: { color: color.muted, minWidth: 0, overflowWrap: "anywhere" },
   value: {
@@ -470,13 +481,23 @@ export function DocumentBody({ children }: { children: ReactNode }) {
     </article>
   );
 }
-export function Facts({ values }: { values: readonly Fact[] }) {
+export function Facts({
+  values,
+  layout = "columns",
+}: {
+  values: readonly Fact[];
+  layout?: "columns" | "rows";
+}) {
+  const rows = layout === "rows";
   return (
-    <dl {...stylex.props(styles.facts, type.uiSm)}>
+    <dl {...stylex.props(styles.facts, rows && styles.rows, type.uiSm)}>
       {values
         .filter(([, value]) => value != null)
         .map(([label, value], index) => (
-          <div key={index} {...stylex.props(styles.fact)}>
+          <div
+            key={index}
+            {...stylex.props(styles.fact, rows && styles.factRow)}
+          >
             <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
             <dd {...stylex.props(styles.value)}>
               <bdi>{value}</bdi>
